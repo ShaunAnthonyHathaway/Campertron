@@ -721,8 +721,16 @@ namespace CampertronUnitTests.function.Interactive
             ReceiverFiles();
             PackageFile(true, Usual.Append(TransferTestBase.SmtpSecret()).ToArray());
             string Text = File.ReadAllText(Package_);
-            int At = Text.IndexOf("\"ciphertext\": \"", StringComparison.Ordinal) + 20;
+            // one character of the ciphertext's base64 itself, the sixth or a later one, never one inside a JSON escape: the
+            // writer escapes "+" as \u002B, and a change inside an escape makes the file a damaged package, not a changed one
+            // (one run in about 64 did so before: CI #416's Windows job, §EI)
+            int At = Text.IndexOf("\"ciphertext\": \"", StringComparison.Ordinal) + 15;
+            for (int Characters = 0; Characters < 5 || Text[At] == '\\'; Characters++)
+            {
+                At += Text[At] == '\\' ? 6 : 1;
+            }
             File.WriteAllText(Package_, Text.Substring(0, At) + (Text[At] == 'A' ? 'B' : 'A') + Text.Substring(At + 1));
+            Assert.That(TransferTestBase.Read(File.ReadAllBytes(Package_)).Locked, Is.Not.Null, "still a package: only its ciphertext changed");
             Dictionary<string, string> Before = Snapshot(Receiver);
             var Terminal = new MenuTerminal(Script(IntoImport, new object[] { L(Package_), L(PassphraseCanary), Esc }, OutToExit));
 
