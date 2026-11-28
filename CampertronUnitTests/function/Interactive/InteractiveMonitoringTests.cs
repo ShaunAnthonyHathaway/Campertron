@@ -280,7 +280,7 @@ namespace CampertronUnitTests.function.Interactive
         [Test]
         public void TheMainMenu_HasMonitoringAfterResults_AndBeforeHelp_AndHelpSaysWhatItDoes()
         {
-            Assert.That(InteractiveConsole.MainMenu().Select(I => I.Label), Is.EqualTo(new[] { "Status", "Notifications", "Settings", "Searches", "Campgrounds", "Results", "Monitoring", "Guided setup", "Help", "Exit" }));
+            Assert.That(InteractiveConsole.MainMenu().Select(I => I.Label), Is.EqualTo(new[] { "Status", "Notifications", "Settings", "Searches", "Campgrounds", "Results", "Monitoring", "Guided setup", "Export and Import", "Help", "Exit" }));
             Assert.That(W.Monitoring, Is.EqualTo(MW.Heading), "the shared name");
             string Help = string.Join("\n", InteractiveWording.HelpLines);
             Assert.That(Help, Does.Contain("Monitoring: start, stop and restart the unattended monitoring"));

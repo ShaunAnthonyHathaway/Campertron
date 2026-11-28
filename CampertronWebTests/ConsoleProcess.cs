@@ -99,9 +99,12 @@ namespace CampertronWebTests
         // echoes nothing of what the test types itself (--echo never) and ends with the console's exit code (-e). Its output
         // is the terminal's, standard error included; TERM is dumb unless the test names another, so the terminal knows
         // no control sequence
-        internal ConsoleProcess StartOnTerminal(string[] Arguments, params (string Name, string? Value)[] Environment_)
+        internal ConsoleProcess StartOnTerminal(string[] Arguments, params (string Name, string? Value)[] Environment_) => StartOnTerminal(Arguments, null, Environment_);
+
+        // the same on a terminal of Columns columns (since v0.4.0's phase 17: stty sets the pseudo-terminal's size before the console starts)
+        internal ConsoleProcess StartOnTerminal(string[] Arguments, int? Columns, params (string Name, string? Value)[] Environment_)
         {
-            string Command = "exec dotnet " + Quote(Dll) + string.Concat(Arguments.Select(A => " " + Quote(A)));
+            string Command = (Columns is int Width ? "stty cols " + Width + " rows 40; " : string.Empty) + "exec dotnet " + Quote(Dll) + string.Concat(Arguments.Select(A => " " + Quote(A)));
             var Environment = new List<(string, string?)> { ("SHELL", "/bin/sh"), ("TERM", "dumb") };
             Environment.AddRange(Environment_);
             return Begin(Info("/usr/bin/script", new[] { "-q", "-e", "-E", "never", "-c", Command, "/dev/null" }, Environment.ToArray()));

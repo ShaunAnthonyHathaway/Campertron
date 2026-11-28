@@ -105,7 +105,9 @@ namespace CampertronLibrary.function.Interactive
     // refresh, InteractiveCampgrounds), Results (since phase 10, D126: the saved searches run now through the shared search
     // service and their results, InteractiveResults), Monitoring (since phase 11, D127: the unattended monitoring through the
     // shared MonitoringController, the console's and no menu's, InteractiveMonitoring), Guided setup (since phase 12, D128:
-    // the shared guided setup's steps over the console's own forms, InteractiveGuidedSetup), Help and Exit. A later phase
+    // the shared guided setup's steps over the console's own forms, InteractiveGuidedSetup), Export and Import (since phase 17,
+    // D136: the saved settings and chosen search files exported to a settings package file, and a package imported after its
+    // preview and the user's confirmation, through the shared settings-transfer core, InteractiveTransfer), Help and Exit. A later phase
     // adds its choices to MainMenu. Nothing starts or searches by itself; a file is saved, created, a test sent, the campground data
     // refreshed, a search run or the monitoring started, stopped or restarted only when the user chooses it (and, but for a
     // search's Start and the monitoring's Stop, confirms it).
@@ -180,6 +182,8 @@ namespace CampertronLibrary.function.Interactive
                 new InteractiveMenuItem(Monitoring.InteractiveMonitoringWording.Monitoring, Monitoring.InteractiveMonitoring.Run),
                 //v0.4.0's phase 12 (D128): the guided setup through the shared guided setup's orchestration
                 new InteractiveMenuItem(GuidedSetup.InteractiveGuidedSetupWording.GuidedSetup, GuidedSetup.InteractiveGuidedSetup.Run),
+                //v0.4.0's phase 17 (D136): Export and Import of the saved settings through the shared settings-transfer core
+                new InteractiveMenuItem(Transfer.InteractiveTransferWording.ExportAndImport, Transfer.InteractiveTransfer.Run),
                 new InteractiveMenuItem(InteractiveWording.Help, ShowHelp),
                 //since phase 11: while the monitoring is on, Exit asks first
                 new InteractiveMenuItem(InteractiveWording.Exit, Monitoring.InteractiveMonitoring.Exit)
