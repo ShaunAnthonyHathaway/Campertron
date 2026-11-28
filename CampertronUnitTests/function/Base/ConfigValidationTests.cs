@@ -230,6 +230,32 @@ namespace CampertronUnitTests.function.Base
                 Is.EqualTo(ConfigValidation.ValidateSearch(Enabled, "Trip.yaml", Now).Select(D => D.ToString())));
         }
 
+        // D137: the Results place's words and the sentences that name it are written once, in the shared layer: "Results menu"
+        // only in SearchPlace, each sentence only in its shared type, and no interactive console or transfer type holds either
+        // place's word (a host never rewrites a validation sentence or copies its rule; the Searches menu's note, which names the
+        // other UIs' words, and the shared constants a type uses are not its own words)
+        [Test]
+        public void TheResultsPlacesWords_AreWrittenOnce_InTheSharedLayer()
+        {
+            System.Reflection.Assembly Library = typeof(ConfigValidation).Assembly;
+            static bool InHost(Type T) => (T.Namespace ?? string.Empty).StartsWith("CampertronLibrary.function.Interactive", StringComparison.Ordinal)
+                || (T.Namespace ?? string.Empty).StartsWith("CampertronLibrary.function.Transfer", StringComparison.Ordinal);
+            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            var Shared = Library.GetTypes().Where(T => !InHost(T)).SelectMany(T => T.GetFields(Fields)).Where(F => F.IsLiteral && F.FieldType == typeof(string))
+                .Select(F => (string)F.GetRawConstantValue()!).ToHashSet(StringComparer.Ordinal);
+            List<(string Type, string Literal)> All = Library.GetTypes().Where(T => !T.IsNested)
+                .SelectMany(T => CampertronUnitTests.function.Transfer.TransferIl.Literals(new[] { T }).Select(L => (T.FullName!, L))).ToList();
+            IEnumerable<string> Holding(string Words) => All.Where(X => X.Literal.Contains(Words, StringComparison.Ordinal)).Select(X => X.Type).Distinct();
+
+            Assert.That(Holding("Results menu"), Is.EqualTo(new[] { typeof(SearchPlace).FullName }));
+            Assert.That(Holding("runs it only when you select it, and checks it there as an enabled search"), Is.EqualTo(new[] { typeof(ConfigValidation).FullName }));
+            Assert.That(Holding("still runs a search that is not enabled when you select it"), Is.EqualTo(new[] { typeof(ConfigValidation).FullName }));
+            Assert.That(Holding("Searches can still be edited, saved and run in the "), Is.EqualTo(new[] { typeof(CampertronLibrary.function.Forms.SearchesViewModel).FullName }));
+            Assert.That(All.Where(X => Library.GetType(X.Type) is Type T && InHost(T) && X.Literal.Contains("Results tab", StringComparison.Ordinal)
+                && X.Literal != CampertronLibrary.function.Interactive.Searches.InteractiveSearchesWording.SearchesNote && !Shared.Contains(X.Literal)).Select(X => X.Type + ": " + X.Literal), Is.Empty);
+            Assert.That(All.Count(X => X.Literal.Length > 0), Is.GreaterThan(1000), "the scan sees the library's literals");
+        }
+
         [Test]
         public void TheSearchsOwnSettings_AreWarnings_WhereTheSearchStillRuns()
         {
