@@ -309,11 +309,11 @@ namespace CampertronLibrary.function.Forms
             {
                 List<ConfigDiagnostic> Errors = ConfigValidation.MonitoringSearchErrors(ConfigPath, Monitoring, null, SearchPlace);
                 FolderNoticeIsWarning = Errors.Count > 0;
-                FolderNotice = Errors.Count == 0 ? null : MonitoringNotice(Monitoring, Errors);
+                FolderNotice = Errors.Count == 0 ? null : MonitoringNotice(Monitoring, Errors, SearchPlace);
                 return;
             }
             List<SearchFileViewModel> OnDisk = Files.Where(F => File.Exists(F.FilePath)).ToList();
-            ConfigDiagnostic? Folder = ConfigValidation.SearchFolderDiagnostic(OnDisk.Count, OnDisk.Any(F => F.Session.IsEnabledAndUsable), _Output);
+            ConfigDiagnostic? Folder = ConfigValidation.SearchFolderDiagnostic(OnDisk.Count, OnDisk.Any(F => F.Session.IsEnabledAndUsable), _Output, SearchPlace);
             FolderNoticeIsWarning = Folder?.Severity == ConfigSeverity.Warning;
             FolderNotice = Folder == null ? null : Folder.Code == ConfigCode.NoSearchFiles ? NoSearchFilesNotice : Folder.Message + " " + EnableNotice;
         }
@@ -324,10 +324,11 @@ namespace CampertronLibrary.function.Forms
             + "and runs its example search the next time you choose it, and email mode stops with an error.";
         internal const string EnableNotice = "To enable a search, check " + AutoRunWording.Enabled + " and save it.";
 
-        // the folder notice with the monitoring's outputTo (D73): what its start finds, and that it refuses to start until then
-        internal static string MonitoringNotice(OutputType Monitoring, IEnumerable<ConfigDiagnostic> Errors) =>
+        // the folder notice with the monitoring's outputTo (D73): what its start finds, and that it refuses to start until then;
+        // Place names where searches are run on request (D137: the Results tab by default, the interactive console's Results menu)
+        internal static string MonitoringNotice(OutputType Monitoring, IEnumerable<ConfigDiagnostic> Errors, SearchPlace? Place = null) =>
             string.Join(" ", Errors.Select(D => D.Message).Distinct()) + " Until then, " + ModeName(Monitoring)
-            + " refuses to start. Searches can still be edited, saved and run in the Results tab.";
+            + " refuses to start. Searches can still be edited, saved and run in the " + (Place ?? SearchPlace.Tab).Results + ".";
 
         internal static string ModeName(OutputType Monitoring) => Monitoring == OutputType.Ntfy ? "ntfy mode (outputTo: Ntfy)" : "email mode (outputTo: Email)";
 

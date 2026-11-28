@@ -503,9 +503,18 @@ namespace CampertronLibrary.function.Forms
         private string? _MonitoringWarning;
 
         // the monitoring's outputTo (Email or Ntfy) as the General editor shows it or General.yaml has it, else null
-        // where the host's user edits the search files, in its words (SearchesViewModel.UseSearchPlace, PT1)
+        // where the host's user edits the search files, in its words (SearchesViewModel.UseSearchPlace, PT1); since D137 also
+        // where it runs them on request, in the validation's words its session gives (SearchDisabled's sentence)
         private SearchPlace _Place = SearchPlace.Tab;
-        internal void SetSearchPlace(SearchPlace Place) => _Place = Place;
+        internal void SetSearchPlace(SearchPlace Place)
+        {
+            _Place = Place;
+            if (Session.SearchPlace != Place)
+            {
+                Session.SearchPlace = Place;
+                Refresh();
+            }
+        }
 
         internal void SetMonitoring(OutputType? Output)
         {

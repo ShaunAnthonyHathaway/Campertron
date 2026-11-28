@@ -665,6 +665,32 @@ namespace CampertronUnitTests.function.Interactive
             AssertNoCanary(Terminal);
         }
 
+        // D137: the preview's findings are the shared validation's words for this console's place, its Results menu (the core's
+        // own preview with SearchPlace.Menu is the oracle), never a rewritten sentence; the desktop GUI's and the web UI's words
+        // keep their Results tab, and the decision and the revision are the same
+        [Test]
+        public void AnImportedSearchThatIsNotEnabled_SaysTheResultsMenuRunsIt_InTheSharedValidationsWords()
+        {
+            ReceiverFiles();
+            PackageFile(false, new[] { Entry(TransferEntryKind.General, "General.yaml", TransferApplyTestBase.PackageGeneral), Entry(TransferEntryKind.Search, "Trip.yaml", Trip.Replace("autoRun: true", "autoRun: false")) });
+            TransferPackage Package = TransferTestBase.Read(File.ReadAllBytes(Package_)).Package!;
+            TransferPreview Expected = TransferImport.Preview(Receiver, Package, TransferImportChoices.Everything, SearchPlace.Menu);
+            TransferPreview Others = TransferImport.Preview(Receiver, Package, TransferImportChoices.Everything);
+            var Terminal = new MenuTerminal(Script(IntoImport, new object[] { L(Package_), P(W.ShowPreview), P(W.BackToExportAndImport) }, OutToExit));
+            Dictionary<string, string> Before = Snapshot(Receiver);
+
+            Assert.That(Run(Terminal, Receiver), Is.Zero);
+            const string Menu = "Trip.yaml: Not enabled (autoRun: false): the console's Search and email mode skip this search. The Results menu runs it only when you select it, "
+                + "and checks it there as an enabled search, so some warnings shown here are errors there.";
+            Assert.That(Expected.Lines(), Has.One.EqualTo(Menu));
+            Assert.That(Others.Lines(), Has.One.EqualTo(Menu.Replace("The Results menu runs it", "The Results tab runs it")), "the desktop GUI's and the web UI's words");
+            Assert.That(Others.Revision, Is.EqualTo(Expected.Revision), "the same candidate and decisions");
+            AssertInOrder(Terminal, Expected.Lines().Select(Line => "  " + Line));
+            Assert.That(Terminal.Texts.Where(T => T.Contains("Results tab", StringComparison.Ordinal)), Is.Empty);
+            Assert.That(Snapshot(Receiver), Is.EqualTo(Before), "nothing applied");
+            AssertNoCanary(Terminal);
+        }
+
         [Test]
         public void AnEncryptedImport_AsksThePassphraseUnseen_SaysAWrongOneInOneSentence_AndImportsTheSecretsIntoTheCoresFiles()
         {

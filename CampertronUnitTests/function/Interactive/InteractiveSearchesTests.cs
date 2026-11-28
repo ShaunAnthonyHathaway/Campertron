@@ -355,14 +355,43 @@ namespace CampertronUnitTests.function.Interactive
             SearchesViewModel Oracle_ = Form(Folder);
             Assert.That(Oracle_.HasFolderNotice && Oracle_.FolderNoticeIsWarning, Is.True);
             Assert.That(Oracle_.FolderNoticeText, Does.Contain("email mode (outputTo: Email) refuses to start"));
-            //PT1: the console's own words for where the search files are edited, its Searches menu and New search file; the
-            //same notice otherwise
+            //PT1: the console's own words for where the search files are edited, its Searches menu and New search file, and since
+            //D137 where saved searches are run on request, its Results menu; the same notice otherwise
             SearchesViewModel Console_ = Form(Folder);
             Console_.UseSearchPlace(SearchPlace.Menu);
             Assert.That(Terminal.Texts, Does.Contain(Console_.FolderNoticeText));
-            Assert.That(Console_.FolderNoticeText, Is.EqualTo(Oracle_.FolderNoticeText.Replace("the Searches tab", "the Searches menu").Replace("with New search,", "with New search file,")));
-            Assert.That(Console_.FolderNoticeText, Does.Contain("in the Searches menu").And.Not.Contain("Searches tab"));
-            Assert.That(Oracle_.FolderNoticeText, Does.Contain("in the Searches tab"), "the desktop GUI's and the web UI's words, unchanged");
+            Assert.That(Console_.FolderNoticeText, Is.EqualTo(Oracle_.FolderNoticeText.Replace("the Searches tab", "the Searches menu").Replace("with New search,", "with New search file,")
+                .Replace("run in the Results tab.", "run in the Results menu.")));
+            Assert.That(Console_.FolderNoticeText, Does.Contain("in the Searches menu").And.Contain("run in the Results menu.").And.Not.Contain("Searches tab").And.Not.Contain("Results tab"));
+            Assert.That(Oracle_.FolderNoticeText, Does.Contain("in the Searches tab").And.Contain("run in the Results tab."), "the desktop GUI's and the web UI's words, unchanged");
+            AssertNoSecret(Terminal);
+        }
+
+        // D137: the shared validation's words for where saved searches are run on request name this console's Results menu (the
+        // desktop GUI and the web UI keep their Results tab): the field's message is the shared form's, composed as this console
+        // composes it (UseSearchPlace), never rewritten; the field's own hint and the decision are the same as the other UIs'
+        [Test]
+        public void ANotEnabledSearch_SaysTheResultsMenuRunsIt_InTheSharedValidationsWords()
+        {
+            WriteSettings();
+            Write(Bravo, BravoText);
+            var Terminal = new MenuTerminal(Script(Into("Bravo.yaml"), new object[] { P("Change Enabled (autoRun)"), Esc }, BackToExit));
+
+            Assert.That(Run(Terminal), Is.EqualTo(0));
+
+            const string Menu = "Info: Not enabled (autoRun: false): the console's Search and email mode skip this search. The Results menu runs it only when you select it, "
+                + "and checks it there as an enabled search, so some warnings shown here are errors there.";
+            SearchesViewModel Console_ = Form(Folder);
+            Console_.UseSearchPlace(SearchPlace.Menu);
+            SearchFileViewModel Shown = Console_.Files.Single(F => F.FileName == "Bravo.yaml");
+            Assert.That(Shown.AutoRun.MessageText, Is.EqualTo(Menu), "the shared form's own message for this console's place");
+            Assert.That(Terminal.Texts, Does.Contain(Menu));
+            Assert.That(Terminal.Texts, Does.Contain(Shown.AutoRun.Hint), "the field's hint is the form's, unchanged");
+            Assert.That(Terminal.Texts.Where(T => T.Contains("The Results tab runs it", StringComparison.Ordinal)), Is.Empty);
+            SearchFileViewModel Other = Form(Folder).Files.Single(F => F.FileName == "Bravo.yaml");
+            Assert.That(Other.AutoRun.MessageText, Is.EqualTo(Menu.Replace("The Results menu runs it", "The Results tab runs it")), "the desktop GUI's and the web UI's words");
+            Assert.That(Shown.Session.Notices.Select(N => (N.Severity, N.Code, N.Key)), Is.EqualTo(Other.Session.Notices.Select(N => (N.Severity, N.Code, N.Key))), "the same decision");
+            Assert.That(Text(Bravo), Is.EqualTo(BravoText), "nothing written");
             AssertNoSecret(Terminal);
         }
 

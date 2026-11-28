@@ -269,10 +269,13 @@ namespace CampertronLibrary.function.Base
         internal static List<ConfigDiagnostic> ValidateWeb(string Text, string FileName = ConfigFiles.WebFileName) =>
             ValidateText(Text, ConfigFileKind.Web, FileName, DateTime.Now, null, out _);
 
-        internal static List<ConfigDiagnostic> ValidateSearch(string Text, string FileName, DateTime Now, OutputType? Output = null) =>
-            ValidateText(Text, ConfigFileKind.Search, FileName, Now, Output, out _);
+        // Place names where the host's user runs saved searches on request, in SearchDisabled's words (D137): the desktop GUI's
+        // and the web UI's Results tab by default, the interactive console's Results menu; only the words differ
+        internal static List<ConfigDiagnostic> ValidateSearch(string Text, string FileName, DateTime Now, OutputType? Output = null, SearchPlace? Place = null) =>
+            ValidateText(Text, ConfigFileKind.Search, FileName, Now, Output, out _, Place);
 
-        private static List<ConfigDiagnostic> ValidateText(string Text, ConfigFileKind Kind, string FileName, DateTime Now, OutputType? Output, out object? Settings)
+        private static List<ConfigDiagnostic> ValidateText(string Text, ConfigFileKind Kind, string FileName, DateTime Now, OutputType? Output, out object? Settings,
+            SearchPlace? Place = null)
         {
             var Out = new List<ConfigDiagnostic>();
             Settings = null;
@@ -333,7 +336,7 @@ namespace CampertronLibrary.function.Base
                         }
                         if (C != null)
                         {
-                            Out.AddRange(CheckSearch(C, FileName, Now, Output, Where));
+                            Out.AddRange(CheckSearch(C, FileName, Now, Output, Where, Place));
                             Settings = C;
                         }
                         //filterMatching as written (D51), unless the loader already refused it
@@ -495,9 +498,11 @@ namespace CampertronLibrary.function.Base
         // time it is chosen; email mode stops at its start with an error since D65) or no usable enabled one (the console searches nothing; email mode stops at its start with an error
         // since D64, open question #40), else null. AnyEnabled: a search file with autoRun: true whose validation found no
         // error. The words follow V011-3 (D63): a search that is not enabled still runs when it is chosen in the GUI's
-        // Results tab
-        internal static ConfigDiagnostic? SearchFolderDiagnostic(int SearchFiles, bool AnyEnabled, OutputType? Output)
+        // Results tab. Place names where (D137): the desktop GUI's and the web UI's Results tab by default, the interactive
+        // console's Results menu; only the words differ, never the decision
+        internal static ConfigDiagnostic? SearchFolderDiagnostic(int SearchFiles, bool AnyEnabled, OutputType? Output, SearchPlace? Place = null)
         {
+            SearchPlace Where = Place ?? SearchPlace.Tab;
             if (SearchFiles == 0)
             {
                 return Make(ConfigCode.NoSearchFiles, ConfigSeverity.Info, ConfigFileKind.Search, ConfigFiles.SearchPattern, null, null, null,
@@ -511,7 +516,7 @@ namespace CampertronLibrary.function.Base
                         : Output == OutputType.Ntfy
                         ? "No usable search file is enabled (autoRun: true), so ntfy mode stops with an error instead of checking, until a search is enabled and ntfy mode is started again."
                         : "No usable search file is enabled (autoRun: true), so the console's Search runs nothing.")
-                    + " The Results tab still runs a search that is not enabled when you select it.");
+                    + " The " + Where.Results + " still runs a search that is not enabled when you select it.");
             }
             return null;
         }
@@ -1177,8 +1182,9 @@ namespace CampertronLibrary.function.Base
 
         // a search as GenerateSearchDates and FilterData use it (business-rules §1 to §4). A problem that would stop or
         // derail an enabled search is an error; in a search that is not enabled (the console never runs it; the Results tab
-        // checks it as an enabled search when it is chosen, CampsiteSearch.LoadEntry) the same problem is a warning
-        private static List<ConfigDiagnostic> CheckSearch(CampertronConfig C, string FileName, DateTime Now, OutputType? Output, Layout? Where)
+        // checks it as an enabled search when it is chosen, CampsiteSearch.LoadEntry) the same problem is a warning. Place:
+        // where the host's user runs it on request, in SearchDisabled's words (D137; the Results tab by default)
+        private static List<ConfigDiagnostic> CheckSearch(CampertronConfig C, string FileName, DateTime Now, OutputType? Output, Layout? Where, SearchPlace? Place = null)
         {
             var Out = new List<ConfigDiagnostic>();
             ConfigSeverity Stops = C.AutoRun ? ConfigSeverity.Error : ConfigSeverity.Warning;
@@ -1187,7 +1193,7 @@ namespace CampertronLibrary.function.Base
             if (!C.AutoRun)
             {
                 Add(ConfigCode.SearchDisabled, ConfigSeverity.Info, "autoRun", null, "Not enabled (autoRun: false): the console's Search and email mode skip this search. "
-                    + "The Results tab runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.");
+                    + "The " + (Place ?? SearchPlace.Tab).Results + " runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.");
             }
             if (string.IsNullOrWhiteSpace(C.DisplayName))
             {
@@ -1471,10 +1477,13 @@ namespace CampertronLibrary.function.Base
 
     // Where a host's user creates and edits the search files, in the host's own words (PT1, v0.4.0's phase 13): the desktop
     // GUI and the web UI have a Searches tab with New search, the interactive console a Searches menu with New search file.
-    // Only the words of the monitoring's search check (ConfigValidation.MonitoringSearchErrors) differ: never its decision
-    internal sealed record SearchPlace(string Searches, string NewSearch)
+    // Since D137 also where the user runs saved searches on request (Results, without an article: it starts the validation's
+    // sentences): the desktop GUI's and the web UI's Results tab (the web UI's pages say once that it is their Results page),
+    // the interactive console's Results menu. Only the words differ: never a check, a decision, a code or a severity
+    // (MonitoringSearchErrors; SearchDisabled's and NoEnabledSearch's sentences; the Searches form's folder notice)
+    internal sealed record SearchPlace(string Searches, string NewSearch, string Results)
     {
-        internal static readonly SearchPlace Tab = new("the Searches tab", "New search");
-        internal static readonly SearchPlace Menu = new("the Searches menu", "New search file");
+        internal static readonly SearchPlace Tab = new("the Searches tab", "New search", "Results tab");
+        internal static readonly SearchPlace Menu = new("the Searches menu", "New search file", "Results menu");
     }
 }

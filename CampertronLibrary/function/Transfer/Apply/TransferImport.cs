@@ -714,7 +714,8 @@ namespace CampertronLibrary.function.Transfer.Apply
                     ConfigFileKind.General => ConfigValidation.ValidateGeneral(Text, Now, Entry.Name),
                     ConfigFileKind.Email => ConfigValidation.ValidateEmail(Text, ResultOutput == OutputType.Email, Entry.Name),
                     ConfigFileKind.Ntfy => ConfigValidation.ValidateNtfy(Text, ResultOutput == OutputType.Ntfy, Entry.Name),
-                    _ => ConfigValidation.ValidateSearch(Text, Entry.Name, Now, ResultOutput)
+                    // Place: the validation's words for where the host runs saved searches (D137); never the decision
+                    _ => ConfigValidation.ValidateSearch(Text, Entry.Name, Now, ResultOutput, Place)
                 };
                 foreach (ConfigDiagnostic D in Found)
                 {

@@ -63,6 +63,7 @@ namespace CampertronLibrary.function.Base
         private readonly Func<string, CampgroundChoice?>? _Campgrounds;
         private readonly Dictionary<string, CampgroundChoice?> _Found = new(StringComparer.Ordinal);
         private OutputType? _SearchOutput;
+        private SearchPlace _SearchPlace = SearchPlace.Tab;
 
         private ConfigFileReplace.SettingsFile? _File;
         private YamlDocumentAnalysis? _Analysis;
@@ -173,6 +174,23 @@ namespace CampertronLibrary.function.Base
                 if (_SearchOutput != value)
                 {
                     _SearchOutput = value;
+                    Recompute();
+                }
+            }
+        }
+
+        // a search file only: where the host's user runs saved searches on request, in the validation's words (D137): the
+        // desktop GUI's and the web UI's Results tab (the default), the interactive console's Results menu. Only the words of
+        // the notices change, never a notice's code, severity or key
+        internal SearchPlace SearchPlace
+        {
+            get => _SearchPlace;
+            set
+            {
+                ArgumentNullException.ThrowIfNull(value);
+                if (_SearchPlace != value)
+                {
+                    _SearchPlace = value;
                     Recompute();
                 }
             }
@@ -557,7 +575,7 @@ namespace CampertronLibrary.function.Base
                 // D69: the token file is never opened and CAMPERTRON_NTFY_TOKEN never read: only tokenFile's form is checked
                 ConfigFileKind.Ntfy => ConfigValidation.ValidateNtfy(Text, _NtfyRequired, FileName),
                 ConfigFileKind.Web => ConfigValidation.ValidateWeb(Text, FileName),
-                _ => ConfigValidation.ValidateSearch(Text, FileName, _Now(), _SearchOutput),
+                _ => ConfigValidation.ValidateSearch(Text, FileName, _Now(), _SearchOutput, _SearchPlace),
             };
             return Found.Select(D => new ConfigEditNotice(D.Severity, ConfigEditSource.Validation, D.Code.ToString(), D.Key, D.Index, D.Message)).ToList();
         }

@@ -66,6 +66,42 @@ namespace CampertronUnitTests.function.Transfer
             }
         }
 
+        // D137: the preview's Place gives the shared validation's words for where the host's user runs searches on request (the
+        // interactive console passes its Results menu; the default is the Results tab of the desktop GUI and the web UI): only a
+        // finding's words differ, never the revision, a refusal, a decision or a finding's identity, so the apply is the same
+        [Test]
+        public void ThePlace_ChangesOnlyWhereAFindingSaysSearchesRun_NeverTheRevisionOrADecision()
+        {
+            Receiver(Searches: "Mine.yaml");
+            TransferPackage Package_ = ImportPackage(General(PackageGeneral), Search("Trip.yaml", PackageSearch.Replace("autoRun: true", "autoRun: false")));
+            string Id = new string('a', 32);
+            DateTime When = DateTime.Now;
+            TransferPreview Default = TransferImport.Build(Folder, Package_, TransferImportChoices.Everything, Id, null, When);
+            TransferPreview Tab = TransferImport.Build(Folder, Package_, TransferImportChoices.Everything, Id, SearchPlace.Tab, When);
+            TransferPreview Menu = TransferImport.Build(Folder, Package_, TransferImportChoices.Everything, Id, SearchPlace.Menu, When);
+            static object Identity(ConfigDiagnostic D) => (D.Code, D.Severity, D.FileKind, D.FileName, D.Key, D.Index, D.Line, D.Column);
+
+            Assert.That(Tab.Lines(), Is.EqualTo(Default.Lines()), "the default is the desktop GUI's and the web UI's words");
+            Assert.That((Menu.Revision, Tab.Revision), Is.EqualTo((Default.Revision, Default.Revision)));
+            Assert.That((Menu.CanApply, Tab.CanApply), Is.EqualTo((true, true)));
+            Assert.That(Menu.Findings.Select(Identity), Is.EqualTo(Tab.Findings.Select(Identity)));
+            Assert.That(Menu.Refusals.Select(R => R.Problem), Is.EqualTo(Tab.Refusals.Select(R => R.Problem)));
+            Assert.That(Menu.Files.Select(F => F.Words), Is.EqualTo(Tab.Files.Select(F => F.Words)));
+            Assert.That(Menu.Secrets.Select(S => S.Decision), Is.EqualTo(Tab.Secrets.Select(S => S.Decision)));
+            Assert.That(Menu.OutputTo.Decision, Is.EqualTo(Tab.OutputTo.Decision));
+            Assert.That(Menu.Warnings, Is.EqualTo(Tab.Warnings));
+            string Disabled(string Place) => "Trip.yaml: Not enabled (autoRun: false): the console's Search and email mode skip this search. The " + Place
+                + " runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.";
+            Assert.That(Tab.Lines(), Has.One.EqualTo(Disabled("Results tab")));
+            Assert.That(Menu.Lines(), Has.One.EqualTo(Disabled("Results menu")));
+            Assert.That(Menu.Lines().Where(L => L.Contains("Results tab", StringComparison.Ordinal)), Is.Empty);
+            Assert.That(Menu.Lines().Where(L => L != Disabled("Results menu")), Is.EqualTo(Tab.Lines().Where(L => L != Disabled("Results tab"))), "every other sentence is the same");
+
+            // the console's preview, applied: the same apply as every host's
+            Assert.That(Applied(TransferImport.Preview(Folder, Package_, null, SearchPlace.Menu)).Outcome, Is.EqualTo(TransferApplyOutcome.Applied));
+            Assert.That(Read_("Trip.yaml"), Does.Contain("autoRun: false"));
+        }
+
         [Test]
         public void APreview_IsAppliedOnce_ByItsOwnRevision_AndAReplayIsRefused()
         {

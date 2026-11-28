@@ -200,6 +200,36 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Yaml.CampertronConfigGetConfigs(Root), Is.Empty, "the console never runs a search that is not enabled, so it does not refuse it");
         }
 
+        // D137: where the host's user runs saved searches on request is the host's own word in SearchDisabled's sentence (the
+        // desktop GUI's and the web UI's Results tab by default, the interactive console's Results menu): only that word
+        // differs, never a diagnostic's code, severity, file, key, position or another message
+        [Test]
+        public void TheResultsPlace_IsOnlyAWordOfSearchDisabled_NeverItsDecision()
+        {
+            Assert.That((SearchPlace.Tab.Results, SearchPlace.Menu.Results), Is.EqualTo(("Results tab", "Results menu")));
+            static object Identity(ConfigDiagnostic D) => (D.Code, D.Severity, D.FileKind, D.FileName, D.Key, D.Index, D.Line, D.Column);
+            string Disabled = With("autoRun", "false").Replace("searchValue: 30", "searchValue: -5");
+            List<ConfigDiagnostic> Default = ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now);
+            List<ConfigDiagnostic> Tab = ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now, null, SearchPlace.Tab);
+            List<ConfigDiagnostic> Menu = ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now, null, SearchPlace.Menu);
+            Assert.That(Tab.Select(D => D.ToString()), Is.EqualTo(Default.Select(D => D.ToString())), "the default is the desktop GUI's and the web UI's, byte for byte");
+            Assert.That(Menu.Select(Identity), Is.EqualTo(Tab.Select(Identity)));
+            Assert.That(Menu.Where(D => D.Code != ConfigCode.SearchDisabled).Select(D => D.Message), Is.EqualTo(Tab.Where(D => D.Code != ConfigCode.SearchDisabled).Select(D => D.Message)));
+            Assert.That(Tab.Single(D => D.Code == ConfigCode.SearchDisabled).Message, Is.EqualTo("Not enabled (autoRun: false): the console's Search and email mode skip this "
+                + "search. The Results tab runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there."));
+            Assert.That(Menu.Single(D => D.Code == ConfigCode.SearchDisabled).Message, Is.EqualTo("Not enabled (autoRun: false): the console's Search and email mode skip this "
+                + "search. The Results menu runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there."));
+            foreach (OutputType? Output in new OutputType?[] { OutputType.Console, OutputType.Email, OutputType.Ntfy })
+            {
+                Assert.That(ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now, Output, SearchPlace.Menu).Select(Identity),
+                    Is.EqualTo(ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now, Output).Select(Identity)), Output.ToString());
+            }
+            // an enabled search (here with an error) says nothing of a place: the same diagnostics in every host
+            string Enabled = Disabled.Replace("autoRun: false", "autoRun: true");
+            Assert.That(ConfigValidation.ValidateSearch(Enabled, "Trip.yaml", Now, null, SearchPlace.Menu).Select(D => D.ToString()),
+                Is.EqualTo(ConfigValidation.ValidateSearch(Enabled, "Trip.yaml", Now).Select(D => D.ToString())));
+        }
+
         [Test]
         public void TheSearchsOwnSettings_AreWarnings_WhereTheSearchStillRuns()
         {

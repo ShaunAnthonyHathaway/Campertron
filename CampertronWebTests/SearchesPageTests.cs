@@ -184,6 +184,26 @@ namespace CampertronWebTests
             Assert.That(SettingsForm.Element(Reverted, "f-totalHumans")!.Attribute("value")?.Value, Is.EqualTo("2"));
         }
 
+        // D137: the shared validation's words for where saved searches are run on request are the web UI's own: they name the
+        // Results tab, as the desktop GUI's do (the page says once that it is this web UI's Results page), never the
+        // interactive console's Results menu; the web UI composes its forms with the default place
+        [Test]
+        public async Task TheValidationsWords_NameTheResultsTab_NeverTheConsolesResultsMenu()
+        {
+            await using WebTestHost Host = await Start();
+            File.WriteAllText(FileOf(Host, "General.yaml"), "outputTo: Console\n");
+            File.WriteAllText(FileOf(Host, "Bravo.yaml"), Search("Second trip", AutoRun: false));
+            using Browser Owner = await Host.SignedIn();
+
+            string List = (await Owner.Get("/searches")).Text();
+            Assert.That(List, Does.Contain("The Results tab still runs a search that is not enabled when you select it. To enable a search, check Enabled (autoRun) and save it."));
+            Assert.That(List, Does.Contain("Where the words below name the Results tab, in this web UI they mean its Results page."));
+            string Page = (await Owner.Get("/searches/Bravo.yaml")).Text();
+            Assert.That(Page, Does.Contain("Not enabled (autoRun: false): the console's Search and email mode skip this search. The Results tab runs it only when you select it, "
+                + "and checks it there as an enabled search, so some warnings shown here are errors there."));
+            Assert.That(List + Page, Does.Not.Contain("Results menu"));
+        }
+
         [Test]
         public async Task EnterChecks_AndShowsWhatSaveWouldWrite_WithoutSavingCreatingOrCopying()
         {

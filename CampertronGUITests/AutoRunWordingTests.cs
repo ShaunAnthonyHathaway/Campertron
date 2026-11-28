@@ -203,6 +203,32 @@ namespace CampertronGUITests
             Window.Close();
         }
 
+        // D137: the shared validation's words for where saved searches are run on request are the desktop GUI's own: its
+        // Results tab, never the interactive console's Results menu (the window composes its forms with the default place)
+        [AvaloniaTest]
+        public void TheValidationsWords_NameTheResultsTab_NeverTheConsolesResultsMenu()
+        {
+            Folders.Write("Beta.yaml", ResultsFolders.Search("Beta", false));
+            var (Window, ViewModel) = Folders.ShowWindow(Seams(new TestGov(), new ManualTimers()));
+            Settle(Window);
+            SearchesViewModel Searches = ViewModel.Searches!;
+            Searches.SelectedFile = Searches.Files.Single(F => F.FileName == "Beta.yaml");
+            Settle(Window);
+
+            Assert.That(AutomationProperties.GetHelpText(In<CheckBox>(Named<SearchesView>(Window, "SearchesContent"), "AutoRunCheckBox")),
+                Is.EqualTo("Info: Not enabled (autoRun: false): the console's Search and email mode skip this search. The Results tab runs it only when you select it, "
+                    + "and checks it there as an enabled search, so some warnings shown here are errors there."));
+            // with outputTo Email (these folders'), the folder notice is the monitoring start's check and ends with the Results tab
+            Assert.That(Searches.FolderNoticeText, Does.EndWith(" Searches can still be edited, saved and run in the Results tab."));
+            Assert.That(Named<SearchesView>(Window, "SearchesContent").GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "FolderNoticeText").Text,
+                Is.EqualTo(Searches.FolderNoticeText));
+            var Words = new List<string?> { Searches.FolderNoticeText };
+            Words.AddRange(Named<SearchesView>(Window, "SearchesContent").GetVisualDescendants().OfType<Control>()
+                .SelectMany(C => new[] { (C as TextBlock)?.Text, AutomationProperties.GetName(C), AutomationProperties.GetHelpText(C) }));
+            Assert.That(Words.Where(W => W != null && W.Contains("Results menu", StringComparison.Ordinal)), Is.Empty);
+            Window.Close();
+        }
+
         // ---- the words ----
 
         // no text, tooltip, accessible name or help text of the Searches and Results tabs, and none of their view models'
