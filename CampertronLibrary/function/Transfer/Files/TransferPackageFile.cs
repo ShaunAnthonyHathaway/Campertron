@@ -82,7 +82,7 @@ namespace CampertronLibrary.function.Transfer.Files
         // the steps of a write, for the tests' failure injection; does nothing in production
         internal static Action<string> Step = Name => { };
 
-        private static StringComparison NameComparison => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        private static StringComparison NameComparison => StringComparison.Ordinal;
 
         // ---- paths ----
 
