@@ -78,12 +78,13 @@ The documentation-policy number is the number of `PASS` lines of `.github/docs-p
 ## Totals
 | Suite | Classes | Tests | Cases | On Linux | Runs in |
 |---|---|---|---|---|---|
-| `CampertronUnitTests` | 133 | 1,951 | 3,109 | 3,079 passed, 30 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
-| `CampertronGUITests` | 41 | 434 | 686 | 686 passed | `ci.yml` on Ubuntu; `release.yml`'s `verify` job (headless, Linux only) |
-| `CampertronWebTests` | 39 | 307 | 407 | 407 passed | `ci.yml` on Ubuntu; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
-| The three .NET test projects | 213 | 2,692 | 4,202 | 4,172 passed, 30 skipped | |
-| Release policy (`.github/release-policy/test-release-policy.sh`) | — | 818 | — | 818 passed | `release.yml`'s `verify` job on every trigger (pull-request and manual dry runs too); not `ci.yml` |
+| `CampertronUnitTests` | 133 | 1,961 | 3,119 | 3,089 passed, 30 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
+| `CampertronGUITests` | 41 | 435 | 687 | 687 passed | `ci.yml` on Ubuntu; `release.yml`'s `verify` job (headless, Linux only) |
+| `CampertronWebTests` | 39 | 308 | 408 | 408 passed | `ci.yml` on Ubuntu; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
+| The three .NET test projects | 213 | 2,704 | 4,214 | 4,184 passed, 30 skipped | |
+| Release policy (`.github/release-policy/test-release-policy.sh`) | — | 819 | — | 819 passed | `release.yml`'s `verify` job on every trigger (pull-request and manual dry runs too); not `ci.yml` |
 | Web mode's release smoke harness (`.github/release-policy/test-web-smoke.py`, Python, Linux only; one case of the release policy) | 6 | 76 | — | 76 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-web-smoke.py`; since D102 |
+| The Windows CI job's test summary (`.github/release-policy/test-windows-test-summary.py`, Python, any platform; one case of the release policy) | 1 | 17 | — | 17 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-windows-test-summary.py`; since D137 |
 | Documentation policy (`.github/docs-policy/test-check-docs.sh`) | — | 106 | — | 106 passed (in CI 105, one skipped: no `unshare -rn`) | `ci.yml`'s required Ubuntu job, before the build (since PR #91); locally with `bash .github/docs-policy/test-check-docs.sh` |
 
 The .NET numbers are `build-and-test.md` §Current validation baseline: the `v0.1.0` release run #58 had 1,234 cases in 69 classes, and roadmap step 10, Phase A (V011-2, D60, §BC) added the two `CurrentConfigurationTests` classes (13 tests and 24 cases in the unit tests, 9 tests and 14 cases in the GUI tests) and adapted `ConfigFilesTests`, `NavigationTests` and `SmokeTestTests` without changing their counts. The email-mode repair (D64, §BJ) added `EmailStartTests` (19 tests, 24 cases; 20 and 29 since D65, §BK, which also adapted `SearchFilesTests`, `ConfigFilesTests` and the GUI's `AutoRunWordingTests` without changing their counts) and adapted `EmailOutputValidationTests`, `SearchFilesTests`, `ConfigValidationTests`, `ConfigFilesTests` and the GUI's `SearchEditorTests` without changing their counts.
@@ -151,7 +152,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `ConfigFileReplaceTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/ConfigFileReplaceTests.cs` | 29 | 42 | 1 |
 | `ConfigFileReplaceWindowsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/ConfigFileReplaceWindowsTests.cs` | 17 | 18 | 18 |
 | `ConfigFilesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/ConfigFilesTests.cs` | 5 | 20 | — |
-| `ConfigValidationTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/ConfigValidationTests.cs` | 22 | 29 | — |
+| `ConfigValidationTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/ConfigValidationTests.cs` | 23 | 30 | — |
 | `ConsoleFailureTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/ConsoleFailureTests.cs` | 29 | 36 | — |
 | `ConsoleOutputGoldenTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/ConsoleOutputGoldenTests.cs` | 3 | 3 | — |
 | `ConsoleOutputTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/ConsoleOutputTests.cs` | 5 | 5 | — |
@@ -181,7 +182,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `RuntimeInfoTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/RuntimeInfoTests.cs` | 3 | 3 | — |
 | `SearchDatesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/SearchDatesTests.cs` | 7 | 34 | — |
 | `SearchFileSessionTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/SearchFileSessionTests.cs` | 24 | 31 | — |
-| `SearchFilesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/SearchFilesTests.cs` | 15 | 53 | — |
+| `SearchFilesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/SearchFilesTests.cs` | 16 | 54 | — |
 | `SecretFileCheckTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/SecretFileCheckTests.cs` | 10 | 12 | 1 |
 | `SettingsBootstrapTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/SettingsBootstrapTests.cs` | 12 | 15 | — |
 | `SettingsLoaderLimitsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/SettingsLoaderLimitsTests.cs` | 10 | 10 | — |
@@ -218,19 +219,19 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `InteractiveScreenTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveScreenTests.cs` | 13 | 25 | — |
 | `InteractiveNotificationsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveNotificationsTests.cs` | 36 | 42 | — |
 | `InteractiveSettingsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveSettingsTests.cs` | 31 | 37 | — |
-| `InteractiveSearchesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveSearchesTests.cs` | 34 | 49 | — |
+| `InteractiveSearchesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveSearchesTests.cs` | 35 | 50 | — |
 | `InteractiveCampgroundsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveCampgroundsTests.cs` | 44 | 61 | — |
 | `InteractiveResultsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveResultsTests.cs` | 40 | 43 | — |
 | `InteractiveResultsMonitoringTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveResultsMonitoringTests.cs` | 1 | 1 | — |
 | `InteractiveMonitoringTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveMonitoringTests.cs` | 49 | 54 | — |
 | `InteractiveGuidedSetupTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveGuidedSetupTests.cs` | 36 | 42 | — |
-| `InteractiveTransferTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveTransferTests.cs` | 49 | 52 | — |
+| `InteractiveTransferTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveTransferTests.cs` | 50 | 53 | — |
 | `WebSetupCodeTests` | `CampertronUnitTests` | `CampertronUnitTests/function/WebAccess/WebSetupCodeTests.cs` | 6 | 16 | — |
 | `AccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/AccessibilityTests.cs` | 2 | 2 | — |
 | `SettingsAccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/SettingsAccessibilityTests.cs` | 1 | 1 | — |
 | `SettingsPageTests` | `CampertronWebTests` | `CampertronWebTests/SettingsPageTests.cs` | 17 | 17 | — |
 | `SearchesAccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/SearchesAccessibilityTests.cs` | 1 | 1 | — |
-| `SearchesPageTests` | `CampertronWebTests` | `CampertronWebTests/SearchesPageTests.cs` | 16 | 16 | — |
+| `SearchesPageTests` | `CampertronWebTests` | `CampertronWebTests/SearchesPageTests.cs` | 17 | 17 | — |
 | `ResultsAccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/ResultsAccessibilityTests.cs` | 1 | 1 | — |
 | `ResultsPageTests` | `CampertronWebTests` | `CampertronWebTests/ResultsPageTests.cs` | 15 | 15 | — |
 | `ResultsLiveTests` | `CampertronWebTests` | `CampertronWebTests/ResultsLiveTests.cs` | 10 | 13 | — |
@@ -267,7 +268,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `WebSmokeContractTests` | `CampertronWebTests` | `CampertronWebTests/WebSmokeContractTests.cs` | 6 | 6 | — |
 | `RefreshFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/RefreshFormsTests.cs` | 4 | 4 | — |
 | `ResultsFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/ResultsFormsTests.cs` | 13 | 13 | — |
-| `SearchFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SearchFormsTests.cs` | 7 | 7 | — |
+| `SearchFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SearchFormsTests.cs` | 8 | 8 | — |
 | `SettingsFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SettingsFormsTests.cs` | 15 | 15 | — |
 | `SettingsPagesFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SettingsPagesFormsTests.cs` | 13 | 13 | — |
 | `SearchesPagesFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SearchesPagesFormsTests.cs` | 5 | 5 | — |
@@ -309,15 +310,15 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `TransferNamesAndKindsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferNamesAndKindsTests.cs` | 9 | 49 | — |
 | `TransferOutputToGateTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferOutputToGateTests.cs` | 9 | 9 | — |
 | `TransferPlainPackageTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferPlainPackageTests.cs` | 15 | 15 | — |
-| `TransferPreviewAndLockTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferPreviewAndLockTests.cs` | 14 | 14 | — |
+| `TransferPreviewAndLockTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferPreviewAndLockTests.cs` | 15 | 15 | — |
 | `TransferReaderSafetyTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferReaderSafetyTests.cs` | 10 | 10 | — |
 | `TransferSecretImportTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferSecretImportTests.cs` | 18 | 18 | — |
 | `TransferSelfTestCommandTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferSelfTestCommandTests.cs` | 8 | 8 | — |
 | `TransferWindowsAclTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferWindowsAclTests.cs` | 6 | 6 | 6 |
-| `TransferFlowTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/Flow/TransferFlowTests.cs` | 24 | 28 | — |
+| `TransferFlowTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/Flow/TransferFlowTests.cs` | 28 | 32 | — |
 | `AttributeSelectorTests` | `CampertronGUITests` | `CampertronGUITests/AttributeSelectorTests.cs` | 7 | 7 | — |
 | `AutomaticRestartTests` | `CampertronGUITests` | `CampertronGUITests/AutomaticRestartTests.cs` | 43 | 93 | — |
-| `AutoRunWordingTests` | `CampertronGUITests` | `CampertronGUITests/AutoRunWordingTests.cs` | 5 | 6 | — |
+| `AutoRunWordingTests` | `CampertronGUITests` | `CampertronGUITests/AutoRunWordingTests.cs` | 6 | 7 | — |
 | `CampgroundDataTests` | `CampertronGUITests` | `CampertronGUITests/CampgroundDataTests.cs` | 24 | 30 | — |
 | `CampgroundIdentityTests` | `CampertronGUITests` | `CampertronGUITests/CampgroundIdentityTests.cs` | 16 | 18 | — |
 | `CampsiteSelectorTests` | `CampertronGUITests` | `CampertronGUITests/CampsiteSelectorTests.cs` | 6 | 6 | — |
