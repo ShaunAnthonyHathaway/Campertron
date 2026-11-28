@@ -68,7 +68,7 @@ namespace CampertronGUITests
             Assert.That((Back.Content, Back.GetValue(Avalonia.Automation.AutomationProperties.NameProperty)), Is.EqualTo(("Back", "Back, don't refresh")));
             Button Cancel = System.GetVisualDescendants().OfType<Button>().Single(B => B.Name == "CancelRefreshButton");
             Assert.That(Cancel.GetValue(Avalonia.Automation.AutomationProperties.NameProperty), Is.EqualTo("Cancel the refresh"));
-            Assert.That(System.GetVisualDescendants().OfType<ProgressBar>().Single().GetValue(Avalonia.Automation.AutomationProperties.NameProperty), Is.EqualTo("Campground data refresh progress"));
+            Assert.That(System.GetVisualDescendants().OfType<ProgressBar>().Single(P => P.Name == "RefreshProgressBar").GetValue(Avalonia.Automation.AutomationProperties.NameProperty), Is.EqualTo("Campground data refresh progress"));
             Window.Close();
             _ = ViewModel;
         }

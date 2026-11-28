@@ -339,10 +339,11 @@ namespace CampertronGUITests
             Assert.That(FocusName(Window), Is.EqualTo("Tab:System"));
             // System: the three themes, in order (the selectable folder text is not a stop), then since V011-2 the current
             // configuration's two actions (its values are selectable text, not stops), then since V011-1 Refresh campground
-            // data… (its confirmation's buttons are hidden until it is pressed); the last stop wraps
-            List<string?> System = PressTab(Window, 7);
+            // data… (its confirmation's buttons are hidden until it is pressed), then since v0.4.0's phase 18 (D138) Export and
+            // Import's Export settings… and Import settings…; the last stop wraps
+            List<string?> System = PressTab(Window, 9);
             Assert.That(System, Is.EqualTo(new[] { "SystemThemeButton", "LightThemeButton", "DarkThemeButton", "CopyConfigurationButton", "OpenConfigFolderButton",
-                "RefreshDatabaseButton", "Tab:Settings" }), string.Join(", ", System));
+                "RefreshDatabaseButton", "ExportSettingsButton", "ImportSettingsButton", "Tab:Settings" }), string.Join(", ", System));
             Assert.That(PressTab(Window, 1), Is.EqualTo(new[] { "Tab:System" }), "the row remembers System");
 
             // Campgrounds: its row's header, then By Park's first selector

@@ -1,0 +1,103 @@
+namespace Campertron
+{
+    // The desktop GUI's own words for Export and Import (v0.4.0's phase 18, D138; business-rules-gui §46): the card's heading,
+    // its description, its buttons and headings, the file dialogs' titles and suggested name, what is said when the platform
+    // gives no file dialog or no file on this computer, the confirmations' words and how the core's steps are laid out in the
+    // window. Only the desktop GUI says them, as the interactive console's own words are its own. Every word of a step both
+    // other UIs show is the transfer core's (the shared steps' words of Transfer.Flow and Transfer.Files, the package's and the
+    // import's own) and is shown as it gives it, never written again here. Fixed words: no value, secret, passphrase, path or
+    // exception's text. Public, with public constants, because the views bind them (x:Static).
+    public static class DesktopTransferWording
+    {
+        // ---- the card ----
+
+        public const string Heading = "Export and Import";
+        public const string Description = "Export writes your saved settings files and the search files you choose into one settings package file. "
+            + "Import reads one, shows what it would change on this computer, and changes nothing until you confirm.";
+        public const string ExportLabel = "Export settings…";
+        public const string ExportHelp = "Choose what to export, then where to save the settings package. Nothing is written until you confirm it.";
+        public const string ImportLabel = "Import settings…";
+        public const string ImportHelp = "Choose a settings package, then see what it would change. Nothing is written until you confirm it.";
+        public const string CancelLabel = "Cancel";
+        public const string CancelHelp = "Close this without exporting or importing anything (Escape)";
+        public const string DoneLabel = "Done";
+
+        // ---- the file dialogs ----
+
+        public const string ExportPickerTitle = "Export Campertron settings";
+        public const string ImportPickerTitle = "Import Campertron settings";
+        // a suggestion only: a settings package is recognized by its content, never by its name (D132), and any name will do
+        public const string SuggestedFileName = "Campertron settings.json";
+        public const string PickerUnavailable = "This computer gives Campertron no file dialog here, so it can't choose a file for a settings package. Nothing was changed.";
+        public const string NotLocal = "That file is not one Campertron can open directly on this computer (it may be in an online location). "
+            + "Choose a file on this computer or a USB drive. Nothing was changed.";
+
+        // ---- export ----
+
+        public const string ExportHeading = "Export settings";
+        public const string FilesHeading = "Settings files";
+        public const string SearchesHeading = "Search files";
+        public const string SecretsHeading = "Secrets (sensitive)";
+        public const string SecretsName = "Secrets";
+        // a secret's check box, for screen readers: set apart from the files' by its first word
+        public static string SecretName(string Words) => "Secret: " + Words;
+        public const string IncludeAllSearches = "Include every search file";
+        public const string LeaveAllSearchesOut = "Leave every search file out";
+        public const string ChooseFileLabel = "Choose where to save…";
+        public const string ChooseFileHelp = "Choose the settings package's file in the file dialog. Nothing is written yet.";
+        public const string ReviewHeading = "Review the export";
+        public const string WillHoldHeading = "It will hold";
+        public const string WillHoldSecretsHeading = "And these secrets, encrypted";
+        public static string WillWriteTo(string ShownName) => "It will be written to the file " + ShownName + ".";
+        public const string ReplaceLabel = "Replace the existing file with the new settings package";
+        public const string ReplaceNeeded = "Check Replace to write over the existing file, or choose another file.";
+        public const string ChooseAnotherFileLabel = "Choose another file…";
+        public const string PassphraseLabel = "Passphrase";
+        public const string PassphraseAgainLabel = "The same passphrase again";
+        public const string WriteLabel = "Write the settings package";
+        public const string WriteHelp = "Writes the settings package to the chosen file and reads it back. It can't be cancelled once it starts.";
+        public const string BackToChoicesLabel = "Back to the choices";
+
+        // ---- import ----
+
+        public const string ImportHeading = "Import settings";
+        public const string ImportPassphraseLabel = "Passphrase of the package";
+        public const string UnlockLabel = "Open the package";
+        public const string PackageHeading = "The settings package";
+        public const string ImportSecretsNote = "Each secret the package carries is imported unless you uncheck it. No secret is ever shown.";
+        public const string ShowPreviewLabel = "Show what the import would change";
+        public const string PreviewHeading = "What the import would change";
+        // the preview's parts, in the order of the core's preview
+        public const string FilesPart = "Files";
+        public const string KeptPart = "Kept from this computer";
+        public const string SecretsPart = "Secrets";
+        public const string OutputToPart = "outputTo";
+        public const string WarningsPart = "Warnings";
+        public const string RefusalsPart = "Why it can't be applied";
+        public const string BackupPart = "Backup";
+        public const string AfterPart = "After the import";
+        public const string ApplyLabel = "Apply the import…";
+        public const string ApplyHelp = "Asks once more before anything is written.";
+        public const string CantApply = "This import can't be applied as it is: the reasons are shown above. Change what is imported, or cancel.";
+        public const string ChangeChoicesLabel = "Change what is imported";
+        public const string ConfirmHeading = "Apply this import now?";
+        public const string ConfirmText = "Campertron writes the changes shown above to the settings folder, after keeping a backup of the files it replaces. "
+            + "Once it starts it can't be cancelled; it takes a moment.";
+        public const string ApplyNowLabel = "Apply now";
+        public const string DontApplyLabel = "Don't apply";
+        public const string DontApplyHelp = "Close this question without writing anything (Escape)";
+        public const string ShowPreviewAgainLabel = "Show the preview again";
+
+        // ---- steps that run a moment ----
+
+        public const string Reading = "Reading the settings package. This takes a moment.";
+        public const string BuildingPreview = "Building the preview. This takes a moment.";
+        public const string ProgressName = "Export and Import progress";
+        // a step that ended with an exception the core does not expect: its kind only, never its message
+        public static string Unexpected(string Kind) => "This step stopped because of an unexpected error (" + Kind + "), so its result is not known. "
+            + "Look at the settings folder and the chosen file before you try again.";
+
+        // Settings > System > Campground data while an import is applied: a refresh is not started then (D132)
+        public const string RefreshWhileImporting = "Unavailable while settings are being imported. Refresh the campground data when the import has finished.";
+    }
+}

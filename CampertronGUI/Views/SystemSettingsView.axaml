@@ -11,9 +11,9 @@
 	  words of Light and Dark are the shared form layer's (ThemeWording, D110: the web UI's system page shows them too). A choice takes effect at
 	  once and is saved for the next start as a preference of this application, apart from General.yaml, Email.yaml and
 	  the search files. Below it, since V011-2 (decision D60), the current configuration, read-only, once the startup has
-	  succeeded, and since V011-1 (decision D61) the campground data, with Refresh campground data…. The responsive layout
-	  (D106): below the wide width one centered column (the theme, the configuration, the campground data); from it up the
-	  theme on the left and the other two cards beside it.
+	  succeeded, and since V011-1 (decision D61) the campground data, with Refresh campground data…, and since v0.4.0's phase 18
+	  (D138) Export and Import. The responsive layout (D106): below the wide width one centered column (the theme, the
+	  configuration, the campground data, Export and Import); from it up the theme on the left and the other cards beside it.
 	-->
 	<ScrollViewer Name="SystemScrollViewer" Background="Transparent" HorizontalScrollBarVisibility="Disabled"
 	              VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" AutomationProperties.Name="System settings">
@@ -60,6 +60,10 @@
 				<!-- V011-1 (decision D61): the last refresh of the campground data and Refresh campground data…; null until the startup has succeeded. -->
 				<Panel IsVisible="{Binding HasCampgroundData}">
 					<views:CampgroundDataView Name="CampgroundDataContent" DataContext="{Binding CampgroundData}" />
+				</Panel>
+				<!-- v0.4.0's phase 18 (D138): Export and Import of the saved settings and search files; null until the startup has succeeded. -->
+				<Panel IsVisible="{Binding HasTransfer}">
+					<views:TransferView Name="TransferContent" DataContext="{Binding Transfer}" />
 				</Panel>
 			</StackPanel>
 		</views:ResponsiveColumns>

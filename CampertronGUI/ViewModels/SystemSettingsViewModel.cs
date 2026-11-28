@@ -22,6 +22,7 @@ namespace Campertron.ViewModels
         private bool _StatusIsError;
         private CurrentConfigurationViewModel? _Configuration;
         private CampgroundDataViewModel? _CampgroundData;
+        private TransferViewModel? _Transfer;
 
         internal SystemSettingsViewModel(ThemePreferenceStore Store, ThemeLoad Loaded, Action<ThemeChoice> Apply, Func<ThemeVariant?> Actual)
         {
@@ -71,6 +72,19 @@ namespace Campertron.ViewModels
             }
         }
         public bool HasCampgroundData => CampgroundData != null;
+
+        // Export and Import (v0.4.0's phase 18, D138): the shared transfer core's desktop adapter; null until the startup has
+        // succeeded (MainWindowViewModel sets it then, with the startup's settings folder). Showing it reads nothing
+        public TransferViewModel? Transfer
+        {
+            get => _Transfer;
+            internal set
+            {
+                this.RaiseAndSetIfChanged(ref _Transfer, value);
+                this.RaisePropertyChanged(nameof(HasTransfer));
+            }
+        }
+        public bool HasTransfer => Transfer != null;
 
         // where the theme of the start came from (the smoke test reports it)
         internal ThemePreferenceSource StartSource { get; }

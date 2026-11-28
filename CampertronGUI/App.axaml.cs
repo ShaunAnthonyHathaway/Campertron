@@ -121,6 +121,16 @@ namespace Campertron
             return Monitoring.BeginShutdown().Wait(Timeout);
         }
 
+        // After the window has closed (v0.4.0's phase 18, D138): waits for a step of Settings > System's Export and Import that
+        // still runs, above all a package's write or an import's apply, which can't be cancelled and end written and read back,
+        // or applied or rolled back (v0.4.0-settings-transfer.md §Cancellation boundary); its other steps (a read, a passphrase's
+        // check, a preview) write nothing and end in a moment. No time limit: the step's own operations are bounded. The UI thread
+        // is not involved. The task never faults.
+        internal void WaitForPendingTransfer()
+        {
+            MainViewModel?.PendingTransfer.Wait();
+        }
+
         internal bool WaitForPendingSearch(TimeSpan Timeout)
         {
             Task? Search = MainViewModel?.PendingSearch;

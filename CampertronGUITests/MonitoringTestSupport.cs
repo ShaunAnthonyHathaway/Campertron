@@ -47,6 +47,8 @@ namespace CampertronGUITests
         // what a send does after recording it; it throws to refuse it
         internal Action<string> Send = _ => { };
         internal int Prepared;
+        // set by a test to hold the monitoring's start in its preparation of the campground data until it is set
+        internal ManualResetEventSlim? HoldStart;
         // the monitoring's clock (fixed unless a test moves it)
         internal Func<DateTime> Clock = () => Fixed;
         private readonly List<(MainWindow Window, MainWindowViewModel ViewModel)> Shown = new();
@@ -68,6 +70,7 @@ namespace CampertronGUITests
             Answer = Available;
             Send = _ => { };
             Prepared = 0;
+            HoldStart = null;
             Clock = () => Fixed;
             Requested.Clear();
             Emails.Clear();
@@ -95,7 +98,8 @@ namespace CampertronGUITests
         [TearDown]
         public void MonitoringTearDown()
         {
-            // no test leaves a monitoring behind: its thread would use the next test's seams
+            // no test leaves a monitoring behind: its thread would use the next test's seams (a held start is let go first)
+            HoldStart?.Set();
             foreach ((MainWindow Window, MainWindowViewModel ViewModel) in Shown)
             {
                 if (Window.IsVisible)
@@ -161,17 +165,22 @@ namespace CampertronGUITests
         {
             Now = () => Clock(),
             Wait = Waited.Wait,
-            PrepareCampgroundData = (_, _) => Interlocked.Increment(ref Prepared),
+            PrepareCampgroundData = (_, _) =>
+            {
+                // a test may hold the monitoring's start here, while it is starting (v0.4.0's phase 18)
+                HoldStart?.Wait(Long);
+                Interlocked.Increment(ref Prepared);
+            },
             Ticker = Timers.Every
         };
 
         // the real window with these folders; Results and refresh seams of the test's (the Results tab's ticker is the test's)
         internal (MainWindow Window, MainWindowViewModel ViewModel) ShowWindow(ResultsSeams? Results = null, RefreshSeams? Refresh = null, RestartHandoff? Arrival = null,
-            SystemSettingsViewModel? System = null)
+            SystemSettingsViewModel? System = null, TransferSeams? Transfer = null)
         {
             File.Copy(GuiTestEnvironment.DbFile, Folders.In("RecreationDotOrg.db"), overwrite: true);
             var ViewModel = new MainWindowViewModel(() => new CampertronInternalConfig { ConfigPath = Folders.Config, CachePath = Folders.Cache },
-                Results ?? new ResultsSeams { Delay = Timers.Once, Ticker = Timers.Every, Time = Time }, System, Refresh, MonitoringSeams()) { Arrival = Arrival };
+                Results ?? new ResultsSeams { Delay = Timers.Once, Ticker = Timers.Every, Time = Time }, System, Refresh, MonitoringSeams(), Transfer) { Arrival = Arrival };
             var (Window, _) = ShowMainWindow(ViewModel);
             WaitForState(ViewModel, StartupState.Ready);
             Shown.Add((Window, ViewModel));
