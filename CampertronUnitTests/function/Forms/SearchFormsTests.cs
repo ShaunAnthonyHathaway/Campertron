@@ -144,6 +144,50 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(File_.AutoRun.Hint, Is.EqualTo(AutoRunWording.Hint));
         }
 
+        // D137: where the host's user runs searches on request, in the validation's words the forms show: the desktop GUI's and
+        // the web UI's Results tab by default, the interactive console's Results menu (UseSearchPlace, as the console's Searches
+        // composes its form); the notices' codes, severities and keys, the list's words and every other word are the same
+        [Test]
+        public void TheResultsPlace_IsTheHostsWord_InTheAutoRunMessage_AndTheFolderNotice()
+        {
+            Write(In("Bravo.yaml"), Search("Second trip", false));
+            SearchesViewModel Tab = Searches();
+            Tab.Show();
+            SearchesViewModel Menu = Searches();
+            Menu.UseSearchPlace(SearchPlace.Menu);
+            Menu.Show();
+            SearchFileViewModel TabFile = Tab.Files.Single();
+            SearchFileViewModel MenuFile = Menu.Files.Single();
+            static string Disabled(string Place) => "Not enabled (autoRun: false): the console's Search and email mode skip this search. The " + Place
+                + " runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.";
+            static object Identity(ConfigEditNotice N) => (N.Severity, N.Source, N.Code, N.Key, N.Index);
+
+            Assert.That(TabFile.AutoRun.MessageText, Is.EqualTo("Info: " + Disabled("Results tab")));
+            Assert.That(MenuFile.AutoRun.MessageText, Is.EqualTo("Info: " + Disabled("Results menu")));
+            Assert.That(MenuFile.Session.Notices.Select(Identity), Is.EqualTo(TabFile.Session.Notices.Select(Identity)));
+            Assert.That((MenuFile.ListDetails, MenuFile.ListStatus, MenuFile.ListAccessibleName, MenuFile.AutoRun.Hint),
+                Is.EqualTo((TabFile.ListDetails, TabFile.ListStatus, TabFile.ListAccessibleName, TabFile.AutoRun.Hint)), "the form's own words are not the validation's");
+            Assert.That(Tab.FolderNotice, Does.EndWith(" The Results tab still runs a search that is not enabled when you select it. To enable a search, check Enabled (autoRun) and save it."));
+            Assert.That(Menu.FolderNotice, Is.EqualTo(Tab.FolderNotice!.Replace(" The Results tab still runs ", " The Results menu still runs ")));
+            Assert.That(Menu.FolderNoticeIsWarning, Is.EqualTo(Tab.FolderNoticeIsWarning).And.True);
+
+            // a place given after the file is open: its words follow at once, and back
+            Tab.UseSearchPlace(SearchPlace.Menu);
+            Assert.That(TabFile.AutoRun.MessageText, Is.EqualTo("Info: " + Disabled("Results menu")));
+            Assert.That(Tab.FolderNotice, Is.EqualTo(Menu.FolderNotice));
+            Tab.UseSearchPlace(SearchPlace.Tab);
+            Assert.That(TabFile.AutoRun.MessageText, Is.EqualTo("Info: " + Disabled("Results tab")));
+
+            // with the monitoring's outputTo: the notice's last sentence (D73)
+            Tab.SetOutput(OutputType.Console, OutputType.Ntfy);
+            Menu.SetOutput(OutputType.Console, OutputType.Ntfy);
+            Assert.That(Tab.FolderNotice, Does.EndWith(" Until then, ntfy mode (outputTo: Ntfy) refuses to start. Searches can still be edited, saved and run in the Results tab."));
+            Assert.That(Menu.FolderNotice, Does.EndWith(" Until then, ntfy mode (outputTo: Ntfy) refuses to start. Searches can still be edited, saved and run in the Results menu."));
+            Assert.That(Menu.FolderNotice!.Replace("run in the Results menu.", "run in the Results tab."),
+                Is.EqualTo(Tab.FolderNotice!.Replace("the Searches tab", "the Searches menu").Replace("with New search,", "with New search file,")));
+            Assert.That(SearchesViewModel.MonitoringNotice(OutputType.Email, Array.Empty<ConfigDiagnostic>()), Is.EqualTo(SearchesViewModel.MonitoringNotice(OutputType.Email, Array.Empty<ConfigDiagnostic>(), SearchPlace.Tab)));
+        }
+
         [Test]
         public void TheFolderNotice_SaysWhatTheConsoleAndTheMonitoringWouldFind()
         {

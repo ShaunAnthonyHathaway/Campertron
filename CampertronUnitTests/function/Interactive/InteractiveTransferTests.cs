@@ -665,6 +665,32 @@ namespace CampertronUnitTests.function.Interactive
             AssertNoCanary(Terminal);
         }
 
+        // D137: the preview's findings are the shared validation's words for this console's place, its Results menu (the core's
+        // own preview with SearchPlace.Menu is the oracle), never a rewritten sentence; the desktop GUI's and the web UI's words
+        // keep their Results tab, and the decision and the revision are the same
+        [Test]
+        public void AnImportedSearchThatIsNotEnabled_SaysTheResultsMenuRunsIt_InTheSharedValidationsWords()
+        {
+            ReceiverFiles();
+            PackageFile(false, new[] { Entry(TransferEntryKind.General, "General.yaml", TransferApplyTestBase.PackageGeneral), Entry(TransferEntryKind.Search, "Trip.yaml", Trip.Replace("autoRun: true", "autoRun: false")) });
+            TransferPackage Package = TransferTestBase.Read(File.ReadAllBytes(Package_)).Package!;
+            TransferPreview Expected = TransferImport.Preview(Receiver, Package, TransferImportChoices.Everything, SearchPlace.Menu);
+            TransferPreview Others = TransferImport.Preview(Receiver, Package, TransferImportChoices.Everything);
+            var Terminal = new MenuTerminal(Script(IntoImport, new object[] { L(Package_), P(W.ShowPreview), P(W.BackToExportAndImport) }, OutToExit));
+            Dictionary<string, string> Before = Snapshot(Receiver);
+
+            Assert.That(Run(Terminal, Receiver), Is.Zero);
+            const string Menu = "Trip.yaml: Not enabled (autoRun: false): the console's Search and email mode skip this search. The Results menu runs it only when you select it, "
+                + "and checks it there as an enabled search, so some warnings shown here are errors there.";
+            Assert.That(Expected.Lines(), Has.One.EqualTo(Menu));
+            Assert.That(Others.Lines(), Has.One.EqualTo(Menu.Replace("The Results menu runs it", "The Results tab runs it")), "the desktop GUI's and the web UI's words");
+            Assert.That(Others.Revision, Is.EqualTo(Expected.Revision), "the same candidate and decisions");
+            AssertInOrder(Terminal, Expected.Lines().Select(Line => "  " + Line));
+            Assert.That(Terminal.Texts.Where(T => T.Contains("Results tab", StringComparison.Ordinal)), Is.Empty);
+            Assert.That(Snapshot(Receiver), Is.EqualTo(Before), "nothing applied");
+            AssertNoCanary(Terminal);
+        }
+
         [Test]
         public void AnEncryptedImport_AsksThePassphraseUnseen_SaysAWrongOneInOneSentence_AndImportsTheSecretsIntoTheCoresFiles()
         {
@@ -695,8 +721,16 @@ namespace CampertronUnitTests.function.Interactive
             ReceiverFiles();
             PackageFile(true, Usual.Append(TransferTestBase.SmtpSecret()).ToArray());
             string Text = File.ReadAllText(Package_);
-            int At = Text.IndexOf("\"ciphertext\": \"", StringComparison.Ordinal) + 20;
+            // one character of the ciphertext's base64 itself, the sixth or a later one, never one inside a JSON escape: the
+            // writer escapes "+" as \u002B, and a change inside an escape makes the file a damaged package, not a changed one
+            // (one run in about 64 did so before: CI #416's Windows job, §EI)
+            int At = Text.IndexOf("\"ciphertext\": \"", StringComparison.Ordinal) + 15;
+            for (int Characters = 0; Characters < 5 || Text[At] == '\\'; Characters++)
+            {
+                At += Text[At] == '\\' ? 6 : 1;
+            }
             File.WriteAllText(Package_, Text.Substring(0, At) + (Text[At] == 'A' ? 'B' : 'A') + Text.Substring(At + 1));
+            Assert.That(TransferTestBase.Read(File.ReadAllBytes(Package_)).Locked, Is.Not.Null, "still a package: only its ciphertext changed");
             Dictionary<string, string> Before = Snapshot(Receiver);
             var Terminal = new MenuTerminal(Script(IntoImport, new object[] { L(Package_), L(PassphraseCanary), Esc }, OutToExit));
 

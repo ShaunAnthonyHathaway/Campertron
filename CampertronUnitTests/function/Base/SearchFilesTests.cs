@@ -341,6 +341,28 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Files(), Is.EqualTo(new[] { "ZionConfig.yaml" }));
         }
 
+        // D137: the folder notice names where the host's user runs searches on request (the desktop GUI's and the web UI's
+        // Results tab by default, the interactive console's Results menu); its code, severity and every other word are the same
+        [Test]
+        public void TheFolderNotice_NamesTheHostsResultsPlace_AndDecidesTheSame()
+        {
+            const string TabEnd = " The Results tab still runs a search that is not enabled when you select it.";
+            const string MenuEnd = " The Results menu still runs a search that is not enabled when you select it.";
+            foreach (OutputType? Output in new OutputType?[] { null, OutputType.Console, OutputType.HtmlFile, OutputType.Email, OutputType.Ntfy })
+            {
+                ConfigDiagnostic Default = ConfigValidation.SearchFolderDiagnostic(1, false, Output)!;
+                ConfigDiagnostic Tab = ConfigValidation.SearchFolderDiagnostic(1, false, Output, SearchPlace.Tab)!;
+                ConfigDiagnostic Menu = ConfigValidation.SearchFolderDiagnostic(1, false, Output, SearchPlace.Menu)!;
+                Assert.That(Tab.ToString(), Is.EqualTo(Default.ToString()), "the default is the desktop GUI's and the web UI's");
+                Assert.That((Menu.Code, Menu.Severity, Menu.FileKind, Menu.FileName, Menu.Key), Is.EqualTo((Tab.Code, Tab.Severity, Tab.FileKind, Tab.FileName, Tab.Key)));
+                Assert.That(Tab.Message, Does.EndWith(TabEnd));
+                Assert.That(Menu.Message, Is.EqualTo(Tab.Message.Substring(0, Tab.Message.Length - TabEnd.Length) + MenuEnd));
+            }
+            Assert.That(ConfigValidation.SearchFolderDiagnostic(0, false, OutputType.Email, SearchPlace.Menu)!.ToString(),
+                Is.EqualTo(ConfigValidation.SearchFolderDiagnostic(0, false, OutputType.Email)!.ToString()), "no search file: no word of a place");
+            Assert.That(ConfigValidation.SearchFolderDiagnostic(1, true, null, SearchPlace.Menu), Is.Null);
+        }
+
         // V011-3: the library's words about autoRun say what the setting does for the console and the Results tab, and
         // none says that a search runs at a start
         [Test]

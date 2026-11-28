@@ -200,6 +200,62 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Yaml.CampertronConfigGetConfigs(Root), Is.Empty, "the console never runs a search that is not enabled, so it does not refuse it");
         }
 
+        // D137: where the host's user runs saved searches on request is the host's own word in SearchDisabled's sentence (the
+        // desktop GUI's and the web UI's Results tab by default, the interactive console's Results menu): only that word
+        // differs, never a diagnostic's code, severity, file, key, position or another message
+        [Test]
+        public void TheResultsPlace_IsOnlyAWordOfSearchDisabled_NeverItsDecision()
+        {
+            Assert.That((SearchPlace.Tab.Results, SearchPlace.Menu.Results), Is.EqualTo(("Results tab", "Results menu")));
+            static object Identity(ConfigDiagnostic D) => (D.Code, D.Severity, D.FileKind, D.FileName, D.Key, D.Index, D.Line, D.Column);
+            string Disabled = With("autoRun", "false").Replace("searchValue: 30", "searchValue: -5");
+            List<ConfigDiagnostic> Default = ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now);
+            List<ConfigDiagnostic> Tab = ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now, null, SearchPlace.Tab);
+            List<ConfigDiagnostic> Menu = ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now, null, SearchPlace.Menu);
+            Assert.That(Tab.Select(D => D.ToString()), Is.EqualTo(Default.Select(D => D.ToString())), "the default is the desktop GUI's and the web UI's, byte for byte");
+            Assert.That(Menu.Select(Identity), Is.EqualTo(Tab.Select(Identity)));
+            Assert.That(Menu.Where(D => D.Code != ConfigCode.SearchDisabled).Select(D => D.Message), Is.EqualTo(Tab.Where(D => D.Code != ConfigCode.SearchDisabled).Select(D => D.Message)));
+            Assert.That(Tab.Single(D => D.Code == ConfigCode.SearchDisabled).Message, Is.EqualTo("Not enabled (autoRun: false): the console's Search and email mode skip this "
+                + "search. The Results tab runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there."));
+            Assert.That(Menu.Single(D => D.Code == ConfigCode.SearchDisabled).Message, Is.EqualTo("Not enabled (autoRun: false): the console's Search and email mode skip this "
+                + "search. The Results menu runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there."));
+            foreach (OutputType? Output in new OutputType?[] { OutputType.Console, OutputType.Email, OutputType.Ntfy })
+            {
+                Assert.That(ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now, Output, SearchPlace.Menu).Select(Identity),
+                    Is.EqualTo(ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now, Output).Select(Identity)), Output.ToString());
+            }
+            // an enabled search (here with an error) says nothing of a place: the same diagnostics in every host
+            string Enabled = Disabled.Replace("autoRun: false", "autoRun: true");
+            Assert.That(ConfigValidation.ValidateSearch(Enabled, "Trip.yaml", Now, null, SearchPlace.Menu).Select(D => D.ToString()),
+                Is.EqualTo(ConfigValidation.ValidateSearch(Enabled, "Trip.yaml", Now).Select(D => D.ToString())));
+        }
+
+        // D137: the Results place's words and the sentences that name it are written once, in the shared layer: "Results menu"
+        // only in SearchPlace, each sentence only in its shared type, and no interactive console or transfer type holds either
+        // place's word (a host never rewrites a validation sentence or copies its rule; the Searches menu's note, which names the
+        // other UIs' words, and the shared constants a type uses are not its own words)
+        [Test]
+        public void TheResultsPlacesWords_AreWrittenOnce_InTheSharedLayer()
+        {
+            System.Reflection.Assembly Library = typeof(ConfigValidation).Assembly;
+            static bool InHost(Type T) => (T.Namespace ?? string.Empty).StartsWith("CampertronLibrary.function.Interactive", StringComparison.Ordinal)
+                || (T.Namespace ?? string.Empty).StartsWith("CampertronLibrary.function.Transfer", StringComparison.Ordinal);
+            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            var Shared = Library.GetTypes().Where(T => !InHost(T)).SelectMany(T => T.GetFields(Fields)).Where(F => F.IsLiteral && F.FieldType == typeof(string))
+                .Select(F => (string)F.GetRawConstantValue()!).ToHashSet(StringComparer.Ordinal);
+            List<(string Type, string Literal)> All = Library.GetTypes().Where(T => !T.IsNested)
+                .SelectMany(T => CampertronUnitTests.function.Transfer.TransferIl.Literals(new[] { T }).Select(L => (T.FullName!, L))).ToList();
+            IEnumerable<string> Holding(string Words) => All.Where(X => X.Literal.Contains(Words, StringComparison.Ordinal)).Select(X => X.Type).Distinct();
+
+            Assert.That(Holding("Results menu"), Is.EqualTo(new[] { typeof(SearchPlace).FullName }));
+            Assert.That(Holding("runs it only when you select it, and checks it there as an enabled search"), Is.EqualTo(new[] { typeof(ConfigValidation).FullName }));
+            Assert.That(Holding("still runs a search that is not enabled when you select it"), Is.EqualTo(new[] { typeof(ConfigValidation).FullName }));
+            Assert.That(Holding("Searches can still be edited, saved and run in the "), Is.EqualTo(new[] { typeof(CampertronLibrary.function.Forms.SearchesViewModel).FullName }));
+            Assert.That(All.Where(X => Library.GetType(X.Type) is Type T && InHost(T) && X.Literal.Contains("Results tab", StringComparison.Ordinal)
+                && X.Literal != CampertronLibrary.function.Interactive.Searches.InteractiveSearchesWording.SearchesNote && !Shared.Contains(X.Literal)).Select(X => X.Type + ": " + X.Literal), Is.Empty);
+            Assert.That(All.Count(X => X.Literal.Length > 0), Is.GreaterThan(1000), "the scan sees the library's literals");
+        }
+
         [Test]
         public void TheSearchsOwnSettings_AreWarnings_WhereTheSearchStillRuns()
         {
