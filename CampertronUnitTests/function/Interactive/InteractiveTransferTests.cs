@@ -898,6 +898,7 @@ namespace CampertronUnitTests.function.Interactive
             if (OperatingSystem.IsWindows())
             {
                 Assert.Ignore("Linux and macOS only: the earlier secret file is made readable by others through its mode");
+                return;
             }
             ReceiverFiles();
             PackageFile(true, Usual.Append(TransferTestBase.SmtpSecret()).ToArray());
@@ -994,6 +995,7 @@ namespace CampertronUnitTests.function.Interactive
             if (OperatingSystem.IsWindows())
             {
                 Assert.Ignore("Linux and macOS only: the topic's rule is read from Ntfy.yaml's mode here");
+                return;
             }
             ReceiverFiles();
             File.SetUnixFileMode(Path.Join(Receiver, "Ntfy.yaml"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
@@ -1032,6 +1034,7 @@ namespace CampertronUnitTests.function.Interactive
             if (OperatingSystem.IsWindows())
             {
                 Assert.Ignore("Linux and macOS only: Windows names can't hold a control character");
+                return;
             }
             SenderFiles();
             File.WriteAllText(Path.Join(Sender, "bad\u001b[2Jname.yaml"), "displayName: x\n");

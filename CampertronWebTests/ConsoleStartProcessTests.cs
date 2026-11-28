@@ -825,6 +825,7 @@ namespace CampertronWebTests
             File.WriteAllText(Path.Join(Console.Settings, "Trip.yaml"), "# a trip\ndisplayName: Trip\nautoRun: false\ncampgroundID: '232447'\n");
         }
 
+        [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
         private static void TransferReceiver(ConsoleProcess Console, string Password)
         {
             Directory.CreateDirectory(Console.Settings);
@@ -837,6 +838,7 @@ namespace CampertronWebTests
         // a plain export of the default choices, then its import into another settings folder, both through the menus' numbers
         // and Enter; TERM=dumb: no escape sequence; no secret of either computer is ever written to the terminal
         [Test]
+        [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
         public void Interactive_OnATerminal_ExportAndImport_APlainPackage_FromOneSettingsFolderToAnother()
         {
             string Password = "PwPlain-pty-" + Guid.NewGuid().ToString("N");
@@ -900,6 +902,7 @@ namespace CampertronWebTests
         // differ refused, a wrong one refused at import in one sentence, and the password imported into Campertron's own file;
         // TERM=xterm-256color: each new screen cleared
         [Test]
+        [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
         public void Interactive_OnATerminal_ExportAndImport_AnEncryptedPackage_HidesThePassphrase_AndRefusesAWrongOne()
         {
             string Password = "PwSecret-pty-" + Guid.NewGuid().ToString("N");
@@ -1009,6 +1012,7 @@ namespace CampertronWebTests
         // a stale preview refused in the real process (a file changed after the preview), the import applied after a new preview,
         // and an earlier secret file of Campertron's that can't be proven unneeded kept with the core's one warning
         [Test]
+        [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
         public void Interactive_OnATerminal_Import_RefusesAStalePreview_AndSaysItsCleanupWarning()
         {
             string Password = "PwStale-pty-" + Guid.NewGuid().ToString("N");

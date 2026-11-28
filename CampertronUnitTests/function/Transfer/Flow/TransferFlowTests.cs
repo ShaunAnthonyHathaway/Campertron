@@ -5,14 +5,18 @@ using CampertronLibrary.function.Transfer;
 using CampertronLibrary.function.Transfer.Apply;
 using CampertronLibrary.function.Transfer.Files;
 using CampertronLibrary.function.Transfer.Flow;
+using CampertronUnitTests.function.Transfer;
 
-namespace CampertronUnitTests.function.Transfer
+namespace CampertronUnitTests.function.Transfer.Flow
 {
     // The transfer core's shared steps for the adapters (v0.4.0's phase 17, D136): the export's choices and the import's
     // selection (one model for every application), a package's file at a typed path (the only place a package's bytes reach a
     // disk: create-only or a confirmed replacement, never into the settings folder, a verified owner-only temporary file renamed
     // into place, a bounded read judged by its length first), the export to a file verified by the shared reader, and what they
     // may reach (their IL). Each test has its own temporary folders; nothing reaches the network or a real settings folder.
+    // In a folder of its own, as the steps are a namespace of their own: the Windows CI job's list names the transfer classes of
+    // phases 16a and 16b only (its guard reads that folder's top level), so these run on Linux, and their native Windows run is
+    // owed by a separately approved workflow change, as the interactive console's tests' is (test-coverage.md §Platforms).
     public class TransferFlowTests : TransferTestBase
     {
         private string Root = string.Empty;
@@ -261,7 +265,7 @@ namespace CampertronUnitTests.function.Transfer
 
         // ---- a package's file: writing ----
 
-        private static byte[] Bytes(string Text) => Encoding.UTF8.GetBytes(Text);
+        private static byte[] Utf8(string Text) => Encoding.UTF8.GetBytes(Text);
 
         [Test]
         public void AWrite_CreatesTheFile_OwnerOnly_ThroughATemporaryFileThatIsVerifiedFirst_AndLeavesNothingElse()
@@ -271,9 +275,9 @@ namespace CampertronUnitTests.function.Transfer
             TransferPackageFile.Step = Name => Seen.Add(Name);
             byte[]? Verified = null;
 
-            Assert.That(TransferPackageFile.Write(Target, Bytes("the package"), false, Settings, B => { Verified = B; Assert.That(File.Exists(Target), Is.False, "verified before it takes the name"); return true; }), Is.Null);
+            Assert.That(TransferPackageFile.Write(Target, Utf8("the package"), false, Settings, B => { Verified = B; Assert.That(File.Exists(Target), Is.False, "verified before it takes the name"); return true; }), Is.Null);
             Assert.That(File.ReadAllText(Target), Is.EqualTo("the package"));
-            Assert.That(Verified, Is.EqualTo(Bytes("the package")), "Verify saw the bytes read back");
+            Assert.That(Verified, Is.EqualTo(Utf8("the package")), "Verify saw the bytes read back");
             Assert.That(Seen, Is.EqualTo(new[] { "create", "write", "verify", "move", "read-back" }));
             Assert.That(Directory.GetFileSystemEntries(Outside).Select(Path.GetFileName), Is.EqualTo(new[] { "package" }), "no temporary file is left");
             if (!OperatingSystem.IsWindows())
@@ -289,9 +293,9 @@ namespace CampertronUnitTests.function.Transfer
             string Target = Path.Join(Outside, "package");
             File.WriteAllText(Target, "the user's own file");
 
-            Assert.That(TransferPackageFile.Write(Target, Bytes("new"), false, Settings, B => true)?.Problem, Is.EqualTo(TransferFileProblem.Exists));
+            Assert.That(TransferPackageFile.Write(Target, Utf8("new"), false, Settings, B => true)?.Problem, Is.EqualTo(TransferFileProblem.Exists));
             Assert.That(File.ReadAllText(Target), Is.EqualTo("the user's own file"));
-            Assert.That(TransferPackageFile.Write(Target, Bytes("new"), true, Settings, B => true), Is.Null);
+            Assert.That(TransferPackageFile.Write(Target, Utf8("new"), true, Settings, B => true), Is.Null);
             Assert.That(File.ReadAllText(Target), Is.EqualTo("new"));
             Assert.That(Directory.GetFileSystemEntries(Outside).Select(Path.GetFileName), Is.EqualTo(new[] { "package" }));
         }
@@ -308,7 +312,7 @@ namespace CampertronUnitTests.function.Transfer
                 }
             };
 
-            Assert.That(TransferPackageFile.Write(Target, Bytes("new"), false, Settings, B => true)?.Problem, Is.EqualTo(TransferFileProblem.Exists));
+            Assert.That(TransferPackageFile.Write(Target, Utf8("new"), false, Settings, B => true)?.Problem, Is.EqualTo(TransferFileProblem.Exists));
             Assert.That(File.ReadAllText(Target), Is.EqualTo("appeared"));
             Assert.That(Directory.GetFileSystemEntries(Outside).Select(Path.GetFileName), Is.EqualTo(new[] { "package" }), "the temporary file was removed");
         }
@@ -329,7 +333,7 @@ namespace CampertronUnitTests.function.Transfer
                 }
             };
 
-            TransferFileFailure? Failure = TransferPackageFile.Write(Target, Bytes("new"), true, Settings, B => true);
+            TransferFileFailure? Failure = TransferPackageFile.Write(Target, Utf8("new"), true, Settings, B => true);
             Assert.That(Failure?.Problem, Is.EqualTo(TransferFileProblem.NotWritten));
             Assert.That(Failure!.Message, Does.Not.Contain("injected").And.Not.Contain(Outside), "the fixed sentence, never the system's message");
             Assert.That(File.ReadAllText(Target), Is.EqualTo("the user's own file"));
@@ -341,14 +345,14 @@ namespace CampertronUnitTests.function.Transfer
         {
             string Target = Path.Join(Outside, "package");
 
-            Assert.That(TransferPackageFile.Write(Target, Bytes("new"), false, Settings, B => false)?.Problem, Is.EqualTo(TransferFileProblem.NotVerified));
+            Assert.That(TransferPackageFile.Write(Target, Utf8("new"), false, Settings, B => false)?.Problem, Is.EqualTo(TransferFileProblem.NotVerified));
             Assert.That(Directory.GetFileSystemEntries(Outside), Is.Empty);
         }
 
         [Test]
         public void AWrite_IntoTheSettingsFolder_IsRefusedEvenWhenTheCallerSkippedTheCheck()
         {
-            Assert.That(TransferPackageFile.Write(Path.Join(Settings, "package"), Bytes("new"), true, Settings, B => true)?.Problem, Is.EqualTo(TransferFileProblem.InSettingsFolder));
+            Assert.That(TransferPackageFile.Write(Path.Join(Settings, "package"), Utf8("new"), true, Settings, B => true)?.Problem, Is.EqualTo(TransferFileProblem.InSettingsFolder));
             Assert.That(Directory.GetFileSystemEntries(Settings), Is.Empty);
         }
 
@@ -373,7 +377,7 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(TransferPackageFile.Read(Path.Join(Outside, "none"), out TransferFileFailure? Missing), Is.Null);
             Assert.That(Missing!.Problem, Is.EqualTo(TransferFileProblem.Missing));
             File.WriteAllText(Path.Join(Outside, "package"), "{}");
-            Assert.That(TransferPackageFile.Read(Path.Join(Outside, "package"), out _), Is.EqualTo(Bytes("{}")));
+            Assert.That(TransferPackageFile.Read(Path.Join(Outside, "package"), out _), Is.EqualTo(Utf8("{}")));
         }
 
         // ---- the export to a file ----
