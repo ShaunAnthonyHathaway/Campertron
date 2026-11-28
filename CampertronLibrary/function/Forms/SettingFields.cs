@@ -14,20 +14,33 @@ namespace CampertronLibrary.function.Forms
         private bool _IsChanged;
         private bool _IsEditable = true;
         private string? _LockReason;
+        private string _Hint;
 
         protected SettingField(string Key, string Label, string Hint)
         {
             this.Key = Key;
             this.Label = Label;
-            this.Hint = Hint;
+            _Hint = Hint;
         }
 
         // the YAML key (camelCase)
         public string Key { get; }
         // the visible label, with its access key marked by "_"
         public string Label { get; }
-        // what the setting does (fixed text)
-        public string Hint { get; }
+        // what the setting does (fixed text); since D138 a form gives a field the words of its host's place (SearchPlace), as
+        // autoRun's hint names the host's Results place
+        public string Hint
+        {
+            get => _Hint;
+            internal set
+            {
+                if (_Hint != value)
+                {
+                    this.RaiseAndSetIfChanged(ref _Hint, value);
+                    this.RaisePropertyChanged(nameof(HelpText));
+                }
+            }
+        }
         public string AccessibleName => Label.Replace("_", "");
 
         public string? Message

@@ -232,8 +232,9 @@ namespace CampertronUnitTests.function.Base
 
         // D137: the Results place's words and the sentences that name it are written once, in the shared layer: "Results menu"
         // only in SearchPlace, each sentence only in its shared type, and no interactive console or transfer type holds either
-        // place's word (a host never rewrites a validation sentence or copies its rule; the Searches menu's note, which names the
-        // other UIs' words, and the shared constants a type uses are not its own words)
+        // place's word (a host never rewrites a validation sentence or copies its rule; the shared constants a type uses are not
+        // its own words). Since D138 autoRun's hint and New search's note and result too, and the Searches menu's note names no
+        // other UI's Results tab any more, so no exception is left
         [Test]
         public void TheResultsPlacesWords_AreWrittenOnce_InTheSharedLayer()
         {
@@ -251,8 +252,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Holding("runs it only when you select it, and checks it there as an enabled search"), Is.EqualTo(new[] { typeof(ConfigValidation).FullName }));
             Assert.That(Holding("still runs a search that is not enabled when you select it"), Is.EqualTo(new[] { typeof(ConfigValidation).FullName }));
             Assert.That(Holding("Searches can still be edited, saved and run in the "), Is.EqualTo(new[] { typeof(CampertronLibrary.function.Forms.SearchesViewModel).FullName }));
-            Assert.That(All.Where(X => Library.GetType(X.Type) is Type T && InHost(T) && X.Literal.Contains("Results tab", StringComparison.Ordinal)
-                && X.Literal != CampertronLibrary.function.Interactive.Searches.InteractiveSearchesWording.SearchesNote && !Shared.Contains(X.Literal)).Select(X => X.Type + ": " + X.Literal), Is.Empty);
+            Assert.That(Holding(" selects enabled searches by default and runs one that is "), Is.EqualTo(new[] { typeof(CampertronLibrary.function.Forms.AutoRunWording).FullName }));
+            Assert.That(Holding("and the console's Search and email mode run it once you enable it and save."),
+                Is.EquivalentTo(new[] { typeof(CampertronLibrary.function.Forms.SearchesWording).FullName, typeof(SearchFiles).FullName }));
+            Assert.That(All.Where(X => Library.GetType(X.Type) is Type T && InHost(T) && (X.Literal.Contains("Results tab", StringComparison.Ordinal) || X.Literal.Contains("Results menu", StringComparison.Ordinal))
+                && !Shared.Contains(X.Literal)).Select(X => X.Type + ": " + X.Literal), Is.Empty);
+            Assert.That(CampertronLibrary.function.Interactive.Searches.InteractiveSearchesWording.SearchesNote, Does.Not.Contain("Results"), "D138: the note explains no other UI's place");
             Assert.That(All.Count(X => X.Literal.Length > 0), Is.GreaterThan(1000), "the scan sees the library's literals");
         }
 

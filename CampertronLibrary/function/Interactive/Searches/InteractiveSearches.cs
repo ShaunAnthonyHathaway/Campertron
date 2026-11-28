@@ -156,7 +156,7 @@ namespace CampertronLibrary.function.Interactive.Searches
         // default; the new file, or null when nothing was created (Ended: the input ended)
         private static SearchFileViewModel? NewSearch(InteractivePrompts Prompts, SearchesViewModel Searches, out bool Ended)
         {
-            string? Name = NewSearchName(Prompts, out Ended);
+            string? Name = NewSearchName(Prompts, Searches, out Ended);
             if (Name == null)
             {
                 return null;
@@ -170,12 +170,13 @@ namespace CampertronLibrary.function.Interactive.Searches
         // New search's questions (the form's help and note, the name exactly as typed, then "Create the search file now?",
         // No by default): the name to hand to the form, or null when nothing is to be created (Ended: the input ended). Since
         // v0.4.0's phase 12 (D128) the console's guided setup asks them too, before the shared guided setup's New search
-        internal static string? NewSearchName(InteractivePrompts Prompts, out bool Ended)
+        internal static string? NewSearchName(InteractivePrompts Prompts, SearchesViewModel Searches, out bool Ended)
         {
             Ended = false;
             Prompts.Heading(SW.Plain(SW.NewSearchLabel));
             Prompts.Say(SW.NewSearchHelp);
-            Prompts.Say(SW.NewSearchNote);
+            //the form's note in this console's words (its Results menu, D138)
+            Prompts.Say(Searches.NewSearchNoteText);
             Prompts.Say(W.NameHow);
             PromptResult<string> Name = Prompts.Text(SW.NewSearchName, false, Trim: false);
             if (!Name.IsAnswered)

@@ -202,6 +202,9 @@ namespace CampertronWebTests
             Assert.That(Page, Does.Contain("Not enabled (autoRun: false): the console's Search and email mode skip this search. The Results tab runs it only when you select it, "
                 + "and checks it there as an enabled search, so some warnings shown here are errors there."));
             Assert.That(List + Page, Does.Not.Contain("Results menu"));
+            //D138: autoRun's hint and New search's note name the Results tab too (the interactive console's say its Results menu)
+            Assert.That(List, Does.Contain("A new search starts from the example search and is not enabled: the Results tab runs it when you select it, "));
+            Assert.That(Page, Does.Contain("The Results tab selects enabled searches by default and runs one that is not enabled when you select it."));
         }
 
         [Test]

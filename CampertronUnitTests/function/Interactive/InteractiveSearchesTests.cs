@@ -369,7 +369,8 @@ namespace CampertronUnitTests.function.Interactive
 
         // D137: the shared validation's words for where saved searches are run on request name this console's Results menu (the
         // desktop GUI and the web UI keep their Results tab): the field's message is the shared form's, composed as this console
-        // composes it (UseSearchPlace), never rewritten; the field's own hint and the decision are the same as the other UIs'
+        // composes it (UseSearchPlace), never rewritten; the decision is the same as the other UIs'. Since D138 the field's own
+        // hint names the Results menu too, the form's own words for this console's place
         [Test]
         public void ANotEnabledSearch_SaysTheResultsMenuRunsIt_InTheSharedValidationsWords()
         {
@@ -386,10 +387,12 @@ namespace CampertronUnitTests.function.Interactive
             SearchFileViewModel Shown = Console_.Files.Single(F => F.FileName == "Bravo.yaml");
             Assert.That(Shown.AutoRun.MessageText, Is.EqualTo(Menu), "the shared form's own message for this console's place");
             Assert.That(Terminal.Texts, Does.Contain(Menu));
-            Assert.That(Terminal.Texts, Does.Contain(Shown.AutoRun.Hint), "the field's hint is the form's, unchanged");
-            Assert.That(Terminal.Texts.Where(T => T.Contains("The Results tab runs it", StringComparison.Ordinal)), Is.Empty);
+            Assert.That(Terminal.Texts, Does.Contain(Shown.AutoRun.Hint), "the field's hint is the form's for this console's place");
+            Assert.That(Shown.AutoRun.Hint, Is.EqualTo(AutoRunWording.HintIn(SearchPlace.Menu)).And.Contain(" The Results menu selects enabled searches by default "));
+            Assert.That(Terminal.Texts.Where(T => T.Contains("Results tab", StringComparison.Ordinal)), Is.Empty, "D138: no word of this console names the Results tab");
             SearchFileViewModel Other = Form(Folder).Files.Single(F => F.FileName == "Bravo.yaml");
             Assert.That(Other.AutoRun.MessageText, Is.EqualTo(Menu.Replace("The Results menu runs it", "The Results tab runs it")), "the desktop GUI's and the web UI's words");
+            Assert.That(Other.AutoRun.Hint, Is.EqualTo(Shown.AutoRun.Hint.Replace(" The Results menu selects ", " The Results tab selects ")).And.EqualTo(AutoRunWording.Hint), "the desktop GUI's and the web UI's hint");
             Assert.That(Shown.Session.Notices.Select(N => (N.Severity, N.Code, N.Key)), Is.EqualTo(Other.Session.Notices.Select(N => (N.Severity, N.Code, N.Key))), "the same decision");
             Assert.That(Text(Bravo), Is.EqualTo(BravoText), "nothing written");
             AssertNoSecret(Terminal);
@@ -435,6 +438,8 @@ namespace CampertronUnitTests.function.Interactive
             string Other = Path.Join(Secrets, "oracle-new");
             Directory.CreateDirectory(Other);
             SearchesViewModel Shared = Form(Other);
+            //composed as this console composes it: its Searches menu and Results menu (PT1, D137, D138)
+            Shared.UseSearchPlace(SearchPlace.Menu);
             Shared.NewSearchName = "Yosemite weekends";
             Shared.NewSearch();
             string Created = In("Yosemite weekends.yaml");
@@ -451,7 +456,12 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Saved.ExcludeCampsiteType, Is.EqualTo(new[] { "GROUP TENT ONLY AREA NONELECTRIC" }));
             Assert.That(Terminal.Prompts, Does.Contain("New search file name (optional, Enter leaves it empty): "));
             Assert.That(Terminal.Prompts, Does.Contain("Create the search file now? [y/N]: "));
-            Assert.That(Terminal.Texts, Does.Contain(SearchesWording.NewSearchHelp).And.Contain(SearchesWording.NewSearchNote));
+            Assert.That(Terminal.Texts, Does.Contain(SearchesWording.NewSearchHelp).And.Contain(SearchesWording.NewSearchNoteIn(SearchPlace.Menu)));
+            //D138: New search's note and result name this console's Results menu; the desktop GUI's and the web UI's say the Results tab
+            Assert.That(Terminal.Texts, Does.Contain("Info: Created Yosemite weekends.yaml with the example search's settings. It is not enabled (autoRun: false): "
+                + "the Results menu runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
+            Assert.That(SearchesWording.NewSearchNoteIn(SearchPlace.Menu), Is.EqualTo(SearchesWording.NewSearchNote.Replace("the Results tab runs it", "the Results menu runs it")));
+            Assert.That(Terminal.Texts.Where(T => T.Contains("Results tab", StringComparison.Ordinal)), Is.Empty);
             AssertNoSecret(Terminal);
             AssertNothingSentOrStarted();
         }
@@ -1148,7 +1158,7 @@ namespace CampertronUnitTests.function.Interactive
             }
             foreach (string Later in new[] { "Delete", "Rename", "Run the search", "Search now", "Results page", "Start the monitoring", "same campsite", "Refresh campground data", "Export", "Beam", "Guided setup" })
             {
-                Assert.That(All.Replace("the Results tab is the desktop app's Results tab and the web UI's Results page", string.Empty), Does.Not.Contain(Later),
+                Assert.That(All, Does.Not.Contain(Later),
                     "no choice of a later phase, no TD-65 option");
             }
             Assert.That(Literals.Where(S => S.Any(char.IsControl)), Is.Empty, "no escape sequence or control character of its own");
