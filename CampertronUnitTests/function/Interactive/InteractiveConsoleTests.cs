@@ -79,16 +79,16 @@ namespace CampertronUnitTests.function.Interactive
         // ---- the main menu ----
 
         [Test]
-        public void TheMainMenu_IsStatusNotificationsSettingsSearchesCampgroundsResultsMonitoringGuidedSetupHelpAndExit_Only()
+        public void TheMainMenu_IsStatusNotificationsSettingsSearchesCampgroundsResultsMonitoringGuidedSetupExportAndImportHelpAndExit_Only()
         {
-            Assert.That(InteractiveConsole.MainMenu().Select(Item => Item.Label), Is.EqualTo(new[] { "Status", "Notifications", "Settings", "Searches", "Campgrounds", "Results", "Monitoring", "Guided setup", "Help", "Exit" }),
-                "phase 7 adds Notifications (D122), phase 7a Settings (D123), phase 8 Searches (D124), phase 9 Campgrounds (D125), phase 10 Results (D126), phase 11 Monitoring (D127) and phase 12 Guided setup (D128) before Help; no capability of a later phase");
+            Assert.That(InteractiveConsole.MainMenu().Select(Item => Item.Label), Is.EqualTo(new[] { "Status", "Notifications", "Settings", "Searches", "Campgrounds", "Results", "Monitoring", "Guided setup", "Export and Import", "Help", "Exit" }),
+                "phase 7 adds Notifications (D122), phase 7a Settings (D123), phase 8 Searches (D124), phase 9 Campgrounds (D125), phase 10 Results (D126), phase 11 Monitoring (D127), phase 12 Guided setup (D128) and phase 17 Export and Import (D136) before Help; no capability of a later phase");
         }
 
         [Test]
         public void Exit_EndsTheConsoleWithZero_AfterTheTitleTheIntroductionAndTheMenu()
         {
-            var Terminal = new ScriptedTerminal(Line("10"));
+            var Terminal = new ScriptedTerminal(Line("11"));
 
             Assert.That(Run(Terminal), Is.EqualTo(InteractiveConsole.ExitCodeDone));
             //since D130 (PT1): the screen cleared first, then the branding (the plain name: this terminal's width is not known)
@@ -100,8 +100,8 @@ namespace CampertronUnitTests.function.Interactive
                 (ScriptedTerminal.Out, ""), (HeadingKind, "Main menu"),
                 (ScriptedTerminal.Out, "  1. Status"), (ScriptedTerminal.Out, "  2. Notifications"), (ScriptedTerminal.Out, "  3. Settings"),
                 (ScriptedTerminal.Out, "  4. Searches"), (ScriptedTerminal.Out, "  5. Campgrounds"), (ScriptedTerminal.Out, "  6. Results"), (ScriptedTerminal.Out, "  7. Monitoring"),
-                (ScriptedTerminal.Out, "  8. Guided setup"), (ScriptedTerminal.Out, "  9. Help"), (ScriptedTerminal.Out, "  10. Exit"),
-                (PromptKind, "Choose a number from 1 to 10: ")
+                (ScriptedTerminal.Out, "  8. Guided setup"), (ScriptedTerminal.Out, "  9. Export and Import"), (ScriptedTerminal.Out, "  10. Help"), (ScriptedTerminal.Out, "  11. Exit"),
+                (PromptKind, "Choose a number from 1 to 11: ")
             }));
             Assert.That(Terminal.Reads, Is.EqualTo(1));
         }
@@ -130,7 +130,7 @@ namespace CampertronUnitTests.function.Interactive
         [Test]
         public void CtrlC_AtTheMainMenu_StopsTheConsole_WithStoppedAnd130()
         {
-            var Terminal = new ScriptedTerminal(CtrlC, Line("10"));
+            var Terminal = new ScriptedTerminal(CtrlC, Line("11"));
 
             Assert.That(Run(Terminal), Is.EqualTo(InteractiveConsole.ExitCodeStopped));
             Assert.That(InteractiveConsole.ExitCodeStopped, Is.EqualTo(130));
@@ -142,7 +142,7 @@ namespace CampertronUnitTests.function.Interactive
         [Test]
         public void Esc_AtTheMainMenu_HasNothingToCancel_AndTheMenuStays_AlsoAgainAndAgain()
         {
-            var Terminal = new ScriptedTerminal(Esc, Esc, Esc, Esc, Esc, Line("10"));
+            var Terminal = new ScriptedTerminal(Esc, Esc, Esc, Esc, Esc, Line("11"));
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
             Assert.That(Terminal.Texts.Count(T => T == "There is nothing to cancel here. Choose Exit to leave."), Is.EqualTo(5));
@@ -153,11 +153,11 @@ namespace CampertronUnitTests.function.Interactive
         [Test]
         public void AnAnswerThatIsNotAChoice_OrNone_IsToldAndTheMenuComesAgain()
         {
-            var Terminal = new ScriptedTerminal(Line("11"), Line(""), Line("exit"), Line("10"));
+            var Terminal = new ScriptedTerminal(Line("12"), Line(""), Line("exit"), Line("11"));
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
-            Assert.That(Terminal.Texts.Count(T => T == "That is not one of the choices. Type a number from 1 to 10."), Is.EqualTo(2));
-            Assert.That(Terminal.Texts.Count(T => T == "Type the number of a choice, from 1 to 10, then press Enter."), Is.EqualTo(1));
+            Assert.That(Terminal.Texts.Count(T => T == "That is not one of the choices. Type a number from 1 to 11."), Is.EqualTo(2));
+            Assert.That(Terminal.Texts.Count(T => T == "Type the number of a choice, from 1 to 11, then press Enter."), Is.EqualTo(1));
             Assert.That(Terminal.OfKind(HeadingKind).Count(T => T == "Main menu"), Is.EqualTo(4));
         }
 
@@ -257,14 +257,14 @@ namespace CampertronUnitTests.function.Interactive
         public void OnANarrowTerminal_EveryLineFits_ButAWordLongerThanALine()
         {
             Directory.CreateDirectory(Settings);
-            var Terminal = new ScriptedTerminal(Line("1"), Line("9"), Line("10")) { TerminalWidth = 20 };
+            var Terminal = new ScriptedTerminal(Line("1"), Line("10"), Line("11")) { TerminalWidth = 20 };
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
             List<string> TooLong = Terminal.Written.Where(W => W.Kind != PromptKind).Select(W => W.Text).Where(T => T.Length > 20).ToList();
             Assert.That(TooLong.Where(T => T.Trim().Contains(' ')), Is.Empty, "only a single word (a path) can be longer than the line");
             //since D130: Status and Help are screens of their own, so the main menu after each asks for Enter first
-            Assert.That(Terminal.OfKind(PromptKind), Is.EqualTo(new[] { "Choose a number from 1 to 10: ", InteractiveWording.PressEnter, "Choose a number from 1 to 10: ",
-                InteractiveWording.PressEnter, "Choose a number from 1 to 10: " }));
+            Assert.That(Terminal.OfKind(PromptKind), Is.EqualTo(new[] { "Choose a number from 1 to 11: ", InteractiveWording.PressEnter, "Choose a number from 1 to 11: ",
+                InteractiveWording.PressEnter, "Choose a number from 1 to 11: " }));
         }
 
         // ---- help ----
@@ -272,7 +272,7 @@ namespace CampertronUnitTests.function.Interactive
         [Test]
         public void Help_ExplainsTheConsole_AndOffersNothingItCantDo()
         {
-            var Terminal = new ScriptedTerminal(Line("9"), Line("10"));
+            var Terminal = new ScriptedTerminal(Line("10"), Line("11"));
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
             Assert.That(Terminal.OfKind(HeadingKind), Does.Contain("Help"));
@@ -306,10 +306,13 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Help, Does.Contain("Guided setup: set up the unattended monitoring step by step"), "phase 12's Guided setup (D128)");
             Assert.That(Help, Does.Contain("starts where the saved files say, so you can leave at any time and come back later"));
             Assert.That(Help, Does.Contain("It never starts the monitoring by itself: at the end it offers Start the monitoring."));
-            foreach (string Later in new[] { "Beam", "Export", "Import", "Settings >", "monitoring now",
+            Assert.That(Help, Does.Contain("Export and Import: Export writes the saved settings files and the search files you choose into one settings package file"), "phase 17's Export and Import (D136)");
+            Assert.That(Help, Does.Contain("Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you include each one"));
+            //since phase 17 (D136) Export and Import are offered; Beam stays a later phase's
+            foreach (string Later in new[] { "Beam", "Settings >", "monitoring now",
                 "search now", "Search now", "setup code", "same campsite", "service", "login" })
             {
-                Assert.That(Help, Does.Not.Contain(Later), "no capability of a later phase is offered (the transfer, TD-65's option, a background service or a start at login)");
+                Assert.That(Help, Does.Not.Contain(Later), "no capability of a later phase is offered (Beam, TD-65's option, a background service or a start at login)");
             }
         }
 
@@ -369,7 +372,7 @@ namespace CampertronUnitTests.function.Interactive
             File.WriteAllText(Path.Join(Settings, "Camp.History"), Sentinel + "-history");
             List<string> Before = Snapshot(Settings);
 
-            var Terminal = new ScriptedTerminal(Line("1"), Line("10"));
+            var Terminal = new ScriptedTerminal(Line("1"), Line("11"));
             int Code = Run(Terminal);
             List<(string Label, string Value)> Facts = InteractiveConsole.Status(Session(new ScriptedTerminal()));
 
@@ -458,7 +461,7 @@ namespace CampertronUnitTests.function.Interactive
             string Written = Out.ToString();
             Assert.That(Written.Contains('\u001b'), Is.False, "no escape sequence: no color, no cursor movement, no clearing (an ordinal check)");
             Assert.That(Written.Where(C => char.IsControl(C) && C != '\r' && C != '\n'), Is.Empty);
-            Assert.That(Written, Does.Contain("Choose a number from 1 to 10: 1" + Environment.NewLine), "the answer is written back after its question");
+            Assert.That(Written, Does.Contain("Choose a number from 1 to 11: 1" + Environment.NewLine), "the answer is written back after its question");
             Assert.That(Written, Does.Contain("Status (read only: nothing is changed)"));
             Assert.That(Written, Does.Contain("There is nothing to cancel here. Choose Exit to leave."));
             Assert.That(Err.ToString(), Is.Empty);
@@ -470,7 +473,7 @@ namespace CampertronUnitTests.function.Interactive
             ConsoleUi.Current = Terminal_(true);
             var Colors = new List<string>();
             ConsoleUi.ApplyColor = Color => Colors.Add(Color?.ToString() ?? "reset");
-            var Terminal = new ConsoleTerminal(ConsoleUi.Current, Keys("10\r"), () => false, V => { });
+            var Terminal = new ConsoleTerminal(ConsoleUi.Current, Keys("11\r"), () => false, V => { });
 
             Assert.That(InteractiveConsole.Run(Session(Terminal)), Is.EqualTo(0));
             //since D130: the branding first, in the no-argument menu's logo color
@@ -485,7 +488,7 @@ namespace CampertronUnitTests.function.Interactive
             ConsoleUi.Current = Terminal_(true);
             ConsoleUi.ApplyColor = Color => { };
             //Status, Enter at "Press Enter to continue.", Exit
-            var Terminal = new ConsoleTerminal(ConsoleUi.Current, Keys("1\r\r10\r"), () => false, V => { });
+            var Terminal = new ConsoleTerminal(ConsoleUi.Current, Keys("1\r\r11\r"), () => false, V => { });
 
             Assert.That(InteractiveConsole.Run(Session(Terminal)), Is.EqualTo(0));
             string Written = Out.ToString();
@@ -500,7 +503,7 @@ namespace CampertronUnitTests.function.Interactive
         public void OnATerminalWithoutControlSequences_NothingIsCleared_AndEachNewScreenFollowsBelow()
         {
             ConsoleUi.Current = Terminal_(false);
-            var Terminal = new ConsoleTerminal(ConsoleUi.Current, Keys("1\r\r10\r"), () => false, V => { });
+            var Terminal = new ConsoleTerminal(ConsoleUi.Current, Keys("1\r\r11\r"), () => false, V => { });
 
             Assert.That(InteractiveConsole.Run(Session(Terminal)), Is.EqualTo(0));
             Assert.That(Out.ToString().Contains('\u001b'), Is.False, "not one control sequence (a dumb terminal, or no TERM)");

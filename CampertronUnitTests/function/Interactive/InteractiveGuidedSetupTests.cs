@@ -252,12 +252,13 @@ namespace CampertronUnitTests.function.Interactive
         public void TheMainMenu_HasGuidedSetupAfterMonitoring_AndBeforeHelp_AndHelpSaysWhatItDoes()
         {
             Assert.That(InteractiveConsole.MainMenu().Select(I => I.Label),
-                Is.EqualTo(new[] { "Status", "Notifications", "Settings", "Searches", "Campgrounds", "Results", "Monitoring", Guided, "Help", "Exit" }));
+                Is.EqualTo(new[] { "Status", "Notifications", "Settings", "Searches", "Campgrounds", "Results", "Monitoring", Guided, "Export and Import", "Help", "Exit" }));
             Assert.That(W.GuidedSetup, Is.EqualTo(GW.Heading), "the shared name");
             string Help = string.Join("\n", InteractiveWording.HelpLines);
             Assert.That(Help, Does.Contain("Guided setup: set up the unattended monitoring step by step"));
             Assert.That(Help, Does.Contain("It never starts the monitoring by itself"));
-            foreach (string Later in new[] { "Export", "Import", "Beam", "same campsite", "blank" })
+            //since phase 17 (D136) Export and Import are offered; Beam and D120's corrections stay later phases
+            foreach (string Later in new[] { "Beam", "same campsite", "blank" })
             {
                 Assert.That(Help, Does.Not.Contain(Later), "no capability of a later phase");
             }

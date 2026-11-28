@@ -1,0 +1,56 @@
+using CampertronLibrary.function.Base;
+
+namespace CampertronLibrary.function.Transfer.Flow
+{
+    // The words of Export's and Import's steps that every adapter shows (v0.4.0's phase 17, D136; §Interface parity: written once
+    // here, as the shared form layer's words are, ER-37). The package's, the export's and the import's own refusals and results
+    // stay the core's (TransferWording, TransferImportWording, TransferFileWording). Fixed words: no value, secret, passphrase,
+    // path or system message; a name only where the caller gives one that passed the name rules.
+    internal static class TransferFlowWording
+    {
+        private static string Capitalized(string Words) => char.ToUpperInvariant(Words[0]) + Words.Substring(1);
+
+        private static string FileOf(TransferSecretKind Secret) => Secret == TransferSecretKind.SmtpPassword ? ConfigFiles.EmailFileName : ConfigFiles.NtfyFileName;
+
+        // ---- export ----
+
+        internal const string ExportExplanation = "Export writes the saved settings files and the search files you choose into one settings package file, which Import reads on another computer (or on this one). Only what is saved is exported: an unsaved change never is.";
+        internal const string NeverExported = "Web.yaml (the web UI's settings), Camp.History, the campground data, backups and every other file are never exported.";
+        internal const string SecretsExplanation = "Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you choose each one. A package with a secret is encrypted with a passphrase you choose.";
+        internal const string ExportUnsaved = "Save or discard your unsaved changes to the settings or search files first; nothing was exported.";
+        internal const string NothingToExport = "There is nothing to export: the settings folder has no settings file and no search file.";
+        // a listed search file whose name the name rules refuse (a file made by hand): its name as the caller shows it safely
+        internal static string SearchNotOffered(string ShownName) => $"{ShownName} can't be exported: its name is not one Campertron accepts for a search file.";
+        internal const string PlainPackage = "This package will not be encrypted, because it holds no secret: whoever has the file can read its settings (email addresses, server names and campgrounds, for example). Its checksums detect damage only, not a change someone made on purpose.";
+        internal const string EncryptedPackage = "This package holds a secret, so it will be encrypted with a passphrase you choose, of 10 to 128 characters. Campertron can't recover a forgotten passphrase, and the package can't be read without it.";
+        internal const string PassphrasesDiffer = "The two passphrases are not the same, so nothing was written. Type the passphrase again.";
+        internal const string Writing = "Writing the settings package. This takes a moment.";
+        internal const string WritingEncrypted = "Encrypting and writing the settings package. This takes a moment.";
+        internal const string StillWriting = "The settings package is being written and can't be cancelled now; it ends in a moment.";
+        internal const string NothingWritten = "Nothing was written.";
+
+        internal static string Exported(int Files, bool Encrypted, int Secrets) =>
+            $"The settings package was written and read back: it holds {Count(Files, "settings or search file", "settings and search files")}"
+            + (Encrypted ? $" and {Count(Secrets, "secret", "secrets")}, encrypted with your passphrase." : ", not encrypted.");
+
+        // ---- import ----
+
+        internal const string ImportExplanation = "Import reads a settings package, shows what it would change on this computer, and writes nothing until you confirm. A search file the package does not hold is never deleted, and Web.yaml, Camp.History, the campground data and the monitoring are never changed.";
+        internal const string Encrypted = "This settings package is encrypted. Type the passphrase it was exported with; Campertron can't recover a forgotten one.";
+        internal const string Unlocking = "Checking the passphrase. This takes a moment.";
+        internal const string StillUnlocking = "The passphrase is being checked and can't be cancelled now; it ends in a moment.";
+
+        internal static string ImportSecretNeedsItsFile(TransferSecretKind Secret) => $"{Capitalized(TransferWording.SecretWords(Secret))} can be imported only with {FileOf(Secret)}.";
+
+        internal static string Holds(int SettingsFiles, int SearchFiles, int Secrets) =>
+            $"It holds {Count(SettingsFiles, "settings file", "settings files")}, {Count(SearchFiles, "search file", "search files")} and {Count(Secrets, "secret", "secrets")}.";
+
+        internal const string Applying = "Applying the import. It can't be cancelled now, and it takes a moment.";
+        internal const string StillApplying = "The import is being applied and can't be cancelled now; it ends in a moment.";
+        internal const string NothingImported = "Nothing was imported.";
+        // the heading of a result that leaves files the import could not put back
+        internal const string ManualRecovery = "Manual recovery needed";
+
+        private static string Count(int Value, string Singular, string Plural) => Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " " + (Value == 1 ? Singular : Plural);
+    }
+}

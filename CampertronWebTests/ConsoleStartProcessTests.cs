@@ -198,7 +198,7 @@ namespace CampertronWebTests
             return Console;
         }
 
-        private const string Choose = "Choose a number from 1 to 10: ";
+        private const string Choose = "Choose a number from 1 to 11: ";
         //since D130 (PT1): before a new screen takes away what is shown
         private const string PressEnter = "Press Enter to continue.";
 
@@ -215,11 +215,11 @@ namespace CampertronWebTests
             Assert.That(Console.WaitFor(PressEnter), Is.True, Console.Out);
             Console.Type("\r");
             Assert.That(Console.WaitFor(Choose, 2), Is.True, Console.Out);
-            Console.Type("9\r");
+            Console.Type("10\r");
             Assert.That(Console.WaitFor(PressEnter, 2), Is.True, Console.Out);
             Console.Type("\r");
             Assert.That(Console.WaitFor(Choose, 3), Is.True, Console.Out);
-            Console.Type("10\r");
+            Console.Type("11\r");
             int Code = Console.Exit();
 
             string Out = Console.Out.Replace("\r\n", "\n");
@@ -228,12 +228,12 @@ namespace CampertronWebTests
             //follows after an empty line
             Assert.That(Out, Does.StartWith("Campertron\n\nCampertron interactive console\n"));
             Assert.That(Out.Split(PressEnter).Length - 1, Is.EqualTo(2), "after Status and after Help");
-            Assert.That(Out, Does.Contain("Main menu\n  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Help\n  10. Exit\n" + Choose + "1\n"));
+            Assert.That(Out, Does.Contain("Main menu\n  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Export and Import\n  10. Help\n  11. Exit\n" + Choose + "1\n"));
             Assert.That(Out, Does.Contain("Status (read only: nothing is changed)\n  Version: CampertronConsole "));
             Assert.That(Out, Does.Contain("  Email.yaml: not found\n"));
             Assert.That(Out, Does.Contain("  Search files: 0\n"));
             Assert.That(Out, Does.Contain("Help\n  This is Campertron's interactive console"));
-            Assert.That(Out, Does.EndWith(Choose + "10\n"));
+            Assert.That(Out, Does.EndWith(Choose + "11\n"));
             Assert.That(Out.Contains('\u001b'), Is.False, "TERM=dumb: not one escape sequence (an ordinal check)");
             Assert.That(Out, Does.Not.Contain("Preparing campground data"), "no start: no settings and no campground data prepared");
             Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "nothing was created, changed or deleted");
@@ -260,7 +260,7 @@ namespace CampertronWebTests
             Assert.That(Console.WaitFor(PressEnter), Is.True, Told());
             Console.Type("\r");
             Assert.That(Console.WaitFor(Choose, 2), Is.True, Told());
-            Console.Type("10\r");
+            Console.Type("11\r");
             int Code = Console.Exit();
 
             Assert.That(Console.Out.Contains(Sentinel) || Console.Err.Contains(Sentinel), Is.False, "no value of a file and no environment variable is shown");
@@ -286,6 +286,7 @@ namespace CampertronWebTests
             string Email = Path.Join(Console.Settings, "Email.yaml");
             File.WriteAllText(Email, "smtpServer: smtp.example.invalid\nsmtpPort: 587\nsmtpUsername: someone\nsmtpPassword: " + Old + "\nsendFromAddress: from@example.invalid\nsendToAddressList:\n- to@example.invalid\n");
             string Told() => Console.Out.Replace(Old, "[old]").Replace(New, "[new]");
+            //since phase 17 (D136) the main menu has eleven choices too, so its prompt is counted once before the form's
             const string Clean = "Choose a number from 1 to 11: ";
             const string Edited = "Choose a number from 1 to 12: ";
 
@@ -294,15 +295,15 @@ namespace CampertronWebTests
             Console.Type("2\r");
             Assert.That(Console.WaitFor("Choose a number from 1 to 3: "), Is.True, Told());
             Console.Type("1\r");
-            Assert.That(Console.WaitFor(Clean), Is.True, Told());
+            Assert.That(Console.WaitFor(Clean, 2), Is.True, Told());
             Console.Type("1\r");
             Assert.That(Console.WaitFor("New value (optional, Enter leaves it empty): "), Is.True, Told());
             Console.Type("\u001b");
-            Assert.That(Console.WaitFor(Clean, 2), Is.True, Told());
+            Assert.That(Console.WaitFor(Clean, 3), Is.True, Told());
             Console.Type("2\r");
             Assert.That(Console.WaitFor("New value (optional, Enter leaves it empty): ", 2), Is.True, Told());
             Console.Type("\u0003");
-            Assert.That(Console.WaitFor(Clean, 3), Is.True, Told());
+            Assert.That(Console.WaitFor(Clean, 4), Is.True, Told());
             Console.Type("5\r");
             Assert.That(Console.WaitFor("New plain-text password (not shown as you type): "), Is.True, Told());
             Console.Type(New + "\r");
@@ -311,7 +312,7 @@ namespace CampertronWebTests
             Assert.That(Console.WaitFor("Save Email.yaml now? [y/N]: "), Is.True, Told());
             Console.Type("y\r");
             Assert.That(Console.WaitFor("Info: Saved Email.yaml."), Is.True, Told());
-            Assert.That(Console.WaitFor(Clean, 4), Is.True, Told());
+            Assert.That(Console.WaitFor(Clean, 5), Is.True, Told());
             Console.Type("\u0004");
             int Code = Console.Exit();
 
@@ -395,7 +396,7 @@ namespace CampertronWebTests
             string Out = Told().Replace("\r\n", "\n");
             Assert.That(Code, Is.Zero, Out);
             Assert.That(Console.Out.Contains(Record) || Console.Err.Contains(Record), Is.False, "the web UI's password record is never shown");
-            Assert.That(Out, Does.Contain("Main menu\n  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Help\n  10. Exit\n"));
+            Assert.That(Out, Does.Contain("Main menu\n  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Export and Import\n  10. Help\n  11. Exit\n"));
             Assert.That(Out, Does.Contain("Settings\n  1. General settings\n  2. Web UI settings\n  3. Back to the main menu\n"));
             Assert.That(Out, Does.Contain("Save without a password?\n"));
             Assert.That(Out, Does.Contain("  1. Save without a password, reachable from the network\n  2. Don't save\n"));
@@ -458,7 +459,7 @@ namespace CampertronWebTests
 
             string Out = Console.Out.Replace("\r\n", "\n");
             Assert.That(Code, Is.Zero, Out);
-            Assert.That(Out, Does.Contain("Main menu\n  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Help\n  10. Exit\n"));
+            Assert.That(Out, Does.Contain("Main menu\n  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Export and Import\n  10. Help\n  11. Exit\n"));
             Assert.That(Out, Does.Contain("Search files\n  1. Alpha.yaml, First trip \u00B7 Enabled (autoRun) \u00B7 ID 232447, No problems\n  2. New search file\n  3. Look for changes on disk\n  4. Back to the main menu\n"));
             Assert.That(Out, Does.Contain("The campground data is not prepared yet"), "said, never prepared");
             Assert.That(ConsoleProcess.Occurrences(Out, "Cancelled.\n"), Is.EqualTo(2), "Ctrl+C at the name and Esc at the field each cancelled a question");
@@ -623,7 +624,7 @@ namespace CampertronWebTests
             Assert.That(Console.WaitFor(Menu, 4), Is.True, Console.Out);
             Console.Type("\u001b");
             Assert.That(Console.WaitFor(Choose, 2), Is.True, Console.Out);
-            Console.Type("10\r");
+            Console.Type("11\r");
             int Code = Console.Exit();
 
             string Out = Console.Out.Replace("\r\n", "\n");
@@ -686,7 +687,7 @@ namespace CampertronWebTests
             Assert.That(Console.WaitFor(PressEnter), Is.True, Console.Out);
             Console.Type("\r");
             Assert.That(Console.WaitFor(Choose, 2), Is.True, Console.Out);
-            Console.Type("10\r");
+            Console.Type("11\r");
             int Code = Console.Exit();
 
             string Out = Console.Out.Replace("\r\n", "\n");
@@ -790,6 +791,335 @@ namespace CampertronWebTests
 
             Assert.That(Code, Is.Zero, Console.Out);
             Assert.That(Console.Out.Replace("\r\n", "\n"), Does.EndWith(Choose + "x\b \b\nThe input ended, so the interactive console ended.\n"));
+        }
+
+        // ---- v0.4.0's phase 17 (D136): Export and Import on a real pseudo-terminal ----
+
+        // waits for Text (Times times), answering each "Press Enter to continue." that comes before it with Enter, then types Keys
+        private static void Answer(ConsoleProcess Console, ref int Pages, string Text, string Keys, int Times = 1, Func<string>? Told = null)
+        {
+            var Watch = System.Diagnostics.Stopwatch.StartNew();
+            while (ConsoleProcess.Occurrences(Console.Out, Text) < Times)
+            {
+                int Shown = ConsoleProcess.Occurrences(Console.Out, PressEnter);
+                if (Shown > Pages)
+                {
+                    Pages = Shown;
+                    Console.Type("\r");
+                }
+                if (Console.Process.HasExited || Watch.Elapsed > TimeSpan.FromSeconds(60))
+                {
+                    Assert.Fail("not shown (" + Times + "): " + Text + " | " + (Told?.Invoke() ?? Console.Out));
+                }
+                Thread.Sleep(25);
+            }
+            Console.Type(Keys);
+        }
+
+        private static void TransferSender(ConsoleProcess Console, string Password, string Topic)
+        {
+            Directory.CreateDirectory(Console.Settings);
+            File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), "# the sender\noutputTo: Console\nrefreshRidbDataDayInterval: 30\nautoRefresh: false\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Email.yaml"), "smtpServer: mail.example.invalid\nsmtpPort: 587\nsmtpUsername: there\nsmtpPassword: " + Password + "\nsendFromAddress: from@example.invalid\nsendToAddressList:\n- to@example.invalid\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Ntfy.yaml"), "enabled: true\nserver: https://ntfy.example.invalid\ntopic: " + Topic + "\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Trip.yaml"), "# a trip\ndisplayName: Trip\nautoRun: false\ncampgroundID: '232447'\n");
+        }
+
+        [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+        private static void TransferReceiver(ConsoleProcess Console, string Password)
+        {
+            Directory.CreateDirectory(Console.Settings);
+            File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), "# the receiver\noutputTo: Console\nrefreshRidbDataDayInterval: 14\nautoRefresh: true\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Email.yaml"), "smtpServer: old.example.invalid\nsmtpPort: 25\nsmtpPassword: " + Password + "\n");
+            File.SetUnixFileMode(Path.Join(Console.Settings, "Email.yaml"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.WriteAllText(Path.Join(Console.Settings, "Here.yaml"), "displayName: Here\nautoRun: false\n");
+        }
+
+        // a plain export of the default choices, then its import into another settings folder, both through the menus' numbers
+        // and Enter; TERM=dumb: no escape sequence; no secret of either computer is ever written to the terminal
+        [Test]
+        [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+        public void Interactive_OnATerminal_ExportAndImport_APlainPackage_FromOneSettingsFolderToAnother()
+        {
+            string Password = "PwPlain-pty-" + Guid.NewGuid().ToString("N");
+            string Topic = "topicpty" + Guid.NewGuid().ToString("N").Substring(0, 16);
+            string Theirs = "PwReceiver-pty-" + Guid.NewGuid().ToString("N");
+            using ConsoleProcess Sender = OnTerminal();
+            using ConsoleProcess Receiver = OnTerminal();
+            TransferSender(Sender, Password, Topic);
+            TransferReceiver(Receiver, Theirs);
+            string Package = Path.Join(Sender.Work, "settings.package");
+            List<string> SenderBefore = ConsoleProcess.Snapshot(Sender.Settings);
+            int Pages = 0;
+
+            Sender.StartOnTerminal(new[] { "--interactive" });
+            Answer(Sender, ref Pages, Choose, "9\r");
+            Answer(Sender, ref Pages, "  2. Import settings", "1\r");
+            Answer(Sender, ref Pages, "Choose a number from 1 to 9: ", "8\r");
+            Answer(Sender, ref Pages, "Settings package file to write: ", Package + "\r");
+            Answer(Sender, ref Pages, "Write the settings package now? [y/N]: ", "y\r");
+            Answer(Sender, ref Pages, "  2. Import settings", "3\r", 2);
+            Answer(Sender, ref Pages, Choose, "11\r", 2);
+            Assert.That(Sender.Exit(60), Is.Zero, Sender.Out);
+            string Out = Sender.Out.Replace("\r\n", "\n");
+            Assert.That(Out, Does.Contain("Main menu\n  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Export and Import\n  10. Help\n  11. Exit\n"));
+            Assert.That(Out, Does.Contain("Export or import\n  1. Export settings\n  2. Import settings\n  3. Back to the main menu\n"));
+            Assert.That(Out, Does.Contain("  5. SECRET the SMTP password: left out\n  6. SECRET ntfy's access token: not available\n  7. SECRET ntfy's topic: left out\n"));
+            Assert.That(Joined(Out), Does.Contain("Info: The settings package was written and read back: it holds 4 settings and search files, not encrypted."));
+            Assert.That(File.Exists(Package) && File.GetUnixFileMode(Package) == (UnixFileMode.UserRead | UnixFileMode.UserWrite), Is.True, "written, owner-only");
+            Assert.That(ConsoleProcess.Snapshot(Sender.Settings), Is.EqualTo(SenderBefore), "the export changed no setting");
+            Assert.That(Directory.GetFiles(Sender.Work).Select(Path.GetFileName), Is.EqualTo(new[] { "settings.package" }), "no temporary file left");
+
+            Pages = 0;
+            Receiver.StartOnTerminal(new[] { "--interactive" });
+            Answer(Receiver, ref Pages, Choose, "9\r");
+            Answer(Receiver, ref Pages, "  2. Import settings", "2\r");
+            Answer(Receiver, ref Pages, "Settings package file to import: ", Package + "\r");
+            Answer(Receiver, ref Pages, "  5. Show what the import would change", "5\r");
+            Answer(Receiver, ref Pages, "  1. Apply the import", "1\r");
+            Answer(Receiver, ref Pages, "Apply this import to the settings folder now? [y/N]: ", "y\r");
+            Answer(Receiver, ref Pages, "  2. Import settings", "3\r", 2);
+            Answer(Receiver, ref Pages, Choose, "11\r", 2);
+            Assert.That(Receiver.Exit(60), Is.Zero, Receiver.Out);
+            string In = Receiver.Out.Replace("\r\n", "\n");
+            Assert.That(In, Does.Contain("What the import would change\nThe settings package:\n"));
+            Assert.That(In, Does.Contain("  Trip.yaml will be created.\n"));
+            Assert.That(Joined(In), Does.Contain("This computer's other search files are not changed, and the import deletes nothing."));
+            Assert.That(In, Does.Contain("Info: The import was applied.\n"));
+            Assert.That(File.ReadAllText(Path.Join(Receiver.Settings, "Trip.yaml")), Does.StartWith("# a trip\n"));
+            Assert.That(File.ReadAllText(Path.Join(Receiver.Settings, "Here.yaml")), Is.EqualTo("displayName: Here\nautoRun: false\n"), "never deleted");
+            Assert.That(File.ReadAllText(Path.Join(Receiver.Settings, "Email.yaml")), Does.Contain("mail.example.invalid").And.Contain(Theirs), "this computer's password kept");
+            Assert.That(Directory.Exists(Path.Join(Receiver.Settings, "Campertron.transfer.backup")), Is.True);
+            foreach (string Text in new[] { Sender.Out, Sender.Err, Receiver.Out, Receiver.Err })
+            {
+                Assert.That(Text.Contains(Password) || Text.Contains(Topic) || Text.Contains(Theirs), Is.False, "no secret on either terminal");
+                Assert.That(Text.Contains('\u001b'), Is.False, "TERM=dumb: not one escape sequence (an ordinal check)");
+            }
+            Assert.That(File.Exists(Path.Join(Receiver.Settings, "Camp.History")) || File.Exists(Path.Join(Receiver.Settings, "Campertron.monitoring.lock")), Is.False, "no monitoring");
+        }
+
+        // an encrypted package (the SMTP password chosen): the passphrase typed twice without one character written back, two that
+        // differ refused, a wrong one refused at import in one sentence, and the password imported into Campertron's own file;
+        // TERM=xterm-256color: each new screen cleared
+        [Test]
+        [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+        public void Interactive_OnATerminal_ExportAndImport_AnEncryptedPackage_HidesThePassphrase_AndRefusesAWrongOne()
+        {
+            string Password = "PwSecret-pty-" + Guid.NewGuid().ToString("N");
+            string Topic = "topicpty" + Guid.NewGuid().ToString("N").Substring(0, 16);
+            string Passphrase = "Pass-pty-" + Guid.NewGuid().ToString("N");
+            string Wrong = "Wrong-pty-" + Guid.NewGuid().ToString("N");
+            using ConsoleProcess Sender = OnTerminal();
+            using ConsoleProcess Receiver = OnTerminal();
+            TransferSender(Sender, Password, Topic);
+            TransferReceiver(Receiver, "PwReceiver-pty-" + Guid.NewGuid().ToString("N"));
+            string Package = Path.Join(Sender.Work, "encrypted.package");
+            string Told(ConsoleProcess C) => C.Out.Replace(Password, "[pw]").Replace(Passphrase, "[pass]").Replace(Wrong, "[wrong]");
+            int Pages = 0;
+
+            Sender.StartOnTerminal(new[] { "--interactive" }, ("TERM", "xterm-256color"));
+            Answer(Sender, ref Pages, Choose, "9\r");
+            Answer(Sender, ref Pages, "  2. Import settings", "1\r");
+            Answer(Sender, ref Pages, "Choose a number from 1 to 9: ", "5\r");
+            Answer(Sender, ref Pages, "SECRET the SMTP password: included", "8\r");
+            Answer(Sender, ref Pages, "Settings package file to write: ", Package + "\r");
+            Answer(Sender, ref Pages, "Passphrase for the package (not shown as you type): ", Passphrase + "\r");
+            Answer(Sender, ref Pages, "The same passphrase again (not shown as you type): ", Wrong + "\r");
+            Answer(Sender, ref Pages, "Passphrase for the package (not shown as you type): ", Passphrase + "\r", 2);
+            Answer(Sender, ref Pages, "The same passphrase again (not shown as you type): ", Passphrase + "\r", 2);
+            Answer(Sender, ref Pages, "Write the settings package now? [y/N]: ", "y\r");
+            Answer(Sender, ref Pages, "  2. Import settings", "3\r", 2);
+            Answer(Sender, ref Pages, Choose, "11\r", 2);
+            Assert.That(Sender.Exit(60), Is.Zero, Told(Sender));
+            string Out = Told(Sender).Replace("\r\n", "\n");
+            Assert.That(Joined(Out), Does.Contain("Error: The two passphrases are not the same, so nothing was written. Type the passphrase again."));
+            Assert.That(Out, Does.Contain("Passphrase for the package (not shown as you type): \n"), "only the line break is written back");
+            Assert.That(Joined(Out), Does.Contain("it holds 4 settings and search files and 1 secret, encrypted with your passphrase."));
+            Assert.That(Out, Does.Contain("\u001b[H\u001b[2J"), "xterm: a new screen cleared");
+
+            Pages = 0;
+            Receiver.StartOnTerminal(new[] { "--interactive" }, ("TERM", "xterm-256color"));
+            Answer(Receiver, ref Pages, Choose, "9\r");
+            Answer(Receiver, ref Pages, "  2. Import settings", "2\r");
+            Answer(Receiver, ref Pages, "Settings package file to import: ", Package + "\r");
+            Answer(Receiver, ref Pages, "Passphrase of the package (not shown as you type): ", Wrong + "\r");
+            Answer(Receiver, ref Pages, "Passphrase of the package (not shown as you type): ", Passphrase + "\r", 2);
+            Answer(Receiver, ref Pages, "  6. Show what the import would change", "6\r");
+            Answer(Receiver, ref Pages, "  1. Apply the import", "1\r");
+            Answer(Receiver, ref Pages, "Apply this import to the settings folder now? [y/N]: ", "y\r");
+            Answer(Receiver, ref Pages, "  2. Import settings", "3\r", 2);
+            Answer(Receiver, ref Pages, Choose, "11\r", 2);
+            Assert.That(Receiver.Exit(60), Is.Zero, Told(Receiver));
+            string In = Told(Receiver).Replace("\r\n", "\n");
+            Assert.That(ConsoleProcess.Occurrences(Joined(In), "Error: The passphrase is wrong, or the package was changed or damaged."), Is.EqualTo(1));
+            Assert.That(In, Does.Contain("  5. SECRET the SMTP password: included\n"));
+            Assert.That(In, Does.Contain("Info: The import was applied."));
+            string PasswordFile = Directory.GetFiles(Receiver.Settings).Single(F => Path.GetFileName(F).StartsWith("Email.password.", StringComparison.Ordinal));
+            Assert.That(File.ReadAllText(PasswordFile), Is.EqualTo(Password));
+            Assert.That(File.GetUnixFileMode(PasswordFile), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
+            foreach (string Text in new[] { Sender.Out, Sender.Err, Receiver.Out, Receiver.Err })
+            {
+                Assert.That(Text.Contains(Password) || Text.Contains(Topic) || Text.Contains(Passphrase) || Text.Contains(Wrong), Is.False, "no secret and no passphrase on a terminal");
+            }
+            Assert.That(TransferBytesHold(File.ReadAllBytes(Package), Password) || TransferBytesHold(File.ReadAllBytes(Package), Passphrase), Is.False, "the package is encrypted");
+        }
+
+        // the terminal's text with the lines it wrapped joined again (a sentence is said whole, the terminal breaks it)
+        private static string Joined(string Out) => string.Join(" ", Lines(Out).Select(L => L.Trim()));
+
+        private static bool TransferBytesHold(byte[] Bytes, string Value) => System.Text.Encoding.UTF8.GetString(Bytes).Contains(Value, StringComparison.Ordinal);
+
+        // Esc and Ctrl+C at a question, No at the export's confirmation and the end of the input at the import's write nothing
+        [Test]
+        public void Interactive_OnATerminal_ExportAndImport_EscCtrlCNoAndCtrlD_WriteNothing()
+        {
+            using ConsoleProcess Console = OnTerminal();
+            TransferSender(Console, "PwCancel-pty-" + Guid.NewGuid().ToString("N"), "topiccancel" + Guid.NewGuid().ToString("N").Substring(0, 12));
+            string Package = Path.Join(Console.Work, "settings.package");
+            List<string> Before = ConsoleProcess.Snapshot(Console.Root);
+            int Pages = 0;
+
+            Console.StartOnTerminal(new[] { "--interactive" });
+            Answer(Console, ref Pages, Choose, "9\r");
+            Answer(Console, ref Pages, "  2. Import settings", "1\r");
+            Answer(Console, ref Pages, "Choose a number from 1 to 9: ", "8\r");
+            Answer(Console, ref Pages, "Settings package file to write: ", "\u001b");
+            //TD-68: a harmless visible key, echoed back, before Ctrl+C, so Ctrl+C is read as a key
+            Answer(Console, ref Pages, "Choose a number from 1 to 9: ", "8\r", 2);
+            Answer(Console, ref Pages, "Settings package file to write: ", "x", 2);
+            Answer(Console, ref Pages, "Settings package file to write: x", "\u0003");
+            Answer(Console, ref Pages, "Choose a number from 1 to 9: ", "8\r", 3);
+            Answer(Console, ref Pages, "Settings package file to write: ", Package + "\r", 3);
+            Answer(Console, ref Pages, "Write the settings package now? [y/N]: ", "\r");
+            Answer(Console, ref Pages, "Choose a number from 1 to 9: ", "9\r", 4);
+            Answer(Console, ref Pages, "  2. Import settings", "2\r", 2);
+            File.WriteAllText(Path.Join(Console.Work, "other.package"), "not a package");
+            Answer(Console, ref Pages, "Settings package file to import: ", Path.Join(Console.Work, "other.package") + "\r");
+            Answer(Console, ref Pages, "Settings package file to import: ", "\u0004", 2);
+            int Code = Console.Exit(60);
+
+            string Out = Console.Out.Replace("\r\n", "\n");
+            Assert.That(Code, Is.Zero, Out);
+            Assert.That(ConsoleProcess.Occurrences(Out, "Cancelled.\n"), Is.EqualTo(0), "a question's Esc and Ctrl+C go back to the choices");
+            Assert.That(Out, Does.Contain("Info: Nothing was written.\n"));
+            Assert.That(Joined(Out), Does.Contain("Error: This file is not a Campertron settings package."));
+            Assert.That(Out, Does.Not.Contain("Stopped."));
+            Assert.That(Out, Does.EndWith("The input ended, so the interactive console ended.\n"));
+            File.Delete(Path.Join(Console.Work, "other.package"));
+            Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "nothing written anywhere");
+        }
+
+        // a stale preview refused in the real process (a file changed after the preview), the import applied after a new preview,
+        // and an earlier secret file of Campertron's that can't be proven unneeded kept with the core's one warning
+        [Test]
+        [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+        public void Interactive_OnATerminal_Import_RefusesAStalePreview_AndSaysItsCleanupWarning()
+        {
+            string Password = "PwStale-pty-" + Guid.NewGuid().ToString("N");
+            string Passphrase = "Pass-stale-" + Guid.NewGuid().ToString("N");
+            using ConsoleProcess Sender = OnTerminal();
+            using ConsoleProcess Receiver = OnTerminal();
+            TransferSender(Sender, Password, "topicstale" + Guid.NewGuid().ToString("N").Substring(0, 12));
+            TransferReceiver(Receiver, "PwReceiver-pty-" + Guid.NewGuid().ToString("N"));
+            string Package = Path.Join(Sender.Work, "encrypted.package");
+            int Pages = 0;
+            Sender.StartOnTerminal(new[] { "--interactive" });
+            Answer(Sender, ref Pages, Choose, "9\r");
+            Answer(Sender, ref Pages, "  2. Import settings", "1\r");
+            Answer(Sender, ref Pages, "Choose a number from 1 to 9: ", "5\r");
+            Answer(Sender, ref Pages, "SECRET the SMTP password: included", "8\r");
+            Answer(Sender, ref Pages, "Settings package file to write: ", Package + "\r");
+            Answer(Sender, ref Pages, "Passphrase for the package (not shown as you type): ", Passphrase + "\r");
+            Answer(Sender, ref Pages, "The same passphrase again (not shown as you type): ", Passphrase + "\r");
+            Answer(Sender, ref Pages, "Write the settings package now? [y/N]: ", "y\r");
+            Answer(Sender, ref Pages, "  2. Import settings", "\u0004", 2);
+            Assert.That(Sender.Exit(60), Is.Zero);
+
+            Pages = 0;
+            Receiver.StartOnTerminal(new[] { "--interactive" });
+            Answer(Receiver, ref Pages, Choose, "9\r");
+            Answer(Receiver, ref Pages, "  2. Import settings", "2\r");
+            Answer(Receiver, ref Pages, "Settings package file to import: ", Package + "\r");
+            Answer(Receiver, ref Pages, "Passphrase of the package (not shown as you type): ", Passphrase + "\r");
+            Answer(Receiver, ref Pages, "  6. Show what the import would change", "6\r");
+            Answer(Receiver, ref Pages, "  1. Apply the import", "1\r");
+            Answer(Receiver, ref Pages, "Apply this import to the settings folder now? [y/N]: ", "y\r");
+            Answer(Receiver, ref Pages, "  2. Import settings", "2\r", 2);
+            string First = Directory.GetFiles(Receiver.Settings).Single(F => Path.GetFileName(F).StartsWith("Email.password.", StringComparison.Ordinal));
+            File.SetUnixFileMode(First, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
+            Answer(Receiver, ref Pages, "Settings package file to import: ", Package + "\r", 2);
+            Answer(Receiver, ref Pages, "Passphrase of the package (not shown as you type): ", Passphrase + "\r", 2);
+            Answer(Receiver, ref Pages, "  6. Show what the import would change", "6\r", 2);
+            Answer(Receiver, ref Pages, "  1. Apply the import", "1\r", 2);
+            Answer(Receiver, ref Pages, "Apply this import to the settings folder now? [y/N]: ", string.Empty, 2);
+            File.AppendAllText(Path.Join(Receiver.Settings, "General.yaml"), "# changed after the preview\n");
+            Receiver.Type("y\r");
+            Answer(Receiver, ref Pages, "Error: The settings changed since this preview was made", string.Empty);
+            Answer(Receiver, ref Pages, "  6. Show what the import would change", "6\r", 3);
+            Answer(Receiver, ref Pages, "  1. Apply the import", "1\r", 3);
+            Answer(Receiver, ref Pages, "Apply this import to the settings folder now? [y/N]: ", "y\r", 3);
+            Answer(Receiver, ref Pages, "  2. Import settings", "\u0004", 3);
+            Assert.That(Receiver.Exit(60), Is.Zero, Receiver.Out);
+            string In = Receiver.Out.Replace("\r\n", "\n");
+            Assert.That(ConsoleProcess.Occurrences(In, "Info: The import was applied.\n"), Is.EqualTo(2));
+            Assert.That(Joined(In), Does.Contain("Warning: An earlier secret file of Campertron's was left in the settings folder"));
+            Assert.That(File.Exists(First), Is.True);
+            Assert.That(Receiver.Out.Contains(Password) || Receiver.Out.Contains(Passphrase) || Sender.Out.Contains(Password) || Sender.Out.Contains(Passphrase), Is.False);
+        }
+
+        // a terminal of 40 columns without TERM: the sentences wrapped at its width, the compact branding, no escape sequence
+        [Test]
+        public void Interactive_OnANarrowTerminal_WithoutTerm_ExportWrapsItsLines()
+        {
+            using ConsoleProcess Console = OnTerminal();
+            TransferSender(Console, "PwNarrow-pty-" + Guid.NewGuid().ToString("N"), "topicnarrow" + Guid.NewGuid().ToString("N").Substring(0, 12));
+            string Package = Path.Join(Console.Work, "p");
+            int Pages = 0;
+
+            Console.StartOnTerminal(new[] { "--interactive" }, 40, ("TERM", null));
+            Answer(Console, ref Pages, Choose, "9\r");
+            Answer(Console, ref Pages, "  2. Import settings", "1\r");
+            Answer(Console, ref Pages, "Choose a number from 1 to 9: ", "8\r");
+            Answer(Console, ref Pages, "Settings package file to write: ", Package + "\r");
+            Answer(Console, ref Pages, "Write the settings package now? [y/N]: ", "y\r");
+            Answer(Console, ref Pages, "  2. Import settings", "\u0004", 2);
+            Assert.That(Console.Exit(60), Is.Zero, Console.Out);
+
+            string[] Lines = Console.Out.Replace("\r\n", "\n").Split('\n');
+            Assert.That(Lines, Does.Contain("== CAMPERTRON =="), "the compact branding at 40 columns");
+            List<string> Said = Lines.Where(L => !L.Contains(Console.Root) && !L.Contains(": ") || L.StartsWith("  ", StringComparison.Ordinal) && !L.Contains(Console.Root)).Where(L => !L.Contains("[y/N]")).ToList();
+            Assert.That(Said.Where(L => L.Length > 40), Is.Empty, "every sentence wrapped at the terminal's width");
+            Assert.That(Lines.Count(L => L.StartsWith("Export writes the saved", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(1));
+            Assert.That(Lines.Any(L => L.StartsWith("Export writes the saved settings files", StringComparison.Ordinal) && L.EndsWith("on this one). Only what is saved is exported: an unsaved change never is.", StringComparison.Ordinal)), Is.False, "the explanation is not on one line");
+            Assert.That(Console.Out.Contains('\u001b'), Is.False, "no TERM: no escape sequence");
+            Assert.That(File.Exists(Package), Is.True);
+        }
+
+        // the terminal closes (script(1) killed, its pseudo-terminal gone) at the export's confirmation: the console ends, no
+        // process is left, and nothing was written
+        [Test]
+        public void Interactive_OnATerminal_ThatCloses_DuringExport_LeavesNoProcessAndWritesNothing()
+        {
+            using ConsoleProcess Console = OnTerminal();
+            TransferSender(Console, "PwClose-pty-" + Guid.NewGuid().ToString("N"), "topicclose" + Guid.NewGuid().ToString("N").Substring(0, 12));
+            string Package = Path.Join(Console.Work, "settings.package");
+            List<string> Before = ConsoleProcess.Snapshot(Console.Root);
+            int Pages = 0;
+
+            Console.StartOnTerminal(new[] { "--interactive" });
+            Answer(Console, ref Pages, Choose, "9\r");
+            Answer(Console, ref Pages, "  2. Import settings", "1\r");
+            Answer(Console, ref Pages, "Choose a number from 1 to 9: ", "8\r");
+            Answer(Console, ref Pages, "Settings package file to write: ", Package + "\r");
+            Answer(Console, ref Pages, "Write the settings package now? [y/N]: ", string.Empty);
+            var Children = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pgrep", "-P " + Console.Process.Id) { RedirectStandardOutput = true })!;
+            string ChildText = Children.StandardOutput.ReadToEnd();
+            Children.WaitForExit();
+            int Child = int.Parse(ChildText.Trim().Split('\n')[0], System.Globalization.CultureInfo.InvariantCulture);
+            Console.Process.Kill();
+            Assert.That(SpinWait.SpinUntil(() => !Directory.Exists("/proc/" + Child), TimeSpan.FromSeconds(30)), Is.True, "the console ended when its terminal closed");
+            Assert.That(File.Exists(Package), Is.False);
+            Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "nothing written, no temporary file");
         }
     }
 }

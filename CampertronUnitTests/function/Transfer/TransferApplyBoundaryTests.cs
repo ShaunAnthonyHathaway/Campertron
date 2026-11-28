@@ -106,10 +106,20 @@ namespace CampertronUnitTests.function.Transfer
             {
                 Assert.That(Literals.Where(L => L.Contains(Never, StringComparison.OrdinalIgnoreCase)), Is.Empty, Never);
             }
-            // no start reads anything of an import: outside the transfer core nothing in the library refers to the apply
-            List<string> Outside = TransferIl.Members(Library.GetTypes().Where(T => T.Namespace == null || !T.Namespace.StartsWith("CampertronLibrary.function.Transfer", StringComparison.Ordinal)))
+            // no start reads anything of an import: outside the transfer core nothing in the library refers to the apply but, since
+            // v0.4.0's phase 17 (D136), the interactive console's Export and Import, the user's own choice of its menu
+            const string ConsoleAdapter = "CampertronLibrary.function.Interactive.Transfer";
+            List<string> Outside = TransferIl.Members(Library.GetTypes().Where(T => T.Namespace == null || (!T.Namespace.StartsWith("CampertronLibrary.function.Transfer", StringComparison.Ordinal) && T.Namespace != ConsoleAdapter)))
                 .Select(TransferIl.Name).Where(M => M.Contains(ApplyNamespace, StringComparison.Ordinal)).Distinct().ToList();
             Assert.That(Outside, Is.Empty, "no start, loader or form refers to the apply");
+            List<string> FromConsole = TransferIl.Members(Library.GetTypes().Where(T => T.Namespace == ConsoleAdapter)).Select(TransferIl.Name)
+                .Where(M => M.StartsWith(ApplyNamespace, StringComparison.Ordinal) && M.Contains("::", StringComparison.Ordinal)).Distinct().ToList();
+            Assert.That(FromConsole.Where(M => !M.StartsWith(ApplyNamespace + ".TransferImport::Preview", StringComparison.Ordinal) && !M.StartsWith(ApplyNamespace + ".TransferApply::Apply", StringComparison.Ordinal)
+                && !M.StartsWith(ApplyNamespace + ".TransferApplyHost::", StringComparison.Ordinal) && !M.StartsWith(ApplyNamespace + ".TransferApplyResult::", StringComparison.Ordinal)
+                && !M.StartsWith(ApplyNamespace + ".TransferPreview", StringComparison.Ordinal) && !M.StartsWith(ApplyNamespace + ".TransferImportWording::", StringComparison.Ordinal)
+                && !M.StartsWith(ApplyNamespace + ".TransferImportFailure::", StringComparison.Ordinal) && !M.StartsWith(ApplyNamespace + ".TransferImportChoices::", StringComparison.Ordinal)), Is.Empty,
+                "the console calls only the preview and the apply and shows their results and words");
+            Assert.That(FromConsole, Does.Contain(ApplyNamespace + ".TransferApply::Apply"), "the scan sees the console's call");
         }
 
         [Test]
