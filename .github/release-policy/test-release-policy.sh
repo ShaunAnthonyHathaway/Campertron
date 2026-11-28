@@ -1667,14 +1667,29 @@ ci_yml="$here_root/.github/workflows/ci.yml"
 { [ "$(awk '/^permissions:$/{getline; print; exit}' "$ci_yml")" = '  contents: read' ] && ! grep -qE ': write|^    permissions:|secrets\.' "$ci_yml"; }
 expect_rc "workflow structure: ci.yml is read-only (contents: read, no job grants itself more, no secret)" 0 $?
 ci_windows="$(awk '$0 == "  windows-settings-files:" {f = 1; print; next} f && /^  [A-Za-z0-9_-]+:$/ {exit} f {print}' "$ci_yml")"
-st_classes="$(grep -ho 'public \(sealed \)\?class Transfer[A-Za-z0-9]*Tests\b' "$here_root"/CampertronUnitTests/function/Transfer/*.cs | sed 's/.*class //' | sort -u)"
-( [ "$(wc -l <<< "$st_classes")" -ge 16 ] && for c in $st_classes; do grep -qxF "            'FullyQualifiedName~CampertronUnitTests.function.Transfer.$c'" <<< "$ci_windows" || exit 1; done )
-rc=$?; expect_rc "workflow structure: the Windows CI job's list names every transfer test class ($(wc -l <<< "$st_classes" | tr -d ' ') in the sources)" 0 "$rc"
-( grep -qF "Get-ChildItem -LiteralPath 'CampertronUnitTests/function/Transfer' -Filter '*.cs'" <<< "$ci_windows" \
-  && grep -qF "the transfer test class \$class did not run on Windows" <<< "$ci_windows" && grep -qF 'a Windows ACL test of the transfer was skipped or failed' <<< "$ci_windows" \
-  && for t in $(grep -ho 'public void [A-Za-z_]*' "$here_root/CampertronUnitTests/function/Transfer/TransferWindowsAclTests.cs" | sed 's/public void //'); do grep -qF "'$t'" <<< "$ci_windows" || exit 1; done \
-  && grep -qF 'the transfer self-test (AES-GCM) did not pass on Windows' <<< "$ci_windows" && grep -qF 'if ($problems.Count -gt 0) { exit 1 }' <<< "$ci_windows" )
-expect_rc "workflow structure: the Windows job's summary requires every transfer class to run, each Windows ACL test by name to pass (none skipped) and the self-test" 0 $?
+# Since D137 the transfer test classes are those windows-test-summary.py finds in the sources, recursively (the Flow
+# sub-folder's, the interactive console's adapter's), by their full names; its own tests are run below.
+st_classes="$(python3 -I "$here/windows-test-summary.py" --root "$here_root" --list-transfer-classes)"
+( [ "$(wc -l <<< "$st_classes")" -ge 18 ] && grep -qxF 'CampertronUnitTests.function.Transfer.Flow.TransferFlowTests' <<< "$st_classes" \
+  && grep -qxF 'CampertronUnitTests.function.Interactive.InteractiveTransferTests' <<< "$st_classes" \
+  && grep -qxF 'CampertronUnitTests.function.Transfer.TransferWindowsAclTests' <<< "$st_classes" \
+  && for c in $st_classes; do grep -qxF "            'FullyQualifiedName~$c'" <<< "$ci_windows" || exit 1; done )
+rc=$?; expect_rc "workflow structure: the Windows CI job's list names every transfer test class the sources hold, recursively ($(wc -l <<< "$st_classes" | tr -d ' ') found, the Flow and console classes among them)" 0 "$rc"
+summary_py="$here/windows-test-summary.py"
+summary_step="$(awk '$0 == "      - name: Summarize the Windows test results" {f = 1; print; next} f && /^      - name: / {exit} f {print}' <<< "$ci_windows")"
+( grep -qxF '        if: always()' <<< "$summary_step" && grep -qxF '        timeout-minutes: 5' <<< "$summary_step" \
+  && grep -qxF '          python -I .github/release-policy/windows-test-summary.py --root . --results "$env:RUNNER_TEMP\test-results" --summary "$env:GITHUB_STEP_SUMMARY"' <<< "$summary_step" \
+  && grep -qxF '          exit $LASTEXITCODE' <<< "$summary_step" \
+  && grep -qF '"the transfer test class %s did not run on Windows (no result: is it in the job'"'"'s list?)"' "$summary_py" \
+  && grep -qF '"the transfer test class %s ran no test on Windows: all %d were skipped"' "$summary_py" \
+  && grep -qF '"a Windows ACL test of the transfer was skipped or failed"' "$summary_py" \
+  && for t in $(grep -ho 'public void [A-Za-z_]*' "$here_root/CampertronUnitTests/function/Transfer/TransferWindowsAclTests.cs" | sed 's/public void //'); do grep -qF "\"$t\"" "$summary_py" || exit 1; done \
+  && grep -qF '"the transfer self-test (AES-GCM) did not pass on Windows"' "$summary_py" && grep -qxF 'MIN_TRANSFER_CLASSES = 18' "$summary_py" )
+expect_rc "workflow structure: the Windows job's summary runs windows-test-summary.py: every transfer class recursively, none skipped as a whole, each Windows ACL test by name, the self-test" 0 $?
+python3 -I "$here/test-windows-test-summary.py" > "$work/windows-summary-tests.txt" 2>&1; rc=$?
+tail -n 3 "$work/windows-summary-tests.txt" | sed 's/^/      /'
+[ "$rc" -eq 0 ] || cat "$work/windows-summary-tests.txt"
+expect_rc "Windows test summary: its unit tests pass (recursive discovery, helpers, Unix-only classes, missing, skipped and failed classes, counts)" 0 "$rc"
 
 # --- release.yml: web mode's release smoke test (v0.3.0's PR 12, D102). The harness's own tests (a fake web mode, a stub
 # docker; loopback only), then the workflow's four steps: static structure, and run verbatim like the runner (bash -e).

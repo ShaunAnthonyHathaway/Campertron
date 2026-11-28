@@ -191,7 +191,9 @@ jobs:
   # and a second process refused while it is held, and since v0.4.0's native transfer validation (TD-69, TD-70) every test
   # class of the settings transfer (phases 16a and 16b: the package, its AES-GCM self-test and its entry, the candidate, the
   # outputTo gate, the preview, the lock, the backup set, the secret files, the apply, its failure injection and rollback,
-  # and the Windows access rules of a new secret file and the backup set). The tests use their own temporary folders. LocalApplicationData can't be redirected
+  # and the Windows access rules of a new secret file and the backup set; since D137 also phase 17's shared steps,
+  # TransferFlowTests, and the interactive console's Export and Import, InteractiveTransferTests, the console's six
+  # pseudo-terminal tests being Linux-only: CampertronWebTests, util-linux script). The tests use their own temporary folders. LocalApplicationData can't be redirected
   # on Windows, so the job checks that the runner user's CampertronConfig and CampertronCache never appear. Read-only:
   # it uploads, publishes and pushes nothing (build-and-test.md §AE).
   windows-settings-files:
@@ -301,78 +303,29 @@ jobs:
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferSecretImportTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferSelfTestCommandTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferWindowsAclTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Transfer.Flow.TransferFlowTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Interactive.InteractiveTransferTests'
           ) -join '|'
           dotnet test CampertronUnitTests/CampertronUnitTests.csproj --configuration Release --no-build --blame-hang-timeout 10m `
             --filter $filter --logger 'console;verbosity=normal' --logger 'trx;LogFileName=windows-settings-files.trx' `
             --results-directory "$env:RUNNER_TEMP\test-results"
           exit $LASTEXITCODE
 
-      # Per-class counts and every skipped test with its reason, in the log and the job summary. The Windows-only class
-      # must have run (not been skipped as a whole). Since v0.4.0's native transfer validation (TD-69, TD-70): every test class
-      # of CampertronUnitTests/function/Transfer, read from the sources (so a class left out of the list above is found),
-      # must have passed tests here and none failed, every Windows ACL test of the transfer must have passed (none skipped),
-      # and the AES-GCM self-test must have passed. Every problem is reported before the step fails.
+      # Per-class counts (tests, executed, passed, failed, skipped) and every skipped test with its reason, in the log and the
+      # job summary, by .github/release-policy/windows-test-summary.py (its tests: test-windows-test-summary.py, run by
+      # test-release-policy.sh). The Windows-only class must have run (not been skipped as a whole). Since v0.4.0's native
+      # transfer validation (TD-69, TD-70), and since D137 recursively: every transfer test class the sources hold (each test
+      # class under CampertronUnitTests/function/Transfer at any depth, and each one named for the transfer elsewhere, such as
+      # the interactive console's InteractiveTransferTests; a class Unix-only by its own attributes is not required) must have
+      # results here, at least one executed and none failed, a transfer class that ran here must be one the sources' scan
+      # found, every Windows ACL test of the transfer must have passed (none skipped), the AES-GCM self-test must have passed
+      # and the counts must match the run's own. Every problem is reported before the step fails.
       - name: Summarize the Windows test results
         if: always()
+        timeout-minutes: 5
         run: |
-          $ErrorActionPreference = 'Stop'
-          $trx = Get-ChildItem -Path "$env:RUNNER_TEMP\test-results" -Filter *.trx -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $trx) { Write-Output '::error::no test results'; exit 1 }
-          [xml]$x = Get-Content -LiteralPath $trx.FullName -Raw
-          $classes = @{}
-          foreach ($u in $x.TestRun.TestDefinitions.UnitTest) { $classes[$u.id] = $u.TestMethod.className.Split('.')[-1] }
-          $rows = foreach ($r in $x.TestRun.Results.UnitTestResult) {
-            [pscustomobject]@{ Class = $classes[$r.testId]; Name = $r.testName; Outcome = $r.outcome; Reason = "$($r.Output.ErrorInfo.Message)".Trim() }
-          }
-          $c = $x.TestRun.ResultSummary.Counters
-          $lines = @('### Windows settings-file tests', '', "Total $($c.total): passed $($c.passed), failed $($c.failed), not executed $($c.notExecuted)", '',
-                     '| Class | Passed | Failed | Skipped |', '|---|---|---|---|')
-          foreach ($g in $rows | Group-Object Class | Sort-Object Name) {
-            $passed = @($g.Group | Where-Object Outcome -eq 'Passed').Count
-            $failed = @($g.Group | Where-Object Outcome -eq 'Failed').Count
-            $lines += "| $($g.Name) | $passed | $failed | $($g.Count - $passed - $failed) |"
-          }
-          foreach ($s in $rows | Where-Object { $_.Outcome -notin 'Passed', 'Failed' }) { $lines += "- skipped $($s.Class).$($s.Name): $($s.Reason)" }
-          $lines | Out-Host
-          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          $problems = @()
-          if (@($rows | Where-Object { $_.Class -eq 'ConfigFileReplaceWindowsTests' -and $_.Outcome -eq 'Passed' }).Count -eq 0) {
-            $problems += 'the Windows-only tests did not run'
-          }
-          if (@($rows | Where-Object { $_.Class -eq 'ConfigEditEmailTests' -and $_.Name -eq 'TheAccessRulesOnWindows_AreNeverBroadened' -and $_.Outcome -eq 'Passed' }).Count -eq 0) {
-            $problems += 'the settings editor test of the Windows access rules did not run'
-          }
-          if (@($rows | Where-Object { $_.Class -eq 'SecretFileCheckTests' -and $_.Name -eq 'OnWindows_TheAccessRulesDecide_AndNoPermissionWarning' -and $_.Outcome -eq 'Passed' }).Count -eq 0) {
-            $problems += 'the secret file check of the Windows access rules (D75) did not run'
-          }
-          if (@($rows | Where-Object { $_.Class -eq 'MonitoringLockTests' -and $_.Name -eq 'OnWindows_AnotherProcess_IsRefusedWhileTheLockIsHeld_AndHoldsItUntilItEnds_EvenWhenItIsKilled' -and $_.Outcome -eq 'Passed' }).Count -eq 0) {
-            $problems += 'the monitoring lock test with a second process on Windows (D90) did not run'
-          }
-          $transfer = @(Get-ChildItem -LiteralPath 'CampertronUnitTests/function/Transfer' -Filter '*.cs' | ForEach-Object {
-            [regex]::Matches((Get-Content -LiteralPath $_.FullName -Raw), 'public (?:sealed )?class (Transfer\w*Tests)\b') | ForEach-Object { $_.Groups[1].Value }
-          } | Sort-Object -Unique)
-          if ($transfer.Count -lt 16) { $problems += "only $($transfer.Count) transfer test classes were found in the sources" }
-          foreach ($class in $transfer) {
-            $ran = @($rows | Where-Object { $_.Class -eq $class })
-            if (@($ran | Where-Object Outcome -eq 'Passed').Count -eq 0) { $problems += "the transfer test class $class did not run on Windows" }
-            if (@($ran | Where-Object Outcome -eq 'Failed').Count -gt 0) { $problems += "the transfer test class $class failed on Windows" }
-          }
-          $acl = @($rows | Where-Object { $_.Class -eq 'TransferWindowsAclTests' })
-          $aclTests = 'ANewSecretFile_HasOneProtectedEntry_ForTheCurrentUser_WhoOwnsIt', 'TheBackupSetsFolder_HasThatEntry_AndItsFilesInheritOnlyIt',
-                      'AListThatDoesNotReadBackOwnerOnly_IsNeverUsed_AndTheApplyChangesNothing', 'TheSettingsFiles_GetNoRulesOfTheirOwn_AndKeepTheFoldersRules',
-                      'TheTopic_IsImportedOnlyWhereTheInheritedRules_AllowNobodyButTheUserTheSystemAndAdministrators', 'AReparsePointAtTheBackupSetsName_RefusesTheApply'
-          foreach ($name in $aclTests) {
-            if (@($acl | Where-Object { $_.Name -eq $name -and $_.Outcome -eq 'Passed' }).Count -ne 1) { $problems += "the Windows ACL test $name did not pass on Windows" }
-          }
-          if (@($acl | Where-Object { $_.Outcome -ne 'Passed' }).Count -gt 0) { $problems += 'a Windows ACL test of the transfer was skipped or failed' }
-          if (@($rows | Where-Object { $_.Class -eq 'TransferBoundaryTests' -and $_.Name -eq 'TheSelfTest_Passes_HoldsNoValue_AndSaysOnlyWhereItRan' -and $_.Outcome -eq 'Passed' }).Count -ne 1) {
-            $problems += 'the transfer self-test (AES-GCM) did not pass on Windows'
-          }
-          $summary = "Transfer test classes found in the sources: $($transfer.Count); Windows ACL tests passed: $(@($acl | Where-Object Outcome -eq 'Passed').Count) of $($acl.Count)"
-          $summary | Out-Host
-          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          foreach ($p in $problems) { Write-Output "::error::$p" }
-          if ($problems.Count -gt 0) { exit 1 }
+          python -I .github/release-policy/windows-test-summary.py --root . --results "$env:RUNNER_TEMP\test-results" --summary "$env:GITHUB_STEP_SUMMARY"
+          exit $LASTEXITCODE
 
       - name: Check that no real data folder was used, and remove the user folder
         if: always()

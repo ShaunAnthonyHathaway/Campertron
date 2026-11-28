@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Transfer;
@@ -14,9 +16,10 @@ namespace CampertronUnitTests.function.Transfer.Flow
     // disk: create-only or a confirmed replacement, never into the settings folder, a verified owner-only temporary file renamed
     // into place, a bounded read judged by its length first), the export to a file verified by the shared reader, and what they
     // may reach (their IL). Each test has its own temporary folders; nothing reaches the network or a real settings folder.
-    // In a folder of its own, as the steps are a namespace of their own: the Windows CI job's list names the transfer classes of
-    // phases 16a and 16b only (its guard reads that folder's top level), so these run on Linux, and their native Windows run is
-    // owed by a separately approved workflow change, as the interactive console's tests' is (test-coverage.md §Platforms).
+    // In a folder of its own, as the steps are a namespace of their own. Since D137 the Windows CI job runs them natively too (its
+    // list names this class, and its summary finds every transfer test class of the sources recursively, so a class in a
+    // sub-folder is required there): the paths, names that differ in case only, a replacement and a file held open are each
+    // checked as the platform's file system behaves.
     public class TransferFlowTests : TransferTestBase
     {
         private string Root = string.Empty;
@@ -338,6 +341,113 @@ namespace CampertronUnitTests.function.Transfer.Flow
             Assert.That(Failure!.Message, Does.Not.Contain("injected").And.Not.Contain(Outside), "the fixed sentence, never the system's message");
             Assert.That(File.ReadAllText(Target), Is.EqualTo("the user's own file"));
             Assert.That(Directory.GetFileSystemEntries(Outside).Select(Path.GetFileName), Is.EqualTo(new[] { "package" }));
+        }
+
+        // ---- a package's file: each platform's file system (D137; run natively by the Windows CI job) ----
+
+        // names that differ in case only: one folder where the file system ignores case (Windows, and macOS by default), so it
+        // is the settings folder and refused; another folder on Linux, which does not exist here
+        [Test]
+        public void ADestination_InTheSettingsFolderSpelledInAnotherCase_IsTheSettingsFolder_WhereNamesIgnoreCase()
+        {
+            string Other = Path.Join(Root, "SETTINGS", "package");
+            TransferFileFailure? Failure = TransferPackageFile.CheckDestination(Other, Settings, out _, out _);
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+            {
+                Assert.That(Failure?.Problem, Is.EqualTo(TransferFileProblem.InSettingsFolder));
+                Assert.That(TransferPackageFile.Write(Other, Utf8("new"), true, Settings, B => true)?.Problem, Is.EqualTo(TransferFileProblem.InSettingsFolder));
+                Assert.That(Directory.GetFileSystemEntries(Settings), Is.Empty);
+            }
+            else
+            {
+                Assert.That(Failure?.Problem, Is.EqualTo(TransferFileProblem.FolderMissing), "another folder, which does not exist here");
+            }
+        }
+
+        // an existing file named in another case: the same file where names ignore case, so it is replaced only when confirmed
+        // and one file remains; another file on Linux, created beside it
+        [Test]
+        public void AnExistingFile_NamedInAnotherCase_IsTheSameFile_WhereNamesIgnoreCase()
+        {
+            string Target = Path.Join(Outside, "package");
+            File.WriteAllText(Target, "the user's own file");
+            string Upper = Path.Join(Outside, "PACKAGE");
+
+            Assert.That(TransferPackageFile.CheckDestination(Upper, Settings, out _, out bool Exists), Is.Null);
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+            {
+                Assert.That(Exists, Is.True, "an existing file is said, so the caller asks before it is replaced");
+                Assert.That(TransferPackageFile.Write(Upper, Utf8("new"), false, Settings, B => true)?.Problem, Is.EqualTo(TransferFileProblem.Exists));
+                Assert.That(File.ReadAllText(Target), Is.EqualTo("the user's own file"));
+                Assert.That(TransferPackageFile.Write(Upper, Utf8("new"), true, Settings, B => true), Is.Null);
+                Assert.That(Directory.GetFileSystemEntries(Outside), Has.Length.EqualTo(1), "one file, replaced; no temporary file left");
+                Assert.That(File.ReadAllText(Target), Is.EqualTo("new"));
+            }
+            else
+            {
+                Assert.That(Exists, Is.False, "another file");
+                Assert.That(TransferPackageFile.Write(Upper, Utf8("new"), false, Settings, B => true), Is.Null);
+                Assert.That(Directory.GetFileSystemEntries(Outside).Select(Path.GetFileName), Is.EquivalentTo(new[] { "package", "PACKAGE" }));
+                Assert.That(File.ReadAllText(Target), Is.EqualTo("the user's own file"));
+            }
+        }
+
+        // a confirmed replacement of a file another program holds open: Windows refuses the rename, so the name keeps the user's
+        // file, the fixed sentence says nothing was written and no temporary file is left; Linux and macOS rename over it (the
+        // other program keeps reading the old file)
+        [Test]
+        public void AReplacement_OfAFileAnotherProgramHoldsOpen_LeavesItAsItWas_WhereTheSystemRefusesIt()
+        {
+            string Target = Path.Join(Outside, "package");
+            File.WriteAllText(Target, "the user's own file");
+            TransferFileFailure? Failure;
+            using (var Held = new FileStream(Target, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                Failure = TransferPackageFile.Write(Target, Utf8("new"), true, Settings, B => true);
+            }
+            Assert.That(Directory.GetFileSystemEntries(Outside).Select(Path.GetFileName), Is.EqualTo(new[] { "package" }), "no temporary file is left");
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.That(Failure?.Problem, Is.EqualTo(TransferFileProblem.NotWritten));
+                Assert.That(Failure!.Message, Is.EqualTo(TransferFileWording.Failure(TransferFileProblem.NotWritten).Message), "the fixed sentence, never the system's");
+                Assert.That(File.ReadAllText(Target), Is.EqualTo("the user's own file"));
+            }
+            else
+            {
+                Assert.That(Failure, Is.Null);
+                Assert.That(File.ReadAllText(Target), Is.EqualTo("new"));
+            }
+        }
+
+        // the package's own protection, as the design gives it on each platform: no Unix mode is assumed on Windows, where the
+        // file has its folder's own rules (none of its own, inheritance kept), also when it replaced a file; 0600 on Linux and
+        // macOS, also over a file that others could read
+        [Test]
+        public void APackagesFile_HasThePlatformsProtection_TheFoldersRulesOnWindows_OwnerOnlyElsewhere()
+        {
+            string Target = Path.Join(Outside, "package");
+            File.WriteAllText(Target, "the user's own file");
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(Target, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+            }
+
+            Assert.That(TransferPackageFile.Write(Target, Utf8("new"), true, Settings, B => true), Is.Null);
+            Assert.That(TransferPackageFile.Write(Path.Join(Outside, "another"), Utf8("new"), false, Settings, B => true), Is.Null);
+            foreach (string Written in new[] { Target, Path.Join(Outside, "another") })
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    FileSecurity Security = new FileInfo(Written).GetAccessControl(AccessControlSections.Access);
+                    Assert.That(Security.AreAccessRulesProtected, Is.False, Written + ": never protected");
+                    Assert.That(Security.GetAccessRules(true, false, typeof(SecurityIdentifier)).Count, Is.EqualTo(0), Written + ": no rule of its own");
+                    Assert.That(Security.GetAccessRules(false, true, typeof(SecurityIdentifier)).Count, Is.GreaterThan(0), Written + ": the folder's rules");
+                }
+                else
+                {
+                    Assert.That(File.GetUnixFileMode(Written), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite), Written);
+                }
+            }
         }
 
         [Test]
