@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CampertronLibrary.function.Interactive;
 
 namespace CampertronWebTests
@@ -1316,43 +1317,101 @@ namespace CampertronWebTests
             return string.Join(" ", From.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         }
 
+        // the shell's line with the console's exit code (128 + the signal's number when a signal ended it)
+        private static string ExitLine(string Out) =>
+            System.Text.RegularExpressions.Regex.Match(Out, @"CONSOLE-EXIT=\d+").Value;
+
         private static bool HasWord(string Settings, string Word) => System.Text.RegularExpressions.Regex.IsMatch(Settings, @"(^|\s)" + Word + @"(\s|$)");
 
-        // SIGTERM ends the console with 143 (the signal's default), with or without a mark, and the mark changes nothing of what
-        // it leaves: the same terminal settings either way, from the same settings before. That SIGTERM leaves the terminal
-        // without line editing and echo is the console's before phase 19a too (the same on master at 7c45f0c), not the mark's:
-        // TD-72 (recorded by D141 for the maintainer's choice, not changed by phase 19a)
-        [Test]
-        public void Interactive_SIGTERM_AfterAMark_EndsTheConsole_NoProcessLeft_AndTheMarkLeavesNothingOfItsOwn()
+        // TD-72 (D142): SIGTERM, and SIGHUP sent while the terminal stays, end the console while it reads a key (the terminal in the
+        // read's mode, observed from outside before the signal, WaitUntilReadingAKey), with or without a mark: the process ends by
+        // the signal (the shell sees 128 + its number, as before) and leaves the terminal's settings exactly as they were before the
+        // console started (on a terminal that starts with its own echo on, as a person's). Before TD-72's correction the kernel
+        // ended the process at once and the terminal stayed without line editing and echo. The signal is named, never a raw value
+        [TestCase("SIGTERM", false, 143)]
+        [TestCase("SIGTERM", true, 143)]
+        [TestCase("SIGHUP", false, 129)]
+        [TestCase("SIGHUP", true, 129)]
+        public void Interactive_ASignalThatEndsTheConsole_WhileItReadsAKey_LeavesTheTerminalExactlyAsItWas(string SignalName, bool Mark, int Expected)
         {
-            var Before = new List<string>();
-            var After = new List<string>();
-            foreach (bool Mark in new[] { false, true })
+            using ConsoleProcess Console = OnTerminal();
+            Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            ReadingOnAnEchoingTerminal(Console, Choose);
+            if (Mark)
             {
-                using ConsoleProcess Console = OnTerminal();
-                Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
-                ReadingOnAnEchoingTerminal(Console, Choose);
-                if (Mark)
-                {
-                    Console.Type(Up);
-                    Assert.That(Console.WaitFor("\r> 11. Exit"), Is.True, Console.Out);
-                }
-                int? Pid = Console.ConsolePid();
-                Assert.That(Pid, Is.Not.Null);
-                using (var Kill = System.Diagnostics.Process.Start("kill", new[] { "-TERM", Pid!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) }))
-                {
-                    Kill.WaitForExit();
-                }
-                Assert.That(Console.WaitFor("CONSOLE-EXIT=143"), Is.True, Console.Out);
-                Assert.That(Console.WaitFor("icanon", 2), Is.True, Console.Out);
-                Console.Exit();
-                Assert.That(Console.ConsolePid(), Is.Null, "no console left");
-                Assert.That(Directory.Exists(Console.Settings), Is.False);
-                Before.Add(SettingsBefore(Console.Out));
-                After.Add(SettingsAfter(Console.Out));
+                Console.Type(Up);
+                Assert.That(Console.WaitFor("\r> 11. Exit"), Is.True, Console.Out);
             }
-            Assert.That(Before[1], Is.EqualTo(Before[0]), "the same terminal both times");
-            Assert.That(After[1], Is.EqualTo(After[0]), "the mark leaves the terminal as a SIGTERM without one does");
+            Assert.That(Console.WaitUntilReadingAKey(), Is.True, "the console reads a key: " + Console.TerminalSettingsNow());
+
+            Console.Signal(SignalName.Substring(3));
+            Assert.That(Console.WaitFor("CONSOLE-EXIT="), Is.True, "the console ended: " + Console.Out);
+            Assert.That(Console.WaitFor("icanon", 2), Is.True, Console.Out);
+            Console.Exit();
+
+            string Before = SettingsBefore(Console.Out);
+            Assert.That(HasWord(Before, "icanon") && HasWord(Before, "echo"), Is.True, "a terminal as a person's starts: " + Before);
+            Assert.That(SettingsAfter(Console.Out), Is.EqualTo(Before), "the terminal left exactly as the console found it");
+            Assert.That(ExitLine(Console.Out), Is.EqualTo("CONSOLE-EXIT=" + Expected), "ended by the signal, as before");
+            Assert.That(Console.ConsolePid(), Is.Null, "no console left");
+            Assert.That(Directory.Exists(Console.Settings), Is.False, "nothing created");
+        }
+
+        // a signal before the console has read anything (its title written, its first read not yet begun or just begun): whatever
+        // the moment, the terminal is never left otherwise than it was
+        [TestCase("SIGTERM", 143)]
+        [TestCase("SIGHUP", 129)]
+        public void Interactive_ASignalBeforeTheFirstRead_LeavesTheTerminalAsItWas(string SignalName, int Expected)
+        {
+            using ConsoleProcess Console = OnTerminal();
+            Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Assert.That(Console.WaitFor(InteractiveWording.Title), Is.True, Console.Out);
+
+            Console.Signal(SignalName.Substring(3));
+            Assert.That(Console.WaitFor("CONSOLE-EXIT="), Is.True, "the console ended: " + Console.Out);
+            Assert.That(Console.WaitFor("icanon", 2), Is.True, Console.Out);
+            Console.Exit();
+
+            Assert.That(SettingsAfter(Console.Out), Is.EqualTo(SettingsBefore(Console.Out)));
+            Assert.That(ExitLine(Console.Out), Is.EqualTo("CONSOLE-EXIT=" + Expected));
+            Assert.That(Console.ConsolePid(), Is.Null, "no console left");
+        }
+
+        // TD-72 (D142) in the start without arguments too: its menu (ER-21, unchanged) reads keys with the cursor hidden; SIGTERM and
+        // SIGHUP at it now leave the terminal's settings as they were and the cursor shown again (its last hide followed by a show),
+        // as the menu's own Exit always did. A first start in this test's own data folder (the data prepared there, outputTo
+        // Console); the menu's cursor-position queries answered as a terminal answers them
+        [TestCase("SIGTERM", 143)]
+        [TestCase("SIGHUP", 129)]
+        public void WithoutArguments_ASignalAtTheMenu_LeavesTheTerminalAsItWas_AndTheCursorShown(string SignalName, int Expected)
+        {
+            using ConsoleProcess Console = OnTerminal();
+            Console.StartOnTerminalThenSettings(Array.Empty<string>(), 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            const string Query = "\u001b[6n";
+            int Answered = 0;
+            var Watch = Stopwatch.StartNew();
+            while (!Console.Out.Contains("Exit", StringComparison.Ordinal) && Watch.Elapsed < TimeSpan.FromSeconds(120))
+            {
+                if (Console.WaitFor(Query, Answered + 1, 1))
+                {
+                    Answered++;
+                    Console.Type("\u001b[1;1R");
+                }
+            }
+            Assert.That(Console.WaitFor("Exit", 1, 60), Is.True, Console.Out);
+            Assert.That(Console.WaitUntilReadingAKey(60), Is.True, "the menu reads a key");
+            Assert.That(Console.Out, Does.Contain("\u001b[?25l"), "the menu hid the cursor");
+
+            Console.Signal(SignalName.Substring(3));
+            Assert.That(Console.WaitFor("CONSOLE-EXIT="), Is.True, "the menu ended: " + Console.Out);
+            Assert.That(Console.WaitFor("icanon", 2), Is.True, Console.Out);
+            Console.Exit();
+
+            string Out = Console.Out;
+            Assert.That(SettingsAfter(Out), Is.EqualTo(SettingsBefore(Out)), "the terminal left exactly as the menu found it");
+            Assert.That(ExitLine(Out), Is.EqualTo("CONSOLE-EXIT=" + Expected), "ended by the signal, as before");
+            Assert.That(Out.LastIndexOf("\u001b[?25h", StringComparison.Ordinal), Is.GreaterThan(Out.LastIndexOf("\u001b[?25l", StringComparison.Ordinal)), "the cursor shown again");
+            Assert.That(Console.ConsolePid(), Is.Null, "no console left");
         }
 
         [Test]
