@@ -10,7 +10,8 @@
     //only shows the step; every action a POST with the antiforgery token and the step's token ("state"), then the page again. A
     //passphrase field is never filled in by the page; no secret, passphrase, path or uploaded file's name is ever written into it.
     //Confirmations are check boxes, unchecked by default: nothing is made or written without one. Every message says its severity
-    //in words; every control has a label; the page works without a script
+    //in words; every control has a label; the page works without a script. The steps' words wrap anywhere (`.transfer`): the core's
+    //sentences hold long names, which must never push a narrow window sideways
     WebTransferSession S = Model.Session;
     WebTransferStage Stage = S.Stage;
     string State = S.State;
@@ -26,6 +27,7 @@
 <h1 id="transfer-heading" tabindex="-1" autofocus="@Auto("transfer-heading")">@WebTransferWording.Heading</h1>
 @await Html.PartialAsync("_SettingsNav", "system")
 <p><a href="/settings/system" id="back-to-system">@WebTransferWording.BackToSystem</a></p>
+<div class="transfer">
 @if (Model.Notice != null)
 {
 <div class="message @Css(Model.NoticeSeverity)" id="page-notice" role="alert" tabindex="-1" autofocus="@Auto("page-notice")"><p>@MessageSeverity.AccessibleText(Model.Notice, Model.NoticeSeverity)</p></div>
@@ -409,3 +411,4 @@ break;
 }
 </form>
 }
+</div>

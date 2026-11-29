@@ -70,6 +70,13 @@ namespace CampertronWebTests
 
         private static Task Tab(Chrome B) => Key(B, "Tab", "Tab", 9);
 
+        // the element a page gives the focus when it opens: a browser applies autofocus on a task of its own after the load, so
+        // the check waits for it (bounded) instead of reading the focus at once
+        private static async Task Focused(Chrome B, string Id, string What = "the focus where the page puts it")
+        {
+            await B.Until("document.activeElement && document.activeElement.id === '" + Id + "'", What + ": " + Id, 10);
+        }
+
         // Tab until the element with the id has the focus (the stops on the way, in order); a stop that is not reached fails
         private static async Task<List<string>> TabTo(Chrome B, string Id, int Most = 40)
         {
@@ -122,11 +129,11 @@ namespace CampertronWebTests
             await TabTo(B, "transfer-export");
             await Enter(B);
             Assert.That(await B.Text("location.pathname + location.search"), Is.EqualTo(Address), "no state in the address");
-            Assert.That(await B.Text("document.activeElement.id"), Is.EqualTo("step-heading"), "the step's heading has the focus");
+            await Focused(B, "step-heading", "the step's heading has the focus");
             await ThemeLook.Check(B, Theme, Theme, "the export's choices");
             await TabTo(B, "export-continue");
             await Enter(B);
-            Assert.That(await B.Text("document.activeElement.id"), Is.EqualTo("step-heading"));
+            await Focused(B, "step-heading");
             List<string> Stops = await TabTo(B, "confirm-download");
             await Space(B, "confirm-download");
             Stops.AddRange(await TabTo(B, "download", 2));
@@ -142,26 +149,28 @@ namespace CampertronWebTests
             Assert.That(File.Exists(Saved), Is.True, "the browser saved the attachment under the shared suggested name: " + string.Join(", ", Directory.GetFiles(Sc.Downloads).Select(Path.GetFileName)));
             Assert.That(TransferPackageReader.Open(File.ReadAllBytes(Saved)).Package, Is.Not.Null, "the core reads what the browser saved");
             await B.Open(Sc.Root + "settings/transfer");
-            Assert.That(await B.Text("document.activeElement.id"), Is.EqualTo("result"));
+            await Focused(B, "result");
             await TabTo(B, "cancel");
             await Enter(B);
-            Assert.That(await B.Text("document.activeElement.id"), Is.EqualTo("transfer-heading"));
+            await Focused(B, "transfer-heading");
 
             //the import: the browser's own form uploads the file it downloaded, then the preview and the apply with the keyboard
             await TabTo(B, "import-start");
             await Enter(B);
+            await Focused(B, "step-heading");
             await Upload(B, Saved);
             await TabTo(B, "upload");
             await Enter(B);
+            await Focused(B, "step-heading");
             Assert.That(await B.Text("document.getElementById('package-holds').textContent"), Does.StartWith("It holds 3 settings files, 2 search files"), "the browser's multipart upload read");
             await TabTo(B, "show-preview");
             await Enter(B);
-            Assert.That(await B.Text("document.activeElement.id"), Is.EqualTo("step-heading"));
+            await Focused(B, "step-heading");
             await TabTo(B, "confirm-apply", 60);
             await Space(B, "confirm-apply");
             await TabTo(B, "apply", 2);
             await Enter(B);
-            Assert.That(await B.Text("document.activeElement.id"), Is.EqualTo("result"));
+            await Focused(B, "result");
             Assert.That(await B.Text("document.getElementById('result').textContent.trim()"), Is.EqualTo("Info: " + TransferImportWording.Applied));
             await ThemeLook.Check(B, Theme, Theme, "the import's result");
             await Sc.NoErrorsOrViolations();
@@ -180,10 +189,14 @@ namespace CampertronWebTests
             const string Fits = "Array.from(document.querySelectorAll('main button, main input:not([type=hidden]), main label, main h1, main h2, main h3'))"
                 + ".filter(function (e) { var r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > document.documentElement.clientWidth + 1); })"
                 + ".map(function (e) { return e.id || e.tagName; })";
+            //a text wider than its own box (a long name that does not wrap): whatever the fonts, it would push a narrower window sideways
+            const string Overflows = "Array.from(document.querySelectorAll('main li, main p, main label, main h1, main h2, main h3, main legend, main .message'))"
+                + ".filter(function (e) { return e.scrollWidth > e.clientWidth + 1; }).map(function (e) { return (e.id || e.tagName) + ': ' + (e.textContent || '').trim().slice(0, 60); })";
             async Task Check(string What)
             {
                 Assert.That(await B.Number("document.documentElement.scrollWidth"), Is.LessThanOrEqualTo(Width), What + ": nothing sideways");
                 Assert.That((await B.Evaluate(Fits)).EnumerateArray().Select(E => E.GetString()), Is.Empty, What + ": no control cut off");
+                Assert.That((await B.Evaluate(Overflows)).EnumerateArray().Select(E => E.GetString()), Is.Empty, What + ": no text wider than its box");
             }
             await B.Open(Sc.Root + "settings/transfer");
             await Check("the start");
