@@ -1,12 +1,12 @@
 namespace Campertron
 {
     // The desktop GUI's own words for Export and Import (v0.4.0's phase 18, D138; business-rules-gui §46): the card's heading,
-    // its description, its buttons and headings, the file dialogs' titles and suggested name, what is said when the platform
-    // gives no file dialog or no file on this computer, the confirmations' words and how the core's steps are laid out in the
-    // window. Only the desktop GUI says them, as the interactive console's own words are its own. Every word of a step both
-    // other UIs show is the transfer core's (the shared steps' words of Transfer.Flow and Transfer.Files, the package's and the
-    // import's own) and is shown as it gives it, never written again here. Fixed words: no value, secret, passphrase, path or
-    // exception's text. Public, with public constants, because the views bind them (x:Static).
+    // its description, its buttons and headings, the file dialogs' titles, what is said when the platform gives no file dialog
+    // or no file on this computer, the confirmations' words and how the core's steps are laid out in the window (since D139 the
+    // save dialog's suggested name is the transfer core's, shared with the web UI's download). Only the desktop GUI says them,
+    // as the interactive console's own words are its own. Every word of a step both other UIs show is the transfer core's (the
+    // shared steps' words of Transfer.Flow and Transfer.Files, the package's and the import's own) and is shown as it gives it,
+    // never written again here. Fixed words: no value, secret, passphrase, path or exception's text. Public, with public constants, because the views bind them (x:Static).
     public static class DesktopTransferWording
     {
         // ---- the card ----
@@ -26,8 +26,6 @@ namespace Campertron
 
         public const string ExportPickerTitle = "Export Campertron settings";
         public const string ImportPickerTitle = "Import Campertron settings";
-        // a suggestion only: a settings package is recognized by its content, never by its name (D132), and any name will do
-        public const string SuggestedFileName = "Campertron settings.json";
         public const string PickerUnavailable = "This computer gives Campertron no file dialog here, so it can't choose a file for a settings package. Nothing was changed.";
         public const string NotLocal = "That file is not one Campertron can open directly on this computer (it may be in an online location). "
             + "Choose a file on this computer or a USB drive. Nothing was changed.";

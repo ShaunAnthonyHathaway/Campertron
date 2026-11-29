@@ -286,6 +286,21 @@ namespace CampertronGUITests
             }
         }
 
+        // D139: the save dialog suggests the transfer core's shared name (TransferPackageFile.SuggestedFileName) through the card's
+        // view model, and no type of the card holds a copy of the text
+        [Test]
+        public void TheSaveDialogsSuggestedName_IsTheSharedOne_NeverACopy()
+        {
+            Assert.That(TransferViewModel.SuggestedFileName, Is.EqualTo("Campertron settings.json"));
+            Type[] Card = { typeof(TransferViewModel), typeof(TransferChoice), typeof(TransferPreviewPart), typeof(TransferPreviewLine), typeof(TransferView), typeof(DesktopTransferWording),
+                typeof(TransferHostFacts), typeof(TransferSeams) };
+            List<string> Members = ReferencedMembers(typeof(TransferViewModel)).Select(C => C.Member).ToList();
+            Assert.That(Members, Does.Contain("CampertronLibrary.function.Transfer.Files.TransferPackageFile::SuggestedFileName"));
+            Assert.That(ReferencedMembers(typeof(TransferView)).Select(C => C.Member), Does.Contain("Campertron.ViewModels.TransferViewModel::get_SuggestedFileName"), "the save dialog's name");
+            Assert.That(CardLiterals(Card).Where(L => L.Contains("Campertron settings.json", StringComparison.Ordinal)), Is.Empty, "no copy of the shared name");
+            Assert.That(typeof(DesktopTransferWording).GetField("SuggestedFileName"), Is.Null, "the desktop GUI's own suggested name is gone");
+        }
+
         // ---- export ----
 
         // Export settings…: the saved folder's offer in the core's choices: every settings file and every offered search file

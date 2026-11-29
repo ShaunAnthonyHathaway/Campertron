@@ -74,6 +74,13 @@ namespace CampertronLibrary.function.Transfer.Files
     // Every refusal is TransferFileWording's: no path, no name, no system message.
     internal static class TransferPackageFile
     {
+        // The suggested name of a settings package's file (v0.4.0's phase 19, D139; settled by D138 for the desktop GUI's save
+        // dialog): the one place it is written, so every host that suggests a name suggests this one (the desktop GUI's save
+        // dialog, the web UI's download). A suggestion only: a package is recognized by its content, never by its name or
+        // extension, and a package of any name is read by the same rules. A field, not a constant, so that no adapter's code
+        // holds a copy of the text
+        internal static readonly string SuggestedFileName = "Campertron settings.json";
+
         internal const string TemporaryPrefix = ".campertron-package-";
         internal const string TemporarySuffix = ".tmp";
         private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;

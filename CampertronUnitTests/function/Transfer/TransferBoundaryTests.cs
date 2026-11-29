@@ -200,6 +200,21 @@ namespace CampertronUnitTests.function.Transfer
         }
 
         [Test]
+        public void TheSuggestedFileName_IsWrittenOnce_InTheSharedFileStep_AndNoApplicationCopiesIt()
+        {
+            // D139: "Campertron settings.json" is the transfer core's shared file step's (TransferPackageFile.SuggestedFileName) and
+            // nobody else's: no library file, application, view or page holds the text, so every host that suggests a name suggests
+            // the same one
+            const string Name = "Campertron settings.json";
+            var Holders = new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" }
+                .SelectMany(Project => Directory.EnumerateFiles(Path.Join(RepositoryRoot(), Project), "*", SearchOption.AllDirectories))
+                .Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj)/") && Regex.IsMatch(F, @"\.(cs|cshtml|axaml|js|css|html)$"))
+                .SelectMany(F => Enumerable.Repeat(Path.GetRelativePath(RepositoryRoot(), F).Replace('\\', '/'), File.ReadAllText(F).Split(Name).Length - 1))
+                .ToList();
+            Assert.That(Holders, Is.EqualTo(new[] { "CampertronLibrary/function/Transfer/Files/TransferPackageFile.cs" }));
+        }
+
+        [Test]
         public void TheSelfTest_Passes_HoldsNoValue_AndSaysOnlyWhereItRan()
         {
             TransferSelfTest.Report Report = TransferSelfTest.Run();

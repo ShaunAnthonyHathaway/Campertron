@@ -521,6 +521,34 @@ namespace CampertronUnitTests.function.Transfer.Flow
         }
 
         [Test]
+        public void APackage_IsReadByItsContent_WhateverItsFilesNameOrExtension_AndTheSuggestedNameIsOnlyASuggestion()
+        {
+            // D139: the suggested name is the shared file step's, a suggestion only; a package of any name or extension is read by
+            // the same rules, and the name never makes a file a package
+            Assert.That(TransferPackageFile.SuggestedFileName, Is.EqualTo("Campertron settings.json"));
+            FieldInfo Field = typeof(TransferPackageFile).GetField(nameof(TransferPackageFile.SuggestedFileName), BindingFlags.Static | BindingFlags.NonPublic)!;
+            Assert.That((Field.IsInitOnly, Field.IsLiteral), Is.EqualTo((true, false)), "a field, never a constant an adapter's code would hold a copy of");
+            Sender();
+            var Choices = new TransferExportChoices(TransferExport.Offer(Settings));
+            string Suggested = Path.Join(Outside, TransferPackageFile.SuggestedFileName);
+            Assert.That(TransferExportFlow.Export(Settings, Choices.Selection(), null, Suggested, false, ExportedBy).Written, Is.True);
+            byte[] Bytes = File.ReadAllBytes(Suggested);
+            foreach (string Name in new[] { "another name.bin", "no-extension", "settings.yaml", "Campertron settings.JSON.txt" })
+            {
+                string Other = Path.Join(Outside, Name);
+                File.WriteAllBytes(Other, Bytes);
+                byte[]? Again = TransferPackageFile.Read(Other, out TransferFileFailure? Failure);
+                Assert.That(Failure, Is.Null, Name);
+                Assert.That(Read(Again!).Package!.Entries.Select(E => E.Name), Is.EqualTo(new[] { "General.yaml", "Email.yaml", "Ntfy.yaml", "Trip.yaml", "Zion.yaml" }), Name);
+            }
+            string NotAPackage = Path.Join(Outside, "not one", TransferPackageFile.SuggestedFileName);
+            Directory.CreateDirectory(Path.GetDirectoryName(NotAPackage)!);
+            File.WriteAllText(NotAPackage, "outputTo: Console\n");
+            Assert.That(Read(TransferPackageFile.Read(NotAPackage, out _)!).Failure!.Message, Is.EqualTo(TransferWording.Package(TransferProblem.NotAPackage).Message),
+                "the suggested name makes nothing a package");
+        }
+
+        [Test]
         public void AnExportThatFails_SaysTheCoresSentence_AndWritesNothing()
         {
             Sender();

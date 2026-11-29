@@ -235,6 +235,8 @@ namespace Campertron.ViewModels
         // the platform's file dialogs, set by the view (TopLevel.StorageProvider); null: none (the dialog is not available)
         internal Func<Task<TransferPick>>? PickSave { get; set; }
         internal Func<Task<TransferPick>>? PickOpen { get; set; }
+        // the save dialog's suggested name: the transfer core's, shared by every host that suggests one (D139); a suggestion only
+        internal static string SuggestedFileName => TransferPackageFile.SuggestedFileName;
 
         // an import was applied (the window then reads what Settings > System shows again)
         internal event Action? Applied;
