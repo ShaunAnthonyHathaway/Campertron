@@ -126,6 +126,73 @@ namespace CampertronWebTests
 
         internal const string SettingsBeforeEnd = "SETTINGS-BEFORE-END";
 
+        // since TD-72 (D142): the console's own terminal (its standard input's pseudo-terminal, from /proc), or null once it ended
+        internal string? ConsoleTerminalDevice()
+        {
+            int? Pid = ConsolePid();
+            if (Pid == null)
+            {
+                return null;
+            }
+            try
+            {
+                return new FileInfo("/proc/" + Pid + "/fd/0").LinkTarget;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        // that terminal's settings now (stty -a of it, read from outside: nothing is typed into it), or null
+        internal string? TerminalSettingsNow()
+        {
+            string? Device = ConsoleTerminalDevice();
+            if (Device == null || !Device.StartsWith("/dev/pts/", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            var Info = new ProcessStartInfo("stty") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            foreach (string Argument in new[] { "-F", Device, "-a" })
+            {
+                Info.ArgumentList.Add(Argument);
+            }
+            using Process? Stty = Process.Start(Info);
+            if (Stty == null)
+            {
+                return null;
+            }
+            string Settings = Stty.StandardOutput.ReadToEnd();
+            Stty.WaitForExit();
+            return Stty.ExitCode == 0 ? Settings : null;
+        }
+
+        // waits, bounded, until the console is reading a key: .NET has its terminal out of canonical mode only while it reads one
+        // (between two keys, and before the first, the terminal has its own settings), so a signal sent then meets the read's mode
+        internal bool WaitUntilReadingAKey(int Seconds = 30)
+        {
+            var Watch = Stopwatch.StartNew();
+            while (Watch.Elapsed < TimeSpan.FromSeconds(Seconds))
+            {
+                string? Settings = TerminalSettingsNow();
+                if (Settings != null && System.Text.RegularExpressions.Regex.IsMatch(Settings, @"(^|\s)-icanon(\s|$)"))
+                {
+                    return true;
+                }
+                Thread.Sleep(10);
+            }
+            return false;
+        }
+
+        // a signal to the console's own process (not to script or the shell)
+        internal void Signal(string Name)
+        {
+            int? Pid = ConsolePid();
+            Assert.That(Pid, Is.Not.Null, "the console runs");
+            using var Kill = Process.Start("kill", new[] { "-" + Name, Pid!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            Kill.WaitForExit();
+        }
+
         // the terminal's other end goes away (script killed, not its children): the console then gets the hang-up
         internal void KillTerminal()
         {

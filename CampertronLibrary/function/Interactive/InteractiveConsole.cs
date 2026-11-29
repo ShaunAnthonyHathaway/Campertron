@@ -145,6 +145,8 @@ namespace CampertronLibrary.function.Interactive
                 }
                 ConsoleUi.UseUtf8Output();
                 ConsoleUi.InstallTerminalHandlers();
+                //TD-72 (D142): SIGTERM and SIGHUP put the terminal back before they end the process, as every other ending does
+                ConsoleUi.InstallEndSignalRestore();
                 return Run(new InteractiveSession(new ConsoleTerminal(Caps, WindowWidth: () => Console.WindowWidth, WindowHeight: () => Console.WindowHeight), App, () => DateTime.UtcNow, Load.FolderLocations));
             }
             catch (Exception ex)

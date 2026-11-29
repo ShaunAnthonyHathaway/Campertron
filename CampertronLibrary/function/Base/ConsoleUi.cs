@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace CampertronLibrary.function.Base
@@ -430,6 +431,8 @@ namespace CampertronLibrary.function.Base
                 return;
             }
             InstallTerminalHandlers();
+            //the menu of the start without arguments reads keys (TD-72: its SIGTERM and SIGHUP put the terminal back too)
+            InstallEndSignalRestore();
             try
             {
                 Console.CursorVisible = false;
@@ -438,6 +441,85 @@ namespace CampertronLibrary.function.Base
             catch (Exception)
             {
                 //a console without a cursor
+            }
+        }
+        // SIGTERM and SIGHUP while Campertron reads a person's terminal key by key (TD-72, D142). .NET's console reads a key with
+        // the terminal out of its line editing and echo, and puts the terminal's own settings back after each key, at the
+        // process's end and when it handles a signal that ends the process; but it handles SIGTERM and SIGHUP only where a handler
+        // is registered for them, else the kernel's default action ends the process at once and the terminal stays as the read
+        // had set it. So this registers one handler for each, once for the process's life (kept here, never collected): it never
+        // cancels, so .NET puts back the terminal's settings exactly as it found them and then ends the process by that same
+        // signal (143, 129), as before; and before that it puts back what Campertron itself changed (RestoreTerminal: the cursor
+        // it hid, the color), after any write in progress (ConsoleUi.Sync), waiting at most EndSignalWriteWait. .NET runs the
+        // latest registration first, so an operation's own handler (the console's refresh or search, which cancels the signal and
+        // ends the console in order afterwards; the monitoring's, which stops it first) runs before this one, which then does
+        // nothing for a canceled signal. Only for a person at a terminal and never on Windows (no such signals: its console
+        // keeps no line settings of the process); where a signal can't be registered, its default handling stays.
+        public static readonly TimeSpan EndSignalWriteWait = TimeSpan.FromSeconds(2);
+        private static readonly object EndSignalsLock = new object();
+        private static List<PosixSignalRegistration>? EndSignals;
+        public static void InstallEndSignalRestore()
+        {
+            if (OperatingSystem.IsWindows() || !Current.Interactive)
+            {
+                return;
+            }
+            lock (EndSignalsLock)
+            {
+                if (EndSignals != null)
+                {
+                    return;
+                }
+                var Registered = new List<PosixSignalRegistration>();
+                foreach (PosixSignal Signal in new[] { PosixSignal.SIGTERM, PosixSignal.SIGHUP })
+                {
+                    try
+                    {
+                        Registered.Add(PosixSignalRegistration.Create(Signal, OnEndSignal));
+                    }
+                    catch (Exception ex) when (ex is PlatformNotSupportedException || ex is IOException || ex is InvalidOperationException || ex is ArgumentException)
+                    {
+                        //this platform can't: its default handling stays
+                    }
+                }
+                EndSignals = Registered;
+            }
+        }
+        // whether the end signals' handlers are registered in this process (for the tests)
+        internal static bool EndSignalRestoreInstalled
+        {
+            get
+            {
+                lock (EndSignalsLock)
+                {
+                    return EndSignals != null && EndSignals.Count > 0;
+                }
+            }
+        }
+        // the handler (on .NET's signal thread, never in a signal's own context): nothing for a signal another handler canceled;
+        // else the cursor and the color put back once the write in progress has finished, or not at all after the wait (a
+        // terminal held by flow control never holds the process's end). Safe to run more than once
+        internal static void OnEndSignal(PosixSignalContext Context)
+        {
+            if (Context.Cancel)
+            {
+                return;
+            }
+            bool Locked = false;
+            try
+            {
+                Monitor.TryEnter(Sync, EndSignalWriteWait, ref Locked);
+                if (Locked)
+                {
+                    RestoreTerminal();
+                }
+            }
+            finally
+            {
+                if (Locked)
+                {
+                    Monitor.Exit(Sync);
+                }
             }
         }
         public static void RestoreTerminal()
