@@ -33,6 +33,11 @@ namespace CampertronLibrary.function.Transfer.Flow
             $"The settings package was written and read back: it holds {Count(Files, "settings or search file", "settings and search files")}"
             + (Encrypted ? $" and {Count(Secrets, "secret", "secrets")}, encrypted with your passphrase." : ", not encrypted.");
 
+        // a package made for a download (the web UI, D139): the same counts as Exported's, nothing written on this computer
+        internal static string Made(int Files, bool Encrypted, int Secrets) =>
+            $"The settings package was made and read back: it holds {Count(Files, "settings or search file", "settings and search files")}"
+            + (Encrypted ? $" and {Count(Secrets, "secret", "secrets")}, encrypted with your passphrase." : ", not encrypted.");
+
         // ---- import ----
 
         internal const string ImportExplanation = "Import reads a settings package, shows what it would change on this computer, and writes nothing until you confirm. A search file the package does not hold is never deleted, and Web.yaml, Camp.History, the campground data and the monitoring are never changed.";

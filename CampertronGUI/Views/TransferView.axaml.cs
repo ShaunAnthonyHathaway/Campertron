@@ -61,7 +61,7 @@ namespace Campertron.Views
                 File = await Provider.SaveFilePickerAsync(new FilePickerSaveOptions
                 {
                     Title = DesktopTransferWording.ExportPickerTitle,
-                    SuggestedFileName = DesktopTransferWording.SuggestedFileName,
+                    SuggestedFileName = TransferViewModel.SuggestedFileName,
                     ShowOverwritePrompt = false
                 });
             }

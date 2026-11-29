@@ -60,8 +60,17 @@ namespace CampertronWeb
         // the most theme choices a client may send in a rate window (D110: the system page's "?handler=theme", which only
         // sets this browser's theme cookie); not counted with the refresh's actions
         internal const int ThemeChoicesPerClient = 30;
+        // Export and Import (v0.4.0's phase 19, D139): the most POSTs a client may send to the transfer page in a rate window (any
+        // handler: an export begun, a choice, a download, an upload, a passphrase, a preview, an apply, a cancel); and, of them, the
+        // most that may make a key derivation of 600,000 iterations (a passphrase's check, a package made for a download), of a
+        // client and of all clients together, so that no one can keep the computer deriving keys. One step at a time in the web UI
+        // in any case (WebTransfer)
+        internal const int TransferActionsPerClient = 20;
+        internal const int PassphraseChecksPerClient = 5;
+        internal const int PassphraseChecksInAll = 30;
         // the largest request body (later pages' forms are far smaller) and the limits of a form (the searches page takes more
-        // entries, SearchesModel.MaxFormValues, and the same other limits)
+        // entries, SearchesModel.MaxFormValues, and the same other limits). One request alone may be larger: the transfer page's
+        // upload of a settings package (D139, WebTransferUploads.UploadRequestBytes), which ASP.NET Core's form reader never reads
         internal const long MaxRequestBytes = 1024 * 1024;
         internal const int MaxFormValues = 256;
         internal const int MaxFormKeyLength = 256;
@@ -141,6 +150,10 @@ namespace CampertronWeb
             //own, with the results page's gate and the monitoring's pause
             var Refresh = new WebRefresh(Settings, Runs, Monitoring);
             Services.AddSingleton(Refresh);
+            //the web UI's Export and Import (v0.4.0's phase 19, D139): one step at a time for all sessions, an apply held apart from a
+            //refresh, and waited for when web mode stops; every rule is the transfer core's
+            var Transfer = new WebTransfer(Refresh);
+            Services.AddSingleton(Transfer);
 
             //the keys of the session cookie and the antiforgery tokens: in the settings folder, owner-only (WebKeyRepository)
             Services.AddDataProtection().SetApplicationName("Campertron");
@@ -268,6 +281,17 @@ namespace CampertronWeb
                     //a client's theme choices (the system page's "?handler=theme", D110)
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsThemePost(Context)
                         ? RateLimitPartition.GetFixedWindowLimiter("theme " + WebSecurity.ClientKey(Context), Key => Window(ThemeChoicesPerClient, Settings))
+                        : RateLimitPartition.GetNoLimiter("other")),
+                    //a client's Export and Import actions (D139: every POST to the transfer page, whatever its handler)
+                    PartitionedRateLimiter.Create<HttpContext, string>(Context => WebTransferUploads.IsTransferPost(Context)
+                        ? RateLimitPartition.GetFixedWindowLimiter("transfer " + WebSecurity.ClientKey(Context), Key => Window(Settings.TransferActionsPerClient, Settings))
+                        : RateLimitPartition.GetNoLimiter("other")),
+                    //a client's passphrases and packages made (D139: each a key derivation), and all clients' together
+                    PartitionedRateLimiter.Create<HttpContext, string>(Context => IsTransferPassphrasePost(Context)
+                        ? RateLimitPartition.GetFixedWindowLimiter("passphrase " + WebSecurity.ClientKey(Context), Key => Window(Settings.PassphraseChecksPerClient, Settings))
+                        : RateLimitPartition.GetNoLimiter("other")),
+                    PartitionedRateLimiter.Create<HttpContext, string>(Context => IsTransferPassphrasePost(Context)
+                        ? RateLimitPartition.GetFixedWindowLimiter("passphrases", Key => Window(Settings.PassphraseChecksInAll, Settings))
                         : RateLimitPartition.GetNoLimiter("other")));
                 //the pages that take a password or a setup code: a client's POSTs to them
                 Options.AddPolicy(CredentialsPolicy, Context => HttpMethods.IsPost(Context.Request.Method)
@@ -282,12 +306,16 @@ namespace CampertronWeb
             //monitoring is stopped as the host's token stops it and waited for a bounded time, and the refresh is waited for
             //until it stopped at its checkpoint or finished its installation (WebRefresh.Shutdown). One registration, so the
             //order is this one
+            //Since D139 no export or import step begins once web mode stops, and an apply that runs is waited for to its end (it
+            //ends applied or rolled back, never abandoned), last
             App.Lifetime.ApplicationStopping.Register(() =>
             {
+                Transfer.BeginShutdown();
                 Refresh.BeginShutdown();
                 Runs.Stop();
                 Monitoring.Controller.Shutdown();
                 Refresh.Shutdown();
+                Transfer.Shutdown();
             });
             App.Use(WebSecurity.Failures(Lines));
             App.Use(WebSecurity.Methods());
@@ -315,6 +343,9 @@ namespace CampertronWeb
             App.UseRateLimiter();
             App.UseAuthentication();
             App.UseAuthorization();
+            //the transfer page's upload (D139): its larger limit and its body read in memory, after the sign-in and before any page
+            //or the antiforgery check reads it; any other multipart body to the transfer page refused unread
+            App.Use(WebTransferUploads.Middleware());
             App.MapRazorPages();
             App.MapMethods("/assets/{name}", new[] { HttpMethods.Get, HttpMethods.Head }, WebAssets.Serve).AllowAnonymous();
             //the icon at the address browsers ask for by themselves (since v0.3.0's PR 11, D89): the same embedded file, no
@@ -379,6 +410,11 @@ namespace CampertronWeb
         // a POST that chooses this browser's theme (D110): the system page's "?handler=theme"
         internal static bool IsThemePost(HttpContext Context) =>
             HttpMethods.IsPost(Context.Request.Method) && Context.Request.Path.StartsWithSegments("/settings/system") && IsThemeHandler(Context);
+
+        // a POST to the transfer page that may derive a key (D139): a passphrase's check ("?handler=unlock") and a package made for
+        // a download ("?handler=download"), by the handler Razor Pages runs (the first of the address)
+        internal static bool IsTransferPassphrasePost(HttpContext Context) =>
+            WebTransferUploads.IsTransferPost(Context) && (WebTransferUploads.IsHandler(Context, "unlock") || WebTransferUploads.IsHandler(Context, "download"));
 
         private static bool IsThemeHandler(HttpContext Context) => string.Equals(Context.Request.Query["handler"], "theme", StringComparison.OrdinalIgnoreCase);
 

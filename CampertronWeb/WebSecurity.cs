@@ -96,8 +96,9 @@ namespace CampertronWeb
                 return;
             }
             //a body that says it is larger than the web UI reads is refused before anything of it is read (Kestrel's own
-            //limit, the same number, stops a body that does not say its length)
-            if (Context.Request.ContentLength > CampertronWebHost.MaxRequestBytes)
+            //limit, the same number, stops a body that does not say its length). The transfer page's upload alone may be larger
+            //(D139, WebTransferUploads.UploadRequestBytes)
+            if (Context.Request.ContentLength > WebTransferUploads.RequestLimit(Context))
             {
                 await WebFixedPages.Write(Context, StatusCodes.Status413PayloadTooLarge);
                 return;

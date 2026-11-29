@@ -145,31 +145,41 @@ namespace CampertronUnitTests.function.Transfer
         }
 
         [Test]
-        public void NoApplication_UsesTheApply_ButTheDesktopCard()
+        public void NoApplication_UsesTheApply_ButTheDesktopCardAndTheWebPage()
         {
             // the adapters are phases 17 to 19, each with its own approval: the interactive console's is the library's own (phase 17);
-            // since phase 18 (D138) the desktop GUI's Export and Import card's view model alone names the import's preview and apply,
-            // as an adapter does (no backup set, protection or lock of its own); no other application file, and nothing of the web
-            // UI's (phase 19)
-            const string DesktopCard = "CampertronGUI/ViewModels/TransferViewModel.cs";
+            // since phase 18 (D138) the desktop GUI's Export and Import card's view model, and since phase 19 (D139) the web UI's transfer
+            // page (its model and view) and its one-step gate (WebTransfer.cs: the apply, with the session's facts), name the import's
+            // preview and apply, as an adapter does (no backup set, protection or lock of its own); no other application file
+            var Adapters = new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["CampertronGUI/ViewModels/TransferViewModel.cs"] = new[] { "TransferImport.Preview(", "TransferApply.Apply(" },
+                ["CampertronWeb/Pages/Transfer.cshtml.cs"] = new[] { "TransferImport.Preview(" },
+                ["CampertronWeb/Pages/Transfer.cshtml"] = new[] { "TransferPreviewParts.Of(" },
+                ["CampertronWeb/WebTransfer.cs"] = new[] { "TransferApply.Apply(" }
+            };
             var Sources = new[] { "CampertronConsole", "CampertronGUI", "CampertronWeb" }
                 .SelectMany(Project => Directory.EnumerateFiles(Path.Join(RepositoryRoot(), Project), "*", SearchOption.AllDirectories))
                 .Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj)/") && Regex.IsMatch(F, @"\.(cs|cshtml|axaml|js|css|html)$")).ToList();
             Assert.That(Sources, Has.Count.GreaterThan(50));
-            int DesktopCards = 0;
+            var Read = new List<string>();
             foreach (string Source in Sources)
             {
                 string Text_ = File.ReadAllText(Source);
-                if (Path.GetRelativePath(RepositoryRoot(), Source).Replace('\\', '/') == DesktopCard)
+                string Relative = Path.GetRelativePath(RepositoryRoot(), Source).Replace('\\', '/');
+                if (Adapters.TryGetValue(Relative, out string[]? Steps))
                 {
-                    DesktopCards++;
-                    Assert.That(Text_, Does.Contain("TransferImport.Preview(").And.Contain("TransferApply.Apply("));
+                    Read.Add(Relative);
+                    foreach (string Step in Steps)
+                    {
+                        Assert.That(Text_, Does.Contain(Step), Relative);
+                    }
                     Assert.That(Text_, Does.Not.Match(@"\bTransfer(BackupSet|Protection|ApplyLock)\b").And.Not.Contain("Campertron.transfer.").And.Not.Contain("TransferApply.Step"), Source);
                     continue;
                 }
                 Assert.That(Text_, Does.Not.Contain("Transfer.Apply").And.Not.Match(@"\bTransfer(Import|Apply|Preview|BackupSet|Protection|ApplyLock)\b").And.Not.Contain("Campertron.transfer."), Source);
             }
-            Assert.That(DesktopCards, Is.EqualTo(1), "the desktop card was read");
+            Assert.That(Read.OrderBy(F => F, StringComparer.Ordinal), Is.EqualTo(Adapters.Keys.OrderBy(F => F, StringComparer.Ordinal)), "the adapters were read");
         }
 
         [Test]

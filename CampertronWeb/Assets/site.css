@@ -209,6 +209,8 @@ select { display: block; width: 100%; max-width: 32rem; margin-top: 0.25rem; pad
 .guided { margin: 1.5rem 0; padding: 0.5rem 1rem 0.75rem; border: 1px solid var(--edge); border-radius: 4px; }
 .guided h2 { margin-top: 0.5rem; }
 .file-name { font-weight: 700; overflow-wrap: anywhere; }
+/* Export and Import (D139): the core's sentences hold long names (a file's, a secret file's), so the transfer page's words wrap anywhere */
+.transfer { overflow-wrap: anywhere; }
 /* the theme (D110): the system page's choice of System, Light or Dark; for System the line that says which theme the page
    is shown in names the one the browser's setting gives (the other word is not shown, so neither is it read) */
 .theme-choice { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 0.5rem; margin: 0.5rem 0; }

@@ -213,6 +213,16 @@ namespace CampertronWebTests
 
         internal string? Cookie(string Name) => Cookies.GetCookies(Root).FirstOrDefault(One => One.Name == Name)?.Value;
 
+        // a request with this browser's cookies that the test may cancel (a browser that goes away, D139), its answer as it came
+        internal Task<HttpResponseMessage> SendCancellable(HttpRequestMessage Request, CancellationToken Cancel)
+        {
+            if (Origin != null)
+            {
+                Request.Headers.TryAddWithoutValidation("Origin", Origin);
+            }
+            return Client.SendAsync(Request, Cancel);
+        }
+
         public void Dispose()
         {
             Client.Dispose();

@@ -521,6 +521,79 @@ namespace CampertronUnitTests.function.Transfer.Flow
         }
 
         [Test]
+        public void APackage_IsReadByItsContent_WhateverItsFilesNameOrExtension_AndTheSuggestedNameIsOnlyASuggestion()
+        {
+            // D139: the suggested name is the shared file step's, a suggestion only; a package of any name or extension is read by
+            // the same rules, and the name never makes a file a package
+            Assert.That(TransferPackageFile.SuggestedFileName, Is.EqualTo("Campertron settings.json"));
+            FieldInfo Field = typeof(TransferPackageFile).GetField(nameof(TransferPackageFile.SuggestedFileName), BindingFlags.Static | BindingFlags.NonPublic)!;
+            Assert.That((Field.IsInitOnly, Field.IsLiteral), Is.EqualTo((true, false)), "a field, never a constant an adapter's code would hold a copy of");
+            Sender();
+            var Choices = new TransferExportChoices(TransferExport.Offer(Settings));
+            string Suggested = Path.Join(Outside, TransferPackageFile.SuggestedFileName);
+            Assert.That(TransferExportFlow.Export(Settings, Choices.Selection(), null, Suggested, false, ExportedBy).Written, Is.True);
+            byte[] Bytes = File.ReadAllBytes(Suggested);
+            foreach (string Name in new[] { "another name.bin", "no-extension", "settings.yaml", "Campertron settings.JSON.txt" })
+            {
+                string Other = Path.Join(Outside, Name);
+                File.WriteAllBytes(Other, Bytes);
+                byte[]? Again = TransferPackageFile.Read(Other, out TransferFileFailure? Failure);
+                Assert.That(Failure, Is.Null, Name);
+                Assert.That(Read(Again!).Package!.Entries.Select(E => E.Name), Is.EqualTo(new[] { "General.yaml", "Email.yaml", "Ntfy.yaml", "Trip.yaml", "Zion.yaml" }), Name);
+            }
+            string NotAPackage = Path.Join(Outside, "not one", TransferPackageFile.SuggestedFileName);
+            Directory.CreateDirectory(Path.GetDirectoryName(NotAPackage)!);
+            File.WriteAllText(NotAPackage, "outputTo: Console\n");
+            Assert.That(Read(TransferPackageFile.Read(NotAPackage, out _)!).Failure!.Message, Is.EqualTo(TransferWording.Package(TransferProblem.NotAPackage).Message),
+                "the suggested name makes nothing a package");
+        }
+
+        // D139: the package for a download is the same package of the choices, verified by the same check, but kept in memory only
+        [Test]
+        public void APackageForADownload_IsTheExportsPackage_VerifiedInMemory_AndWritesNothingAnywhere()
+        {
+            Sender();
+            Dictionary<string, string> Before = Snapshot(Root);
+            var Choices = new TransferExportChoices(TransferExport.Offer(Settings));
+            TransferExportPackage Plain_ = TransferExportFlow.Package(Settings, Choices.Selection(), null, ExportedBy);
+            Assert.That(Plain_.Outcome.Written, Is.True, Plain_.Outcome.Message);
+            Assert.That(Plain_.Outcome.Message, Is.EqualTo("The settings package was made and read back: it holds 5 settings and search files, not encrypted."));
+            Assert.That(Read(Plain_.Bytes!).Package!.Entries.Select(E => E.Name), Is.EqualTo(new[] { "General.yaml", "Email.yaml", "Ntfy.yaml", "Trip.yaml", "Zion.yaml" }));
+            AssertNoCanary("a default package", Plain_.Bytes!, SmtpCanary, TopicCanary);
+            Choices.Choose(TransferSecretKind.SmtpPassword, true);
+            int Was = Derivations;
+            TransferExportPackage Locked = TransferExportFlow.Package(Settings, Choices.Selection(), PassphraseCanary, ExportedBy);
+            Assert.That(Locked.Outcome.Message, Is.EqualTo("The settings package was made and read back: it holds 5 settings and search files and 1 secret, encrypted with your passphrase."));
+            Assert.That(Derivations - Was, Is.EqualTo(2), "one derivation to make it, one to verify it");
+            Assert.That(Read(Locked.Bytes!, PassphraseCanary).Package!.Entries.Single(E => E.Kind == TransferEntryKind.SecretSmtpPassword).Text, Is.EqualTo(SmtpCanary));
+            AssertNoCanary("an encrypted package", Locked.Bytes!);
+            TransferExportPackage Short = TransferExportFlow.Package(Settings, Choices.Selection(), "short", ExportedBy);
+            Assert.That((Short.Bytes, Short.Outcome.Written, Short.Outcome.Message), Is.EqualTo(((byte[]?)null, false, TransferWording.Passphrase(TransferProblem.PassphraseTooShort).Message)));
+            Assert.That(Snapshot(Root), Is.EqualTo(Before), "nothing written, in the settings folder or anywhere else");
+        }
+
+        // D139: the preview by its parts is the core's preview, sentence for sentence and in its order, each under its part
+        [Test]
+        public void ThePreviewsParts_AreItsLines_InItsOrder_EachUnderItsPart()
+        {
+            File.WriteAllText(Path.Join(Settings, "General.yaml"), "outputTo: Console\nrefreshRidbDataDayInterval: 30\nlastRidbDataRefresh: '2026-10-01T08:00:00.0000000Z'\nautoRefresh: false\n");
+            File.WriteAllText(Path.Join(Settings, "Trip.yaml"), "displayName: Trip\ncampgroundID: '232447'\n");
+            TransferPackage Package_ = Package(General("outputTo: Email\nrefreshRidbDataDayInterval: 12\nautoRefresh: false\n"), Ntfy(), Search("Imported.yaml"));
+            foreach (TransferImportChoices Choices in new[] { TransferImportChoices.Everything, new TransferImportChoices { LeftOut = new[] { "General.yaml", "Ntfy.yaml", "Imported.yaml" } } })
+            {
+                TransferPreview Preview = TransferImport.Preview(Settings, Package_, Choices, SearchPlace.Tab);
+                IReadOnlyList<TransferPreviewSection> Parts = TransferPreviewParts.Of(Preview);
+                Assert.That(Parts.SelectMany(P => P.Lines), Is.EqualTo(Preview.Lines()), "the core's sentences, in its order");
+                Assert.That(Parts.All(P => P.Lines.Count > 0), Is.True, "a part without a sentence is left out");
+                Assert.That(Parts.Select(P => P.Kind), Is.Ordered, "the parts in the preview's order");
+                Assert.That(Parts.Single(P => P.Kind == TransferPreviewPartKind.Package).Lines, Is.EqualTo(new[] { Preview.PackageWords }));
+                Assert.That(Parts.Where(P => P.Severity != null).Select(P => (P.Kind, P.Severity)),
+                    Is.SubsetOf(new[] { (TransferPreviewPartKind.Warnings, (string?)CampertronLibrary.function.Forms.MessageSeverity.Warning), (TransferPreviewPartKind.Refusals, (string?)CampertronLibrary.function.Forms.MessageSeverity.Error) }));
+                Assert.That(Parts.Any(P => P.Kind == TransferPreviewPartKind.Refusals), Is.EqualTo(!Preview.CanApply));
+            }
+        }
+
+        [Test]
         public void AnExportThatFails_SaysTheCoresSentence_AndWritesNothing()
         {
             Sender();

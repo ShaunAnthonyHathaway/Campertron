@@ -158,18 +158,28 @@ namespace CampertronUnitTests.function.Transfer
         }
 
         [Test]
-        public void NoApplication_UsesTheTransferCore_ButTheConsolesSelfTestEntryAndTheDesktopCard()
+        public void NoApplication_UsesTheTransferCore_ButTheConsolesSelfTestEntryTheDesktopCardAndTheWebPage()
         {
             // the adapters are phases 17 to 19, each with its own approval: the interactive console's is the library's own
             // (function/Interactive/Transfer, phase 17); in the applications the callers are CampertronConsole's --transfer-selftest
-            // for the release smoke tests (TD-69: exactly its using directive and its two calls, in the console's Program.cs only)
-            // and, since phase 18 (D138), the desktop GUI's Export and Import card's view model, CampertronGUI/ViewModels/
-            // TransferViewModel.cs, alone; nothing else of the transfer in any application, and nothing in the web UI's (phase 19)
+            // for the release smoke tests (TD-69: exactly its using directive and its two calls, in the console's Program.cs only),
+            // since phase 18 (D138) the desktop GUI's Export and Import card's view model, CampertronGUI/ViewModels/TransferViewModel.cs,
+            // and since phase 19 (D139) the web UI's transfer page and its two helpers (its model and view, its one-step gate and session
+            // state, its upload's in-memory read); nothing else of the transfer in any application
             const string Using = "using CampertronLibrary.function.Transfer.SelfTest;";
             string[] Calls = { "TransferSelfTestCommand.IsRequest(args)", "TransferSelfTestCommand.Run(System.Console.Out)" };
             const string DesktopCard = "CampertronGUI/ViewModels/TransferViewModel.cs";
+            var WebAdapter = new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["CampertronWeb/Pages/Transfer.cshtml.cs"] = new[] { "using CampertronLibrary.function.Transfer.Flow;", "TransferExportFlow.Package(", "TransferExport.Offer(", "TransferPackageReader.Open(",
+                    "TransferPackageReader.Unlock(", "TransferPassphrase.Check(", "TransferImport.Preview(", "TransferPackageFile.SuggestedFileName" },
+                ["CampertronWeb/Pages/Transfer.cshtml"] = new[] { "TransferPreviewParts.Of(" },
+                ["CampertronWeb/WebTransfer.cs"] = new[] { "TransferApply.Apply(" },
+                ["CampertronWeb/WebTransferUploads.cs"] = new[] { "TransferPackageReader.ReadBoundedAsync(" }
+            };
             int ConsolePrograms = 0;
             int DesktopCards = 0;
+            var WebFiles = new List<string>();
             foreach (string Source in ApplicationSources())
             {
                 string Text_ = File.ReadAllText(Source);
@@ -181,6 +191,19 @@ namespace CampertronUnitTests.function.Transfer
                     // cryptography, lock, backup or protection of its own
                     Assert.That(Text_, Does.Contain("using CampertronLibrary.function.Transfer.Flow;").And.Contain("TransferExportFlow.Export(").And.Contain("TransferApply.Apply("));
                     Assert.That(Text_, Does.Not.Match(@"\bTransfer(PackageWriter|Crypto|ApplyLock|BackupSet|Protection|Format)\b").And.Not.Contain("TransferExport.Build("), Source);
+                    continue;
+                }
+                if (WebAdapter.TryGetValue(Relative, out string[]? Steps))
+                {
+                    WebFiles.Add(Relative);
+                    // the web UI's page reaches the core through the shared steps and the core's preview and apply: never a writer,
+                    // cryptography, lock, backup or protection of its own, and never a package's file at a path of the server
+                    foreach (string Step in Steps)
+                    {
+                        Assert.That(Text_, Does.Contain(Step), Relative);
+                    }
+                    Assert.That(Text_, Does.Not.Match(@"\bTransfer(PackageWriter|Crypto|ApplyLock|BackupSet|Protection|Format)\b").And.Not.Contain("TransferExport.Build(")
+                        .And.Not.Match(@"TransferPackageFile\.(Write|Read|CheckDestination|CheckSource)\(").And.Not.Contain("TransferExportFlow.Export(").And.Not.Contain("TransferApply.Step"), Relative);
                     continue;
                 }
                 if (Relative == "CampertronConsole/Program.cs")
@@ -197,6 +220,22 @@ namespace CampertronUnitTests.function.Transfer
                 Assert.That(Text_, Does.Not.Contain("function.Transfer").And.Not.Match(@"\bTransfer(Export|Package|Passphrase|Wording|SelfTest|Import|Apply|Flow)\w*\b"), Source);
             }
             Assert.That((ConsolePrograms, DesktopCards), Is.EqualTo((1, 1)), "the console's Program.cs and the desktop card were read");
+            Assert.That(WebFiles.OrderBy(F => F, StringComparer.Ordinal), Is.EqualTo(WebAdapter.Keys.OrderBy(F => F, StringComparer.Ordinal)), "the web adapter's files were read");
+        }
+
+        [Test]
+        public void TheSuggestedFileName_IsWrittenOnce_InTheSharedFileStep_AndNoApplicationCopiesIt()
+        {
+            // D139: "Campertron settings.json" is the transfer core's shared file step's (TransferPackageFile.SuggestedFileName) and
+            // nobody else's: no library file, application, view or page holds the text, so every host that suggests a name suggests
+            // the same one
+            const string Name = "Campertron settings.json";
+            var Holders = new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" }
+                .SelectMany(Project => Directory.EnumerateFiles(Path.Join(RepositoryRoot(), Project), "*", SearchOption.AllDirectories))
+                .Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj)/") && Regex.IsMatch(F, @"\.(cs|cshtml|axaml|js|css|html)$"))
+                .SelectMany(F => Enumerable.Repeat(Path.GetRelativePath(RepositoryRoot(), F).Replace('\\', '/'), File.ReadAllText(F).Split(Name).Length - 1))
+                .ToList();
+            Assert.That(Holders, Is.EqualTo(new[] { "CampertronLibrary/function/Transfer/Files/TransferPackageFile.cs" }));
         }
 
         [Test]
