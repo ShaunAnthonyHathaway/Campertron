@@ -72,15 +72,9 @@ namespace CampertronWeb
 
         internal const string TransferPagePath = "/settings/transfer";
 
-        // the handler Razor Pages runs for the request: the first "handler" of the address (its own rule), so no second value
-        // hides it from a check
-        internal static string? Handler(HttpContext Context)
-        {
-            StringValues Values = Context.Request.Query["handler"];
-            return Values.Count > 0 ? Values[0] : null;
-        }
-
-        internal static bool IsHandler(HttpContext Context, string Name) => string.Equals(Handler(Context), Name, StringComparison.OrdinalIgnoreCase);
+        // whether the handler Razor Pages runs for the request is this one: the web UI's one identity of a handler (WebHandlers, the
+        // first "handler" of the address, Razor Pages' own rule), so no second value hides it from a check
+        internal static bool IsHandler(HttpContext Context, string Name) => WebHandlers.Is(Context.Request, Name);
 
         private static bool IsMultipart(HttpContext Context) =>
             MediaTypeHeaderValue.TryParse(Context.Request.ContentType, out MediaTypeHeaderValue? Type) && Type.MediaType.Equals("multipart/form-data", StringComparison.OrdinalIgnoreCase);
