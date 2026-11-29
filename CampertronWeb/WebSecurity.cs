@@ -13,7 +13,8 @@ namespace CampertronWeb
     //  3. The method: GET, HEAD and POST only (a change is a POST; nothing changes on a GET), and the request's size.
     //  4. The Host check (WebHosts.IsAllowedHost), after a trusted proxy's forwarded headers were applied.
     //  5. The Origin check for a POST (WebHosts.IsSameOrigin).
-    // Then the rate limits, the sign-in and the page's own antiforgery check follow (CampertronWebHost).
+    // Then the rate limits, the handler check (Handlers, TD-71), the sign-in and the page's own antiforgery check follow
+    // (CampertronWebHost).
     internal static class WebSecurity
     {
         // no script, style, image, font or connection from anywhere but the web UI itself; no inline script or style; no
@@ -123,6 +124,20 @@ namespace CampertronWeb
                 && !WebHosts.IsSameOrigin(Request.Scheme, Request.Host.Value, Request.Headers.Origin, Request.Headers.Referer, Request.Headers["Sec-Fetch-Site"]))
             {
                 await WebFixedPages.Write(Context, StatusCodes.Status403Forbidden, WebFixedPages.For(StatusCodes.Status403Forbidden).Title, WebFixedPages.OriginText);
+                return;
+            }
+            await Next(Context);
+        };
+
+        // The handler check (TD-71), after the rate limits and before the sign-in: a page runs the handler its address names first,
+        // and every limit that depends on the handler counted the request by that one (WebHandlers.Is); an address that names it
+        // twice, with conflicting or empty names, or with a name that is no short word of letters is refused here with the fixed
+        // page (400) and nothing of its text repeated, so no page ever runs a handler chosen from several
+        internal static Func<HttpContext, RequestDelegate, Task> Handlers() => async (Context, Next) =>
+        {
+            if (WebHandlers.IsRefused(Context.Request))
+            {
+                await WebFixedPages.Write(Context, StatusCodes.Status400BadRequest);
                 return;
             }
             await Next(Context);

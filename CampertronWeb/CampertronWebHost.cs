@@ -341,6 +341,9 @@ namespace CampertronWeb
             App.Use(WebSecurity.Origins());
             App.UseRouting();
             App.UseRateLimiter();
+            //an address that names its handler other than once, as one short word, is refused after the rate limits counted it (each
+            //by the handler a page would run, WebHandlers) and before the sign-in, so no page runs a handler chosen from several (TD-71)
+            App.Use(WebSecurity.Handlers());
             App.UseAuthentication();
             App.UseAuthorization();
             //the transfer page's upload (D139): its larger limit and its body read in memory, after the sign-in and before any page
@@ -379,23 +382,26 @@ namespace CampertronWeb
             AutoReplenishment = true
         };
 
+        // Each handler-specific limit counts by the handler the page runs (WebHandlers.Is: the address's first "handler", compared
+        // as Razor Pages compares it), never by the query's whole text, which for a repeated name is both names (TD-71); an address
+        // that names its handler twice is refused right after the limits counted it (WebSecurity.Handlers), so it runs nothing
+
         // a POST that asks for a test notification: the settings page's test handler (and the guided setup's, D100)
         internal static bool IsTestPost(HttpContext Context) =>
             HttpMethods.IsPost(Context.Request.Method) && (Context.Request.Path.StartsWithSegments("/settings") || Context.Request.Path.StartsWithSegments(GuidedSetupPath))
-            && string.Equals(Context.Request.Query["handler"], "test", StringComparison.OrdinalIgnoreCase);
+            && WebHandlers.Is(Context.Request, "test");
 
         // a POST that asks to create a search file: the searches pages' New search and Save As, and the guided setup's New
         // search (D100) (Razor Pages takes a handler's
         // name from the address only, so a "handler" field in the form's body can't avoid this limit)
         internal static bool IsFilePost(HttpContext Context) =>
             HttpMethods.IsPost(Context.Request.Method) && (Context.Request.Path.StartsWithSegments("/searches") || Context.Request.Path.StartsWithSegments(GuidedSetupPath))
-            && (string.Equals(Context.Request.Query["handler"], "create", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Context.Request.Query["handler"], "saveas", StringComparison.OrdinalIgnoreCase));
+            && (WebHandlers.Is(Context.Request, "create") || WebHandlers.Is(Context.Request, "saveas"));
 
         // a POST that asks to start a search: the results page's Start (its handler's name from the address only, as above)
         internal static bool IsRunPost(HttpContext Context) =>
             HttpMethods.IsPost(Context.Request.Method) && Context.Request.Path.StartsWithSegments("/results")
-            && string.Equals(Context.Request.Query["handler"], "start", StringComparison.OrdinalIgnoreCase);
+            && WebHandlers.Is(Context.Request, "start");
 
         // a POST to the monitoring page (Start, Stop, Restart; any handler name, so none avoids this limit)
         internal static bool IsMonitoringPost(HttpContext Context) =>
@@ -416,9 +422,9 @@ namespace CampertronWeb
         internal static bool IsTransferPassphrasePost(HttpContext Context) =>
             WebTransferUploads.IsTransferPost(Context) && (WebTransferUploads.IsHandler(Context, "unlock") || WebTransferUploads.IsHandler(Context, "download"));
 
-        private static bool IsThemeHandler(HttpContext Context) => string.Equals(Context.Request.Query["handler"], "theme", StringComparison.OrdinalIgnoreCase);
+        private static bool IsThemeHandler(HttpContext Context) => WebHandlers.Is(Context.Request, "theme");
 
-        private static bool IsCredentialsPost(HttpContext Context) =>
+        internal static bool IsCredentialsPost(HttpContext Context) =>
             HttpMethods.IsPost(Context.Request.Method)
             && (Context.Request.Path.StartsWithSegments("/signin") || Context.Request.Path.StartsWithSegments("/setup") || Context.Request.Path.StartsWithSegments("/account"));
 
