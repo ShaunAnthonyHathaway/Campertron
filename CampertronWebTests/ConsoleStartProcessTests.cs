@@ -1142,6 +1142,19 @@ namespace CampertronWebTests
             Assert.That(Console.WaitFor(Question + "x\b \b"), Is.True, Console.Out);
         }
 
+        // the same on a terminal that starts with its own echo on (StartOnTerminalThenSettings): a key typed in the moment between
+        // the prompt and the console's first read (TD-68's moment) is echoed by the terminal as well as by the console, so "x"
+        // may show twice before its rub-out (CI #427: "…: xx\b \b"). The console still reads it once; that it reads keys is
+        // shown by the arrows' mark after this
+        private static void ReadingOnAnEchoingTerminal(ConsoleProcess Console, string Question)
+        {
+            Assert.That(Console.WaitFor(Question), Is.True, Console.Out);
+            Console.Type("x");
+            Assert.That(Console.WaitFor(Question + "x"), Is.True, Console.Out);
+            Console.Type("\u007f");
+            Assert.That(Console.WaitFor("x\b \b"), Is.True, Console.Out);
+        }
+
         // the output as a terminal ends up showing it: .NET's own keypad sequences and each mark's write taken out
         private static string Shown(string Out) => System.Text.RegularExpressions.Regex.Replace(
             Out.Replace("\r\n", "\n").Replace("\u001b[?1h\u001b=", string.Empty).Replace("\u001b[?1l\u001b>", string.Empty), MarkWrite, string.Empty).Replace("x\b \b", string.Empty);
@@ -1272,7 +1285,7 @@ namespace CampertronWebTests
             using ConsoleProcess Console = OnTerminal();
 
             Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
-            Reading(Console, Choose);
+            ReadingOnAnEchoingTerminal(Console, Choose);
             Console.Type(Down + Down);
             Assert.That(Console.WaitFor("\r> 2. Notifications"), Is.True, Console.Out);
             Console.Type(Key);
@@ -1318,7 +1331,7 @@ namespace CampertronWebTests
             {
                 using ConsoleProcess Console = OnTerminal();
                 Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
-                Reading(Console, Choose);
+                ReadingOnAnEchoingTerminal(Console, Choose);
                 if (Mark)
                 {
                     Console.Type(Up);
