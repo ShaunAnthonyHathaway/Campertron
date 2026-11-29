@@ -158,18 +158,32 @@ namespace CampertronUnitTests.function.Transfer
         }
 
         [Test]
-        public void NoApplication_UsesTheTransferCore_ButTheConsolesSelfTestEntry()
+        public void NoApplication_UsesTheTransferCore_ButTheConsolesSelfTestEntryAndTheDesktopCard()
         {
-            // the adapters are phases 17 to 19, each with its own approval; until then the one caller is CampertronConsole's
-            // --transfer-selftest for the release smoke tests (TD-69): exactly its using directive and its two calls, in the
-            // console's Program.cs only, and nothing else of the transfer in any application
+            // the adapters are phases 17 to 19, each with its own approval: the interactive console's is the library's own
+            // (function/Interactive/Transfer, phase 17); in the applications the callers are CampertronConsole's --transfer-selftest
+            // for the release smoke tests (TD-69: exactly its using directive and its two calls, in the console's Program.cs only)
+            // and, since phase 18 (D138), the desktop GUI's Export and Import card's view model, CampertronGUI/ViewModels/
+            // TransferViewModel.cs, alone; nothing else of the transfer in any application, and nothing in the web UI's (phase 19)
             const string Using = "using CampertronLibrary.function.Transfer.SelfTest;";
             string[] Calls = { "TransferSelfTestCommand.IsRequest(args)", "TransferSelfTestCommand.Run(System.Console.Out)" };
+            const string DesktopCard = "CampertronGUI/ViewModels/TransferViewModel.cs";
             int ConsolePrograms = 0;
+            int DesktopCards = 0;
             foreach (string Source in ApplicationSources())
             {
                 string Text_ = File.ReadAllText(Source);
-                if (Path.GetRelativePath(RepositoryRoot(), Source).Replace('\\', '/') == "CampertronConsole/Program.cs")
+                string Relative = Path.GetRelativePath(RepositoryRoot(), Source).Replace('\\', '/');
+                if (Relative == DesktopCard)
+                {
+                    DesktopCards++;
+                    // the card reaches the core through its adapters' shared steps and the core's preview and apply, never a writer,
+                    // cryptography, lock, backup or protection of its own
+                    Assert.That(Text_, Does.Contain("using CampertronLibrary.function.Transfer.Flow;").And.Contain("TransferExportFlow.Export(").And.Contain("TransferApply.Apply("));
+                    Assert.That(Text_, Does.Not.Match(@"\bTransfer(PackageWriter|Crypto|ApplyLock|BackupSet|Protection|Format)\b").And.Not.Contain("TransferExport.Build("), Source);
+                    continue;
+                }
+                if (Relative == "CampertronConsole/Program.cs")
                 {
                     ConsolePrograms++;
                     Assert.That(Text_.Split(Using).Length - 1, Is.EqualTo(1), "the entry's using directive, once");
@@ -180,9 +194,9 @@ namespace CampertronUnitTests.function.Transfer
                     }
                     Text_ = Text_.Replace(Using, string.Empty, StringComparison.Ordinal);
                 }
-                Assert.That(Text_, Does.Not.Contain("function.Transfer").And.Not.Match(@"\bTransfer(Export|Package|Passphrase|Wording|SelfTest)\w*\b"), Source);
+                Assert.That(Text_, Does.Not.Contain("function.Transfer").And.Not.Match(@"\bTransfer(Export|Package|Passphrase|Wording|SelfTest|Import|Apply|Flow)\w*\b"), Source);
             }
-            Assert.That(ConsolePrograms, Is.EqualTo(1), "the console's Program.cs was read");
+            Assert.That((ConsolePrograms, DesktopCards), Is.EqualTo((1, 1)), "the console's Program.cs and the desktop card were read");
         }
 
         [Test]

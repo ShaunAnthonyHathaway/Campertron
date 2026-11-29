@@ -217,8 +217,14 @@ namespace Campertron.ViewModels
             }
         }
 
-        public bool CanRequest => RefreshRules.CanRequest(_Detached, _Current != null, IsRestarting, IsConfirming, PathsAvailable, _Gate.Current == DataOperation.None);
-        private bool CanBegin => RefreshRules.CanBegin(_Detached, _Current != null, IsRestarting, PathsAvailable, _Gate.Current == DataOperation.None);
+        public bool CanRequest => RefreshRules.CanRequest(_Detached, _Current != null, IsRestarting, IsConfirming, PathsAvailable, _Gate.Current == DataOperation.None && !IsImportApplying());
+        private bool CanBegin => RefreshRules.CanBegin(_Detached, _Current != null, IsRestarting, PathsAvailable, _Gate.Current == DataOperation.None && !IsImportApplying());
+
+        // v0.4.0's phase 18 (D138; v0.4.0-settings-transfer.md §Monitoring, refresh, search and editor coordination): a refresh is
+        // not started while Export and Import applies an import in this window (MainWindowViewModel sets it), and the card says
+        // why; the apply in turn is refused while a refresh runs
+        internal Func<bool> IsImportApplying { get; set; } = () => false;
+        internal void ImportApplyingChanged() => RefreshCommands();
         public bool ShowsRefreshButton => !IsConfirming && !IsRunning && !IsRestarting;
 
         private bool _IsRestarting;
@@ -234,7 +240,8 @@ namespace Campertron.ViewModels
         }
 
         // why Refresh campground data… (or Start refresh, in the confirmation) can't be used now, or null
-        public string? UnavailableReason => RefreshRules.UnavailableReason(_Current != null, IsRestarting, PathsAvailable, _Gate.Current == DataOperation.Search);
+        public string? UnavailableReason => RefreshRules.UnavailableReason(_Current != null, IsRestarting, PathsAvailable, _Gate.Current == DataOperation.Search)
+            ?? (_Current == null && !IsRestarting && IsImportApplying() ? DesktopTransferWording.RefreshWhileImporting : null);
         public bool HasUnavailableReason => UnavailableReason != null;
 
         // Refresh campground data…: the confirmation, nothing else

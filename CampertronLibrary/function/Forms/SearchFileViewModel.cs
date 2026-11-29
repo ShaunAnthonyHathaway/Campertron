@@ -509,6 +509,8 @@ namespace CampertronLibrary.function.Forms
         internal void SetSearchPlace(SearchPlace Place)
         {
             _Place = Place;
+            //autoRun's hint names the host's Results place too (D138)
+            AutoRun.Hint = AutoRunWording.HintIn(Place);
             if (Session.SearchPlace != Place)
             {
                 Session.SearchPlace = Place;
@@ -571,9 +573,12 @@ namespace CampertronLibrary.function.Forms
         internal const string NotEnabled = "Not enabled";
         // the search editor's check box (its access key is A: E is the dates' list)
         internal const string Label = "En_abled (autoRun)";
-        internal const string Hint = "Enabled searches run each time you choose Search in the console and at every check of email mode, which reads "
-            + "the search files when it starts (restart it after a change). The Results tab selects enabled searches by default and runs one that is "
+        // what the check box does; since D138 it names the host's own Results place (SearchPlace: the desktop GUI's and the web
+        // UI's Results tab, the default; the interactive console's Results menu), only that word differing
+        internal static string HintIn(SearchPlace Place) => "Enabled searches run each time you choose Search in the console and at every check of email mode, which reads "
+            + "the search files when it starts (restart it after a change). The " + Place.Results + " selects enabled searches by default and runs one that is "
             + "not enabled when you select it. Enabling a search doesn't make the GUI search by itself, and saving never runs a search.";
+        internal static string Hint => HintIn(SearchPlace.Tab);
         // the list of search files, after its state (a screen reader's and the tooltip's whole entry)
         internal const string EnabledNote = "The console's Search and email mode run it, and the Results tab selects it by default.";
         internal const string NotEnabledNote = "The console's Search and email mode skip it; the Results tab runs it only when you select it.";

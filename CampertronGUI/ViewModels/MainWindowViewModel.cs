@@ -24,6 +24,7 @@ namespace Campertron.ViewModels
         private readonly ResultsSeams? _ResultsSeams;
         private readonly RefreshSeams? _RefreshSeams;
         private readonly DesktopMonitoringSeams _MonitoringSeams;
+        private readonly TransferSeams? _TransferSeams;
         private int _Attempt;
         private bool _Detached;
         // the UI thread's dispatcher, captured by Begin on the UI thread; the monitoring's posts (v0.4.0's phase 4) use it too
@@ -50,12 +51,13 @@ namespace Campertron.ViewModels
         // campground data refresh's seams (V011-1); production uses the library's RidbRefreshService. And the monitoring's
         // (v0.4.0's phase 4): its clock, its wait, the campground data's preparation and the Monitoring tab's timer.
         internal MainWindowViewModel(Func<CampertronInternalConfig> LoadConfig, ResultsSeams? ResultsSeams, SystemSettingsViewModel? SystemSettings,
-            RefreshSeams? RefreshSeams = null, DesktopMonitoringSeams? MonitoringSeams = null)
+            RefreshSeams? RefreshSeams = null, DesktopMonitoringSeams? MonitoringSeams = null, TransferSeams? TransferSeams = null)
         {
             _LoadConfig = LoadConfig;
             _ResultsSeams = ResultsSeams;
             _RefreshSeams = RefreshSeams;
             _MonitoringSeams = MonitoringSeams ?? new DesktopMonitoringSeams();
+            _TransferSeams = TransferSeams;
             KeepOpenCommand = new RelayCommand(KeepOpen, () => IsConfirmingClose && !IsStoppingForClose);
             StopAndCloseCommand = new RelayCommand(StopAndClose, () => IsConfirmingClose && !IsStoppingForClose);
             this.SystemSettings = SystemSettings ?? ApplicationSystemSettings();
@@ -161,6 +163,12 @@ namespace Campertron.ViewModels
             if (_CloseAllowed || !ByTheUser)
             {
                 return false;
+            }
+            // v0.4.0's phase 18 (D138): a package's write or an import's apply can't be cancelled and takes a moment: the user's
+            // close waits for it, and Settings > System's card says so; a close after it ends asks about the monitoring as before
+            if (SystemSettings.Transfer?.HoldsClose() == true)
+            {
+                return true;
             }
             if (IsStoppingForClose)
             {
@@ -423,8 +431,13 @@ namespace Campertron.ViewModels
             SystemSettings.CampgroundData?.Detach();
             MonitoringTab?.Detach();
             GuidedSetup?.Detach();
+            SystemSettings.Transfer?.Detach();
             _Monitoring?.BeginShutdown();
         }
+
+        // The latest step of Settings > System's Export and Import (v0.4.0's phase 18): Program.Main waits for it after the window
+        // closed, so a package's write or an import's apply ends written, or applied or rolled back. It never faults.
+        internal Task PendingTransfer => SystemSettings.Transfer?.PendingStep ?? Task.CompletedTask;
 
         // The latest search of the Results tab (GS2); Program.Main waits a bounded time for it after the window closed.
         public Task PendingSearch => Results?.PendingRun ?? Task.CompletedTask;
@@ -539,6 +552,26 @@ namespace Campertron.ViewModels
                 Configuration.Refresh();
                 CurrentSettings.General.CheckForExternalChanges();
             }, _RefreshSeams ?? new RefreshSeams(), RestartHooks, ArrivalOutcome, Pause, ArrivalResumes);
+            // v0.4.0's phase 18 (D138): Settings > System's Export and Import, the shared transfer core's desktop adapter, with the
+            // startup's settings folder and this window's facts an import's apply asks for: an unsaved change in Settings or Searches
+            // (the guided setup edits those forms), a refresh that runs or restarts Campertron, the monitoring while it starts (the
+            // controller's view, safe from any thread). Showing it reads nothing; a refresh is not started while an import applies,
+            // and a successful import shows the configuration and the last refresh as the files now have them
+            CampgroundDataViewModel Data = SystemSettings.CampgroundData;
+            var Card = new TransferViewModel(LoadedConfigPath, new TransferHostFacts
+            {
+                HasUnsavedChanges = RestartHooks.HasUnsavedChanges,
+                IsRefreshing = () => Data.IsRunning || Data.IsRestarting,
+                IsMonitoringStarting = () => Controller.View().Busy is MonitoringControlBusy.Starting or MonitoringControlBusy.Restarting
+            }, _TransferSeams);
+            Data.IsImportApplying = () => Card.IsApplying;
+            Card.ApplyingChanged += Data.ImportApplyingChanged;
+            Card.Applied += () =>
+            {
+                Configuration.Refresh();
+                Data.Show();
+            };
+            SystemSettings.Transfer = Card;
             // D62 and D115: the process the automatic restart after a refresh started resumes the monitoring the old process's
             // refresh paused, once, as the controller resumes it after a refresh (a new start). Never on an ordinary start:
             // only a claimed and validated handoff says so, and it is never kept

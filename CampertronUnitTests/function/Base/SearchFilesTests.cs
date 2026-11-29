@@ -142,6 +142,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Result.Message, Is.EqualTo("Created Yosemite weekends.yaml with the example search's settings. It is not enabled (autoRun: false): "
                 + "the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
             Assert.That(Created, Is.EqualTo("Yosemite weekends.yaml"));
+            //D138: the interactive console's place names its Results menu, only that word differing; the desktop GUI's and the web UI's
+            //is the default
+            ConfigEditResult Menu = SearchFiles.Create(Folder, "Zion weekends", out string? MenuCreated, SearchPlace.Menu);
+            Assert.That(Menu.Message, Is.EqualTo(Result.Message.Replace("Yosemite", "Zion").Replace("the Results tab runs it", "the Results menu runs it")));
+            Assert.That(SearchFiles.Create(Folder, "Arches weekends", out _, SearchPlace.Tab).Message, Is.EqualTo(Result.Message.Replace("Yosemite", "Arches")));
+            Assert.That(File.ReadAllText(In(MenuCreated!)), Is.EqualTo(File.ReadAllText(In(Created!))), "the same bytes in every host");
+            File.Delete(In(MenuCreated!));
+            File.Delete(In("Arches weekends.yaml"));
             Assert.That(Files(), Is.EqualTo(new[] { "Yosemite weekends.yaml" }), "no backup, no temporary file");
             CampertronConfig Sample = Yaml.SearchSampleConfig();
             Sample.AutoRun = false;

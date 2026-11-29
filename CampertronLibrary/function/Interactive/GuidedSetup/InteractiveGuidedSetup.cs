@@ -518,7 +518,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
         // example search not enabled, create-only); the new file, or null when nothing was created (its words said)
         private SearchFileViewModel? NewSearch(SearchesViewModel Searches, out bool Ended)
         {
-            string? Name = InteractiveSearches.NewSearchName(Prompts, out Ended);
+            string? Name = InteractiveSearches.NewSearchName(Prompts, Searches, out Ended);
             if (Name == null)
             {
                 return null;

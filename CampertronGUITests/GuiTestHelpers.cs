@@ -233,6 +233,52 @@ namespace CampertronGUITests
             return IlMembers(Method).Select(Member => (Member.DeclaringType?.FullName ?? (Member as Type)?.FullName ?? "?") + "::" + Member.Name).ToList();
         }
 
+        // The string literals (ldstr) of one method, read from its IL by the same walk as IlMembers.
+        internal static List<string> StringLiterals(MethodBase Method)
+        {
+            var Out = new List<string>();
+            byte[]? IL = Method.GetMethodBody()?.GetILAsByteArray();
+            if (IL == null)
+            {
+                return Out;
+            }
+            int i = 0;
+            while (i < IL.Length)
+            {
+                short Value = IL[i] == 0xFE ? (short)(0xFE00 | IL[i + 1]) : IL[i];
+                i += IL[i] == 0xFE ? 2 : 1;
+                OpCode Op = OpCodesByValue[Value];
+                switch (Op.OperandType)
+                {
+                    case OperandType.InlineString:
+                        Out.Add(Method.Module.ResolveString(BitConverter.ToInt32(IL, i)));
+                        i += 4;
+                        break;
+                    case OperandType.InlineNone:
+                        break;
+                    case OperandType.ShortInlineBrTarget:
+                    case OperandType.ShortInlineI:
+                    case OperandType.ShortInlineVar:
+                        i += 1;
+                        break;
+                    case OperandType.InlineVar:
+                        i += 2;
+                        break;
+                    case OperandType.InlineI8:
+                    case OperandType.InlineR:
+                        i += 8;
+                        break;
+                    case OperandType.InlineSwitch:
+                        i += 4 + 4 * BitConverter.ToInt32(IL, i);
+                        break;
+                    default:
+                        i += 4;
+                        break;
+                }
+            }
+            return Out;
+        }
+
         private static readonly Dictionary<short, OpCode> OpCodesByValue = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Select(F => (OpCode)F.GetValue(null)!).ToDictionary(O => O.Value);
 

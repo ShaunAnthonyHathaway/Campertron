@@ -146,7 +146,8 @@ namespace CampertronUnitTests.function.Forms
 
         // D137: where the host's user runs searches on request, in the validation's words the forms show: the desktop GUI's and
         // the web UI's Results tab by default, the interactive console's Results menu (UseSearchPlace, as the console's Searches
-        // composes its form); the notices' codes, severities and keys, the list's words and every other word are the same
+        // composes its form); the notices' codes, severities and keys, the list's words and every other word are the same.
+        // Since D138 autoRun's hint and New search's note and result name the place too (only that word differs)
         [Test]
         public void TheResultsPlace_IsTheHostsWord_InTheAutoRunMessage_AndTheFolderNotice()
         {
@@ -165,8 +166,12 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(TabFile.AutoRun.MessageText, Is.EqualTo("Info: " + Disabled("Results tab")));
             Assert.That(MenuFile.AutoRun.MessageText, Is.EqualTo("Info: " + Disabled("Results menu")));
             Assert.That(MenuFile.Session.Notices.Select(Identity), Is.EqualTo(TabFile.Session.Notices.Select(Identity)));
-            Assert.That((MenuFile.ListDetails, MenuFile.ListStatus, MenuFile.ListAccessibleName, MenuFile.AutoRun.Hint),
-                Is.EqualTo((TabFile.ListDetails, TabFile.ListStatus, TabFile.ListAccessibleName, TabFile.AutoRun.Hint)), "the form's own words are not the validation's");
+            Assert.That((MenuFile.ListDetails, MenuFile.ListStatus, MenuFile.ListAccessibleName),
+                Is.EqualTo((TabFile.ListDetails, TabFile.ListStatus, TabFile.ListAccessibleName)), "the list's words name no place");
+            Assert.That(TabFile.AutoRun.Hint, Is.EqualTo(AutoRunWording.Hint).And.Contain(" The Results tab selects enabled searches by default "));
+            Assert.That(MenuFile.AutoRun.Hint, Is.EqualTo(TabFile.AutoRun.Hint.Replace(" The Results tab selects ", " The Results menu selects ")), "D138: only the place's word");
+            Assert.That(MenuFile.AutoRun.HelpText, Is.EqualTo(MenuFile.AutoRun.MessageText), "a message is the help text while there is one");
+            Assert.That((Tab.NewSearchNoteText, Menu.NewSearchNoteText), Is.EqualTo((SearchesWording.NewSearchNote, SearchesWording.NewSearchNote.Replace("the Results tab runs it", "the Results menu runs it"))));
             Assert.That(Tab.FolderNotice, Does.EndWith(" The Results tab still runs a search that is not enabled when you select it. To enable a search, check Enabled (autoRun) and save it."));
             Assert.That(Menu.FolderNotice, Is.EqualTo(Tab.FolderNotice!.Replace(" The Results tab still runs ", " The Results menu still runs ")));
             Assert.That(Menu.FolderNoticeIsWarning, Is.EqualTo(Tab.FolderNoticeIsWarning).And.True);
@@ -175,8 +180,10 @@ namespace CampertronUnitTests.function.Forms
             Tab.UseSearchPlace(SearchPlace.Menu);
             Assert.That(TabFile.AutoRun.MessageText, Is.EqualTo("Info: " + Disabled("Results menu")));
             Assert.That(Tab.FolderNotice, Is.EqualTo(Menu.FolderNotice));
+            Assert.That((TabFile.AutoRun.Hint, Tab.NewSearchNoteText), Is.EqualTo((MenuFile.AutoRun.Hint, Menu.NewSearchNoteText)));
             Tab.UseSearchPlace(SearchPlace.Tab);
             Assert.That(TabFile.AutoRun.MessageText, Is.EqualTo("Info: " + Disabled("Results tab")));
+            Assert.That((TabFile.AutoRun.Hint, Tab.NewSearchNoteText), Is.EqualTo((AutoRunWording.Hint, SearchesWording.NewSearchNote)));
 
             // with the monitoring's outputTo: the notice's last sentence (D73)
             Tab.SetOutput(OutputType.Console, OutputType.Ntfy);

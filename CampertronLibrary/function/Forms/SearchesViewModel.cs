@@ -285,6 +285,8 @@ namespace CampertronLibrary.function.Forms
         // where the host's user edits the search files, in its words (the Searches tab; the interactive console's Searches menu,
         // PT1): the folder's notice and each file's warning say it; what they decide is unchanged
         internal SearchPlace SearchPlace { get; private set; } = SearchPlace.Tab;
+        // New search's note in this host's words (D138: its Results place)
+        internal string NewSearchNoteText => SearchesWording.NewSearchNoteIn(SearchPlace);
         internal void UseSearchPlace(SearchPlace Place)
         {
             SearchPlace = Place;
@@ -334,7 +336,7 @@ namespace CampertronLibrary.function.Forms
 
         public void NewSearch()
         {
-            ConfigEditResult Result = SearchFiles.Create(ConfigPath, NewSearchName, out string? Created);
+            ConfigEditResult Result = SearchFiles.Create(ConfigPath, NewSearchName, out string? Created, SearchPlace);
             NewSearchMessage = Result.Message;
             NewSearchIsError = !Result.Succeeded;
             Rescan();

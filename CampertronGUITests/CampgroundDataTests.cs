@@ -760,14 +760,15 @@ namespace CampertronGUITests
             Assert.That(AutomationProperties.GetHeadingLevel(In<TextBlock>(View, "RefreshConfirmationHeading")), Is.EqualTo(3));
             AssertButton(View, "StartRefreshButton", "Start refresh", "Start downloading the campground data from Recreation.gov now");
             AssertButton(View, "RefreshBackButton", "Back, don't refresh", "Close this without refreshing (Escape)");
-            Assert.That(PressTab(Window, 2), Is.EqualTo(new[] { "RefreshBackButton", "Tab:Settings" }), "the confirmation's buttons, then the wrap");
+            // the confirmation's buttons, since v0.4.0's phase 18 Export and Import's two (the card below it, D138), then the wrap
+            Assert.That(PressTab(Window, 4), Is.EqualTo(new[] { "RefreshBackButton", "ExportSettingsButton", "ImportSettingsButton", "Tab:Settings" }), "the confirmation's buttons, then the wrap");
             Click(In<Button>(View, "StartRefreshButton"));
             Settle(Window);
             AssertButton(View, "CancelRefreshButton", "Cancel the refresh", "Stop the refresh; the campground data stays as it is");
             Assert.That(ControlAutomationPeer.CreatePeerForElement(In<ProgressBar>(View, "RefreshProgressBar")).GetName(), Is.EqualTo("Campground data refresh progress"));
             Assert.That(AutomationProperties.GetLiveSetting(In<TextBlock>(View, "RefreshStatusText")), Is.EqualTo(AutomationLiveSetting.Polite));
             Assert.That(FocusName(Window), Is.EqualTo("CancelRefreshButton"));
-            Assert.That(PressTab(Window, 1), Is.EqualTo(new[] { "Tab:Settings" }), "while it runs: Cancel, then the wrap");
+            Assert.That(PressTab(Window, 3), Is.EqualTo(new[] { "ExportSettingsButton", "ImportSettingsButton", "Tab:Settings" }), "while it runs: Cancel, Export and Import's, then the wrap");
             Refresh.Finish(Result(RidbRefreshOutcome.Refreshed, Installed: true));
             WaitForEnd(ViewModel.SystemSettings.CampgroundData!);
             WaitForRestart(ViewModel.SystemSettings.CampgroundData!);

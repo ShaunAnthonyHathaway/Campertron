@@ -1,3 +1,5 @@
+using CampertronLibrary.function.Base;
+
 namespace CampertronLibrary.function.Forms
 {
     // The words of the Searches tab and of the web UI's searches pages that are not a setting's (CM6, decisions D44, D51,
@@ -16,7 +18,11 @@ namespace CampertronLibrary.function.Forms
         public const string NewSearchName = "New search file name";
         public const string NewSearchHelp = "The file is created in the settings folder with .yaml added, from the example search, not enabled (autoRun: false).";
         public const string CreateSearch = "Create search";
-        public const string NewSearchNote = "A new search starts from the example search and is not enabled: the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save. Search files are never deleted here.";
+        // since D138 it names the host's own Results place (SearchPlace: the Results tab by default, the interactive console's
+        // Results menu, given by SearchesViewModel.NewSearchNoteText), only that word differing
+        internal static string NewSearchNoteIn(SearchPlace Place) => "A new search starts from the example search and is not enabled: the " + Place.Results
+            + " runs it when you select it, and the console's Search and email mode run it once you enable it and save. Search files are never deleted here.";
+        public static string NewSearchNote => NewSearchNoteIn(SearchPlace.Tab);
         public const string LookForChanges = "Look for changes on disk";
         public const string LookForChangesHelp = "Read the settings folder and every search file again";
 

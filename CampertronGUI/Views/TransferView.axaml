@@ -1,0 +1,300 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Campertron.ViewModels"
+             xmlns:views="using:Campertron.Views"
+             xmlns:app="using:Campertron"
+             x:CompileBindings="True"
+             x:DataType="vm:TransferViewModel"
+             x:Class="Campertron.Views.TransferView">
+	<!--
+	  Settings > System > Export and Import (v0.4.0's phase 18, D138; business-rules-gui §46): the desktop GUI's adapter of the
+	  shared transfer core (TransferViewModel). At its start the card's heading, its description, Export settings… and Import
+	  settings… (showing it reads and writes nothing). Export: the core's choices (the settings files and the search files
+	  checked, the secrets apart under their own heading, unchecked, a disabled one with the core's note), Choose where to save…
+	  (the save dialog), then the review: what the package will hold, the core's words of what it will be, the file's name, the
+	  existing file's Replace (unchecked), the passphrase twice in password boxes when a secret is chosen, and Write the settings
+	  package. Import: the open dialog, an encrypted package's passphrase, the package's facts and the core's selection (every
+	  entry and secret checked), then the core's preview, part by part (its warnings and refusals each in their SeverityBlock),
+	  Apply the import… and its question (Don't apply first; Escape), and the result (a manual recovery under its own heading).
+	  While a step runs: its words and a named progress bar, the actions disabled. Every message is a SeverityBlock (ER-35);
+	  Escape is Don't apply in the question and Cancel elsewhere before a write. A card of Settings > System's main part (D106,
+	  ER-42): its lists wrap and the page scrolls; a long list of search files scrolls in its own bounded area.
+	-->
+	<Border Name="TransferCard" Classes="card">
+		<StackPanel Spacing="12">
+			<StackPanel Spacing="4">
+				<TextBlock Name="TransferHeading" Classes="sectionHeading" Text="{x:Static app:DesktopTransferWording.Heading}" Margin="0" AutomationProperties.HeadingLevel="2" />
+				<TextBlock Name="TransferDescription" Classes="secondary body" Text="{x:Static app:DesktopTransferWording.Description}" />
+			</StackPanel>
+
+			<views:SeverityBlock Name="TransferNoticeBlock" Severity="{Binding NoticeSeverity}" Focusable="True" IsTabStop="False">
+				<TextBlock Name="TransferNoticeText" Classes="body" Text="{Binding Notice}" IsVisible="{Binding HasNotice}" AutomationProperties.LiveSetting="Polite" />
+			</views:SeverityBlock>
+
+			<!-- the card's start: nothing is read or written until one of these is chosen -->
+			<WrapPanel Name="TransferStartActions" Orientation="Horizontal" IsVisible="{Binding IsStart}">
+				<Button Name="ExportSettingsButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ExportLabel}" Command="{Binding ExportCommand}"
+				        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.ExportHelp}" ToolTip.Tip="{x:Static app:DesktopTransferWording.ExportHelp}" />
+				<Button Name="ImportSettingsButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ImportLabel}" Command="{Binding ImportCommand}"
+				        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.ImportHelp}" ToolTip.Tip="{x:Static app:DesktopTransferWording.ImportHelp}" />
+			</WrapPanel>
+
+			<!-- a step's heading (it takes the focus when a step opens) -->
+			<TextBlock Name="TransferStepHeading" Classes="sectionHeading" Margin="0" Text="{Binding StepHeading}" IsVisible="{Binding !IsStart}"
+			           Focusable="True" IsTabStop="False" AutomationProperties.HeadingLevel="3" />
+
+			<!-- ==== export: the choices ==== -->
+			<StackPanel Name="ExportChoicesPanel" Spacing="10" IsVisible="{Binding IsExportChoices}">
+				<TextBlock Name="ExportExplanationText" Classes="body" Text="{x:Static vm:TransferViewModel.ExportExplanation}" />
+				<TextBlock Name="NeverExportedText" Classes="secondary body" Text="{x:Static vm:TransferViewModel.NeverExported}" />
+				<ItemsControl Name="NotOfferedList" ItemsSource="{Binding NotOffered}" IsVisible="{Binding HasNotOffered}">
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="x:String">
+							<views:SeverityBlock Severity="Warning" Margin="0,0,0,4">
+								<TextBlock Classes="body" Text="{Binding}" />
+							</views:SeverityBlock>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+			</StackPanel>
+
+			<!-- the choices' check boxes (export's and import's): the settings files, the search files, the secrets apart -->
+			<StackPanel Name="TransferChoicesPanel" Spacing="10" IsVisible="{Binding IsChoosing}">
+				<StackPanel Name="ImportFactsPanel" Spacing="4" IsVisible="{Binding IsImportChoices}">
+					<TextBlock Name="ImportExplanationText" Classes="body" Text="{x:Static vm:TransferViewModel.ImportExplanation}" />
+					<TextBlock Name="PackageFactsText" Classes="body" Text="{Binding PackageText}" />
+					<TextBlock Name="PackageHoldsText" Classes="body" Text="{Binding HoldsText}" />
+				</StackPanel>
+				<StackPanel Name="TransferFilesGroup" Spacing="4" IsVisible="{Binding HasFiles}">
+					<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.FilesHeading}" AutomationProperties.HeadingLevel="4" />
+					<ItemsControl Name="TransferFilesList" ItemsSource="{Binding Files}" AutomationProperties.Name="{x:Static app:DesktopTransferWording.FilesHeading}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="vm:TransferChoice">
+								<CheckBox Name="TransferFileBox" IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}"
+								          AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding HelpText}">
+									<TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+								</CheckBox>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</StackPanel>
+				<StackPanel Name="TransferSearchesGroup" Spacing="4" IsVisible="{Binding HasSearches}">
+					<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.SearchesHeading}" AutomationProperties.HeadingLevel="4" />
+					<WrapPanel Orientation="Horizontal">
+						<Button Name="IncludeAllSearchesButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.IncludeAllSearches}" Command="{Binding IncludeAllSearchesCommand}" />
+						<Button Name="LeaveAllSearchesOutButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.LeaveAllSearchesOut}" Command="{Binding LeaveAllSearchesOutCommand}" />
+					</WrapPanel>
+					<ScrollViewer Name="TransferSearchesScroll" MaxHeight="320" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+						<ItemsControl Name="TransferSearchesList" ItemsSource="{Binding Searches}" AutomationProperties.Name="{x:Static app:DesktopTransferWording.SearchesHeading}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:TransferChoice">
+									<CheckBox Name="TransferSearchBox" IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}"
+									          AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding HelpText}">
+										<TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+									</CheckBox>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+				</StackPanel>
+				<Border Name="TransferSecretsGroup" Classes="card notice" IsVisible="{Binding HasSecrets}">
+					<StackPanel Spacing="6">
+						<TextBlock Name="TransferSecretsHeading" Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.SecretsHeading}" AutomationProperties.HeadingLevel="4" />
+						<TextBlock Classes="body" Text="{x:Static vm:TransferViewModel.SecretsExplanation}" IsVisible="{Binding IsExportChoices}" />
+						<TextBlock Classes="body" Text="{x:Static app:DesktopTransferWording.ImportSecretsNote}" IsVisible="{Binding IsImportChoices}" />
+						<ItemsControl Name="TransferSecretsList" ItemsSource="{Binding Secrets}" AutomationProperties.Name="{x:Static app:DesktopTransferWording.SecretsName}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:TransferChoice">
+									<StackPanel Spacing="2" Margin="0,0,0,4">
+										<CheckBox Name="TransferSecretBox" IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}"
+										          AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding HelpText}">
+											<TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+										</CheckBox>
+										<views:SeverityBlock Severity="Info" Margin="28,0,0,0">
+											<TextBlock Name="TransferSecretNote" Classes="body" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+										</views:SeverityBlock>
+									</StackPanel>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</StackPanel>
+				</Border>
+				<views:SeverityBlock Name="PackageKindBlock" Severity="Info" IsVisible="{Binding IsExportChoices}">
+					<TextBlock Name="PackageKindText" Classes="body" Text="{Binding PackageKindText}" IsVisible="{Binding IsExportChoices}" />
+				</views:SeverityBlock>
+				<views:SeverityBlock Name="ChoicesProblemBlock" Severity="Error">
+					<TextBlock Name="ChoicesProblemText" Classes="body" Text="{Binding ChoicesProblem}" IsVisible="{Binding HasChoicesProblem}" AutomationProperties.LiveSetting="Polite" />
+				</views:SeverityBlock>
+			</StackPanel>
+
+			<!-- ==== export: the review ==== -->
+			<StackPanel Name="ExportReviewPanel" Spacing="10" IsVisible="{Binding IsExportReview}">
+				<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.WillHoldHeading}" AutomationProperties.HeadingLevel="4" />
+				<ItemsControl Name="ReviewNamesList" ItemsSource="{Binding ReviewNames}">
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="x:String">
+							<TextBlock Classes="body" Text="{Binding}" TextWrapping="Wrap" />
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+				<StackPanel Spacing="4" IsVisible="{Binding HasReviewSecrets}">
+					<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.WillHoldSecretsHeading}" AutomationProperties.HeadingLevel="4" />
+					<ItemsControl Name="ReviewSecretsList" ItemsSource="{Binding ReviewSecrets}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="x:String">
+								<TextBlock Classes="body" Text="{Binding}" TextWrapping="Wrap" />
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</StackPanel>
+				<views:SeverityBlock Name="ReviewKindBlock" Severity="Info">
+					<TextBlock Name="ReviewKindText" Classes="body" Text="{Binding PackageKindText}" IsVisible="{Binding IsExportReview}" />
+				</views:SeverityBlock>
+				<TextBlock Name="DestinationText" Classes="body" Text="{Binding DestinationText}" />
+				<StackPanel Name="ReplacePanel" Spacing="4" IsVisible="{Binding DestinationExists}">
+					<views:SeverityBlock Severity="Warning">
+						<TextBlock Name="ExistsText" Classes="body" Text="{Binding ExistsText}" IsVisible="{Binding DestinationExists}" />
+					</views:SeverityBlock>
+					<CheckBox Name="ReplaceExistingBox" IsChecked="{Binding ReplaceConfirmed}"
+					          AutomationProperties.Name="{x:Static app:DesktopTransferWording.ReplaceLabel}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.ReplaceNeeded}">
+						<TextBlock Text="{x:Static app:DesktopTransferWording.ReplaceLabel}" TextWrapping="Wrap" />
+					</CheckBox>
+					<TextBlock Name="ReplaceNeededText" Classes="secondary body" Text="{x:Static app:DesktopTransferWording.ReplaceNeeded}" IsVisible="{Binding ShowsReplaceNeeded}" />
+				</StackPanel>
+				<StackPanel Name="PassphrasePanel" Spacing="4" IsVisible="{Binding IsEncrypted}">
+					<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.PassphraseLabel}" Target="{Binding #PassphraseBox}" />
+					<views:SecretTextBox Name="PassphraseBox" PasswordChar="&#x2022;" Text="{Binding Passphrase}"
+					                     AutomationProperties.Name="{x:Static app:DesktopTransferWording.PassphraseLabel}"
+					                     AutomationProperties.HelpText="{x:Static vm:TransferViewModel.EncryptedPackage}" />
+					<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.PassphraseAgainLabel}" Target="{Binding #PassphraseAgainBox}" />
+					<views:SecretTextBox Name="PassphraseAgainBox" PasswordChar="&#x2022;" Text="{Binding PassphraseAgain}"
+					                     AutomationProperties.Name="{x:Static app:DesktopTransferWording.PassphraseAgainLabel}" />
+				</StackPanel>
+			</StackPanel>
+
+			<!-- ==== import: an encrypted package's passphrase ==== -->
+			<StackPanel Name="ImportPassphrasePanel" Spacing="6" IsVisible="{Binding IsImportPassphrase}">
+				<TextBlock Classes="body" Text="{x:Static vm:TransferViewModel.ImportExplanation}" />
+				<TextBlock Name="EncryptedPackageText" Classes="body" Text="{x:Static vm:TransferViewModel.EncryptedImport}" />
+				<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.ImportPassphraseLabel}" Target="{Binding #ImportPassphraseBox}" />
+				<views:SecretTextBox Name="ImportPassphraseBox" PasswordChar="&#x2022;" Text="{Binding ImportPassphrase}"
+				                     AutomationProperties.Name="{x:Static app:DesktopTransferWording.ImportPassphraseLabel}"
+				                     AutomationProperties.HelpText="{x:Static vm:TransferViewModel.EncryptedImport}" />
+			</StackPanel>
+
+			<!-- ==== import: the preview ==== -->
+			<StackPanel Name="ImportPreviewPanel" Spacing="10" IsVisible="{Binding IsImportPreview}">
+				<ItemsControl Name="PreviewPartsList" ItemsSource="{Binding PreviewParts}">
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="vm:TransferPreviewPart">
+							<StackPanel Spacing="4" Margin="0,0,0,8">
+								<TextBlock Classes="fieldLabel" Text="{Binding Heading}" AutomationProperties.HeadingLevel="4" />
+								<ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsText}">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="vm:TransferPreviewLine">
+											<TextBlock Classes="body" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,0,0,2" />
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+								<ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsMessage}">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="vm:TransferPreviewLine">
+											<views:SeverityBlock Severity="{Binding Severity}" Margin="0,0,0,4">
+												<TextBlock Classes="body" Text="{Binding Text}" />
+											</views:SeverityBlock>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</StackPanel>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+				<views:SeverityBlock Name="CantApplyBlock" Severity="Error">
+					<TextBlock Name="CantApplyText" Classes="body" Text="{x:Static app:DesktopTransferWording.CantApply}" IsVisible="{Binding ShowsCantApply}" />
+				</views:SeverityBlock>
+				<Border Name="ApplyConfirmation" Classes="card notice" IsVisible="{Binding IsConfirmingApply}">
+					<StackPanel Spacing="8">
+						<TextBlock Name="ApplyConfirmationHeading" Classes="sectionHeading" Margin="0" Text="{x:Static app:DesktopTransferWording.ConfirmHeading}"
+						           AutomationProperties.HeadingLevel="4" />
+						<TextBlock Name="ApplyConfirmationText" Classes="body" Text="{x:Static app:DesktopTransferWording.ConfirmText}" />
+						<WrapPanel Orientation="Horizontal">
+							<Button Name="DontApplyButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.DontApplyLabel}" Command="{Binding DontApplyCommand}"
+							        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.DontApplyHelp}" />
+							<Button Name="ApplyNowButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ApplyNowLabel}" Command="{Binding ApplyNowCommand}" />
+						</WrapPanel>
+					</StackPanel>
+				</Border>
+			</StackPanel>
+
+			<!-- ==== a result ==== -->
+			<StackPanel Name="TransferResultPanel" Spacing="8" IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNotNull}}">
+				<views:SeverityBlock Name="ManualRecoveryBlock" Severity="Error" IsVisible="{Binding IsManualRecovery}" Focusable="True" IsTabStop="False">
+					<TextBlock Name="ManualRecoveryHeading" Classes="title" FontWeight="Bold" Text="{Binding ResultHeading}" IsVisible="{Binding IsManualRecovery}" />
+				</views:SeverityBlock>
+				<views:SeverityBlock Name="TransferResultBlock" Severity="{Binding ResultSeverity}" Focusable="True" IsTabStop="False">
+					<TextBlock Name="TransferResultText" Classes="body" FontWeight="SemiBold" Text="{Binding ResultText}"
+					           IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+				</views:SeverityBlock>
+				<ItemsControl Name="ResultWarningsList" ItemsSource="{Binding ResultWarnings}" IsVisible="{Binding HasResultWarnings}">
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="x:String">
+							<views:SeverityBlock Severity="Warning" Margin="0,0,0,4">
+								<TextBlock Classes="body" Text="{Binding}" />
+							</views:SeverityBlock>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+				<ItemsControl Name="ResultNotesList" ItemsSource="{Binding ResultNotes}" IsVisible="{Binding HasResultNotes}">
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="x:String">
+							<TextBlock Classes="body" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,2" />
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+			</StackPanel>
+
+			<!-- a step's problem, in the core's words -->
+			<views:SeverityBlock Name="TransferProblemBlock" Severity="{Binding ProblemSeverity}" Focusable="True" IsTabStop="False">
+				<TextBlock Name="TransferProblemText" Classes="body" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" AutomationProperties.LiveSetting="Assertive" />
+			</views:SeverityBlock>
+
+			<!-- a step that runs a moment: its words and a progress bar; it can't be cancelled -->
+			<StackPanel Name="TransferBusyPanel" Spacing="6" IsVisible="{Binding IsBusy}">
+				<ProgressBar Name="TransferProgressBar" IsIndeterminate="True" AutomationProperties.Name="{x:Static app:DesktopTransferWording.ProgressName}" />
+				<TextBlock Name="TransferBusyText" Classes="body" Text="{Binding BusyText}" AutomationProperties.LiveSetting="Polite" />
+				<views:SeverityBlock Severity="Info">
+					<TextBlock Name="TransferStillText" Classes="body" Text="{Binding StillText}" IsVisible="{Binding HasStillText}" AutomationProperties.LiveSetting="Assertive" />
+				</views:SeverityBlock>
+			</StackPanel>
+
+			<!-- the step's actions; the first is its way on, Cancel (Escape) ends the workflow before a write -->
+			<WrapPanel Name="TransferActions" Orientation="Horizontal" IsVisible="{Binding !IsStart}">
+				<Button Name="ChooseFileButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ChooseFileLabel}" Command="{Binding ChooseFileCommand}"
+				        IsVisible="{Binding IsExportChoices}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.ChooseFileHelp}" />
+				<Button Name="WriteButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.WriteLabel}" Command="{Binding WriteCommand}"
+				        IsVisible="{Binding IsExportReview}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.WriteHelp}" />
+				<Button Name="ChooseAnotherFileButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ChooseAnotherFileLabel}" Command="{Binding ChooseFileCommand}"
+				        IsVisible="{Binding IsExportReview}" />
+				<Button Name="BackToChoicesButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.BackToChoicesLabel}" Command="{Binding BackToChoicesCommand}"
+				        IsVisible="{Binding IsExportReview}" />
+				<Button Name="BackToChoicesAfterFailureButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.BackToChoicesLabel}" Command="{Binding BackToChoicesCommand}"
+				        IsVisible="{Binding ExportFailed}" />
+				<Button Name="UnlockButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.UnlockLabel}" Command="{Binding UnlockCommand}"
+				        IsVisible="{Binding IsImportPassphrase}" />
+				<Button Name="ShowPreviewButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ShowPreviewLabel}" Command="{Binding ShowPreviewCommand}"
+				        IsVisible="{Binding IsImportChoices}" />
+				<Button Name="ApplyButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ApplyLabel}" Command="{Binding ApplyCommand}"
+				        IsVisible="{Binding IsImportPreview}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.ApplyHelp}" />
+				<Button Name="ChangeChoicesButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ChangeChoicesLabel}" Command="{Binding ChangeChoicesCommand}"
+				        IsVisible="{Binding IsImportPreview}" />
+				<Button Name="ShowPreviewAgainButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ShowPreviewAgainLabel}" Command="{Binding ShowPreviewAgainCommand}"
+				        IsVisible="{Binding CanShowPreviewAgain}" />
+				<Button Name="TransferDoneButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.DoneLabel}" Command="{Binding DoneCommand}"
+				        IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+				<Button Name="TransferCancelButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.CancelLabel}" Command="{Binding CancelCommand}"
+				        IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNull}}"
+				        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.CancelHelp}" />
+			</WrapPanel>
+		</StackPanel>
+	</Border>
+</UserControl>

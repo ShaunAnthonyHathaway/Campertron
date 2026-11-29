@@ -39,6 +39,10 @@ namespace Campertron
             // the close canceled a bounded time to stop (GS2), and let a refresh of the campground data stop at its
             // checkpoint or finish its installation (V011-1); a failure it ends with after the close goes to standard error.
             (Application.Current as App)?.StopMonitoring(App.MonitoringShutdownWait);
+            // v0.4.0's phase 18 (D138): a package's write or an import's apply still running ends written, or applied or rolled
+            // back, before the process exits (it can't be cancelled; the user's close waited for it, an operating system's end
+            // or Campertron's own does here)
+            (Application.Current as App)?.WaitForPendingTransfer();
             (Application.Current as App)?.WaitForPendingPreparation();
             (Application.Current as App)?.WaitForPendingSearch(App.SearchShutdownWait);
             App.ReportRefreshAfterClose((Application.Current as App)?.WaitForPendingRefresh(), Console.Error);

@@ -1314,7 +1314,9 @@ namespace CampertronLibrary.function.Base
     // search's settings, not enabled (Yaml.CreateSampleSearchFile), create-only. Nothing is searched or run.
     internal static class SearchFiles
     {
-        internal static ConfigEditResult Create(string ConfigPath, string? Input, out string? FileName)
+        // Place names where the host's user runs a search on request (D138: the Results tab by default, the interactive
+        // console's Results menu); only that word of the result differs
+        internal static ConfigEditResult Create(string ConfigPath, string? Input, out string? FileName, SearchPlace? Place = null)
         {
             FileName = null;
             string? Problem = SearchFileName.Check(Input, out string Name);
@@ -1338,7 +1340,7 @@ namespace CampertronLibrary.function.Base
                 return new ConfigEditResult(false, ex.Message);
             }
             FileName = Name;
-            return new ConfigEditResult(true, $"Created {Name} with the example search's settings. It is not enabled (autoRun: false): the Results tab runs it when you select it, "
+            return new ConfigEditResult(true, $"Created {Name} with the example search's settings. It is not enabled (autoRun: false): the {(Place ?? SearchPlace.Tab).Results} runs it when you select it, "
                 + "and the console's Search and email mode run it once you enable it and save.");
         }
     }
