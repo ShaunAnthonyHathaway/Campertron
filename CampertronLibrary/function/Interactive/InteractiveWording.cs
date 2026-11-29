@@ -14,6 +14,8 @@ namespace CampertronLibrary.function.Interactive
 
         public const string Title = "Campertron interactive console";
         public const string Introduction = "Type the number of a choice and press Enter. Esc or Ctrl+C cancels a question; Help says more.";
+        // since v0.4.0's phase 19a (D141): said after the introduction where the terminal can mark a choice
+        public const string ArrowsIntroduction = "On this terminal the Up and Down arrows also mark a choice with > and Enter takes it; a number always works too.";
 
         // ---- the main menu ----
 
@@ -56,7 +58,7 @@ namespace CampertronLibrary.function.Interactive
         public static readonly IReadOnlyList<string> HelpLines = Array.AsReadOnly(new[]
         {
             "This is Campertron's interactive console, opened by CampertronConsole --interactive.",
-            "Choices: type the number of a choice and press Enter.",
+            "Choices: type the number of a choice and press Enter. Where the terminal can show it, the Up and Down arrows also mark a choice with > at its start (nothing is marked at first; the mark stops at the first and the last choice), and Enter takes the marked choice as if its number had been typed. A number always works, and on a terminal that can't show the mark (a dumb terminal, one without TERM, or a terminal whose size is not known) the numbers are the only way.",
             "Questions: type the answer and press Enter. Where a question has a default, its letter is a capital, as in [y/N], and Enter alone chooses it.",
             "Cancel: Esc or Ctrl+C cancels the question you are answering and returns to the main menu.",
             "Exit: choose Exit. Ctrl+C at the main menu stops the console too, and so does Ctrl+D (on Windows also Ctrl+Z) on an empty line.",

@@ -1121,5 +1121,260 @@ namespace CampertronWebTests
             Assert.That(File.Exists(Package), Is.False);
             Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "nothing written, no temporary file");
         }
+    
+
+        // ---- v0.4.0's phase 19a (D141): the console's dual navigation on a real pseudo-terminal ----
+
+        private const string Down = "\u001b[B";
+        private const string Up = "\u001b[A";
+        // a mark's write: up to the choice's row, the row, down again, back to the answer's column (color, if any, inside)
+        private const string MarkWrite = "\u001b\\[\\d+A\r(?:\u001b\\[[0-9;]*m)*(?<row>[^\u001b]*)(?:\u001b\\[[0-9;]*m)*\u001b\\[\\d+B\u001b\\[\\d+G";
+        private const string Clear = "\u001b[H\u001b[2J";
+
+        // the console reads keys now: a harmless key echoed back, then rubbed out (TD-68: a key typed before the read begins
+        // could reach the terminal's own handling)
+        private static void Reading(ConsoleProcess Console, string Question, int Times = 1)
+        {
+            Assert.That(Console.WaitFor(Question, Times), Is.True, Console.Out);
+            Console.Type("x");
+            Assert.That(Console.WaitFor(Question + "x"), Is.True, "the console reads keys: " + Console.Out);
+            Console.Type("\u007f");
+            Assert.That(Console.WaitFor(Question + "x\b \b"), Is.True, Console.Out);
+        }
+
+        // the same on a terminal that starts with its own echo on (StartOnTerminalThenSettings): a key typed in the moment between
+        // the prompt and the console's first read (TD-68's moment) is echoed by the terminal as well as by the console, so "x"
+        // may show twice before its rub-out (CI #427: "…: xx\b \b"). The console still reads it once; that it reads keys is
+        // shown by the arrows' mark after this
+        private static void ReadingOnAnEchoingTerminal(ConsoleProcess Console, string Question)
+        {
+            Assert.That(Console.WaitFor(Question), Is.True, Console.Out);
+            Console.Type("x");
+            Assert.That(Console.WaitFor(Question + "x"), Is.True, Console.Out);
+            Console.Type("\u007f");
+            Assert.That(Console.WaitFor("x\b \b"), Is.True, Console.Out);
+        }
+
+        // the output as a terminal ends up showing it: .NET's own keypad sequences and each mark's write taken out
+        private static string Shown(string Out) => System.Text.RegularExpressions.Regex.Replace(
+            Out.Replace("\r\n", "\n").Replace("\u001b[?1h\u001b=", string.Empty).Replace("\u001b[?1l\u001b>", string.Empty), MarkWrite, string.Empty).Replace("x\b \b", string.Empty);
+
+        private static List<string> Marked(string Out) => System.Text.RegularExpressions.Regex.Matches(Out, MarkWrite).Select(M => M.Groups["row"].Value).ToList();
+
+        [Test]
+        public void Interactive_OnAnXterm_TheArrowsMarkAChoice_AndEnterTakesIt_AsItsNumberWould_WithoutColor()
+        {
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(new[] { "--interactive" }, 100, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Reading(Console, Choose);
+            Console.Type(Down);
+            Assert.That(Console.WaitFor("\r> 1. Status"), Is.True, Console.Out);
+            Console.Type(Down);
+            Assert.That(Console.WaitFor("\r> 2. Notifications"), Is.True, Console.Out);
+            Console.Type("\r");
+            Assert.That(Console.WaitFor("Notifications (nothing is saved"), Is.True, Console.Out);
+            Console.Type("\u001b");
+            Reading(Console, Choose, 2);
+            Console.Type(Up);
+            Assert.That(Console.WaitFor("\r> 11. Exit"), Is.True, Console.Out);
+            Console.Type("\r");
+            int Code = Console.Exit();
+
+            Assert.That(Code, Is.Zero, Console.Out);
+            string Out = Console.Out;
+            Assert.That(Marked(Out), Is.EqualTo(new[] { "> 1. Status", "  1. Status", "> 2. Notifications", "> 11. Exit" }), "the rows marked and unmarked, in order");
+            string S = Shown(Out);
+            Assert.That(S, Does.Contain(Choose + "2\n"), "the transcript reads as a typed 2");
+            Assert.That(S, Does.Contain(Choose + "11\n"));
+            Assert.That(System.Text.RegularExpressions.Regex.Replace(S, @"\s+", " "), Does.Contain(InteractiveWording.ArrowsIntroduction));
+            Assert.That(S.Replace(Clear, string.Empty).Contains('\u001b'), Is.False, "NO_COLOR: the clear and the marks are the only control sequences");
+            Assert.That(Directory.Exists(Console.Settings), Is.False, "nothing created by choosing");
+        }
+
+        [Test]
+        public void Interactive_OnAnXterm_WithColor_TheMarkedRowIsColored_AndTheMarkerStillShowsIt()
+        {
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(new[] { "--interactive" }, 100, ("TERM", "xterm-256color"));
+            Reading(Console, Choose);
+            Console.Type(Up + Up);
+            Assert.That(Console.WaitFor("> 10. Help"), Is.True, Console.Out);
+            Console.Type(Down + "\r");
+            int Code = Console.Exit();
+
+            Assert.That(Code, Is.Zero, Console.Out);
+            var Rows = System.Text.RegularExpressions.Regex.Matches(Console.Out, MarkWrite).Select(M => M.Value).ToList();
+            Assert.That(Rows.Count, Is.EqualTo(5), "Exit marked, unmarked, Help marked, unmarked, Exit marked");
+            Assert.That(Rows.Where(R => R.Contains("> ", StringComparison.Ordinal)).All(R => R.Contains("\u001b[3", StringComparison.Ordinal) || R.Contains("\u001b[9", StringComparison.Ordinal)), Is.True,
+                "each marked row in the heading color: " + string.Join(" | ", Rows));
+            Assert.That(Rows.Where(R => R.Contains("\r  ", StringComparison.Ordinal)).Any(R => R.Contains("m", StringComparison.Ordinal) && R.Contains("\u001b[3", StringComparison.Ordinal)), Is.False, "an unmarked row without color");
+        }
+
+        [TestCase("dumb")]
+        [TestCase(null)]
+        public void Interactive_OnATerminalThatCantShowAMark_TheArrowsDoNothing_NoControlSequence_TheNumbersWork(string? Term)
+        {
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(new[] { "--interactive" }, 100, ("TERM", Term));
+            Reading(Console, Choose);
+            Console.Type(Down + Down + "\r");
+            Assert.That(Console.WaitFor(InteractiveWording.NoChoice(11)), Is.True, "the arrows chose nothing: " + Console.Out);
+            Reading(Console, Choose, 2);
+            Console.Type("11\r");
+            int Code = Console.Exit();
+
+            Assert.That(Code, Is.Zero, Console.Out);
+            Assert.That(Console.Out.Contains('\u001b'), Is.False, "not one escape sequence (an ordinal check)");
+            Assert.That(Console.Out, Does.Not.Contain("Up and Down arrows"));
+        }
+
+        [TestCase("vt100")]
+        [TestCase("screen-256color")]
+        [TestCase("xterm")]
+        public void Interactive_OnOtherTerminalsThatUnderstandControlSequences_TheArrowsWorkToo(string Term)
+        {
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(new[] { "--interactive" }, 80, ("TERM", Term), ("NO_COLOR", "1"));
+            Reading(Console, Choose);
+            Console.Type(Down + "\r");
+            Assert.That(Console.WaitFor("Status (read only"), Is.True, Console.Out);
+            Assert.That(Console.WaitFor(PressEnter), Is.True, Console.Out);
+            Console.Type("\r");
+            Reading(Console, Choose, 2);
+            Console.Type("11\r");
+
+            Assert.That(Console.Exit(), Is.Zero, Console.Out);
+            Assert.That(Shown(Console.Out), Does.Contain(Choose + "1\n"));
+        }
+
+        [Test]
+        public void Interactive_OnAFortyColumnTerminal_TheArrowsMarkWithoutBreakingAnyLine()
+        {
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(new[] { "--interactive" }, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Reading(Console, Choose);
+            Console.Type(string.Concat(Enumerable.Repeat(Down, 9)));
+            Assert.That(Console.WaitFor("\r> 9. Export and Import"), Is.True, Console.Out);
+            Console.Type("\r");
+            Reading(Console, "Choose a number from 1 to 3: ");
+            Console.Type(Up);
+            Assert.That(Console.WaitFor("\r> 3. Back to the main menu"), Is.True, Console.Out);
+            Console.Type("\r");
+            Reading(Console, Choose, 2);
+            Console.Type("11\r");
+
+            Assert.That(Console.Exit(), Is.Zero, Console.Out);
+            string S = Shown(Console.Out).Replace(Clear, string.Empty);
+            Assert.That(S.Contains('\u001b'), Is.False);
+            Assert.That(Lines(S).Where(L => L.Length > 40), Is.Empty, "no line wider than the terminal");
+            Assert.That(S, Does.Contain("Choose a number from 1 to 3: 3\n"));
+        }
+
+        // the key by its name, not its character: a case whose arguments hold a control character is left out of every filtered
+        // run (dotnet test --filter, NUnit.Where), so it would run only in a run of everything
+        [TestCase("Ctrl+C", 130, "Stopped.")]
+        [TestCase("Ctrl+D", 0, "The input ended, so the interactive console ended.")]
+        public void Interactive_AKeyThatEndsTheConsole_AfterAMark_EndsItAsBefore_AndLeavesTheTerminalAsItFoundIt(string KeyName, int Expected, string Words)
+        {
+            string Key = KeyName == "Ctrl+C" ? "\u0003" : "\u0004";
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            ReadingOnAnEchoingTerminal(Console, Choose);
+            Console.Type(Down + Down);
+            Assert.That(Console.WaitFor("\r> 2. Notifications"), Is.True, Console.Out);
+            Console.Type(Key);
+            Assert.That(Console.WaitFor("CONSOLE-EXIT=" + Expected), Is.True, Console.Out);
+            Assert.That(Console.WaitFor("icanon", 2), Is.True, Console.Out);
+            Console.Exit();
+
+            string Out = Console.Out;
+            Assert.That(Out, Does.Contain(Words));
+            string Before = SettingsBefore(Out);
+            Assert.That(HasWord(Before, "icanon") && HasWord(Before, "echo"), Is.True, "a terminal as a person's starts, line editing and echo on: " + Before);
+            Assert.That(SettingsAfter(Out), Is.EqualTo(Before), "the terminal left exactly as the console found it");
+            Assert.That(Console.ConsolePid(), Is.Null, "no console left");
+        }
+
+        // the terminal's settings the shell wrote before the console started, and after it ended (from "CONSOLE-EXIT=" on, without
+        // that line), as words: StartOnTerminalThenSettings' output
+        private static string SettingsBefore(string Out)
+        {
+            string Before = Out.Substring(0, Out.IndexOf(ConsoleProcess.SettingsBeforeEnd, StringComparison.Ordinal));
+            return string.Join(" ", Before.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        private static string SettingsAfter(string Out)
+        {
+            string From = Out.Substring(Out.IndexOf("CONSOLE-EXIT=", StringComparison.Ordinal));
+            From = System.Text.RegularExpressions.Regex.Replace(From.Replace("\r", string.Empty), @"^CONSOLE-EXIT=\d+\n", string.Empty);
+            return string.Join(" ", From.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        private static bool HasWord(string Settings, string Word) => System.Text.RegularExpressions.Regex.IsMatch(Settings, @"(^|\s)" + Word + @"(\s|$)");
+
+        // SIGTERM ends the console with 143 (the signal's default), with or without a mark, and the mark changes nothing of what
+        // it leaves: the same terminal settings either way, from the same settings before. That SIGTERM leaves the terminal
+        // without line editing and echo is the console's before phase 19a too (the same on master at 7c45f0c), not the mark's:
+        // TD-72 (recorded by D141 for the maintainer's choice, not changed by phase 19a)
+        [Test]
+        public void Interactive_SIGTERM_AfterAMark_EndsTheConsole_NoProcessLeft_AndTheMarkLeavesNothingOfItsOwn()
+        {
+            var Before = new List<string>();
+            var After = new List<string>();
+            foreach (bool Mark in new[] { false, true })
+            {
+                using ConsoleProcess Console = OnTerminal();
+                Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+                ReadingOnAnEchoingTerminal(Console, Choose);
+                if (Mark)
+                {
+                    Console.Type(Up);
+                    Assert.That(Console.WaitFor("\r> 11. Exit"), Is.True, Console.Out);
+                }
+                int? Pid = Console.ConsolePid();
+                Assert.That(Pid, Is.Not.Null);
+                using (var Kill = System.Diagnostics.Process.Start("kill", new[] { "-TERM", Pid!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) }))
+                {
+                    Kill.WaitForExit();
+                }
+                Assert.That(Console.WaitFor("CONSOLE-EXIT=143"), Is.True, Console.Out);
+                Assert.That(Console.WaitFor("icanon", 2), Is.True, Console.Out);
+                Console.Exit();
+                Assert.That(Console.ConsolePid(), Is.Null, "no console left");
+                Assert.That(Directory.Exists(Console.Settings), Is.False);
+                Before.Add(SettingsBefore(Console.Out));
+                After.Add(SettingsAfter(Console.Out));
+            }
+            Assert.That(Before[1], Is.EqualTo(Before[0]), "the same terminal both times");
+            Assert.That(After[1], Is.EqualTo(After[0]), "the mark leaves the terminal as a SIGTERM without one does");
+        }
+
+        [Test]
+        public void Interactive_AHangUp_AfterAMark_EndsTheConsole_NoProcessIsLeft()
+        {
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(new[] { "--interactive" }, 100, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Reading(Console, Choose);
+            Console.Type(Down);
+            Assert.That(Console.WaitFor("\r> 1. Status"), Is.True, Console.Out);
+            int? Pid = Console.ConsolePid();
+            Assert.That(Pid, Is.Not.Null);
+            //the terminal goes away: script, the terminal's other end, is killed
+            Console.KillTerminal();
+            var Watch = System.Diagnostics.Stopwatch.StartNew();
+            while (Console.ConsolePid() != null && Watch.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                Thread.Sleep(100);
+            }
+            Assert.That(Console.ConsolePid(), Is.Null, "the console ended with its terminal");
+            Assert.That(Directory.Exists(Console.Settings), Is.False);
+        }
     }
 }

@@ -81,6 +81,20 @@ namespace CampertronLibrary.function.Interactive
         // the answer to "Press Enter to continue.": a line, as every answer (a test's terminal may answer it by itself)
         public virtual TerminalInput ReadContinue() => ReadLine();
 
+        // ---- a numbered choice's marker (since v0.4.0's phase 19a, D141) ----
+
+        // Whether this terminal can mark a choice with the Up and Down arrows (InteractiveChoiceMarker): a person at a terminal
+        // that understands control sequences, whose width and height it reports. Elsewhere the numbers alone, as always
+        public virtual bool CanMarkChoices => false;
+        // the rows the terminal shows now (0: not known)
+        public virtual int Height => 0;
+        // Row written over the row RowsUp rows above the cursor, emphasized when Marked where the terminal shows color, the
+        // cursor then back at Column of its own row; false where it can't (nothing written)
+        public virtual bool MarkChoiceRow(int RowsUp, string Row, bool Marked, int Column) => false;
+        // the answer to a numbered choice, its arrow keys told to Keys while nothing is typed; a terminal that can't mark
+        // choices reads it as any answer
+        public virtual TerminalInput ReadChoice(IChoiceKeys Keys) => ReadLine();
+
         // ---- an operation that goes on while the console waits (since v0.4.0's phase 9, D125: the campground data's refresh) ----
 
         // While the returned object is not disposed, Ctrl+C is read as a key (it never ends the process), so that the
@@ -114,16 +128,20 @@ namespace CampertronLibrary.function.Interactive
         private readonly Action<bool> SetControlCAsInput;
         private readonly Func<bool> KeyAvailable;
         private readonly Func<int>? WindowWidth;
+        private readonly Func<int>? WindowHeight;
 
         // NextKey: the next key, or null at the end of the input. ControlCAsInput and SetControlCAsInput: whether Ctrl+C is
         // read as a key. KeyAvailable: whether a key was typed (since phase 9). All the terminal's (Console.ReadKey,
         // Console.TreatControlCAsInput, Console.KeyAvailable) unless a test gives its own
         // WindowWidth (since D130): the terminal's columns as they are now, so a resized terminal wraps and draws its next
         // screen at its new width; without it (a test), or where it gives nothing usable, the width found at the start
+        // WindowHeight (since phase 19a): the terminal's rows as they are now; without it, or where it gives nothing usable, no
+        // choice is marked (the numbers alone)
         internal ConsoleTerminal(ConsoleUi.Capabilities Caps, Func<ConsoleKeyInfo?>? NextKey = null, Func<bool>? ControlCAsInput = null, Action<bool>? SetControlCAsInput = null,
-            Func<bool>? KeyAvailable = null, Func<int>? WindowWidth = null)
+            Func<bool>? KeyAvailable = null, Func<int>? WindowWidth = null, Func<int>? WindowHeight = null)
         {
             this.WindowWidth = WindowWidth;
+            this.WindowHeight = WindowHeight;
             this.Caps = Caps;
             this.NextKey = NextKey ?? ReadKey;
             this.ControlCAsInput = ControlCAsInput ?? (() => Console.TreatControlCAsInput);
@@ -138,6 +156,34 @@ namespace CampertronLibrary.function.Interactive
         public override bool ClearScreen() => ConsoleUi.ClearVisibleScreen(Caps);
         // the logo's color, as the no-argument menu draws it (ConsoleUi: color only where the terminal has it)
         public override void WriteLogo(string Text) => ConsoleUi.Line(Text, ConsoleColor.DarkGreen);
+
+        // since phase 19a: the arrows mark a choice only where the terminal understands control sequences and reports its size
+        // the window's own width now (20 to 500 columns), never the width found at the start alone: a window narrowed below
+        // 20 columns since would otherwise be drawn on as if it still had that width
+        public override bool CanMarkChoices => Caps.Interactive && Caps.ControlSequences && Reported() != null && Height >= 2;
+        public override int Height
+        {
+            get
+            {
+                if (WindowHeight == null || !Caps.OutputIsTerminal)
+                {
+                    return 0;
+                }
+                try
+                {
+                    int Rows = WindowHeight();
+                    return Rows >= 2 && Rows <= 1000 ? Rows : 0;
+                }
+                catch (Exception ex) when (ex is IOException || ex is InvalidOperationException || ex is PlatformNotSupportedException || ex is ArgumentOutOfRangeException)
+                {
+                    return 0;
+                }
+            }
+        }
+        // only where a mark can show (its own check too, not only its caller's)
+        public override bool MarkChoiceRow(int RowsUp, string Row, bool Marked, int Column) =>
+            CanMarkChoices && ConsoleUi.OverwriteRowAbove(Caps, RowsUp, Row, Marked ? ConsoleColor.Green : null, Column);
+        public override TerminalInput ReadChoice(IChoiceKeys Keys) => CanMarkChoices ? Read(false, Keys) : ReadLine();
 
         // the terminal's columns now, when it gives a usable number (as ConsoleUi.Detect judges it), else null
         private int? Reported()
@@ -241,7 +287,7 @@ namespace CampertronLibrary.function.Interactive
             }
         }
 
-        private TerminalInput Read(bool Hidden)
+        private TerminalInput Read(bool Hidden, IChoiceKeys? Choice = null)
         {
             bool Restore = false;
             bool Before = false;
@@ -257,7 +303,7 @@ namespace CampertronLibrary.function.Interactive
             }
             try
             {
-                return KeyLineReader.Read(NextKey, ConsoleUi.Echo, Hidden, OperatingSystem.IsWindows());
+                return KeyLineReader.Read(NextKey, ConsoleUi.Echo, Hidden, OperatingSystem.IsWindows(), Hidden ? null : Choice);
             }
             finally
             {
@@ -294,9 +340,11 @@ namespace CampertronLibrary.function.Interactive
     // (written back as backspace, space, backspace, the one way to rub a character out that every terminal knows, never an
     // escape sequence; nothing for a secret); Esc and Ctrl+C end the read without an answer; Ctrl+D on an empty line, on
     // Windows also Ctrl+Z, and a key source that has ended are the end of the input. Every other control character and
-    // every key without a character (the arrows, the function keys) is ignored: no cursor moves. A secret is never written
-    // back, not even as a mask. An answer has at most MaxLength characters, so a held key or a long paste can't grow it
-    // without bound; the keys after that are ignored.
+    // every key without a character (the arrows, the function keys) is ignored: no cursor moves. Since v0.4.0's phase 19a
+    // (D141) a numbered choice's read gives its Choice: Up and Down are told to it while nothing is typed, and Enter with
+    // nothing typed answers with the choice it marked, written back as if it had been typed (one answer, one rule, whichever
+    // way it was given); a secret's read never has one. A secret is never written back, not even as a mask. An answer has at
+    // most MaxLength characters, so a held key or a long paste can't grow it without bound; the keys after that are ignored.
     public static class KeyLineReader
     {
         public const int MaxLength = 4096;
@@ -304,8 +352,16 @@ namespace CampertronLibrary.function.Interactive
 
         // NextKey: the next key, or null at the end of the input. Echo: what is written back, as it is typed.
         // CtrlZEndsInput: Ctrl+Z on an empty line is the end of the input (Windows' end-of-file key; elsewhere it is ignored)
-        public static TerminalInput Read(Func<ConsoleKeyInfo?> NextKey, Action<string> Echo, bool Hidden, bool CtrlZEndsInput)
+        public static TerminalInput Read(Func<ConsoleKeyInfo?> NextKey, Action<string> Echo, bool Hidden, bool CtrlZEndsInput) =>
+            Read(NextKey, Echo, Hidden, CtrlZEndsInput, null);
+
+        // Choice: a numbered choice's arrow keys (null: none; never for a secret)
+        public static TerminalInput Read(Func<ConsoleKeyInfo?> NextKey, Action<string> Echo, bool Hidden, bool CtrlZEndsInput, IChoiceKeys? Choice)
         {
+            if (Hidden)
+            {
+                Choice = null;
+            }
             var Text = new StringBuilder();
             while (true)
             {
@@ -319,8 +375,25 @@ namespace CampertronLibrary.function.Interactive
                 char C = Key.KeyChar;
                 if (C == '\r' || C == '\n' || (C == '\0' && Key.Key == ConsoleKey.Enter))
                 {
+                    //Enter with nothing typed takes the marked choice, its number written back as if typed
+                    string? Marked = Text.Length == 0 ? Choice?.Chosen : null;
+                    if (Marked != null)
+                    {
+                        Echo(Marked);
+                        Echo(Environment.NewLine);
+                        return TerminalInput.Line(Marked);
+                    }
                     Echo(Environment.NewLine);
                     return TerminalInput.Line(WithoutLoneSurrogate(Text));
+                }
+                if (Choice != null && C == '\0' && (Key.Key == ConsoleKey.UpArrow || Key.Key == ConsoleKey.DownArrow))
+                {
+                    //an arrow marks a choice only while nothing is typed; otherwise it is ignored, as every key without a character
+                    if (Text.Length == 0)
+                    {
+                        Choice.Move(Key.Key == ConsoleKey.UpArrow ? -1 : 1);
+                    }
+                    continue;
                 }
                 if (C == '\u001b' || (C == '\0' && Key.Key == ConsoleKey.Escape))
                 {

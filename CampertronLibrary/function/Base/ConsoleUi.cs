@@ -11,9 +11,10 @@ namespace CampertronLibrary.function.Base
     //  - the screen is cleared and the cursor hidden only on an interactive terminal, the scrollback is never erased,
     //    and the cursor and color are restored when the program ends or is interrupted;
     //  - a whole line is written at once (one lock), also when parallel searches report at the same time.
-    // Text is line-oriented: no cursor movement, no animation. The interactive menu (Menu) is the only cursor user. The
-    // interactive console (--interactive, v0.4.0's phase 6) writes its lines here too; its questions (Prompt) and the
-    // answers typed after them (Echo) are the only text without a line break.
+    // Text is line-oriented: no cursor movement, no animation. The interactive menu (Menu) is the only cursor user but for the
+    // interactive console's choice marker (OverwriteRowAbove, since v0.4.0's phase 19a: relative moves within the choice it
+    // has just written). The interactive console (--interactive, v0.4.0's phase 6) writes its lines here too; its questions
+    // (Prompt) and the answers typed after them (Echo) are the only text without a line break.
     public static class ConsoleUi
     {
         // Exception.Data key under which the settings loaders record the file an exception belongs to
@@ -324,6 +325,44 @@ namespace CampertronLibrary.function.Base
             {
                 Console.Out.Write(ClearSequence);
                 Console.Out.Flush();
+            }
+            return true;
+        }
+        // The interactive console's choice marker (v0.4.0's phase 19a, D141): Text written over the start of the row RowsUp rows
+        // above the cursor (in Color where the terminal shows color, then reset), and the cursor put back on its own row at
+        // Column (0-based), where the answer is typed. Only relative moves within what the console has just written (cursor up,
+        // carriage return, cursor down, cursor to a column of the same row): never a cursor position of the screen, a scroll
+        // region, an erase or a full-screen mode. Only for a person at a terminal that understands control sequences, so
+        // redirected output, a log and a dumb terminal (or one without TERM) never get one. Returns whether it wrote
+        public static bool OverwriteRowAbove(Capabilities Caps, int RowsUp, string Text, ConsoleColor? Color, int Column)
+        {
+            if (!Caps.Interactive || !Caps.ControlSequences || RowsUp < 1 || Column < 0)
+            {
+                return false;
+            }
+            lock (Sync)
+            {
+                TextWriter Writer = Console.Out;
+                Writer.Write("\u001b[" + RowsUp.ToString(System.Globalization.CultureInfo.InvariantCulture) + "A\r");
+                bool UseColor = Caps.Color && Color.HasValue && Text.Length > 0;
+                if (UseColor)
+                {
+                    ApplyColor(Color);
+                }
+                try
+                {
+                    Writer.Write(Text);
+                }
+                finally
+                {
+                    if (UseColor)
+                    {
+                        ApplyColor(null);
+                    }
+                }
+                Writer.Write("\u001b[" + RowsUp.ToString(System.Globalization.CultureInfo.InvariantCulture) + "B\u001b["
+                    + (Column + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "G");
+                Writer.Flush();
             }
             return true;
         }

@@ -193,5 +193,156 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Ended.Kind, Is.EqualTo(TerminalInputKind.EndOfInput));
             Assert.That(Ended.Text.Length, Is.Zero);
         }
+    
+
+        // ---- a numbered choice's arrow keys (since v0.4.0's phase 19a, D141) ----
+
+        private static readonly ConsoleKeyInfo Up = Key(ConsoleKey.UpArrow);
+        private static readonly ConsoleKeyInfo Down = Key(ConsoleKey.DownArrow);
+
+        // what a choice is told by the line editor; Chosen is what the test says is marked
+        private sealed class RecordingChoice : IChoiceKeys
+        {
+            internal List<int> Moves { get; } = new();
+            public string? Chosen { get; set; }
+            public void Move(int Delta) => Moves.Add(Delta);
+        }
+
+        private static TerminalInput ReadChoice(IEnumerable<ConsoleKeyInfo> Keys, IChoiceKeys? Choice, out string Echo, out int Used, bool Hidden = false)
+        {
+            var Queue = new Queue<ConsoleKeyInfo>(Keys);
+            var Written = new StringBuilder();
+            int Count = 0;
+            TerminalInput Result = KeyLineReader.Read(() =>
+            {
+                if (Queue.Count == 0)
+                {
+                    return null;
+                }
+                Count++;
+                return Queue.Dequeue();
+            }, T => Written.Append(T), Hidden, false, Choice);
+            Echo = Written.ToString();
+            Used = Count;
+            return Result;
+        }
+
+        [Test]
+        public void WithoutAChoice_TheArrows_AreIgnoredAsEver_AndWriteNothing()
+        {
+            TerminalInput Result = ReadChoice(new[] { Down, Up, Char('3'), Down, Enter }, null, out string Echo, out _);
+
+            Assert.That((Result.Kind, Result.Text), Is.EqualTo((TerminalInputKind.Line, "3")));
+            Assert.That(Echo, Is.EqualTo("3" + Environment.NewLine));
+        }
+
+        [Test]
+        public void WithAChoice_UpAndDown_AreToldToIt_WhileNothingIsTyped_AndWriteNothingThemselves()
+        {
+            var Choice = new RecordingChoice();
+
+            TerminalInput Result = ReadChoice(new[] { Down, Down, Up, Escape }, Choice, out string Echo, out _);
+
+            Assert.That(Choice.Moves, Is.EqualTo(new[] { 1, 1, -1 }));
+            Assert.That(Result.Kind, Is.EqualTo(TerminalInputKind.Escape));
+            Assert.That(Echo, Is.EqualTo(Environment.NewLine), "the line editor writes no mark: the choice does");
+        }
+
+        [Test]
+        public void WithAChoice_EnterAlone_AnswersWithTheMarkedNumber_WrittenBackAsIfItHadBeenTyped()
+        {
+            var Choice = new RecordingChoice { Chosen = "7" };
+
+            TerminalInput Result = ReadChoice(new[] { Down, Enter }, Choice, out string Echo, out _);
+
+            Assert.That((Result.Kind, Result.Text), Is.EqualTo((TerminalInputKind.Line, "7")));
+            Assert.That(Echo, Is.EqualTo("7" + Environment.NewLine), "the transcript reads as a typed 7");
+        }
+
+        [Test]
+        public void WithAChoice_NothingMarked_EnterAlone_IsAnEmptyLine_AsBefore()
+        {
+            TerminalInput Result = ReadChoice(new[] { Enter }, new RecordingChoice(), out string Echo, out _);
+
+            Assert.That((Result.Kind, Result.Text), Is.EqualTo((TerminalInputKind.Line, string.Empty)));
+            Assert.That(Echo, Is.EqualTo(Environment.NewLine));
+        }
+
+        [Test]
+        public void WithAChoice_ATypedNumber_IsTheAnswer_AndArrowsAfterItAreIgnored()
+        {
+            var Choice = new RecordingChoice { Chosen = "1" };
+
+            TerminalInput Result = ReadChoice(new[] { Down, Char('4'), Down, Up, Enter }, Choice, out string Echo, out _);
+
+            Assert.That(Choice.Moves, Is.EqualTo(new[] { 1 }), "only the arrow before the digit");
+            Assert.That((Result.Kind, Result.Text), Is.EqualTo((TerminalInputKind.Line, "4")));
+            Assert.That(Echo, Is.EqualTo("4" + Environment.NewLine));
+        }
+
+        [Test]
+        public void WithAChoice_ADigitTypedAndRubbedOut_LetsTheArrowsMarkAgain()
+        {
+            var Choice = new RecordingChoice { Chosen = "2" };
+
+            TerminalInput Result = ReadChoice(new[] { Char('9'), Backspace, Down, Enter }, Choice, out string Echo, out _);
+
+            Assert.That(Choice.Moves, Is.EqualTo(new[] { 1 }));
+            Assert.That((Result.Kind, Result.Text), Is.EqualTo((TerminalInputKind.Line, "2")));
+            Assert.That(Echo, Is.EqualTo("9" + KeyLineReader.RubOut + "2" + Environment.NewLine));
+        }
+
+        [TestCase(TerminalInputKind.Escape)]
+        [TestCase(TerminalInputKind.Interrupt)]
+        [TestCase(TerminalInputKind.EndOfInput)]
+        public void WithAChoiceMarked_EscCtrlCAndTheEndOfTheInput_EndTheReadAsBefore_AndChooseNothing(TerminalInputKind Kind)
+        {
+            var Choice = new RecordingChoice { Chosen = "3" };
+            ConsoleKeyInfo Last = Kind switch { TerminalInputKind.Escape => Escape, TerminalInputKind.Interrupt => CtrlC, _ => CtrlD };
+
+            TerminalInput Result = ReadChoice(new[] { Down, Last }, Choice, out string Echo, out _);
+
+            Assert.That(Result.Kind, Is.EqualTo(Kind));
+            Assert.That(Result.Text, Is.Empty);
+            Assert.That(Echo, Is.EqualTo(Environment.NewLine), "no number written back");
+        }
+
+        [Test]
+        public void WithAChoice_OneEnter_EndsOneAnswer_TheNextKeysStayForTheNextQuestion()
+        {
+            var Choice = new RecordingChoice { Chosen = "1" };
+
+            ReadChoice(new[] { Down, Enter, Enter, Down }, Choice, out _, out int Used);
+
+            Assert.That(Used, Is.EqualTo(2), "a held or doubled Enter never chooses twice in one question");
+        }
+
+        [Test]
+        public void ASecretsRead_IsNeverToldTheArrows_AndNeverAnsweredWithAMark()
+        {
+            var Choice = new RecordingChoice { Chosen = "5" };
+
+            TerminalInput Result = ReadChoice(Typed(Sentinel).Prepend(Down).Append(Up).Append(Enter), Choice, out string Echo, out _, Hidden: true);
+
+            Assert.That(Choice.Moves, Is.Empty);
+            Assert.That(Result.Text == Sentinel, Is.True, "the secret as typed");
+            Assert.That(Echo.Contains(Sentinel, StringComparison.Ordinal), Is.False, "never written back");
+            Assert.That(Echo, Is.EqualTo(Environment.NewLine));
+
+            TerminalInput Empty = ReadChoice(new[] { Down, Enter }, Choice, out _, out _, Hidden: true);
+            Assert.That(Empty.Text, Is.Empty, "an empty secret is never answered with a choice's number");
+        }
+
+        [Test]
+        public void KeysWithoutACharacter_OtherThanUpAndDown_AreStillIgnored_WithAChoice()
+        {
+            var Choice = new RecordingChoice();
+
+            TerminalInput Result = ReadChoice(new[] { Key(ConsoleKey.LeftArrow), Key(ConsoleKey.RightArrow), Key(ConsoleKey.F5), Key(ConsoleKey.Home), Char('2'), Enter }, Choice, out string Echo, out _);
+
+            Assert.That(Choice.Moves, Is.Empty);
+            Assert.That(Result.Text, Is.EqualTo("2"));
+            Assert.That(Echo, Is.EqualTo("2" + Environment.NewLine));
+        }
     }
 }
