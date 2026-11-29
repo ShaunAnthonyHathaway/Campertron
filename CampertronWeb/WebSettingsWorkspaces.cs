@@ -22,6 +22,8 @@ namespace CampertronWeb
     // Since v0.3.0's PR 7 (D97) a workspace also holds the session's Results page (WebResults, the desktop GUI's Results tab
     // for a page), made when the results page is first asked for, with the Searches form's campground data and its unsaved
     // changes as the desktop GUI's tab has them; a workspace that ends cancels its session's run.
+    // Since v0.4.0's phase 19 (D139) a workspace also holds the session's export or import (WebTransferSession): its choices, an
+    // uploaded package and its preview in memory only, discarded when the workspace ends; never a passphrase.
     // Since v0.3.0's PR 8 (D98) it holds only what the monitoring page says once after the session's action: the monitoring
     // is the web UI's (WebMonitoring), and a workspace that ends does not stop it. Since its PR 9 (D99) the same for the
     // system page: the refresh of the campground data is the web UI's (WebRefresh).
@@ -119,8 +121,23 @@ namespace CampertronWeb
             // campground data are read when it is shown
             internal WebResults Results => _Results ??= _MakeResults(Searches);
 
-            // the workspace ended with its session: its run is canceled (from any thread)
-            internal void End() => Volatile.Read(ref _Results)?.End();
+            // the workspace ended with its session: its run is canceled, and its export's or import's state discarded (from any
+            // thread; an apply that runs goes on to its end, D139)
+            internal void End()
+            {
+                Volatile.Read(ref _Results)?.End();
+                Transfer.End();
+            }
+
+            // ---- Export and Import (v0.4.0's phase 19, D139) ----
+
+            // the session's export or import: its step, its choices, an uploaded package and its preview, in memory only, never a
+            // passphrase; it ends with the workspace
+            internal WebTransferSession Transfer { get; } = new WebTransferSession();
+
+            // an unsaved change in the session's settings or search forms (the guided setup edits the same forms): an export and
+            // an apply are refused while there is one (D132)
+            internal bool HasUnsavedChanges => Settings.HasUnsavedChanges || (_Searches?.Files.Any(File => File.IsDirty) ?? false);
 
             // Its words follow General.yaml's outputTo as the session's General form shows it and as the file has it (D73),
             // as the desktop GUI's Searches tab follows its General editor

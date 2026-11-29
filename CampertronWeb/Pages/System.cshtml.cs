@@ -16,6 +16,9 @@ namespace CampertronWeb.Pages
     // desktop-only, not the theme). Copy, Open settings folder and the automatic restart are the desktop GUI's own
     // (opening folders and the automatic restart are desktop-only; a page's text is selected and copied in the browser).
     // Nothing here edits a setting: refreshRidbDataDayInterval and autoRefresh are General.yaml's, on its settings page.
+    // Since v0.4.0's phase 19 (D139) the Export and Import card, after the campground data as in the desktop GUI: its heading, a
+    // short description, Export settings… and Import settings…, each a POST to the transfer page (TransferModel), which runs the
+    // workflow; showing the card reads, makes and begins nothing.
     // This page model holds no rule of the refresh: it hands the pressed button and the moment of the refresh the page
     // showed to WebRefresh and shows what it says.
     //  - A GET only looks: the configuration and General.yaml's last refresh read now, read-only (nothing created), and one
@@ -58,6 +61,11 @@ namespace CampertronWeb.Pages
         public string? PageNotice { get; private set; }
         // this browser's theme (D110)
         internal WebThemeChoice Theme { get; private set; }
+        // Export and Import (D139): whether this session's export or import is not finished (its card says so and leads to it);
+        // nothing of it is read or begun here
+        internal bool TransferInProgress { get; private set; }
+        // the step's token the card's actions send back (a page that is out of date begins nothing)
+        internal string TransferState { get; private set; } = string.Empty;
         internal const string ThemeShownId = "theme-shown";
 
         public Task<IActionResult> OnGetAsync(string? confirm) => Show(confirm, true);
@@ -85,6 +93,8 @@ namespace CampertronWeb.Pages
                 (FocusId, PageNotice) = Space.TakeSystemAfter();
             }
             View = _Refresh.View();
+            TransferInProgress = !Space.Transfer.AtRest;
+            TransferState = Space.Transfer.State;
             Theme = HttpContext.RequestServices.GetRequiredService<WebTheme>().Of(Request);
             Live = View.Running is WebRefreshOperation Running
                 ? new WebLiveView(_Refresh.KeyOf(Running), View.LiveState, View.LiveRank, Space.Observation, View.LiveView, WebLive.Milliseconds(_Settings.LiveInterval),

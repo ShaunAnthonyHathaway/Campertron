@@ -95,7 +95,8 @@ namespace Campertron
         public static string Unexpected(string Kind) => "This step stopped because of an unexpected error (" + Kind + "), so its result is not known. "
             + "Look at the settings folder and the chosen file before you try again.";
 
-        // Settings > System > Campground data while an import is applied: a refresh is not started then (D132)
-        public const string RefreshWhileImporting = "Unavailable while settings are being imported. Refresh the campground data when the import has finished.";
+        // Settings > System > Campground data while an import is applied: a refresh is not started then (D132); the shared words since
+        // D139, which the web UI's system page shows too
+        public const string RefreshWhileImporting = CampertronLibrary.function.Forms.RefreshWording.ImportApplyingReason;
     }
 }

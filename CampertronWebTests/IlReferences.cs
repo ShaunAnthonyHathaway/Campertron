@@ -44,6 +44,52 @@ namespace CampertronWebTests
         private static readonly Dictionary<short, OpCode> OpCodesByValue = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Select(F => (OpCode)F.GetValue(null)!).ToDictionary(O => O.Value);
 
+        // The string literals one method loads (its ldstr operands), read from its IL by its opcodes (D139: the transfer page's words)
+        internal static List<string> StringLiterals(MethodBase Method)
+        {
+            var Out = new List<string>();
+            byte[]? IL = Method.GetMethodBody()?.GetILAsByteArray();
+            if (IL == null)
+            {
+                return Out;
+            }
+            int i = 0;
+            while (i < IL.Length)
+            {
+                short Value = IL[i] == 0xFE ? (short)(0xFE00 | IL[i + 1]) : IL[i];
+                i += IL[i] == 0xFE ? 2 : 1;
+                OpCode Op = OpCodesByValue[Value];
+                switch (Op.OperandType)
+                {
+                    case OperandType.InlineString:
+                        Out.Add(Method.Module.ResolveString(BitConverter.ToInt32(IL, i)));
+                        i += 4;
+                        break;
+                    case OperandType.InlineNone:
+                        break;
+                    case OperandType.ShortInlineBrTarget:
+                    case OperandType.ShortInlineI:
+                    case OperandType.ShortInlineVar:
+                        i += 1;
+                        break;
+                    case OperandType.InlineVar:
+                        i += 2;
+                        break;
+                    case OperandType.InlineI8:
+                    case OperandType.InlineR:
+                        i += 8;
+                        break;
+                    case OperandType.InlineSwitch:
+                        i += 4 + 4 * BitConverter.ToInt32(IL, i);
+                        break;
+                    default:
+                        i += 4;
+                        break;
+                }
+            }
+            return Out;
+        }
+
         private static IEnumerable<MemberInfo> IlMembers(MethodBase Method)
         {
             byte[]? IL = Method.GetMethodBody()?.GetILAsByteArray();

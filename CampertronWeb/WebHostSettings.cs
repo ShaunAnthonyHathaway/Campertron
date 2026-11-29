@@ -44,6 +44,11 @@ namespace CampertronWeb
         internal string? MachineName { get; set; } = SafeMachineName();
         // the window of the rate limits (one minute)
         internal TimeSpan RateWindow { get; set; } = TimeSpan.FromMinutes(1);
+        // Export and Import's limits in a window (D139): the transfer page's POSTs of a client, and its key derivations of a client and
+        // of all clients (tests that walk through many steps raise them; the rate limits' own tests keep these)
+        internal int TransferActionsPerClient { get; set; } = CampertronWebHost.TransferActionsPerClient;
+        internal int PassphraseChecksPerClient { get; set; } = CampertronWebHost.PassphraseChecksPerClient;
+        internal int PassphraseChecksInAll { get; set; } = CampertronWebHost.PassphraseChecksInAll;
         // a page that throws, so the tests can see what an unexpected failure shows; never mapped in production
         internal bool MapFailingPage { get; set; }
         // the searches pages' campground data (v0.3.0's PR 6): the campgrounds of the picker, a campground's filter values

@@ -29,7 +29,9 @@ namespace CampertronWeb
         NoFolders,
         // the refresh has reached the cache step: it finishes, and Cancel can't stop it
         TooLate,
-        ShuttingDown
+        ShuttingDown,
+        // an import is being applied in this web UI (D132, D139: a refresh is not started then)
+        ImportApplying
     }
 
     // One refresh of the web UI: its ID, its start, its cancellation, the latest progress the service reported and, once it
@@ -124,6 +126,8 @@ namespace CampertronWeb
         internal WebRefreshOperation? Last { get; init; }
         internal bool PathsAvailable { get; init; }
         internal bool SearchRunning { get; init; }
+        // an import is being applied in this web UI (D139): no refresh starts then
+        internal bool ImportApplying { get; init; }
         internal bool ShuttingDown { get; init; }
         internal string LastRefreshed { get; init; } = CurrentConfiguration.Unknown;
         internal TimeSpan Elapsed { get; init; }
@@ -138,11 +142,12 @@ namespace CampertronWeb
         // the refresh can still stop: until the service reports the cache step (RidbRefreshProgress.CanCancel)
         internal bool Cancellable => Running != null && (Progress?.CanCancel ?? true);
         // the shared rules (RefreshRules): a confirmation first, Start refresh from it only, Cancel until the cache step
-        internal bool CanRequest => RefreshRules.CanRequest(ShuttingDown, IsRunning, false, false, PathsAvailable, !SearchRunning);
-        internal bool CanBegin => RefreshRules.CanBegin(ShuttingDown, IsRunning, false, PathsAvailable, !SearchRunning);
+        internal bool CanRequest => RefreshRules.CanRequest(ShuttingDown, IsRunning, false, false, PathsAvailable, !SearchRunning && !ImportApplying);
+        internal bool CanBegin => RefreshRules.CanBegin(ShuttingDown, IsRunning, false, PathsAvailable, !SearchRunning && !ImportApplying);
         internal bool CanCancel => RefreshRules.CanCancel(IsRunning, CancelRequested, Cancellable);
         internal bool IsFinishing => RefreshRules.IsFinishing(IsRunning, Cancellable);
-        internal string? UnavailableReason => ShuttingDown ? WebSystemWording.UnavailableShuttingDown : RefreshRules.UnavailableReason(IsRunning, false, PathsAvailable, SearchRunning);
+        internal string? UnavailableReason => ShuttingDown ? WebSystemWording.UnavailableShuttingDown
+            : RefreshRules.UnavailableReason(IsRunning, false, PathsAvailable, SearchRunning) ?? (!IsRunning && ImportApplying ? RefreshWording.ImportApplyingReason : null);
 
         // ---- the running refresh as the page shows it (also its script's answer, D109) ----
 
@@ -221,6 +226,9 @@ namespace CampertronWeb
         private WebRefreshOperation? _Last;
         private long _NextId;
         private bool _ShuttingDown;
+        // an import of this web UI is being applied (D139; WebTransfer): no refresh starts while it is, and none applies while a
+        // refresh runs; both are decided under _Lock, so the two never begin together
+        private bool _ImportApplying;
 
         // this start of the web UI's random name: a refresh's key is it and the refresh's number, so a page from before a
         // restart is told so (D109)
@@ -244,11 +252,13 @@ namespace CampertronWeb
             WebRefreshOperation? Running;
             WebRefreshOperation? Last;
             bool ShuttingDown;
+            bool ImportApplying;
             lock (_Lock)
             {
                 Running = _Current;
                 Last = _Last;
                 ShuttingDown = _ShuttingDown;
+                ImportApplying = _ImportApplying;
             }
             WebRefreshOperation? Shown = Running ?? Last;
             TimeSpan Elapsed = Shown == null ? TimeSpan.Zero
@@ -263,6 +273,7 @@ namespace CampertronWeb
                 Last = Last,
                 PathsAvailable = PathsAvailable,
                 SearchRunning = Running == null && _Runs.IsSearching,
+                ImportApplying = ImportApplying,
                 ShuttingDown = ShuttingDown,
                 LastRefreshed = _Seams.LastRefreshed(_Settings.SettingsFolder),
                 Elapsed = Elapsed,
@@ -329,6 +340,10 @@ namespace CampertronWeb
                 {
                     return WebRefreshOutcome.NoFolders;
                 }
+                if (_ImportApplying)
+                {
+                    return WebRefreshOutcome.ImportApplying;
+                }
                 if (!_Runs.TryBeginRefresh())
                 {
                     return WebRefreshOutcome.SearchRunning;
@@ -341,6 +356,30 @@ namespace CampertronWeb
             }
             _Settings.Line(LinePrefix + "refresh started.");
             return WebRefreshOutcome.Accepted;
+        }
+
+        // An import's apply of this web UI begins (D139; WebTransfer): false while a refresh runs (the apply is then refused as the
+        // core refuses it, with nothing written), else no refresh begins until EndImport. Under the refresh's lock, so a refresh and
+        // an apply never begin together
+        internal bool TryBeginImport()
+        {
+            lock (_Lock)
+            {
+                if (_Current != null)
+                {
+                    return false;
+                }
+                _ImportApplying = true;
+                return true;
+            }
+        }
+
+        internal void EndImport()
+        {
+            lock (_Lock)
+            {
+                _ImportApplying = false;
+            }
         }
 
         // Cancel, for the refresh the page showed: it stops at its next checkpoint and removes what it downloaded; safe to

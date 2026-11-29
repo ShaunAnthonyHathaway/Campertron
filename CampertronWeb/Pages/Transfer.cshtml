@@ -1,0 +1,411 @@
+@page "/settings/transfer"
+@model TransferModel
+@using CampertronLibrary.function.Forms
+@using CampertronLibrary.function.Transfer
+@using CampertronLibrary.function.Transfer.Apply
+@using CampertronLibrary.function.Transfer.Flow
+@{
+    //Export and Import (v0.4.0's phase 19, D139): the session's step of the shared transfer core, in the core's words
+    //(TransferFlowWording, TransferWording, TransferImportWording) and the web UI's own for the layout (WebTransferWording). A GET
+    //only shows the step; every action a POST with the antiforgery token and the step's token ("state"), then the page again. A
+    //passphrase field is never filled in by the page; no secret, passphrase, path or uploaded file's name is ever written into it.
+    //Confirmations are check boxes, unchecked by default: nothing is made or written without one. Every message says its severity
+    //in words; every control has a label; the page works without a script
+    WebTransferSession S = Model.Session;
+    WebTransferStage Stage = S.Stage;
+    string State = S.State;
+    ViewData["Title"] = WebTransferWording.Heading;
+    string? Focus = Model.FocusId;
+    string? Auto(string Id) => WebPageText.Auto(Focus, Id);
+    string? Check(bool On) => On ? "checked" : null;
+    string? Off(bool Available) => WebPageText.Off(Available);
+    string V(string Text) => TransferModel.Visible(Text);
+    string Css(string Severity) => WebPageText.Css(Severity);
+    string Role(string Severity) => Severity == MessageSeverity.Info ? "status" : "alert";
+}
+<h1 id="transfer-heading" tabindex="-1" autofocus="@Auto("transfer-heading")">@WebTransferWording.Heading</h1>
+@await Html.PartialAsync("_SettingsNav", "system")
+<p><a href="/settings/system" id="back-to-system">@WebTransferWording.BackToSystem</a></p>
+@if (Model.Notice != null)
+{
+<div class="message @Css(Model.NoticeSeverity)" id="page-notice" role="alert" tabindex="-1" autofocus="@Auto("page-notice")"><p>@MessageSeverity.AccessibleText(Model.Notice, Model.NoticeSeverity)</p></div>
+}
+@switch (Stage)
+{
+case WebTransferStage.Start:
+<p>@WebTransferWording.Description</p>
+<form method="post" action="/settings/transfer?handler=export" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" id="export-start" aria-describedby="export-start-help">@WebTransferWording.ExportLabel</button>
+</div>
+<p class="hint" id="export-start-help">@WebTransferWording.ExportHelp</p>
+</form>
+<form method="post" action="/settings/transfer?handler=import" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" id="import-start" aria-describedby="import-start-help">@WebTransferWording.ImportLabel</button>
+</div>
+<p class="hint" id="import-start-help">@WebTransferWording.ImportHelp</p>
+</form>
+break;
+
+case WebTransferStage.ExportChoices:
+{
+TransferExportChoices C = S.Choices!;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ExportHeading</h2>
+<p>@TransferFlowWording.ExportExplanation</p>
+<p class="hint">@TransferFlowWording.NeverExported</p>
+<form method="post" action="/settings/transfer?handler=choose" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+@if (C.Files.Count > 0)
+{
+<fieldset>
+<legend>@WebTransferWording.FilesHeading</legend>
+@foreach (TransferEntryKind Kind in C.Files)
+{
+string Name = TransferExportChoices.FileName(Kind);
+<div class="option"><input type="checkbox" id="@("file-" + Kind)" name="file" value="@Name" checked="@Check(C.IsChosen(Kind))" /><label for="@("file-" + Kind)">@Name</label></div>
+}
+</fieldset>
+}
+@if (C.Searches.Count > 0 || C.SearchesNotOffered.Count > 0)
+{
+<h3 id="searches-heading" tabindex="-1" autofocus="@Auto("searches-heading")">@WebTransferWording.SearchesHeading</h3>
+<fieldset aria-labelledby="searches-heading">
+<ul class="@(C.Searches.Count > 8 ? "options long" : "options")" id="search-choices">
+@for (int At = 0; At < C.Searches.Count; At++)
+{
+string Name = C.Searches[At];
+<li class="option"><input type="checkbox" id="@("search-" + At)" name="search" value="@Name" checked="@Check(C.IsChosen(Name))" /><label for="@("search-" + At)">@V(Name)</label></li>
+}
+</ul>
+@foreach (string Name in C.SearchesNotOffered)
+{
+<p class="hint">@TransferFlowWording.SearchNotOffered(V(Name))</p>
+}
+@if (C.Searches.Count > 0)
+{
+<div class="actions">
+<button type="submit" name="action" value="all" class="secondary" id="include-all">@WebTransferWording.IncludeAllSearches</button>
+<button type="submit" name="action" value="none" class="secondary" id="leave-all-out">@WebTransferWording.LeaveAllSearchesOut</button>
+</div>
+}
+</fieldset>
+}
+<fieldset aria-describedby="secrets-explanation secrets-note">
+<legend>@WebTransferWording.SecretsHeading</legend>
+<p class="hint" id="secrets-explanation">@TransferFlowWording.SecretsExplanation</p>
+<p class="hint" id="secrets-note">@WebTransferWording.SecretsNote</p>
+@foreach (TransferSecretKind Secret in TransferExportChoices.Secrets)
+{
+TransferFailure? Note = C.IsChosen(Secret) ? null : C.SecretNote(Secret);
+string Id = "secret-" + Secret;
+<div class="option"><input type="checkbox" id="@Id" name="secret" value="@Secret.ToString()" checked="@Check(C.IsChosen(Secret))" disabled="@Off(Note == null)" aria-describedby="@(Note == null ? null : Id + "-note")" /><label for="@Id">@WebTransferWording.SecretPrefix@TransferModel.SecretLabel(Secret)</label>
+@if (Note != null)
+{
+<p class="hint" id="@(Id + "-note")">@Note.Message</p>
+}
+</div>
+}
+</fieldset>
+<div class="actions">
+<button type="submit" name="action" value="continue" id="export-continue">@WebTransferWording.ContinueExportLabel</button>
+</div>
+</form>
+</section>
+break;
+}
+
+case WebTransferStage.ExportReview:
+{
+TransferExportChoices C = S.Choices!;
+List<string> Names = C.Files.Where(C.IsChosen).Select(TransferExportChoices.FileName).Concat(C.Searches.Where(C.IsChosen).Select(V)).ToList();
+List<string> Secrets = TransferExportChoices.Secrets.Where(C.IsChosen).Select(TransferModel.SecretLabel).ToList();
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ReviewHeading</h2>
+<h3>@WebTransferWording.WillHoldHeading</h3>
+<ul id="will-hold">
+@foreach (string Name in Names)
+{
+<li>@Name</li>
+}
+</ul>
+@if (Secrets.Count > 0)
+{
+<h3>@WebTransferWording.WillHoldSecretsHeading</h3>
+<ul id="will-hold-secrets">
+@foreach (string Words in Secrets)
+{
+<li>@Words</li>
+}
+</ul>
+}
+<p id="package-kind">@(C.Encrypted ? TransferFlowWording.EncryptedPackage : TransferFlowWording.PlainPackage)</p>
+<p class="hint" id="download-name">@WebTransferWording.WillDownloadAs(TransferModel.SuggestedName)</p>
+<form method="post" action="/settings/transfer?handler=download" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+@if (C.Encrypted)
+{
+<div class="field">
+<label for="passphrase">@WebTransferWording.PassphraseLabel</label>
+<input type="password" id="passphrase" name="passphrase" autocomplete="new-password" aria-describedby="passphrase-help" />
+</div>
+<div class="field">
+<label for="passphrase-again">@WebTransferWording.PassphraseAgainLabel</label>
+<input type="password" id="passphrase-again" name="passphraseAgain" autocomplete="new-password" aria-describedby="passphrase-help" />
+</div>
+<p class="hint" id="passphrase-help">@WebTransferWording.PassphraseHelp</p>
+}
+<div class="field check"><input type="checkbox" id="confirm-download" name="confirm" value="@TransferModel.ConfirmValue" aria-describedby="confirm-download-help" /><label for="confirm-download">@WebTransferWording.ConfirmDownloadLabel</label><p class="hint" id="confirm-download-help">@WebTransferWording.ConfirmDownloadHelp</p></div>
+<div class="actions">
+<button type="submit" id="download">@WebTransferWording.DownloadLabel</button>
+</div>
+</form>
+<form method="post" action="/settings/transfer?handler=back" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" class="secondary" id="back">@WebTransferWording.BackToChoicesLabel</button>
+</div>
+</form>
+</section>
+break;
+}
+
+case WebTransferStage.ExportDone:
+<div class="message info" id="result" role="status" tabindex="-1" autofocus="@Auto("result")">
+<p>@MessageSeverity.AccessibleText(S.ExportResult, MessageSeverity.Info)</p>
+<p>@WebTransferWording.DownloadedNote</p>
+</div>
+break;
+
+case WebTransferStage.ImportUpload:
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ImportHeading</h2>
+<p>@TransferFlowWording.ImportExplanation</p>
+<form method="post" action="/settings/transfer?handler=upload" enctype="multipart/form-data" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="field">
+<label for="upload-file">@WebTransferWording.UploadLabel</label>
+<p class="hint" id="upload-help">@WebTransferWording.UploadHelp</p>
+<input type="file" id="upload-file" name="package" aria-describedby="upload-help" autofocus="@Auto("upload-file")" />
+</div>
+<div class="actions">
+<button type="submit" id="upload">@WebTransferWording.ReadLabel</button>
+</div>
+</form>
+</section>
+break;
+
+case WebTransferStage.ImportPassphrase:
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ImportHeading</h2>
+<p id="encrypted-note">@TransferFlowWording.Encrypted</p>
+<form method="post" action="/settings/transfer?handler=unlock" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="field">
+<label for="passphrase">@WebTransferWording.ImportPassphraseLabel</label>
+<input type="password" id="passphrase" name="passphrase" autocomplete="new-password" aria-describedby="encrypted-note" autofocus="@Auto("passphrase")" />
+</div>
+<div class="actions">
+<button type="submit" id="unlock">@WebTransferWording.UnlockLabel</button>
+</div>
+</form>
+</section>
+break;
+
+case WebTransferStage.ImportChoices:
+{
+TransferImportSelection Sel = S.Selection!;
+TransferPackage P = S.Package!;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ImportHeading</h2>
+<h3>@WebTransferWording.PackageHeading</h3>
+<p id="package-words">@V(TransferImportWording.PackageWords(P))</p>
+<p id="package-holds">@TransferFlowWording.Holds(Sel.Files.Count, Sel.Searches.Count, Sel.Secrets.Count)</p>
+<form method="post" action="/settings/transfer?handler=select" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+@if (Sel.Files.Count > 0)
+{
+<fieldset>
+<legend>@WebTransferWording.FilesHeading</legend>
+@foreach (TransferEntryKind Kind in Sel.Files)
+{
+string Name = TransferImportSelection.FileName(Kind);
+<div class="option"><input type="checkbox" id="@("file-" + Kind)" name="file" value="@Name" checked="@Check(Sel.IsChosen(Kind))" /><label for="@("file-" + Kind)">@Name</label></div>
+}
+</fieldset>
+}
+@if (Sel.Searches.Count > 0)
+{
+<h3 id="searches-heading" tabindex="-1" autofocus="@Auto("searches-heading")">@WebTransferWording.SearchesHeading</h3>
+<fieldset aria-labelledby="searches-heading">
+<ul class="@(Sel.Searches.Count > 8 ? "options long" : "options")" id="search-choices">
+@for (int At = 0; At < Sel.Searches.Count; At++)
+{
+string Name = Sel.Searches[At];
+<li class="option"><input type="checkbox" id="@("search-" + At)" name="search" value="@Name" checked="@Check(Sel.IsChosen(Name))" /><label for="@("search-" + At)">@V(Name)</label></li>
+}
+</ul>
+<div class="actions">
+<button type="submit" name="action" value="all" class="secondary" id="include-all">@WebTransferWording.IncludeAllSearches</button>
+<button type="submit" name="action" value="none" class="secondary" id="leave-all-out">@WebTransferWording.LeaveAllSearchesOut</button>
+</div>
+</fieldset>
+}
+@if (Sel.Secrets.Count > 0)
+{
+<fieldset aria-describedby="import-secrets-note">
+<legend>@WebTransferWording.SecretsHeading</legend>
+<p class="hint" id="import-secrets-note">@WebTransferWording.ImportSecretsNote</p>
+@foreach (TransferSecretKind Secret in Sel.Secrets)
+{
+string? Note = Sel.IsChosen(Secret) ? null : Sel.SecretNote(Secret);
+string Id = "secret-" + Secret;
+<div class="option"><input type="checkbox" id="@Id" name="secret" value="@Secret.ToString()" checked="@Check(Sel.IsChosen(Secret))" disabled="@Off(Note == null)" aria-describedby="@(Note == null ? null : Id + "-note")" /><label for="@Id">@WebTransferWording.SecretPrefix@TransferModel.SecretLabel(Secret)</label>
+@if (Note != null)
+{
+<p class="hint" id="@(Id + "-note")">@Note</p>
+}
+</div>
+}
+</fieldset>
+}
+<div class="actions">
+<button type="submit" name="action" value="show" id="show-preview">@WebTransferWording.ShowPreviewLabel</button>
+</div>
+</form>
+</section>
+break;
+}
+
+case WebTransferStage.ImportPreview:
+{
+TransferPreview Preview = S.Preview!;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.PreviewHeading</h2>
+@foreach (TransferPreviewSection Part in TransferPreviewParts.Of(Preview))
+{
+string Heading = Part.Kind switch
+{
+    TransferPreviewPartKind.Package => WebTransferWording.PackageHeading,
+    TransferPreviewPartKind.Files => WebTransferWording.FilesPart,
+    TransferPreviewPartKind.Kept => WebTransferWording.KeptPart,
+    TransferPreviewPartKind.Secrets => WebTransferWording.SecretsPart,
+    TransferPreviewPartKind.OutputTo => WebTransferWording.OutputToPart,
+    TransferPreviewPartKind.Warnings => WebTransferWording.WarningsPart,
+    TransferPreviewPartKind.Refusals => WebTransferWording.RefusalsPart,
+    TransferPreviewPartKind.Backup => WebTransferWording.BackupPart,
+    _ => WebTransferWording.AfterPart
+};
+string PartId = "preview-" + Part.Kind.ToString().ToLowerInvariant();
+<h3 id="@PartId">@Heading</h3>
+@if (Part.Severity != null)
+{
+@foreach (string Line in Part.Lines)
+{
+<div class="message @Css(Part.Severity)" role="@(Part.Severity == MessageSeverity.Error ? "alert" : null)"><p>@MessageSeverity.AccessibleText(V(Line), Part.Severity)</p></div>
+}
+}
+else
+{
+<ul aria-labelledby="@PartId">
+@foreach (string Line in Part.Lines)
+{
+<li>@V(Line)</li>
+}
+</ul>
+}
+}
+@if (Preview.CanApply)
+{
+<section aria-labelledby="confirm-heading" class="confirmation" id="confirmation">
+<h3 id="confirm-heading">@WebTransferWording.ConfirmHeading</h3>
+<p>@WebTransferWording.ConfirmText</p>
+<form method="post" action="/settings/transfer?handler=apply" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="field check"><input type="checkbox" id="confirm-apply" name="confirm" value="@TransferModel.ConfirmValue" aria-describedby="confirm-apply-help" autofocus="@Auto("confirm-apply")" /><label for="confirm-apply">@WebTransferWording.ConfirmApplyLabel</label><p class="hint" id="confirm-apply-help">@WebTransferWording.ConfirmApplyHelp</p></div>
+<div class="actions">
+<button type="submit" id="apply">@WebTransferWording.ApplyLabel</button>
+</div>
+</form>
+</section>
+}
+else
+{
+<div class="message error" id="cant-apply" role="alert"><p>@MessageSeverity.AccessibleText(WebTransferWording.CantApply, MessageSeverity.Error)</p></div>
+}
+<form method="post" action="/settings/transfer?handler=back" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" class="secondary" id="change-choices">@WebTransferWording.ChangeChoicesLabel</button>
+</div>
+</form>
+</section>
+break;
+}
+
+case WebTransferStage.ImportResult:
+{
+WebTransferResult R = S.Result!;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading">@WebTransferWording.ResultHeading</h2>
+<div class="message @Css(R.Severity)" id="result" role="@Role(R.Severity)" tabindex="-1" autofocus="@Auto("result")">
+@if (R.Heading != null)
+{
+<h3 id="manual-recovery">@R.Heading</h3>
+}
+<p>@MessageSeverity.AccessibleText(V(R.Message), R.Severity)</p>
+</div>
+@foreach (string Warning in R.Warnings)
+{
+<div class="message warning" role="alert"><p>@MessageSeverity.AccessibleText(V(Warning), MessageSeverity.Warning)</p></div>
+}
+@if (R.After.Count > 0)
+{
+<ul id="after">
+@foreach (string Line in R.After)
+{
+<li>@V(Line)</li>
+}
+</ul>
+}
+@if (R.CanPreviewAgain)
+{
+<form method="post" action="/settings/transfer?handler=again" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" id="preview-again">@WebTransferWording.ShowPreviewAgainLabel</button>
+</div>
+</form>
+}
+</section>
+break;
+}
+}
+@if (Stage != WebTransferStage.Start)
+{
+<form method="post" action="/settings/transfer?handler=cancel" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" class="secondary" id="cancel" aria-describedby="@(Stage is WebTransferStage.ExportDone or WebTransferStage.ImportResult ? null : "cancel-help")">@(Stage is WebTransferStage.ExportDone or WebTransferStage.ImportResult ? WebTransferWording.DoneLabel : WebTransferWording.CancelLabel)</button>
+</div>
+@if (Stage is not (WebTransferStage.ExportDone or WebTransferStage.ImportResult))
+{
+<p class="hint" id="cancel-help">@WebTransferWording.CancelHelp</p>
+}
+</form>
+}

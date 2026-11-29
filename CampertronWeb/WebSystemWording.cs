@@ -53,6 +53,7 @@ namespace CampertronWeb
             WebRefreshOutcome.NoFolders => "Nothing was started: " + RefreshWording.NoFoldersReason,
             WebRefreshOutcome.TooLate => "Nothing was canceled: the refresh had already reached the installation, so it finishes. " + RefreshWording.FinishingText,
             WebRefreshOutcome.ShuttingDown => "Nothing was done: web mode is stopping.",
+            WebRefreshOutcome.ImportApplying => "Nothing was started: " + RefreshWording.ImportApplyingReason,
             _ => null
         };
 

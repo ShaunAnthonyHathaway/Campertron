@@ -68,6 +68,9 @@ namespace CampertronLibrary.function.Forms
         internal const string ConfirmationBasics = "Campertron will download Recreation.gov's RIDB export (about 570 MB, from ridb.recreation.gov) and build a new campground "
             + "database. This can take several minutes; you can cancel until the new data is being installed.";
         internal const string SearchRunningReason = "Unavailable while a search runs in the Results tab. Refresh the campground data when the search has finished.";
+        // while this process applies an import (D132: a refresh is not started then): the desktop GUI's Settings > System since
+        // D138 and the web UI's system page since D139
+        internal const string ImportApplyingReason = "Unavailable while settings are being imported. Refresh the campground data when the import has finished.";
         internal const string NoFoldersReason = "Campertron couldn't find its cache folder, so it can't refresh the campground data. Restart Campertron.";
         internal const string FinishingText = "Finishing safely: the new campground data is being installed. This can't be canceled now. If you close Campertron, it finishes first.";
         internal const string CancelingText = "Canceling: the refresh stops at its next safe point and removes what it downloaded. The campground data stays as it is.";

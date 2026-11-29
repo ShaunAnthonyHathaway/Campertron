@@ -15,7 +15,9 @@
     //The theme (D110): first, as CampertronGUI's Theme card; outside #live-view, so a part the script puts in place never
     //touches it or a choice not yet applied. Apply theme is a POST (antiforgery, Host, Origin, its own rate limit), then
     //the page again in the new theme, with the focus on the line that says which theme it is shown in; the refresh's
-    //confirmation, when it was open, stays open
+    //confirmation, when it was open, stays open.
+    //Export and Import (D139): a card after #live-view (the refresh's script never touches it), as the desktop GUI's after the
+    //campground data; its buttons POST to the transfer page, which shows the workflow; the card itself reads and begins nothing
     WebRefreshView V = Model.View;
     WebRefreshOperation? Running = V.Running;
     WebRefreshOperation? Last = V.Running == null ? V.Last : null;
@@ -185,3 +187,31 @@ else
 }
 </section>
 </div>
+<section aria-labelledby="transfer-card-heading" id="transfer">
+<h2 id="transfer-card-heading">@WebTransferWording.Heading</h2>
+<p class="hint">@WebTransferWording.Description</p>
+@if (Model.TransferInProgress)
+{
+<p id="transfer-in-progress">@WebTransferWording.InProgress</p>
+<p><a href="/settings/transfer" id="transfer-continue">@WebTransferWording.ContinueLabel</a></p>
+}
+else
+{
+<form method="post" action="/settings/transfer?handler=export" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@Model.TransferState" />
+<div class="actions">
+<button type="submit" id="transfer-export" aria-describedby="transfer-export-help">@WebTransferWording.ExportLabel</button>
+</div>
+<p class="hint" id="transfer-export-help">@WebTransferWording.ExportHelp</p>
+</form>
+<form method="post" action="/settings/transfer?handler=import" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@Model.TransferState" />
+<div class="actions">
+<button type="submit" id="transfer-import" aria-describedby="transfer-import-help">@WebTransferWording.ImportLabel</button>
+</div>
+<p class="hint" id="transfer-import-help">@WebTransferWording.ImportHelp</p>
+</form>
+}
+</section>
