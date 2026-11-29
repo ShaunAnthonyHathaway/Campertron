@@ -253,12 +253,13 @@ Hosts: the console's RefreshRidbRecreationData.RefreshData (Log = Console.WriteL
 
 - **Export and Import** (D136, `v0.4.0`'s phase 17; `CampertronLibrary/function/Interactive/Transfer/`): `InteractiveTransfer` (the menu, the shared list of search files a part at a time, the console's facts for an apply), `InteractiveTransferExport` and `InteractiveTransferImport` (each a screen of the console over the transfer core's steps: choices, path, passphrase, preview, confirmation), `InteractiveTransferOperation` (a step that can't be cancelled on a thread the console waits for, its keys read as typed, SIGTERM and SIGHUP answered after; `InteractiveTransferSeams`, the tests' seam) and `InteractiveTransferWording` (the console's own words). It calls only the transfer core (below); nothing is kept between visits.
 
-## Settings transfer (decisions D132, D133, D134 and D136; the package, the apply and the console's adapter implemented)
+## Settings transfer (decisions D132, D133, D134, D136 and D138; the package, the apply and the console's and the desktop GUI's adapters implemented)
 Since D133 (phase 16a) the transfer core's package is in `CampertronLibrary/function/Transfer` [V]: `TransferPackage` (the model and its rules), `TransferPackageReader` and `TransferPackageWriter` (format 1, plain and encrypted), `TransferCrypto` (PBKDF2-HMAC-SHA256 and AES-GCM), `TransferPassphrase`, `TransferExport` (the content from a folder its caller names), `TransferWording` and `TransferSelfTest`; it writes no file (business-rules-settings §44, ER-46); since D136 the interactive console calls it (§Interactive console). `v0.4.0`'s phase 15 designed Export and Import as one transfer core in `CampertronLibrary` with three thin adapters (the interactive console, the desktop GUI, the web UI); the design, with its package, its apply pipeline, its permission rules and its threat model, is `v0.4.0-settings-transfer.md`, and this section is only its pointer until a phase implements a part.
 - **Phase 16a** (done, D133) added the package (one UTF-8 JSON document, plain or encrypted with PBKDF2-SHA256 and AES-GCM from .NET's own cryptography, no package added) and writes no settings.
 - **Phase 16b** (done, D134) added the apply in `function/Transfer/Apply` [V]: `TransferImport` builds the candidate state from a fresh read of the saved files and judges it by the monitoring start's own checks through one candidate-text seam (`ConfigCandidate` in `function/Base`, an optional argument of `MonitoringStartErrors`, `MonitoringSearchErrors` and the search loader below them), and `TransferApply` applies a confirmed preview under a shared apply lock in the settings folder (`TransferApplyLock`), after a backup set (`TransferBackupSet`), through the safe writers (`ConfigFileReplace`) in a fixed order with `General.yaml` last, with a protected writer of Campertron's own secret files (`TransferProtection`), a read-back and a rollback in the same process (business-rules-settings §45, ER-47). No start of any application changes: there is no recovery journal.
 - **The release smoke tests' entry** (D135) [V]: `function/Transfer/SelfTest/TransferSelfTestCommand`, the transfer core's one public type, is `CampertronConsole --transfer-selftest` (`Program.Main`, right after `--version`): it runs `TransferSelfTest` in memory and prints its fixed lines, which `release.yml` checks on every release target's console archive and in both images (ER-28, ER-46). It is not an Export or Import command and runs nothing of the package's files or the apply.
 - **The adapters' shared steps** (D136, phase 17) [V]: `function/Transfer/Flow` (`TransferExportChoices`, `TransferImportSelection`, `TransferExportFlow`, `TransferFlowWording`: the choices, the selection, the export to a file verified by the shared reader, the steps' words) and `function/Transfer/Files` (`TransferPackageFile`: a package's file at a path, its checks, its write through a verified owner-only temporary file renamed into place, its bounded read; never into the settings folder). Sub-namespaces, so the package's own namespace still writes nothing; the interactive console is their first caller, the desktop GUI's and the web UI's adapters (phases 18, 19) are not built.
+- **The desktop GUI's adapter** (D138, phase 18) [V]: Settings > System's Export and Import card (`TransferViewModel`, `TransferView`, `DesktopTransferWording`; business-rules-gui §46) over the same shared steps, `TransferImport.Preview` and `TransferApply.Apply`, its file dialogs the window's `StorageProvider`; the web UI's is phase 19's.
 - **Never part of it:** `Web.yaml`, `Web.password`, `Web.keys`, `Camp.History`, the campground data, the cache, preferences; no noninteractive command.
 
 ## Console output (decision D34, business-rules §12)
@@ -353,7 +354,7 @@ The user's close (MainWindow.OnClosing: not programmatic, not the system's shutd
        Keep Campertron open → nothing changes | Stop the monitoring and close → BeginShutdown (worker: Controller.Shutdown, ≤ 10 s)
             → UI: the close allowed → Close()
 Any close → OnClosed → MainWindowViewModel.Detach → MonitoringViewModel.Detach, DesktopMonitoring.BeginShutdown
-Program.Main → App.StopMonitoring (≤ MonitoringShutdownWait, 15 s) → the preparation, search and refresh waits
+Program.Main → App.StopMonitoring (≤ MonitoringShutdownWait, 15 s) → the transfer's step (D138), the preparation, search and refresh waits
 ```
 - [V] **GUI guided setup** (`v0.4.0`'s phase 5, decision D119, business-rules-gui §42). `MainWindowViewModel.Complete` makes it over the window's own forms and the application's monitoring; it keeps no state but the step shown:
 ```
@@ -368,6 +369,17 @@ Turn on → Settings.CheckForExternalChanges, GuidedSetupStatus.Read → GuidedS
        → each GuidedSetupOutcome: Status, Next (Enter), Notice, Attention → GuidedSetupView focuses its element
 Done: Start the monitoring → MonitoringController.Act(Start, the shown Token) → accepted: Monitoring > Status, its state focused
 Show Settings > System / Show all settings of this search → MainWindow.ShowPlace (no refresh, search or save of its own)
+```
+- [V] **GUI Export and Import** (`v0.4.0`'s phase 18, decision D138, business-rules-gui §46). `MainWindowViewModel.Complete` makes the card with the startup's settings folder and the window's facts; its steps run on threads of their own and end on the UI thread:
+```
+MainWindowViewModel.Complete → TransferViewModel(ConfigPath, TransferHostFacts: RestartHooks.HasUnsavedChanges, the refresh card's IsRunning or IsRestarting,
+       the controller's View().Busy Starting or Restarting) → SystemSettings.Transfer; CampgroundData.IsImportApplying = Transfer.IsApplying
+TransferView (Settings > System) sets PickSave / PickOpen: TopLevel.StorageProvider.SaveFilePickerAsync / OpenFilePickerAsync → TryGetLocalPath
+Export settings… → unsaved? refused | TransferExport.Offer → TransferExportChoices → Choose where to save… → TransferPackageFile.CheckDestination
+       → review (Replace, passphrase twice) → Write → worker: TransferExportFlow.Export → the result
+Import settings… → worker: CheckSource, TransferPackageFile.Read, TransferPackageReader.Open (Unlock with the passphrase) → TransferImportSelection
+       → worker: TransferImport.Preview(Tab) → Apply the import… → Apply now → worker: TransferApply.Apply(preview, its revision, host) → the result
+Close by the user while a write or an apply runs → MainWindowViewModel.HoldsClose holds it | Program.Main → App.WaitForPendingTransfer
 ```
 - [V] Booking links leave the GUI only through Avalonia's `ILauncher.LaunchUriAsync` after `BookingLink.TryCreate` (exactly `CampsiteSearch.BookingUrl` of the campsite); copies only through the window's clipboard on the user's action. No HTTP client, shell or process of the GUI's own.
 
