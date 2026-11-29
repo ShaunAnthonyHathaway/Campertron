@@ -682,17 +682,21 @@ namespace CampertronUnitTests.function.Interactive
         }
 
         [Test]
-        public void TheInteractiveConsole_MovesNoCursor_AndClearsOnlyThroughTheOneScreenCapability()
+        public void TheInteractiveConsole_MovesTheCursorOnlyForTheChoiceMarker_AndClearsOnlyThroughTheOneScreenCapability()
         {
             List<string> Called = Reached();
             string[] Screen =
             {
                 "System.Console::SetCursorPosition", "System.Console::GetCursorPosition", "System.Console::get_CursorTop", "System.Console::set_CursorTop",
                 "System.Console::get_CursorLeft", "System.Console::set_CursorLeft", "System.Console::Clear", "System.Console::set_CursorVisible",
-                "System.Console::get_WindowHeight", "System.Console::set_Title", "System.Console::get_BufferHeight",
+                "System.Console::set_Title", "System.Console::get_BufferHeight",
                 "CampertronLibrary.function.Base.ConsoleUi::ClearScreen", "CampertronLibrary.function.Base.ConsoleUi::HideCursor", "CampertronLibrary.function.Base.ConsoleUi::WaitForKey"
             };
             Assert.That(Called.Where(C => Screen.Contains(C)), Is.Empty);
+            //since v0.4.0's phase 19a (D141): the choice marker's relative moves are its one cursor movement, and the terminal's
+            //rows are read only to judge whether a choice fits on the screen (InteractiveChoiceMarker.Fits)
+            Assert.That(Called, Does.Contain("CampertronLibrary.function.Base.ConsoleUi::OverwriteRowAbove"));
+            Assert.That(Called, Does.Contain("System.Console::get_WindowHeight"));
             //since D130 (PT1): the screen is cleared only by the one capability (a terminal that understands control sequences)
             Assert.That(Called, Does.Contain("CampertronLibrary.function.Base.ConsoleUi::ClearVisibleScreen"));
             Assert.That(StringLiteralsOfTheNamespace().Where(S => S.Contains('\u001b')), Is.Empty, "no escape sequence in its words");

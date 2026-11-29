@@ -110,6 +110,60 @@ namespace CampertronWebTests
             return Begin(Info("/usr/bin/script", new[] { "-q", "-e", "-E", "never", "-c", Command, "/dev/null" }, Environment.ToArray()));
         }
 
+        // since v0.4.0's phase 19a: the console on a terminal of Columns and Rows that starts with its own echo on, as a person's
+        // terminal does (script's "-E auto" with standard input a pipe; "-E never", StartOnTerminal's, starts it with echo off), and
+        // NOT the shell's last command: the shell first writes the terminal's settings (stty -a, then "SETTINGS-BEFORE-END") and,
+        // after the console ended, its exit code ("CONSOLE-EXIT=") and the settings again, so a test compares what the console
+        // left with what it found
+        internal ConsoleProcess StartOnTerminalThenSettings(string[] Arguments, int Columns, int Rows, params (string Name, string? Value)[] Environment_)
+        {
+            string Command = "stty cols " + Columns + " rows " + Rows + "; stty -a; echo " + SettingsBeforeEnd + "; dotnet " + Quote(Dll) + string.Concat(Arguments.Select(A => " " + Quote(A)))
+                + "; rc=$?; echo; echo CONSOLE-EXIT=$rc; stty -a";
+            var Environment = new List<(string, string?)> { ("SHELL", "/bin/sh"), ("TERM", "dumb") };
+            Environment.AddRange(Environment_);
+            return Begin(Info("/usr/bin/script", new[] { "-q", "-e", "-E", "auto", "-c", Command, "/dev/null" }, Environment.ToArray()));
+        }
+
+        internal const string SettingsBeforeEnd = "SETTINGS-BEFORE-END";
+
+        // the terminal's other end goes away (script killed, not its children): the console then gets the hang-up
+        internal void KillTerminal()
+        {
+            Process.Kill(false);
+            Process.WaitForExit();
+        }
+
+        // the console's own process (dotnet running CampertronConsole.dll with this test's data folder), or null once it ended
+        internal int? ConsolePid()
+        {
+            foreach (string Dir in Directory.GetDirectories("/proc"))
+            {
+                if (!int.TryParse(Path.GetFileName(Dir), out int Pid))
+                {
+                    continue;
+                }
+                try
+                {
+                    //dotnet itself, running the console's DLL (never the shell whose command line names it too)
+                    string[] Arguments_ = File.ReadAllText(Path.Join(Dir, "cmdline")).Split('\0');
+                    if (Arguments_.Length < 2 || Path.GetFileName(Arguments_[0]) != "dotnet" || Arguments_[1] != Dll)
+                    {
+                        continue;
+                    }
+                    string Environ = File.ReadAllText(Path.Join(Dir, "environ"));
+                    if (Environ.Split('\0').Contains("XDG_DATA_HOME=" + Data))
+                    {
+                        return Pid;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    //a process that ended meanwhile, or another user's
+                }
+            }
+            return null;
+        }
+
         private static string Quote(string Text) => "'" + Text.Replace("'", "'\\''") + "'";
 
         private ConsoleProcess Begin(ProcessStartInfo Start)

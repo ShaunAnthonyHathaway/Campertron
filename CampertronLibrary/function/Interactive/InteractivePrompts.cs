@@ -208,13 +208,22 @@ namespace CampertronLibrary.function.Interactive
             while (true)
             {
                 Heading(Title);
+                var Written = new List<(string Text, string Indent)>(Options.Count);
                 for (int i = 0; i < Options.Count; i++)
                 {
                     string Number = (i + 1).ToString(CultureInfo.InvariantCulture);
-                    Say("  " + Number + ". " + Options[i], new string(' ', 4 + Number.Length + 2));
+                    string Text = "  " + Number + ". " + Options[i];
+                    string Indent = new string(' ', 4 + Number.Length + 2);
+                    Say(Text, Indent);
+                    Written.Add((Text, Indent));
                 }
-                Prompt(InteractiveWording.ChoosePrompt(Options.Count));
-                TerminalInput Input = ReadAnswer(Terminal.ReadLine);
+                string Question = InteractiveWording.ChoosePrompt(Options.Count);
+                Prompt(Question);
+                //since v0.4.0's phase 19a (D141): where the terminal can show it, the Up and Down arrows mark a choice and Enter
+                //takes it, answered with its number as if typed; the numbers work everywhere, and the answer is judged below
+                //either way. A terminal that can't (or choices it can't mark) reads the answer as before
+                InteractiveChoiceMarker? Marker = InteractiveChoiceMarker.Fits(Terminal, Written, Question);
+                TerminalInput Input = ReadAnswer(Marker != null ? () => Terminal.ReadChoice(Marker) : Terminal.ReadLine);
                 if (Input.Kind != TerminalInputKind.Line)
                 {
                     return Ended<int>(Input);

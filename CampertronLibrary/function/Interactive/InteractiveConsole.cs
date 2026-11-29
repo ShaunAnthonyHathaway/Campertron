@@ -145,7 +145,7 @@ namespace CampertronLibrary.function.Interactive
                 }
                 ConsoleUi.UseUtf8Output();
                 ConsoleUi.InstallTerminalHandlers();
-                return Run(new InteractiveSession(new ConsoleTerminal(Caps, WindowWidth: () => Console.WindowWidth), App, () => DateTime.UtcNow, Load.FolderLocations));
+                return Run(new InteractiveSession(new ConsoleTerminal(Caps, WindowWidth: () => Console.WindowWidth, WindowHeight: () => Console.WindowHeight), App, () => DateTime.UtcNow, Load.FolderLocations));
             }
             catch (Exception ex)
             {
@@ -209,6 +209,10 @@ namespace CampertronLibrary.function.Interactive
                     {
                         Prompts.Heading(InteractiveWording.Title);
                         Prompts.Say(InteractiveWording.Introduction);
+                        if (Prompts.Terminal.CanMarkChoices)
+                        {
+                            Prompts.Say(InteractiveWording.ArrowsIntroduction);
+                        }
                         First = false;
                     }
                     PromptResult<int> Choice = Prompts.Choose(InteractiveWording.MainMenu, Labels, null);
