@@ -139,7 +139,7 @@ namespace CampertronLibrary.function.Transfer.Beam
     }
 
     // Fixed inputs for the known-answer vectors of the tests: a nonce and a key pair in place of the new random ones. Nothing in
-    // production makes one (BeamDeterminismTests): a session without one uses the cryptographic generator for both.
+    // production makes one (BeamBoundaryTests): a session without one uses the cryptographic generator for both.
     internal sealed class BeamDeterministic
     {
         internal BeamDeterministic(byte[] Nonce, ECParameters Key)

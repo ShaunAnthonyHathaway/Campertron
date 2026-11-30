@@ -73,7 +73,16 @@ namespace CampertronUnitTests.function.Beam
         {
             while (true)
             {
-                Cancel.ThrowIfCancellationRequested();
+                if (Cancel.IsCancellationRequested)
+                {
+                    // every way out leaves the pipe saying that nobody waits
+                    lock (Link.Gate)
+                    {
+                        ReaderWaiting = false;
+                        Link.Pulse();
+                    }
+                    Cancel.ThrowIfCancellationRequested();
+                }
                 Task Wait;
                 lock (Link.Gate)
                 {
@@ -124,7 +133,15 @@ namespace CampertronUnitTests.function.Beam
             int At = 0;
             while (At < Bytes.Length)
             {
-                Cancel.ThrowIfCancellationRequested();
+                if (Cancel.IsCancellationRequested)
+                {
+                    lock (Link.Gate)
+                    {
+                        WriterWaiting = false;
+                        Link.Pulse();
+                    }
+                    Cancel.ThrowIfCancellationRequested();
+                }
                 Task? Wait = null;
                 lock (Link.Gate)
                 {
