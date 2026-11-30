@@ -148,7 +148,9 @@ namespace CampertronUnitTests.function.Beam.Network
                     int S = Text.Split("new BeamSend(").Length - 1;
                     if (L + S > 0)
                     {
-                        Assert.That(Path.GetFileName(Source), Is.EqualTo("BeamActivity.cs"));
+                        // the activity, after the person's settings were resolved; and since Beam's native validation (TD-73) the release
+                        // self-test, on explicit loopback only (BeamSelfTestTests)
+                        Assert.That(Path.GetFileName(Source), Is.AnyOf("BeamActivity.cs", "BeamSelfTest.cs"));
                     }
                     Listeners += L;
                     Sends += S;
@@ -156,7 +158,7 @@ namespace CampertronUnitTests.function.Beam.Network
                     Limits += Regex.Matches(Text, @"TotalLimit\s*=(?![=\s]*Options\.TotalLimit)").Count;
                 }
             }
-            Assert.That((Listeners, Sends), Is.EqualTo((1, 1)));
+            Assert.That((Listeners, Sends), Is.EqualTo((2, 2)));
             Assert.That(Limits, Is.EqualTo(0), "only the tests shorten a send's limit");
             string Activity = Read("BeamActivity.cs");
             Assert.That(Activity.IndexOf("BeamBinding.Resolve(", StringComparison.Ordinal), Is.LessThan(Activity.IndexOf("new BeamListener(", StringComparison.Ordinal)));

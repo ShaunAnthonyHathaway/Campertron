@@ -330,7 +330,13 @@ namespace CampertronUnitTests.function.Beam.Network
             using Socket Holder = await BeamNet.Connect(R.Endpoint);
             await Holder.SendAsync(Hello, SocketFlags.None).WaitAsync(Guard);
             await R.UntilState(BeamListenerState.Pairing);
+            // thirty at once, then more at once until the cap closed the port: a system that refuses what its full backlog can't
+            // hold (rather than letting the connection try again) still reaches the cap, never beyond it
             await Task.WhenAll(Enumerable.Range(0, 30).Select(_ => Task.Run(One))).WaitAsync(Guard);
+            for (int Wave = 0; Wave < 20 && R.Status.Listens; Wave++)
+            {
+                await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Task.Run(One))).WaitAsync(Guard);
+            }
             BeamListenerStatus S = await R.Until(S => S.Connections == 20 && !S.Listens, "the cap");
             Assert.That(S.State, Is.EqualTo(BeamListenerState.Pairing), "still one session");
             Assert.That(Welcomes, Is.EqualTo(0), "no second session answered a Hello");

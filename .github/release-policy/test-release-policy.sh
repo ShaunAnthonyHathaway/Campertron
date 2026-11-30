@@ -1429,7 +1429,8 @@ expect_rc "workflow structure: the Linux smoke job runs linux-x64 and linux-arm6
   && grep -qxF '          skip-decompress: true' <<< "$native_job" && ! grep -qE '^    permissions:|: write|setup-dotnet|dotnet (build|publish|restore)' <<< "$native_job"; }
 expect_rc "workflow structure: native smoke tests the built archives without an SDK, rebuild or write permission" 0 $?
 { [ "$(grep -c -- '--smoke-test' <<< "$native_job")" -ge 1 ] && grep -q 'check_gui_smoke_run "$rc"' <<< "$native_job" \
-  && grep -qxF '        if: failure()' <<< "$native_job" && [ "$(grep -c 'timeout-minutes: 5' <<< "$native_job")" = 4 ]; }
+  && grep -qxF '        if: failure()' <<< "$native_job" && [ "$(grep -c 'timeout-minutes: 5' <<< "$native_job")" = 5 ]; }
+# (five 5-minute steps since TD-73: the GUI's, web mode's, the summary's, the transfer self-test's and Beam's self-test's)
 expect_rc "workflow structure: native GUI and web mode smoke tests, checked report, step timeouts and failure-only log upload" 0 $?
 { grep -q -- '--smoke-test' <<< "$smoke_job" && grep -q 'check_gui_smoke_run "$rc"' <<< "$smoke_job" \
   && ! grep -qE 'timeout --kill-after=10 30|-ne 124' <<< "$smoke_job"; }
@@ -1654,6 +1655,179 @@ release_yml="$here_root/.github/workflows/release.yml"
   && [ "$(st_line container-smoke 'Check the loaded image is the validated arm64 image')" -lt "$(st_line container-smoke 'Container transfer self-test (linux/arm64)')" ]; }
 expect_rc "workflow structure: each self-test runs the extracted archive or the validated, loaded image (native: before the clean install's data check)" 0 $?
 
+# --- Beam's release self-test (TD-73): check_beam_selftest, the five workflow steps that run it beside the transfer
+# self-test (verbatim against stubs), and the jobs' structure (static).
+bt_checks="protocol-constants hello-welcome-vector transcript-vector session-id-vector code-salt-vector code-key-vector public-key-validation key-agreement-vector hkdf-rfc5869 key-schedule-vector sender-proof-vector receiver-proof-vector sender-record-vector receiver-record-vector receipt-vector record-tamper-refused memory-exchange memory-tamper-refused tcp-ipv4-exchange tcp-ipv6-exchange tcp-wrong-code-refused tcp-stop-cleanup ports-released no-task-left output-free-of-secrets"
+expect_eq "Beam self-test: the checker requires the self-test's 25 checks in their order" "$bt_checks" "$BEAM_SELFTEST_CHECKS"
+bt_names="$(grep -o '"[a-z0-9-]*"' <<< "$(awk '/internal static readonly string\[\] Names =/,/};/' "$here_root/CampertronLibrary/function/Transfer/Beam/SelfTest/BeamSelfTest.cs")" | tr -d '"' | tr '\n' ' ' | sed 's/ $//')"
+expect_eq "Beam self-test: the checker's list is the product's own list (BeamSelfTest.Names)" "$bt_checks" "$bt_names"
+bt_good() { # RUNTIME OS [IPV6] -> a passing self-test's lines
+  printf '%s\n' "beam-selftest runtime=$1" "beam-selftest os-architecture=$2" "beam-selftest protocol=1"
+  for c in $bt_checks; do if [ "$c" = tcp-ipv6-exchange ]; then echo "beam-selftest $c=${3:-ok}"; else echo "beam-selftest $c=ok"; fi; done
+  echo "beam-selftest result=ok"
+}
+: > "$work/bt.err"
+bt_case() { # description expected-rc rc RID PROCESS OS EXECUTION RUNNER (the output in $work/bt.out)
+  check_beam_selftest "$3" "$work/bt.out" "$work/bt.err" "$4" "$5" "$6" "$7" "$8" > "$work/bt.txt" 2>&1; expect_rc "Beam self-test: $1" "$2" $?
+}
+bt_good "linux-x64 X64" X64 > "$work/bt.out"; bt_case "linux-x64 on its own runner passes (native)" 0 0 linux-x64 X64 X64 native X64
+grep -qxF 'Beam self-test evidence: rid linux-x64, process X64, OS X64, native execution, runner X64: 25 checks, IPv4 loopback ok, IPv6 loopback ok, protocol 1, result ok' "$work/bt.txt"
+expect_rc "Beam self-test: a pass prints one evidence line" 0 $?
+bt_good "linux-x64 X64" X64 unavailable > "$work/bt.out"; bt_case "IPv6 loopback unavailable passes, and the evidence says so" 0 0 linux-x64 X64 X64 native X64
+grep -qF 'IPv4 loopback ok, IPv6 loopback unavailable' "$work/bt.txt"; expect_rc "Beam self-test: an unavailable IPv6 loopback is named in the evidence" 0 $?
+bt_good "linux-x64 X64" X64 | sed 's/tcp-ipv4-exchange=ok/tcp-ipv4-exchange=unavailable/' > "$work/bt.out"; bt_case "IPv4 loopback unavailable fails (only IPv6 may be)" nonzero 0 linux-x64 X64 X64 native X64
+bt_good "linux-x64 X64" X64 | sed 's/code-key-vector=ok/code-key-vector=unavailable/' > "$work/bt.out"; bt_case "another check unavailable fails" nonzero 0 linux-x64 X64 X64 native X64
+bt_good "osx-arm64 Arm64" Arm64 > "$work/bt.out"; bt_case "osx-arm64 on an ARM64 runner passes (native)" 0 0 osx-arm64 Arm64 Arm64 native ARM64
+bt_good "win-x86 X86" X64 > "$work/bt.out"; bt_case "win-x86 on 64-bit Windows passes as compatibility execution" 0 0 win-x86 X86 X64 compatibility X64
+bt_case "win-x86 on 64-bit Windows can't be called native" nonzero 0 win-x86 X86 X64 native X64
+bt_good "linux-arm Arm" Arm > "$work/bt.out"; bt_case "linux-arm under an emulator on an x64 runner passes as emulated execution" 0 0 linux-arm Arm Arm emulated X64
+bt_case "an emulated Arm process can't be called native" nonzero 0 linux-arm Arm Arm native X64
+bt_good "linux-x64 X64" X64 > "$work/bt.out"; bt_case "a native process can't be called emulated" nonzero 0 linux-x64 X64 X64 emulated X64
+bt_case "an unknown kind of execution is refused" nonzero 0 linux-x64 X64 X64 virtual X64
+bt_good "linux-x64 X64" X64 > "$work/bt.out"; bt_case "another target's run in place of linux-arm's fails (one target's result for another)" nonzero 0 linux-arm Arm Arm emulated X64
+bt_good "linux-x64 X64" X64 > "$work/bt.out"; bt_case "an x64 process for linux-arm64 fails (architecture mislabeled)" nonzero 0 linux-arm64 Arm64 Arm64 native ARM64
+bt_good "linux-x64 X64" X64 | sed 's/protocol=1/protocol=2/' > "$work/bt.out"; bt_case "another protocol version fails" nonzero 0 linux-x64 X64 X64 native X64
+for c in transcript-vector code-key-vector key-agreement-vector record-tamper-refused memory-tamper-refused tcp-ipv4-exchange tcp-wrong-code-refused ports-released no-task-left output-free-of-secrets; do
+  bt_good "linux-x64 X64" X64 | sed "s/$c=ok/$c=failed/" > "$work/bt.out"; bt_case "a failed $c fails, even with exit code 0" nonzero 0 linux-x64 X64 X64 native X64
+  bt_good "linux-x64 X64" X64 | grep -vxF "beam-selftest $c=ok" > "$work/bt.out"; bt_case "a run without its $c check fails" nonzero 0 linux-x64 X64 X64 native X64
+done
+bt_good "linux-x64 X64" X64 | sed 's/tcp-stop-cleanup=ok/tcp-stop-cleanup=failed/' > "$work/bt.out"; bt_case "a failed check with exit code 1 fails" nonzero 1 linux-x64 X64 X64 native X64
+grep -q '^::error::Beam self-test exited with code 1 (tcp-stop-cleanup=failed )$' "$work/bt.txt"; expect_rc "Beam self-test: a failure names only the failed checks" 0 $?
+bt_good "linux-x64 X64" X64 > "$work/bt.out"; echo "beam-selftest code=ABCD-EFGH-JKMN" >> "$work/bt.out"
+bt_case "a line that is not one of its fixed facts fails (a code printed)" nonzero 0 linux-x64 X64 X64 native X64
+! grep -q 'ABCD-EFGH-JKMN' "$work/bt.txt"; expect_rc "Beam self-test: a line that is not a fixed fact is never shown" 0 $?
+bt_good "linux-x64 X64" X64 | sed 's/^beam-selftest result=ok$/beam-selftest result=ok\nbeam-selftest result=ok/' > "$work/bt.out"; bt_case "a line after the result fails" nonzero 0 linux-x64 X64 X64 native X64
+bt_good "linux-x64 X64" X64 | sed '/result=ok/d' > "$work/bt.out"; bt_case "a run without its result fails" nonzero 0 linux-x64 X64 X64 native X64
+: > "$work/bt.out"; bt_case "an empty output fails" nonzero 0 linux-x64 X64 X64 native X64
+bt_good "win-x64 X64" X64 | sed 's/$/\r/' > "$work/bt.out"; bt_case "Windows line endings are accepted" 0 0 win-x64 X64 X64 native X64
+bt_good "linux-x64 X64" X64 > "$work/bt.out"; echo "warning" > "$work/bt.err"; bt_case "anything on standard error fails" nonzero 0 linux-x64 X64 X64 native X64; : > "$work/bt.err"
+printf '%s\n' "beam-selftest runtime=linux-x64 X64" "beam-selftest os-architecture=X64" "beam-selftest unexpected-error=System.Net.Sockets.SocketException" "beam-selftest result=failed" > "$work/bt.out"
+bt_case "an unexpected error fails" nonzero 1 linux-x64 X64 X64 native X64
+rm -f "$work/bt-missing.out"; check_beam_selftest 0 "$work/bt-missing.out" "$work/bt.err" linux-x64 X64 X64 native X64 > "$work/bt.txt" 2>&1
+expect_rc "Beam self-test: a missing output file fails" nonzero $?
+
+stub_beam_selftest() { # path -> a stub CampertronConsole --beam-selftest: STUB_RUNTIME, STUB_OS, STUB_MODE (ok, failed, secret, stderr, noipv6) and STUB_WRITE
+  mkdir -p "$(dirname "$1")"
+  cat > "$1" <<STUB
+#!/usr/bin/env bash
+[ "\$*" = "--beam-selftest" ] || { echo "stub: not the Beam self-test: \$*" >&2; exit 64; }
+printf '%s\n' "beam-selftest runtime=\${STUB_RUNTIME:-linux-x64 X64}" "beam-selftest os-architecture=\${STUB_OS:-X64}" "beam-selftest protocol=1"
+for c in $bt_checks; do
+  if [ "\${STUB_MODE:-ok}:\$c" = "failed:tcp-ipv4-exchange" ]; then echo "beam-selftest \$c=failed"
+  elif [ "\${STUB_MODE:-ok}:\$c" = "noipv6:tcp-ipv6-exchange" ]; then echo "beam-selftest \$c=unavailable"
+  else echo "beam-selftest \$c=ok"; fi
+done
+[ "\${STUB_MODE:-ok}" = secret ] && echo "beam-selftest code=ABCD-EFGH-JKMN"
+[ "\${STUB_MODE:-ok}" = stderr ] && echo "warning" >&2
+[ -n "\${STUB_WRITE:-}" ] && mkdir -p "\$STUB_WRITE"
+if [ "\${STUB_MODE:-ok}" = failed ]; then echo "beam-selftest result=failed"; exit 1; fi
+echo "beam-selftest result=ok"
+STUB
+  chmod +x "$1"
+}
+linux_beam() { # RID PROCESS [VAR=value...] -> the Linux smoke job's Beam self-test step against a stub of that platform's console archive
+  local rid="$1" process="$2"; shift 2
+  rm -rf "$work/rt-bt" "$work/ws/dist"; mkdir -p "$work/rt-bt" "$work/ws/dist"; : > "$work/rt-bt/summary"
+  stub_beam_selftest "$work/rt-bt/campertron-console-$st_ver-$rid/CampertronConsole"; echo archive > "$work/ws/dist/campertron-console-$st_ver-$rid.tar.gz"
+  run_step "Beam self-test (Linux, native)" RUNNER_TEMP="$work/rt-bt" GITHUB_STEP_SUMMARY="$work/rt-bt/summary" VERSION="$st_ver" RID="$rid" \
+    EXPECTED_PROCESS_ARCH="$process" RUNNER_ARCH="$(_runner_arch_of "$process")" STUB_RUNTIME="$rid $process" STUB_OS="$process" "$@"
+}
+linux_beam linux-x64 X64; rc=$?
+{ [ "$rc" -eq 0 ] && grep -qF -- "- \`linux-x64\` console archive \`$(sha256sum < "$work/ws/dist/campertron-console-$st_ver-linux-x64.tar.gz" | cut -d' ' -f1)\`: Beam self-test evidence: rid linux-x64, process X64, OS X64, native execution, runner X64" "$work/rt-bt/summary"; }
+expect_rc "workflow Linux Beam step: linux-x64's archive passes natively, and the summary names the archive's SHA-256 and the evidence" 0 $?
+linux_beam linux-arm64 Arm64; expect_rc "workflow Linux Beam step: linux-arm64's archive passes natively on an ARM64 runner" 0 $?
+linux_beam linux-arm64 Arm64 STUB_RUNTIME="linux-x64 X64" STUB_OS=X64; expect_rc "workflow Linux Beam step: an x64 build in place of linux-arm64's fails" nonzero $?
+linux_beam linux-x64 X64 STUB_MODE=noipv6; rc=$?
+{ [ "$rc" -eq 0 ] && grep -qF 'IPv6 loopback unavailable' "$work/rt-bt/summary"; }; expect_rc "workflow Linux Beam step: a runner without IPv6 loopback passes and says so" 0 $?
+linux_beam linux-x64 X64 STUB_MODE=failed; rc=$?
+{ [ "$rc" -ne 0 ] && grep -q '^::error::Beam self-test exited with code 1' "$work/step.txt"; }; expect_rc "workflow Linux Beam step: a failed self-test fails the step" 0 $?
+linux_beam linux-x64 X64 STUB_MODE=secret; expect_rc "workflow Linux Beam step: a printed value fails the step" nonzero $?
+! grep -q 'ABCD-EFGH-JKMN' "$work/step.txt"; expect_rc "workflow Linux Beam step: a printed value never reaches the log" 0 $?
+linux_beam linux-x64 X64 STUB_MODE=stderr; expect_rc "workflow Linux Beam step: output on standard error fails the step" nonzero $?
+linux_beam linux-x64 X64 STUB_WRITE="$work/rt-bt/beam-selftest-data/CampertronConfig"; rc=$?
+{ [ "$rc" -ne 0 ] && grep -q '^::error::The Beam self-test created a file or folder' "$work/step.txt"; }; expect_rc "workflow Linux Beam step: a settings folder created by the self-test fails the step" 0 $?
+native_beam() { # RID PROCESS [VAR=value...] -> the Windows and macOS job's Beam self-test step against a stub console (and a cygpath stub)
+  local rid="$1" process="$2" exe="" ext=tar.gz; shift 2
+  case "$rid" in win-*) exe=.exe; ext=zip ;; esac
+  rm -rf "$work/rt-bt" "$work/ws/dist" "$work/bin-cyg"; mkdir -p "$work/rt-bt/home" "$work/rt-bt/local" "$work/ws/dist" "$work/bin-cyg"; : > "$work/rt-bt/summary"
+  printf '#!/usr/bin/env bash\n[ "$1" = -u ] && echo "$2"\n' > "$work/bin-cyg/cygpath"; chmod +x "$work/bin-cyg/cygpath"
+  stub_beam_selftest "$work/rt-bt/apps/campertron-console-$st_ver-$rid/CampertronConsole$exe"; echo archive > "$work/ws/dist/campertron-console-$st_ver-$rid.$ext"
+  run_step "Beam self-test (Windows and macOS)" PATH="$work/bin-cyg:$PATH" RUNNER_TEMP="$work/rt-bt" HOME="$work/rt-bt/home" LOCALAPPDATA="$work/rt-bt/local" \
+    GITHUB_STEP_SUMMARY="$work/rt-bt/summary" VERSION="$st_ver" RID="$rid" EXPECTED_PROCESS_ARCH="$process" STUB_RUNTIME="$rid $process" STUB_OS="$process" "$@"
+}
+for spec in "osx-arm64 Arm64 ARM64" "osx-x64 X64 X64" "win-arm64 Arm64 ARM64" "win-x64 X64 X64"; do
+  set -- $spec; native_beam "$1" "$2" RUNNER_ARCH="$3"; expect_rc "workflow native Beam step: $1 passes natively" 0 $?
+done
+native_beam win-x86 X86 RUNNER_ARCH=X64 STUB_OS=X64; rc=$?
+{ [ "$rc" -eq 0 ] && grep -q 'process X86, OS X64, compatibility execution, runner X64' "$work/rt-bt/summary"; }
+expect_rc "workflow native Beam step: win-x86 on 64-bit Windows passes as compatibility execution, never native" 0 $?
+native_beam win-x64 X64 RUNNER_ARCH=ARM64; expect_rc "workflow native Beam step: an x64 process on an ARM64 runner (emulated) is not native and fails" nonzero $?
+native_beam osx-arm64 Arm64 RUNNER_ARCH=ARM64 STUB_MODE=failed; expect_rc "workflow native Beam step: a failed self-test fails the step" nonzero $?
+native_beam osx-arm64 Arm64 RUNNER_ARCH=ARM64 STUB_WRITE="$work/rt-bt/home/Library/Application Support/CampertronConfig"; rc=$?
+{ [ "$rc" -ne 0 ] && grep -q '^::error::The Beam self-test created CampertronConfig' "$work/step.txt"; }; expect_rc "workflow native Beam step: a settings folder created on macOS fails the step" 0 $?
+native_beam win-x64 X64 RUNNER_ARCH=X64 STUB_WRITE="$work/rt-bt/local/CampertronCache"; expect_rc "workflow native Beam step: a data folder created on Windows fails the step" nonzero $?
+emulated_beam() { # [VAR=value...] -> the emulated linux-arm Beam self-test step against a stub console and a stub emulator that runs it
+  rm -rf "$work/rt-bt" "$work/ws/dist"; mkdir -p "$work/rt-bt/qemu/usr/bin" "$work/rt-bt/rootfs" "$work/ws/dist"; : > "$work/rt-bt/summary"
+  printf '#!/usr/bin/env bash\necho "$*" > "%s/qemu.log"\n[ "$1" = -L ] || exit 70\nshift 2\nexec "$@"\n' "$work/rt-bt" > "$work/rt-bt/qemu/usr/bin/qemu-arm-static"; chmod +x "$work/rt-bt/qemu/usr/bin/qemu-arm-static"
+  stub_beam_selftest "$work/rt-bt/campertron-console-$st_ver-linux-arm/CampertronConsole"; echo archive > "$work/ws/dist/campertron-console-$st_ver-linux-arm.tar.gz"
+  run_step "Beam self-test (linux-arm, emulated)" RUNNER_TEMP="$work/rt-bt" GITHUB_STEP_SUMMARY="$work/rt-bt/summary" VERSION="$st_ver" RID=linux-arm \
+    EXPECTED_PROCESS_ARCH=Arm RUNNER_ARCH=X64 STUB_RUNTIME="linux-arm Arm" STUB_OS=Arm "$@"
+}
+emulated_beam; rc=$?
+{ [ "$rc" -eq 0 ] && grep -qxF -- "-L $work/rt-bt/rootfs $work/rt-bt/campertron-console-$st_ver-linux-arm/CampertronConsole --beam-selftest" "$work/rt-bt/qemu.log" \
+  && grep -q 'rid linux-arm, process Arm, OS Arm, emulated execution, runner X64' "$work/rt-bt/summary"; }
+expect_rc "workflow emulated Beam step: the archive's console runs under the emulator with the Arm system and passes as emulated" 0 $?
+emulated_beam STUB_RUNTIME="linux-x64 X64" STUB_OS=X64; expect_rc "workflow emulated Beam step: the runner's own x64 build instead of the linux-arm archive fails" nonzero $?
+emulated_beam RUNNER_ARCH=ARM; expect_rc "workflow emulated Beam step: an Arm process on an Arm runner is not emulated and fails" nonzero $?
+emulated_beam STUB_MODE=failed; expect_rc "workflow emulated Beam step: a failed self-test fails the step" nonzero $?
+emulated_beam STUB_WRITE="$work/rt-bt/beam-selftest-home/x"; expect_rc "workflow emulated Beam step: a file created by the self-test fails the step" nonzero $?
+container_beam() { # STEP IMAGE [VAR=value...] -> a container job's Beam self-test step against a stub docker that runs a stub console
+  local step="$1" image="$2"; shift 2
+  rm -rf "$work/rt-bt" "$work/bin-bt"; mkdir -p "$work/rt-bt" "$work/bin-bt"; : > "$work/rt-bt/summary"
+  stub_beam_selftest "$work/rt-bt/app/CampertronConsole"
+  cat > "$work/bin-bt/docker" <<STUB
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "image inspect") case "\$*" in *Architecture*) echo "\${STUB_PLATFORM}" ;; *) echo "sha256:$(printf '1%.0s' {1..64})" ;; esac ;;
+  "run --rm") echo "\$*" > "$work/rt-bt/docker.log"; [ "\$*" = "run --rm --network none --read-only $image --beam-selftest" ] || exit 125; exec "$work/rt-bt/app/CampertronConsole" --beam-selftest ;;
+  *) exit 99 ;;
+esac
+STUB
+  chmod +x "$work/bin-bt/docker"
+  run_step "$step" PATH="$work/bin-bt:$PATH" RUNNER_TEMP="$work/rt-bt" GITHUB_STEP_SUMMARY="$work/rt-bt/summary" "$@"
+}
+container_beam "Container Beam self-test" campertron-smoke:local STUB_PLATFORM=linux/amd64 RUNNER_ARCH=X64 STUB_RUNTIME="linux-x64 X64" STUB_OS=X64 STUB_MODE=noipv6; rc=$?
+{ [ "$rc" -eq 0 ] && grep -qxF 'run --rm --network none --read-only campertron-smoke:local --beam-selftest' "$work/rt-bt/docker.log" && grep -qF 'IPv6 loopback unavailable' "$work/rt-bt/summary"; }
+expect_rc "workflow container Beam step: the amd64 image runs it read-only without a network or a published port and passes natively" 0 $?
+container_beam "Container Beam self-test" campertron-smoke:local STUB_PLATFORM=linux/arm64 RUNNER_ARCH=X64 STUB_RUNTIME="linux-x64 X64" STUB_OS=X64
+expect_rc "workflow container Beam step: an image of another platform fails before it runs" nonzero $?
+container_beam "Container Beam self-test" campertron-smoke:local STUB_PLATFORM=linux/amd64 RUNNER_ARCH=X64 STUB_RUNTIME="linux-x64 X64" STUB_OS=X64 STUB_MODE=failed
+expect_rc "workflow container Beam step: a failed self-test in the amd64 image fails the step" nonzero $?
+container_beam "Container Beam self-test (linux/arm64)" campertron-smoke-arm64:local STUB_PLATFORM=linux/arm64 RUNNER_ARCH=ARM64 STUB_RUNTIME="linux-arm64 Arm64" STUB_OS=Arm64 ARM64_CONFIG=sha256:0
+expect_rc "workflow container Beam step: the arm64 image passes natively on an ARM64 runner" 0 $?
+container_beam "Container Beam self-test (linux/arm64)" campertron-smoke-arm64:local STUB_PLATFORM=linux/arm64 RUNNER_ARCH=ARM64 STUB_RUNTIME="linux-x64 X64" STUB_OS=X64 ARM64_CONFIG=sha256:0
+expect_rc "workflow container Beam step: an x64 process in the arm64 image fails" nonzero $?
+
+# The jobs' structure: every job that runs the transfer self-test runs Beam's right after it, once, with the same execution,
+# bounded, blocking, no build of the sources; every release target's console archive and both images; nothing published.
+for spec in "smoke|Transfer self-test (Linux, native)|Beam self-test (Linux, native)|\"\$RID\" \"\$EXPECTED_PROCESS_ARCH\" \"\$EXPECTED_PROCESS_ARCH\" native \"\$RUNNER_ARCH\"" \
+            "native-smoke|Transfer self-test (Windows and macOS)|Beam self-test (Windows and macOS)|\"\$RID\" \"\$EXPECTED_PROCESS_ARCH\" \"\$os_arch\" \"\$execution\" \"\$RUNNER_ARCH\"" \
+            "emulated-smoke|Transfer self-test (linux-arm, emulated)|Beam self-test (linux-arm, emulated)|\"\$RID\" \"\$EXPECTED_PROCESS_ARCH\" \"\$EXPECTED_PROCESS_ARCH\" emulated \"\$RUNNER_ARCH\"" \
+            "docker|Container transfer self-test|Container Beam self-test|linux-x64 X64 X64 native \"\$RUNNER_ARCH\"" \
+            "container-smoke|Container transfer self-test (linux/arm64)|Container Beam self-test (linux/arm64)|linux-arm64 Arm64 Arm64 native \"\$RUNNER_ARCH\""; do
+  IFS='|' read -r job transfer name args <<< "$spec"
+  step="$(st_step "$job" "$name")"
+  { [ -n "$step" ] && [ "$(workflow_job "$job" | grep -cE -- '--beam-selftest \\$')" = 1 ] && grep -qxF '        timeout-minutes: 5' <<< "$step" \
+    && grep -qF -- "$args > \"\$RUNNER_TEMP/smoke/beam-selftest.txt\" || { cat" <<< "$step" && [ "$(grep -c 'check_beam_selftest ' <<< "$step")" = 1 ] \
+    && grep -qxF '          set -euo pipefail' <<< "$step" && [ "$(st_line "$job" "$name")" -gt "$(st_line "$job" "$transfer")" ] \
+    && [ "$(workflow_job "$job" | awk -v t="      - name: $transfer" -v b="      - name: $name" '$0 == t {f = 1; next} f && /^      - name: / {print; exit}')" = "      - name: $name" ]; }
+  expect_rc "workflow structure: the $job job runs Beam's self-test once, right after the transfer self-test, checked as its execution, with a 5-minute step timeout" 0 $?
+  ! grep -qE '^        (if|continue-on-error):|\|\| true|dotnet |publish/|secrets\.|-p [0-9]|--publish|--network host|--privileged' <<< "$step"
+  expect_rc "workflow structure: the $job job's Beam self-test always runs, blocks the job, builds nothing and publishes no port" 0 $?
+done
+{ ! grep -qE -- '--beam-selftest[^\\]*(127\.0\.0\.1|::1|8791|--port|--address|--code)' "$release_yml" \
+  && [ "$(grep -c -- '--beam-selftest \\$' "$release_yml")" = 5 ]; }
+expect_rc "workflow structure: the Beam self-test runs exactly five times (every release target's console archive, linux-arm emulated, and both images) and is given no address, port or code" 0 $?
 # Every workflow (release.yml, ci.yml, pages.yml): third-party actions pinned by a full commit SHA, a time bound on every job.
 for wf in release ci pages; do
   f="$here_root/.github/workflows/$wf.yml"
@@ -1690,6 +1864,14 @@ python3 -I "$here/test-windows-test-summary.py" > "$work/windows-summary-tests.t
 tail -n 3 "$work/windows-summary-tests.txt" | sed 's/^/      /'
 [ "$rc" -eq 0 ] || cat "$work/windows-summary-tests.txt"
 expect_rc "Windows test summary: its unit tests pass (recursive discovery, helpers, Unix-only classes, missing, skipped and failed classes, counts)" 0 "$rc"
+bt_classes="$(python3 -I "$here/windows-test-summary.py" --root "$here_root" --list-beam-classes)"
+( [ "$(wc -l <<< "$bt_classes")" -ge 15 ] && grep -qxF "            'FullyQualifiedName~CampertronUnitTests.function.Beam.'" <<< "$ci_windows" \
+  && for c in $bt_classes; do case "$c" in CampertronUnitTests.function.Beam.*) ;; *) exit 1 ;; esac; done \
+  && grep -qxF 'CampertronUnitTests.function.Beam.BeamSelfTestTests' <<< "$bt_classes" && grep -qxF 'MIN_BEAM_CLASSES = 16' "$summary_py" \
+  && grep -qF '"the Beam test class %s did not run on Windows (no result: is it in the job'"'"'s list?)"' "$summary_py" \
+  && grep -qF "\"Beam's self-test did not pass on Windows\"" "$summary_py" )
+rc=$?; expect_rc "workflow structure: the Windows CI job runs every Beam test class ($(wc -l <<< "$bt_classes" | tr -d ' ') required, the self-test's among them) and its summary requires each" 0 "$rc"
+
 
 # --- release.yml: web mode's release smoke test (v0.3.0's PR 12, D102). The harness's own tests (a fake web mode, a stub
 # docker; loopback only), then the workflow's four steps: static structure, and run verbatim like the runner (bash -e).

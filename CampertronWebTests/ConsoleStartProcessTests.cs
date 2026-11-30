@@ -31,6 +31,9 @@ namespace CampertronWebTests
         [TestCase("--version extra")]
         [TestCase("--transfer-selftest extra")]
         [TestCase("--Transfer-Selftest")]
+        [TestCase("--beam-selftest extra")]
+        [TestCase("--beam-selftest 127.0.0.1 8791")]
+        [TestCase("--Beam-Selftest")]
         public void WithoutArguments_OrWithArgumentsItDoesNotRead_TheConsoleStartsAsBefore(string Arguments)
         {
             using var Console = new ConsoleProcess();
@@ -65,6 +68,34 @@ namespace CampertronWebTests
             Assert.That(Out[2], Is.EqualTo("transfer-selftest format=1"));
             Assert.That(Out.Skip(3), Has.All.Match(@"^transfer-selftest [a-z0-9-]+=ok$"));
             Assert.That(Out.Last(), Is.EqualTo("transfer-selftest result=ok"));
+            foreach (string Folder in new[] { Console.Data, Console.Home, Console.Work })
+            {
+                Assert.That(Directory.GetFileSystemEntries(Folder), Is.Empty, Folder);
+            }
+        }
+
+        // --beam-selftest (TD-73), the release smoke tests' run of Beam's self-test: protocol 1's known answers and its exchanges in
+        // memory and over loopback TCP, its fixed facts on standard output only, exit code 0, nothing created in the data, home or
+        // working folders, and no listener left (the process has ended)
+        [Test]
+        public void TheBeamSelfTest_PrintsOnlyItsFacts_AndCreatesNothing()
+        {
+            using var Console = new ConsoleProcess();
+
+            Console.Start(new[] { "--beam-selftest" });
+            int Code = Console.Exit(120);
+
+            Assert.That(Code, Is.EqualTo(0), Console.Out);
+            Assert.That(Console.Err, Is.Empty);
+            string[] Out = Lines(Console.Out);
+            Assert.That(Out, Has.Length.EqualTo(29));
+            Assert.That(Out[0], Is.EqualTo("beam-selftest runtime=" + System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier + " "
+                + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture));
+            Assert.That(Out[1], Is.EqualTo("beam-selftest os-architecture=" + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture));
+            Assert.That(Out[2], Is.EqualTo("beam-selftest protocol=1"));
+            Assert.That(Out.Skip(3).Take(25), Has.All.Match(@"^beam-selftest [a-z0-9-]+=(ok|unavailable)$"));
+            Assert.That(Out.Skip(3).Where(L => L.EndsWith("=unavailable", StringComparison.Ordinal)), Is.SubsetOf(new[] { "beam-selftest tcp-ipv6-exchange=unavailable" }));
+            Assert.That(Out.Last(), Is.EqualTo("beam-selftest result=ok"));
             foreach (string Folder in new[] { Console.Data, Console.Home, Console.Work })
             {
                 Assert.That(Directory.GetFileSystemEntries(Folder), Is.Empty, Folder);
