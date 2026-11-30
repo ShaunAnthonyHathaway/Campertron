@@ -59,6 +59,7 @@ Roadmap step 9, Phase 4 (2026-11-17) moved §13 to §23 out of this file with th
 | [§45](business-rules-settings.md#45-the-settings-transfer-apply-decisions-d132-and-d134-functiontransferapply-transferimport-transferapply-transferapplylock-transferbackupset-transferprotection-transferimportwording-configcandidate) | The settings-transfer apply (D132, D134) | `business-rules-settings.md` |
 | [§46](business-rules-gui.md#46-gui-export-and-import-decision-d138-transferviewmodel-transferview-desktoptransferwording-settings--system) | GUI Export and Import (D138) | `business-rules-gui.md` |
 | [§47](business-rules-settings.md#47-the-web-uis-export-and-import-decision-d139-transfercshtml-webtransfer-webtransfersession-webtransferuploads-webtransferwording-systemcshtml) | The web UI's Export and Import (D139) | `business-rules-settings.md` |
+| [§48](business-rules-settings.md#48-beams-protocol-core-decisions-d143-d145-d146-and-d147-functiontransferbeam-beamprotocol-beamcode-beamtranscript-beamcrypto-beamconnection-beamsender-beamreceiver-beamresult) | Beam's protocol core (D143, D145 to D147): protocol 1's messages, canonical transcript, key schedule, proofs, records, sessions, limits and results over an abstract connection; no socket or application yet | `business-rules-settings.md` |
 
 ## 1. Search config (`CampertronConfig`, `CampertronLibrary/class/Base/Config.cs`)
 YAML keys are camelCase (`Yaml.CampertronConfigConvertFromYaml` uses `CamelCaseNamingConvention`) [V].

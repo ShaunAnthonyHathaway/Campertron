@@ -1,0 +1,150 @@
+using System.Reflection;
+using CampertronLibrary.function.Transfer.Beam;
+using static CampertronUnitTests.function.Beam.BeamTesting;
+
+namespace CampertronUnitTests.function.Beam
+{
+    // What phase 21a's protocol core is not (v0.4.0's phase 21a; v0.4.0-beam.md §Implementation sequence): no socket, listener,
+    // address or port; no application, console, file, settings folder or apply; no package, serializer or platform-endian
+    // number; no fixed input in production. Read from the sources and the assembly.
+    public class BeamBoundaryTests
+    {
+        private static string AllSources() => string.Join("\n", ProductSources().Select(File.ReadAllText));
+
+        [Test]
+        public void TheCore_HasItsSevenFiles_NoPublicType_AndNoStaticStateThatChanges()
+        {
+            Assert.That(ProductSources().Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(new[]
+            {
+                "BeamCode.cs", "BeamConnection.cs", "BeamCrypto.cs", "BeamProtocol.cs", "BeamResult.cs", "BeamSession.cs", "BeamTranscript.cs"
+            }));
+            Type[] Types = typeof(BeamProtocol).Assembly.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.Beam").ToArray();
+            Assert.That(Types, Is.Not.Empty);
+            Assert.That(Types.Where(T => T.IsPublic || T.IsNestedPublic).Select(T => T.Name), Is.Empty);
+            // every static field is read-only: no receiver, session or seam is kept in a static
+            var Mutable = Types.Where(T => !T.Name.StartsWith('<'))
+                .SelectMany(T => T.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                .Where(F => !F.IsInitOnly && !F.IsLiteral && !F.Name.StartsWith('<'))
+                .Select(F => F.DeclaringType!.Name + "." + F.Name);
+            Assert.That(Mutable, Is.Empty);
+        }
+
+        [TestCase("System.Net")]
+        [TestCase("Socket")]
+        [TestCase("TcpListener")]
+        [TestCase("TcpClient")]
+        [TestCase("UdpClient")]
+        [TestCase("NetworkStream")]
+        [TestCase("IPAddress")]
+        [TestCase("IPEndPoint")]
+        [TestCase("HttpClient")]
+        [TestCase("Dns.")]
+        [TestCase("File.")]
+        [TestCase("Directory.")]
+        [TestCase("FileStream")]
+        [TestCase("Path.")]
+        [TestCase("Console")]
+        [TestCase("Environment.")]
+        [TestCase("Process")]
+        [TestCase("Avalonia")]
+        [TestCase("AspNetCore")]
+        [TestCase("ConfigFiles")]
+        [TestCase("ConfigPath")]
+        [TestCase("TransferApply")]
+        [TestCase("TransferImport")]
+        [TestCase("TransferExport")]
+        [TestCase("TransferPackageReader")]
+        [TestCase("Monitoring")]
+        [TestCase("Json")]
+        [TestCase("Serializ")]
+        [TestCase("BitConverter")]
+        [TestCase("CultureInfo")]
+        [TestCase("Thread.Sleep")]
+        [TestCase("Task.Delay")]
+        [TestCase("DateTime")]
+        [TestCase("new Random")]
+        [TestCase("Random.Shared")]
+        public void TheCoresSources_HoldNoWordOf_ANetworkAFileAnApplicationOrASerializer(string Word)
+        {
+            foreach (string Source in ProductSources())
+            {
+                Assert.That(File.ReadAllText(Source), Does.Not.Contain(Word), Path.GetFileName(Source));
+            }
+        }
+
+        [Test]
+        public void NoApplication_AndNothingElseInTheLibrary_UsesTheCoreYet()
+        {
+            string Root = RepositoryRoot();
+            string Beam = Path.Join(Root, "CampertronLibrary", "function", "Transfer", "Beam") + Path.DirectorySeparatorChar;
+            foreach (string Project in new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" })
+            {
+                foreach (string Source in Directory.EnumerateFiles(Path.Join(Root, Project), "*.cs*", SearchOption.AllDirectories))
+                {
+                    string Relative = Path.GetRelativePath(Root, Source);
+                    if (Source.StartsWith(Beam, StringComparison.Ordinal) || Relative.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) || Relative.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
+                    {
+                        continue;
+                    }
+                    string Text = File.ReadAllText(Source);
+                    foreach (string Word in new[] { "Transfer.Beam", "BeamSender", "BeamReceiver", "BeamCode", "BeamConnection", "BeamDeterministic", "BeamProtocol" })
+                    {
+                        Assert.That(Text, Does.Not.Contain(Word), Relative + ": " + Word);
+                    }
+                }
+            }
+            // no project gained a package
+            Assert.That(File.ReadAllText(Path.Join(Root, "CampertronLibrary", "CampertronLibrary.csproj")).Split("<PackageReference").Length - 1, Is.EqualTo(4));
+        }
+
+        [Test]
+        public async Task FixedInputs_AreTheTestsOnly_ProductionMakesNone_AndEverySessionItsOwnNonceAndKey()
+        {
+            string Root = RepositoryRoot();
+            int Constructions = 0, FromParameters = 0;
+            foreach (string Project in new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" })
+            {
+                foreach (string Source in Directory.EnumerateFiles(Path.Join(Root, Project), "*.cs", SearchOption.AllDirectories))
+                {
+                    string Text = File.ReadAllText(Source);
+                    Constructions += Text.Split("new BeamDeterministic(").Length - 1;
+                    FromParameters += Text.Split("BeamKeyPair.FromParameters(").Length - 1;
+                }
+            }
+            Assert.That(Constructions, Is.EqualTo(0), "no product code makes fixed inputs");
+            Assert.That(FromParameters, Is.EqualTo(1), "only a session's own choice between the fixed key and a new one");
+            string Session = File.ReadAllText(ProductSources().Single(F => Path.GetFileName(F) == "BeamSession.cs"));
+            Assert.That(Session, Does.Contain("Options.Deterministic != null ? (byte[])Options.Deterministic.Nonce.Clone() : RandomNumberGenerator.GetBytes(BeamProtocol.NonceBytes)"));
+            Assert.That(Session, Does.Contain("Options.Deterministic != null ? BeamKeyPair.FromParameters(Options.Deterministic.Key) : BeamKeyPair.Create()"));
+            Assert.That(new BeamOptions().Deterministic, Is.Null);
+            Assert.That(new BeamOptions().Time, Is.SameAs(TimeProvider.System));
+            // three sessions with default options: three different Hellos and Welcomes
+            var Hellos = new HashSet<string>();
+            var Welcomes = new HashSet<string>();
+            for (int i = 0; i < 3; i++)
+            {
+                var P = new Pair();
+                await P.Run();
+                Hellos.Add(Convert.ToHexString(P.Link.ToReceiver.Written.Take(121).ToArray()));
+                Welcomes.Add(Convert.ToHexString(P.Link.ToSender.Written.Take(108).ToArray()));
+            }
+            Assert.That(Hellos, Has.Count.EqualTo(3));
+            Assert.That(Welcomes, Has.Count.EqualTo(3));
+        }
+
+        [Test]
+        public void TheProtocol_HasNoMessageThatConfirmsOrApplies_AndTheCoreNoWordOfIt()
+        {
+            Assert.That(Enum.GetNames<BeamMessageType>(), Is.EqualTo(new[] { "Hello", "Welcome", "SenderProof", "ReceiverProof", "Package", "Receipt", "Refusal" }));
+            Assert.That(Enum.GetValues<BeamRefusalCode>().Select(C => (byte)C), Is.EqualTo(new byte[] { 1, 2, 3 }));
+            Assert.That(Enum.GetValues<BeamReceiptCode>().Select(C => (byte)C), Is.EqualTo(new byte[] { 1, 2, 3, 4 }));
+            // "apply" appears only in the words that say a delivery applies nothing
+            foreach (string Line in AllSources().Split('\n').Where(L => L.Contains("Apply", StringComparison.Ordinal) || L.Contains("Confirm", StringComparison.Ordinal)))
+            {
+                Assert.Fail("a word of applying or confirming in the core: " + Line.Trim());
+            }
+            Assert.That(BeamWording.SenderWords(BeamOutcome.Completed, BeamProblem.None), Does.Contain("applied only if the person at the receiver confirms them there"));
+            Assert.That(BeamWording.ReceiverWords(BeamOutcome.Completed, BeamProblem.None), Does.Contain("Nothing is changed until you look at them and confirm"));
+        }
+    }
+}
