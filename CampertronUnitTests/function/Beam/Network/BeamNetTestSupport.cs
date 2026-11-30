@@ -77,6 +77,21 @@ namespace CampertronUnitTests.function.Beam.Network
             }
         }
 
+        // completes once the code under test has armed a limit this long from now on the clock (arming makes no change a host is
+        // told of, so the test looks until it holds, within the guard): a test moves the clock past a limit only after that
+        internal static async Task UntilArmed(ManualTime Time, TimeSpan In, string What)
+        {
+            DateTime Deadline = DateTime.UtcNow + Guard;
+            while (!Time.HasTimerDueIn(In))
+            {
+                if (DateTime.UtcNow > Deadline)
+                {
+                    throw new TimeoutException("Not armed: " + What);
+                }
+                await Task.Yield();
+            }
+        }
+
         // a raw TCP client connected to a loopback endpoint
         internal static async Task<Socket> Connect(IPEndPoint To)
         {

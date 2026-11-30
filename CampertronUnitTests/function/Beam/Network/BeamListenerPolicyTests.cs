@@ -181,6 +181,8 @@ namespace CampertronUnitTests.function.Beam.Network
             using Socket Slow = await BeamNet.Connect(R.Endpoint);
             await Slow.SendAsync(HelloFrame().Take(60).ToArray(), SocketFlags.None).WaitAsync(Guard);
             await R.Until(S => S.Connections == 3 && S.State == BeamListenerState.Pairing, "the slow session");
+            // Pairing begins when the session is made, before it waits for the Hello with its 10 seconds
+            await BeamNet.UntilArmed(R.Time, BeamProtocol.HelloTimeout, "the slow session's 10 seconds");
             // meanwhile another sender is told the receiver is busy, and counted
             BeamResult Busy = await Tx.Run(Tx.To(R.Endpoint, R.Code, new ManualTime())).WaitAsync(Guard);
             Assert.That(Busy.Outcome, Is.EqualTo(BeamOutcome.Refused));
@@ -401,6 +403,8 @@ namespace CampertronUnitTests.function.Beam.Network
             using var QPeer = new RawPeer();
             await QPeer.HandshakeAsSender(new BeamTcpConnection(Q), Quiet.Code.Replace("-", ""));
             await Quiet.UntilState(BeamListenerState.Receiving);
+            // Receiving begins at the right proof, before the session waits for the package with its 60 seconds
+            await BeamNet.UntilArmed(Quiet.Time, BeamProtocol.PackageTimeout, "the package's 60 seconds");
             Quiet.Time.Advance(TimeSpan.FromSeconds(60));
             BeamListenerStatus End = await Quiet.Ended();
             Assert.That(End.State, Is.EqualTo(BeamListenerState.Failed));

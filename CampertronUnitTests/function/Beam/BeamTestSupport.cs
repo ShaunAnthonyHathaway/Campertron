@@ -335,6 +335,16 @@ namespace CampertronUnitTests.function.Beam
             }
         }
 
+        // whether a timer is due exactly this long from now: a limit the code under test has armed (so a test moves the
+        // clock past a limit only once it exists)
+        internal bool HasTimerDueIn(TimeSpan In)
+        {
+            lock (Gate)
+            {
+                return Timers.Any(T => T.Due == Now + In);
+            }
+        }
+
         public override ITimer CreateTimer(TimerCallback Callback, object? State, TimeSpan DueTime, TimeSpan Period)
         {
             var Timer = new ManualTimer(this, Callback, State);

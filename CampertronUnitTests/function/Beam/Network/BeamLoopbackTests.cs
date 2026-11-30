@@ -250,6 +250,8 @@ namespace CampertronUnitTests.function.Beam.Network
                 Texts.Add((await Tx.Run(Tx.To(R.Endpoint, Wrong, new ManualTime())).WaitAsync(Guard)).Message);
                 Texts.Add(Rx.Describe(R.Status));
                 Texts.Add(R.Status.ToString());
+                // the pause begins when the receiver's session has ended, a moment after the sender's answer
+                await R.Until(S => S.FailedProofs == 1 && S.Paused, "the pause after the wrong proof");
                 R.Time.Advance(TimeSpan.FromSeconds(1));
                 await R.Until(S => !S.Paused, "the pause's end");
                 BeamResult Done = await Tx.Run(Tx.To(R.Endpoint, Code, new ManualTime(), CanaryPackage(200))).WaitAsync(Guard);
