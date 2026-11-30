@@ -44,7 +44,28 @@ namespace CampertronLibrary.function.Transfer.Beam
         // a time limit ended the session
         TimedOut,
         // the person or the host stopped the session
-        Cancelled
+        Cancelled,
+        // phase 21b's network categories (the listener and the sender; v0.4.0-beam.md §Error model). Each is a category of this
+        // computer's own choices or of the connection, never a remote side's detail:
+        // the address can't be a receiver's or a sender's (not one IP address; a wildcard, multicast, broadcast, link-local,
+        // documentation or mapped address; a name, which is never resolved)
+        AddressInvalid,
+        // the address is not this computer's, or the computer has no address of that kind now
+        AddressUnavailable,
+        // the port is outside 1024 to 65535
+        PortInvalid,
+        // another program, or another receiver, already uses the port
+        PortInUse,
+        // this computer does not let a program use the port
+        PortNotPermitted,
+        // the receiver could not go on listening
+        ListenerFailed,
+        // a receiver start ended after 5 failed proofs or 20 connections (one category for both, the design's)
+        TooManyAttempts,
+        // the sender could not connect: one category for every cause (no answer, refused, a timeout, no route)
+        CouldNotConnect,
+        // this application already receives or sends (one Beam activity at a time)
+        ActivityRunning
     }
 
     // A session's end: its outcome, its category and one fixed sentence (BeamWording's). The words are proposals, reviewed
@@ -113,6 +134,10 @@ namespace CampertronLibrary.function.Transfer.Beam
             BeamProblem.ReceiverStopped => "The receiver stopped.",
             BeamProblem.TimedOut => "The receiver did not answer in time. Nothing was applied.",
             BeamProblem.Cancelled => "Stopped. Nothing was applied.",
+            BeamProblem.AddressInvalid => "That is not an address to send to. Type the IP address the receiver shows.",
+            BeamProblem.PortInvalid => "That is not a port to send to. Type the port the receiver shows.",
+            BeamProblem.CouldNotConnect => "Could not connect to the receiver. Check the address and the port, that the receiver is on, and that a firewall on the receiver's computer allows the port.",
+            BeamProblem.ActivityRunning => "Settings are already being sent or received here. Wait for that to end, or stop it first.",
             _ => "The transfer failed."
         };
 
@@ -127,6 +152,14 @@ namespace CampertronLibrary.function.Transfer.Beam
             BeamProblem.ReceiverStopped => "Stopped. Nothing was changed.",
             BeamProblem.TimedOut => "The transfer timed out. Nothing was changed.",
             BeamProblem.Cancelled => "Stopped. Nothing was changed.",
+            BeamProblem.AddressInvalid => "That address can't be used for receiving. Choose one of this computer's own addresses.",
+            BeamProblem.AddressUnavailable => "That address is not available on this computer now. Choose another one.",
+            BeamProblem.PortInvalid => "That port can't be used for receiving. Choose another port.",
+            BeamProblem.PortInUse => "That port is already in use on this computer. Choose another port.",
+            BeamProblem.PortNotPermitted => "This computer does not let Campertron use that port. Choose another port.",
+            BeamProblem.ListenerFailed => "The receiver could not go on listening. Nothing was changed.",
+            BeamProblem.TooManyAttempts => "The receiver was stopped after too many attempts. Start it again for a new code. Nothing was changed.",
+            BeamProblem.ActivityRunning => "Settings are already being sent or received here. Wait for that to end, or stop it first.",
             _ => "The transfer failed. Nothing was changed."
         };
     }

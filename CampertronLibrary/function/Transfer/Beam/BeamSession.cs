@@ -163,6 +163,9 @@ namespace CampertronLibrary.function.Transfer.Beam
         internal uint PackageLimit { get; init; } = BeamProtocol.MaxPackageBytes;
         // the tests' fixed nonce and key pair; null in production
         internal BeamDeterministic? Deterministic { get; init; }
+        // the receiver: told once, at the moment the sender's proof was right (phase 21b's listener closes then and its code is
+        // used up, v0.4.0-beam.md §One transfer, one use); never for a wrong proof. It must not block or throw.
+        internal Action? Paired { get; init; }
     }
 
     // the sender's package for this session: called once, after the receiver proved itself, with the session's package key as
@@ -605,6 +608,46 @@ namespace CampertronLibrary.function.Transfer.Beam
 
         protected override void MarkDisposed() => Machine.TryMove(BeamReceiverState.Disposed);
 
+        // A connection that arrives while another is in its handshake or transfer (v0.4.0-beam.md §One transfer, one use):
+        // refused at once, in place of the Welcome, with the busy refusal, and only after a valid Hello (nothing is said before
+        // one). No key pair, nonce or derivation; within the Hello's time limit; the connection is closed in every case. True
+        // when the refusal was sent.
+        internal static async Task<bool> RefuseBusyAsync(BeamConnection Connection, TimeProvider Time, CancellationToken Cancel)
+        {
+            try
+            {
+                using var StepEnd = new CancellationTokenSource(BeamProtocol.HelloTimeout, Time);
+                using var Both = CancellationTokenSource.CreateLinkedTokenSource(Cancel, StepEnd.Token);
+                (BeamMessageType Type, uint Length)? Header = await BeamFrames.ReadHeaderAsync(Connection, Both.Token).ConfigureAwait(false);
+                if (Header == null || Header.Value.Type != BeamMessageType.Hello || Header.Value.Length < BeamProtocol.HelloFixedBytes + 2 || Header.Value.Length > BeamProtocol.MaxHelloBytes)
+                {
+                    return false;
+                }
+                byte[] Body = new byte[(int)Header.Value.Length];
+                if (!await BeamFrames.ReadExactAsync(Connection, Body, Both.Token).ConfigureAwait(false) || BeamHello.Parse(Body) == null)
+                {
+                    return false;
+                }
+                await BeamFrames.WriteAsync(Connection, BeamMessageType.Refusal, new[] { (byte)BeamRefusalCode.Busy }, Both.Token).ConfigureAwait(false);
+                return true;
+            }
+            catch (Exception ex) when (ex is OperationCanceledException || ex is IOException || ex is ObjectDisposedException)
+            {
+                return false;
+            }
+            finally
+            {
+                try
+                {
+                    Connection.Close();
+                }
+                catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException)
+                {
+                    // a connection that is already gone needs no closing
+                }
+            }
+        }
+
         private async Task<BeamReceived> ExchangeAsync(CancellationToken Session)
         {
             if (!BeamCrypto.IsSupported)
@@ -652,6 +695,7 @@ namespace CampertronLibrary.function.Transfer.Beam
                 throw new BeamEnd(BeamOutcome.Refused, BeamProblem.CodeNotAccepted, FailedProof: true);
             }
             Machine.Move(BeamReceiverState.SenderProofVerified);
+            Options.Paired?.Invoke();
 
             // 4: only then the receiver's proof, over the sender's
             byte[] Proof = BeamCrypto.ReceiverProof(Keys.ReceiverProofKey, SessionId!, Body);

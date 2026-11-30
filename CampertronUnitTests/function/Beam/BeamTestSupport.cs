@@ -615,5 +615,13 @@ namespace CampertronUnitTests.function.Beam
 
         internal static IEnumerable<string> ProductSources() =>
             Directory.EnumerateFiles(Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam"), "*.cs", SearchOption.AllDirectories);
+
+        // the protocol core's own files (phase 21a), at the folder's top: no socket in any of them
+        internal static IEnumerable<string> CoreSources() =>
+            Directory.EnumerateFiles(Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam"), "*.cs", SearchOption.TopDirectoryOnly);
+
+        // the network's files (phase 21b): the only ones of Beam that name a socket
+        internal static IEnumerable<string> NetworkSources() =>
+            Directory.EnumerateFiles(Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam", "Network"), "*.cs", SearchOption.AllDirectories);
     }
 }
