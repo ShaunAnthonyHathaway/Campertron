@@ -1,3 +1,4 @@
+using System.Linq;
 namespace Campertron
 {
     // The desktop GUI's own words for Export and Import (v0.4.0's phase 18, D138; business-rules-gui §46): the card's heading,
@@ -13,7 +14,9 @@ namespace Campertron
 
         public const string Heading = "Export and Import";
         public const string Description = "Export writes your saved settings files and the search files you choose into one settings package file. "
-            + "Import reads one, shows what it would change on this computer, and changes nothing until you confirm.";
+            + "Import reads one, shows what it would change on this computer, and changes nothing until you confirm. "
+            // since v0.4.0's phase 22b (D151): Beam's shared sentence, which the console's Export and Import menu shows too
+            + CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Note;
         public const string ExportLabel = "Export settings…";
         public const string ExportHelp = "Choose what to export, then where to save the settings package. Nothing is written until you confirm it.";
         public const string ImportLabel = "Import settings…";
@@ -85,6 +88,61 @@ namespace Campertron
         public const string DontApplyLabel = "Don't apply";
         public const string DontApplyHelp = "Close this question without writing anything (Escape)";
         public const string ShowPreviewAgainLabel = "Show the preview again";
+
+        // ---- Beam (since v0.4.0's phase 22b, D151): the window's own layout of the shared steps (BeamFlowWording) ----
+
+        public const string SendBeamLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Send + "…";
+        public const string SendBeamHelp = "Choose what to send, then type the address, the port and the pairing code another Campertron's receiver shows. Nothing is sent until you confirm it.";
+        public const string ReceiveBeamLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Receive + "…";
+        public const string ReceiveBeamHelp = "Start a receiver for one transfer: it shows an address, a port and a pairing code to type at the sender. What arrives changes nothing until you confirm it.";
+        public const string ContinueLabel = "Continue";
+        public const string ReceiverHeading = "The receiver";
+        public const string AddressLabel = "The receiver's address";
+        public const string AddressHelp = "The IP address the receiver shows, such as 192.168.1.20 or 127.0.0.1; never a name.";
+        public const string PortLabel = "The receiver's port";
+        public const string CodeLabel = "Pairing code";
+        public const string CodeHelp = "The 12 letters and digits the receiver shows; hyphens, spaces and letter case don't matter. It is not shown as you type.";
+        public static string BeamSummaryWithoutReceiver(int Files) => "Send " + Files.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (Files == 1 ? " settings or search file" : " settings and search files") + " to the receiver you type above.";
+        public const string SendLabel = "Send…";
+        public const string SendHelp = "Asks once more before anything is sent.";
+        public const string SendConfirmHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendQuestion;
+        public const string SendNowLabel = "Send now";
+        public const string DontSendLabel = "Don't send";
+        public const string DontSendHelp = "Close this question without sending anything (Escape)";
+        public const string BackToSendChoicesLabel = "Back to the choices";
+        public const string SendProgressName = "Beam send progress";
+        public const string ScopeHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ScopeQuestion;
+        public const string ThisComputerOnlyLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ThisComputerOnly;
+        public const string LocalNetworkLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.LocalNetwork;
+        public const string LocalAddressLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.AddressQuestion;
+        public const string ReceivePortLabel = "Port";
+        public const string StartReceiverLabel = "Start the receiver";
+        public const string StartReceiverHelp = "Starts listening for one transfer, for at most 10 minutes. Nothing is changed until you confirm what arrives.";
+        public const string ReceiverOnHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiverOn;
+        public const string CodeHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CodeLabel;
+        // the code on screen is kept out of the accessibility tree; this button is the explicit way to hear it
+        public const string SpellCodeLabel = "Spell the pairing code";
+        public const string SpellCodeHelp = "Shows the pairing code once more with its characters one by one, and moves the focus to it, so that a screen reader reads it.";
+        public const string SpelledLabel = "The pairing code, character by character";
+        public static string Spelled(string Code) => string.Join(" ", Code.Select(C => C == '-' ? "," : C.ToString()));
+        public const string CopyCodeLabel = "Copy the pairing code";
+        public const string CopyAddressLabel = "Copy the address";
+        public const string CopyPortLabel = "Copy the port";
+        public const string CodeName = "The pairing code";
+        public const string AddressName = "The address";
+        public const string PortName = "The port";
+        public static string Copied(string What) => What + " was copied.";
+        public const string CopyFailed = "Nothing was copied: this computer gives Campertron no clipboard here.";
+        public const string StopReceiverLabel = "Stop the receiver";
+        public const string StopReceiverHelp = "Stops listening now; nothing is changed (Escape)";
+        public const string ReceiverProgressName = "Beam receiver";
+        // the window's close while Beam is on (a receiver, a send, or settings that arrived and wait)
+        public const string BeamCloseHeading = "Beam is still on";
+        public const string BeamCloseText = "A receiver is on, a send runs, or settings that arrived wait for you to look at them. Closing Campertron stops it and discards what arrived; nothing is changed.";
+        public const string BeamKeepOpenLabel = "Keep Campertron open";
+        public const string BeamKeepOpenHelp = "Close this question; Beam goes on (Escape)";
+        public const string BeamStopAndCloseLabel = "Stop Beam and close";
+        public const string BeamStopAndCloseHelp = "Stops the receiver or the send, discards what arrived, and closes Campertron";
 
         // ---- steps that run a moment ----
 

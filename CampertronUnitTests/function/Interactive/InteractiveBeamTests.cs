@@ -624,7 +624,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(await Console_(Receiving, Receiver).WaitAsync(BeamTesting.Guard), Is.Zero);
             Assert.That(Receiving.Texts, Does.Contain(How switch
             {
-                "Esc" or "CtrlC" => W.StoppingReceiver,
+                "Esc" or "CtrlC" => BF.StoppingReceiver,
                 "EndOfInput" => W.ReceiverInputEnded,
                 _ => W.ReceiverAskedToStop
             }));

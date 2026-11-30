@@ -74,7 +74,7 @@
 	-->
 	<Panel>
 	<views:StartupStatusView Name="StartupStatus" IsVisible="{Binding !IsReady}" />
-	<TabControl Name="MainTabControl" Margin="8,4,8,0" IsVisible="{Binding IsReady}" IsEnabled="{Binding !IsConfirmingClose}">
+	<TabControl Name="MainTabControl" Margin="8,4,8,0" IsVisible="{Binding IsReady}" IsEnabled="{Binding !IsAskingAboutClose}">
 		<!-- CM6 (decision D44): search files, created and edited safely; no searching, no availability. -->
 		<TabItem Name="SearchesTab" Header="Searches">
 			<views:SearchesView Name="SearchesContent" DataContext="{Binding Searches}" />
@@ -199,6 +199,26 @@
 	  thread) and then closes; meanwhile the tabs can't be used and the question says that it is stopping. Never for the
 	  automatic restart's or the operating system's end.
 	-->
+	<!--
+	  Since v0.4.0's phase 22b (D151): the user's close while Beam is on (a receiver, a send, or settings that arrived and wait for
+	  their import) asks first: Keep Campertron open (the default, Escape) or Stop Beam and close, which stops it, discards what
+	  arrived and then asks the monitoring's question below if the monitoring is on. An import's apply is waited for before either.
+	-->
+	<Border Name="BeamCloseConfirmationScrim" Background="{DynamicResource SystemControlBackgroundAltMediumHighBrush}" IsVisible="{Binding IsConfirmingBeamClose}">
+		<Border Name="BeamCloseConfirmation" Classes="card notice" MaxWidth="560" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+			<StackPanel Spacing="12">
+				<TextBlock Name="BeamCloseHeading" Classes="sectionHeading" Margin="0" Text="{x:Static app:DesktopTransferWording.BeamCloseHeading}"
+				           AutomationProperties.HeadingLevel="1" />
+				<TextBlock Name="BeamCloseText" Classes="body" Text="{x:Static app:DesktopTransferWording.BeamCloseText}" />
+				<WrapPanel Name="BeamCloseChoices" Orientation="Horizontal">
+					<Button Name="KeepBeamOpenButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.BeamKeepOpenLabel}" Command="{Binding KeepBeamOpenCommand}"
+					        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.BeamKeepOpenHelp}" />
+					<Button Name="StopBeamAndCloseButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.BeamStopAndCloseLabel}" Command="{Binding StopBeamAndCloseCommand}"
+					        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.BeamStopAndCloseHelp}" />
+				</WrapPanel>
+			</StackPanel>
+		</Border>
+	</Border>
 	<Border Name="CloseConfirmationScrim" Background="{DynamicResource SystemControlBackgroundAltMediumHighBrush}" IsVisible="{Binding IsConfirmingClose}">
 		<Border Name="CloseConfirmation" Classes="card notice" MaxWidth="560" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
 			<StackPanel Spacing="12">

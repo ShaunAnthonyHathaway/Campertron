@@ -3,6 +3,7 @@ using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.Transfer;
 using CampertronLibrary.function.Transfer.Apply;
+using CampertronLibrary.function.Transfer.Beam.Flow;
 using CampertronLibrary.function.Transfer.Files;
 using CampertronLibrary.function.Transfer.Flow;
 using ReactiveUI.Reactive;
@@ -35,6 +36,9 @@ namespace Campertron.ViewModels
     {
         internal Action<string> Begin { get; init; } = Name => { };
         internal Action<Action>? Post { get; init; }
+        // since v0.4.0's phase 22b (D151): this card's Beam (its one activity, the clock and this computer's addresses), made at its
+        // first use; null: the system's
+        internal Func<BeamApplication>? NewBeam { get; init; }
     }
 
     // what a file dialog gave: a file on this computer (its full path), nothing (cancelled), no dialog at all, or a file that is
@@ -62,7 +66,16 @@ namespace Campertron.ViewModels
         ImportPassphrase,
         ImportChoices,
         ImportPreview,
-        ImportResult
+        ImportResult,
+        // since v0.4.0's phase 22b (D151): Beam's send and receive (TransferViewModel.Beam.cs); what arrives goes on through the
+        // import's own stages
+        BeamSendChoices,
+        BeamSendTarget,
+        BeamSending,
+        BeamSendResult,
+        BeamReceiveSetup,
+        BeamListening,
+        BeamReceiveResult
     }
 
     // One check box of an export's or an import's choices: a settings file, a search file or a secret, as the shared choices
@@ -179,7 +192,7 @@ namespace Campertron.ViewModels
     //    starts, stops or restarts the monitoring, runs a search, refreshes the data or sends a test.
     //  - Cancel (or Escape) ends the workflow before a write and keeps nothing: no choice, package, preview or passphrase.
     // Used on the UI thread; its steps' ends come back to it.
-    public sealed class TransferViewModel : ViewModelBase
+    public sealed partial class TransferViewModel : ViewModelBase
     {
         private readonly TransferHostFacts _Facts;
         private readonly TransferSeams _Seams;
@@ -206,9 +219,9 @@ namespace Campertron.ViewModels
             ExportCommand = new RelayCommand(BeginExport, () => IsStart && CanAct);
             ImportCommand = new RelayCommand(BeginImport, () => IsStart && CanAct);
             CancelCommand = new RelayCommand(Cancel, () => !IsStart && CanAct);
-            DoneCommand = new RelayCommand(Cancel, () => (IsExportResult || IsImportResult) && CanAct);
-            IncludeAllSearchesCommand = new RelayCommand(() => ChooseAllSearches(true), () => (IsExportChoices || IsImportChoices) && CanAct);
-            LeaveAllSearchesOutCommand = new RelayCommand(() => ChooseAllSearches(false), () => (IsExportChoices || IsImportChoices) && CanAct);
+            DoneCommand = new RelayCommand(Cancel, () => (IsExportResult || IsImportResult || IsBeamSendResult || IsBeamReceiveResult) && CanAct);
+            IncludeAllSearchesCommand = new RelayCommand(() => ChooseAllSearches(true), () => (IsExportChoices || IsImportChoices || IsBeamSendChoices) && CanAct);
+            LeaveAllSearchesOutCommand = new RelayCommand(() => ChooseAllSearches(false), () => (IsExportChoices || IsImportChoices || IsBeamSendChoices) && CanAct);
             ChooseFileCommand = new RelayCommand(ChooseFile, () => (IsExportChoices || IsExportReview) && CanAct);
             WriteCommand = new RelayCommand(Write, () => IsExportReview && CanAct && (!DestinationExists || ReplaceConfirmed));
             BackToChoicesCommand = new RelayCommand(BackToChoices, () => (IsExportReview || IsExportResult) && CanAct);
@@ -219,6 +232,8 @@ namespace Campertron.ViewModels
             DontApplyCommand = new RelayCommand(DontApply, () => IsConfirmingApply);
             ChangeChoicesCommand = new RelayCommand(ChangeChoices, () => IsImportPreview && CanAct);
             ShowPreviewAgainCommand = new RelayCommand(ShowPreview, () => IsImportResult && CanShowPreviewAgain && CanAct);
+            // since v0.4.0's phase 22b (D151): Beam's send and receive
+            InitBeamCommands();
         }
 
         // the core's words the view binds (x:Static needs public constants; the words stay TransferFlowWording's)
@@ -283,6 +298,7 @@ namespace Campertron.ViewModels
                 this.RaisePropertyChanged(nameof(IsImportResult));
                 this.RaisePropertyChanged(nameof(IsChoosing));
                 this.RaisePropertyChanged(nameof(StepHeading));
+                RaiseBeamStages();
                 RefreshCommands();
             }
         }
@@ -295,7 +311,7 @@ namespace Campertron.ViewModels
         public bool IsImportPreview => Stage == TransferStage.ImportPreview;
         public bool IsImportResult => Stage == TransferStage.ImportResult;
         // the choices' check boxes are shown (export's or import's)
-        public bool IsChoosing => IsExportChoices || IsImportChoices;
+        public bool IsChoosing => IsExportChoices || IsImportChoices || IsBeamSendChoices;
 
         // the step's heading (the view gives it the focus when a step opens)
         public string StepHeading => Stage switch
@@ -305,6 +321,8 @@ namespace Campertron.ViewModels
             TransferStage.ExportResult => W.ExportHeading,
             TransferStage.ImportPreview => W.PreviewHeading,
             TransferStage.Start => W.Heading,
+            TransferStage.BeamSendChoices or TransferStage.BeamSendTarget or TransferStage.BeamSending or TransferStage.BeamSendResult => BeamFlowWording.SendTitle,
+            TransferStage.BeamReceiveSetup or TransferStage.BeamListening or TransferStage.BeamReceiveResult => BeamFlowWording.ReceiveTitle,
             _ => W.ImportHeading
         };
 
@@ -372,6 +390,8 @@ namespace Campertron.ViewModels
             Passphrase = string.Empty;
             PassphraseAgain = string.Empty;
             ImportPassphrase = string.Empty;
+            // since v0.4.0's phase 22b (D151): the window's end stops a receiver or a send and discards what arrived
+            EndBeam();
             RefreshCommands();
         }
 
@@ -431,7 +451,9 @@ namespace Campertron.ViewModels
         private void Unexpected(Exception? Error)
         {
             SetResult(null, W.Unexpected(Error?.GetType().Name ?? "unknown"), MessageSeverity.Error, Array.Empty<string>(), Array.Empty<string>());
-            Stage = Stage is TransferStage.ExportChoices or TransferStage.ExportReview ? TransferStage.ExportResult : TransferStage.ImportResult;
+            Stage = Stage is TransferStage.ExportChoices or TransferStage.ExportReview ? TransferStage.ExportResult
+                : Stage is TransferStage.BeamSendChoices or TransferStage.BeamSendTarget or TransferStage.BeamSending ? TransferStage.BeamSendResult
+                : Stage is TransferStage.BeamReceiveSetup or TransferStage.BeamListening ? TransferStage.BeamReceiveResult : TransferStage.ImportResult;
         }
 
         // ---- the card's own notice, a step's problem and a result ----
@@ -505,8 +527,14 @@ namespace Campertron.ViewModels
         public string? ResultText
         {
             get => _ResultText;
-            private set => this.RaiseAndSetIfChanged(ref _ResultText, value);
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _ResultText, value);
+                this.RaisePropertyChanged(nameof(ShowsCancel));
+            }
         }
+        // Cancel is offered until a result is shown, but not while a Beam receiver listens (its own Stop is there)
+        public bool ShowsCancel => ResultText == null && !IsBeamListening;
         public string ResultSeverity
         {
             get => _ResultSeverity;
@@ -596,7 +624,7 @@ namespace Campertron.ViewModels
 
         private void ChooseAllSearches(bool Chosen)
         {
-            if (_Choices != null && IsExportChoices)
+            if (_Choices != null && (IsExportChoices || IsBeamSendChoices))
             {
                 _Choices.ChooseAllSearches(Chosen);
             }
@@ -983,6 +1011,7 @@ namespace Campertron.ViewModels
             TransferImportSelection Selection = new TransferImportSelection(Package);
             _Selection = Selection;
             PackageText = Visible(TransferImportWording.PackageWords(Package));
+            this.RaisePropertyChanged(nameof(CameByBeam));
             HoldsText = F.Holds(Selection.Files.Count, Selection.Searches.Count, Selection.Secrets.Count);
             NotOffered = Array.Empty<string>();
             FillChoices(
@@ -1018,6 +1047,11 @@ namespace Campertron.ViewModels
         public void ShowPreview()
         {
             if (!(IsImportChoices || (IsImportResult && CanShowPreviewAgain)) || !CanAct || _Package == null || _Selection == null)
+            {
+                return;
+            }
+            // since v0.4.0's phase 22b (D151): what arrived by Beam, unused for 15 minutes, is gone
+            if (!ReceivedStillUsable())
             {
                 return;
             }
@@ -1100,6 +1134,10 @@ namespace Campertron.ViewModels
             {
                 return;
             }
+            if (!ReceivedStillUsable())
+            {
+                return;
+            }
             TransferPreview Preview = _Preview;
             _Preview = null;
             IsConfirmingApply = false;
@@ -1129,6 +1167,13 @@ namespace Campertron.ViewModels
             }
             //a refused apply wrote nothing: a new preview of the same choices may be applied
             CanShowPreviewAgain = Result.Outcome == TransferApplyOutcome.Refused;
+            // since v0.4.0's phase 22b (D151): what arrived by Beam is discarded once it was applied or the apply failed
+            if (Result.Outcome != TransferApplyOutcome.Refused)
+            {
+                StopBeamTimer();
+                _Received?.Discard();
+                _Received = null;
+            }
             PreviewParts.Clear();
             Stage = TransferStage.ImportResult;
             if (Result.Applied)
@@ -1160,6 +1205,12 @@ namespace Campertron.ViewModels
             {
                 return;
             }
+            // since v0.4.0's phase 22b (D151): Cancel stops a send or a receiver first; their end is shown, then Done
+            if (CancelBeamFirst())
+            {
+                return;
+            }
+            DiscardBeam();
             _Choices = null;
             _Destination = null;
             _Package = null;
@@ -1234,6 +1285,7 @@ namespace Campertron.ViewModels
             DontApplyCommand.Refresh();
             ChangeChoicesCommand.Refresh();
             ShowPreviewAgainCommand.Refresh();
+            RefreshBeamCommands();
             this.RaisePropertyChanged(nameof(ShowsCantApply));
         }
 

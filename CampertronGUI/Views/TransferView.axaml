@@ -37,6 +37,11 @@
 				        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.ExportHelp}" ToolTip.Tip="{x:Static app:DesktopTransferWording.ExportHelp}" />
 				<Button Name="ImportSettingsButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ImportLabel}" Command="{Binding ImportCommand}"
 				        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.ImportHelp}" ToolTip.Tip="{x:Static app:DesktopTransferWording.ImportHelp}" />
+				<!-- since v0.4.0's phase 22b (D151): Beam's send and receive -->
+				<Button Name="SendBeamButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.SendBeamLabel}" Command="{Binding SendBeamCommand}"
+				        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.SendBeamHelp}" ToolTip.Tip="{x:Static app:DesktopTransferWording.SendBeamHelp}" />
+				<Button Name="ReceiveBeamButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ReceiveBeamLabel}" Command="{Binding ReceiveBeamCommand}"
+				        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.ReceiveBeamHelp}" ToolTip.Tip="{x:Static app:DesktopTransferWording.ReceiveBeamHelp}" />
 			</WrapPanel>
 
 			<!-- a step's heading (it takes the focus when a step opens) -->
@@ -58,10 +63,26 @@
 				</ItemsControl>
 			</StackPanel>
 
+			<!-- ==== Beam's send (since phase 22b): its explanation; its choices are the export's check boxes below ==== -->
+			<StackPanel Name="BeamSendChoicesPanel" Spacing="10" IsVisible="{Binding IsBeamSendChoices}">
+				<TextBlock Name="BeamSendExplanationText" Classes="body" Text="{x:Static vm:TransferViewModel.BeamSendExplanation}" />
+				<TextBlock Name="BeamNeverSentText" Classes="secondary body" Text="{x:Static vm:TransferViewModel.BeamNeverSent}" />
+				<ItemsControl Name="BeamNotOfferedList" ItemsSource="{Binding NotOffered}" IsVisible="{Binding HasNotOffered}">
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="x:String">
+							<views:SeverityBlock Severity="Warning" Margin="0,0,0,4">
+								<TextBlock Classes="body" Text="{Binding}" />
+							</views:SeverityBlock>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+			</StackPanel>
+
 			<!-- the choices' check boxes (export's and import's): the settings files, the search files, the secrets apart -->
 			<StackPanel Name="TransferChoicesPanel" Spacing="10" IsVisible="{Binding IsChoosing}">
 				<StackPanel Name="ImportFactsPanel" Spacing="4" IsVisible="{Binding IsImportChoices}">
 					<TextBlock Name="ImportExplanationText" Classes="body" Text="{x:Static vm:TransferViewModel.ImportExplanation}" />
+					<TextBlock Name="CameByBeamText" Classes="body" Text="{x:Static vm:TransferViewModel.BeamCameByBeam}" IsVisible="{Binding CameByBeam}" />
 					<TextBlock Name="PackageFactsText" Classes="body" Text="{Binding PackageText}" />
 					<TextBlock Name="PackageHoldsText" Classes="body" Text="{Binding HoldsText}" />
 				</StackPanel>
@@ -102,6 +123,7 @@
 						<TextBlock Name="TransferSecretsHeading" Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.SecretsHeading}" AutomationProperties.HeadingLevel="4" />
 						<TextBlock Classes="body" Text="{x:Static vm:TransferViewModel.SecretsExplanation}" IsVisible="{Binding IsExportChoices}" />
 						<TextBlock Classes="body" Text="{x:Static app:DesktopTransferWording.ImportSecretsNote}" IsVisible="{Binding IsImportChoices}" />
+						<TextBlock Name="BeamSecretsExplanationText" Classes="body" Text="{x:Static vm:TransferViewModel.BeamSecretsExplanation}" IsVisible="{Binding IsBeamSendChoices}" />
 						<ItemsControl Name="TransferSecretsList" ItemsSource="{Binding Secrets}" AutomationProperties.Name="{x:Static app:DesktopTransferWording.SecretsName}">
 							<ItemsControl.ItemTemplate>
 								<DataTemplate x:DataType="vm:TransferChoice">
@@ -170,6 +192,123 @@
 					<views:SecretTextBox Name="PassphraseAgainBox" PasswordChar="&#x2022;" Text="{Binding PassphraseAgain}"
 					                     AutomationProperties.Name="{x:Static app:DesktopTransferWording.PassphraseAgainLabel}" />
 				</StackPanel>
+			</StackPanel>
+
+			<!-- ==== Beam's send: the receiver's address, port and code, the summary and the question ==== -->
+			<StackPanel Name="BeamSendTargetPanel" Spacing="6" IsVisible="{Binding IsBeamSendTarget}">
+				<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.AddressLabel}" Target="{Binding #BeamAddressBox}" />
+				<TextBox Name="BeamAddressBox" Text="{Binding BeamAddress}" MaxLength="45"
+				         AutomationProperties.Name="{x:Static app:DesktopTransferWording.AddressLabel}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.AddressHelp}" />
+				<views:SeverityBlock Name="BeamAddressErrorBlock" Severity="Error">
+					<TextBlock Name="BeamAddressErrorText" Classes="body" Text="{Binding BeamAddressError}" IsVisible="{Binding HasBeamAddressError}" />
+				</views:SeverityBlock>
+				<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.PortLabel}" Target="{Binding #BeamPortBox}" />
+				<TextBox Name="BeamPortBox" Text="{Binding BeamPort}" MaxLength="5" MaxWidth="160" HorizontalAlignment="Left"
+				         AutomationProperties.Name="{x:Static app:DesktopTransferWording.PortLabel}" />
+				<views:SeverityBlock Name="BeamPortErrorBlock" Severity="Error">
+					<TextBlock Name="BeamPortErrorText" Classes="body" Text="{Binding BeamPortError}" IsVisible="{Binding HasBeamPortError}" />
+				</views:SeverityBlock>
+				<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.CodeLabel}" Target="{Binding #BeamCodeBox}" />
+				<views:SecretTextBox Name="BeamCodeBox" PasswordChar="&#x2022;" Text="{Binding PairingCode}" MaxLength="64"
+				                     AutomationProperties.Name="{x:Static app:DesktopTransferWording.CodeLabel}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.CodeHelp}" />
+				<views:SeverityBlock Name="BeamCodeErrorBlock" Severity="Error">
+					<TextBlock Name="BeamCodeErrorText" Classes="body" Text="{Binding BeamCodeError}" IsVisible="{Binding HasBeamCodeError}" />
+				</views:SeverityBlock>
+				<TextBlock Name="BeamSummaryText" Classes="body" Text="{Binding BeamSummary}" TextWrapping="Wrap" Margin="0,6,0,0" />
+				<TextBlock Name="BeamSummarySecretsText" Classes="body" Text="{Binding BeamSummarySecrets}" TextWrapping="Wrap" />
+				<views:SeverityBlock Name="BeamDeliveryOnlyBlock" Severity="Info">
+					<TextBlock Name="BeamDeliveryOnlyText" Classes="body" Text="{x:Static vm:TransferViewModel.BeamDeliveryOnly}" IsVisible="{Binding IsBeamSendTarget}" />
+				</views:SeverityBlock>
+				<Border Name="SendConfirmation" Classes="card notice" IsVisible="{Binding IsConfirmingSend}">
+					<StackPanel Spacing="8">
+						<TextBlock Name="SendConfirmationHeading" Classes="sectionHeading" Margin="0" Text="{x:Static app:DesktopTransferWording.SendConfirmHeading}"
+						           AutomationProperties.HeadingLevel="4" />
+						<WrapPanel Orientation="Horizontal">
+							<Button Name="DontSendButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.DontSendLabel}" Command="{Binding DontSendCommand}"
+							        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.DontSendHelp}" />
+							<Button Name="SendNowButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.SendNowLabel}" Command="{Binding SendNowCommand}" />
+						</WrapPanel>
+					</StackPanel>
+				</Border>
+			</StackPanel>
+
+			<!-- ==== Beam's send under way: its step and a named progress bar; Cancel (Escape) stops it ==== -->
+			<StackPanel Name="BeamSendingPanel" Spacing="6" IsVisible="{Binding IsBeamSending}">
+				<ProgressBar Name="BeamSendProgressBar" IsIndeterminate="True" AutomationProperties.Name="{x:Static app:DesktopTransferWording.SendProgressName}" />
+				<TextBlock Name="BeamStepTextBlock" Classes="body" Text="{Binding BeamStepText}" AutomationProperties.LiveSetting="Polite" />
+			</StackPanel>
+
+			<!-- ==== Beam's receiver: who may send, the port; nothing listens until Start ==== -->
+			<StackPanel Name="BeamReceiveSetupPanel" Spacing="6" IsVisible="{Binding IsBeamReceiveSetup}">
+				<TextBlock Name="BeamReceiveExplanationText" Classes="body" Text="{x:Static vm:TransferViewModel.BeamReceiveExplanation}" />
+				<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.ScopeHeading}" AutomationProperties.HeadingLevel="4" />
+				<RadioButton Name="ThisComputerOnlyRadio" GroupName="BeamScope" IsChecked="{Binding ReceiveThisComputerOnly}"
+				             AutomationProperties.Name="{x:Static app:DesktopTransferWording.ThisComputerOnlyLabel}">
+					<TextBlock Text="{x:Static app:DesktopTransferWording.ThisComputerOnlyLabel}" TextWrapping="Wrap" />
+				</RadioButton>
+				<RadioButton Name="LocalNetworkRadio" GroupName="BeamScope" IsChecked="{Binding ReceiveOnLocalNetwork}"
+				             AutomationProperties.Name="{x:Static app:DesktopTransferWording.LocalNetworkLabel}">
+					<TextBlock Text="{x:Static app:DesktopTransferWording.LocalNetworkLabel}" TextWrapping="Wrap" />
+				</RadioButton>
+				<StackPanel Name="LocalAddressPanel" Spacing="4" Margin="28,0,0,0" IsVisible="{Binding ReceiveOnLocalNetwork}">
+					<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.LocalAddressLabel}" Target="{Binding #LocalAddressBox}" />
+					<ComboBox Name="LocalAddressBox" ItemsSource="{Binding LocalAddresses}" SelectedItem="{Binding SelectedLocalAddress}" MinWidth="200"
+					          AutomationProperties.Name="{x:Static app:DesktopTransferWording.LocalAddressLabel}">
+						<ComboBox.ItemTemplate>
+							<DataTemplate x:DataType="vm:BeamAddressOption">
+								<TextBlock Text="{Binding Label}" />
+							</DataTemplate>
+						</ComboBox.ItemTemplate>
+					</ComboBox>
+					<views:SeverityBlock Name="NoLocalAddressBlock" Severity="Warning">
+						<TextBlock Name="NoLocalAddressText" Classes="body" Text="{x:Static vm:TransferViewModel.NoLocalAddressText}" IsVisible="{Binding NoLocalAddress}" />
+					</views:SeverityBlock>
+					<TextBlock Name="LocalNetworkNoteText" Classes="secondary body" Text="{x:Static vm:TransferViewModel.BeamLocalNetworkNote}" />
+				</StackPanel>
+				<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.ReceivePortLabel}" Target="{Binding #ReceivePortBox}" />
+				<TextBox Name="ReceivePortBox" Text="{Binding ReceivePort}" MaxLength="5" MaxWidth="160" HorizontalAlignment="Left"
+				         AutomationProperties.Name="{x:Static app:DesktopTransferWording.ReceivePortLabel}" AutomationProperties.HelpText="{x:Static vm:TransferViewModel.BeamPortHelp}" />
+				<TextBlock Classes="secondary body" Text="{x:Static vm:TransferViewModel.BeamPortHelp}" />
+				<views:SeverityBlock Name="ReceivePortErrorBlock" Severity="Error">
+					<TextBlock Name="ReceivePortErrorText" Classes="body" Text="{Binding ReceivePortError}" IsVisible="{Binding HasReceivePortError}" />
+				</views:SeverityBlock>
+			</StackPanel>
+
+			<!-- ==== Beam's receiver while it is on: its state (a live region, never the code), where, the port, the code on screen only,
+			     the time left; Stop (Escape) ==== -->
+			<StackPanel Name="BeamListeningPanel" Spacing="8" IsVisible="{Binding IsBeamListening}">
+				<views:SeverityBlock Name="ListenStatusBlock" Severity="Info">
+					<TextBlock Name="ListenStatusText" Classes="body" Text="{Binding ListenStatus}" IsVisible="{Binding ListenStatus, Converter={x:Static ObjectConverters.IsNotNull}}"
+					           AutomationProperties.LiveSetting="Polite" />
+				</views:SeverityBlock>
+				<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.ReceiverOnHeading}" AutomationProperties.HeadingLevel="4" />
+				<WrapPanel Orientation="Horizontal">
+					<TextBlock Name="ListenWhereText" Classes="body" Text="{Binding ListenWhere}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,4" />
+					<Button Name="CopyAddressButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.CopyAddressLabel}" Command="{Binding CopyAddressCommand}" />
+				</WrapPanel>
+				<WrapPanel Orientation="Horizontal">
+					<TextBlock Name="ListenPortTextBlock" Classes="body" Text="{Binding ListenPortText}" VerticalAlignment="Center" Margin="0,0,8,4" />
+					<Button Name="CopyPortButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.CopyPortLabel}" Command="{Binding CopyPortCommand}" />
+				</WrapPanel>
+				<StackPanel Name="CodePanel" Spacing="4" IsVisible="{Binding HasShownCode}">
+					<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopTransferWording.CodeHeading}" AutomationProperties.HeadingLevel="4" />
+					<views:ScreenOnlyText Name="ShownCodeText" Text="{Binding ShownCode}" FontFamily="{DynamicResource ContentControlThemeFontFamily}" FontSize="28" FontWeight="SemiBold"
+					                      LetterSpacing="2" TextWrapping="Wrap" />
+					<TextBlock Classes="secondary body" Text="{x:Static vm:TransferViewModel.BeamCodeNote}" />
+					<WrapPanel Orientation="Horizontal">
+						<Button Name="CopyCodeButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.CopyCodeLabel}" Command="{Binding CopyCodeCommand}" />
+						<Button Name="SpellCodeButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.SpellCodeLabel}" Command="{Binding SpellCodeCommand}"
+						        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.SpellCodeHelp}" />
+					</WrapPanel>
+					<TextBlock Name="SpelledCodeText" Classes="body" Focusable="True" Text="{Binding SpelledCode}" IsVisible="{Binding HasSpelledCode}"
+					           AutomationProperties.Name="{x:Static app:DesktopTransferWording.SpelledLabel}" />
+				</StackPanel>
+				<TextBlock Name="CopyStatusText" Classes="secondary body" Text="{Binding CopyStatus}" IsVisible="{Binding CopyStatus, Converter={x:Static ObjectConverters.IsNotNull}}"
+				           AutomationProperties.LiveSetting="Polite" />
+				<TextBlock Name="TimeLeftTextBlock" Classes="body" Text="{Binding TimeLeftText}" />
+				<views:SeverityBlock Name="LastMinuteBlock" Severity="Warning" IsVisible="{Binding IsLastMinute}">
+					<TextBlock Name="LastMinuteText" Classes="body" Text="{Binding TimeLeftText}" IsVisible="{Binding IsLastMinute}" />
+				</views:SeverityBlock>
 			</StackPanel>
 
 			<!-- ==== import: an encrypted package's passphrase ==== -->
@@ -279,6 +418,16 @@
 				        IsVisible="{Binding IsExportReview}" />
 				<Button Name="BackToChoicesAfterFailureButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.BackToChoicesLabel}" Command="{Binding BackToChoicesCommand}"
 				        IsVisible="{Binding ExportFailed}" />
+				<Button Name="ContinueToReceiverButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ContinueLabel}" Command="{Binding ContinueToReceiverCommand}"
+				        IsVisible="{Binding IsBeamSendChoices}" />
+				<Button Name="SendButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.SendLabel}" Command="{Binding AskToSendCommand}"
+				        IsVisible="{Binding IsBeamSendTarget}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.SendHelp}" />
+				<Button Name="BackToSendChoicesButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.BackToSendChoicesLabel}" Command="{Binding BackToSendChoicesCommand}"
+				        IsVisible="{Binding IsBeamSendTarget}" />
+				<Button Name="StartReceiverButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.StartReceiverLabel}" Command="{Binding StartReceiverCommand}"
+				        IsVisible="{Binding IsBeamReceiveSetup}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.StartReceiverHelp}" />
+				<Button Name="StopReceiverButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.StopReceiverLabel}" Command="{Binding StopReceiverCommand}"
+				        IsVisible="{Binding IsBeamListening}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.StopReceiverHelp}" />
 				<Button Name="UnlockButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.UnlockLabel}" Command="{Binding UnlockCommand}"
 				        IsVisible="{Binding IsImportPassphrase}" />
 				<Button Name="ShowPreviewButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.ShowPreviewLabel}" Command="{Binding ShowPreviewCommand}"
@@ -292,7 +441,7 @@
 				<Button Name="TransferDoneButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.DoneLabel}" Command="{Binding DoneCommand}"
 				        IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNotNull}}" />
 				<Button Name="TransferCancelButton" Margin="0,0,8,4" Content="{x:Static app:DesktopTransferWording.CancelLabel}" Command="{Binding CancelCommand}"
-				        IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNull}}"
+				        IsVisible="{Binding ShowsCancel}"
 				        AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.CancelHelp}" />
 			</WrapPanel>
 		</StackPanel>

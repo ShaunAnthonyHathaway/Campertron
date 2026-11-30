@@ -268,7 +268,12 @@ namespace CampertronGUITests
             {
                 Assert.That(ReferencedMembers(Attach).Where(M => M.StartsWith("CampertronLibrary.function.Transfer", StringComparison.Ordinal)), Is.Empty, Attach.Name);
             }
-            Assert.That(typeof(TransferViewModel).Assembly.GetTypes().Where(T => T.Name.Contains("Beam", StringComparison.OrdinalIgnoreCase)), Is.Empty, "no Beam");
+            // since v0.4.0's phase 22b (D151) the card's Beam, an adapter of Beam's flow only: one type of its own (the address list's
+            // row), and no member of the protocol core or the network layer reached (BeamBoundaryTests: by name, in every source)
+            Assert.That(typeof(TransferViewModel).Assembly.GetTypes().Where(T => T.Name.Contains("Beam", StringComparison.OrdinalIgnoreCase)).Select(T => T.Name),
+                Is.EqualTo(new[] { "BeamAddressOption" }), "the card's Beam is the flow's adapter");
+            Assert.That(Members.Where(M => M.StartsWith("CampertronLibrary.function.Transfer.Beam.", StringComparison.Ordinal) && !M.StartsWith("CampertronLibrary.function.Transfer.Beam.Flow.", StringComparison.Ordinal)),
+                Is.Empty, "the card reaches Beam only through its flow");
 
             // its own words name no allow-list, kind, file, key, limit or cipher, and no other host's place (the transfer core's and the
             // form layer's word constants it shows are theirs: the C# compiler copies them into its code; no other library constant,

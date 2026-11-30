@@ -41,7 +41,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
             Prompts.Say(BF.NeverSent);
             if (Seams.HasUnsavedChanges())
             {
-                InteractiveTransfer.Result(Prompts, W.SendUnsaved, MessageSeverity.Error);
+                InteractiveTransfer.Result(Prompts, BF.SendUnsaved, MessageSeverity.Error);
                 return InteractiveStep.Done;
             }
             if (!Prompts.Terminal.CanHideInput)
@@ -53,7 +53,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
             var Choices = new TransferExportChoices(TransferExport.Offer(Settings));
             if (!Choices.HasAnything)
             {
-                InteractiveTransfer.Result(Prompts, W.NothingToSend, MessageSeverity.Info);
+                InteractiveTransfer.Result(Prompts, BF.NothingToSend, MessageSeverity.Info);
                 return InteractiveStep.Done;
             }
             foreach (string Name in Choices.SearchesNotOffered)
@@ -185,7 +185,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                             else if ((Key == TerminalInputKind.Escape || Key == TerminalInputKind.Interrupt) && !Stopping)
                             {
                                 Stopping = true;
-                                Lines.Say(W.StoppingSend);
+                                Lines.Say(BF.StoppingSend);
                                 Flow.Cancel();
                             }
                         }
@@ -412,7 +412,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                             else if ((Key == TerminalInputKind.Escape || Key == TerminalInputKind.Interrupt) && !Stopping)
                             {
                                 Stopping = true;
-                                Lines.Say(W.StoppingReceiver);
+                                Lines.Say(BF.StoppingReceiver);
                                 Flow.Stop();
                             }
                         }

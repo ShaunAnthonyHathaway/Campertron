@@ -14,12 +14,19 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         internal const string Send = "Send settings by Beam";
         internal const string Receive = "Receive settings by Beam";
         internal const string SendTitle = "Send settings by Beam";
+        // what Beam is, beside Export and Import (the console's menu and the desktop card's description)
+        internal const string Note = "Beam sends the settings you choose straight to another Campertron that is receiving, or receives them from one; settings that arrive change nothing until you confirm them here.";
         internal const string ReceiveTitle = "Receive settings by Beam";
 
         internal const string SendExplanation = "Beam sends the saved settings files and the search files you choose straight to a Campertron that is receiving, on this computer or on another computer of your network. Type the address, the port and the pairing code that the receiver shows. Only what is saved is sent.";
         internal const string ReceiveExplanation = "Beam receives settings straight from another Campertron, for one transfer. The receiver shows an address, a port and a one-use pairing code to type at the sender; it stops by itself after one transfer or after 10 minutes. What arrives is shown here first, and nothing is changed until you confirm it here.";
         internal const string NeverSent = "Web.yaml (the web UI's settings), Camp.History, the campground data, backups and every other file are never sent.";
         internal const string SecretsExplanation = "Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you choose each one. Settings with a secret are encrypted for this one transfer: no passphrase is needed.";
+        // since phase 22b (D151) shared by both UIs: a send refused before its choices, and a stop under way
+        internal const string SendUnsaved = "Save or discard your unsaved changes to the settings or search files first; nothing was sent.";
+        internal const string NothingToSend = "There is nothing to send: the settings folder has no settings file and no search file.";
+        internal const string StoppingReceiver = "Stopping the receiver.";
+        internal const string StoppingSend = "Stopping the send.";
         internal const string DeliveryOnly = "The receiver decides: a receipt says only that the receiver has the settings. Whether they are applied is decided by the person at the receiver, and this Campertron is never told.";
 
         // ---- receiving: the choices ----
@@ -31,7 +38,7 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         internal const string NoLocalAddress = "This computer has no local network address that Beam can use now. Choose This computer only, or connect to a network first.";
         internal const string AddressQuestion = "Which of this computer's addresses?";
         internal static string AddressChoice(string Address, string Interface) => Interface.Length == 0 ? Address : Address + " (" + Interface + ")";
-        internal static string PortHelp => "The port to listen on, from " + Number(BeamFlowRules.LowestPort) + " to " + Number(BeamFlowRules.HighestPort) + ". " + BeamFlowRules.RecommendedPort.ToString(CultureInfo.InvariantCulture) + " is recommended; any free port will do, and the sender types the same one.";
+        internal static string PortHelp => "The port to listen on, from " + BeamFlowRules.LowestPort.ToString(CultureInfo.InvariantCulture) + " to " + BeamFlowRules.HighestPort.ToString(CultureInfo.InvariantCulture) + ". " + BeamFlowRules.RecommendedPort.ToString(CultureInfo.InvariantCulture) + " is recommended; any free port will do, and the sender types the same one.";
         internal const string StartQuestion = "Start the receiver now?";
         internal const string NotStarted = "The receiver was not started.";
 
