@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
+using CampertronLibrary.function.Transfer;
 using CampertronLibrary.function.Transfer.Beam;
 using static CampertronUnitTests.function.Beam.BeamTesting;
 
@@ -21,7 +23,7 @@ namespace CampertronUnitTests.function.Beam
             }));
             // the core's namespace and, since phase 21b, the network's
             Type[] Types = typeof(BeamProtocol).Assembly.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.Beam" || T.Namespace == "CampertronLibrary.function.Transfer.Beam.Network"
-                || T.Namespace == "CampertronLibrary.function.Transfer.Beam.SelfTest").ToArray();
+                || T.Namespace == "CampertronLibrary.function.Transfer.Beam.SelfTest" || T.Namespace == "CampertronLibrary.function.Transfer.Beam.Flow").ToArray();
             Assert.That(Types, Is.Not.Empty);
             Assert.That(Types.Where(T => T.IsPublic || T.IsNestedPublic).Select(T => T.Name), Is.Empty);
             // every static field is read-only: no receiver, session or seam is kept in a static
@@ -75,38 +77,85 @@ namespace CampertronUnitTests.function.Beam
             }
         }
 
+        // Since v0.4.0's phase 22 (D150) the applications use Beam, but only through its flow (Beam/Flow: BeamApplication,
+        // BeamReceiveFlow, BeamSendFlow, BeamFlowRules, BeamFlowWording, BeamReceivedPackage, BeamReceiveAddress and their views):
+        // outside function/Transfer/Beam no source names the protocol core, the network layer or their results, by a whole
+        // identifier, and no namespace of Beam but the flow's. In this phase only the interactive console's files use it.
+        private static readonly string[] CoreAndNetworkTypes =
+        {
+            "BeamSender", "BeamReceiver", "BeamReceived", "BeamCode", "BeamConnection", "BeamDeterministic", "BeamProtocol", "BeamCrypto", "BeamSession", "BeamTranscript",
+            "BeamResult", "BeamWording", "BeamProblem", "BeamOutcome", "BeamOptions", "BeamPackageBuilder", "BeamPackageJudge", "BeamReceiptCode",
+            "BeamListener", "BeamListenerOptions", "BeamListenerStatus", "BeamListenerState", "BeamSend", "BeamSendOptions", "BeamSendStatus", "BeamSendState",
+            "BeamActivity", "BeamTcpConnection", "BeamNetwork", "BeamAddresses", "BeamBinding", "BeamScope", "BeamReceiverSettings", "BeamLocalAddress", "BeamHandoff"
+        };
+
         [Test]
-        public void NoApplication_AndNothingElseInTheLibrary_UsesTheCoreYet()
+        public void TheApplications_UseBeamOnlyThroughItsFlow_AndOnlyTheInteractiveConsoleYet()
         {
             string Root = RepositoryRoot();
             string Beam = Path.Join(Root, "CampertronLibrary", "function", "Transfer", "Beam") + Path.DirectorySeparatorChar;
+            var Users = new List<string>();
             foreach (string Project in new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" })
             {
                 foreach (string Source in Directory.EnumerateFiles(Path.Join(Root, Project), "*.cs*", SearchOption.AllDirectories))
                 {
-                    string Relative = Path.GetRelativePath(Root, Source);
-                    if (Source.StartsWith(Beam, StringComparison.Ordinal) || Relative.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) || Relative.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
+                    string Relative = Path.GetRelativePath(Root, Source).Replace('\\', '/');
+                    if (Source.StartsWith(Beam, StringComparison.Ordinal) || Relative.Contains("/obj/") || Relative.Contains("/bin/"))
                     {
                         continue;
                     }
                     string Text = File.ReadAllText(Source);
                     // since Beam's native validation (TD-73) the release self-test's public entry, beside the transfer's, names the
                     // self-test only: its using directive and its one call, nothing else of Beam
-                    if (Relative.Replace('\\', '/') == "CampertronLibrary/function/Transfer/SelfTest/BeamSelfTestCommand.cs")
+                    if (Relative == "CampertronLibrary/function/Transfer/SelfTest/BeamSelfTestCommand.cs")
                     {
                         Assert.That(Text.Split("using CampertronLibrary.function.Transfer.Beam.SelfTest;").Length - 1, Is.EqualTo(1));
                         Assert.That(Text.Split("BeamSelfTest.Run()").Length - 1, Is.EqualTo(1));
                         Text = Text.Replace("using CampertronLibrary.function.Transfer.Beam.SelfTest;", "").Replace("BeamSelfTest.Run()", "").Replace("BeamSelfTest.Report", "");
                     }
-                    foreach (string Word in new[] { "Transfer.Beam", "BeamSender", "BeamReceiver", "BeamCode", "BeamConnection", "BeamDeterministic", "BeamProtocol",
-                        "BeamListener", "BeamSend", "BeamActivity", "BeamTcpConnection", "BeamNetwork", "BeamAddresses", "BeamBinding", "BeamScope" })
+                    foreach (string Word in CoreAndNetworkTypes)
                     {
-                        Assert.That(Text, Does.Not.Contain(Word), Relative + ": " + Word);
+                        Assert.That(Regex.IsMatch(Text, @"\b" + Word + @"\b"), Is.False, Relative + ": " + Word);
+                    }
+                    // no namespace of Beam but the flow's
+                    Assert.That(Regex.IsMatch(Text, @"Transfer\.Beam(?!\.Flow\b)"), Is.False, Relative + ": a namespace of Beam other than its flow");
+                    if (Text.Contains("Transfer.Beam.Flow", StringComparison.Ordinal))
+                    {
+                        Users.Add(Relative);
                     }
                 }
             }
+            Assert.That(Users.All(U => U.StartsWith("CampertronLibrary/function/Interactive/", StringComparison.Ordinal)), Is.True, string.Join(", ", Users));
+            Assert.That(Users, Does.Contain("CampertronLibrary/function/Interactive/Transfer/InteractiveBeam.cs"));
             // no project gained a package
             Assert.That(File.ReadAllText(Path.Join(Root, "CampertronLibrary", "CampertronLibrary.csproj")).Split("<PackageReference").Length - 1, Is.EqualTo(4));
+        }
+
+        // the flow's own files: no socket, no apply, no confirmation of its own, and the hand-off's one reader
+        [Test]
+        public void TheFlow_HasItsFiles_NamesNoSocket_AndHandsThePackageToTheSharedReaderOnly()
+        {
+            string Flow = Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam", "Flow");
+            Assert.That(Directory.EnumerateFiles(Flow, "*.cs").Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(new[]
+            {
+                "BeamApplication.cs", "BeamFlowWording.cs", "BeamHandoff.cs", "BeamReceiveFlow.cs", "BeamSendFlow.cs"
+            }));
+            string All = string.Join("\n", Directory.EnumerateFiles(Flow, "*.cs").Select(File.ReadAllText));
+            Assert.That(All, Does.Not.Contain("System.Net.Sockets").And.Not.Contain("Socket"));
+            foreach (string Word in new[] { "TransferApply", "TransferImport.", "TransferPackageFile", "File.", "Directory.", "Path.", "Console", "Environment." })
+            {
+                Assert.That(All, Does.Not.Contain(Word), Word);
+            }
+            string Handoff = File.ReadAllText(Path.Join(Flow, "BeamHandoff.cs"));
+            Assert.That(Handoff.Split("TransferPackageReader.Open(").Length - 1, Is.EqualTo(1));
+            Assert.That(Handoff.Split("TransferPackageReader.Unlock(").Length - 1, Is.EqualTo(1));
+            // the sender's package is the Export's shared construction, once
+            string Send = File.ReadAllText(Path.Join(Flow, "BeamSendFlow.cs"));
+            Assert.That(Send.Split("TransferExportFlow.Package(").Length - 1, Is.EqualTo(1));
+            Assert.That(Send, Does.Not.Contain("TransferPackageWriter").And.Not.Contain("TransferExport.Build("));
+            // the listener's limit is the transfer core's
+            Assert.That(File.ReadAllText(Path.Join(Flow, "BeamReceiveFlow.cs")), Does.Contain("PackageLimit = (uint)TransferFormat.MaxPackageBytes"));
+            Assert.That((int)BeamProtocol.MaxPackageBytes, Is.EqualTo(TransferFormat.MaxPackageBytes));
         }
 
         [Test]

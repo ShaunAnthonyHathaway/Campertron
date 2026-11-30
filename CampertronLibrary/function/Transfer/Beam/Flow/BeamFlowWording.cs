@@ -1,0 +1,117 @@
+using System.Globalization;
+using CampertronLibrary.function.Transfer.Flow;
+
+namespace CampertronLibrary.function.Transfer.Beam.Flow
+{
+    // The words of Beam's steps that every adapter shows (v0.4.0's phase 22, D150; written once here, as the transfer's steps'
+    // words are, TransferFlowWording, ER-37). A refusal's or an end's own sentence is BeamWording's; a package's, a preview's and
+    // an apply's are the transfer core's. Fixed words: never a code, a key, a value, a secret, a path or a system's text; an
+    // address and a port only where they are this receiver's own or what the person typed and the rules accepted.
+    internal static class BeamFlowWording
+    {
+        // ---- the names ----
+
+        internal const string Send = "Send settings by Beam";
+        internal const string Receive = "Receive settings by Beam";
+        internal const string SendTitle = "Send settings by Beam";
+        internal const string ReceiveTitle = "Receive settings by Beam";
+
+        internal const string SendExplanation = "Beam sends the saved settings files and the search files you choose straight to a Campertron that is receiving, on this computer or on another computer of your network. Type the address, the port and the pairing code that the receiver shows. Only what is saved is sent.";
+        internal const string ReceiveExplanation = "Beam receives settings straight from another Campertron, for one transfer. The receiver shows an address, a port and a one-use pairing code to type at the sender; it stops by itself after one transfer or after 10 minutes. What arrives is shown here first, and nothing is changed until you confirm it here.";
+        internal const string NeverSent = "Web.yaml (the web UI's settings), Camp.History, the campground data, backups and every other file are never sent.";
+        internal const string SecretsExplanation = "Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you choose each one. Settings with a secret are encrypted for this one transfer: no passphrase is needed.";
+        internal const string DeliveryOnly = "The receiver decides: a receipt says only that the receiver has the settings. Whether they are applied is decided by the person at the receiver, and this Campertron is never told.";
+
+        // ---- receiving: the choices ----
+
+        internal const string ScopeQuestion = "Who may send to this receiver?";
+        internal const string ThisComputerOnly = "This computer only";
+        internal const string LocalNetwork = "Local network (one of this computer's addresses)";
+        internal const string LocalNetworkNote = "A receiver on the local network can be reached by every device that can reach the address you choose. The pairing code protects it. A firewall on this computer may have to allow the port; Campertron changes no firewall.";
+        internal const string NoLocalAddress = "This computer has no local network address that Beam can use now. Choose This computer only, or connect to a network first.";
+        internal const string AddressQuestion = "Which of this computer's addresses?";
+        internal static string AddressChoice(string Address, string Interface) => Interface.Length == 0 ? Address : Address + " (" + Interface + ")";
+        internal static string PortHelp => "The port to listen on, from " + Number(BeamFlowRules.LowestPort) + " to " + Number(BeamFlowRules.HighestPort) + ". " + BeamFlowRules.RecommendedPort.ToString(CultureInfo.InvariantCulture) + " is recommended; any free port will do, and the sender types the same one.";
+        internal const string StartQuestion = "Start the receiver now?";
+        internal const string NotStarted = "The receiver was not started.";
+
+        // ---- receiving: while it is on ----
+
+        internal const string ReceiverOn = "The receiver is on. Type these at the sender:";
+        internal static string Where(bool LocalNetwork, IReadOnlyList<string> Addresses) =>
+            (LocalNetwork ? "Address: " : "Address (this computer only): ") + string.Join(" or ", Addresses);
+        internal static string Port(int Port) => "Port: " + Port.ToString(CultureInfo.InvariantCulture);
+        internal const string CodeLabel = "Pairing code";
+        internal const string CodeNote = "The pairing code works once, for this receiver only. Give it only to the person who sends.";
+        internal static string TimeLeft(TimeSpan Left)
+        {
+            int Minutes = (int)Math.Ceiling(Math.Max(0, Left.TotalMinutes));
+            return Minutes <= 1
+                ? "Less than a minute is left before the receiver stops by itself."
+                : "The receiver stops by itself in " + Minutes.ToString(CultureInfo.InvariantCulture) + " minutes if no sender pairs.";
+        }
+        internal static string AttemptFailed(int Left) => Left == 1
+            ? "A pairing attempt failed. 1 attempt is left before the receiver stops."
+            : "A pairing attempt failed. " + Left.ToString(CultureInfo.InvariantCulture) + " attempts are left before the receiver stops.";
+
+        internal static string ReceiveState(BeamReceiveState State) => State switch
+        {
+            BeamReceiveState.Starting => "Starting the receiver.",
+            BeamReceiveState.Listening => "Waiting for a sender.",
+            BeamReceiveState.Pairing => "A sender is connecting.",
+            BeamReceiveState.Receiving => "A sender paired: receiving the settings. The pairing code can't be used again.",
+            BeamReceiveState.Checking => "Checking the settings that arrived.",
+            BeamReceiveState.Stopping => "Stopping the receiver.",
+            BeamReceiveState.Arrived => "The settings arrived.",
+            BeamReceiveState.Refused => "The settings that arrived can't be used.",
+            BeamReceiveState.Failed => "The transfer failed.",
+            BeamReceiveState.Stopped => "The receiver stopped.",
+            _ => "The receiver stopped by itself."
+        };
+
+        // ---- receiving: what arrived ----
+
+        internal const string CameByBeam = "These settings came by Beam from another Campertron. Settings with a secret were encrypted for this one transfer; nothing about the sender is shown but the Campertron version that made them.";
+        internal const string PackageExpired = "The settings that arrived were not used for 15 minutes, so they were discarded. Nothing was changed. Start a receiver again to receive them again.";
+        internal const string NotForThisTransfer = "The settings that arrived can't be used: they are not a Campertron settings package made for this transfer, or they are damaged. Nothing was changed.";
+
+        // a refusal of the shared reader, as a receiver shows it
+        internal static string Refused(TransferFailure Failure) => Failure.Problem switch
+        {
+            TransferProblem.NotAPackage or TransferProblem.Damaged or TransferProblem.Unreadable or TransferProblem.WrongPassphraseOrChanged
+                or TransferProblem.PassphraseEmpty or TransferProblem.PassphraseTooShort or TransferProblem.PassphraseTooLong
+                or TransferProblem.PassphraseOnlySpaces or TransferProblem.PassphraseInvalid => NotForThisTransfer,
+            _ => Failure.Message
+        };
+
+        // ---- sending ----
+
+        internal const string SendAddressQuestion = "The receiver's address (the IP address it shows)";
+        internal const string SendPortQuestion = "The receiver's port";
+        internal const string CodeQuestion = "The pairing code the receiver shows";
+        internal static string SendSummary(string Address, int Port, int Files) =>
+            "Send " + Count(Files, "settings or search file", "settings and search files") + " to " + Address + ", port " + Port.ToString(CultureInfo.InvariantCulture) + ".";
+        internal static string SendSecrets(IReadOnlyList<string> Words) => "And these secrets, encrypted for this transfer: " + string.Join(", ", Words) + ".";
+        internal const string SendNoSecret = "No secret is sent. The settings travel encrypted on the way.";
+        internal const string SendQuestion = "Send these settings now?";
+        internal const string NothingSent = "Nothing was sent.";
+
+        internal static string SendStep(BeamSendStep Step) => Step switch
+        {
+            BeamSendStep.Connecting => "Connecting to the receiver.",
+            BeamSendStep.Pairing => "Pairing with the receiver.",
+            BeamSendStep.Proving => "Checking the pairing code with the receiver.",
+            BeamSendStep.Preparing => "The receiver was verified: making the settings ready.",
+            BeamSendStep.Sending => "Sending the settings.",
+            BeamSendStep.Waiting => "Waiting for the receiver's receipt.",
+            BeamSendStep.Delivered => "The receiver has the settings.",
+            BeamSendStep.Refused => "The receiver refused.",
+            BeamSendStep.Failed => "The send failed.",
+            BeamSendStep.Stopped => "The send was stopped.",
+            _ => "The send ran out of time."
+        };
+
+        private static string Number(int Value) => Value.ToString("N0", CultureInfo.InvariantCulture);
+        private static string Count(int Value, string Singular, string Plural) => Number(Value) + " " + (Value == 1 ? Singular : Plural);
+    }
+}

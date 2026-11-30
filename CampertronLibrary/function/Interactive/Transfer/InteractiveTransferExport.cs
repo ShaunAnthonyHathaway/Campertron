@@ -57,7 +57,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
             Prompts.Say(F.SecretsExplanation);
             while (true)
             {
-                Next Chosen = Choose(Prompts, Here, Choices);
+                Next Chosen = Choose(Prompts, Here, Choices, W.ChooseWhatToExport);
                 if (Chosen == Next.EndOfInput)
                 {
                     return InteractiveStep.EndOfInput;
@@ -114,8 +114,23 @@ namespace CampertronLibrary.function.Interactive.Transfer
             }
         }
 
-        // the choices, until Continue, Back (also Esc and Ctrl+C) or the end of the input; each number includes or leaves out
-        private static Next Choose(InteractivePrompts Prompts, InteractiveScreen Here, TransferExportChoices Choices)
+        // the choices, until Continue, Back (also Esc and Ctrl+C) or the end of the input; each number includes or leaves out.
+        // Since v0.4.0's phase 22 (D150) also a Beam send's, under its own title (InteractiveBeam)
+        internal static ExportChoice ChooseToSend(InteractivePrompts Prompts, InteractiveScreen Here, TransferExportChoices Choices, string Title) => Choose(Prompts, Here, Choices, Title) switch
+        {
+            Next.Continue => ExportChoice.Continue,
+            Next.Back => ExportChoice.Back,
+            _ => ExportChoice.EndOfInput
+        };
+
+        internal enum ExportChoice
+        {
+            Continue,
+            Back,
+            EndOfInput
+        }
+
+        private static Next Choose(InteractivePrompts Prompts, InteractiveScreen Here, TransferExportChoices Choices, string Title)
         {
             while (true)
             {
@@ -160,7 +175,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Actions.Add(() => Next.Continue);
                 Options.Add(W.BackToExportAndImport);
                 Actions.Add(() => Next.Back);
-                PromptResult<int> Picked = Prompts.Choose(W.ChooseWhatToExport, Options);
+                PromptResult<int> Picked = Prompts.Choose(Title, Options);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return Next.EndOfInput;

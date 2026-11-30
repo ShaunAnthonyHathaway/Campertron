@@ -17,6 +17,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
         internal const string Import = "Import settings";
         internal const string Choices = "Export or import";
         internal const string Note = "Export writes the saved settings and the search files you choose into one settings package file; Import reads one, shows what it would change, and changes nothing until you confirm.";
+        // since v0.4.0's phase 22 (D150)
+        internal const string BeamNote = "Beam sends the settings you choose straight to another Campertron that is receiving, or receives them from one; settings that arrive change nothing until you confirm them here.";
         internal const string BackToExportAndImport = "Back to Export and Import";
 
         // the settings folder is needed to export from it or import into it (the console never creates it here)
@@ -87,6 +89,27 @@ namespace CampertronLibrary.function.Interactive.Transfer
         internal const string ApplyChoice = "Apply the import";
         internal const string ChangeChoices = "Change what is imported";
         internal const string ApplyQuestion = "Apply this import to the settings folder now?";
+
+        // ---- Beam (since v0.4.0's phase 22, D150): the console's own layout of the shared steps (BeamFlowWording) ----
+
+        internal const string ChooseWhatToSend = "Choose what to send (a number includes or leaves out)";
+        internal const string ContinueSend = "Continue with these choices";
+        internal const string SendSummaryHeading = "The send";
+        internal const string PortQuestion = "Port";
+        internal const string BackToScope = "Back to who may send";
+        internal const string ReceiverHeading = "Receiving";
+        internal const string StopReceiverHow = "Press Esc or Ctrl+C to stop the receiver.";
+        internal const string StopSendHow = "Press Esc or Ctrl+C to stop the send.";
+        internal const string StoppingReceiver = "Stopping the receiver.";
+        internal const string StoppingSend = "Stopping the send.";
+        internal const string ReceiverInputEnded = "The input ended: the receiver is stopped and the console ends.";
+        internal const string SendInputEnded = "The input ended: the send is stopped and the console ends.";
+        internal const string ReceiverAskedToStop = "Campertron was asked to stop: the receiver is stopped first.";
+        internal const string SendAskedToStop = "Campertron was asked to stop: the send is stopped first.";
+        internal const string ReceivedTitle = "Settings received by Beam";
+        internal const string SendUnsaved = "Save or discard your unsaved changes to the settings or search files first; nothing was sent.";
+        internal const string NothingToSend = "There is nothing to send: the settings folder has no settings file and no search file.";
+        internal const string CodeNeedsTerminal = "The pairing code is typed without being shown, which this terminal can't do, so nothing can be sent from it.";
 
         // ---- an operation that can't be cancelled ----
 

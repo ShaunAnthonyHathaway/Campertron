@@ -56,6 +56,17 @@ namespace CampertronLibrary.function.Interactive.Transfer
             }
             Prompts.Heading(W.PackageHeading);
             Prompts.Say(TransferImportWording.PackageWords(Package));
+            return ImportPackage(Session, Settings, Seams, Here, Package);
+        }
+
+        // An import once its package was read (v0.4.0's phase 22, D150: shared by an Import's file and a Beam delivery, so both
+        // go through the same choices, preview, confirmation and apply): the package's counts, the choices, the core's preview,
+        // the confirmation (No by default) and the core's apply. Use: for a Beam delivery, its package for each preview and each
+        // apply (BeamReceivedPackage.Use), null once it was not used for 15 minutes; Gone is then said and nothing is applied.
+        internal static InteractiveStep ImportPackage(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams, InteractiveScreen Here, TransferPackage Package,
+            Func<TransferPackage?>? Use = null, string? Gone = null)
+        {
+            InteractivePrompts Prompts = Session.Prompts;
             var Selection = new TransferImportSelection(Package);
             Prompts.Say(F.Holds(Selection.Files.Count, Selection.Searches.Count, Selection.Secrets.Count));
             while (true)
@@ -67,6 +78,11 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 }
                 if (Chosen == Next.Back)
                 {
+                    return InteractiveStep.Done;
+                }
+                if (Use != null && Use() == null)
+                {
+                    InteractiveTransfer.Result(Prompts, Gone ?? F.NothingImported, MessageSeverity.Warning);
                     return InteractiveStep.Done;
                 }
                 //the candidate and its preview, from the saved folder as it is now and these choices
@@ -101,6 +117,11 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 {
                     InteractiveTransfer.Result(Prompts, F.NothingImported, MessageSeverity.Info);
                     continue;
+                }
+                if (Use != null && Use() == null)
+                {
+                    InteractiveTransfer.Result(Prompts, Gone ?? F.NothingImported, MessageSeverity.Warning);
+                    return InteractiveStep.Done;
                 }
                 TransferApplyHost Host = InteractiveTransfer.Host(Session, Seams);
                 TransferApplyResult Result = InteractiveTransferOperation.Run(Prompts, Seams, "apply", F.Applying, F.StillApplying,

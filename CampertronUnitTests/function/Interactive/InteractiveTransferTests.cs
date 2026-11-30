@@ -281,7 +281,8 @@ namespace CampertronUnitTests.function.Interactive
 
             Assert.That(Run(Terminal, Sender, Console_), Is.Zero);
             Assert.That(Terminal.MenusOf(W.Choices), Has.Count.EqualTo(3));
-            Assert.That(Terminal.MenusOf(W.Choices)[0], Is.EqualTo(new[] { W.Export, W.Import, "Back to the main menu" }));
+            //since v0.4.0's phase 22 (D150) Beam's send and receive, beside Export and Import
+            Assert.That(Terminal.MenusOf(W.Choices)[0], Is.EqualTo(new[] { W.Export, W.Import, CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Send, CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Receive, "Back to the main menu" }));
             Assert.That(Terminal.Texts, Does.Contain(W.Note));
             Assert.That(Terminal.Texts, Does.Not.Contain(InteractiveWording.Cancelled), "a menu's Esc goes back one level, as every menu of the console");
             Assert.That(Snapshot(Sender), Is.EqualTo(Before), "nothing written, no lock, no backup");

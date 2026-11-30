@@ -170,7 +170,7 @@ namespace CampertronUnitTests.function.Beam.Network
                     Cancel.Cancel();
                     BeamResult Result = await Run.WaitAsync(Guard);
                     Assert.That(Result.Outcome, Is.EqualTo(BeamOutcome.Cancelled));
-                    Assert.That(Result.Message, Is.EqualTo("Stopped. Nothing was applied."));
+                    Assert.That(Result.Message, Is.EqualTo("The send was stopped."));
                 }
             }
             // while it waits for the Welcome: by the token, and by disposal

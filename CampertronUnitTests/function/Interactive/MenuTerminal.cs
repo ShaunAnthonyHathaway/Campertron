@@ -85,6 +85,11 @@ namespace CampertronUnitTests.function.Interactive
                     Do();
                     continue;
                 }
+                //since v0.4.0's phase 22 (D150): an answer made when it is read (a pairing code the receiver showed meanwhile)
+                if (Item is Func<TerminalInput> Make)
+                {
+                    return Make();
+                }
                 return Item;
             }
             if (++ReadsAfterTheEnd > 1000)
