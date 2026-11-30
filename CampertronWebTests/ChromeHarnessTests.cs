@@ -26,13 +26,8 @@ namespace CampertronWebTests
             {
                 string Folder = Path.Join(Path.GetTempPath(), "CampertronDecoy-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Folder);
-                var Info = new ProcessStartInfo(Chrome.Require()) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-                foreach (string Argument in new[] { "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update",
-                    "--host-resolver-rules=MAP * ~NOTFOUND", "--remote-debugging-port=0", "--user-data-dir=" + Path.Join(Folder, "profile"), "about:blank" })
-                {
-                    Info.ArgumentList.Add(Argument);
-                }
-                Info.Environment["HOME"] = Folder;
+                // since TD-75 the same hardened start as the harness's (ChromeLaunch), its NetLog checked when it ends
+                ProcessStartInfo Info = ChromeLaunch.Info(Chrome.Require(), Folder, 0, "about:blank");
                 Process Started = Process.Start(Info)!;
                 Started.OutputDataReceived += (_, _) => { };
                 Started.ErrorDataReceived += (_, _) => { };
@@ -58,7 +53,13 @@ namespace CampertronWebTests
                     _Process.WaitForExit(5000);
                 }
                 _Process.Dispose();
+                ChromeNetLogReport Report = ChromeNetLog.Read(ChromeLaunch.NetLog(Folder, 0));
+                BrowserNetwork.Record(Report, Path.GetFileName(Folder) + "/netlog-0.json");
                 Directory.Delete(Folder, true);
+                if (Report.Violations.Count > 0)
+                {
+                    throw new AssertionException("The other Chrome reached beyond loopback (TD-75): " + string.Join("; ", Report.Violations));
+                }
             }
         }
 

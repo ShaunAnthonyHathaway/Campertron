@@ -75,6 +75,11 @@ namespace CampertronWebTests
             Start.Environment.Remove("DOTNET_RUNNING_IN_CONTAINER");
             Start.Environment.Remove("DOTNET_RUNNING_IN_CONTAINERS");
             Start.Environment.Remove("NO_COLOR");
+            // since TD-75: a request of its own beyond loopback goes to the suite's sink, is recorded and refused (NoLiveNetwork)
+            foreach ((string Name, string Value) in NoLiveNetwork.ChildEnvironment())
+            {
+                Start.Environment[Name] = Value;
+            }
             foreach ((string Name, string? Value) in Environment_)
             {
                 if (Value == null)
