@@ -1,6 +1,19 @@
-# Later roadmap plans: `v0.7.0`'s update-check preference, `v1.1.0`'s calendar, `v1.2.0`'s updates
+# Later roadmap plans: the `v0.6` line's desktop-started web UI, `v0.7.0`'s update-check preference, `v1.1.0`'s calendar, `v1.2.0`'s updates
 
-Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the `v0.7.0` installer's update-check preference, `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. `current-state.md` §Roadmap boundaries places them in the roadmap. Nothing of them is implemented or authorized: each version starts only with its own approval, and a plan here is not a decision about anything it leaves to its investigation.
+Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the `v0.7.0` installer's update-check preference, `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for the `v0.6` line's desktop-started web UI. `current-state.md` §Roadmap boundaries places them in the roadmap. Nothing of them is implemented or authorized: each version starts only with its own approval, and a plan here is not a decision about anything it leaves to its investigation.
+
+## The `v0.6` line: a desktop action that starts and manages the local web UI
+
+The maintainer's roadmap item of 2026-11-29 (D144). A plan only: its release in the `v0.6` line has no number yet, nothing of it is implemented, and it starts only with its own approval and its own investigation.
+- **What:** an optional action of the desktop GUI that starts the local Campertron web UI and manages it.
+- **Where it listens:** on this computer only by default; listening on the network requires a deliberate configuration first.
+- **The browser:** the default browser is opened once the web UI is ready.
+- **Its state:** the desktop GUI shows starting, running, stopping and failure.
+- **One host:** it prevents duplicate hosts and port conflicts.
+- **The end:** its shutdown is coordinated with the desktop GUI's.
+- **Protection:** credentials, tokens, paths and secrets are protected.
+- **Kept:** web mode started by itself and the container work as they do.
+- **Not Beam:** managing the web host is separate from managing a Beam receiver (`v0.4.0-beam.md` §Standalone and hosted behavior); neither is built on the other.
 
 ## `v0.7.0` installer design: the update-check preference
 

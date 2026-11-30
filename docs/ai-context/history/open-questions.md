@@ -227,6 +227,30 @@ How is an exported settings package protected at rest? **Open; recorded 2026-11-
 - Recommended: (b): a secret is never in a readable file, and a package without one stays inspectable.
 - Needed: before phase 15 is approved.
 
+## Answered by `v0.4.0`'s Beam design (2026-11-29, decision D143)
+
+The two questions of Beam's design that the Phase 0 audit recorded (§DG), answered by phase 20's design under the maintainer's approval of 2026-11-29 (D143, §EO; `../v0.4.0-beam.md`). Each record is as it stood, with its answer added.
+
+### #61
+How does a Beam sender reach a receiver, and where does the web UI's and the container's receiver listen? **Open; recorded 2026-11-26 by the `v0.4.0` Phase 0 audit (D114, §DG).**
+- [V] No Campertron application listens on a network except web mode (port 8790 by default, D85, behind its request checks, ER-38); the image exposes only 8790. Campertron has no cloud service and sends nothing to anyone but recreation.gov and the user's own email and ntfy servers.
+- [?] Why the evidence can't settle it: discovery, reachability and a new port are product and security choices.
+- Affects phases 20 to 23 and the image.
+- Options: (a) a direct connection on the local network to the address and port the receiver shows, no discovery broadcast, no relay; (b) local-network discovery (a broadcast or multicast announcement) as well; (c) a relay outside the user's network. For web mode and the container: (d) the web UI's own port, a one-use path behind its checks; (e) a separate port.
+- Recommended: (a) and (d): nothing is announced, nothing leaves the user's network, and the container needs no new port.
+- Needed: before phase 20 is approved.
+- **Answered by D143 (2026-11-29):** (a) and (e). A direct TCP connection to the address and port the receiver shows; no discovery, no relay. Not (d): an address of the web UI's port would let one path past the sign-in, would be forwarded by a reverse proxy with the web UI, and would leave the desktop GUI and the console, which have no web server, with a second transport. Beam's own bounded listener is the library's, the same in all three applications; the image is unchanged, and a container receives only through a port its person publishes (`../v0.4.0-beam.md` §Transport, §Listening and binding, §Discovery).
+
+### #62
+Which pairing and encryption approach does Beam use, and may `v0.4.0` add a cryptography package for it? **Open; recorded 2026-11-26 by the `v0.4.0` Phase 0 audit (D114, §DG).**
+- [V] Campertron's product projects reference no cryptography package (Avalonia, ReactiveUI, EF Core Sqlite, the embedded file provider, Newtonsoft.Json, YamlDotNet). [I] .NET's own libraries offer key agreement, key derivation and authenticated encryption, but no password-authenticated key exchange (to be confirmed by the design phase).
+- [?] Why the evidence can't settle it: a short code a person can type is safe against a recorded transfer only with a password-authenticated key exchange (a package or a careful implementation); with .NET's primitives alone, either the code is long (a high-entropy key typed by the user) or both screens compare a short code shown after the key agreement. Each trades typing, safety and a dependency.
+- Affects phases 20 and 21.
+- Options: (a) a vetted password-authenticated key exchange package and a short code; (b) .NET's primitives with a long code; (c) .NET's primitives with a short code compared on both screens; the design phase may name others.
+- Recommended: none before the design phase's threat model (phase 20); the maintainer's preference on a new package is needed then.
+- Needed: before phase 20 is approved.
+- **Answered by D143 (2026-11-29):** (b), with the code's length set by the design's threat model: .NET's own cryptography only, no package. [V] .NET 11 has the key agreement, the key derivations and the authenticated encryption, and no password-authenticated key exchange (a scratch probe, §EO). The code is the setup code's established form (12 characters of 30, D92), shown by the receiver and entered at the sender; an ephemeral P-256 key agreement and the PBKDF2-stretched code are both in every key, so a recorded transfer gives nothing to test a guess against. Not (a): no dependency is justified where the platform suffices. Not (c): a comparison on two screens rests on the person's care (`../v0.4.0-beam.md` §Pairing code and ceremony, §Cryptographic protocol).
+
 ## Answered parts of open questions, moved here
 
 ### #25's answered parts
