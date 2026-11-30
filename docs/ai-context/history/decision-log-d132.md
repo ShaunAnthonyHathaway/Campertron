@@ -198,3 +198,25 @@ Each decision has the labels of `decision-log.md`: Decision, Evidence and Stated
 **Evidence:** the maintainer's instruction. §EN recorded that the repository then held no record of this plan.
 
 **Stated rationale:** the maintainer's, as the instruction gives it: the item is separate from Beam, and managing a web host is not to be conflated with managing a Beam receiver.
+
+### D145
+**Decision:** **Open question #64, answered at its mandatory checkpoint: Beam stays in `v0.4.0` (the maintainer's decision of 2026-11-30 UTC, relayed through a pasted instruction after the checkpoint's report; recorded by phase 20's pull request, `validation/en_v0.4.0.md` §EO).** Taken after the design (D115's checkpoint), with the completed design and its cost assessment available.
+(1) Beam uses its own separate listener and port, not the web UI's port.
+(2) 8791 may be the recommended port; it is not a permanently fixed or universally reserved port.
+(3) A container's person deliberately publishes the Beam port before receiving over the network.
+(4) Beam is never exposed automatically by an existing reverse proxy of the web UI.
+(5) Beam uses the random 12-character pairing code the receiver shows, as the design describes, not a six-digit code that would need a password-authenticated key exchange package.
+(6) Phase 21 is two independently reviewed phases, as the investigation recommended: 21a and 21b (the naming of 16a and 16b; no other phase renumbered).
+(7) The native platform validation and PT3 stay required before `v0.4.0`'s candidate readiness.
+(8) TD-65 and TD-66 stay `v0.4.0` release blockers.
+(9) No security, accessibility, parity, platform, documentation or readiness obligation is waived.
+Also: Export and Import stay the fallback and do not replace Beam; Beam adds five or six implementation pull requests and PT3 before TD-65 and TD-66; the choice reduces no release-quality requirement; no schedule is promised; each Beam phase still needs its own approval.
+
+**The pairing code's requirements** (binding on the design, `../v0.4.0-beam.md` §Pairing code and ceremony, §Cryptographic protocol): a cryptographically secure generator; the exact alphabet; the entropy calculated; no modulo bias; one receiver session and one transfer; at most ten minutes; online attempts strictly bounded and rate-limited; a used, refused, expired or cancelled code never reused; the code part of authentication and key derivation.
+Further: the authentication over the complete transcript, the version, the roles, the ephemeral keys, the session's identity, the negotiated parameters, the framing limits and the package's context; no reflection or confusion of roles; the code never in an address, query, argument, environment, log, diagnostic, crash report, history, saved or temporary file, or returned error; copying only deliberate; the code's memory cleared where practical; no oracle beyond the bounded result; an offline-guessing analysis for a peer that controls one endpoint, holds its ephemeral private key and has the whole transcript, with the reason the 12-character code suffices.
+
+**The review it required, and its finding:** the analysis did not hold for the key schedule as the design first gave it: the code key's salt was the receiver's alone, so an impostor in the receiver's role could have fixed a salt and prepared code keys in advance (`../v0.4.0-beam.md` §A malicious endpoint: the offline-guessing analysis). The narrowest correction is written into the design: the salt is the transcript, which holds both sides' new nonces. Because it changes the key schedule of the design this decision approved, the pull request stays unmerged until the maintainer approves the correction; the instruction requires a stop before merging and a report in that case.
+
+**Evidence:** the design and its cost assessment (`../v0.4.0-beam.md` §The checkpoint of open question #64); `WebSetupCode` (the alphabet and its unbiased generation).
+
+**Stated rationale:** the maintainer's, as the instruction gives it; the decision does not waive any obligation, and makes no schedule promise.

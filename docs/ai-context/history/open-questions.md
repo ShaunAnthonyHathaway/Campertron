@@ -251,6 +251,21 @@ Which pairing and encryption approach does Beam use, and may `v0.4.0` add a cryp
 - Needed: before phase 20 is approved.
 - **Answered by D143 (2026-11-29):** (b), with the code's length set by the design's threat model: .NET's own cryptography only, no package. [V] .NET 11 has the key agreement, the key derivations and the authenticated encryption, and no password-authenticated key exchange (a scratch probe, §EO). The code is the setup code's established form (12 characters of 30, D92), shown by the receiver and entered at the sender; an ephemeral P-256 key agreement and the PBKDF2-stretched code are both in every key, so a recorded transfer gives nothing to test a guess against. Not (a): no dependency is justified where the platform suffices. Not (c): a comparison on two screens rests on the person's care (`../v0.4.0-beam.md` §Pairing code and ceremony, §Cryptographic protocol).
 
+## Answered at Beam's mandatory checkpoint (2026-11-30, decision D145)
+
+The scope question of Beam that the Phase 0 audit recorded (§DG) and D115 bound to a mandatory checkpoint after phase 20, answered by the maintainer with the completed design and its cost assessment in hand (D145, §EO; `../v0.4.0-beam.md` §The checkpoint of open question #64). The record is as it stood when it was answered, with its answer added.
+
+### #64
+Does Beam stay in `v0.4.0` after its design phase? **Open; recorded 2026-11-26 by the `v0.4.0` Phase 0 audit (D114, §DG).**
+- [V] D114 puts Beam in `v0.4.0` with Export and Import and the parity work. Beam adds a protocol, cryptography and a listener to all three applications; Export and Import move settings without a network.
+- [?] Why the evidence can't settle it: whether Beam's design, once written, fits this release is the maintainer's scope decision; the audit does not split the release.
+- Affects phases 20 to 25.
+- Options: (a) Beam stays in `v0.4.0` as approved; (b) after phase 20, the maintainer moves Beam to a later release (its version named then).
+- Recommended: decide at the checkpoint after phase 20, with the design in hand; until then, plan for (a).
+- Needed: when phase 20's design is reviewed.
+- **The checkpoint is reached** (2026-11-29, D143, §EO): the design is written (`v0.4.0-beam.md`) and is the same for either option. What it gives the decision, its recommendation of (a) with phase 21 split and the native validation owed before the candidate, and (b) as a sound choice if the release's size or date weighs more, are its §The checkpoint of open question #64. The design found no evidence of the kind D115 names (that Beam would compromise security, release quality or reasonable reviewability); the costs are time and platform coverage. Decided by the maintainer; until then no Beam phase starts.
+- **Answered by D145 (2026-11-30):** (a). Beam stays in `v0.4.0`. Export and Import stay as they are and are the fallback; they do not replace Beam. Beam adds five or six implementation pull requests and PT3 before TD-65's and TD-66's corrections. The choice reduces no release-quality requirement (the native platform validation and PT3 are required before the candidate; TD-65 and TD-66 stay blockers); no schedule is promised; every Beam phase still needs its own approval. The design's separate listener and port and its 12-character code are approved, and phase 21 is two independently reviewed phases, 21a and 21b.
+
 ## Answered parts of open questions, moved here
 
 ### #25's answered parts
