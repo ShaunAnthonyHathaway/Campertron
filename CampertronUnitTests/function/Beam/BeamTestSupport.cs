@@ -335,6 +335,16 @@ namespace CampertronUnitTests.function.Beam
             }
         }
 
+        // whether a timer is due exactly this long from now: a limit the code under test has armed (so a test moves the
+        // clock past a limit only once it exists)
+        internal bool HasTimerDueIn(TimeSpan In)
+        {
+            lock (Gate)
+            {
+                return Timers.Any(T => T.Due == Now + In);
+            }
+        }
+
         public override ITimer CreateTimer(TimerCallback Callback, object? State, TimeSpan DueTime, TimeSpan Period)
         {
             var Timer = new ManualTimer(this, Callback, State);
@@ -615,5 +625,13 @@ namespace CampertronUnitTests.function.Beam
 
         internal static IEnumerable<string> ProductSources() =>
             Directory.EnumerateFiles(Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam"), "*.cs", SearchOption.AllDirectories);
+
+        // the protocol core's own files (phase 21a), at the folder's top: no socket in any of them
+        internal static IEnumerable<string> CoreSources() =>
+            Directory.EnumerateFiles(Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam"), "*.cs", SearchOption.TopDirectoryOnly);
+
+        // the network's files (phase 21b): the only ones of Beam that name a socket
+        internal static IEnumerable<string> NetworkSources() =>
+            Directory.EnumerateFiles(Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam", "Network"), "*.cs", SearchOption.AllDirectories);
     }
 }

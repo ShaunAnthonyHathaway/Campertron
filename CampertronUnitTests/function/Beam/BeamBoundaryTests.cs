@@ -6,7 +6,8 @@ namespace CampertronUnitTests.function.Beam
 {
     // What phase 21a's protocol core is not (v0.4.0's phase 21a; v0.4.0-beam.md §Implementation sequence): no socket, listener,
     // address or port; no application, console, file, settings folder or apply; no package, serializer or platform-endian
-    // number; no fixed input in production. Read from the sources and the assembly.
+    // number; no fixed input in production. Read from the sources and the assembly. Since phase 21b the network's files are in
+    // the core's folder Network (BeamNetworkBoundaryTests); the core's seven files at the folder's top stay as they were.
     public class BeamBoundaryTests
     {
         private static string AllSources() => string.Join("\n", ProductSources().Select(File.ReadAllText));
@@ -14,11 +15,12 @@ namespace CampertronUnitTests.function.Beam
         [Test]
         public void TheCore_HasItsSevenFiles_NoPublicType_AndNoStaticStateThatChanges()
         {
-            Assert.That(ProductSources().Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(new[]
+            Assert.That(CoreSources().Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(new[]
             {
                 "BeamCode.cs", "BeamConnection.cs", "BeamCrypto.cs", "BeamProtocol.cs", "BeamResult.cs", "BeamSession.cs", "BeamTranscript.cs"
             }));
-            Type[] Types = typeof(BeamProtocol).Assembly.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.Beam").ToArray();
+            // the core's namespace and, since phase 21b, the network's
+            Type[] Types = typeof(BeamProtocol).Assembly.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.Beam" || T.Namespace == "CampertronLibrary.function.Transfer.Beam.Network").ToArray();
             Assert.That(Types, Is.Not.Empty);
             Assert.That(Types.Where(T => T.IsPublic || T.IsNestedPublic).Select(T => T.Name), Is.Empty);
             // every static field is read-only: no receiver, session or seam is kept in a static
@@ -66,7 +68,7 @@ namespace CampertronUnitTests.function.Beam
         [TestCase("Random.Shared")]
         public void TheCoresSources_HoldNoWordOf_ANetworkAFileAnApplicationOrASerializer(string Word)
         {
-            foreach (string Source in ProductSources())
+            foreach (string Source in CoreSources())
             {
                 Assert.That(File.ReadAllText(Source), Does.Not.Contain(Word), Path.GetFileName(Source));
             }
@@ -87,7 +89,8 @@ namespace CampertronUnitTests.function.Beam
                         continue;
                     }
                     string Text = File.ReadAllText(Source);
-                    foreach (string Word in new[] { "Transfer.Beam", "BeamSender", "BeamReceiver", "BeamCode", "BeamConnection", "BeamDeterministic", "BeamProtocol" })
+                    foreach (string Word in new[] { "Transfer.Beam", "BeamSender", "BeamReceiver", "BeamCode", "BeamConnection", "BeamDeterministic", "BeamProtocol",
+                        "BeamListener", "BeamSend", "BeamActivity", "BeamTcpConnection", "BeamNetwork", "BeamAddresses", "BeamBinding", "BeamScope" })
                     {
                         Assert.That(Text, Does.Not.Contain(Word), Relative + ": " + Word);
                     }
