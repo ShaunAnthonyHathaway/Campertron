@@ -1140,7 +1140,9 @@ namespace CampertronGUITests
                 {
                     SearchHold.Wait(Long);
                     return CampsiteSearch.Run(Plan, Progress, Token, Options);
-                }
+                },
+                // recreation.gov answered in memory, an empty month (TD-74: without it the search asked recreation.gov itself)
+                Options = new SearchHostOptions { Transport = (Request, Token) => new SearchResponse(200, "{\"campsites\":{},\"count\":0}") }
             };
             var (Window, ViewModel, Card) = Open(Results: Results);
             Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
