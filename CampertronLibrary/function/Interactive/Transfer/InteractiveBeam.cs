@@ -1,0 +1,537 @@
+using CampertronLibrary.function.Forms;
+using CampertronLibrary.function.Interactive.Settings;
+using CampertronLibrary.function.Transfer;
+using CampertronLibrary.function.Transfer.Apply;
+using CampertronLibrary.function.Transfer.Beam.Flow;
+using CampertronLibrary.function.Transfer.Flow;
+using BF = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording;
+using W = CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording;
+
+namespace CampertronLibrary.function.Interactive.Transfer
+{
+    // The interactive console's Beam (v0.4.0's phase 22, D150; business-rules §43; v0.4.0-beam.md §Interface workflows): an adapter
+    // of Beam's shared flow (Beam/Flow) and of the transfer core, and nothing more. Every rule is theirs: the address, the port and
+    // the code (BeamFlowRules), the receiver's and the send's states, limits and sentences (BeamReceiveFlow, BeamSendFlow,
+    // BeamFlowWording and the core's own sentences they carry), the choices and the package (TransferExportChoices, TransferExportFlow.Package), and what
+    // arrives goes through the same import as a package file (InteractiveTransferImport.ImportPackage: the core's preview, the
+    // local confirmation, No by default, and the core's apply). No socket, protocol, cryptography, package or apply of its own.
+    //  - Send: the Export's numbered choices of files and secrets (each secret only by its own choice); the receiver's address,
+    //    its port (Enter keeps 8791) and the pairing code typed without echo; a summary that names the address, the port, the
+    //    files' count and each secret's kind; a y (No by default); then one line for each step and the receipt's sentence, which
+    //    says only that the receiver has the settings. Esc, Ctrl+C, the input's end and SIGTERM or SIGHUP stop the send.
+    //  - Receive: "This computer only" (first) or "Local network" and then one of this computer's addresses; the port (Enter
+    //    keeps 8791); a y before it listens. While it listens the screen shows the addresses, the port, the code on a line of its
+    //    own and the time left, and a line for each change (a sender connecting, a failed attempt with the attempts left, the
+    //    last minute); Esc, Ctrl+C, the input's end and SIGTERM or SIGHUP stop it. When settings arrived, a new screen (the code
+    //    is gone from it, where the terminal can clear) goes on exactly as an Import after its file was read.
+    //  - The receiver and the send live only while their screen is shown: every way out stops them first and waits for their end,
+    //    so no listener, connection or task is left; the console's every end disposes this console's Beam too.
+    //  - Nothing is written before the local confirmation, and nothing of the receiver goes back to a sender but the receipt.
+    internal static class InteractiveBeam
+    {
+        // ---- send ----
+
+        internal static InteractiveStep Send(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams)
+        {
+            InteractivePrompts Prompts = Session.Prompts;
+            InteractiveScreen Here = Prompts.Screen();
+            Here.Show();
+            Prompts.Heading(BF.SendTitle);
+            Prompts.Say(BF.SendExplanation);
+            Prompts.Say(BF.NeverSent);
+            if (Seams.HasUnsavedChanges())
+            {
+                InteractiveTransfer.Result(Prompts, W.SendUnsaved, MessageSeverity.Error);
+                return InteractiveStep.Done;
+            }
+            if (!Prompts.Terminal.CanHideInput)
+            {
+                InteractiveTransfer.Result(Prompts, W.CodeNeedsTerminal, MessageSeverity.Error);
+                return InteractiveStep.Done;
+            }
+            //what the saved folder offers, read now: no secret and no value of a file is read for it
+            var Choices = new TransferExportChoices(TransferExport.Offer(Settings));
+            if (!Choices.HasAnything)
+            {
+                InteractiveTransfer.Result(Prompts, W.NothingToSend, MessageSeverity.Info);
+                return InteractiveStep.Done;
+            }
+            foreach (string Name in Choices.SearchesNotOffered)
+            {
+                InteractiveTransfer.Result(Prompts, TransferFlowWording.SearchNotOffered(InteractiveSettingsForm.Visible(Name)), MessageSeverity.Warning);
+            }
+            Prompts.Say(BF.SecretsExplanation);
+            while (true)
+            {
+                InteractiveTransferExport.ExportChoice Chosen = InteractiveTransferExport.ChooseToSend(Prompts, Here, Choices, W.ChooseWhatToSend);
+                if (Chosen == InteractiveTransferExport.ExportChoice.EndOfInput)
+                {
+                    return InteractiveStep.EndOfInput;
+                }
+                if (Chosen == InteractiveTransferExport.ExportChoice.Back)
+                {
+                    return InteractiveStep.Done;
+                }
+                if (Choices.Problem is TransferFailure Nothing)
+                {
+                    InteractiveTransfer.Result(Prompts, Nothing.Message, MessageSeverity.Error);
+                    continue;
+                }
+                PromptResult<string> Address = Prompts.Text(BF.SendAddressQuestion, true, BeamFlowRules.CheckSendAddress);
+                if (Address.End == PromptEnd.EndOfInput || Address.End == PromptEnd.Unavailable)
+                {
+                    return InteractiveStep.EndOfInput;
+                }
+                if (!Address.IsAnswered)
+                {
+                    continue;
+                }
+                (PromptEnd PortEnd, int Port) = AskPort(Prompts, true);
+                if (PortEnd == PromptEnd.EndOfInput || PortEnd == PromptEnd.Unavailable)
+                {
+                    return InteractiveStep.EndOfInput;
+                }
+                if (PortEnd != PromptEnd.Answered)
+                {
+                    continue;
+                }
+                PromptResult<SecretText> Code = AskCode(Prompts);
+                if (Code.End == PromptEnd.EndOfInput)
+                {
+                    return InteractiveStep.EndOfInput;
+                }
+                if (!Code.IsAnswered)
+                {
+                    continue;
+                }
+                //the summary: the address and the port typed, the files' count and each secret's kind; never a value
+                Prompts.Heading(W.SendSummaryHeading);
+                Prompts.Say(BF.SendSummary(Address.Value!, Port, Choices.FilesChosenCount));
+                if (Choices.Encrypted)
+                {
+                    Prompts.Say(BF.SendSecrets(TransferExportChoices.Secrets.Where(Choices.IsChosen).Select(TransferWording.SecretWords).ToList()));
+                }
+                else
+                {
+                    Prompts.Say(BF.SendNoSecret);
+                }
+                Prompts.Say(BF.DeliveryOnly);
+                PromptResult<bool> Go = Prompts.Confirm(BF.SendQuestion, false);
+                if (Go.End == PromptEnd.EndOfInput || Go.End == PromptEnd.Unavailable)
+                {
+                    return InteractiveStep.EndOfInput;
+                }
+                if (!Go.IsAnswered || !Go.Value)
+                {
+                    InteractiveTransfer.Result(Prompts, BF.NothingSent, MessageSeverity.Info);
+                    continue;
+                }
+                return RunSend(Session, Settings, Seams, Choices.Selection(), Address.Value!, Port, Code.Value!);
+            }
+        }
+
+        // the send, its lines and its keys, until it has ended; then its sentences
+        private static InteractiveStep RunSend(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams, TransferExportSelection Selection, string Address, int Port, SecretText Code)
+        {
+            InteractivePrompts Prompts = Session.Prompts;
+            BeamApplication App = Session.BeamFor(Seams);
+            (BeamSendFlow? Flow, string? Refusal) = BeamSendFlow.Start(App, Settings, Selection, Address, Port, Code.Reveal());
+            if (Flow == null)
+            {
+                InteractiveTransfer.Result(Prompts, Refusal!, MessageSeverity.Error);
+                return InteractiveStep.Done;
+            }
+            var Lines = new BeamLines(Prompts);
+            int StopAsked = 0;
+            bool InputEnded = false;
+            try
+            {
+                Lines.Say(W.StopSendHow);
+                bool SaidStop = false;
+                using (Prompts.Terminal.ReadKeysAsTheyAreTyped())
+                using (Seams.WhenAskedToStop(() =>
+                {
+                    Interlocked.Exchange(ref StopAsked, 1);
+                    Flow.Cancel();
+                }))
+                {
+                    BeamSendStep? Last = null;
+                    bool Stopping = false;
+                    while (true)
+                    {
+                        BeamSendView View = Flow.View();
+                        if (View.Step != Last && !View.Ended)
+                        {
+                            Lines.Say(View.Words);
+                            Last = View.Step;
+                        }
+                        if (Flow.Completion.Wait(Seams.PollInterval))
+                        {
+                            break;
+                        }
+                        if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
+                        {
+                            SaidStop = true;
+                            Lines.Say(W.SendAskedToStop);
+                        }
+                        while (!InputEnded && Prompts.Terminal.NextKeyTyped() is TerminalInputKind Key)
+                        {
+                            if (Key == TerminalInputKind.EndOfInput)
+                            {
+                                InputEnded = true;
+                                Lines.Say(W.SendInputEnded);
+                                Flow.Cancel();
+                            }
+                            else if ((Key == TerminalInputKind.Escape || Key == TerminalInputKind.Interrupt) && !Stopping)
+                            {
+                                Stopping = true;
+                                Lines.Say(W.StoppingSend);
+                                Flow.Cancel();
+                            }
+                        }
+                        if (Lines.TerminalGone)
+                        {
+                            Flow.Cancel();
+                        }
+                    }
+                }
+                if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
+                {
+                    Lines.Say(W.SendAskedToStop);
+                }
+                BeamSendOutcome Outcome = Flow.Completion.GetAwaiter().GetResult();
+                for (int At = 0; At < Outcome.Words.Count; At++)
+                {
+                    Lines.Result(Outcome.Words[At], Outcome.Delivered ? MessageSeverity.Info : At == 0 ? MessageSeverity.Error : MessageSeverity.Info);
+                }
+                if (Outcome.Delivered)
+                {
+                    Lines.Say(BF.DeliveryOnly);
+                }
+            }
+            finally
+            {
+                Flow.Dispose();
+            }
+            return InputEnded || Lines.TerminalGone ? InteractiveStep.EndOfInput : Volatile.Read(ref StopAsked) != 0 ? InteractiveStep.Stopped : InteractiveStep.Done;
+        }
+
+        // the pairing code, typed without being shown; the shared rules judge it before anything connects. Back: Esc, Ctrl+C or
+        // no usable answer
+        private static PromptResult<SecretText> AskCode(InteractivePrompts Prompts)
+        {
+            for (int Tries = 0; Tries < InteractivePrompts.DefaultAttempts; Tries++)
+            {
+                PromptResult<SecretText> Typed = Prompts.Secret(BF.CodeQuestion);
+                if (!Typed.IsAnswered)
+                {
+                    return Typed;
+                }
+                if (BeamFlowRules.CheckCode(Typed.Value!.Reveal()) is string Problem)
+                {
+                    InteractiveTransfer.Result(Prompts, Problem, MessageSeverity.Error);
+                    continue;
+                }
+                return Typed;
+            }
+            Prompts.Say(InteractiveWording.TooManyAttempts);
+            return new PromptResult<SecretText>(PromptEnd.Cancelled);
+        }
+
+        // a port: Enter keeps the recommended one; the shared rules judge any other answer
+        private static (PromptEnd End, int Port) AskPort(InteractivePrompts Prompts, bool Sender)
+        {
+            PromptResult<string> Typed = Prompts.Text(Sender ? BF.SendPortQuestion : W.PortQuestion, false, Answer => BeamFlowRules.CheckPort(Answer, Sender, out _),
+                EnterKeeps: BeamFlowRules.RecommendedPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (!Typed.IsAnswered)
+            {
+                return (Typed.End, 0);
+            }
+            if (Typed.Value!.Length == 0)
+            {
+                return (PromptEnd.Answered, BeamFlowRules.RecommendedPort);
+            }
+            BeamFlowRules.CheckPort(Typed.Value, Sender, out int Port);
+            return (PromptEnd.Answered, Port);
+        }
+
+        // ---- receive ----
+
+        internal static InteractiveStep Receive(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams)
+        {
+            InteractivePrompts Prompts = Session.Prompts;
+            InteractiveScreen Here = Prompts.Screen();
+            BeamApplication App = Session.BeamFor(Seams);
+            while (true)
+            {
+                Here.Show();
+                Prompts.Heading(BF.ReceiveTitle);
+                Prompts.Say(BF.ReceiveExplanation);
+                PromptResult<int> Scope = Prompts.Choose(BF.ScopeQuestion, new[] { BF.ThisComputerOnly, BF.LocalNetwork, W.BackToExportAndImport });
+                if (Scope.End == PromptEnd.EndOfInput || Scope.End == PromptEnd.Unavailable)
+                {
+                    return InteractiveStep.EndOfInput;
+                }
+                if (!Scope.IsAnswered || Scope.Value == 2)
+                {
+                    return InteractiveStep.Done;
+                }
+                bool LocalNetwork = Scope.Value == 1;
+                BeamReceiveAddress? Address = null;
+                if (LocalNetwork)
+                {
+                    //this computer's own addresses now, never saved
+                    IReadOnlyList<BeamReceiveAddress> Addresses = App.LocalNetworkAddresses();
+                    if (Addresses.Count == 0)
+                    {
+                        InteractiveTransfer.Result(Prompts, BF.NoLocalAddress, MessageSeverity.Warning);
+                        continue;
+                    }
+                    Prompts.Say(BF.LocalNetworkNote);
+                    var Options = Addresses.Select(A => InteractiveSettingsForm.Visible(BF.AddressChoice(A.Text, A.InterfaceName))).ToList();
+                    Options.Add(W.BackToScope);
+                    PromptResult<int> Picked = Prompts.Choose(BF.AddressQuestion, Options);
+                    if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
+                    {
+                        return InteractiveStep.EndOfInput;
+                    }
+                    if (!Picked.IsAnswered || Picked.Value == Addresses.Count)
+                    {
+                        continue;
+                    }
+                    Address = Addresses[Picked.Value];
+                }
+                Prompts.Say(BF.PortHelp);
+                (PromptEnd PortEnd, int Port) = AskPort(Prompts, false);
+                if (PortEnd == PromptEnd.EndOfInput || PortEnd == PromptEnd.Unavailable)
+                {
+                    return InteractiveStep.EndOfInput;
+                }
+                if (PortEnd != PromptEnd.Answered)
+                {
+                    continue;
+                }
+                PromptResult<bool> Start = Prompts.Confirm(BF.StartQuestion, false);
+                if (Start.End == PromptEnd.EndOfInput || Start.End == PromptEnd.Unavailable)
+                {
+                    return InteractiveStep.EndOfInput;
+                }
+                if (!Start.IsAnswered || !Start.Value)
+                {
+                    InteractiveTransfer.Result(Prompts, BF.NotStarted, MessageSeverity.Info);
+                    continue;
+                }
+                (BeamReceiveFlow? Flow, string? Refusal) = BeamReceiveFlow.Start(App, LocalNetwork, Address, Port);
+                if (Flow == null)
+                {
+                    //the port in use, an address gone, no encryption: said, and the choices again
+                    InteractiveTransfer.Result(Prompts, Refusal!, MessageSeverity.Error);
+                    continue;
+                }
+                (InteractiveStep After, BeamReceivedPackage? Received) = Listen(Prompts, Seams, Flow);
+                if (Received == null)
+                {
+                    return After;
+                }
+                //settings arrived: a new screen without the code, then the same import as a package file's
+                InteractiveScreen Import = Prompts.Screen();
+                Import.Show();
+                Prompts.Heading(W.ReceivedTitle);
+                TransferPackage? Package = Received.Use();
+                if (Package == null)
+                {
+                    InteractiveTransfer.Result(Prompts, BF.PackageExpired, MessageSeverity.Warning);
+                    return InteractiveStep.Done;
+                }
+                Prompts.Heading(W.PackageHeading);
+                Prompts.Say(BF.CameByBeam);
+                Prompts.Say(TransferImportWording.PackageWords(Package));
+                try
+                {
+                    return InteractiveTransferImport.ImportPackage(Session, Settings, Seams, Import, Package, Received.Use, BF.PackageExpired);
+                }
+                finally
+                {
+                    //whatever the import's end: the package is discarded
+                    Received.Discard();
+                }
+            }
+        }
+
+        // The receiver's screen while it is on, until it ended: its place, its port, its code and time, a line for each change and
+        // Esc, Ctrl+C, the input's end, a terminal that is gone, SIGTERM and SIGHUP, each of which stops it. Its end is said; when
+        // settings arrived, the package for the import. The flow is always stopped and disposed here: nothing of it is left
+        private static (InteractiveStep, BeamReceivedPackage?) Listen(InteractivePrompts Prompts, InteractiveTransferSeams Seams, BeamReceiveFlow Flow)
+        {
+            var Lines = new BeamLines(Prompts);
+            int StopAsked = 0;
+            bool InputEnded = false;
+            BeamReceivedPackage? Received = null;
+            try
+            {
+                BeamReceiveView First = Flow.View();
+                Prompts.Heading(W.ReceiverHeading);
+                Lines.Say(BF.ReceiverOn);
+                Lines.Say(BF.Where(First.LocalNetwork, First.Addresses));
+                Lines.Say(BF.Port(First.Port));
+                ShowCode(Lines, Flow);
+                Lines.Say(BF.CodeNote);
+                Lines.Say(BF.TimeLeft(First.TimeLeft));
+                if (First.LocalNetwork)
+                {
+                    Lines.Say(BF.LocalNetworkNote);
+                }
+                Lines.Say(W.StopReceiverHow);
+                bool SaidStop = false;
+                using (Prompts.Terminal.ReadKeysAsTheyAreTyped())
+                using (Seams.WhenAskedToStop(() =>
+                {
+                    Interlocked.Exchange(ref StopAsked, 1);
+                    Flow.Stop();
+                }))
+                {
+                    BeamReceiveState Last = First.State;
+                    int FailedSaid = First.FailedAttempts;
+                    bool SaidLastMinute = First.TimeLeft <= TimeSpan.FromMinutes(1);
+                    bool Stopping = false;
+                    while (!Flow.Completion.Wait(Seams.PollInterval))
+                    {
+                        if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
+                        {
+                            SaidStop = true;
+                            Lines.Say(W.ReceiverAskedToStop);
+                        }
+                        while (!InputEnded && Prompts.Terminal.NextKeyTyped() is TerminalInputKind Key)
+                        {
+                            if (Key == TerminalInputKind.EndOfInput)
+                            {
+                                InputEnded = true;
+                                Lines.Say(W.ReceiverInputEnded);
+                                Flow.Stop();
+                            }
+                            else if ((Key == TerminalInputKind.Escape || Key == TerminalInputKind.Interrupt) && !Stopping)
+                            {
+                                Stopping = true;
+                                Lines.Say(W.StoppingReceiver);
+                                Flow.Stop();
+                            }
+                        }
+                        if (Lines.TerminalGone)
+                        {
+                            Flow.Stop();
+                        }
+                        BeamReceiveView View = Flow.View();
+                        if (View.FailedAttempts > FailedSaid)
+                        {
+                            FailedSaid = View.FailedAttempts;
+                            Lines.Say(BF.AttemptFailed(View.AttemptsLeft));
+                        }
+                        if (View.State != Last)
+                        {
+                            //a sender connecting, pairing, the package checked; Listening again after an attempt says nothing more
+                            if (View.State is BeamReceiveState.Pairing or BeamReceiveState.Receiving or BeamReceiveState.Checking)
+                            {
+                                Lines.Say(View.Words);
+                            }
+                            Last = View.State;
+                        }
+                        if (!SaidLastMinute && View.State == BeamReceiveState.Listening && View.TimeLeft <= TimeSpan.FromMinutes(1))
+                        {
+                            SaidLastMinute = true;
+                            Lines.Say(BF.TimeLeft(View.TimeLeft));
+                        }
+                    }
+                }
+                //a request to stop that came with the end is said too
+                if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
+                {
+                    Lines.Say(W.ReceiverAskedToStop);
+                }
+                BeamReceiveView End = Flow.View();
+                if (End.State == BeamReceiveState.Arrived)
+                {
+                    Received = Flow.TakePackage();
+                }
+                for (int At = 0; At < End.EndWords.Count; At++)
+                {
+                    Lines.Result(End.EndWords[At], End.State == BeamReceiveState.Arrived ? MessageSeverity.Info
+                        : End.State is BeamReceiveState.Stopped or BeamReceiveState.Expired ? MessageSeverity.Info : MessageSeverity.Error);
+                }
+            }
+            finally
+            {
+                //stopped, its end published, and disposed: no listener, connection or task is left
+                Flow.Stop();
+                Flow.Completion.Wait(TimeSpan.FromSeconds(30));
+                Flow.Dispose();
+            }
+            InteractiveStep After = InputEnded || Lines.TerminalGone ? InteractiveStep.EndOfInput : Volatile.Read(ref StopAsked) != 0 ? InteractiveStep.Stopped : InteractiveStep.Done;
+            if (After != InteractiveStep.Done)
+            {
+                Received?.Discard();
+                return (After, null);
+            }
+            return (After, Received);
+        }
+
+        // the code on a line of its own, while it is live: copied from the receiver for this one line and cleared at once
+        private static void ShowCode(BeamLines Lines, BeamReceiveFlow Flow)
+        {
+            char[]? Code = Flow.CopyCode();
+            if (Code == null)
+            {
+                return;
+            }
+            try
+            {
+                Lines.Say(BF.CodeLabel + ":");
+                Lines.Say("    " + new string(Code), "    ");
+            }
+            finally
+            {
+                Array.Clear(Code);
+            }
+        }
+
+        // lines while a receiver or a send runs: a terminal that is gone (a write's IOException) is remembered, and nothing more
+        // is written to it
+        private sealed class BeamLines
+        {
+            private readonly InteractivePrompts Prompts;
+            internal BeamLines(InteractivePrompts Prompts) => this.Prompts = Prompts;
+            internal bool TerminalGone { get; private set; }
+
+            internal void Say(string Text, string Indent = "  ")
+            {
+                if (TerminalGone)
+                {
+                    return;
+                }
+                try
+                {
+                    Prompts.Say(Text, Indent);
+                }
+                catch (IOException)
+                {
+                    TerminalGone = true;
+                }
+            }
+
+            internal void Result(string Text, string Severity)
+            {
+                if (TerminalGone)
+                {
+                    return;
+                }
+                try
+                {
+                    InteractiveTransfer.Result(Prompts, Text, Severity);
+                }
+                catch (IOException)
+                {
+                    TerminalGone = true;
+                }
+            }
+        }
+    }
+}

@@ -1,4 +1,5 @@
 using CampertronLibrary.function.Interactive.Campgrounds;
+using CampertronLibrary.function.Transfer.Beam.Flow;
 
 namespace CampertronLibrary.function.Interactive.Transfer
 {
@@ -20,6 +21,9 @@ namespace CampertronLibrary.function.Interactive.Transfer
         internal TimeSpan PollInterval { get; init; } = TimeSpan.FromMilliseconds(100);
         internal Func<Action, IDisposable> WhenAskedToStop { get; init; } = InteractiveCampgroundRefresh.RegisterStopSignals;
         internal Action<string> Begin { get; init; } = Name => { };
+        // since v0.4.0's phase 22 (D150): this console's Beam (its one activity, the clock and this computer's addresses), made at
+        // its first use and disposed at the console's every end (InteractiveSession.EndBeam)
+        internal Func<BeamApplication> NewBeam { get; init; } = () => new BeamApplication();
     }
 
     // A step of Export and Import that can't be cancelled once it began (v0.4.0's phase 17, D136; v0.4.0-settings-transfer.md

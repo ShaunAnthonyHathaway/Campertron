@@ -104,7 +104,7 @@ namespace CampertronUnitTests.function.Beam.Network
                 BeamResult Sent = await Tx.Run(Tx.To(R.Endpoint, Wrong, new ManualTime())).WaitAsync(Guard);
                 Assert.That(Sent.Outcome, Is.EqualTo(BeamOutcome.Refused));
                 Assert.That(Sent.Problem, Is.EqualTo(BeamProblem.CodeNotAccepted));
-                Assert.That(Sent.Message, Is.EqualTo("The code was not accepted."));
+                Assert.That(Sent.Message, Is.EqualTo("The pairing code was not accepted. Check the code the receiver shows, then send again."));
                 if (i == 5)
                 {
                     break;
@@ -361,7 +361,7 @@ namespace CampertronUnitTests.function.Beam.Network
             BeamListenerStatus End = await R.Ended();
             Assert.That(End.State, Is.EqualTo(BeamListenerState.Expired));
             Assert.That(End.Result!.Problem, Is.EqualTo(BeamProblem.TimedOut));
-            Assert.That(End.Result.Message, Is.EqualTo("The transfer timed out. Nothing was changed."));
+            Assert.That(End.Result.Message, Is.EqualTo("The receiver stopped by itself after 10 minutes without a sender. Start it again for a new pairing code. Nothing was changed."));
             Assert.That(await BeamNet.Refuses(At), Is.True);
             Assert.That(R.Listener.CopyShownCode(), Is.Null);
             Assert.That(R.Time.ActiveTimers, Is.EqualTo(0));

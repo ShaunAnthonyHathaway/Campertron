@@ -45,6 +45,8 @@ namespace CampertronLibrary.function.Interactive
         public static string NotAChoice(int Count) => "That is not one of the choices. Type a number from 1 to " + Number(Count) + ".";
         public const string YesOrNo = "Type y for yes or n for no.";
         public const string OptionalSuffix = " (optional, Enter leaves it empty): ";
+        // since v0.4.0's phase 22 (D150): an optional answer whose Enter alone means a value the question names (Beam's port)
+        public static string EnterKeeps(string Value) => " (Enter keeps " + Value + "): ";
         public const string Required = "An answer is needed here. Type it, or press Esc to cancel.";
         public const string TooManyAttempts = "No usable answer after several tries, so the question was cancelled.";
         public const string SecretSuffix = " (not shown as you type): ";

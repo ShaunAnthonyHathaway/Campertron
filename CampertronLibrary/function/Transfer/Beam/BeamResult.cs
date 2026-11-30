@@ -68,8 +68,8 @@ namespace CampertronLibrary.function.Transfer.Beam
         ActivityRunning
     }
 
-    // A session's end: its outcome, its category and one fixed sentence (BeamWording's). The words are proposals, reviewed
-    // with the adapters' phases (v0.4.0-beam.md §Error model, §Open items).
+    // A session's end: its outcome, its category and one fixed sentence (BeamWording's). The words were proposals until the
+    // adapters' phase; phase 22 (D150) settled them (v0.4.0-beam.md §Error model, §Open items).
     internal class BeamResult
     {
         internal BeamResult(BeamOutcome Outcome, BeamProblem Problem, string Message)
@@ -125,20 +125,20 @@ namespace CampertronLibrary.function.Transfer.Beam
             BeamProblem.EncryptionUnavailable => "This computer has no encryption for beaming settings, so nothing was sent.",
             BeamProblem.NoCommonVersion => "This Campertron and the receiver's can't beam to each other. Use Export and Import instead.",
             BeamProblem.ReceiverBusy => "The receiver is busy. Try again.",
-            BeamProblem.CodeNotAccepted => "The code was not accepted.",
+            BeamProblem.CodeNotAccepted => "The pairing code was not accepted. Check the code the receiver shows, then send again.",
             BeamProblem.ReceiverNotVerified => "The receiver could not be verified, so nothing was sent.",
             BeamProblem.PackageNotBuilt => "The settings could not be made ready, so nothing was sent.",
             BeamProblem.PackageTooLarge => "The settings are larger than the receiver takes, so nothing was sent.",
             BeamProblem.PackageRefused => "The receiver could not use the settings.",
             BeamProblem.PackageNewer => "The receiver's Campertron is older and can't read these settings.",
             BeamProblem.ReceiverStopped => "The receiver stopped.",
-            BeamProblem.TimedOut => "The receiver did not answer in time. Nothing was applied.",
-            BeamProblem.Cancelled => "Stopped. Nothing was applied.",
+            BeamProblem.TimedOut => "The receiver did not answer in time.",
+            BeamProblem.Cancelled => "The send was stopped.",
             BeamProblem.AddressInvalid => "That is not an address to send to. Type the IP address the receiver shows.",
             BeamProblem.PortInvalid => "That is not a port to send to. Type the port the receiver shows.",
             BeamProblem.CouldNotConnect => "Could not connect to the receiver. Check the address and the port, that the receiver is on, and that a firewall on the receiver's computer allows the port.",
             BeamProblem.ActivityRunning => "Settings are already being sent or received here. Wait for that to end, or stop it first.",
-            _ => "The transfer failed."
+            _ => "The transfer failed: the connection was interrupted, or what came back was not valid."
         };
 
         internal static string ReceiverWords(BeamOutcome Outcome, BeamProblem Problem) => Problem switch
@@ -150,6 +150,8 @@ namespace CampertronLibrary.function.Transfer.Beam
             BeamProblem.PackageRefused => "The settings that arrived can't be used. Nothing was changed.",
             BeamProblem.PackageNewer => "The settings that arrived are of a newer Campertron. Nothing was changed.",
             BeamProblem.ReceiverStopped => "Stopped. Nothing was changed.",
+            // the receiver's 10 minutes, without a sender that paired
+            BeamProblem.TimedOut when Outcome == BeamOutcome.Expired => "The receiver stopped by itself after 10 minutes without a sender. Start it again for a new pairing code. Nothing was changed.",
             BeamProblem.TimedOut => "The transfer timed out. Nothing was changed.",
             BeamProblem.Cancelled => "Stopped. Nothing was changed.",
             BeamProblem.AddressInvalid => "That address can't be used for receiving. Choose one of this computer's own addresses.",
@@ -160,7 +162,7 @@ namespace CampertronLibrary.function.Transfer.Beam
             BeamProblem.ListenerFailed => "The receiver could not go on listening. Nothing was changed.",
             BeamProblem.TooManyAttempts => "The receiver was stopped after too many attempts. Start it again for a new code. Nothing was changed.",
             BeamProblem.ActivityRunning => "Settings are already being sent or received here. Wait for that to end, or stop it first.",
-            _ => "The transfer failed. Nothing was changed."
+            _ => "The transfer failed: the connection was interrupted, or what arrived was not valid. Nothing was changed."
         };
     }
 }

@@ -92,7 +92,7 @@ namespace CampertronUnitTests.function.Beam
             (BeamResult Sent, BeamReceived Got) = await P.Run();
             Assert.That(Sent.Outcome, Is.EqualTo(BeamOutcome.Refused));
             Assert.That(Sent.Problem, Is.EqualTo(BeamProblem.CodeNotAccepted));
-            Assert.That(Sent.Message, Is.EqualTo("The code was not accepted."));
+            Assert.That(Sent.Message, Is.EqualTo("The pairing code was not accepted. Check the code the receiver shows, then send again."));
             Assert.That(Got.Outcome, Is.EqualTo(BeamOutcome.Refused));
             Assert.That(Got.Problem, Is.EqualTo(BeamProblem.CodeNotAccepted));
             Assert.That(Got.FailedProof, Is.True, "the one thing that counts against a receiver's attempts");

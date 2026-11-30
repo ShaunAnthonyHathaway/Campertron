@@ -1,6 +1,7 @@
 using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.Interactive.Settings;
 using CampertronLibrary.function.Transfer.Apply;
+using CampertronLibrary.function.Transfer.Beam.Flow;
 using W = CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording;
 
 namespace CampertronLibrary.function.Interactive.Transfer
@@ -31,18 +32,20 @@ namespace CampertronLibrary.function.Interactive.Transfer
             InteractivePrompts Prompts = Session.Prompts;
             //a screen of its own, started on a cleared screen on arrival and on each return to it (D130)
             InteractiveScreen Here = Prompts.Screen();
-            var Choices = new List<string> { W.Export, W.Import, InteractiveSettingsWording.BackToMainMenu };
+            //since v0.4.0's phase 22 (D150): Beam's send and receive, beside Export and Import
+            var Choices = new List<string> { W.Export, W.Import, BeamFlowWording.Send, BeamFlowWording.Receive, InteractiveSettingsWording.BackToMainMenu };
             while (true)
             {
                 Here.Show();
                 Prompts.Heading(W.Title);
                 Prompts.Say(W.Note);
+                Prompts.Say(W.BeamNote);
                 PromptResult<int> Picked = Prompts.Choose(W.Choices, Choices);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;
                 }
-                if (!Picked.IsAnswered || Picked.Value == 2)
+                if (!Picked.IsAnswered || Picked.Value == 4)
                 {
                     //Back, Esc or Ctrl+C: the main menu again
                     return InteractiveStep.Done;
@@ -53,9 +56,13 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 {
                     continue;
                 }
-                InteractiveStep Step = Picked.Value == 0
-                    ? InteractiveTransferExport.Run(Session, Settings, Seams)
-                    : InteractiveTransferImport.Run(Session, Settings, Seams);
+                InteractiveStep Step = Picked.Value switch
+                {
+                    0 => InteractiveTransferExport.Run(Session, Settings, Seams),
+                    1 => InteractiveTransferImport.Run(Session, Settings, Seams),
+                    2 => InteractiveBeam.Send(Session, Settings, Seams),
+                    _ => InteractiveBeam.Receive(Session, Settings, Seams)
+                };
                 if (Step == InteractiveStep.EndOfInput || Step == InteractiveStep.Stopped)
                 {
                     return Step;

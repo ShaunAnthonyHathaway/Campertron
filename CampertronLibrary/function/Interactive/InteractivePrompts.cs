@@ -278,12 +278,14 @@ namespace CampertronLibrary.function.Interactive
         // returns what is wrong with an answer, in fixed words that never repeat it, or null when it can be used. Trim false
         // (since v0.4.0's phase 8, D124): the answer exactly as typed, spaces included, for a form that judges them itself
         // (a search's name, a filter's value, a file name); an answer of only spaces is then empty for Required alone
-        public PromptResult<string> Text(string Question, bool Required, Func<string, string?>? Check = null, int Attempts = DefaultAttempts, bool Trim = true)
+        // (since v0.4.0's phase 22, D150) EnterKeeps: for an answer that is not Required, the value an empty answer stands for,
+        // named in the question instead of "Enter leaves it empty"; the answer is still "" and the caller uses that value
+        public PromptResult<string> Text(string Question, bool Required, Func<string, string?>? Check = null, int Attempts = DefaultAttempts, bool Trim = true, string? EnterKeeps = null)
         {
             int Tries = 0;
             while (true)
             {
-                Prompt(Question + (Required ? ": " : InteractiveWording.OptionalSuffix));
+                Prompt(Question + (Required ? ": " : EnterKeeps != null ? InteractiveWording.EnterKeeps(EnterKeeps) : InteractiveWording.OptionalSuffix));
                 TerminalInput Input = ReadAnswer(Terminal.ReadLine);
                 if (Input.Kind != TerminalInputKind.Line)
                 {

@@ -73,6 +73,20 @@ namespace CampertronLibrary.function.Interactive
         private BlockHold? _Hold;
         internal BlockHold Hold(TimeProvider Time) => _Hold ??= new BlockHold(Time);
 
+        // since v0.4.0's phase 22 (D150): this console's Beam, its one receiver or send at a time (BeamApplication), made at its
+        // first use; its receiver and its send live only while their screen is shown, and the console's every end disposes it too
+        internal CampertronLibrary.function.Transfer.Beam.Flow.BeamApplication? Beam { get; set; }
+
+        internal CampertronLibrary.function.Transfer.Beam.Flow.BeamApplication BeamFor(Transfer.InteractiveTransferSeams Seams) => Beam ??= Seams.NewBeam();
+
+        // the console ends (any end): a receiver or a send is stopped and what it held is discarded. Once; never throws
+        internal void EndBeam()
+        {
+            CampertronLibrary.function.Transfer.Beam.Flow.BeamApplication? Ending = Beam;
+            Beam = null;
+            Ending?.Dispose();
+        }
+
         // The console ends (any end): its monitoring, if it has one, is stopped and waited for (bounded), said in lines when
         // Speak and there was a monitoring to stop. Once; never throws for a terminal that is gone
         internal void EndMonitoring(bool Speak)
@@ -282,7 +296,8 @@ namespace CampertronLibrary.function.Interactive
             }
             finally
             {
-                //whatever ended the console, its monitoring never outlives it (once: an end above already stopped it)
+                //whatever ended the console, neither its Beam nor its monitoring outlives it (once: an end above already stopped it)
+                Session.EndBeam();
                 Session.EndMonitoring(false);
             }
         }

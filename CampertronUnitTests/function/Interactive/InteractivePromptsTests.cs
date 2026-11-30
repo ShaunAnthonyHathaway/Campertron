@@ -199,6 +199,22 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.OfKind(ScriptedTerminal.PromptKind), Is.EqualTo(new[] { "Note (optional, Enter leaves it empty): " }));
         }
 
+        // v0.4.0's phase 22 (D150): an optional answer whose Enter alone stands for a value says that value, never "leaves it empty"
+        [Test]
+        public void Text_Optional_WithWhatEnterKeeps_SaysIt_AndStillGivesTheBlankAnswer()
+        {
+            var Terminal = new ScriptedTerminal(Line(""), Line("x"), Line("9000"));
+            var Prompts = new InteractivePrompts(Terminal);
+            PromptResult<string> Kept = Prompts.Text("Port", false, EnterKeeps: "8791");
+            PromptResult<string> Typed = Prompts.Text("Port", false, Answer => Answer == "x" ? "Not a port." : null, EnterKeeps: "8791");
+
+            Assert.That(Kept.End, Is.EqualTo(PromptEnd.Answered));
+            Assert.That(Kept.Value, Is.Empty);
+            Assert.That(Typed.Value, Is.EqualTo("9000"));
+            Assert.That(Terminal.OfKind(ScriptedTerminal.PromptKind), Has.All.EqualTo("Port (Enter keeps 8791): "));
+            Assert.That(Terminal.Texts, Does.Contain("Not a port."));
+        }
+
         // v0.4.0's phase 8 (D124): an answer for a form that judges its spaces itself (a search's name, a filter's value, a
         // file name) is given exactly as typed; only for Required is an answer of spaces alone empty
         [Test]

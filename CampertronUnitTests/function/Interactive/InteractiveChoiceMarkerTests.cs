@@ -449,7 +449,8 @@ namespace CampertronUnitTests.function.Interactive
             string W = Transcript;
             Assert.That(W, Does.Contain("Choose a number from 1 to 11: 9"));
             Assert.That(W, Does.Contain("Export or import"));
-            Assert.That(W, Does.Contain("Choose a number from 1 to 3: 3"));
+            //since v0.4.0's phase 22 (D150) its menu has Beam's two choices too: Back is the fifth
+            Assert.That(W, Does.Contain("Choose a number from 1 to 5: 5"));
             Assert.That(W, Does.Contain("Choose a number from 1 to 11: 11"));
             Assert.That(Directory.Exists(Path.Join(Root, "CampertronConfig")), Is.False, "nothing created by choosing");
         }

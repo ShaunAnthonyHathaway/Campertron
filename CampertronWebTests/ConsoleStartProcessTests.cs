@@ -890,12 +890,13 @@ namespace CampertronWebTests
             Answer(Sender, ref Pages, "Choose a number from 1 to 9: ", "8\r");
             Answer(Sender, ref Pages, "Settings package file to write: ", Package + "\r");
             Answer(Sender, ref Pages, "Write the settings package now? [y/N]: ", "y\r");
-            Answer(Sender, ref Pages, "  2. Import settings", "3\r", 2);
+            Answer(Sender, ref Pages, "  2. Import settings", "5\r", 2);
             Answer(Sender, ref Pages, Choose, "11\r", 2);
             Assert.That(Sender.Exit(60), Is.Zero, Sender.Out);
             string Out = Sender.Out.Replace("\r\n", "\n");
             Assert.That(Out, Does.Contain("Main menu\n  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Export and Import\n  10. Help\n  11. Exit\n"));
-            Assert.That(Out, Does.Contain("Export or import\n  1. Export settings\n  2. Import settings\n  3. Back to the main menu\n"));
+            //since v0.4.0's phase 22 (D150) Beam's send and receive are its third and fourth choices
+            Assert.That(Out, Does.Contain("Export or import\n  1. Export settings\n  2. Import settings\n  3. Send settings by Beam\n  4. Receive settings by Beam\n  5. Back to the main menu\n"));
             Assert.That(Out, Does.Contain("  5. SECRET the SMTP password: left out\n  6. SECRET ntfy's access token: not available\n  7. SECRET ntfy's topic: left out\n"));
             Assert.That(Joined(Out), Does.Contain("Info: The settings package was written and read back: it holds 4 settings and search files, not encrypted."));
             Assert.That(File.Exists(Package) && File.GetUnixFileMode(Package) == (UnixFileMode.UserRead | UnixFileMode.UserWrite), Is.True, "written, owner-only");
@@ -910,7 +911,7 @@ namespace CampertronWebTests
             Answer(Receiver, ref Pages, "  5. Show what the import would change", "5\r");
             Answer(Receiver, ref Pages, "  1. Apply the import", "1\r");
             Answer(Receiver, ref Pages, "Apply this import to the settings folder now? [y/N]: ", "y\r");
-            Answer(Receiver, ref Pages, "  2. Import settings", "3\r", 2);
+            Answer(Receiver, ref Pages, "  2. Import settings", "5\r", 2);
             Answer(Receiver, ref Pages, Choose, "11\r", 2);
             Assert.That(Receiver.Exit(60), Is.Zero, Receiver.Out);
             string In = Receiver.Out.Replace("\r\n", "\n");
@@ -960,7 +961,7 @@ namespace CampertronWebTests
             Answer(Sender, ref Pages, "Passphrase for the package (not shown as you type): ", Passphrase + "\r", 2);
             Answer(Sender, ref Pages, "The same passphrase again (not shown as you type): ", Passphrase + "\r", 2);
             Answer(Sender, ref Pages, "Write the settings package now? [y/N]: ", "y\r");
-            Answer(Sender, ref Pages, "  2. Import settings", "3\r", 2);
+            Answer(Sender, ref Pages, "  2. Import settings", "5\r", 2);
             Answer(Sender, ref Pages, Choose, "11\r", 2);
             Assert.That(Sender.Exit(60), Is.Zero, Told(Sender));
             string Out = Told(Sender).Replace("\r\n", "\n");
@@ -979,7 +980,7 @@ namespace CampertronWebTests
             Answer(Receiver, ref Pages, "  6. Show what the import would change", "6\r");
             Answer(Receiver, ref Pages, "  1. Apply the import", "1\r");
             Answer(Receiver, ref Pages, "Apply this import to the settings folder now? [y/N]: ", "y\r");
-            Answer(Receiver, ref Pages, "  2. Import settings", "3\r", 2);
+            Answer(Receiver, ref Pages, "  2. Import settings", "5\r", 2);
             Answer(Receiver, ref Pages, Choose, "11\r", 2);
             Assert.That(Receiver.Exit(60), Is.Zero, Told(Receiver));
             string In = Told(Receiver).Replace("\r\n", "\n");
@@ -1293,9 +1294,9 @@ namespace CampertronWebTests
             Console.Type(string.Concat(Enumerable.Repeat(Down, 9)));
             Assert.That(Console.WaitFor("\r> 9. Export and Import"), Is.True, Console.Out);
             Console.Type("\r");
-            Reading(Console, "Choose a number from 1 to 3: ");
+            Reading(Console, "Choose a number from 1 to 5: ");
             Console.Type(Up);
-            Assert.That(Console.WaitFor("\r> 3. Back to the main menu"), Is.True, Console.Out);
+            Assert.That(Console.WaitFor("\r> 5. Back to the main menu"), Is.True, Console.Out);
             Console.Type("\r");
             Reading(Console, Choose, 2);
             Console.Type("11\r");
@@ -1304,7 +1305,7 @@ namespace CampertronWebTests
             string S = Shown(Console.Out).Replace(Clear, string.Empty);
             Assert.That(S.Contains('\u001b'), Is.False);
             Assert.That(Lines(S).Where(L => L.Length > 40), Is.Empty, "no line wider than the terminal");
-            Assert.That(S, Does.Contain("Choose a number from 1 to 3: 3\n"));
+            Assert.That(S, Does.Contain("Choose a number from 1 to 5: 5\n"));
         }
 
         // the key by its name, not its character: a case whose arguments hold a control character is left out of every filtered
