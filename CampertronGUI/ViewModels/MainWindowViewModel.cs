@@ -60,6 +60,9 @@ namespace Campertron.ViewModels
             _TransferSeams = TransferSeams;
             KeepOpenCommand = new RelayCommand(KeepOpen, () => IsConfirmingClose && !IsStoppingForClose);
             StopAndCloseCommand = new RelayCommand(StopAndClose, () => IsConfirmingClose && !IsStoppingForClose);
+            // since v0.4.0's phase 22b (D151): the close while Beam is on asks first, before the monitoring's question
+            KeepBeamOpenCommand = new RelayCommand(KeepBeamOpen, () => IsConfirmingBeamClose);
+            StopBeamAndCloseCommand = new RelayCommand(StopBeamAndClose, () => IsConfirmingBeamClose);
             this.SystemSettings = SystemSettings ?? ApplicationSystemSettings();
             // D62: an automatic restart would lose unsaved edits of the settings or search files, so it doesn't happen then
             RestartHooks = new RestartHooks
@@ -174,6 +177,13 @@ namespace Campertron.ViewModels
             {
                 return true;
             }
+            // v0.4.0's phase 22b (D151): a Beam receiver that is on, a send that runs or settings that arrived and wait: asked
+            // first (Keep Campertron open, the default, or Stop Beam and close), then the monitoring's own question if it is on
+            if (IsConfirmingBeamClose || SystemSettings.Transfer?.BeamHoldsClose == true)
+            {
+                IsConfirmingBeamClose = true;
+                return true;
+            }
             if (_Monitoring == null || SystemSettings.CampgroundData?.IsRestarting == true || !_Monitoring.Controller.View().IsActive)
             {
                 return false;
@@ -190,8 +200,55 @@ namespace Campertron.ViewModels
             private set
             {
                 this.RaiseAndSetIfChanged(ref _IsConfirmingClose, value);
+                this.RaisePropertyChanged(nameof(IsAskingAboutClose));
                 RefreshCloseCommands();
             }
+        }
+
+        private bool _IsConfirmingBeamClose;
+        // since v0.4.0's phase 22b (D151): the close's question while Beam is on (the window shows it; the tabs wait)
+        public bool IsConfirmingBeamClose
+        {
+            get => _IsConfirmingBeamClose;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _IsConfirmingBeamClose, value);
+                this.RaisePropertyChanged(nameof(IsAskingAboutClose));
+                RefreshCloseCommands();
+            }
+        }
+
+        // one of the close's questions is shown: the tabs can't be used meanwhile
+        public bool IsAskingAboutClose => IsConfirmingClose || IsConfirmingBeamClose;
+
+        public RelayCommand KeepBeamOpenCommand { get; }
+        public RelayCommand StopBeamAndCloseCommand { get; }
+
+        // Keep Campertron open (or Escape): the question closes; Beam goes on
+        public void KeepBeamOpen()
+        {
+            IsConfirmingBeamClose = false;
+        }
+
+        // Stop Beam and close: the receiver or the send stops (its port closes before this returns) and what arrived is discarded;
+        // then the monitoring's own question if the monitoring is on, else the window closes. An apply is never under way here (a
+        // close waits for one first)
+        public void StopBeamAndClose()
+        {
+            if (!IsConfirmingBeamClose)
+            {
+                return;
+            }
+            SystemSettings.Transfer?.StopBeamForClose();
+            IsConfirmingBeamClose = false;
+            if (_Monitoring != null && SystemSettings.CampgroundData?.IsRestarting != true && _Monitoring.Controller.View().IsActive)
+            {
+                CloseStateText = DesktopMonitoringWording.StateText(_Monitoring.Controller.View());
+                IsConfirmingClose = true;
+                return;
+            }
+            _CloseAllowed = true;
+            CloseAllowed?.Invoke();
         }
 
         private bool _IsStoppingForClose;
@@ -250,6 +307,8 @@ namespace Campertron.ViewModels
         {
             KeepOpenCommand.Refresh();
             StopAndCloseCommand.Refresh();
+            KeepBeamOpenCommand?.Refresh();
+            StopBeamAndCloseCommand?.Refresh();
         }
 
         // Settings > System (decision D50): the GUI's theme. Unlike the other tabs it reads no settings file and no

@@ -165,10 +165,14 @@ namespace CampertronUnitTests.function.Transfer
             // for the release smoke tests (TD-69: exactly its using directive and its two calls, in the console's Program.cs only),
             // since phase 18 (D138) the desktop GUI's Export and Import card's view model, CampertronGUI/ViewModels/TransferViewModel.cs,
             // and since phase 19 (D139) the web UI's transfer page and its two helpers (its model and view, its one-step gate and session
-            // state, its upload's in-memory read); nothing else of the transfer in any application
+            // state, its upload's in-memory read), and since phase 22b (D151) the card's Beam part, CampertronGUI/ViewModels/
+            // TransferViewModel.Beam.cs, and the window's words, which show Beam's flow's shared words (BeamFlowWording) and name
+            // nothing else of the transfer; nothing else of the transfer in any application
             const string Using = "using CampertronLibrary.function.Transfer.SelfTest;";
             string[] Calls = { "TransferSelfTestCommand.IsRequest(args)", "TransferSelfTestCommand.Run(System.Console.Out)" };
             const string DesktopCard = "CampertronGUI/ViewModels/TransferViewModel.cs";
+            const string DesktopBeam = "CampertronGUI/ViewModels/TransferViewModel.Beam.cs";
+            const string DesktopWords = "CampertronGUI/DesktopTransferWording.cs";
             var WebAdapter = new Dictionary<string, string[]>(StringComparer.Ordinal)
             {
                 ["CampertronWeb/Pages/Transfer.cshtml.cs"] = new[] { "using CampertronLibrary.function.Transfer.Flow;", "TransferExportFlow.Package(", "TransferExport.Offer(", "TransferPackageReader.Open(",
@@ -179,6 +183,8 @@ namespace CampertronUnitTests.function.Transfer
             };
             int ConsolePrograms = 0;
             int DesktopCards = 0;
+            int DesktopBeams = 0;
+            int DesktopWordFiles = 0;
             var WebFiles = new List<string>();
             foreach (string Source in ApplicationSources())
             {
@@ -191,6 +197,17 @@ namespace CampertronUnitTests.function.Transfer
                     // cryptography, lock, backup or protection of its own
                     Assert.That(Text_, Does.Contain("using CampertronLibrary.function.Transfer.Flow;").And.Contain("TransferExportFlow.Export(").And.Contain("TransferApply.Apply("));
                     Assert.That(Text_, Does.Not.Match(@"\bTransfer(PackageWriter|Crypto|ApplyLock|BackupSet|Protection|Format)\b").And.Not.Contain("TransferExport.Build("), Source);
+                    continue;
+                }
+                if (Relative == DesktopBeam)
+                {
+                    DesktopBeams++;
+                    // the card's Beam reaches Beam through its flow and the core only for the Export's offer and choices; what arrives
+                    // goes on through the card's own import (TransferViewModel.cs): never a reader, preview, apply, file, writer,
+                    // cryptography, lock, backup or protection of its own
+                    Assert.That(Text_, Does.Contain("using CampertronLibrary.function.Transfer.Beam.Flow;").And.Contain("TransferExport.Offer("));
+                    Assert.That(Text_, Does.Not.Match(@"\bTransfer(PackageWriter|PackageReader|PackageFile|Crypto|ApplyLock|BackupSet|Protection|Format|Import|Apply)\b").And.Not.Contain("TransferExport.Build(")
+                        .And.Not.Contain("TransferExportFlow.Export(").And.Not.Contain("TransferExportFlow.Package("), Source);
                     continue;
                 }
                 if (WebAdapter.TryGetValue(Relative, out string[]? Steps))
@@ -206,6 +223,15 @@ namespace CampertronUnitTests.function.Transfer
                         .And.Not.Match(@"TransferPackageFile\.(Write|Read|CheckDestination|CheckSource)\(").And.Not.Contain("TransferExportFlow.Export(").And.Not.Contain("TransferApply.Step"), Relative);
                     continue;
                 }
+                if (Relative == DesktopWords)
+                {
+                    DesktopWordFiles++;
+                    // the views' public constants of Beam's shared words (BeamFlowWording's are internal): those names, and nothing
+                    // else of the transfer, which the general check below then proves
+                    const string Shared = @"CampertronLibrary\.function\.Transfer\.Beam\.Flow\.BeamFlowWording\.[A-Za-z]+\b";
+                    Assert.That(Regex.Matches(Text_, Shared), Is.Not.Empty, Relative);
+                    Text_ = Regex.Replace(Text_, Shared, string.Empty);
+                }
                 if (Relative == "CampertronConsole/Program.cs")
                 {
                     ConsolePrograms++;
@@ -219,7 +245,7 @@ namespace CampertronUnitTests.function.Transfer
                 }
                 Assert.That(Text_, Does.Not.Contain("function.Transfer").And.Not.Match(@"\bTransfer(Export|Package|Passphrase|Wording|SelfTest|Import|Apply|Flow)\w*\b"), Source);
             }
-            Assert.That((ConsolePrograms, DesktopCards), Is.EqualTo((1, 1)), "the console's Program.cs and the desktop card were read");
+            Assert.That((ConsolePrograms, DesktopCards, DesktopBeams, DesktopWordFiles), Is.EqualTo((1, 1, 1, 1)), "the console's Program.cs, the desktop card, its Beam part and the window's words were read");
             Assert.That(WebFiles.OrderBy(F => F, StringComparer.Ordinal), Is.EqualTo(WebAdapter.Keys.OrderBy(F => F, StringComparer.Ordinal)), "the web adapter's files were read");
         }
 

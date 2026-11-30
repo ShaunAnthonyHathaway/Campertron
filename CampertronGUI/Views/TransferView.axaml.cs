@@ -33,15 +33,20 @@ namespace Campertron.Views
             if (_Observed != null)
             {
                 _Observed.PropertyChanged -= ViewModel_PropertyChanged;
+                _Observed.FocusField -= FocusNamed;
                 _Observed.PickSave = null;
                 _Observed.PickOpen = null;
+                _Observed.CopyText = null;
             }
             _Observed = DataContext as TransferViewModel;
             if (_Observed != null)
             {
                 _Observed.PropertyChanged += ViewModel_PropertyChanged;
+                _Observed.FocusField += FocusNamed;
                 _Observed.PickSave = PickSave;
                 _Observed.PickOpen = PickOpen;
+                // since v0.4.0's phase 22b (D151): a deliberate copy of Beam's code, address or port, never by itself
+                _Observed.CopyText = Text => CampgroundDetailsView.CopyTextAsync(TopLevel.GetTopLevel(this)?.Clipboard, Text);
             }
         }
 
@@ -124,7 +129,7 @@ namespace Campertron.Views
             switch (e.PropertyName)
             {
                 case nameof(TransferViewModel.Stage):
-                    if (_Observed.IsImportResult || _Observed.IsExportResult)
+                    if (_Observed.IsImportResult || _Observed.IsExportResult || _Observed.IsBeamSendResult || _Observed.IsBeamReceiveResult)
                     {
                         FocusLater(_Observed.IsManualRecovery ? ManualRecoveryBlock : TransferResultBlock);
                     }
@@ -139,6 +144,9 @@ namespace Campertron.Views
                     break;
                 case nameof(TransferViewModel.IsConfirmingApply):
                     FocusLater(_Observed.IsConfirmingApply ? DontApplyButton : ApplyButton);
+                    break;
+                case nameof(TransferViewModel.IsConfirmingSend):
+                    FocusLater(_Observed.IsConfirmingSend ? DontSendButton : SendButton);
                     break;
                 case nameof(TransferViewModel.Problem) when _Observed.HasProblem:
                     FocusLater(TransferProblemBlock);
@@ -161,10 +169,24 @@ namespace Campertron.Views
                 _Observed.DontApply();
                 e.Handled = true;
             }
+            else if (_Observed.IsConfirmingSend)
+            {
+                _Observed.DontSend();
+                e.Handled = true;
+            }
             else if (!_Observed.IsStart)
             {
                 _Observed.Cancel();
                 e.Handled = true;
+            }
+        }
+
+        // a field the card names (Beam's field with a problem, the spelled code): it takes the focus
+        private void FocusNamed(string Name)
+        {
+            if (this.FindControl<Control>(Name) is Control Target)
+            {
+                FocusLater(Target);
             }
         }
 

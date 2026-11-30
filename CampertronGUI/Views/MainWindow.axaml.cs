@@ -52,6 +52,7 @@ namespace Campertron.Views
             Deactivated += (_, _) => Settings()?.HideSecrets();
             // v0.4.0's phase 4: Escape in the close confirmation is Keep Campertron open
             CloseConfirmation.AddHandler(KeyDownEvent, CloseConfirmationKeyDown, RoutingStrategies.Tunnel);
+            BeamCloseConfirmation.AddHandler(KeyDownEvent, BeamCloseConfirmationKeyDown, RoutingStrategies.Tunnel);
             // D62: the window's normal bounds, kept in memory only, for an automatic restart after a refresh (Avalonia reports
             // no restore bounds of a maximized window); nothing is stored or reused by an ordinary start
             PositionChanged += (_, _) => RememberNormalBoundsSoon();
@@ -326,6 +327,22 @@ namespace Campertron.Views
                 }
                 return;
             }
+            // v0.4.0's phase 22b (D151): Beam's close question the same way, its first choice Keep Campertron open
+            if (e.PropertyName == nameof(MainWindowViewModel.IsConfirmingBeamClose) && _Observed != null)
+            {
+                if (_Observed.IsConfirmingBeamClose)
+                {
+                    _FocusBeforeClose = FocusManager?.GetFocusedElement();
+                    FocusLater(KeepBeamOpenButton);
+                }
+                else if (!_Observed.CloseIsAllowed && !_Observed.IsConfirmingClose)
+                {
+                    IInputElement? Before = _FocusBeforeClose;
+                    _FocusBeforeClose = null;
+                    Dispatcher.UIThread.Post(() => Before?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+                }
+                return;
+            }
             if (e.PropertyName == nameof(MainWindowViewModel.IsStoppingForClose) && _Observed?.IsStoppingForClose == true)
             {
                 FocusLater(CloseStoppingText);
@@ -402,6 +419,15 @@ namespace Campertron.Views
         private void CloseNow()
         {
             Close();
+        }
+
+        private void BeamCloseConfirmationKeyDown(object? Sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && _Observed?.IsConfirmingBeamClose == true)
+            {
+                _Observed.KeepBeamOpen();
+                e.Handled = true;
+            }
         }
 
         private void CloseConfirmationKeyDown(object? Sender, KeyEventArgs e)
