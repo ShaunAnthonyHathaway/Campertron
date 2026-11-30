@@ -3,6 +3,7 @@
 
   python -I .github/release-policy/windows-test-summary.py --root . --results <folder with the run's TRX> [--summary <file>]
   python -I .github/release-policy/windows-test-summary.py --root . --list-transfer-classes
+  python -I .github/release-policy/windows-test-summary.py --root . --list-beam-classes
 
 Reads the TRX file the job's `dotnet test` wrote and prints, to standard output and to the job summary, the run's totals and,
 class by class, its tests, executed, passed, failed and skipped results, with every skipped test and its reason. Then it checks
@@ -19,6 +20,10 @@ what must have run natively on Windows and prints one ::error:: line for each pr
     required; a class whose own attributes make it Unix-only ([Platform] without Windows, [UnsupportedOSPlatform("windows")])
     must be one, so no class leaves the requirement by an attribute alone;
   - a transfer class that ran here but that the scan of the sources did not find (the scan is checked by the run itself);
+  - every Beam test class (Beam's native validation, TD-73): each test class the sources hold under
+    CampertronUnitTests/function/Beam at any depth (the protocol core's, the network layer's and the release self-test's), by
+    the same rules: results here, at least one executed, none failed, a Beam class that ran but that the scan did not find, at
+    least MIN_BEAM_CLASSES found, a Unix-only one only as a documented exclusion (EXCLUDED_BEAM); and Beam's self-test passed;
   - at least MIN_TRANSFER_CLASSES transfer classes found, so a scan that finds too few can't pass;
   - each of TransferWindowsAclTests' tests passed exactly once and none of that class skipped or failed (TD-70);
   - the transfer self-test (AES-GCM) passed (TD-69);
@@ -43,6 +48,18 @@ MIN_TRANSFER_CLASSES = 18
 # Documented platform exclusions: a transfer test class's full name and why it does not run on Windows. None today: every
 # transfer test class runs there (a test that can't is skipped by itself, and a class skipped as a whole fails the job).
 EXCLUDED = {}
+
+# Beam's test classes (Beam's native validation, TD-73): the protocol core's six, the network layer's nine and the release
+# self-test's one, at any depth of the tests' Beam folder; each must run here as a transfer class must.
+BEAM_TREE = ("CampertronUnitTests", "function", "Beam")
+BEAM_NAMESPACE = "CampertronUnitTests.function.Beam"
+MIN_BEAM_CLASSES = 16
+# The one documented exclusion: the "Local network" case binds a real address only in an isolated Linux network namespace.
+EXCLUDED_BEAM = {
+    "CampertronUnitTests.function.Beam.Network.BeamLanNamespaceTests":
+        "Linux only: it runs only in an isolated Linux network namespace (unshare) and is ignored elsewhere (maintainer-procedures.md, Beam's network tests in a namespace)",
+}
+BEAM_SELF_TEST = ("BeamSelfTestTests", "EveryCheck_PassesHere_InItsFixedOrder_AndEachLineIsAFixedFact", "Beam's self-test did not pass on Windows")
 
 ACL_CLASS = "TransferWindowsAclTests"
 ACL_TESTS = (
@@ -160,6 +177,29 @@ def transfer_classes(root):
     return [found[name] for name in sorted(found)]
 
 
+def beam_classes(root):
+    """Every Beam test class of the sources, recursively, in the order of their full names."""
+    tree = os.path.join(root, *BEAM_TREE)
+    found = {}
+    if not os.path.isdir(tree):
+        return []
+    for folder, subfolders, files in os.walk(tree):
+        subfolders[:] = sorted(f for f in subfolders if f not in SKIPPED_FOLDERS and not f.startswith("."))
+        for file in sorted(files):
+            if not file.endswith(".cs"):
+                continue
+            path = os.path.join(folder, file)
+            with open(path, encoding="utf-8-sig") as source:
+                text = source.read()
+            for full_name, unix_only in classes_in(text):
+                found.setdefault(full_name, TestClass(full_name, relative(root, path), unix_only))
+    return [found[name] for name in sorted(found)]
+
+
+def beam_like(full_name):
+    return full_name == BEAM_NAMESPACE or full_name.startswith(BEAM_NAMESPACE + ".")
+
+
 def transfer_like(full_name):
     return full_name.startswith(TRANSFER_NAMESPACE + ".") or "Transfer" in short(full_name)
 
@@ -264,6 +304,37 @@ def summarize(root, trx):
         problems.append(SELF_TEST[2])
     lines += ["", "Transfer test classes found in the sources: %d; Windows ACL tests passed: %d of %d"
               % (len(transfer), sum(1 for row in acl if row[2] == PASSED), len(acl))]
+
+    beam = beam_classes(root)
+    required = [t for t in beam if t.full_name not in EXCLUDED_BEAM]
+    for t in required:
+        if t.unix_only:
+            problems.append("the Beam test class %s is Unix-only by its attributes, but it is not a documented exclusion (EXCLUDED_BEAM)" % t.name)
+    required = [t for t in required if not t.unix_only]
+    if len(beam) < MIN_BEAM_CLASSES:
+        problems.append("only %d Beam test classes were found in the sources (at least %d expected)" % (len(beam), MIN_BEAM_CLASSES))
+    lines += ["", "### Beam test classes on Windows", "",
+              "Found in the sources (recursively): %d; required on Windows: %d; not required: %d" % (len(beam), len(required), len(beam) - len(required)), "",
+              "| Class | Source | Tests | Executed | Passed | Failed | Skipped |", "|---|---|---|---|---|---|---|"]
+    for t in beam:
+        n = counts(results.of(t.full_name))
+        why = "" if t in required else " (not required: " + EXCLUDED_BEAM[t.full_name] + ")" if t.full_name in EXCLUDED_BEAM else " (Unix-only by its attributes, not documented)"
+        lines.append("| %s%s | %s | %d | %d | %d | %d | %d |" % (t.full_name, why, t.path, n["tests"], n["executed"], n["passed"], n["failed"], n["skipped"]))
+        if t not in required:
+            continue
+        if n["tests"] == 0:
+            problems.append("the Beam test class %s did not run on Windows (no result: is it in the job's list?)" % t.name)
+        elif n["executed"] == 0:
+            problems.append("the Beam test class %s ran no test on Windows: all %d were skipped" % (t.name, n["tests"]))
+        if n["failed"] > 0:
+            problems.append("the Beam test class %s failed on Windows (%d of %d executed)" % (t.name, n["failed"], n["executed"]))
+    known_beam = {t.full_name for t in beam}
+    for name in names:
+        if beam_like(name) and name not in known_beam:
+            problems.append("the test class %s ran here as a Beam test class, but the scan of the sources did not find it" % name)
+    if sum(1 for row in results.of_short(BEAM_SELF_TEST[0]) if row[1] == BEAM_SELF_TEST[1] and row[2] == PASSED) != 1:
+        problems.append(BEAM_SELF_TEST[2])
+    lines += ["", "Beam test classes found in the sources: %d; required and run: %d" % (len(beam), sum(1 for t in required if counts(results.of(t.full_name))["executed"] > 0))]
     return lines, problems
 
 
@@ -273,12 +344,18 @@ def main(argv):
     parser.add_argument("--results", help="the folder that holds the run's TRX file")
     parser.add_argument("--summary", help="a file the summary is appended to (the job summary)")
     parser.add_argument("--list-transfer-classes", action="store_true", help="print the full name of each transfer test class required on Windows")
+    parser.add_argument("--list-beam-classes", action="store_true", help="print the full name of each Beam test class required on Windows")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if args.list_transfer_classes:
         for t in transfer_classes(args.root):
             if t.full_name not in EXCLUDED:
+                print(t.full_name)
+        return 0
+    if args.list_beam_classes:
+        for t in beam_classes(args.root):
+            if t.full_name not in EXCLUDED_BEAM:
                 print(t.full_name)
         return 0
     trx = find_trx(args.results) if args.results and os.path.isdir(args.results) else None

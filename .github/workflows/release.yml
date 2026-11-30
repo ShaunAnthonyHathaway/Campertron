@@ -440,6 +440,33 @@ jobs:
           if [ -n "$(find "$data" "$home" -mindepth 1 | head -n 1)" ]; then echo "::error::The transfer self-test created a file or folder"; exit 1; fi
           echo "- \`$RID\` console archive \`$sum\`: $(grep '^Transfer self-test evidence: ' "$RUNNER_TEMP/smoke/transfer-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
 
+      # Beam's release self-test (TD-73) in the archive's own console, natively: `CampertronConsole --beam-selftest` runs Beam
+      # protocol 1's known answers (the transcript, the code key, the P-256 key agreement, HKDF, the key schedule, the proofs,
+      # the AES-256-GCM records) and its exchanges in memory and over TCP on 127.0.0.1 and, where the runner has it, ::1, with
+      # the production listener and send, a wrong code, a changed byte and a receiver stopped in a handshake, then checks every
+      # port free and nothing left; fixed facts only (check_beam_selftest), loopback only, nothing written: its own new
+      # XDG_DATA_HOME and HOME must stay empty.
+      - name: Beam self-test (Linux, native)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          source .github/release-policy/release-policy.sh
+          archive="dist/campertron-console-$VERSION-$RID.tar.gz"
+          sum="$(sha256sum "$archive" | cut -d' ' -f1)"
+          echo "Archive under test: $archive, SHA-256 $sum"
+          data="$RUNNER_TEMP/beam-selftest-data"; home="$RUNNER_TEMP/beam-selftest-home"
+          mkdir -p "$data" "$home" "$RUNNER_TEMP/smoke"
+          set +e
+          (cd "$home" && HOME="$home" XDG_DATA_HOME="$data" timeout 120 "$RUNNER_TEMP/campertron-console-$VERSION-$RID/CampertronConsole" --beam-selftest \
+            > "$RUNNER_TEMP/smoke/beam-selftest.out" 2> "$RUNNER_TEMP/smoke/beam-selftest.err")
+          rc=$?
+          set -e
+          check_beam_selftest "$rc" "$RUNNER_TEMP/smoke/beam-selftest.out" "$RUNNER_TEMP/smoke/beam-selftest.err" \
+            "$RID" "$EXPECTED_PROCESS_ARCH" "$EXPECTED_PROCESS_ARCH" native "$RUNNER_ARCH" > "$RUNNER_TEMP/smoke/beam-selftest.txt" || { cat "$RUNNER_TEMP/smoke/beam-selftest.txt"; exit 1; }
+          cat "$RUNNER_TEMP/smoke/beam-selftest.txt"
+          if [ -n "$(find "$data" "$home" -mindepth 1 | head -n 1)" ]; then echo "::error::The Beam self-test created a file or folder"; exit 1; fi
+          echo "- \`$RID\` console archive \`$sum\`: $(grep '^Beam self-test evidence: ' "$RUNNER_TEMP/smoke/beam-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
+
       # The published GUI's built-in smoke test (CampertronGUI --smoke-test, R8) under a virtual display: the real window
       # opens with a native handle, the startup extracts the database into a clean XDG_DATA_HOME, a frame is rendered,
       # the data is there and the window closes cleanly. It exits 0 only if every step passed (its own timeout: 60 s).
@@ -617,6 +644,38 @@ jobs:
             if [ -e "$data/$name" ]; then echo "::error::The transfer self-test created $name"; exit 1; fi
           done
           echo "- \`$RID\` console archive \`$sum\`: $(grep '^Transfer self-test evidence: ' "$RUNNER_TEMP/smoke/transfer-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
+
+      # Beam's release self-test (TD-73) in the archive's own console, as in the Linux smoke job, on this platform's
+      # cryptography (Windows CNG, Apple's on macOS) and sockets: loopback only (no firewall rule is asked for or changed;
+      # whatever the runner's firewall does is its own), fixed facts only, every check required. Native on x64 and arm64;
+      # win-x86 is compatibility execution. Campertron's data folders must not exist afterwards.
+      - name: Beam self-test (Windows and macOS)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          source .github/release-policy/release-policy.sh
+          exe=""; ext=tar.gz; case "$RID" in win-*) exe=".exe"; ext=zip ;; esac
+          case "$RID" in win-x86) execution=compatibility; os_arch=X64 ;; *) execution=native; os_arch="$EXPECTED_PROCESS_ARCH" ;; esac
+          archive="dist/campertron-console-$VERSION-$RID.$ext"
+          if command -v sha256sum > /dev/null; then sum="$(sha256sum "$archive" | cut -d' ' -f1)"; else sum="$(shasum -a 256 "$archive" | cut -d' ' -f1)"; fi
+          echo "Archive under test: $archive, SHA-256 $sum"
+          mkdir -p "$RUNNER_TEMP/smoke"
+          set +e
+          "$RUNNER_TEMP/apps/campertron-console-$VERSION-$RID/CampertronConsole$exe" --beam-selftest \
+            > "$RUNNER_TEMP/smoke/beam-selftest.out" 2> "$RUNNER_TEMP/smoke/beam-selftest.err"
+          rc=$?
+          set -e
+          check_beam_selftest "$rc" "$RUNNER_TEMP/smoke/beam-selftest.out" "$RUNNER_TEMP/smoke/beam-selftest.err" \
+            "$RID" "$EXPECTED_PROCESS_ARCH" "$os_arch" "$execution" "$RUNNER_ARCH" > "$RUNNER_TEMP/smoke/beam-selftest.txt" || { cat "$RUNNER_TEMP/smoke/beam-selftest.txt"; exit 1; }
+          cat "$RUNNER_TEMP/smoke/beam-selftest.txt"
+          case "$RID" in
+            win-*) data="$(cygpath -u "$LOCALAPPDATA")" ;;
+            *) data="$HOME/Library/Application Support" ;;
+          esac
+          for name in CampertronConfig CampertronCache; do
+            if [ -e "$data/$name" ]; then echo "::error::The Beam self-test created $name"; exit 1; fi
+          done
+          echo "- \`$RID\` console archive \`$sum\`: $(grep '^Beam self-test evidence: ' "$RUNNER_TEMP/smoke/beam-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
 
       # --version must report this version on the bundled .NET 11 runtime in a native process (the architecture in the
       # Framework line). The clean install extracts the bundled database into an empty data folder (outputTo: UnitTest):
@@ -835,6 +894,31 @@ jobs:
           if [ -n "$(find "$data" "$home" -mindepth 1 | head -n 1)" ]; then echo "::error::The transfer self-test created a file or folder"; exit 1; fi
           echo "- \`$RID\` console archive \`$sum\`: $(grep '^Transfer self-test evidence: ' "$RUNNER_TEMP/smoke/transfer-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
 
+      # Beam's release self-test (TD-73) as in the native jobs, here an emulated 32-bit Arm process under the same pinned
+      # emulator: emulated execution on the x64 runner (compatibility evidence, not native-hardware testing), every check
+      # required, loopback only, nothing on standard error, and its own new XDG_DATA_HOME and HOME still empty afterwards.
+      - name: Beam self-test (linux-arm, emulated)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          source .github/release-policy/release-policy.sh
+          archive="dist/campertron-console-$VERSION-$RID.tar.gz"
+          sum="$(sha256sum "$archive" | cut -d' ' -f1)"
+          echo "Archive under test: $archive, SHA-256 $sum"
+          data="$RUNNER_TEMP/beam-selftest-data"; home="$RUNNER_TEMP/beam-selftest-home"
+          mkdir -p "$data" "$home" "$RUNNER_TEMP/smoke"
+          set +e
+          (cd "$home" && HOME="$home" XDG_DATA_HOME="$data" timeout 300 "$RUNNER_TEMP/qemu/usr/bin/qemu-arm-static" -L "$RUNNER_TEMP/rootfs" \
+            "$RUNNER_TEMP/campertron-console-$VERSION-$RID/CampertronConsole" --beam-selftest \
+            > "$RUNNER_TEMP/smoke/beam-selftest.out" 2> "$RUNNER_TEMP/smoke/beam-selftest.err")
+          rc=$?
+          set -e
+          check_beam_selftest "$rc" "$RUNNER_TEMP/smoke/beam-selftest.out" "$RUNNER_TEMP/smoke/beam-selftest.err" \
+            "$RID" "$EXPECTED_PROCESS_ARCH" "$EXPECTED_PROCESS_ARCH" emulated "$RUNNER_ARCH" > "$RUNNER_TEMP/smoke/beam-selftest.txt" || { cat "$RUNNER_TEMP/smoke/beam-selftest.txt"; exit 1; }
+          cat "$RUNNER_TEMP/smoke/beam-selftest.txt"
+          if [ -n "$(find "$data" "$home" -mindepth 1 | head -n 1)" ]; then echo "::error::The Beam self-test created a file or folder"; exit 1; fi
+          echo "- \`$RID\` console archive \`$sum\`: $(grep '^Beam self-test evidence: ' "$RUNNER_TEMP/smoke/beam-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
+
   # Builds the container image once for both platforms and exports that build as an OCI archive, which is the image
   # docker-publish pushes unchanged (decision D32). Read-only: nothing here contacts or changes a registry.
   docker:
@@ -930,6 +1014,28 @@ jobs:
             linux-x64 X64 X64 native "$RUNNER_ARCH" > "$RUNNER_TEMP/smoke/transfer-selftest.txt" || { cat "$RUNNER_TEMP/smoke/transfer-selftest.txt"; exit 1; }
           cat "$RUNNER_TEMP/smoke/transfer-selftest.txt"
           echo "- linux/amd64 image (the validated archive's amd64 image): $(grep '^Transfer self-test evidence: ' "$RUNNER_TEMP/smoke/transfer-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
+
+      # Beam's release self-test (TD-73) inside the validated amd64 image, natively: the image's .NET 11 runtime and OpenSSL, a
+      # read-only root file system and no network but the container's own loopback (nothing published, no port mapped); IPv6
+      # loopback is said unavailable where the container has none. Fixed facts only, every check required (check_beam_selftest).
+      - name: Container Beam self-test
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          source .github/release-policy/release-policy.sh
+          platform="$(docker image inspect campertron-smoke:local --format '{{.Os}}/{{.Architecture}}')"
+          echo "Image under test: campertron-smoke:local, $platform, $(docker image inspect campertron-smoke:local --format '{{.Id}}')"
+          if [ "$platform" != linux/amd64 ]; then echo "::error::The image under test is $platform, expected linux/amd64"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/smoke"
+          set +e
+          docker run --rm --network none --read-only campertron-smoke:local --beam-selftest \
+            > "$RUNNER_TEMP/smoke/beam-selftest.out" 2> "$RUNNER_TEMP/smoke/beam-selftest.err"
+          rc=$?
+          set -e
+          check_beam_selftest "$rc" "$RUNNER_TEMP/smoke/beam-selftest.out" "$RUNNER_TEMP/smoke/beam-selftest.err" \
+            linux-x64 X64 X64 native "$RUNNER_ARCH" > "$RUNNER_TEMP/smoke/beam-selftest.txt" || { cat "$RUNNER_TEMP/smoke/beam-selftest.txt"; exit 1; }
+          cat "$RUNNER_TEMP/smoke/beam-selftest.txt"
+          echo "- linux/amd64 image (the validated archive's amd64 image): $(grep '^Beam self-test evidence: ' "$RUNNER_TEMP/smoke/beam-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Container smoke tests
         run: |
@@ -1126,6 +1232,26 @@ jobs:
             linux-arm64 Arm64 Arm64 native "$RUNNER_ARCH" > "$RUNNER_TEMP/smoke/transfer-selftest.txt" || { cat "$RUNNER_TEMP/smoke/transfer-selftest.txt"; exit 1; }
           cat "$RUNNER_TEMP/smoke/transfer-selftest.txt"
           echo "- linux/arm64 image (the validated archive's arm64 image): $(grep '^Transfer self-test evidence: ' "$RUNNER_TEMP/smoke/transfer-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
+
+      # Beam's release self-test (TD-73) inside the validated arm64 image, natively on the ARM64 runner, as in the docker job.
+      - name: Container Beam self-test (linux/arm64)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          source .github/release-policy/release-policy.sh
+          platform="$(docker image inspect campertron-smoke-arm64:local --format '{{.Os}}/{{.Architecture}}')"
+          echo "Image under test: campertron-smoke-arm64:local, $platform (config $ARM64_CONFIG of the validated archive)"
+          if [ "$platform" != linux/arm64 ]; then echo "::error::The image under test is $platform, expected linux/arm64"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/smoke"
+          set +e
+          docker run --rm --network none --read-only campertron-smoke-arm64:local --beam-selftest \
+            > "$RUNNER_TEMP/smoke/beam-selftest.out" 2> "$RUNNER_TEMP/smoke/beam-selftest.err"
+          rc=$?
+          set -e
+          check_beam_selftest "$rc" "$RUNNER_TEMP/smoke/beam-selftest.out" "$RUNNER_TEMP/smoke/beam-selftest.err" \
+            linux-arm64 Arm64 Arm64 native "$RUNNER_ARCH" > "$RUNNER_TEMP/smoke/beam-selftest.txt" || { cat "$RUNNER_TEMP/smoke/beam-selftest.txt"; exit 1; }
+          cat "$RUNNER_TEMP/smoke/beam-selftest.txt"
+          echo "- linux/arm64 image (the validated archive's arm64 image): $(grep '^Beam self-test evidence: ' "$RUNNER_TEMP/smoke/beam-selftest.txt")" >> "$GITHUB_STEP_SUMMARY"
 
       # The same checks the docker job runs on the amd64 image, in a native arm64 container.
       - name: Container smoke tests (linux/arm64)

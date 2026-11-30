@@ -162,26 +162,47 @@ namespace CampertronUnitTests.function.Beam.Network
             await First.Until(S => S.Connections == 1, "the first's connection");
         }
 
+        // another process: python3 on Linux and macOS, Windows PowerShell on Windows (as the monitoring lock's test has it)
+        private static ProcessStartInfo? OtherProcess(string Python, string PowerShell, params string[] Arguments)
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                string Shell = Path.Join(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+                if (!File.Exists(Shell))
+                {
+                    return null;
+                }
+                return new ProcessStartInfo(Shell, new[] { "-NoProfile", "-NonInteractive", "-Command", PowerShell + " " + string.Join(" ", Arguments) })
+                    { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true };
+            }
+            string? Found = new[] { "/usr/bin/python3", "/usr/local/bin/python3", "/bin/python3", "/opt/homebrew/bin/python3" }.FirstOrDefault(File.Exists);
+            if (Found == null)
+            {
+                return null;
+            }
+            return new ProcessStartInfo(Found, new[] { "-I", "-c", Python }.Concat(Arguments)) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true };
+        }
+
         [Test]
         public async Task AnotherProcess_HoldingThePort_RefusesTheStart_AndCantTakeOursEither()
         {
-            string? Python = new[] { "/usr/bin/python3", "/usr/local/bin/python3", "/bin/python3" }.FirstOrDefault(File.Exists);
-            if (OperatingSystem.IsWindows() || Python == null)
+            // another process binds a loopback port and holds it until its input ends
+            const string HoldPython = "import socket,sys\ns=socket.socket()\ns.bind(('127.0.0.1',0))\ns.listen(1)\nprint(s.getsockname()[1],flush=True)\nsys.stdin.read()\n";
+            const string HoldShell = "$l=[System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,0); $l.Start(); [Console]::Out.WriteLine($l.LocalEndpoint.Port); [Console]::Out.Flush(); [void][Console]::In.ReadToEnd(); $l.Stop()";
+            ProcessStartInfo? Hold = OtherProcess(HoldPython, HoldShell);
+            if (Hold == null)
             {
-                if (string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase) && !OperatingSystem.IsWindows())
+                if (string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase))
                 {
-                    Assert.Fail("python3 is missing on a CI runner");
+                    Assert.Fail("no other process (python3 or Windows PowerShell) on a CI runner");
                 }
-                Assert.Ignore("another process needs python3 (Linux and macOS)");
+                Assert.Ignore("another process needs python3 (Linux and macOS) or Windows PowerShell");
             }
-            // another process binds a loopback port and holds it
-            const string Hold = "import socket,sys\ns=socket.socket()\ns.bind(('127.0.0.1',0))\ns.listen(1)\nprint(s.getsockname()[1],flush=True)\nsys.stdin.read()\n";
-            var Start = new ProcessStartInfo(Python!, new[] { "-I", "-c", Hold }) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true };
-            using (Process Holder = Process.Start(Start)!)
+            using (Process Holder = Process.Start(Hold!)!)
             {
                 try
                 {
-                    int Port = int.Parse((await Holder.StandardOutput.ReadLineAsync().WaitAsync(Guard))!);
+                    int Port = int.Parse((await Holder.StandardOutput.ReadLineAsync().WaitAsync(Guard))!.Trim());
                     await using Rx R = new Rx(Port: Port);
                     Assert.That(R.Listener.Start(), Is.EqualTo(BeamProblem.PortInUse));
                 }
@@ -193,9 +214,11 @@ namespace CampertronUnitTests.function.Beam.Network
             }
             // and the other way: ours holds the port, another process can't bind it
             await using Rx Ours = new Rx().Started();
-            const string Try = "import socket,sys\ns=socket.socket()\ntry:\n s.bind(('127.0.0.1',int(sys.argv[1])))\n print('bound')\nexcept OSError:\n print('in use')\n";
-            var Other = new ProcessStartInfo(Python!, new[] { "-I", "-c", Try, Ours.Status.Port.ToString() }) { UseShellExecute = false, RedirectStandardOutput = true };
+            const string TryPython = "import socket,sys\ns=socket.socket()\ntry:\n s.bind(('127.0.0.1',int(sys.argv[1])))\n print('bound')\nexcept OSError:\n print('in use')\n";
+            const string TryShell = "$l=[System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,[int]$args[0]); try { $l.Start(); 'bound'; $l.Stop() } catch { 'in use' }";
+            ProcessStartInfo Other = OtherProcess(TryPython, OperatingSystem.IsWindows() ? "& {" + TryShell + "}" : TryShell, Ours.Status.Port.ToString())!;
             using Process Tried = Process.Start(Other)!;
+            Tried.StandardInput.Close();
             string Said = (await Tried.StandardOutput.ReadToEndAsync().WaitAsync(Guard)).Trim();
             await Tried.WaitForExitAsync().WaitAsync(Guard);
             Assert.That(Said, Is.EqualTo("in use"));

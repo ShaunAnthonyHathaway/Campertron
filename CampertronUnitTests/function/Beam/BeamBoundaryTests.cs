@@ -20,7 +20,8 @@ namespace CampertronUnitTests.function.Beam
                 "BeamCode.cs", "BeamConnection.cs", "BeamCrypto.cs", "BeamProtocol.cs", "BeamResult.cs", "BeamSession.cs", "BeamTranscript.cs"
             }));
             // the core's namespace and, since phase 21b, the network's
-            Type[] Types = typeof(BeamProtocol).Assembly.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.Beam" || T.Namespace == "CampertronLibrary.function.Transfer.Beam.Network").ToArray();
+            Type[] Types = typeof(BeamProtocol).Assembly.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.Beam" || T.Namespace == "CampertronLibrary.function.Transfer.Beam.Network"
+                || T.Namespace == "CampertronLibrary.function.Transfer.Beam.SelfTest").ToArray();
             Assert.That(Types, Is.Not.Empty);
             Assert.That(Types.Where(T => T.IsPublic || T.IsNestedPublic).Select(T => T.Name), Is.Empty);
             // every static field is read-only: no receiver, session or seam is kept in a static
@@ -89,6 +90,14 @@ namespace CampertronUnitTests.function.Beam
                         continue;
                     }
                     string Text = File.ReadAllText(Source);
+                    // since Beam's native validation (TD-73) the release self-test's public entry, beside the transfer's, names the
+                    // self-test only: its using directive and its one call, nothing else of Beam
+                    if (Relative.Replace('\\', '/') == "CampertronLibrary/function/Transfer/SelfTest/BeamSelfTestCommand.cs")
+                    {
+                        Assert.That(Text.Split("using CampertronLibrary.function.Transfer.Beam.SelfTest;").Length - 1, Is.EqualTo(1));
+                        Assert.That(Text.Split("BeamSelfTest.Run()").Length - 1, Is.EqualTo(1));
+                        Text = Text.Replace("using CampertronLibrary.function.Transfer.Beam.SelfTest;", "").Replace("BeamSelfTest.Run()", "").Replace("BeamSelfTest.Report", "");
+                    }
                     foreach (string Word in new[] { "Transfer.Beam", "BeamSender", "BeamReceiver", "BeamCode", "BeamConnection", "BeamDeterministic", "BeamProtocol",
                         "BeamListener", "BeamSend", "BeamActivity", "BeamTcpConnection", "BeamNetwork", "BeamAddresses", "BeamBinding", "BeamScope" })
                     {
@@ -115,7 +124,12 @@ namespace CampertronUnitTests.function.Beam
                 }
             }
             Assert.That(Constructions, Is.EqualTo(0), "no product code makes fixed inputs");
-            Assert.That(FromParameters, Is.EqualTo(1), "only a session's own choice between the fixed key and a new one");
+            // a session's own choice between the fixed key and a new one; and since Beam's native validation (TD-73) the release
+            // self-test's two known-answer key pairs, outside any session (BeamSelfTest.KeyAgreement)
+            Assert.That(FromParameters, Is.EqualTo(3));
+            string SelfTest = File.ReadAllText(ProductSources().Single(F => Path.GetFileName(F) == "BeamSelfTest.cs"));
+            Assert.That(SelfTest.Split("BeamKeyPair.FromParameters(").Length - 1, Is.EqualTo(2));
+            Assert.That(SelfTest, Does.Not.Contain("BeamDeterministic").And.Not.Contain("Deterministic ="));
             string Session = File.ReadAllText(ProductSources().Single(F => Path.GetFileName(F) == "BeamSession.cs"));
             Assert.That(Session, Does.Contain("Options.Deterministic != null ? (byte[])Options.Deterministic.Nonce.Clone() : RandomNumberGenerator.GetBytes(BeamProtocol.NonceBytes)"));
             Assert.That(Session, Does.Contain("Options.Deterministic != null ? BeamKeyPair.FromParameters(Options.Deterministic.Key) : BeamKeyPair.Create()"));

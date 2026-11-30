@@ -146,12 +146,13 @@ namespace CampertronUnitTests.function.Transfer
         private static readonly Type Entry = typeof(TransferSelfTestCommand);
 
         [Test]
-        public void TheEntry_IsTheTransfersOnlyPublicType_WithItsThreeMembers()
+        public void TheEntry_IsOneOfTheTransfersTwoPublicTypes_WithItsThreeMembers()
         {
+            // since Beam's native validation (TD-73) the transfer tree has two public types, the two release self-tests' entries
             Assembly Library = Entry.Assembly;
-            Assert.That(Library.GetTypes().Where(T => T.IsPublic && T.Namespace != null && T.Namespace.StartsWith("CampertronLibrary.function.Transfer", StringComparison.Ordinal)).Select(T => T.FullName),
-                Is.EqualTo(new[] { "CampertronLibrary.function.Transfer.SelfTest.TransferSelfTestCommand" }));
-            Assert.That(Library.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.SelfTest").Select(T => T.Name), Is.EqualTo(new[] { "TransferSelfTestCommand" }));
+            Assert.That(Library.GetTypes().Where(T => T.IsPublic && T.Namespace != null && T.Namespace.StartsWith("CampertronLibrary.function.Transfer", StringComparison.Ordinal)).Select(T => T.FullName).Order(StringComparer.Ordinal),
+                Is.EqualTo(new[] { "CampertronLibrary.function.Transfer.SelfTest.BeamSelfTestCommand", "CampertronLibrary.function.Transfer.SelfTest.TransferSelfTestCommand" }));
+            Assert.That(Library.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.SelfTest").Select(T => T.Name).Order(StringComparer.Ordinal), Is.EqualTo(new[] { "BeamSelfTestCommand", "TransferSelfTestCommand" }));
             Assert.That(Entry.IsAbstract && Entry.IsSealed, Is.True, "a static class");
             Assert.That(Entry.GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(M => M.Name).Order(StringComparer.Ordinal),
                 Is.EqualTo(new[] { "Argument", "IsRequest", "Run" }));

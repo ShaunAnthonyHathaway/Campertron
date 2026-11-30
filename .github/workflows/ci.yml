@@ -193,7 +193,10 @@ jobs:
   # outputTo gate, the preview, the lock, the backup set, the secret files, the apply, its failure injection and rollback,
   # and the Windows access rules of a new secret file and the backup set; since D137 also phase 17's shared steps,
   # TransferFlowTests, and the interactive console's Export and Import, InteractiveTransferTests, the console's six
-  # pseudo-terminal tests being Linux-only: CampertronWebTests, util-linux script). The tests use their own temporary folders. LocalApplicationData can't be redirected
+  # pseudo-terminal tests being Linux-only: CampertronWebTests, util-linux script), and since Beam's native validation (TD-73)
+  # every Beam test class (CampertronUnitTests.function.Beam, recursively: the protocol core's known answers, sessions and
+  # transport, the network layer's TCP on loopback, binding, attempts, lifecycle and sender, and the release self-test; the
+  # "Local network" case only in a Linux namespace, a documented exclusion). The tests use their own temporary folders. LocalApplicationData can't be redirected
   # on Windows, so the job checks that the runner user's CampertronConfig and CampertronCache never appear. Read-only:
   # it uploads, publishes and pushes nothing (build-and-test.md §AE).
   windows-settings-files:
@@ -305,6 +308,7 @@ jobs:
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferWindowsAclTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.Flow.TransferFlowTests'
             'FullyQualifiedName~CampertronUnitTests.function.Interactive.InteractiveTransferTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Beam.'
           ) -join '|'
           dotnet test CampertronUnitTests/CampertronUnitTests.csproj --configuration Release --no-build --blame-hang-timeout 10m `
             --filter $filter --logger 'console;verbosity=normal' --logger 'trx;LogFileName=windows-settings-files.trx' `
@@ -319,7 +323,8 @@ jobs:
       # the interactive console's InteractiveTransferTests; a class Unix-only by its own attributes is not required) must have
       # results here, at least one executed and none failed, a transfer class that ran here must be one the sources' scan
       # found, every Windows ACL test of the transfer must have passed (none skipped), the AES-GCM self-test must have passed
-      # and the counts must match the run's own. Every problem is reported before the step fails.
+      # and the counts must match the run's own. Since TD-73 every Beam test class the sources hold (CampertronUnitTests/function/Beam,
+      # recursively) by the same rules, and Beam's self-test must have passed. Every problem is reported before the step fails.
       - name: Summarize the Windows test results
         if: always()
         timeout-minutes: 5

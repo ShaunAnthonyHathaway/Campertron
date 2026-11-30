@@ -65,6 +65,13 @@ DIRECT = ["TransferApplyBoundaryTests", "TransferApplyTests", "TransferBackupAnd
 FLOW = "CampertronUnitTests.function.Transfer.Flow.TransferFlowTests"
 CONSOLE = "CampertronUnitTests.function.Interactive.InteractiveTransferTests"
 REQUIRED = sorted(["CampertronUnitTests.function.Transfer." + c for c in DIRECT] + [FLOW, CONSOLE])
+# Beam's classes (TD-73): the core's and the self-test's in the Beam folder, the network layer's one deeper, and the one
+# documented Linux-only exclusion
+BEAM_DIRECT = ["BeamBoundaryTests", "BeamCodeTests", "BeamKeyScheduleTests", "BeamSelfTestTests", "BeamSessionTests", "BeamTranscriptTests", "BeamTransportTests"]
+BEAM_NETWORK = ["BeamActivityTests", "BeamAddressTests", "BeamListenerPolicyTests", "BeamListenerTests", "BeamLoopbackTests", "BeamNetworkBoundaryTests",
+                "BeamSendTests", "BeamTcpConnectionTests"]
+BEAM_LAN = "CampertronUnitTests.function.Beam.Network.BeamLanNamespaceTests"
+BEAM_REQUIRED = sorted(["CampertronUnitTests.function.Beam." + c for c in BEAM_DIRECT] + ["CampertronUnitTests.function.Beam.Network." + c for c in BEAM_NETWORK])
 
 
 class Tree:
@@ -100,6 +107,14 @@ class Tree:
         for cls, _ in EARLIER:
             namespace, name = cls.rsplit(".", 1)
             self.fixture("CampertronUnitTests/" + "/".join(namespace.split(".")[1:]) + "/" + name + ".cs", namespace, name)
+        for cls in BEAM_DIRECT:
+            self.fixture("CampertronUnitTests/function/Beam/%s.cs" % cls, "CampertronUnitTests.function.Beam", cls)
+        for cls in BEAM_NETWORK:
+            self.fixture("CampertronUnitTests/function/Beam/Network/%s.cs" % cls, "CampertronUnitTests.function.Beam.Network", cls)
+        self.fixture("CampertronUnitTests/function/Beam/Network/BeamLanNamespaceTests.cs", "CampertronUnitTests.function.Beam.Network", "BeamLanNamespaceTests",
+                     attributes=['[Platform(Include = "Linux")]'])
+        self.write("CampertronUnitTests/function/Beam/Network/BeamNetTestSupport.cs",
+                   "namespace CampertronUnitTests.function.Beam.Network\n{\n    [SetUpFixture]\n    public class BeamNetworkTestsGuard\n    {\n    }\n}\n")
         # what the scan never reads: the build's output
         self.fixture("CampertronUnitTests/bin/Release/net11.0/function/Transfer/TransferCopyTests.cs", "CampertronUnitTests.function.Transfer", "TransferCopyTests")
         self.fixture("CampertronUnitTests/obj/TransferGeneratedTests.cs", "CampertronUnitTests.function.Transfer", "TransferGeneratedTests")
@@ -114,6 +129,10 @@ class Tree:
                 self.results += [(cls, "One", outcome, ""), (cls, 'Two("a")', outcome, "")]
         self.results.append(("CampertronUnitTests.function.Transfer.TransferBoundaryTests", summary.SELF_TEST[1], outcome, ""))
         self.results += [(cls, test, outcome, "") for cls, test in EARLIER]
+        for cls in BEAM_REQUIRED:
+            self.results += [(cls, "One", outcome, ""), (cls, 'Two("a")', outcome, "")]
+        self.results.append(("CampertronUnitTests.function.Beam.BeamSelfTestTests", summary.BEAM_SELF_TEST[1], outcome, ""))
+        self.results.append((BEAM_LAN, "One", "NotExecuted", "Only supported on Linux"))
         self.results.append(("CampertronUnitTests.function.Base.YamlDocumentTests", "Parses", outcome, ""))
         return self
 
@@ -326,9 +345,11 @@ class SummaryTests(unittest.TestCase):
     def test_counts_that_do_not_match_the_runs_own_counters_fail(self):
         self.tree.usual().passing()
         n = len(self.tree.results)
-        rc, out = self.run_summary(self.tree.trx({"total": n + 1, "executed": n + 1, "passed": n + 1, "failed": 0, "notExecuted": 0}))
+        # every row passed but the Linux-only Beam class's one, skipped
+        e = sum(1 for r in self.tree.results if r[2] not in summary.SKIPPED_OUTCOMES)
+        rc, out = self.run_summary(self.tree.trx({"total": n + 1, "executed": e + 1, "passed": e + 1, "failed": 0, "notExecuted": 1}))
         self.assertEqual(rc, 1)
-        self.assertEqual(self.errors(out), ["the per-class counts (%d tests, %d executed, %d passed) do not match the run's own counters (%d, %d, %d)" % (n, n, n, n + 1, n + 1, n + 1)])
+        self.assertEqual(self.errors(out), ["the per-class counts (%d tests, %d executed, %d passed) do not match the run's own counters (%d, %d, %d)" % (n, e, e, n + 1, e + 1, e + 1)])
 
     def test_no_results_fails(self):
         self.tree.usual()
@@ -349,6 +370,63 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("::error::the transfer test class TransferFlowTests did not run on Windows", done.stdout)
 
     # ---- the repository ----
+
+    # ---- Beam's classes (TD-73) ----
+
+    def test_every_beam_class_is_found_recursively_and_the_linux_only_one_is_a_documented_exclusion(self):
+        self.tree.usual()
+        found = summary.beam_classes(self.folder)
+        self.assertEqual([t.full_name for t in found], sorted(BEAM_REQUIRED + [BEAM_LAN]))
+        self.assertEqual([t.full_name for t in found if t.unix_only], [BEAM_LAN])
+        self.assertIn(BEAM_LAN, summary.EXCLUDED_BEAM)
+        self.assertNotIn("BeamNetworkTestsGuard", [t.name for t in found], "a set-up fixture is no test class")
+
+    def test_a_complete_run_with_every_beam_class_passes(self):
+        rc, out = self.run_summary(self.tree.usual().passing().trx())
+        self.assertEqual((rc, self.errors(out)), (0, []), out)
+        self.assertIn("### Beam test classes on Windows", out)
+        self.assertIn("required on Windows: 15; not required: 1", out)
+
+    def test_a_beam_class_missing_from_the_run_fails(self):
+        cls = "CampertronUnitTests.function.Beam.Network.BeamSendTests"
+        rc, out = self.run_summary(self.tree.usual().passing().drop(cls).trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the Beam test class BeamSendTests did not run on Windows (no result: is it in the job's list?)"]))
+
+    def test_a_beam_class_skipped_as_a_whole_or_failed_fails(self):
+        cls = "CampertronUnitTests.function.Beam.BeamSessionTests"
+        rc, out = self.run_summary(self.tree.usual().passing().set_outcome(cls, "NotExecuted", "skipped").trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the Beam test class BeamSessionTests ran no test on Windows: all 2 were skipped"]))
+        self.tree.results = []
+        rc, out = self.run_summary(self.tree.passing().set_outcome(cls, "Failed", "boom", only="One").trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the Beam test class BeamSessionTests failed on Windows (1 of 2 executed)"]))
+
+    def test_an_undocumented_linux_only_beam_class_fails_and_too_few_classes_fail(self):
+        self.tree.usual()
+        self.tree.fixture("CampertronUnitTests/function/Beam/Network/BeamUnixTests.cs", "CampertronUnitTests.function.Beam.Network", "BeamUnixTests",
+                          attributes=['[Platform(Exclude = "Win")]'])
+        rc, out = self.run_summary(self.tree.passing().trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the Beam test class BeamUnixTests is Unix-only by its attributes, but it is not a documented exclusion (EXCLUDED_BEAM)"]))
+        os.remove(os.path.join(self.folder, "CampertronUnitTests", "function", "Beam", "Network", "BeamUnixTests.cs"))
+        os.remove(os.path.join(self.folder, "CampertronUnitTests", "function", "Beam", "Network", "BeamTcpConnectionTests.cs"))
+        rc, out = self.run_summary(self.tree.drop("CampertronUnitTests.function.Beam.Network.BeamTcpConnectionTests").trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["only 15 Beam test classes were found in the sources (at least 16 expected)"]))
+
+    def test_a_beam_class_that_ran_but_that_the_scan_missed_fails_and_the_self_test_is_required(self):
+        self.tree.usual().passing()
+        self.tree.results.append(("CampertronUnitTests.function.Beam.BeamHiddenTests", "One", "Passed", ""))
+        rc, out = self.run_summary(self.tree.trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the test class CampertronUnitTests.function.Beam.BeamHiddenTests ran here as a Beam test class, but the scan of the sources did not find it"]))
+        self.tree.results = []
+        self.tree.passing().set_outcome("CampertronUnitTests.function.Beam.BeamSelfTestTests", "NotExecuted", "skipped", only=summary.BEAM_SELF_TEST[1])
+        rc, out = self.run_summary(self.tree.trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["Beam's self-test did not pass on Windows"]))
+
+    def test_the_repositorys_own_beam_classes(self):
+        found = summary.beam_classes(ROOT)
+        self.assertGreaterEqual(len(found), summary.MIN_BEAM_CLASSES)
+        self.assertEqual([t.full_name for t in found if t.unix_only], list(summary.EXCLUDED_BEAM))
+        done = subprocess.run([sys.executable, "-I", SCRIPT, "--root", ROOT, "--list-beam-classes"], capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.split(), [t.full_name for t in found if t.full_name not in summary.EXCLUDED_BEAM])
 
     def test_the_repositorys_own_transfer_classes(self):
         found = summary.transfer_classes(ROOT)

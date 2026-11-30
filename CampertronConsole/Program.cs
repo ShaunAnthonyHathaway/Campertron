@@ -19,6 +19,13 @@ class Program
         {
             return TransferSelfTestCommand.Run(System.Console.Out);
         }
+        //--beam-selftest, also only the whole command line, is the release smoke tests' run of Beam's self-test (TD-73): protocol
+        //1's known answers and its exchanges in memory and over loopback TCP, its fixed lines only; it reads, creates and starts
+        //nothing else, and takes no address, port, code or package
+        if (BeamSelfTestCommand.IsRequest(args))
+        {
+            return BeamSelfTestCommand.Run(System.Console.Out);
+        }
         //web mode (--web, with --listen and --port) and its health check (--healthcheck): only when the command line has
         //one of these arguments (D80, D85, D92). Every other start is unchanged: it never looked at its arguments
         if (CampertronWeb.WebMode.IsRequested(args))

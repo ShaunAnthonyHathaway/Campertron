@@ -10,7 +10,9 @@ namespace CampertronUnitTests.function.Beam.Network
     // one deliberate exception to the network tests' loopback rule, so it runs only in an isolated network namespace whose only
     // interfaces are loopback and the one that holds the address named by CAMPERTRON_BEAM_LAN_TEST, with no gateway (the
     // maintainer's harness, maintainer-procedures.md §Beam's network tests in a namespace). Everywhere else it is ignored, and
-    // where the namespace is not isolated it fails before it binds anything.
+    // where the namespace is not isolated it fails before it binds anything. Linux only (unshare's namespaces): on Windows the
+    // Windows job's summary lists it as a documented exclusion.
+    [Platform(Include = "Linux")]
     public class BeamLanNamespaceTests
     {
         [Test]

@@ -682,6 +682,71 @@ transfer-selftest result=ok"
 }
 
 # ---------------------------------------------------------------------------------------------------------
+# Beam's release self-test (Beam's native validation, TD-73): `CampertronConsole --beam-selftest` (BeamSelfTestCommand) runs
+# Beam protocol 1's known answers and its exchanges in memory and over loopback TCP (127.0.0.1 and, where the system has it,
+# ::1) and prints one "beam-selftest key=value" line per fact: the runtime (identifier and process architecture), the
+# operating system's architecture, the protocol's version, each check with ok, failed or (IPv6 loopback only) unavailable,
+# and the result; it exits 0 only if every check passed. Used beside the transfer self-test by the same five jobs; bash 3.2
+# and BSD tools. Its execution forms are TRANSFER_SELFTEST_EXECUTIONS'.
+BEAM_SELFTEST_CHECKS="protocol-constants hello-welcome-vector transcript-vector session-id-vector code-salt-vector code-key-vector public-key-validation key-agreement-vector hkdf-rfc5869 key-schedule-vector sender-proof-vector receiver-proof-vector sender-record-vector receiver-record-vector receipt-vector record-tamper-refused memory-exchange memory-tamper-refused tcp-ipv4-exchange tcp-ipv6-exchange tcp-wrong-code-refused tcp-stop-cleanup ports-released no-task-left output-free-of-secrets"
+BEAM_PROTOCOL_VERSION_REQUIRED=1
+
+# check_beam_selftest EXIT_CODE STDOUT_FILE STDERR_FILE RID PROCESS_ARCH OS_ARCH EXECUTION RUNNER_ARCH
+# As check_transfer_selftest: shows only the lines of the fixed form, then requires exit code 0, an empty standard error and
+# exactly these lines, in order: "runtime=RID PROCESS_ARCH", "os-architecture=OS_ARCH", "protocol=1", each of
+# BEAM_SELFTEST_CHECKS with "=ok" (tcp-ipv6-exchange "=ok" or "=unavailable", said in the evidence), and "result=ok"; the
+# execution must agree with the runner as there. On success it prints one evidence line.
+check_beam_selftest() {
+  local rc="$1" out="$2" err="$3" rid="$4" process="$5" os="$6" execution="$7" runner="$8" text expected got n line other ipv6
+  case " $TRANSFER_SELFTEST_EXECUTIONS " in *" $execution "*) ;; *) _rt_fail "Beam self-test: unknown execution '$execution' (native, compatibility or emulated)"; return 1 ;; esac
+  case "$execution" in
+    native)
+      { [ "$(_runner_arch_of "$process")" = "$runner" ] && [ "$os" = "$process" ]; } \
+        || { _rt_fail "Beam self-test: $rid, process $process on OS $os, runner $runner, is not native execution"; return 1; } ;;
+    compatibility)
+      { [ "$rid" = win-x86 ] && [ "$process" = X86 ] && [ "$os" = X64 ] && [ "$runner" = X64 ]; } \
+        || { _rt_fail "Beam self-test: compatibility execution is only win-x86's X86 process on 64-bit Windows, not $rid $process on OS $os, runner $runner"; return 1; } ;;
+    emulated)
+      { [ "$(_runner_arch_of "$process")" != "$runner" ] && [ "$(_runner_arch_of "$process")" != "?" ]; } \
+        || { _rt_fail "Beam self-test: $rid, process $process, runner $runner, is not emulated execution"; return 1; } ;;
+  esac
+  [ -f "$out" ] || { _rt_fail "Beam self-test: no output file"; return 1; }
+  text="$(tr -d '\r' < "$out")"
+  echo "--- CampertronConsole --beam-selftest (exit code $rc, $execution execution)"
+  # a line is shown only in one of the fixed forms, with a known key and a value of its own form (never a value of the run)
+  local shown="^beam-selftest (runtime=[a-z0-9-]+ [A-Za-z0-9]+|os-architecture=[A-Za-z0-9]+|protocol=[0-9]+|unexpected-error=[A-Za-z0-9.]+|($(echo $BEAM_SELFTEST_CHECKS result | tr ' ' '|'))=(ok|failed|unavailable))\$"
+  grep -E "$shown" <<<"$text" || true
+  other="$(grep -cvE "$shown" <<<"$text" || true)"
+  [ -n "$text" ] || other=0
+  if [ -s "$err" ]; then echo "--- standard error: $(wc -l < "$err" | tr -d ' ') line(s), not shown"; fi
+  [ "$rc" = 0 ] || { _rt_fail "Beam self-test exited with code $rc ($(grep -E '=failed$' <<<"$text" | sed 's/^beam-selftest //' | tr '\n' ' '))"; return 1; }
+  [ ! -s "$err" ] || { _rt_fail "Beam self-test wrote to standard error"; return 1; }
+  [ "$other" = 0 ] || { _rt_fail "Beam self-test printed $other line(s) that are not its fixed 'beam-selftest key=value' facts"; return 1; }
+  ipv6=ok
+  grep -qxF 'beam-selftest tcp-ipv6-exchange=unavailable' <<<"$text" && ipv6=unavailable
+  expected="beam-selftest runtime=$rid $process
+beam-selftest os-architecture=$os
+beam-selftest protocol=$BEAM_PROTOCOL_VERSION_REQUIRED"
+  for n in $BEAM_SELFTEST_CHECKS; do
+    if [ "$n" = tcp-ipv6-exchange ]; then expected="$expected
+beam-selftest $n=$ipv6"; else expected="$expected
+beam-selftest $n=ok"; fi
+  done
+  expected="$expected
+beam-selftest result=ok"
+  if [ "$text" != "$expected" ]; then
+    n=0
+    while IFS= read -r line; do
+      n=$((n + 1))
+      got="$(sed -n "${n}p" <<<"$text")"
+      [ "$got" = "$line" ] || { _rt_fail "Beam self-test line $n is not '$line'"; return 1; }
+    done <<<"$expected"
+    _rt_fail "Beam self-test has $(($(wc -l <<<"$text") - n)) line(s) after its result"; return 1
+  fi
+  echo "Beam self-test evidence: rid $rid, process $process, OS $os, $execution execution, runner $runner: $(echo $BEAM_SELFTEST_CHECKS | wc -w | tr -d ' ') checks, IPv4 loopback ok, IPv6 loopback $ipv6, protocol $BEAM_PROTOCOL_VERSION_REQUIRED, result ok"
+}
+
+# ---------------------------------------------------------------------------------------------------------
 # SDK selection, package policy and toolchain provenance (decision D31). global.json makes `dotnet` resolve a stable
 # .NET 11 SDK; actions/setup-dotnet only installs one. These checks prove what was actually used.
 

@@ -20,7 +20,8 @@ namespace CampertronLibrary.function.Transfer.Beam
 
         internal static BeamKeyPair Create() => new BeamKeyPair(ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256));
 
-        // a key pair of given parameters: the tests' known-answer vectors only (BeamDeterministic); production keys are Create's
+        // a key pair of given parameters: the known-answer vectors only, the tests' (BeamDeterministic) and the release self-test's
+        // (BeamSelfTest, outside any session); production sessions' keys are Create's
         internal static BeamKeyPair FromParameters(ECParameters Parameters) => new BeamKeyPair(ECDiffieHellman.Create(Parameters));
 
         private static byte[] Encode(ECPoint Point)
