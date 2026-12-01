@@ -170,8 +170,9 @@ exec bash .github/test-network/ci-userns-window.sh --record "$RUNNER_TEMP/userns
   bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/contained-build" -- dotnet build Campertron.sln --configuration Release --no-restore
   bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/contained-test" -- dotnet test Campertron.sln --configuration Release --no-build --blame-hang-timeout 10m'
 bash .github/test-network/ci-userns-window.sh --check-restored "$RUNNER_TEMP/userns-window.txt"   # if: always(): the backstop
-# if: always(): the containment's record in the log (the window's values, each run's summary, the web suite's sanitized
-# browser evidence), nothing uploaded; no browser folder or Avalonia collector may be left; the records removed
+# if: always(): the containment's record in the log (the window's values, each run's summary and recorded destinations and
+# leftovers, the web suite's sanitized browser evidence), nothing uploaded; no browser folder or Avalonia collector may be
+# left; the records removed
 # for each .csproj listed by `dotnet sln Campertron.sln list`:
 dotnet list <project> package --vulnerable --include-transitive
 dotnet list <project> package --vulnerable --include-transitive --format json   # counted with jq; any finding fails the job
