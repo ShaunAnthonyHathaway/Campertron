@@ -50,6 +50,10 @@ jobs:
     name: Release verify
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # TD-76 (D153): Avalonia's build telemetry (Avalonia.BuildServices' AvaloniaStats task, before CoreCompile in CampertronGUI
+    # and CampertronGUITests) is off for this job's build and tests and their child processes; it changes no output.
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: "1"
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
@@ -229,6 +233,9 @@ jobs:
           - { name: gui, project: CampertronGUI }
         rid: [linux-arm, linux-arm64, linux-x64, osx-arm64, osx-x64, win-arm64, win-x64, win-x86]
     env:
+      # TD-76 (D153): Avalonia's build telemetry is off for the GUI's publish (the console's loads no Avalonia; one job, one
+      # environment); it changes no output.
+      AVALONIA_TELEMETRY_OPTOUT: "1"
       VERSION: ${{ needs.verify.outputs.version }}
       APP: ${{ matrix.app.name }}
       PROJECT: ${{ matrix.app.project }}

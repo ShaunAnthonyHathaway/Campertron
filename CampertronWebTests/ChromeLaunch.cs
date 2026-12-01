@@ -7,14 +7,16 @@ namespace CampertronWebTests
     // auto_proxy or system setting is ignored and removed), every host name unresolvable but the loopback address the tests use,
     // and Chrome's own NetLog in that folder, which ChromeNetLog reads when the instance ends (the guard). Each switch is here
     // for an observed or documented reason, recorded in validation record §EU; nothing weakens the page's security: no web
-    // security, same-origin or certificate check is turned off, and DevTools listens on loopback only (Chrome's default for
-    // --remote-debugging-port). BrowserLaunchBoundaryTests keeps every browser process of the suite on this path.
+    // security, same-origin or certificate check is turned off, DevTools listens on loopback only (Chrome's default for
+    // --remote-debugging-port), and since D153 Chrome keeps its own sandbox (its renderers in namespaces of their own under
+    // seccomp, inside the containment too; BrowserGuardTests checks them). BrowserLaunchBoundaryTests keeps every browser
+    // process of the suite on this path.
     internal static class ChromeLaunch
     {
         // the switches every instance gets, in this order, each once
         internal static readonly string[] Hardening =
         {
-            "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check",
+            "--headless=new", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check",
             "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-extensions", "--disable-default-apps",
             "--disable-breakpad", "--disable-crash-reporter", "--disable-domain-reliability", "--disable-client-side-phishing-detection",
             // since TD-75: NetworkTimeServiceQuerying (clients2.google.com/time) and AimServerRequestOnStartupEnabled (www.google.com/async/folae),
@@ -29,18 +31,20 @@ namespace CampertronWebTests
         };
 
         // switches the suite never gives a browser (BrowserLaunchBoundaryTests: only this file names them): what would weaken the
-        // pages' security, reach DevTools from beyond loopback, or route around the resolver rule
+        // pages' security or the browser's sandbox (D153), reach DevTools from beyond loopback, or route around the resolver rule
         internal static readonly string[] Forbidden =
         {
-            "--disable-web-security", "--ignore-certificate-errors", "--allow-running-insecure-content", "--disable-site-isolation-trials",
+            "--no-sandbox", "--disable-setuid-sandbox", "--disable-seccomp-filter-sandbox", "--disable-namespace-sandbox", "--disable-web-security", "--ignore-certificate-errors", "--allow-running-insecure-content", "--disable-site-isolation-trials",
             "--allow-insecure-localhost", "--remote-debugging-address", "--remote-allow-origins", "--proxy-server", "--proxy-pac-url",
             "--proxy-auto-detect", "--proxy-bypass-list", "--enable-features", "--user-agent"
         };
 
         // the profile's preferences written before its first start (since TD-75): Safe Browsing's network service off, observed
         // fetching its keys from www.gstatic.com (the tests' pages are the suite's own, on loopback), and the spell checker off,
-        // observed downloading its dictionary from redirector.gvt1.com in the browser tests
-        internal const string Preferences = "{\"safebrowsing\":{\"enabled\":false},\"browser\":{\"enable_spellchecking\":false}}";
+        // observed downloading its dictionary from redirector.gvt1.com in the browser tests; since D153 the navigation error
+        // pages' web service off, whose DNS probe after a name error asks google.com of Google's public DNS (8.8.8.8, 8.8.4.4)
+        // directly, around the resolver rule, wherever the system's DNS configuration is one Chrome reads (Ubuntu's; CI run 454)
+        internal const string Preferences = "{\"safebrowsing\":{\"enabled\":false},\"browser\":{\"enable_spellchecking\":false},\"alternate_error_pages\":{\"enabled\":false}}";
 
         // what an inherited environment may say about a proxy, removed from the browser's own
         internal static readonly string[] ProxyVariables =

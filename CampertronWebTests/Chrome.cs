@@ -389,6 +389,32 @@ namespace CampertronWebTests
             }
         }
 
+        // a browser this class did not start (a test's other Chrome): closed as the harness closes its own, by DevTools'
+        // Browser.close, so its NetLog is whole and a request open at the close is logged cancelled (TD-75); bounded, then
+        // killed. The moment its close began, for its NetLog's judge.
+        internal static async Task<DateTimeOffset> CloseByDevTools(string Folder, Process Browser)
+        {
+            DateTimeOffset ClosedAt = DateTimeOffset.UtcNow;
+            try
+            {
+                string[] Lines = File.ReadAllLines(Path.Join(Folder, "profile", "DevToolsActivePort"));
+                using var Socket = new ClientWebSocket();
+                using var Bound = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await Socket.ConnectAsync(new Uri("ws://127.0.0.1:" + Lines[0].Trim() + Lines[1].Trim()), Bound.Token);
+                await Socket.SendAsync("{\"id\":1,\"method\":\"Browser.close\"}"u8.ToArray(), WebSocketMessageType.Text, true, Bound.Token);
+            }
+            catch (Exception Gone) when (Gone is IOException or IndexOutOfRangeException or WebSocketException or OperationCanceledException or UnauthorizedAccessException)
+            {
+                //it is killed below
+            }
+            if (!Browser.WaitForExit(15000))
+            {
+                Browser.Kill(entireProcessTree: true);
+                Browser.WaitForExit(5000);
+            }
+            return ClosedAt;
+        }
+
         // at the test process's exit: at once, without the DevTools
         private void StopNow()
         {
@@ -426,6 +452,8 @@ namespace CampertronWebTests
                 return;
             }
             Living.TryRemove(this, out _);
+            // the moment its close began (its NetLog's residual cancelled at the close must be cancelled from then on, TD-75)
+            DateTimeOffset ClosedAt = DateTimeOffset.UtcNow;
             try
             {
                 if (_Socket.State == WebSocketState.Open)
@@ -440,7 +468,9 @@ namespace CampertronWebTests
                 //it closes anyway
             }
             _Stop.Cancel();
-            if (!_Process.WaitForExit(5000))
+            // its own close, given time (D153): a browser killed now leaves its NetLog cut, and a residual request still open in
+            // a cut log has no evidence of its refusal or of its cancellation at the close, which fails the run
+            if (!_Process.WaitForExit(15000))
             {
                 _Process.Kill(entireProcessTree: true);
                 _Process.WaitForExit(5000);
@@ -449,13 +479,13 @@ namespace CampertronWebTests
             StopLeftovers();
             // the browser and its own processes have ended: its NetLog is whole (or cut short by a kill) and read now (TD-75), and
             // so is any other NetLog in its folder's own folders (a process of this instance that wrote one of its own)
-            ChromeNetLogReport Report = ChromeNetLog.Read(_NetLog);
+            ChromeNetLogReport Report = ChromeNetLog.Read(_NetLog, ClosedAt);
             BrowserNetwork.Record(Report, Path.GetFileName(_Folder) + "/" + Path.GetFileName(_NetLog));
             if (Directory.Exists(_Folder))
             {
                 foreach (string Other in Directory.GetFiles(_Folder, "netlog-*.json", SearchOption.AllDirectories).Where(F => Path.GetDirectoryName(F) != _Folder))
                 {
-                    ChromeNetLogReport Theirs = ChromeNetLog.Read(Other);
+                    ChromeNetLogReport Theirs = ChromeNetLog.Read(Other, ClosedAt);
                     BrowserNetwork.Record(Theirs, Path.GetRelativePath(Path.GetDirectoryName(_Folder)!, Other));
                     Report.Violations.AddRange(Theirs.Violations);
                 }
