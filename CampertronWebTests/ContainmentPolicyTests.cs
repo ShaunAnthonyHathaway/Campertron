@@ -48,8 +48,11 @@ namespace CampertronWebTests
             return At;
         }
 
+        // the one upload of ci.yml (D155): the checked hang evidence, after a failure only, with the action release.yml pins
+        internal const string UploadAction = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9";
+
         [Test]
-        public void TheRequiredJob_KeepsItsNameTriggersPermissionsAndActions_AndAddsNoSecretOrUpload()
+        public void TheRequiredJob_KeepsItsNameTriggersPermissionsAndActions_AndAddsNoSecretOrUploadButTheHangEvidences()
         {
             YamlMappingNode Ci = Workflow("ci.yml");
             Assert.That(Keys(Get(Ci, "on")), Is.EqualTo(new[] { "pull_request", "push" }), "no trigger added");
@@ -64,12 +67,51 @@ namespace CampertronWebTests
                 foreach (YamlMappingNode Step in Steps(Job(Ci, JobName)))
                 {
                     string Uses = Scalar(Step, "uses");
+                    if (Scalar(Step, "name") == "Upload the hang evidence" && JobName == "build-test")
+                    {
+                        Assert.That(Uses, Is.EqualTo(UploadAction), "the hang evidence's upload, the action release.yml pins");
+                        continue;
+                    }
                     Assert.That(Uses, Is.Empty.Or.EqualTo("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1").Or.EqualTo("actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68"),
                         "no action added");
                 }
             }
             string Raw = Text(".github", "workflows", "ci.yml");
-            Assert.That(Raw, Does.Not.Contain("secrets.").And.Not.Contain("upload-artifact").And.Not.Contain("workflow_dispatch").And.Not.Contain("continue-on-error"));
+            Assert.That(Raw, Does.Not.Contain("secrets.").And.Not.Contain("workflow_dispatch").And.Not.Contain("continue-on-error"));
+            Assert.That(System.Text.RegularExpressions.Regex.Matches(Raw, "upload-artifact").Count, Is.EqualTo(1), "one upload: the checked hang evidence");
+            Assert.That(Text(".github", "workflows", "release.yml"), Does.Contain("uses: " + UploadAction + " # v7.0.2"), "the same pinned action as release.yml's");
+        }
+
+        // CI run 461's investigation (D155): the web suite's watchdogs write their evidence where the window step says; after a failure
+        // or a cancel only, it is checked first (words and numbers, bounded, never a dump) and uploaded only when the check kept it;
+        // nothing of it can make the failed job pass, and nothing else of the run is uploaded
+        [Test]
+        public void TheHangEvidence_IsKeptOnlyAfterAFailure_CheckedFirst_AndNeverChangesTheJobsResult()
+        {
+            List<YamlMappingNode> All = Steps(Job(Workflow("ci.yml"), "build-test"));
+            int Window = Index(All, "Build and test (Release), contained"), Record = Index(All, "Show the containment's record");
+            int Keep = Index(All, "Keep the hang evidence"), Upload = Index(All, "Upload the hang evidence"), Scan = Index(All, "Vulnerability scan");
+            Assert.That(new[] { Window, Record, Keep, Upload, Scan }, Is.Ordered);
+            Assert.That(Upload, Is.EqualTo(Keep + 1));
+            Assert.That(Scalar(Get(All[Window], "env")!, "CAMPERTRON_HANG_EVIDENCE"), Is.EqualTo("${{ runner.temp }}/hang-evidence"), "where the watchdogs write");
+            Assert.That(Scalar(All[Keep], "id"), Is.EqualTo("hang-evidence"));
+            Assert.That(Scalar(All[Keep], "if"), Is.EqualTo("failure() || cancelled()"), "after a failure or a cancel only");
+            Assert.That(Scalar(All[Keep], "timeout-minutes"), Is.EqualTo("5"));
+            Assert.That(Scalar(All[Keep], "run"), Is.EqualTo("python3 -I .github/test-network/hang-evidence.py --from \"$RUNNER_TEMP/hang-evidence\" --sequence-root . --out \"$RUNNER_TEMP/hang-evidence-upload\""));
+            Assert.That(Scalar(All[Upload], "if"), Is.EqualTo("(failure() || cancelled()) && steps.hang-evidence.outcome == 'success'"), "only what the check kept");
+            Assert.That(Scalar(All[Upload], "timeout-minutes"), Is.EqualTo("5"));
+            Assert.That(Scalar(All[Upload], "uses"), Is.EqualTo(UploadAction));
+            YamlNode With = Get(All[Upload], "with")!;
+            Assert.That(Keys(With), Is.EquivalentTo(new[] { "name", "path", "if-no-files-found", "retention-days" }));
+            Assert.That(Scalar(With, "path"), Is.EqualTo("${{ runner.temp }}/hang-evidence-upload"), "the checked folder only, never TestResults or a dump");
+            Assert.That(Scalar(With, "name"), Is.EqualTo("hang-evidence-${{ github.run_id }}-${{ github.run_attempt }}"));
+            Assert.That(Scalar(With, "if-no-files-found"), Is.EqualTo("ignore"));
+            Assert.That(int.Parse(Scalar(With, "retention-days"), System.Globalization.CultureInfo.InvariantCulture), Is.InRange(1, 14));
+            foreach (YamlMappingNode Step in All)
+            {
+                Assert.That(Get(Step, "continue-on-error"), Is.Null, Scalar(Step, "name") + ": nothing makes a failed step pass");
+            }
+            Assert.That(Text(".github", "workflows", "ci.yml"), Does.Not.Contain(".dmp").And.Not.Contain("TestResults/"), "no dump or results folder named for upload");
         }
 
         [Test]
