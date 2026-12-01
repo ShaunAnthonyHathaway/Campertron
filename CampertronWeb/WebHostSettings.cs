@@ -68,6 +68,13 @@ namespace CampertronWeb
         // and how long it waits for an answer before it says that it gets none
         internal TimeSpan LiveInterval { get; set; } = TimeSpan.FromSeconds(2);
         internal TimeSpan LiveTimeout { get; set; } = TimeSpan.FromSeconds(10);
+        // Beam (v0.4.0's phase 23, D154): the clock of a receiver's 10 minutes, its second's pause, a send's limits and a received
+        // package's 15 minutes (the system's unless a test gives one), and this computer's own "Local network" addresses (the
+        // system's list, read when a person opens Receive settings by Beam, unless a test gives one). Never a request's
+        internal TimeProvider? BeamTime { get; set; }
+        internal Func<IReadOnlyList<(IPAddress Address, string InterfaceName)>>? BeamAddressList { get; set; }
+        // how long Stop and Cancel wait for a receiver's or a send's end before the page is shown again (its end is then the page's)
+        internal TimeSpan BeamStopWait { get; set; } = TimeSpan.FromSeconds(5);
 
         private static string? SafeMachineName()
         {

@@ -337,11 +337,18 @@ namespace CampertronWebTests
             Assert.That((State((await AskSystem(Owner, Old)).Answer), State((await AskSystem(Owner, Key)).Answer)), Is.EqualTo(("ended", "running")),
                 "the first refresh's page is told it ended; the second's gets its state");
             string Instance = S.Host.Service<WebRefresh>().Instance;
-            string[] NotARefresh =
+            //each another refresh's by construction (CI run 459: a name of digits only is its own upper case)
+            var NotARefresh = new List<string>
             {
-                "", "1", "2", Instance, Instance + "-", Instance + "-0", Instance + "-02", Instance + "-3", Instance + "--2", Instance + "-+2", Instance.ToUpperInvariant() + "-2",
-                "0000000000000000-2", Key + " ", Key + "\n", new string('a', 5000), "<script>alert(1)</script>", "../../General.yaml"
+                "", "1", "2", Instance, Instance + "-", Instance + "-0", Instance + "-02", Instance + "-3", Instance + "--2", Instance + "-+2", LiveKeys.AnotherInstance(Instance) + "-2",
+                LiveKeys.NotThisInstance("0000000000000000", Instance) + "-2", LiveKeys.NotThisInstance(LiveKeys.AllDigits, Instance) + "-2", Key + " ", Key + "\n",
+                new string('a', 5000), "<script>alert(1)</script>", "../../General.yaml"
             };
+            if (LiveKeys.UpperCase(Instance) is string Upper)
+            {
+                NotARefresh.Add(Upper + "-2");
+            }
+            Assert.That(NotARefresh, Has.None.EqualTo(Key), "the test's own keys are each another refresh's");
             foreach (string Asked in NotARefresh)
             {
                 (WebPage Page, JsonElement Answer) = await AskSystem(Owner, Asked);

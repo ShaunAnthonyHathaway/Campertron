@@ -87,6 +87,8 @@ namespace CampertronWebTests
         [TestCase("/settings/system", "theme", "theme")]
         [TestCase("/settings/transfer", "unlock", "transfer passphrase")]
         [TestCase("/settings/transfer", "download", "transfer passphrase")]
+        [TestCase("/settings/transfer", "beamstart", "transfer passphrase")]
+        [TestCase("/settings/transfer", "beamsendnow", "transfer passphrase")]
         public void EachHandlersLimit_CountsTheHandlerThatRuns_InEveryFormOfTheAddress(string Path_, string Handler, string Limit)
         {
             string Upper = Handler.ToUpperInvariant();
@@ -213,6 +215,8 @@ namespace CampertronWebTests
             ("settings/system", "POST", "Start", "refresh"),
             ("settings/system", "POST", "Cancel", "refresh"),
             ("settings/transfer", "GET", "", ""),
+            ("settings/transfer", "GET", "View", ""),
+            ("settings/transfer", "GET", "Progress", ""),
             ("settings/transfer", "POST", "Export", "transfer"),
             ("settings/transfer", "POST", "Choose", "transfer"),
             ("settings/transfer", "POST", "Back", "transfer"),
@@ -224,6 +228,15 @@ namespace CampertronWebTests
             ("settings/transfer", "POST", "Again", "transfer"),
             ("settings/transfer", "POST", "Apply", "transfer"),
             ("settings/transfer", "POST", "Cancel", "transfer"),
+            // Beam (D154): every POST with the page's own limit; a receiver's start and a send also with the key derivations'
+            ("settings/transfer", "POST", "BeamSend", "transfer"),
+            ("settings/transfer", "POST", "BeamTarget", "transfer"),
+            ("settings/transfer", "POST", "BeamSendNow", "transfer passphrase"),
+            ("settings/transfer", "POST", "BeamCancel", "transfer"),
+            ("settings/transfer", "POST", "BeamReceive", "transfer"),
+            ("settings/transfer", "POST", "BeamStart", "transfer passphrase"),
+            ("settings/transfer", "POST", "BeamStop", "transfer"),
+            ("settings/transfer", "POST", "BeamSpell", "transfer"),
             ("setup", "GET", "", ""),
             ("setup", "POST", "", "credentials credentials-client"),
             ("setup", "POST", "NewCode", "credentials credentials-client"),

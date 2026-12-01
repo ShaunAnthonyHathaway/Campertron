@@ -142,7 +142,8 @@ namespace CampertronWeb
             //the results page's one run at a time in this web UI (v0.3.0's PR 7, D97)
             var Runs = new WebResultsRuns(Settings.Results.Time);
             Services.AddSingleton(Runs);
-            Services.AddSingleton(new WebSettingsWorkspaces(Settings, Sessions, CampgroundData, Runs));
+            var Workspaces = new WebSettingsWorkspaces(Settings, Sessions, CampgroundData, Runs);
+            Services.AddSingleton(Workspaces);
             //the web UI's unattended monitoring (v0.3.0's PR 8, D83, D98): the library's MonitoringService, the web UI's own
             var Monitoring = new WebMonitoring(Settings, CampgroundData, Runs);
             Services.AddSingleton(Monitoring);
@@ -154,6 +155,11 @@ namespace CampertronWeb
             //refresh, and waited for when web mode stops; every rule is the transfer core's
             var Transfer = new WebTransfer(Refresh);
             Services.AddSingleton(Transfer);
+            //the web UI's Beam (v0.4.0's phase 23, D154): its one receiver or send, owned by the session that started it, one busy state
+            //with Export and Import; made at a person's first start, never here. A session's end stops its receiver or send
+            var Beam = new WebBeam(Settings, Transfer);
+            Services.AddSingleton(Beam);
+            Workspaces.SessionEnded += Beam.EndFor;
 
             //the keys of the session cookie and the antiforgery tokens: in the settings folder, owner-only (WebKeyRepository)
             Services.AddDataProtection().SetApplicationName("Campertron");
@@ -307,10 +313,12 @@ namespace CampertronWeb
             //until it stopped at its checkpoint or finished its installation (WebRefresh.Shutdown). One registration, so the
             //order is this one
             //Since D139 no export or import step begins once web mode stops, and an apply that runs is waited for to its end (it
-            //ends applied or rolled back, never abandoned), last
+            //ends applied or rolled back, never abandoned), last. Since D154 a Beam receiver or send is stopped first, right after no
+            //step may begin (its port closed, what arrived discarded), never waited for beyond its own end
             App.Lifetime.ApplicationStopping.Register(() =>
             {
                 Transfer.BeginShutdown();
+                Beam.Shutdown();
                 Refresh.BeginShutdown();
                 Runs.Stop();
                 Monitoring.Controller.Shutdown();
@@ -418,9 +426,13 @@ namespace CampertronWeb
             HttpMethods.IsPost(Context.Request.Method) && Context.Request.Path.StartsWithSegments("/settings/system") && IsThemeHandler(Context);
 
         // a POST to the transfer page that may derive a key (D139): a passphrase's check ("?handler=unlock") and a package made for
-        // a download ("?handler=download"), by the handler Razor Pages runs (the first of the address)
+        // a download ("?handler=download"), by the handler Razor Pages runs (the first of the address). Since D154 also Beam's two
+        // actions that lead to key derivations of 600,000 iterations: a receiver's start ("?handler=beamstart": the receiver derives
+        // one for each proof it checks, at most six for a start) and a send ("?handler=beamsendnow": the send derives its own), so no
+        // one can keep the computer deriving keys by starting receivers or sends again and again
         internal static bool IsTransferPassphrasePost(HttpContext Context) =>
-            WebTransferUploads.IsTransferPost(Context) && (WebTransferUploads.IsHandler(Context, "unlock") || WebTransferUploads.IsHandler(Context, "download"));
+            WebTransferUploads.IsTransferPost(Context) && (WebTransferUploads.IsHandler(Context, "unlock") || WebTransferUploads.IsHandler(Context, "download")
+                || WebTransferUploads.IsHandler(Context, "beamstart") || WebTransferUploads.IsHandler(Context, "beamsendnow"));
 
         private static bool IsThemeHandler(HttpContext Context) => WebHandlers.Is(Context.Request, "theme");
 

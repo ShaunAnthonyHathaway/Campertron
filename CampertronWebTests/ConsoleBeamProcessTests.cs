@@ -14,12 +14,12 @@ namespace CampertronWebTests
     [NonParallelizable]
     public class ConsoleBeamProcessTests
     {
-        private const string Choose = "Choose a number from 1 to 11: ";
-        private const string PressEnter = "Press Enter to continue.";
-        private const string StopHow = "Press Esc or Ctrl+C to stop the receiver.";
-        private static readonly Regex CodeLine = new Regex(@"\n {4}([A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4})\r?\n", RegexOptions.CultureInvariant);
+        internal const string Choose = "Choose a number from 1 to 11: ";
+        internal const string PressEnter = "Press Enter to continue.";
+        internal const string StopHow = "Press Esc or Ctrl+C to stop the receiver.";
+        internal static readonly Regex CodeLine = new Regex(@"\n {4}([A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4})\r?\n", RegexOptions.CultureInvariant);
 
-        private static ConsoleProcess OnTerminal()
+        internal static ConsoleProcess OnTerminal()
         {
             if (!ConsoleProcess.CanUseTerminal)
             {
@@ -29,7 +29,7 @@ namespace CampertronWebTests
         }
 
         // a port both loopback addresses can bind now (only a starting point: another program may take it)
-        private static int FreePort()
+        internal static int FreePort()
         {
             for (int i = 0; i < 50; i++)
             {
@@ -46,7 +46,7 @@ namespace CampertronWebTests
             return 0;
         }
 
-        private static bool CanBind(IPAddress Address, int Port)
+        internal static bool CanBind(IPAddress Address, int Port)
         {
             try
             {
@@ -65,7 +65,7 @@ namespace CampertronWebTests
         }
 
         // the settings folder of a computer: a receiver's or a sender's
-        private static void Settings(ConsoleProcess Console, bool Sender)
+        internal static void Settings(ConsoleProcess Console, bool Sender)
         {
             Directory.CreateDirectory(Console.Settings);
             File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), Sender
@@ -78,7 +78,7 @@ namespace CampertronWebTests
         }
 
         // waits for Text (Times times), answering "Press Enter to continue." meanwhile, then types Keys
-        private static void Answer(ConsoleProcess Console, ref int Pages, string Text, string Keys, int Times = 1)
+        internal static void Answer(ConsoleProcess Console, ref int Pages, string Text, string Keys, int Times = 1)
         {
             var Watch = System.Diagnostics.Stopwatch.StartNew();
             while (ConsoleProcess.Occurrences(Console.Out, Text) < Times)
@@ -99,17 +99,17 @@ namespace CampertronWebTests
         }
 
         // the output with each wrapped line joined to the line before it (a wrapped part starts with two spaces)
-        private static string Joined(string Out) => Out.Replace("\r\n", "\n").Replace("\n  ", " ");
+        internal static string Joined(string Out) => Out.Replace("\r\n", "\n").Replace("\n  ", " ");
 
         // waits for a choice by its label, then types its number
-        private static void AnswerChoice(ConsoleProcess Console, ref int Pages, string Label)
+        internal static void AnswerChoice(ConsoleProcess Console, ref int Pages, string Label)
         {
             Answer(Console, ref Pages, Label + "\r\n", string.Empty);
             Console.Type(Number(Console, Label) + "\r");
         }
 
         // the number of a choice by its label, as the console numbered it last
-        private static string Number(ConsoleProcess Console, string Label)
+        internal static string Number(ConsoleProcess Console, string Label)
         {
             MatchCollection Found = Regex.Matches(Console.Out.Replace("\r\n", "\n"), @"\n  (\d+)\. " + Regex.Escape(Label) + "\n");
             Assert.That(Found, Is.Not.Empty, "no choice " + Label + ": " + Console.Out);
@@ -117,7 +117,7 @@ namespace CampertronWebTests
         }
 
         // a receiver of this computer only on Port, started by numbers; returns once its code is shown
-        private static string StartReceiver(ConsoleProcess Receiver, int Port, ref int Pages)
+        internal static string StartReceiver(ConsoleProcess Receiver, int Port, ref int Pages)
         {
             Answer(Receiver, ref Pages, Choose, "9\r");
             Answer(Receiver, ref Pages, "  4. Receive settings by Beam", "4\r");

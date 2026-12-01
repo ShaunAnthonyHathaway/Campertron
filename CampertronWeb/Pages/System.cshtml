@@ -17,7 +17,8 @@
     //the page again in the new theme, with the focus on the line that says which theme it is shown in; the refresh's
     //confirmation, when it was open, stays open.
     //Export and Import (D139): a card after #live-view (the refresh's script never touches it), as the desktop GUI's after the
-    //campground data; its buttons POST to the transfer page, which shows the workflow; the card itself reads and begins nothing
+    //campground data; its buttons POST to the transfer page, which shows the workflow; the card itself reads and begins nothing.
+    //Since D154 with Send settings by Beam… and Receive settings by Beam…, as the desktop GUI's card has them
     WebRefreshView V = Model.View;
     WebRefreshOperation? Running = V.Running;
     WebRefreshOperation? Last = V.Running == null ? V.Last : null;
@@ -213,5 +214,25 @@ else
 </div>
 <p class="hint" id="transfer-import-help">@WebTransferWording.ImportHelp</p>
 </form>
+<form method="post" action="/settings/transfer?handler=beamsend" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@Model.TransferState" />
+<div class="actions">
+<button type="submit" id="transfer-beam-send" aria-describedby="transfer-beam-send-help">@WebTransferWording.SendBeamLabel</button>
+</div>
+<p class="hint" id="transfer-beam-send-help">@WebTransferWording.SendBeamHelp</p>
+</form>
+<form method="post" action="/settings/transfer?handler=beamreceive" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@Model.TransferState" />
+<div class="actions">
+<button type="submit" id="transfer-beam-receive" aria-describedby="transfer-beam-receive-help">@WebTransferWording.ReceiveBeamLabel</button>
+</div>
+<p class="hint" id="transfer-beam-receive-help">@WebTransferWording.ReceiveBeamHelp</p>
+</form>
+@if (Model.BeamElsewhere)
+{
+<p id="transfer-beam-elsewhere">@WebTransferWording.BeamElsewhereNote</p>
+}
 }
 </section>

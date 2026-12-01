@@ -11,7 +11,10 @@ namespace CampertronWeb
         Read,
         Unlock,
         Preview,
-        Apply
+        Apply,
+        // a Beam receiver or send of a session (v0.4.0's phase 23, D154): held by WebBeam from its start until it ended, so a local
+        // export or import step and a Beam activity are one busy state of the transfer (v0.4.0-beam.md §Roles)
+        Beam
     }
 
     // One export or import step at a time in this web UI (v0.4.0's phase 19, D139; v0.4.0-settings-transfer.md §Web adapter,
@@ -69,6 +72,18 @@ namespace CampertronWeb
             Ended.Done.Set();
         }
 
+        // a Beam receiver or send is on in this web UI (a step is refused in Beam's words then, D154)
+        internal bool IsBeaming
+        {
+            get
+            {
+                lock (_Lock)
+                {
+                    return _Current?.Kind == WebTransferStepKind.Beam;
+                }
+            }
+        }
+
         // an import is being applied in this web UI (the system page says why no refresh starts)
         internal bool IsApplying
         {
@@ -122,7 +137,8 @@ namespace CampertronWeb
             }
         }
 
-        // web mode stops: no step begins any more, and the one that runs is waited for to its end (an apply is never abandoned)
+        // web mode stops: no step begins any more, and the one that runs is waited for to its end (an apply is never abandoned). A
+        // Beam activity's step is ended by WebBeam.Shutdown, which runs first (its receiver or send is stopped, never waited for)
         internal void Shutdown()
         {
             Step? Running;
@@ -146,7 +162,29 @@ namespace CampertronWeb
         ImportPassphrase,
         ImportChoices,
         ImportPreview,
-        ImportResult
+        ImportResult,
+        // Beam (v0.4.0's phase 23, D154): a send's choices (the export's), the receiver's address and port, the review with the code
+        // and the confirmation, the send going on and its result; a receiver's choices, the receiver listening and its end when
+        // nothing arrived. What arrives goes on at ImportChoices, as an uploaded package's
+        BeamSendChoices,
+        BeamSendTarget,
+        BeamSendReview,
+        BeamSending,
+        BeamSendResult,
+        BeamReceiveSetup,
+        BeamListening,
+        BeamReceiveResult
+    }
+
+    // what a page shows once at a field of a Beam step: its problem, in the shared rules' fixed words (never the text typed)
+    internal sealed class WebBeamFieldErrors
+    {
+        internal string? Address { get; init; }
+        internal string? Port { get; init; }
+        internal string? Code { get; init; }
+        internal string? ReceivePort { get; init; }
+        internal string? ReceiveAddress { get; init; }
+        internal bool Any => Address != null || Port != null || Code != null || ReceivePort != null || ReceiveAddress != null;
     }
 
     // an apply's or a refusal's result as the page shows it once the step has ended
@@ -200,10 +238,27 @@ namespace CampertronWeb
         private DateTime _HeldUntil;
         // what the page shows once after this session's action: the element with the focus and a message with its severity
         private (string? Focus, string? Message, string? Severity) _After;
+        // Beam (D154): a send's receiver as typed (an address and a port only, never the code: it comes in the one POST that sends,
+        // and is never kept); a receiver's choices (this computer's own addresses, read when Receive settings by Beam… was chosen;
+        // the scope, the address and the port last chosen); the activity's key (WebBeam's); a Beam step's end in words; the
+        // fields' problems, shown once; whether the code is spelled out (Spell the pairing code); and what arrived, as the flow
+        // holds it (BeamReceivedPackage: its own 15 minutes without use), for the import steps that follow
+        private string _BeamAddress = string.Empty;
+        private string _BeamPort = string.Empty;
+        private IReadOnlyList<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress> _LocalAddresses = Array.Empty<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress>();
+        private bool _ReceiveOnLocalNetwork;
+        private string _ReceiveAddress = string.Empty;
+        private string _ReceivePort = string.Empty;
+        private string? _BeamKey;
+        private WebTransferResult? _BeamWords;
+        private WebBeamFieldErrors? _BeamErrors;
+        private bool _Spelled;
+        private CampertronLibrary.function.Transfer.Beam.Flow.BeamReceivedPackage? _Received;
 
         internal WebTransferStage Stage { get { lock (_Lock) { return _Stage; } } }
         // nothing waits for the user: the start, or an export's or import's result (a new export or import may begin)
-        internal bool AtRest => Stage is WebTransferStage.Start or WebTransferStage.ExportDone or WebTransferStage.ImportResult;
+        internal bool AtRest => Stage is WebTransferStage.Start or WebTransferStage.ExportDone or WebTransferStage.ImportResult
+            or WebTransferStage.BeamSendResult or WebTransferStage.BeamReceiveResult;
         internal string State { get { lock (_Lock) { return _State; } } }
         internal TransferExportChoices? Choices { get { lock (_Lock) { return _Choices; } } }
         internal string? ExportResult { get { lock (_Lock) { return _ExportResult; } } }
@@ -212,6 +267,18 @@ namespace CampertronWeb
         internal TransferImportSelection? Selection { get { lock (_Lock) { return _Selection; } } }
         internal TransferPreview? Preview { get { lock (_Lock) { return _Preview; } } }
         internal WebTransferResult? Result { get { lock (_Lock) { return _Result; } } }
+        internal string BeamAddress { get { lock (_Lock) { return _BeamAddress; } } }
+        internal string BeamPort { get { lock (_Lock) { return _BeamPort; } } }
+        internal IReadOnlyList<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress> LocalAddresses { get { lock (_Lock) { return _LocalAddresses; } } }
+        internal bool ReceiveOnLocalNetwork { get { lock (_Lock) { return _ReceiveOnLocalNetwork; } } }
+        internal string ReceiveAddress { get { lock (_Lock) { return _ReceiveAddress; } } }
+        internal string ReceivePort { get { lock (_Lock) { return _ReceivePort; } } }
+        internal string? BeamKey { get { lock (_Lock) { return _BeamKey; } } }
+        internal WebTransferResult? BeamWords { get { lock (_Lock) { return _BeamWords; } } }
+        internal bool Spelled { get { lock (_Lock) { return _Spelled; } } }
+        // the package being imported came by Beam (the preview says so; Use before each preview and apply)
+        internal CampertronLibrary.function.Transfer.Beam.Flow.BeamReceivedPackage? Received { get { lock (_Lock) { return _Received; } } }
+        internal bool CameByBeam => Received != null;
 
         // whether the page that sent an action showed this step
         internal bool IsCurrent(string? Sent)
@@ -222,15 +289,21 @@ namespace CampertronWeb
             }
         }
 
-        // an uploaded package or a preview is held past HeldFor: discarded (the start again); true when it was
+        // whether what Expire discarded last came by Beam (its own words, D154)
+        internal bool ExpiredCameByBeam { get; private set; }
+
+        // an uploaded package or a preview is held past HeldFor (or what arrived by Beam past its own 15 minutes without use):
+        // discarded (the start again); true when it was
         internal bool Expire(DateTime Now)
         {
             lock (_Lock)
             {
-                if ((_Locked == null && _Package == null && _Preview == null) || Now < _HeldUntil)
+                bool BeamGone = _Received != null && _Received.ExpireIfUnused();
+                if ((_Locked == null && _Package == null && _Preview == null) || (Now < _HeldUntil && !BeamGone))
                 {
                     return false;
                 }
+                ExpiredCameByBeam = _Received != null;
                 ClearLocked();
                 _Stage = WebTransferStage.Start;
                 _State = WebLive.NewInstance();
@@ -365,6 +438,8 @@ namespace CampertronWeb
                 {
                     _Package = null;
                     _Selection = null;
+                    _Received?.Discard();
+                    _Received = null;
                 }
                 else
                 {
@@ -383,6 +458,7 @@ namespace CampertronWeb
                 _Choices = null;
                 _ExportResult = null;
                 _After = (null, null, null);
+                ClearBeam();
                 Move(WebTransferStage.Start);
             }
         }
@@ -394,6 +470,163 @@ namespace CampertronWeb
             _Selection = null;
             _Preview = null;
             _Result = null;
+            _Received?.Discard();
+            _Received = null;
+        }
+
+        private void ClearBeam()
+        {
+            _BeamAddress = string.Empty;
+            _BeamPort = string.Empty;
+            _LocalAddresses = Array.Empty<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress>();
+            _ReceiveOnLocalNetwork = false;
+            _ReceiveAddress = string.Empty;
+            _ReceivePort = string.Empty;
+            _BeamKey = null;
+            _BeamWords = null;
+            _BeamErrors = null;
+            _Spelled = false;
+        }
+
+        // ---- Beam (v0.4.0's phase 23, D154) ----
+
+        // Send settings by Beam…: the export's choices, from the saved folder's offer
+        internal void BeginBeamSend(TransferExportChoices Choices, string Port)
+        {
+            lock (_Lock)
+            {
+                ClearLocked();
+                ClearBeam();
+                _Choices = Choices;
+                _BeamPort = Port;
+                Move(WebTransferStage.BeamSendChoices);
+            }
+        }
+
+        // a Beam step of a send or a receiver, with the receiver's address and port as typed when the step takes them
+        internal void ToBeamStage(WebTransferStage Stage)
+        {
+            lock (_Lock)
+            {
+                Move(Stage);
+            }
+        }
+
+        // the receiver's address and port as typed (kept for the next page's fields; never the code)
+        internal void Typed(string Address, string Port)
+        {
+            lock (_Lock)
+            {
+                _BeamAddress = Address;
+                _BeamPort = Port;
+            }
+        }
+
+        // the fields' problems, shown once by the next page (a later step's page shows none)
+        internal void FieldErrors(WebBeamFieldErrors? Errors)
+        {
+            lock (_Lock)
+            {
+                _BeamErrors = Errors;
+            }
+        }
+
+        internal WebBeamFieldErrors? TakeFieldErrors()
+        {
+            lock (_Lock)
+            {
+                WebBeamFieldErrors? Was = _BeamErrors;
+                _BeamErrors = null;
+                return Was;
+            }
+        }
+
+        // a send began (WebBeam's key): the code went to the send and was not kept here
+        internal void Sending(string Key)
+        {
+            lock (_Lock)
+            {
+                _BeamKey = Key;
+                Move(WebTransferStage.BeamSending);
+            }
+        }
+
+        // Receive settings by Beam…: this computer's own addresses read now (for the Local network choice), the port to start with
+        internal void BeginBeamReceive(IReadOnlyList<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress> Addresses, string Port)
+        {
+            lock (_Lock)
+            {
+                ClearLocked();
+                ClearBeam();
+                _Choices = null;
+                _ExportResult = null;
+                _LocalAddresses = Addresses;
+                _ReceivePort = Port;
+                Move(WebTransferStage.BeamReceiveSetup);
+            }
+        }
+
+        // the receiver's choices as the page sent them (kept for the page when the start is refused)
+        internal void ReceiveChosen(bool LocalNetwork, string Address, string Port)
+        {
+            lock (_Lock)
+            {
+                _ReceiveOnLocalNetwork = LocalNetwork;
+                _ReceiveAddress = Address;
+                _ReceivePort = Port;
+            }
+        }
+
+        // a receiver began listening (WebBeam's key)
+        internal void Listening(string Key)
+        {
+            lock (_Lock)
+            {
+                _BeamKey = Key;
+                _Spelled = false;
+                Move(WebTransferStage.BeamListening);
+            }
+        }
+
+        // Spell the pairing code: the page shows it once more, character by character, while it is live
+        internal void Spell()
+        {
+            lock (_Lock)
+            {
+                _Spelled = true;
+                Move(_Stage);
+            }
+        }
+
+        // a send's or a receiver's end that brought nothing to import: its words; the code, the key and the choices are gone
+        internal void BeamEnded(WebTransferStage Stage, WebTransferResult Result)
+        {
+            lock (_Lock)
+            {
+                _Choices = null;
+                _BeamKey = null;
+                _Spelled = false;
+                _BeamWords = Result;
+                Move(Stage);
+            }
+        }
+
+        // settings arrived by Beam: the import's steps, exactly as for an uploaded package that was read, with the flow's own
+        // 15 minutes without use as well as the session's
+        internal void Arrived(CampertronLibrary.function.Transfer.Beam.Flow.BeamReceivedPackage Received, TransferPackage Package, WebTransferResult Arrival, DateTime Now)
+        {
+            lock (_Lock)
+            {
+                ClearLocked();
+                _BeamKey = null;
+                _Spelled = false;
+                _BeamWords = Arrival;
+                _Received = Received;
+                _Package = Package;
+                _Selection = new TransferImportSelection(Package);
+                _HeldUntil = Now + HeldFor;
+                Move(WebTransferStage.ImportChoices);
+            }
         }
 
         // a new step: a new token, so a page of the step before does nothing

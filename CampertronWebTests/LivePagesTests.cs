@@ -112,7 +112,8 @@ namespace CampertronWebTests
                     Assert.That(Script.Value, Is.EqualTo("<script src=\"@WebAssets.LiveScriptPath\" defer=\"defer\">"), Name + ": only the web UI's one script");
                 }
             }
-            Assert.That(Live.Order(StringComparer.Ordinal), Is.EqualTo(new[] { "Monitoring.cshtml", "Results.cshtml", "System.cshtml" }), "the pages of the operations that go on");
+            //since D154 the transfer page while the session's Beam receiver listens or its send runs
+            Assert.That(Live.Order(StringComparer.Ordinal), Is.EqualTo(new[] { "Monitoring.cshtml", "Results.cshtml", "System.cshtml", "Transfer.cshtml" }), "the pages of the operations that go on");
 
             //a live page's model answers its script and gives it the page (its two handlers); no other page model does
             var Models = typeof(WebLive).Assembly.GetTypes().Where(T => typeof(Microsoft.AspNetCore.Mvc.RazorPages.PageModel).IsAssignableFrom(T)).ToList();
@@ -124,7 +125,7 @@ namespace CampertronWebTests
                 bool HasView = Model.GetMethod("OnGetViewAsync") != null;
                 Assert.That((HasProgress, HasView), Is.EqualTo((HasLive, HasLive)), Model.Name + ": a live page has its answer and its page for the script, and only a live page");
             }
-            Assert.That(Models.Count(M => M.GetMethod("OnGetProgressAsync") != null), Is.EqualTo(3));
+            Assert.That(Models.Count(M => M.GetMethod("OnGetProgressAsync") != null), Is.EqualTo(4));
 
             //one script in the whole web UI: the embedded file the host serves for the owner only
             Assert.That(typeof(WebLive).Assembly.GetManifestResourceNames().Where(N => N.EndsWith(".js", StringComparison.Ordinal)), Is.EqualTo(new[] { "CampertronWeb.Assets.live.js" }));

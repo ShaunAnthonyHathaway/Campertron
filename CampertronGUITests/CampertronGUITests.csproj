@@ -28,6 +28,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CampertronGUI\CampertronGUI.csproj" />
+    <!-- since v0.4.0's phase 23 (D154): the web UI the Beam tests start as a real process (CampertronConsole in web mode); built before these
+         tests, never referenced by them -->
+    <ProjectReference Include="..\CampertronConsole\CampertronConsole.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>
