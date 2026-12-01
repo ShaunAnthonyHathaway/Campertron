@@ -163,6 +163,38 @@ namespace CampertronWebTests
             Assert.That(BrowserNetwork.Instances, Is.EqualTo(Read + 2), "both NetLogs were judged");
         }
 
+        // a request still open when the browser closes: Chrome logs it cancelled, a CANCELLED event and an end without an error,
+        // which is how the guard tells a documented residual request the close cancelled (CI run 448) from one that succeeded;
+        // here a loopback request to a listener that never answers
+        [Test]
+        public async Task ARequestOpenWhenTheBrowserCloses_IsLoggedCancelled_AsTheGuardReadsIt()
+        {
+            Chrome.Require();
+            var Silent = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            Silent.Start();
+            int Port = ((IPEndPoint)Silent.LocalEndpoint).Port;
+            int Cancelled = BrowserNetwork.Cancelled;
+            int Cut = BrowserNetwork.Incomplete;
+            int Violations = BrowserNetwork.Violations.Count;
+            Chrome B = await Chrome.Start();
+            try
+            {
+                await B.Evaluate("fetch('http://127.0.0.1:" + Port.ToString(CultureInfo.InvariantCulture) + "/never-answers', { mode: 'no-cors' }); 1");
+                using System.Net.Sockets.TcpClient Held = await Silent.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                // its request sent, and never answered
+                await Task.Delay(300);
+                await B.DisposeAsync();
+            }
+            finally
+            {
+                await B.DisposeAsync();
+                Silent.Stop();
+            }
+            Assert.That(BrowserNetwork.Incomplete, Is.EqualTo(Cut), "the closed browser's log is whole");
+            Assert.That(BrowserNetwork.Cancelled, Is.GreaterThan(Cancelled), "its NetLog holds the request cancelled: a CANCELLED event and an end without an error");
+            Assert.That(BrowserNetwork.Violations, Has.Count.EqualTo(Violations));
+        }
+
         [Test]
         public async Task AChromeKilledAtOnce_LeavesNothing_AndItsLogIsStillRead_WholeOrCut()
         {

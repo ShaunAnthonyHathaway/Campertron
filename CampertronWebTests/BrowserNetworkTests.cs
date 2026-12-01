@@ -140,7 +140,8 @@ namespace CampertronWebTests
         {
             ["REQUEST_ALIVE"] = 1, ["URL_REQUEST_START_JOB"] = 2, ["TCP_CONNECT_ATTEMPT"] = 3, ["UDP_CONNECT"] = 4, ["UDP_BYTES_SENT"] = 5,
             ["HOST_RESOLVER_MANAGER_REQUEST"] = 6, ["DNS_TRANSACTION"] = 7, ["PROXY_RESOLUTION_SERVICE_RESOLVED_PROXY_LIST"] = 8,
-            ["PROXY_CONFIG_CHANGED"] = 9, ["TCP_CONNECT"] = 10, ["HOST_RESOLVER_SYSTEM_TASK"] = 11, ["HTTP_STREAM_JOB_CONTROLLER"] = 12
+            ["PROXY_CONFIG_CHANGED"] = 9, ["TCP_CONNECT"] = 10, ["HOST_RESOLVER_SYSTEM_TASK"] = 11, ["HTTP_STREAM_JOB_CONTROLLER"] = 12,
+            ["CANCELLED"] = 13, ["URL_REQUEST_DELEGATE_CONNECTED"] = 14, ["HTTP_TRANSACTION_SEND_REQUEST"] = 15
         };
 
         private sealed class Log
@@ -154,7 +155,12 @@ namespace CampertronWebTests
             }
 
             internal Log Request(int Source, string Url, string Annotation, int Error) =>
-                Add("REQUEST_ALIVE", Source, 1, new { url = Url, traffic_annotation = Annotation }).Add("REQUEST_ALIVE", Source, 2, new { net_error = Error });
+                Begin(Source, Url, Annotation).Add("REQUEST_ALIVE", Source, 2, new { net_error = Error });
+
+            internal Log Begin(int Source, string Url, string Annotation) => Add("REQUEST_ALIVE", Source, 1, new { url = Url, traffic_annotation = Annotation });
+
+            // an end as Chrome writes it for a success or a cancel: no error
+            internal Log End(int Source) => Add("REQUEST_ALIVE", Source, 2);
 
             internal string Text(bool Whole = true)
             {
@@ -236,6 +242,47 @@ namespace CampertronWebTests
                 .Text());
             Assert.That(Further.Violations, Has.Count.EqualTo(3));
             Assert.That(Further.Residual, Is.Empty);
+        }
+
+        // CI run 448: the documented residual request still open when the harness closed the browser, its outcome not in the log
+        [Test]
+        public void TheNetLog_CountsAResidualRequestTheCloseCancelled_OrALogCutShortLeftOpen_AsResidual()
+        {
+            ChromeNetLog.ResidualRequest Update = ChromeNetLog.Residuals[2];
+            // as Chrome logs every request open at its close (BrowserGuardTests): a CANCELLED event, an end without an error
+            ChromeNetLogReport Closed = ChromeNetLog.Parse(new Log()
+                .Begin(1, Update.Url + "?cup2key=1", Update.Annotation).Add("CANCELLED", 1, 0).End(1)
+                .Begin(2, "http://127.0.0.1:5000/never-answers", "101845102").Add("URL_REQUEST_DELEGATE_CONNECTED", 2, 1).Add("CANCELLED", 2, 0).End(2)
+                .Text());
+            Assert.That(Closed.Violations, Is.Empty);
+            Assert.That(Closed.Residual.Keys, Is.EqualTo(new[] { Update.What + ": " + Update.Url + " (cancelled by the browser's close before an outcome)" }));
+            Assert.That(Closed.Cancelled, Is.EqualTo(2), "loopback's cancelled request is counted too");
+            ChromeNetLogReport Cut = ChromeNetLog.Parse(new Log().Begin(1, Update.Url, Update.Annotation).Text(Whole: false));
+            Assert.That(Cut.Violations, Is.Empty);
+            Assert.That(Cut.Residual.Keys, Is.EqualTo(new[] { Update.What + ": " + Update.Url + " (the log cut short before its outcome)" }));
+        }
+
+        [TestCase("succeeded", TestName = "A residual request that succeeded")]
+        [TestCase("open", TestName = "A residual request with no outcome in a whole log")]
+        [TestCase("connected", TestName = "A residual request cancelled after it connected")]
+        [TestCase("connectedCut", TestName = "A residual request that connected in a cut log")]
+        [TestCase("other", TestName = "Another request cancelled at the close")]
+        public void TheNetLog_FindsARequestWithoutARefusal_UnlessItIsTheResidualCancelledOrCutBeforeItConnected(string Case)
+        {
+            ChromeNetLog.ResidualRequest Update = ChromeNetLog.Residuals[2];
+            Log Log_ = Case == "other" ? new Log().Begin(1, "https://campertron.example/x", "999") : new Log().Begin(1, Update.Url, Update.Annotation);
+            string Text = Case switch
+            {
+                "succeeded" => Log_.End(1).Text(),
+                "open" => Log_.Text(),
+                "connected" => Log_.Add("URL_REQUEST_DELEGATE_CONNECTED", 1, 1).Add("CANCELLED", 1, 0).End(1).Text(),
+                "connectedCut" => Log_.Add("HTTP_TRANSACTION_SEND_REQUEST", 1, 1).Text(Whole: false),
+                _ => Log_.Add("CANCELLED", 1, 0).End(1).Text()
+            };
+            ChromeNetLogReport Report = ChromeNetLog.Parse(Text);
+            Assert.That(Report.Violations, Has.Count.EqualTo(1));
+            Assert.That(Report.Violations[0], Does.StartWith("a request to https://"));
+            Assert.That(Report.Residual, Is.Empty);
         }
 
         [Test]

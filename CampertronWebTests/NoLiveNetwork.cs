@@ -123,6 +123,7 @@ public class NoLiveNetwork
             ["chromeVersion"] = ChromeVersion,
             ["chromeInstances"] = BrowserNetwork.Instances,
             ["chromeLogsCutShort"] = BrowserNetwork.Incomplete,
+            ["chromeRequestsCancelledAtClose"] = BrowserNetwork.Cancelled,
             ["chromeResidual"] = BrowserNetwork.Residual,
             ["chromeLoopbackKinds"] = BrowserNetwork.Loopback,
             ["chromeViolations"] = BrowserNetwork.Violations,

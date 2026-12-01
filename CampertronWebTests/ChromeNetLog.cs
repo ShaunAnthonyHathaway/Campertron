@@ -9,9 +9,12 @@ namespace CampertronWebTests
     // of anything but the resolver rule's ~notfound or a loopback address); a proxy configured or used; a TCP connect, or a UDP
     // connect that sends, to anything but loopback. An attempt counts whether or not it succeeded.
     // The residual, recorded and not a violation while it stays so (TD-75 open): the three requests of Chrome 155's own
-    // services that no supported switch, feature, preference or policy removed (validation record §EU), each only when it ended
-    // refused by the resolver rule (net::ERR_NAME_NOT_RESOLVED) before any DNS, proxy or socket; and the host resolver's IPv6
-    // reachability probe, a UDP connect that sends nothing. Its descriptions are sanitized: a scheme, host, port and path, the
+    // services that no supported switch, feature, preference or policy removed (validation record §EU), each only when it never
+    // connected and it ended refused by the resolver rule (net::ERR_NAME_NOT_RESOLVED) before any DNS, proxy or socket, or the
+    // log holds no outcome of it: the browser's close cancelled it first (a CANCELLED event and an end without an error, as
+    // Chrome logs every request open at its close), or the log was cut short before it (both since CI run 448); and the host resolver's
+    // IPv6 reachability probe, a UDP connect that sends nothing. Any other outcome is a violation, an end without an error
+    // that was not cancelled (a success) too. Its descriptions are sanitized: a scheme, host, port and path, the
     // traffic annotation, an error number; never a query, header, cookie, body or the profile's data.
     internal sealed class ChromeNetLogReport
     {
@@ -19,6 +22,8 @@ namespace CampertronWebTests
         internal SortedDictionary<string, int> Residual { get; } = new(StringComparer.Ordinal);
         internal SortedSet<string> Loopback { get; } = new(StringComparer.Ordinal);
         internal int Events { get; set; }
+        // the URL requests, loopback's too, that the browser's close cancelled before their outcome
+        internal int Cancelled { get; set; }
         // false when the log was cut short (a browser killed at once); what it holds is still read
         internal bool Complete { get; set; }
     }
@@ -56,6 +61,9 @@ namespace CampertronWebTests
             internal string? Url;
             internal string? Annotation;
             internal int? Error;
+            internal bool Ended;
+            internal bool Cancelled;
+            internal bool Connected;
             internal bool Sent;
             internal List<string> Udp { get; } = new();
         }
@@ -141,6 +149,19 @@ namespace CampertronWebTests
                     {
                         Of.Error = Number;
                     }
+                    // its end (Chrome writes no error for a success or a cancel), a cancel, and a connection made (to anything)
+                    if (Type == "REQUEST_ALIVE" && Phase == 2)
+                    {
+                        Of.Ended = true;
+                    }
+                    else if (Type == "CANCELLED")
+                    {
+                        Of.Cancelled = true;
+                    }
+                    else if (Type == "URL_REQUEST_DELEGATE_CONNECTED" || Type == "HTTP_TRANSACTION_SEND_REQUEST")
+                    {
+                        Of.Connected = true;
+                    }
                     if (Type.Contains("DNS_TRANSACTION", StringComparison.Ordinal) || Type.Contains("SYSTEM_TASK", StringComparison.Ordinal)
                         || Type.Contains("DNS_TASK", StringComparison.Ordinal) || Type.Contains("MDNS", StringComparison.Ordinal))
                     {
@@ -208,15 +229,25 @@ namespace CampertronWebTests
                     }
                     // the scheme, host, port and path: no user, password, query or fragment
                     string Plain = Address_.Scheme + "://" + Address_.Authority + Address_.AbsolutePath;
+                    bool CancelledAtClose = Of.Cancelled && Of.Ended && Of.Error == null;
+                    if (CancelledAtClose)
+                    {
+                        Report.Cancelled++;
+                    }
                     if (Loopback(Address_.Host))
                     {
                         Report.Loopback.Add(Address_.Scheme + " " + Address_.Host + ":" + Address_.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
                         continue;
                     }
                     ResidualRequest? Known = Residuals.FirstOrDefault(R => R.Url == Plain && R.Annotation == Of.Annotation);
-                    if (Known != null && Of.Error == NameNotResolved)
+                    string? Outcome = Known == null || Of.Connected ? null
+                        : Of.Error == NameNotResolved ? string.Empty
+                        : CancelledAtClose ? " (cancelled by the browser's close before an outcome)"
+                        : Of.Error == null && !Of.Ended && !Report.Complete ? " (the log cut short before its outcome)"
+                        : null;
+                    if (Known != null && Outcome != null)
                     {
-                        Count(Report, Known.What + ": " + Known.Url);
+                        Count(Report, Known.What + ": " + Known.Url + Outcome);
                     }
                     else
                     {
@@ -290,6 +321,7 @@ namespace CampertronWebTests
         private static readonly object Gate = new object();
         internal static int Instances { get; private set; }
         internal static int Incomplete { get; private set; }
+        internal static int Cancelled { get; private set; }
         internal static List<string> Violations { get; } = new();
         internal static SortedDictionary<string, int> Residual { get; } = new(StringComparer.Ordinal);
         internal static SortedSet<string> Loopback { get; } = new(StringComparer.Ordinal);
@@ -303,6 +335,7 @@ namespace CampertronWebTests
                 {
                     Incomplete++;
                 }
+                Cancelled += Report.Cancelled;
                 foreach (string Violation in Report.Violations)
                 {
                     Violations.Add(Instance + ": " + Violation);
