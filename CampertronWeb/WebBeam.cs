@@ -61,7 +61,7 @@ namespace CampertronWeb
     //    (EndFor); web mode's stop stops every activity first (Shutdown) and only then waits for an apply, as it always did.
     // The Beam listener is a socket of this process on its own port, beside Kestrel: no address of the web host reaches it, so the
     // sign-in protects every address as before and a reverse proxy in front of the web UI forwards nothing of Beam. Where it listens
-    // is the person's choice from this computer's own addresses (WebHostSettings.BeamAddresses or the system's list), never a
+    // is the person's choice from this computer's own addresses (WebHostSettings.BeamAddressList or the system's list), never a
     // request's header, Host, Origin or forwarded address.
     internal sealed class WebBeam
     {

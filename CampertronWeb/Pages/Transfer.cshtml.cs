@@ -49,7 +49,7 @@ namespace CampertronWeb.Pages
     //    code in a password field and a confirmation, in the one POST that sends (the code is never kept, shown or written back); the
     //    send's steps as they go (the live page); its receipt, which says delivery only.
     //  - Receive: This computer only (checked) or Local network and one of this computer's own addresses (read when Receive settings by
-    //    Beam… is chosen, matched by its exact text: never a request's address, header or forwarded value); the port (8791 to start
+    //    Beam… is chosen, matched by its exact text: never a request's address, header or forwarded value); the port (the flow's recommended one to start
     //    with); Start the receiver. While it listens: where, the port, the code (on this session's page only, kept out of the
     //    accessibility tree; read to assistive technology only after Spell the pairing code; copied only by Copy, where the browser
     //    gives the page a clipboard), the time left, the failed attempts, Stop the receiver. Its end, or what arrived, follows.

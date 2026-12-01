@@ -95,7 +95,7 @@ namespace CampertronWeb
             + "Look at the settings before you try again.";
 
         // ---- Beam (v0.4.0's phase 23, D154): the page's own layout of the shared steps (BeamFlowWording); every word of a step the
-        // other UIs show too is the flow's, the transfer core's or BeamWording's (through the flow), never written again here ----
+        // other UIs show too is the flow's (its refusals and ends the core's sentences, through it) or the transfer core's, never written again here ----
 
         internal const string SendBeamLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Send + "…";
         internal const string SendBeamHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendHelp;
