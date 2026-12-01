@@ -3,49 +3,79 @@ using System.Text.Json;
 
 namespace CampertronWebTests
 {
-    // What one Chrome instance's own NetLog says about the network (TD-75, §EU): every URL request, name resolution, proxy
+    // What one Chrome instance's own NetLog says about the network (TD-75, §EU, D153): every URL request, name resolution, proxy
     // decision and socket of its network service, from its start to its end. Only loopback is in policy (the tests' web UI and
     // DevTools on 127.0.0.1). Out of policy, and a violation: a request to any other host; a name resolved by DNS (a resolution
     // of anything but the resolver rule's ~notfound or a loopback address); a proxy configured or used; a TCP connect, or a UDP
     // connect that sends, to anything but loopback. An attempt counts whether or not it succeeded.
-    // The residual, recorded and not a violation while it stays so (TD-75 open): the three requests of Chrome 155's own
-    // services that no supported switch, feature, preference or policy removed (validation record §EU), each only when it never
-    // connected and it ended refused by the resolver rule (net::ERR_NAME_NOT_RESOLVED) before any DNS, proxy or socket, or the
-    // log holds no outcome of it: the browser's close cancelled it first (a CANCELLED event and an end without an error, as
-    // Chrome logs every request open at its close), or the log was cut short before it (both since CI run 448); and the host resolver's
-    // IPv6 reachability probe, a UDP connect that sends nothing. Any other outcome is a violation, an end without an error
-    // that was not cancelled (a success) too. Its descriptions are sanitized: a scheme, host, port and path, the
-    // traffic annotation, an error number; never a query, header, cookie, body or the profile's data.
+    // The residual, recorded and not a violation while each of its rules holds (D153): the three requests of Chrome's own
+    // services that no supported switch, feature, preference or policy removed (validation record §EU), and the host resolver's
+    // IPv6 reachability probe. A residual request is exactly its identity (its scheme, host, port and path, its query's
+    // parameter names, its method, its load flags and its traffic annotation), comes from the browser's own service (no
+    // initiator: no page asked for it) of a browser started hardened (its NetLog's command line holds every ChromeLaunch switch),
+    // never connects or transfers a byte, and ends either refused inside the browser by the resolver rule
+    // (net::ERR_NAME_NOT_RESOLVED; the log holds no DNS or system resolution at all) or cancelled by the browser's close (a
+    // CANCELLED event at or after the moment the harness closed it, and an end without an error, as Chrome logs a request open
+    // at its close; CI run 448). Its first begins within the startup window, 15 seconds after the browser's start; a later one
+    // only as a retry after an earlier one of it was refused, and none after the close began. The probe is a UDP connect to
+    // its one address by the host resolver's probe socket that sends nothing, its first within the startup window, none after
+    // the close began. Anything else is a violation: another identity, shape, process or time, a success, a cancel before the
+    // close, a log cut short before the outcome (no evidence of either). Its descriptions are sanitized: a scheme, host, port
+    // and path, the traffic annotation, an error number; never a query's value, a header, cookie, body or the profile's data.
     internal sealed class ChromeNetLogReport
     {
         internal List<string> Violations { get; } = new();
         internal SortedDictionary<string, int> Residual { get; } = new(StringComparer.Ordinal);
         internal SortedSet<string> Loopback { get; } = new(StringComparer.Ordinal);
+        // when each residual first began after the browser's start (milliseconds), for the evidence
+        internal SortedDictionary<string, long> FirstAfterStart { get; } = new(StringComparer.Ordinal);
         internal int Events { get; set; }
         // the URL requests, loopback's too, that the browser's close cancelled before their outcome
         internal int Cancelled { get; set; }
         // false when the log was cut short (a browser killed at once); what it holds is still read
         internal bool Complete { get; set; }
+        // the browser's version, as its NetLog says
+        internal string Version { get; set; } = "unknown";
     }
 
     internal static class ChromeNetLog
     {
-        internal sealed record ResidualRequest(string Url, string Annotation, string What);
+        internal sealed record ResidualRequest(string Url, string[] Query, string Method, int LoadFlags, string Annotation, string What);
 
         internal static readonly ResidualRequest[] Residuals =
         {
-            new("https://accounts.google.com/ListAccounts", "35565745", "the account manager's cookie check (AccountReconcilor, GaiaAuthFetcher)"),
-            new("https://android.clients.google.com/checkin", "65957842", "GCM's check-in"),
-            new("https://update.googleapis.com/service/update2/json", "54845618", "the component updater's on-demand check")
+            new("https://accounts.google.com/ListAccounts", new[] { "gpsia", "source", "json", "laf" }, "POST", 0, "35565745",
+                "the account manager's cookie check (AccountReconcilor, GaiaAuthFetcher)"),
+            new("https://android.clients.google.com/checkin", Array.Empty<string>(), "POST", 64, "65957842", "GCM's check-in"),
+            new("https://update.googleapis.com/service/update2/json", new[] { "cup2key", "cup2hreq" }, "POST", 80, "54845618",
+                "the component updater's on-demand check")
         };
 
         // the host resolver's IPv6 reachability probe: a UDP connect to this address that sends nothing
         internal const string Probe = "[2001:4860:4860::8888]:443";
         internal const string ProbeWhat = "the host resolver's IPv6 reachability probe (a UDP connect that sends nothing)";
 
+        // a request of the browser's own: no page (no origin) asked for it
+        internal const string BrowserInitiated = "not an origin";
+        internal static readonly TimeSpan StartupWindow = TimeSpan.FromSeconds(15);
+        // the harness's clock and the log's own may differ by this much at the close
+        internal static readonly TimeSpan CloseTolerance = TimeSpan.FromSeconds(1);
+
+        internal const string Refused = " (refused inside the browser)";
+        internal const string CancelledAtClose = " (cancelled by the browser's close before it connected)";
+
         private const int NameNotResolved = -105;
 
-        internal static ChromeNetLogReport Read(string Path_)
+        // the events that mean a connection made or bytes moved (to anything)
+        private static readonly HashSet<string> Transfers = new(StringComparer.Ordinal)
+        {
+            "URL_REQUEST_DELEGATE_CONNECTED", "HTTP_TRANSACTION_SEND_REQUEST", "HTTP_TRANSACTION_SEND_REQUEST_HEADERS",
+            "HTTP_TRANSACTION_READ_RESPONSE_HEADERS", "URL_REQUEST_JOB_BYTES_READ", "URL_REQUEST_JOB_FILTERED_BYTES_READ",
+            "SOCKET_BYTES_SENT", "SOCKET_BYTES_RECEIVED", "UDP_BYTES_SENT", "UDP_BYTES_RECEIVED"
+        };
+
+        // ClosedAt: when the harness began the browser's close (its DevTools close, or the kill); unknown, the log's end
+        internal static ChromeNetLogReport Read(string Path_, DateTimeOffset? ClosedAt = null)
         {
             if (!File.Exists(Path_))
             {
@@ -53,22 +83,30 @@ namespace CampertronWebTests
                 Missing.Violations.Add("the browser's NetLog is missing, so its network was not observed");
                 return Missing;
             }
-            return Parse(File.ReadAllText(Path_));
+            return Parse(File.ReadAllText(Path_), ClosedAt);
         }
 
         private sealed class Source
         {
+            internal int Type = -1;
+            internal long Begin = -1;
             internal string? Url;
             internal string? Annotation;
+            internal string? Method;
+            internal string? Initiator;
+            internal string? RequestType;
+            internal int? LoadFlags;
             internal int? Error;
             internal bool Ended;
-            internal bool Cancelled;
-            internal bool Connected;
+            internal long EndedAt = -1;
+            internal long CancelledAt = -1;
+            internal bool Transferred;
             internal bool Sent;
-            internal List<string> Udp { get; } = new();
+            internal int DependsOn = -1;
+            internal List<(string Address, long At)> Udp { get; } = new();
         }
 
-        internal static ChromeNetLogReport Parse(string Text)
+        internal static ChromeNetLogReport Parse(string Text, DateTimeOffset? ClosedAt = null)
         {
             var Report = new ChromeNetLogReport();
             JsonDocument Document;
@@ -79,27 +117,20 @@ namespace CampertronWebTests
             }
             catch (JsonException)
             {
-                // cut short: the events written so far
-                string Cut = Text.TrimEnd().TrimEnd(',');
-                if (!Cut.EndsWith("]}", StringComparison.Ordinal))
-                {
-                    Cut += "]}";
-                }
-                try
-                {
-                    Document = JsonDocument.Parse(Cut);
-                }
-                catch (JsonException)
+                // cut short: the events written so far (Chrome writes one event a line, each ending ","), up to the last whole one
+                JsonDocument? Read_ = Repaired(Text) ?? Repaired(Text[..Math.Max(0, Text.LastIndexOf(",\n", StringComparison.Ordinal))]);
+                if (Read_ == null)
                 {
                     Report.Violations.Add("the browser's NetLog could not be read, so its network was not observed");
                     return Report;
                 }
+                Document = Read_;
             }
             using (Document)
             {
                 try
                 {
-                    Judge(Document.RootElement, Report);
+                    Judge(Document.RootElement, Report, ClosedAt);
                 }
                 catch (Exception Unexpected) when (Unexpected is InvalidOperationException or KeyNotFoundException or FormatException)
                 {
@@ -109,151 +140,258 @@ namespace CampertronWebTests
             return Report;
         }
 
-        private static void Judge(JsonElement Root, ChromeNetLogReport Report)
+        private static JsonDocument? Repaired(string Text)
         {
+            string Cut = Text.TrimEnd().TrimEnd(',');
+            if (!Cut.EndsWith("]}", StringComparison.Ordinal))
             {
-                var Types = new Dictionary<int, string>();
-                foreach (JsonProperty Type in Root.GetProperty("constants").GetProperty("logEventTypes").EnumerateObject())
+                Cut += "]}";
+            }
+            try
+            {
+                return JsonDocument.Parse(Cut);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        private static void Judge(JsonElement Root, ChromeNetLogReport Report, DateTimeOffset? ClosedAt)
+        {
+            JsonElement Constants = Root.GetProperty("constants");
+            var Types = new Dictionary<int, string>();
+            foreach (JsonProperty Type in Constants.GetProperty("logEventTypes").EnumerateObject())
+            {
+                Types[Type.Value.GetInt32()] = Type.Name;
+            }
+            int ProbeSocket = Constants.TryGetProperty("logSourceType", out JsonElement SourceTypes) && SourceTypes.ValueKind == JsonValueKind.Object
+                && SourceTypes.TryGetProperty("UDP_CLIENT_SOCKET", out JsonElement Udp) ? Udp.GetInt32() : -2;
+            long TickOffset = Constants.TryGetProperty("timeTickOffset", out JsonElement Offset) && long.TryParse(Offset.ToString(), out long Ticks) ? Ticks : 0;
+            string CommandLine = string.Empty;
+            if (Constants.TryGetProperty("clientInfo", out JsonElement Client) && Client.ValueKind == JsonValueKind.Object)
+            {
+                CommandLine = Text_(Client, "command_line") ?? string.Empty;
+                Report.Version = Text_(Client, "version") ?? "unknown";
+            }
+            // the browser that wrote the log: started hardened (every switch of ChromeLaunch's)
+            bool Hardened = ChromeLaunch.Hardening.All(Switch => CommandLine.Contains(Switch, StringComparison.Ordinal));
+            var Sources = new Dictionary<long, Source>();
+            if (!Root.TryGetProperty("events", out JsonElement Events))
+            {
+                Report.Violations.Add("the browser's NetLog holds no events, so its network was not observed");
+                return;
+            }
+            long Start = long.MaxValue, End = long.MinValue;
+            foreach (JsonElement Event in Events.EnumerateArray())
+            {
+                Report.Events++;
+                string Type = Types.TryGetValue(Event.GetProperty("type").GetInt32(), out string? Named) ? Named : "?";
+                JsonElement Of_ = Event.GetProperty("source");
+                long Id = Of_.GetProperty("id").GetInt64();
+                long Time = Event.TryGetProperty("time", out JsonElement At) && long.TryParse(At.ToString(), out long When) ? When : 0;
+                Start = Math.Min(Start, Time);
+                End = Math.Max(End, Time);
+                int Phase = Event.TryGetProperty("phase", out JsonElement P) ? P.GetInt32() : 0;
+                JsonElement Params = Event.TryGetProperty("params", out JsonElement Found) && Found.ValueKind == JsonValueKind.Object ? Found : default;
+                if (!Sources.TryGetValue(Id, out Source? Of))
                 {
-                    Types[Type.Value.GetInt32()] = Type.Name;
+                    Sources[Id] = Of = new Source { Type = Of_.TryGetProperty("type", out JsonElement SourceType) ? SourceType.GetInt32() : -1 };
                 }
-                var Sources = new Dictionary<long, Source>();
-                if (!Root.TryGetProperty("events", out JsonElement Events))
+                if (Of.DependsOn < 0 && Params.ValueKind == JsonValueKind.Object && Params.TryGetProperty("source_dependency", out JsonElement Dependency)
+                    && Dependency.ValueKind == JsonValueKind.Object && Dependency.TryGetProperty("type", out JsonElement DependencyType))
                 {
-                    Report.Violations.Add("the browser's NetLog holds no events, so its network was not observed");
-                    return;
+                    Of.DependsOn = DependencyType.GetInt32();
                 }
-                foreach (JsonElement Event in Events.EnumerateArray())
+                // a URL request's own record (its REQUEST_ALIVE: the URL, the traffic annotation, its begin and end; its first
+                // URL_REQUEST_START_JOB: the method, initiator, load flags and type); other sources that only name its URL (a
+                // stream job, a CORS check) are not requests of their own
+                if (Type == "REQUEST_ALIVE" && Phase == 1 && Text_(Params, "url") is string Url)
                 {
-                    Report.Events++;
-                    string Type = Types.TryGetValue(Event.GetProperty("type").GetInt32(), out string? Named) ? Named : "?";
-                    long Id = Event.GetProperty("source").GetProperty("id").GetInt64();
-                    int Phase = Event.TryGetProperty("phase", out JsonElement P) ? P.GetInt32() : 0;
-                    JsonElement Params = Event.TryGetProperty("params", out JsonElement Found) && Found.ValueKind == JsonValueKind.Object ? Found : default;
-                    if (!Sources.TryGetValue(Id, out Source? Of))
+                    Of.Url = Url;
+                    Of.Begin = Time;
+                }
+                if (Text_(Params, "traffic_annotation") is string Annotation)
+                {
+                    Of.Annotation = Annotation;
+                }
+                if (Type == "URL_REQUEST_START_JOB" && Phase == 1 && Of.Method == null)
+                {
+                    Of.Method = Text_(Params, "method");
+                    Of.Initiator = Text_(Params, "initiator");
+                    Of.RequestType = Text_(Params, "request_type");
+                    Of.LoadFlags = int.TryParse(Text_(Params, "load_flags"), out int Flags) ? Flags : null;
+                }
+                if ((Type == "REQUEST_ALIVE" || Type == "URL_REQUEST_START_JOB") && Phase == 2 && Text_(Params, "net_error") is string Error
+                    && int.TryParse(Error, out int Number))
+                {
+                    Of.Error = Number;
+                }
+                // its end (Chrome writes no error for a success or a cancel), a cancel, a connection made or bytes moved
+                if (Type == "REQUEST_ALIVE" && Phase == 2)
+                {
+                    Of.Ended = true;
+                    Of.EndedAt = Time;
+                }
+                else if (Type == "CANCELLED" && Of.CancelledAt < 0)
+                {
+                    Of.CancelledAt = Time;
+                }
+                if (Transfers.Contains(Type))
+                {
+                    Of.Transferred = true;
+                    Of.Sent |= Type is "UDP_BYTES_SENT" or "SOCKET_BYTES_SENT";
+                }
+                if (Type.Contains("DNS_TRANSACTION", StringComparison.Ordinal) || Type.Contains("SYSTEM_TASK", StringComparison.Ordinal)
+                    || Type.Contains("DNS_TASK", StringComparison.Ordinal) || Type.Contains("MDNS", StringComparison.Ordinal))
+                {
+                    Add(Report, "a name resolution by DNS or the system (" + Type + ")");
+                }
+                else if (Type == "HOST_RESOLVER_MANAGER_REQUEST" && Phase == 1 && Text_(Params, "host") is string Host && !Unresolvable(Host) && !Loopback(Host))
+                {
+                    Add(Report, "a host name resolved: " + Clean(Host));
+                }
+                else if (Type == "PROXY_RESOLUTION_SERVICE_RESOLVED_PROXY_LIST" && Text_(Params, "proxy_info") is string Proxy && Proxy != "DIRECT")
+                {
+                    Add(Report, "a proxy used (" + Clean(Proxy) + ")");
+                }
+                else if (Type == "PROXY_CONFIG_CHANGED" && Params.ValueKind == JsonValueKind.Object && Params.TryGetProperty("new_config", out JsonElement Config)
+                    && Config.ValueKind == JsonValueKind.Object && Config.EnumerateObject().Any())
+                {
+                    Add(Report, "a proxy configured (" + string.Join(", ", Config.EnumerateObject().Select(C => C.Name)) + ")");
+                }
+                else if ((Type == "TCP_CONNECT_ATTEMPT" || Type == "TCP_CONNECT") && Phase != 2)
+                {
+                    foreach (string Address in Addresses(Params))
                     {
-                        Sources[Id] = Of = new Source();
-                    }
-                    // a URL request's own record (its REQUEST_ALIVE: the URL, the traffic annotation, the end's error); other
-                    // sources that only name its URL (a stream job, a CORS check) are not requests of their own
-                    if (Type == "REQUEST_ALIVE" && Phase == 1 && Text_(Params, "url") is string Url)
-                    {
-                        Of.Url = Url;
-                    }
-                    if (Text_(Params, "traffic_annotation") is string Annotation)
-                    {
-                        Of.Annotation = Annotation;
-                    }
-                    if ((Type == "REQUEST_ALIVE" || Type == "URL_REQUEST_START_JOB") && Phase == 2 && Text_(Params, "net_error") is string Error
-                        && int.TryParse(Error, out int Number))
-                    {
-                        Of.Error = Number;
-                    }
-                    // its end (Chrome writes no error for a success or a cancel), a cancel, and a connection made (to anything)
-                    if (Type == "REQUEST_ALIVE" && Phase == 2)
-                    {
-                        Of.Ended = true;
-                    }
-                    else if (Type == "CANCELLED")
-                    {
-                        Of.Cancelled = true;
-                    }
-                    else if (Type == "URL_REQUEST_DELEGATE_CONNECTED" || Type == "HTTP_TRANSACTION_SEND_REQUEST")
-                    {
-                        Of.Connected = true;
-                    }
-                    if (Type.Contains("DNS_TRANSACTION", StringComparison.Ordinal) || Type.Contains("SYSTEM_TASK", StringComparison.Ordinal)
-                        || Type.Contains("DNS_TASK", StringComparison.Ordinal) || Type.Contains("MDNS", StringComparison.Ordinal))
-                    {
-                        Add(Report, "a name resolution by DNS or the system (" + Type + ")");
-                    }
-                    else if (Type == "HOST_RESOLVER_MANAGER_REQUEST" && Phase == 1 && Text_(Params, "host") is string Host && !Unresolvable(Host) && !Loopback(Host))
-                    {
-                        Add(Report, "a host name resolved: " + Clean(Host));
-                    }
-                    else if (Type == "PROXY_RESOLUTION_SERVICE_RESOLVED_PROXY_LIST" && Text_(Params, "proxy_info") is string Proxy && Proxy != "DIRECT")
-                    {
-                        Add(Report, "a proxy used (" + Clean(Proxy) + ")");
-                    }
-                    else if (Type == "PROXY_CONFIG_CHANGED" && Params.ValueKind == JsonValueKind.Object && Params.TryGetProperty("new_config", out JsonElement Config)
-                        && Config.ValueKind == JsonValueKind.Object && Config.EnumerateObject().Any())
-                    {
-                        Add(Report, "a proxy configured (" + string.Join(", ", Config.EnumerateObject().Select(C => C.Name)) + ")");
-                    }
-                    else if ((Type == "TCP_CONNECT_ATTEMPT" || Type == "TCP_CONNECT") && Phase != 2)
-                    {
-                        foreach (string Address in Addresses(Params))
+                        if (Loopback(Address))
                         {
-                            if (Loopback(Address))
-                            {
-                                Report.Loopback.Add("tcp " + Address);
-                            }
-                            else
-                            {
-                                Add(Report, "a TCP connect to " + Address);
-                            }
-                        }
-                    }
-                    else if (Type == "UDP_CONNECT" && Phase != 2 && Text_(Params, "address") is string UdpAddress)
-                    {
-                        if (Loopback(UdpAddress))
-                        {
-                            Report.Loopback.Add("udp " + UdpAddress);
+                            Report.Loopback.Add("tcp " + Address);
                         }
                         else
                         {
-                            Of.Udp.Add(UdpAddress);
+                            Add(Report, "a TCP connect to " + Address);
                         }
-                    }
-                    else if (Type == "UDP_BYTES_SENT" || Type == "SOCKET_BYTES_SENT")
-                    {
-                        Of.Sent = true;
                     }
                 }
-                foreach (Source Of in Sources.Values)
+                else if (Type == "UDP_CONNECT" && Phase != 2 && Text_(Params, "address") is string UdpAddress)
                 {
-                    foreach (string Address in Of.Udp)
+                    if (Loopback(UdpAddress))
                     {
-                        if (Address == Probe && !Of.Sent)
-                        {
-                            Count(Report, ProbeWhat);
-                        }
-                        else
-                        {
-                            Add(Report, "a UDP connect to " + Address + (Of.Sent ? ", which sent" : string.Empty));
-                        }
-                    }
-                    if (Of.Url == null || !Uri.TryCreate(Of.Url, UriKind.Absolute, out Uri? Address_) || Address_.Scheme is not ("http" or "https" or "ws" or "wss"))
-                    {
-                        continue;
-                    }
-                    // the scheme, host, port and path: no user, password, query or fragment
-                    string Plain = Address_.Scheme + "://" + Address_.Authority + Address_.AbsolutePath;
-                    bool CancelledAtClose = Of.Cancelled && Of.Ended && Of.Error == null;
-                    if (CancelledAtClose)
-                    {
-                        Report.Cancelled++;
-                    }
-                    if (Loopback(Address_.Host))
-                    {
-                        Report.Loopback.Add(Address_.Scheme + " " + Address_.Host + ":" + Address_.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                        continue;
-                    }
-                    ResidualRequest? Known = Residuals.FirstOrDefault(R => R.Url == Plain && R.Annotation == Of.Annotation);
-                    string? Outcome = Known == null || Of.Connected ? null
-                        : Of.Error == NameNotResolved ? string.Empty
-                        : CancelledAtClose ? " (cancelled by the browser's close before an outcome)"
-                        : Of.Error == null && !Of.Ended && !Report.Complete ? " (the log cut short before its outcome)"
-                        : null;
-                    if (Known != null && Outcome != null)
-                    {
-                        Count(Report, Known.What + ": " + Known.Url + Outcome);
+                        Report.Loopback.Add("udp " + UdpAddress);
                     }
                     else
                     {
-                        Add(Report, "a request to " + Plain + " (traffic annotation " + (Of.Annotation ?? "none") + ", net error " + (Of.Error?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none") + ")");
+                        Of.Udp.Add((UdpAddress, Time));
                     }
                 }
+            }
+            if (Start == long.MaxValue)
+            {
+                Report.Violations.Add("the browser's NetLog holds no events, so its network was not observed");
+                return;
+            }
+            // the close in the log's own time: the harness's moment, or the log's end
+            long Close = ClosedAt is DateTimeOffset Closed && TickOffset != 0 ? Closed.ToUnixTimeMilliseconds() - TickOffset : End;
+            long Window = (long)StartupWindow.TotalMilliseconds, Tolerance = (long)CloseTolerance.TotalMilliseconds;
+            string Origin = Hardened ? string.Empty : "from a browser not started hardened (its NetLog's command line lacks a switch of ChromeLaunch's)";
+
+            // the probe: its one address, from the host resolver's probe socket, nothing sent, its first in the startup window,
+            // none after the close began
+            bool FirstProbe = true;
+            foreach ((Source Of, string Address, long At) in Sources.Values.SelectMany(S => S.Udp.Select(U => (S, U.Address, U.At))).OrderBy(U => U.At))
+            {
+                string? Problem = Address != Probe ? "a UDP connect to " + Address + (Of.Sent ? ", which sent" : string.Empty)
+                    : Origin.Length > 0 ? Origin
+                    : Of.Transferred ? "it sent or received"
+                    : Of.DependsOn != ProbeSocket ? "not from the host resolver's probe socket"
+                    : FirstProbe && At - Start > Window ? "its first came " + Seconds(At - Start) + " after the browser's start, outside the startup window"
+                    : At > Close + Tolerance ? "it came after the browser's close began"
+                    : null;
+                if (Problem == null)
+                {
+                    if (FirstProbe)
+                    {
+                        Report.FirstAfterStart[ProbeWhat] = At - Start;
+                    }
+                    FirstProbe = false;
+                    Count(Report, ProbeWhat);
+                }
+                else if (Address != Probe)
+                {
+                    Add(Report, Problem);
+                }
+                else
+                {
+                    Add(Report, "the documented residual " + ProbeWhat + " (" + Probe + ") out of its rule: " + Problem);
+                }
+            }
+
+            // the URL requests, in the order they began (a residual's retries after its first)
+            var Refusals = new Dictionary<ResidualRequest, List<long>>();
+            var Seen = new HashSet<ResidualRequest>();
+            foreach (Source Of in Sources.Values.Where(S => S.Url != null).OrderBy(S => S.Begin))
+            {
+                if (!Uri.TryCreate(Of.Url, UriKind.Absolute, out Uri? Address_) || Address_.Scheme is not ("http" or "https" or "ws" or "wss"))
+                {
+                    continue;
+                }
+                // the scheme, host, port and path: no user, password, query or fragment
+                string Plain = Address_.Scheme + "://" + Address_.Authority + Address_.AbsolutePath;
+                bool Cancelled = Of.CancelledAt >= 0 && Of.Ended && Of.Error == null;
+                if (Cancelled)
+                {
+                    Report.Cancelled++;
+                }
+                if (Loopback(Address_.Host))
+                {
+                    Report.Loopback.Add(Address_.Scheme + " " + Address_.Host + ":" + Address_.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    continue;
+                }
+                ResidualRequest? Known = Residuals.FirstOrDefault(R => R.Url == Plain && R.Annotation == Of.Annotation);
+                if (Known == null)
+                {
+                    Add(Report, "a request to " + Plain + " (traffic annotation " + (Of.Annotation ?? "none") + ", net error " + (Of.Error?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none") + ")");
+                    continue;
+                }
+                List<long> Before = Refusals.TryGetValue(Known, out List<long>? Earlier) ? Earlier : Refusals[Known] = new List<long>();
+                bool First = Seen.Add(Known);
+                string[] Query = Address_.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(Pair => Pair.Split('=')[0]).ToArray();
+                bool IsRefused = Of.Ended && Of.Error == NameNotResolved && Of.CancelledAt < 0;
+                bool IsCancelledAtClose = Cancelled && Of.CancelledAt >= Close - Tolerance;
+                bool CutOpen = !Of.Ended && !Report.Complete;
+                const string Cut = "the log was cut short before its outcome: no evidence of its refusal or of its cancellation at the close";
+                string? Problem = Of.Method == null && CutOpen ? Cut
+                    : Of.Method != Known.Method ? "its method is " + (Of.Method ?? "unknown") + ", not " + Known.Method
+                    : !Query.SequenceEqual(Known.Query) ? "its query's parameters are " + (Query.Length == 0 ? "none" : string.Join(", ", Query)) + ", not " + (Known.Query.Length == 0 ? "none" : string.Join(", ", Known.Query))
+                    : Of.LoadFlags != Known.LoadFlags ? "its load flags are " + (Of.LoadFlags?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown") + ", not " + Known.LoadFlags.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    : Of.Initiator != BrowserInitiated ? "a page asked for it (its initiator is " + (Of.Initiator == null ? "unknown" : Clean(Of.Initiator)) + "), not the browser's own service"
+                    : Of.RequestType is not (null or "other") ? "its request type is " + Of.RequestType
+                    : Origin.Length > 0 ? Origin
+                    : Of.Transferred ? "it connected or moved bytes"
+                    : First && Of.Begin - Start > Window ? "its first began " + Seconds(Of.Begin - Start) + " after the browser's start, outside the startup window"
+                    : !First && !Before.Any(Refusal => Refusal <= Of.Begin) ? "it began with no earlier one refused: not a retry"
+                    : Of.Begin > Close + Tolerance ? "it began after the browser's close began"
+                    : IsRefused || IsCancelledAtClose ? null
+                    : CutOpen ? Cut
+                    : Of.CancelledAt >= 0 ? "it was cancelled before the browser's close (an unrecognized cancellation)"
+                    : !Of.Ended ? "the whole log holds no outcome of it"
+                    : Of.Error == null ? "it ended without an error (a success)"
+                    : "it ended with net error " + Of.Error.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (Problem != null)
+                {
+                    Add(Report, "the documented residual " + Known.What + " (" + Plain + ") out of its rule: " + Problem);
+                    continue;
+                }
+                if (First)
+                {
+                    Report.FirstAfterStart[Known.What] = Of.Begin - Start;
+                }
+                if (IsRefused)
+                {
+                    Before.Add(Of.EndedAt);
+                }
+                Count(Report, Known.What + ": " + Known.Url + (IsRefused ? Refused : CancelledAtClose));
             }
         }
 
@@ -264,6 +402,8 @@ namespace CampertronWebTests
                 Report.Violations.Add(What);
             }
         }
+
+        private static string Seconds(long Milliseconds) => (Milliseconds / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
 
         private static void Count(ChromeNetLogReport Report, string What) => Report.Residual[What] = Report.Residual.GetValueOrDefault(What) + 1;
 
@@ -325,12 +465,20 @@ namespace CampertronWebTests
         internal static List<string> Violations { get; } = new();
         internal static SortedDictionary<string, int> Residual { get; } = new(StringComparer.Ordinal);
         internal static SortedSet<string> Loopback { get; } = new(StringComparer.Ordinal);
+        // the browsers' versions, as their NetLogs say, and how late each residual first began (the latest of every instance's)
+        internal static SortedSet<string> Versions { get; } = new(StringComparer.Ordinal);
+        internal static SortedDictionary<string, long> LatestFirstAfterStart { get; } = new(StringComparer.Ordinal);
 
         internal static void Record(ChromeNetLogReport Report, string Instance)
         {
             lock (Gate)
             {
                 Instances++;
+                Versions.Add(Report.Version);
+                foreach ((string What, long After) in Report.FirstAfterStart)
+                {
+                    LatestFirstAfterStart[What] = Math.Max(After, LatestFirstAfterStart.GetValueOrDefault(What));
+                }
                 if (!Report.Complete)
                 {
                     Incomplete++;
@@ -358,6 +506,15 @@ namespace CampertronWebTests
             lock (Gate)
             {
                 Violations.RemoveAll(V => V.StartsWith(Instance + ": ", StringComparison.Ordinal));
+            }
+        }
+
+        // the violations of one instance (a test that caused them looks at them before it takes them back)
+        internal static List<string> Of(string Instance)
+        {
+            lock (Gate)
+            {
+                return Violations.Where(V => V.StartsWith(Instance + ": ", StringComparison.Ordinal)).Select(V => V[(Instance.Length + 2)..]).ToList();
             }
         }
     }

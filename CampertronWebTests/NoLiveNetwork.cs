@@ -121,6 +121,8 @@ public class NoLiveNetwork
         var Evidence = new Dictionary<string, object?>
         {
             ["chromeVersion"] = ChromeVersion,
+            ["chromeVersionsInNetLogs"] = BrowserNetwork.Versions,
+            ["chromeResidualFirstAfterStartMsLatest"] = BrowserNetwork.LatestFirstAfterStart,
             ["chromeInstances"] = BrowserNetwork.Instances,
             ["chromeLogsCutShort"] = BrowserNetwork.Incomplete,
             ["chromeRequestsCancelledAtClose"] = BrowserNetwork.Cancelled,

@@ -156,7 +156,8 @@ namespace CampertronWebTests
                 await Task.Delay(50);
             }
             Assert.That(Chrome.ProcessesOf(Straggler, Binaries), Is.Not.Empty, "the straggler runs, a process of this instance (its folder is inside)");
-            await B.DisposeAsync();
+            // the harness kills the straggler (a leftover is stopped, not closed): its log is cut
+            await KilledOnPurpose(() => B.DisposeAsync().AsTask(), Path.GetFileName(Folder) + "/straggler/netlog-0.json", Path.GetFileName(Folder) + "/netlog-0.json");
             Assert.That(Other.WaitForExit(5000), Is.True, "the straggler was stopped");
             Assert.That(Chrome.ProcessesOf(Folder, Binaries), Is.Empty);
             Assert.That(Directory.Exists(Folder), Is.False);
@@ -195,6 +196,32 @@ namespace CampertronWebTests
             Assert.That(BrowserNetwork.Violations, Has.Count.EqualTo(Violations));
         }
 
+        // a browser a test kills on purpose: its log is cut, and a residual request the kill left open has no evidence of its
+        // refusal or of its cancellation at the close (D153), so the judge finds it and the dispose fails; that alone may be
+        // found in the killed browser's log, nothing in another, and the test takes back only that
+        internal static async Task KilledOnPurpose(Func<Task> Dispose, string Killed, params string[] Others)
+        {
+            try
+            {
+                await Dispose();
+            }
+            catch (AssertionException Caught)
+            {
+                Assert.That(Caught.Message, Does.StartWith("Chrome reached beyond loopback (TD-75): "));
+            }
+            foreach (string Other in Others)
+            {
+                Assert.That(BrowserNetwork.Of(Other), Is.Empty, Other + ": nothing found in a browser that was closed");
+            }
+            foreach (string Found in BrowserNetwork.Of(Killed))
+            {
+                Assert.That(Found, Does.StartWith("the documented residual ").And.EndWith("out of its rule: the log was cut short before its outcome: no evidence of its refusal or of its cancellation at the close")
+                    .Or.EqualTo("the browser's NetLog could not be read, so its network was not observed"),
+                    "the killed browser's log held nothing but a residual the kill left open, or was cut where it can't be read");
+            }
+            BrowserNetwork.Forget(Killed);
+        }
+
         [Test]
         public async Task AChromeKilledAtOnce_LeavesNothing_AndItsLogIsStillRead_WholeOrCut()
         {
@@ -210,7 +237,7 @@ namespace CampertronWebTests
                 Main.Kill(entireProcessTree: false);
                 Main.WaitForExit(5000);
             }
-            await B.DisposeAsync();
+            await KilledOnPurpose(() => B.DisposeAsync().AsTask(), Path.GetFileName(Folder) + "/netlog-0.json");
             Assert.That(Chrome.ProcessesOf(Folder, Binaries), Is.Empty, "its children were stopped");
             Assert.That(Directory.Exists(Folder), Is.False, "its folder is gone");
             // the whole tree at once: its network service never ends its NetLog, which is read as far as it was written
@@ -222,17 +249,122 @@ namespace CampertronWebTests
                 Main.Kill(entireProcessTree: true);
                 Main.WaitForExit(5000);
             }
-            await C.DisposeAsync();
+            await KilledOnPurpose(() => C.DisposeAsync().AsTask(), Path.GetFileName(Folder) + "/netlog-0.json");
             Assert.That(Chrome.ProcessesOf(Folder, Binaries), Is.Empty);
             Assert.That(Directory.Exists(Folder), Is.False);
             Assert.That(BrowserNetwork.Instances, Is.EqualTo(Read + 2), "both logs were read");
             Assert.That(BrowserNetwork.Incomplete, Is.GreaterThan(Cut), "the cut one too");
         }
+
+        // a process's namespace of one kind (/proc/PID/ns/KIND: "net:[4026531840]"), or null when it ended
+        internal static string? Namespace(int Pid, string Kind)
+        {
+            try
+            {
+                return new FileInfo("/proc/" + Pid.ToString(CultureInfo.InvariantCulture) + "/ns/" + Kind).LinkTarget;
+            }
+            catch (Exception Gone) when (Gone is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        // D153: Chrome keeps its own sandbox, inside the containment too: each renderer under seccomp-BPF (Seccomp: 2) in PID
+        // and network namespaces of its own (Chrome's namespace or setuid sandbox), while the browser and its network service
+        // are in this test's network namespace (inside the containment, the containment's: nothing of the browser is elsewhere),
+        // and every one of its processes is in this PID namespace's view (a process outside the containment would not be)
+        [Test]
+        public async Task TheBrowser_KeepsItsSandbox_AndEveryProcessOfItStaysInsideThisNamespace()
+        {
+            Chrome.Require();
+            if (!OperatingSystem.IsLinux())
+            {
+                Assert.Ignore("Linux's namespaces and seccomp only.");
+            }
+            (HttpListener Server, string Root) = Serve();
+            Chrome B = await Chrome.Start();
+            try
+            {
+                await B.Open(Root);
+                string Net = Namespace(Environment.ProcessId, "net")!;
+                string Pid = Namespace(Environment.ProcessId, "pid")!;
+                List<int> Processes = Chrome.ProcessesOf(B.Folder, B.Binaries);
+                Assert.That(Processes, Has.Count.GreaterThanOrEqualTo(3), "the browser, its network service and a renderer");
+                int Renderers = 0, InThisNetwork = 0;
+                foreach (int One in Processes)
+                {
+                    string CommandLine = File.ReadAllText("/proc/" + One.ToString(CultureInfo.InvariantCulture) + "/cmdline").Replace('\0', ' ');
+                    string Status = File.ReadAllText("/proc/" + One.ToString(CultureInfo.InvariantCulture) + "/status");
+                    string? Its = Namespace(One, "net");
+                    if (Its == null)
+                    {
+                        continue;
+                    }
+                    if (CommandLine.Contains("--type=renderer", StringComparison.Ordinal))
+                    {
+                        Renderers++;
+                        Assert.That(Status, Does.Match(@"(?m)^Seccomp:\s+2$"), "a renderer under seccomp-BPF");
+                        Assert.That(Status, Does.Match(@"(?m)^NoNewPrivs:\s+1$"), "a renderer that can't gain privileges");
+                        Assert.That(Its, Is.Not.EqualTo(Net), "a renderer in a network namespace of its own (sandboxed)");
+                        Assert.That(Namespace(One, "pid"), Is.Not.EqualTo(Pid), "a renderer in a PID namespace of its own (sandboxed)");
+                    }
+                    else if (!CommandLine.Contains("--type=", StringComparison.Ordinal) || CommandLine.Contains("network.mojom.NetworkService", StringComparison.Ordinal))
+                    {
+                        InThisNetwork++;
+                        Assert.That(Its, Is.EqualTo(Net), "the browser and its network service in this test's network namespace");
+                        Assert.That(Namespace(One, "pid"), Is.EqualTo(Pid), "the browser and its network service in this PID namespace");
+                    }
+                }
+                Assert.That(Renderers, Is.GreaterThanOrEqualTo(1), "a renderer ran");
+                Assert.That(InThisNetwork, Is.GreaterThanOrEqualTo(2), "the browser's own process and its network service");
+                Assert.That(ChromeLaunch.Hardening, Has.None.Matches<string>(S => ChromeLaunch.Forbidden.Any(F => S == F || S.StartsWith(F + "=", StringComparison.Ordinal))));
+            }
+            finally
+            {
+                await B.DisposeAsync();
+                Server.Close();
+            }
+        }
+
+        // a process the tests start (as ConsoleProcess starts the console: this process's environment, the sink's proxy) stays
+        // in this test's namespaces and inherits the opt-outs: .NET's and Avalonia's telemetry, the SDK's check (inside the
+        // containment, the containment's own)
+        [Test]
+        public void AChildOfTheTests_StaysInTheseNamespaces_AndInheritsTheOptOuts()
+        {
+            if (!OperatingSystem.IsLinux() || !File.Exists("/bin/sh"))
+            {
+                Assert.Ignore("Linux's namespaces only.");
+            }
+            var Info = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            Info.ArgumentList.Add("-c");
+            Info.ArgumentList.Add("readlink /proc/self/ns/net; readlink /proc/self/ns/pid; readlink /proc/self/ns/user; readlink /proc/self/ns/mnt; "
+                + "echo \"${DOTNET_CLI_TELEMETRY_OPTOUT:-unset} ${AVALONIA_TELEMETRY_OPTOUT:-unset} ${DOTNET_SDK_VULNERABILITY_CHECK_DISABLE:-unset} ${CAMPERTRON_TEST_CONTAINED:-unset}\"");
+            foreach ((string Name, string Value) in NoLiveNetwork.ChildEnvironment())
+            {
+                Info.Environment[Name] = Value;
+            }
+            using Process Child = Process.Start(Info)!;
+            string[] Lines = Child.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            Child.WaitForExit(10000);
+            Assert.That(Lines, Has.Length.EqualTo(5));
+            Assert.That(Lines[..4], Is.EqualTo(new[] { "net", "pid", "user", "mnt" }.Select(K => Namespace(Environment.ProcessId, K)).ToArray()), "its namespaces are this test's");
+            string Expected = string.Join(" ", new[] { "DOTNET_CLI_TELEMETRY_OPTOUT", "AVALONIA_TELEMETRY_OPTOUT", "DOTNET_SDK_VULNERABILITY_CHECK_DISABLE", "CAMPERTRON_TEST_CONTAINED" }
+                .Select(N => Environment.GetEnvironmentVariable(N) is { Length: > 0 } V ? V : "unset"));
+            Assert.That(Lines[4], Is.EqualTo(Expected), "it inherits this process's opt-outs");
+            if (Environment.GetEnvironmentVariable("CAMPERTRON_TEST_CONTAINED") == "1")
+            {
+                Assert.That(Lines[4], Is.EqualTo("1 1 true 1"), "inside the containment: .NET's and Avalonia's telemetry and the SDK's check off");
+            }
+        }
     }
 
-    // TD-75 (§EU): inside .github/test-network/run-contained.sh only (CAMPERTRON_TEST_CONTAINED=1), that the run is contained:
+    // TD-75 (§EU, D153): inside .github/test-network/run-contained.sh (CAMPERTRON_TEST_CONTAINED=1), that the run is contained:
     // no interface but loopback and the dropping dummy (ctn0), the default routes into the dummy only, none of the host's
-    // daemons reachable through /run, no proxy and .NET's telemetry off. Elsewhere (CI, a run outside the script) it says so.
+    // daemons reachable through /run, no session bus, no proxy, .NET's and Avalonia's telemetry and the SDK's check off, this
+    // process in the containment's PID namespace as an ordinary user. Where CI requires the containment
+    // (CAMPERTRON_REQUIRE_CONTAINMENT=1, ci.yml's contained step) a run outside it fails here; elsewhere (a run outside the
+    // script, release.yml's verify job) it says so.
     public class ContainmentTests
     {
         [Test]
@@ -240,6 +372,10 @@ namespace CampertronWebTests
         {
             if (Environment.GetEnvironmentVariable("CAMPERTRON_TEST_CONTAINED") != "1")
             {
+                if (Environment.GetEnvironmentVariable("CAMPERTRON_REQUIRE_CONTAINMENT") == "1")
+                {
+                    Assert.Fail("CI requires the containment (CAMPERTRON_REQUIRE_CONTAINMENT=1), and this run is outside .github/test-network/run-contained.sh (TD-75).");
+                }
                 Assert.Ignore("Not run inside .github/test-network/run-contained.sh: the operating system's containment is the local procedure's (TD-75).");
             }
             // this process's own network namespace's interfaces (/proc/net is the namespace's; /sys may be the host's)
@@ -260,6 +396,16 @@ namespace CampertronWebTests
                 Assert.That(Environment.GetEnvironmentVariable(Name), Is.Null, Name);
             }
             Assert.That(Environment.GetEnvironmentVariable("DOTNET_CLI_TELEMETRY_OPTOUT"), Is.EqualTo("1"));
+            Assert.That(Environment.GetEnvironmentVariable("AVALONIA_TELEMETRY_OPTOUT"), Is.EqualTo("1"));
+            // the literal value the SDK reads: "1" would leave its periodic check on (D153)
+            Assert.That(Environment.GetEnvironmentVariable("DOTNET_SDK_VULNERABILITY_CHECK_DISABLE"), Is.EqualTo("true"));
+            Assert.That(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"), Is.Null);
+            Assert.That(Directory.Exists("/run/user") ? Directory.EnumerateFileSystemEntries("/run/user", "bus", SearchOption.AllDirectories) : Enumerable.Empty<string>(),
+                Is.Empty, "no session bus in the runtime folder");
+            // the containment's PID namespace: its first process is the containment's own shell, and this one runs as the
+            // invoking user, not root
+            Assert.That(File.ReadAllText("/proc/1/cmdline").Split('\0')[0], Does.EndWith("bash"), "PID 1 is the containment's shell");
+            Assert.That(File.ReadAllText("/proc/self/status"), Does.Not.Match(@"(?m)^Uid:\s+0\s"), "not root");
         }
     }
 }

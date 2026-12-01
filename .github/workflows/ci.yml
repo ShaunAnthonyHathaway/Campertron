@@ -101,24 +101,23 @@ jobs:
             *) echo "::error title=Documentation policy::check-docs.sh exited with an unexpected code ($rc)"; exit "$rc" ;;
           esac
 
-      # TD-75 (ER-51): the build and the tests run inside .github/test-network/run-contained.sh: unprivileged user, network,
-      # mount and PID namespaces where nothing beyond loopback can be reached, every attempt (and every DNS packet) is
-      # recorded and fails the step, and what is left running fails it too. Its self-test must pass on this runner first:
-      # each probe beyond loopback recorded and dropped, what it left found. If the containment can't be made here, this step
-      # fails the job: the tests never run uncontained. The runner's facts are printed for the record.
-      - name: Check the test containment
+      # TD-75 (ER-51, D153): the facts the containment below depends on, printed for the record before anything changes them:
+      # the runner, its kernel and user, the tools, the user-namespace sysctls (AppArmor's restriction is 1 on this image,
+      # CI run 451), the resolver, and Chrome's own sandbox (its setuid helper, AppArmor's profile for it). Read-only.
+      - name: Show the containment's prerequisites
         run: |
           set -euo pipefail
           echo "Runner: ${ImageOS:-unknown} ${ImageVersion:-unknown}; kernel $(uname -r); user $(id -un) ($(id -u))"
-          for tool in unshare nft ip ss google-chrome; do
-            echo "$tool: $(command -v "$tool" || echo missing): $("$tool" --version 2>&1 | head -n 1 || true)"
+          for tool in unshare nft ip ss setsid google-chrome; do
+            case "$tool" in ip | ss) flag=-V ;; *) flag=--version ;; esac
+            echo "$tool: $(command -v "$tool" || echo missing): $("$tool" "$flag" 2>&1 | head -n 1 || true)"
           done
           for key in kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone user.max_user_namespaces user.max_net_namespaces; do
             echo "$key = $(sysctl -n "$key" 2> /dev/null || echo absent)"
           done
           echo "resolv.conf nameservers: $(awk '$1 == "nameserver" { printf "%s ", $2 }' /etc/resolv.conf)"
-          bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/containment-self-test" --self-test
-          cat "$RUNNER_TEMP/containment-self-test/containment.txt" "$RUNNER_TEMP/containment-self-test/summary.txt"
+          echo "Chrome's sandbox helper: $(stat -c '%A %U' /opt/google/chrome/chrome-sandbox 2> /dev/null || echo absent)"
+          echo "AppArmor profiles naming Chrome: $(grep -ls '/opt/google/chrome/chrome' /etc/apparmor.d/* 2> /dev/null | tr '\n' ' ' || true)"
 
       # setup-dotnet only installs the SDK; the root global.json decides which installed SDK dotnet uses
       # (a stable .NET 11 SDK, decision D31). The runner image also has other SDKs installed.
@@ -155,40 +154,63 @@ jobs:
           check_package_policy "${assets[@]}"
           echo "Package policy passed for ${#assets[@]} projects."
 
-      # Contained (TD-75, TD-76): offline, from the packages restored above; an attempt beyond loopback (Avalonia's build
-      # telemetry would be one) or a process left (its collector) fails the step.
-      - name: Build (Release)
-        run: bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/contained-build" -- dotnet build Campertron.sln --configuration Release --no-restore
-
-      # The tests are integration tests: they extract the embedded SQLite
-      # database (about 226 MB) and write through LocalApplicationData, which
-      # XDG_DATA_HOME isolates in the runner's temp directory. No test reaches
-      # the network: each suite's NoLiveNetwork guard fails the run if one
-      # does, and since TD-75 the three suites run contained (the containment
-      # above), offline, --no-build. A missing XDG_DATA_HOME folder is created
-      # (D37); the step makes it.
-      - name: Test (Release)
+      # TD-75 and TD-76 (ER-51, D153): the build and the tests, contained (.github/test-network/run-contained.sh: unprivileged
+      # user, network, mount and PID namespaces where nothing beyond loopback can be reached, every packet beyond it and every
+      # DNS packet counted and failing the step, what is left running or listening failing it too), offline from the packages
+      # restored above (--no-restore, --no-build), .NET's and Avalonia's telemetry and the SDK's periodic vulnerability check
+      # off. The runner's AppArmor forbids the unprivileged user namespace, so ci-userns-window.sh opens it for this command
+      # only: it records kernel.apparmor_restrict_unprivileged_userns, sets it to 0 with sudo (its only privileged command),
+      # verifies it, runs the command as the runner's own user, then restores and verifies the value on every end (a failure,
+      # a cancel's or a timeout's signal: exec makes it the step's own process, which GitHub signals) before the step can
+      # pass. First the containment's self-check: each probe beyond loopback recorded and counted, the boundary held; if the
+      # containment can't be made, the step fails with nothing run (exit 4), never uncontained. The integration tests extract
+      # the embedded SQLite database (about 226 MB) and write through LocalApplicationData, which XDG_DATA_HOME isolates in the
+      # runner's temp directory (a missing folder is created, D37; the step makes it). CAMPERTRON_REQUIRE_CONTAINMENT makes
+      # the web suite's ContainmentTests fail, not skip, outside the containment.
+      - name: Build and test (Release), contained
         env:
           XDG_DATA_HOME: ${{ runner.temp }}/campertron-data
-        timeout-minutes: 15
+          CAMPERTRON_REQUIRE_CONTAINMENT: "1"
+        timeout-minutes: 22
         run: |
           mkdir -p "$XDG_DATA_HOME"
-          bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/contained-test" -- dotnet test Campertron.sln --configuration Release --no-build --blame-hang-timeout 10m
+          exec bash .github/test-network/ci-userns-window.sh --record "$RUNNER_TEMP/userns-window.txt" -- bash -c '
+            set -euo pipefail
+            bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/containment-self-test" --self-test
+            bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/contained-build" -- dotnet build Campertron.sln --configuration Release --no-restore
+            bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/contained-test" -- dotnet test Campertron.sln --configuration Release --no-build --blame-hang-timeout 10m'
 
-      # The contained runs' record (TD-75): each run's summary (attempts beyond loopback and DNS packets recorded, processes
-      # and listeners left) and the web suite's sanitized browser evidence (hosts, counts and kinds only: no NetLog, query,
-      # header or packet). Then the records are removed.
+      # The window's backstop: the sysctl must be its starting value again. Only a step killed outright (no signal it could
+      # trap) leaves it changed; then it is restored here and the job fails.
+      - name: Check that the AppArmor restriction was restored
+        if: always()
+        run: bash .github/test-network/ci-userns-window.sh --check-restored "$RUNNER_TEMP/userns-window.txt"
+
+      # The contained runs' record (TD-75, TD-76), in the log only, nothing uploaded: the window's sysctl values, each run's
+      # summary (packets beyond loopback and DNS packets counted, attempts recorded, processes and listeners left, processes
+      # still in its namespaces after its end, the user it ran as) and the web suite's sanitized browser evidence (hosts,
+      # counts, kinds and timings only: no NetLog, query, header or packet). Then nothing may be left: no browser folder, no
+      # Avalonia collector; and the records are removed.
       - name: Show the containment's record
         if: always()
         run: |
           set -uo pipefail
+          echo "== the AppArmor window"
+          cat "$RUNNER_TEMP/userns-window.txt" 2> /dev/null || echo "(no record)"
           for run in containment-self-test contained-build contained-test; do
             echo "== $run"
             cat "$RUNNER_TEMP/$run/summary.txt" 2> /dev/null || echo "(no record)"
           done
           echo "== the web suite's browser evidence"
           cat CampertronWebTests/bin/Release/net11.0/browser-network-evidence.json 2> /dev/null || echo "(no record)"
-          rm -rf "$RUNNER_TEMP/containment-self-test" "$RUNNER_TEMP/contained-build" "$RUNNER_TEMP/contained-test"
+          rm -rf "$RUNNER_TEMP/containment-self-test" "$RUNNER_TEMP/contained-build" "$RUNNER_TEMP/contained-test" "$RUNNER_TEMP/userns-window.txt"
+          left="$(find "${TMPDIR:-/tmp}" -maxdepth 1 \( -name 'CampertronChrome-*' -o -name 'CampertronDecoy-*' -o -name 'CampertronChromeVersion-*' \) 2> /dev/null | wc -l)"
+          collector="$(pgrep -fc 'Avalonia.BuildServices.Collector' || true)"
+          echo "browser folders left: $left; Avalonia collectors running: ${collector:-0}"
+          if [ "$left" -ne 0 ] || [ "${collector:-0}" -ne 0 ]; then
+            echo "::error title=Containment::something was left: $left browser folder(s), ${collector:-0} Avalonia collector(s)"
+            exit 1
+          fi
 
       # Scan every PackageReference-based project in the solution. docker-compose.dcproj
       # is not a PackageReference project and is skipped instead of failing the job.

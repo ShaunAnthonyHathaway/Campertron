@@ -14,6 +14,7 @@ namespace CampertronWebTests
         private sealed class Decoy : IDisposable
         {
             private readonly Process _Process;
+            private string? _Binaries;
             internal string Folder { get; }
 
             private Decoy(Process Process, string Folder)
@@ -39,6 +40,7 @@ namespace CampertronWebTests
                 {
                     await Task.Delay(50);
                 }
+                Decoy_._Binaries = Path.GetDirectoryName(Chrome.ExecutableOf(Started.Id));
                 Assert.That(Decoy_.IsAlive, Is.True, "the other Chrome runs");
                 return Decoy_;
             }
@@ -47,13 +49,23 @@ namespace CampertronWebTests
 
             public void Dispose()
             {
-                if (!_Process.HasExited)
-                {
-                    _Process.Kill(entireProcessTree: true);
-                    _Process.WaitForExit(5000);
-                }
+                // closed as the harness closes its own (TD-75: a killed browser's NetLog proves nothing of a request open then)
+                DateTimeOffset ClosedAt = _Process.HasExited ? DateTimeOffset.UtcNow : Chrome.CloseByDevTools(Folder, _Process).GetAwaiter().GetResult();
                 _Process.Dispose();
-                ChromeNetLogReport Report = ChromeNetLog.Read(ChromeLaunch.NetLog(Folder, 0));
+                foreach (int Left in Chrome.ProcessesOf(Folder, _Binaries))
+                {
+                    try
+                    {
+                        using Process One = Process.GetProcessById(Left);
+                        One.Kill(entireProcessTree: true);
+                        One.WaitForExit(2000);
+                    }
+                    catch (Exception Gone) when (Gone is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                    {
+                        //it ended meanwhile
+                    }
+                }
+                ChromeNetLogReport Report = ChromeNetLog.Read(ChromeLaunch.NetLog(Folder, 0), ClosedAt);
                 BrowserNetwork.Record(Report, Path.GetFileName(Folder) + "/netlog-0.json");
                 Directory.Delete(Folder, true);
                 if (Report.Violations.Count > 0)

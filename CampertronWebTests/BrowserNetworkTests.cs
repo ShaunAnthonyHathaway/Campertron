@@ -141,16 +141,30 @@ namespace CampertronWebTests
             ["REQUEST_ALIVE"] = 1, ["URL_REQUEST_START_JOB"] = 2, ["TCP_CONNECT_ATTEMPT"] = 3, ["UDP_CONNECT"] = 4, ["UDP_BYTES_SENT"] = 5,
             ["HOST_RESOLVER_MANAGER_REQUEST"] = 6, ["DNS_TRANSACTION"] = 7, ["PROXY_RESOLUTION_SERVICE_RESOLVED_PROXY_LIST"] = 8,
             ["PROXY_CONFIG_CHANGED"] = 9, ["TCP_CONNECT"] = 10, ["HOST_RESOLVER_SYSTEM_TASK"] = 11, ["HTTP_STREAM_JOB_CONTROLLER"] = 12,
-            ["CANCELLED"] = 13, ["URL_REQUEST_DELEGATE_CONNECTED"] = 14, ["HTTP_TRANSACTION_SEND_REQUEST"] = 15
+            ["CANCELLED"] = 13, ["URL_REQUEST_DELEGATE_CONNECTED"] = 14, ["HTTP_TRANSACTION_SEND_REQUEST"] = 15, ["URL_REQUEST_JOB_BYTES_READ"] = 16,
+            ["SOCKET_ALIVE"] = 17
         };
 
+        // the source types the judge reads (a URL request; the probe's UDP socket and the host resolver's probe socket)
+        private static readonly Dictionary<string, int> SourceTypes = new() { ["URL_REQUEST"] = 1, ["UDP_SOCKET"] = 2, ["UDP_CLIENT_SOCKET"] = 3 };
+
+        // a synthetic NetLog as Chrome writes one: its constants (the event and source types, the clock's offset, the browser's
+        // command line and version) and its events, each at the log's clock (milliseconds; Now moves it)
         private sealed class Log
         {
+            internal const long Offset = 1_795_000_000_000;
             private readonly List<object> Events = new();
+            internal long Now = 5_000;
 
-            internal Log Add(string Type, int Source, int Phase, object? Params = null)
+            internal Log At(long Milliseconds)
             {
-                Events.Add(new Dictionary<string, object?> { ["type"] = Types[Type], ["source"] = new { id = Source, type = 1 }, ["phase"] = Phase, ["time"] = "1", ["params"] = Params });
+                Now = Milliseconds;
+                return this;
+            }
+
+            internal Log Add(string Type, int Source, int Phase, object? Params = null, int SourceType = 1)
+            {
+                Events.Add(new Dictionary<string, object?> { ["type"] = Types[Type], ["source"] = new { id = Source, type = SourceType }, ["phase"] = Phase, ["time"] = Now.ToString(System.Globalization.CultureInfo.InvariantCulture), ["params"] = Params });
                 return this;
             }
 
@@ -159,12 +173,35 @@ namespace CampertronWebTests
 
             internal Log Begin(int Source, string Url, string Annotation) => Add("REQUEST_ALIVE", Source, 1, new { url = Url, traffic_annotation = Annotation });
 
+            // a residual request as Chrome 155 makes it: its URL with its query's parameters (values made up), its start job's
+            // method, initiator (none: the browser's own service), load flags and type; then its end, refused unless Error is null
+            internal Log Residual(int Source, ChromeNetLog.ResidualRequest Of, int? Error = -105, string? Url = null, string? Annotation = null,
+                string? Method = null, int? LoadFlags = null, string Initiator = ChromeNetLog.BrowserInitiated, string[]? Query = null)
+            {
+                string[] Names = Query ?? Of.Query;
+                string Address = (Url ?? Of.Url) + (Names.Length == 0 ? string.Empty : "?" + string.Join("&", Names.Select(N => N + "=v")));
+                Begin(Source, Address, Annotation ?? Of.Annotation);
+                Add("URL_REQUEST_START_JOB", Source, 1, new { method = Method ?? Of.Method, initiator = Initiator, load_flags = LoadFlags ?? Of.LoadFlags, request_type = "other", url = Address });
+                return Error is int Refusal ? Add("REQUEST_ALIVE", Source, 2, new { net_error = Refusal }) : this;
+            }
+
+            // the host resolver's probe: a UDP socket of the probe socket's, connecting to the one address
+            internal Log Probe(int Source, string Address = ChromeNetLog.Probe, string Dependency = "UDP_CLIENT_SOCKET") =>
+                Add("SOCKET_ALIVE", Source, 1, new { source_dependency = new { id = Source + 1000, type = SourceTypes[Dependency] } }, SourceTypes["UDP_SOCKET"])
+                    .Add("UDP_CONNECT", Source, 1, new { address = Address }, SourceTypes["UDP_SOCKET"]);
+
             // an end as Chrome writes it for a success or a cancel: no error
             internal Log End(int Source) => Add("REQUEST_ALIVE", Source, 2);
 
-            internal string Text(bool Whole = true)
+            // the moment the harness closed the browser, in the log's clock
+            internal static DateTimeOffset Closed(long Milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(Offset + Milliseconds);
+
+            internal string Text(bool Whole = true, bool Hardened = true, string Version = "155.0.8059.39")
             {
-                string Json = JsonSerializer.Serialize(new { constants = new { logEventTypes = Types }, events = Events });
+                string CommandLine = "/opt/google/chrome/chrome " + string.Join(" ", Hardened ? ChromeLaunch.Hardening : ChromeLaunch.Hardening.Skip(1))
+                    + " --user-data-dir=/tmp/CampertronChrome-synthetic/profile about:blank";
+                var Constants = new { logEventTypes = Types, logSourceType = SourceTypes, timeTickOffset = Offset, clientInfo = new { command_line = CommandLine, version = Version } };
+                string Json = JsonSerializer.Serialize(new { constants = Constants, events = Events });
                 // as Chrome leaves it when killed: the events so far, no end
                 return Whole ? Json : Json[..^2] + ",";
             }
@@ -218,71 +255,164 @@ namespace CampertronWebTests
             Assert.That(string.Join(" ", Report.Violations), Does.Not.Contain("token").And.Not.Contain("cnry").And.Not.Contain("secret-pass").And.Not.Contain("user:"));
         }
 
-        [Test]
-        public void TheNetLog_RecordsTheDocumentedResidual_OnlyWhileTheResolverRuleRefusedIt()
+        // the browser's start, a residual's whole life and the close, as one log: the four documented attempts, each refused
+        // inside the browser (or the update check cancelled by the close), at the times Chrome 155 makes them (§EV)
+        private static Log Documented(bool UpdateCancelledAtClose = false)
         {
-            var Log_ = new Log();
-            int Source = 1;
-            foreach (ChromeNetLog.ResidualRequest Known in ChromeNetLog.Residuals)
+            ChromeNetLog.ResidualRequest[] R = ChromeNetLog.Residuals;
+            var Log_ = new Log().At(5_000).Add("SOCKET_ALIVE", 99, 1);
+            Log_.At(5_040).Residual(1, R[0]).At(5_050).Probe(2);
+            if (UpdateCancelledAtClose)
             {
-                Log_.Request(Source++, Known.Url + "?cup2key=1", Known.Annotation, -105);
+                Log_.At(5_090).Residual(3, R[2], Error: null);
             }
-            Log_.Add("UDP_CONNECT", Source++, 1, new { address = ChromeNetLog.Probe });
-            ChromeNetLogReport Report = ChromeNetLog.Parse(Log_.Text());
-            Assert.That(Report.Violations, Is.Empty);
-            Assert.That(Report.Residual.Values.Sum(), Is.EqualTo(4));
-            Assert.That(Report.Residual.Keys, Has.Some.EqualTo(ChromeNetLog.ProbeWhat));
-
-            // the same requests otherwise: another error (it went further), another annotation (another service), a probe that sent
-            ChromeNetLog.ResidualRequest First = ChromeNetLog.Residuals[0];
-            ChromeNetLogReport Further = ChromeNetLog.Parse(new Log()
-                .Request(1, First.Url, First.Annotation, -102)
-                .Request(2, First.Url, "12345", -105)
-                .Add("UDP_CONNECT", 3, 1, new { address = ChromeNetLog.Probe }).Add("UDP_BYTES_SENT", 3, 0, new { byte_count = 1 })
-                .Text());
-            Assert.That(Further.Violations, Has.Count.EqualTo(3));
-            Assert.That(Further.Residual, Is.Empty);
-        }
-
-        // CI run 448: the documented residual request still open when the harness closed the browser, its outcome not in the log
-        [Test]
-        public void TheNetLog_CountsAResidualRequestTheCloseCancelled_OrALogCutShortLeftOpen_AsResidual()
-        {
-            ChromeNetLog.ResidualRequest Update = ChromeNetLog.Residuals[2];
-            // as Chrome logs every request open at its close (BrowserGuardTests): a CANCELLED event, an end without an error
-            ChromeNetLogReport Closed = ChromeNetLog.Parse(new Log()
-                .Begin(1, Update.Url + "?cup2key=1", Update.Annotation).Add("CANCELLED", 1, 0).End(1)
-                .Begin(2, "http://127.0.0.1:5000/never-answers", "101845102").Add("URL_REQUEST_DELEGATE_CONNECTED", 2, 1).Add("CANCELLED", 2, 0).End(2)
-                .Text());
-            Assert.That(Closed.Violations, Is.Empty);
-            Assert.That(Closed.Residual.Keys, Is.EqualTo(new[] { Update.What + ": " + Update.Url + " (cancelled by the browser's close before an outcome)" }));
-            Assert.That(Closed.Cancelled, Is.EqualTo(2), "loopback's cancelled request is counted too");
-            ChromeNetLogReport Cut = ChromeNetLog.Parse(new Log().Begin(1, Update.Url, Update.Annotation).Text(Whole: false));
-            Assert.That(Cut.Violations, Is.Empty);
-            Assert.That(Cut.Residual.Keys, Is.EqualTo(new[] { Update.What + ": " + Update.Url + " (the log cut short before its outcome)" }));
-        }
-
-        [TestCase("succeeded", TestName = "A residual request that succeeded")]
-        [TestCase("open", TestName = "A residual request with no outcome in a whole log")]
-        [TestCase("connected", TestName = "A residual request cancelled after it connected")]
-        [TestCase("connectedCut", TestName = "A residual request that connected in a cut log")]
-        [TestCase("other", TestName = "Another request cancelled at the close")]
-        public void TheNetLog_FindsARequestWithoutARefusal_UnlessItIsTheResidualCancelledOrCutBeforeItConnected(string Case)
-        {
-            ChromeNetLog.ResidualRequest Update = ChromeNetLog.Residuals[2];
-            Log Log_ = Case == "other" ? new Log().Begin(1, "https://campertron.example/x", "999") : new Log().Begin(1, Update.Url, Update.Annotation);
-            string Text = Case switch
+            else
             {
-                "succeeded" => Log_.End(1).Text(),
-                "open" => Log_.Text(),
-                "connected" => Log_.Add("URL_REQUEST_DELEGATE_CONNECTED", 1, 1).Add("CANCELLED", 1, 0).End(1).Text(),
-                "connectedCut" => Log_.Add("HTTP_TRANSACTION_SEND_REQUEST", 1, 1).Text(Whole: false),
-                _ => Log_.Add("CANCELLED", 1, 0).End(1).Text()
+                Log_.At(5_090).Residual(3, R[2]);
+            }
+            Log_.At(5_900).Residual(4, R[0]).At(6_800).Probe(5).At(7_100).Residual(6, R[1]).At(8_800).Residual(7, R[0]);
+            if (UpdateCancelledAtClose)
+            {
+                Log_.At(9_020).Add("CANCELLED", 3, 0).End(3);
+            }
+            return Log_.At(9_050);
+        }
+
+        [Test]
+        public void TheNetLog_RecordsTheFourDocumentedAttempts_ExactlyAsDocumented_AndNothingElse()
+        {
+            ChromeNetLogReport Report = ChromeNetLog.Parse(Documented().Text(), Log.Closed(9_000));
+            Assert.That(Report.Violations, Is.Empty);
+            ChromeNetLog.ResidualRequest[] R = ChromeNetLog.Residuals;
+            Assert.That(Report.Residual, Is.EqualTo(new SortedDictionary<string, int>(StringComparer.Ordinal)
+            {
+                [R[0].What + ": " + R[0].Url + ChromeNetLog.Refused] = 3,
+                [R[1].What + ": " + R[1].Url + ChromeNetLog.Refused] = 1,
+                [R[2].What + ": " + R[2].Url + ChromeNetLog.Refused] = 1,
+                [ChromeNetLog.ProbeWhat] = 2
+            }));
+            Assert.That(Report.FirstAfterStart[R[1].What], Is.EqualTo(2_100), "when each first began after the browser's start");
+            Assert.That(Report.Version, Is.EqualTo("155.0.8059.39"));
+            // the close cancelled the update check (CI run 448): from the moment the harness closed it, before it connected
+            ChromeNetLogReport Closed = ChromeNetLog.Parse(Documented(UpdateCancelledAtClose: true).Text(), Log.Closed(9_000));
+            Assert.That(Closed.Violations, Is.Empty);
+            Assert.That(Closed.Residual.Keys, Has.Member(R[2].What + ": " + R[2].Url + ChromeNetLog.CancelledAtClose));
+            Assert.That(Closed.Cancelled, Is.EqualTo(1));
+            // the identities are exact: no host, domain or prefix, no other annotation
+            Assert.That(ChromeNetLog.Residuals.Select(K => K.Url), Is.EqualTo(new[] { "https://accounts.google.com/ListAccounts", "https://android.clients.google.com/checkin", "https://update.googleapis.com/service/update2/json" }));
+            Assert.That(ChromeNetLog.Residuals.Select(K => K.Annotation), Is.EqualTo(new[] { "35565745", "65957842", "54845618" }));
+            Assert.That(ChromeNetLog.Residuals.Select(K => K.Method), Is.All.EqualTo("POST"));
+            Assert.That(ChromeNetLog.Residuals.Select(K => K.LoadFlags), Is.EqualTo(new[] { 0, 64, 80 }));
+            Assert.That(ChromeNetLog.Probe, Is.EqualTo("[2001:4860:4860::8888]:443"));
+            Assert.That(ChromeNetLog.StartupWindow, Is.EqualTo(TimeSpan.FromSeconds(15)));
+        }
+
+        // each rule of the residual (D153), broken once: the four attempts as documented plus one that is not, which alone is
+        // the violation, described without its query's values
+        [TestCase("destination", "a request to https://accounts.google.example/ListAccounts (traffic annotation 35565745", TestName = "A residual's identity at another host is a new request")]
+        [TestCase("path", "a request to https://accounts.google.com/ListAccounts/other", TestName = "A residual's identity at another path is a new request")]
+        [TestCase("annotation", "a request to https://accounts.google.com/ListAccounts (traffic annotation 12345", TestName = "A residual's identity with another traffic annotation is a new request")]
+        [TestCase("method", "its method is GET, not POST", TestName = "A residual request with another method")]
+        [TestCase("query", "its query's parameters are gpsia, source, json, laf, extra", TestName = "A residual request with another query parameter")]
+        [TestCase("flags", "its load flags are 1, not 0", TestName = "A residual request with other load flags")]
+        [TestCase("page", "a page asked for it (its initiator is http://127.0.0.1:5000)", TestName = "A residual request a page asked for (another process's origin)")]
+        [TestCase("unhardened", "from a browser not started hardened", TestName = "A residual request of a browser not started hardened")]
+        [TestCase("resolved", "a host name resolved: https://accounts.google.com", TestName = "A residual request whose name was resolved")]
+        [TestCase("dns", "a name resolution by DNS or the system (DNS_TRANSACTION)", TestName = "A residual request that asked DNS")]
+        [TestCase("connected", "it connected or moved bytes", TestName = "A residual request that connected")]
+        [TestCase("bytes", "it connected or moved bytes", TestName = "A residual request that moved bytes")]
+        [TestCase("tcp", "a TCP connect to 142.250.0.1:443", TestName = "A residual request whose socket connected")]
+        [TestCase("succeeded", "it ended without an error (a success)", TestName = "A residual request that succeeded")]
+        [TestCase("refusedOtherwise", "it ended with net error -102", TestName = "A residual request that went further than the resolver rule")]
+        [TestCase("cancelledEarly", "it was cancelled before the browser's close (an unrecognized cancellation)", TestName = "A residual request cancelled before the close")]
+        [TestCase("open", "the whole log holds no outcome of it", TestName = "A residual request with no outcome in a whole log")]
+        [TestCase("cut", "the log was cut short before its outcome: no evidence", TestName = "A residual request open when the log was cut short")]
+        [TestCase("cutNoShape", "the log was cut short before its outcome: no evidence", TestName = "A residual request cut short before its start was logged")]
+        [TestCase("late", "its first began 15.1 s after the browser's start, outside the startup window", TestName = "A residual request first after the startup window")]
+        [TestCase("notRetry", "it began with no earlier one refused: not a retry", TestName = "A residual request again with no refusal before it")]
+        [TestCase("afterClose", "it began after the browser's close began", TestName = "A residual request after the close began")]
+        [TestCase("newRequest", "a request to https://clients2.google.com/time/1/current", TestName = "A new request of the browser's own")]
+        [TestCase("otherCancelled", "a request to https://campertron.example/x", TestName = "Another request cancelled at the close")]
+        [TestCase("probeSent", "out of its rule: it sent or received", TestName = "The probe that sent")]
+        [TestCase("probeOther", "a UDP connect to [2001:4860:4860::8844]:443", TestName = "A probe to another address")]
+        [TestCase("probeSocket", "out of its rule: not from the host resolver's probe socket", TestName = "A probe from another socket")]
+        [TestCase("probeLate", "out of its rule: its first came 15.5 s after the browser's start", TestName = "A probe first after the startup window")]
+        [TestCase("probeAfterClose", "out of its rule: it came after the browser's close began", TestName = "A probe after the close began")]
+        [TestCase("version", "its load flags are 16, not 80", TestName = "Another browser version whose request changed is not let through")]
+        public void TheNetLog_FindsEveryResidualAttemptOutOfItsRule(string Case, string Expected)
+        {
+            ChromeNetLog.ResidualRequest[] R = ChromeNetLog.Residuals;
+            bool Whole = Case is not ("cut" or "cutNoShape"), Hardened = Case != "unhardened";
+            string Version = Case == "version" ? "158.0.8127.36" : "155.0.8059.39";
+            Log Log_ = Case is "late" or "probeLate" or "notRetry" ? new Log().At(5_000).Add("SOCKET_ALIVE", 99, 1) : Documented();
+            int S = 50;
+            _ = Case switch
+            {
+                "destination" => Log_.At(8_900).Residual(S, R[0], Url: "https://accounts.google.example/ListAccounts"),
+                "path" => Log_.At(8_900).Residual(S, R[0], Url: "https://accounts.google.com/ListAccounts/other"),
+                "annotation" => Log_.At(8_900).Residual(S, R[0], Annotation: "12345"),
+                "method" => Log_.At(8_900).Residual(S, R[0], Method: "GET"),
+                "query" => Log_.At(8_900).Residual(S, R[0], Query: new[] { "gpsia", "source", "json", "laf", "extra" }),
+                "flags" => Log_.At(8_900).Residual(S, R[0], LoadFlags: 1),
+                "page" => Log_.At(8_900).Residual(S, R[0], Initiator: "http://127.0.0.1:5000"),
+                "unhardened" => Log_,
+                "resolved" => Log_.At(8_900).Add("HOST_RESOLVER_MANAGER_REQUEST", S, 1, new { host = "https://accounts.google.com" }),
+                "dns" => Log_.At(8_900).Add("DNS_TRANSACTION", S, 1, new { }),
+                "connected" => Log_.At(8_900).Residual(S, R[0], Error: null).Add("URL_REQUEST_DELEGATE_CONNECTED", S, 1).Add("CANCELLED", S, 0).End(S),
+                "bytes" => Log_.At(8_900).Residual(S, R[0], Error: null).Add("URL_REQUEST_JOB_BYTES_READ", S, 0, new { byte_count = 1 }).Add("REQUEST_ALIVE", S, 2, new { net_error = -105 }),
+                "tcp" => Log_.At(8_900).Add("TCP_CONNECT_ATTEMPT", S, 1, new { address = "142.250.0.1:443" }),
+                "succeeded" => Log_.At(8_900).Residual(S, R[0], Error: null).End(S),
+                "refusedOtherwise" => Log_.At(8_900).Residual(S, R[0], Error: -102),
+                "cancelledEarly" => Log_.At(7_400).Residual(S, R[1], Error: null).At(7_500).Add("CANCELLED", S, 0).End(S),
+                "open" => Log_.At(8_900).Residual(S, R[0], Error: null),
+                "cut" => Log_.At(8_900).Residual(S, R[0], Error: null),
+                "cutNoShape" => Log_.At(8_900).Begin(S, R[0].Url + "?gpsia=v&source=v&json=v&laf=v", R[0].Annotation),
+                "late" => Log_.At(20_100).Residual(S, R[1]),
+                "notRetry" => Log_.At(5_100).Residual(S, R[1], Error: null).At(5_200).Residual(S + 1, R[1]).At(9_000).Add("CANCELLED", S, 0).End(S),
+                "afterClose" => Log_.At(10_100).Residual(S, R[0]),
+                "newRequest" => Log_.At(8_900).Residual(S, new ChromeNetLog.ResidualRequest("https://clients2.google.com/time/1/current", Array.Empty<string>(), "POST", 0, "999", "x")),
+                "otherCancelled" => Log_.At(8_900).Begin(S, "https://campertron.example/x?token=cnry-5", "999").At(9_020).Add("CANCELLED", S, 0).End(S),
+                "probeSent" => Log_.At(8_900).Probe(S).Add("UDP_BYTES_SENT", S, 0, new { byte_count = 1 }, 2),
+                "probeOther" => Log_.At(8_900).Probe(S, Address: "[2001:4860:4860::8844]:443"),
+                "probeSocket" => Log_.At(8_900).Probe(S, Dependency: "URL_REQUEST"),
+                "probeLate" => Log_.At(20_500).Probe(S),
+                "probeAfterClose" => Log_.At(10_100).Probe(S),
+                "version" => Log_.At(8_900).Residual(S, R[2], LoadFlags: 16),
+                _ => throw new ArgumentException(Case)
             };
-            ChromeNetLogReport Report = ChromeNetLog.Parse(Text);
-            Assert.That(Report.Violations, Has.Count.EqualTo(1));
-            Assert.That(Report.Violations[0], Does.StartWith("a request to https://"));
-            Assert.That(Report.Residual, Is.Empty);
+            ChromeNetLogReport Report = ChromeNetLog.Parse(Log_.At(9_050).Text(Whole, Hardened, Version), Log.Closed(9_000));
+            Assert.That(Report.Violations, Has.Count.GreaterThanOrEqualTo(1));
+            Assert.That(Report.Violations, Has.Some.Contains(Expected), string.Join(" | ", Report.Violations));
+            Assert.That(string.Join(" ", Report.Violations), Does.Not.Contain("cnry").And.Not.Contain("=v"), "no query's value");
+            if (Case != "unhardened")
+            {
+                // only the broken one: the documented four around it still pass
+                Assert.That(Report.Violations, Has.Count.EqualTo(1), string.Join(" | ", Report.Violations));
+            }
+        }
+
+        // a browser of another version is let through only where its requests are exactly the documented ones; its report names
+        // the version its NetLog gives, which the run's evidence collects (CI's Chrome is not the maintainer's); a synthetic log
+        // is never recorded in the run's evidence
+        [Test]
+        public void AnotherBrowserVersion_IsHeldToTheSameExactRules_AndNamed()
+        {
+            ChromeNetLogReport Report = ChromeNetLog.Parse(Documented().Text(Version: "158.0.8127.36"), Log.Closed(9_000));
+            Assert.That(Report.Violations, Is.Empty);
+            Assert.That(Report.Version, Is.EqualTo("158.0.8127.36"));
+        }
+
+        // the close, as the harness's clock says it: a residual cancelled from then on is the close's; one cancelled more than
+        // the tolerance before it is not; a log without the harness's moment takes its own end
+        [Test]
+        public void TheCloseIsTheHarnesssMoment_WithinItsTolerance()
+        {
+            ChromeNetLog.ResidualRequest Update = ChromeNetLog.Residuals[2];
+            string Text(long CancelAt) => Documented().At(8_000).Residual(60, Update, Error: null).At(CancelAt).Add("CANCELLED", 60, 0).End(60).At(9_500).Text();
+            Assert.That(ChromeNetLog.Parse(Text(9_000), Log.Closed(9_000)).Violations, Is.Empty, "cancelled at the close");
+            Assert.That(ChromeNetLog.Parse(Text(8_100), Log.Closed(9_000)).Violations, Is.Empty, "within the second's tolerance");
+            Assert.That(ChromeNetLog.Parse(Text(8_000), Log.Closed(9_500)).Violations, Has.Count.EqualTo(1), "1.5 s before the close: not the close's");
+            Assert.That(ChromeNetLog.Parse(Text(9_400)).Violations, Is.Empty, "no harness moment: the log's end");
         }
 
         [Test]
@@ -293,6 +423,13 @@ namespace CampertronWebTests
             Assert.That(Cut.Violations, Is.EqualTo(new[] { "a TCP connect to 203.0.113.9:443" }), "what was written before the kill is read");
             Assert.That(ChromeNetLog.Read(Path.Join(Path.GetTempPath(), "CampertronNoSuchNetLog-" + Guid.NewGuid().ToString("N") + ".json")).Violations, Has.Count.EqualTo(1));
             Assert.That(ChromeNetLog.Parse("{\"constants\": [").Violations, Has.Count.EqualTo(1));
+            // cut in the middle of an event (one a line, as Chrome writes them): read up to the last whole one
+            string Whole = new Log().Request(1, "http://127.0.0.1:5000/", "1", 0).Add("TCP_CONNECT_ATTEMPT", 2, 1, new { address = "203.0.113.9:443" }).Text();
+            string Lines = Whole.Replace("},{\"type\"", "},\n{\"type\"", StringComparison.Ordinal);
+            ChromeNetLogReport MidEvent = ChromeNetLog.Parse(Lines[..(Lines.LastIndexOf("address", StringComparison.Ordinal) + 4)]);
+            Assert.That(MidEvent.Complete, Is.False);
+            Assert.That(MidEvent.Violations, Is.Empty, "the events before the cut one were read; the cut one was not");
+            Assert.That(MidEvent.Loopback, Has.Member("http 127.0.0.1:5000"));
         }
 
         // ---- the sink of the processes the tests start ----
