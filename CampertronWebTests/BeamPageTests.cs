@@ -167,6 +167,23 @@ namespace CampertronWebTests
             }
         }
 
+        // the owner's page once it shows what the condition looks for (a state the receiver publishes after an event the test saw from
+        // the other side), bounded
+        internal static async Task<WebPage> PageUntil(Browser Owner, Func<WebPage, bool> Shows)
+        {
+            var Clock = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                WebPage Page = await Owner.Get(Address);
+                if (Shows(Page) || Clock.Elapsed >= Long)
+                {
+                    return Page;
+                }
+                //four a second at most: within the web UI's 240 requests a minute from a client for the whole bound
+                await Task.Delay(250);
+            }
+        }
+
         // Send settings by Beam… with the Export's choices (secrets as given), the receiver's address and port, the review
         internal static async Task<WebPage> SendToReview(Browser Owner, string ReceiverAddress, int Port, params string[] Secrets)
         {

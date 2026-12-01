@@ -66,7 +66,9 @@ namespace CampertronWebTests
                 BeamSendOutcome Refused = await Flow!.Completion.WaitAsync(Long);
                 Flow.Dispose();
                 Assert.That(Refused.Words[0], Is.EqualTo("The pairing code was not accepted. Check the code the receiver shows, then send again."));
-                WebPage Counted = await Owner.Get(Address);
+                //the receiver counts the attempt when the failed exchange's end is processed, after its refusal reached the sender (CI run
+                //458): the page shows the count once the receiver published it, so the test waits for that, bounded
+                WebPage Counted = await PageUntil(Owner, P => Said(P, "status")?.Contains(BeamFlowWording.AttemptFailed(4), StringComparison.Ordinal) == true);
                 Assert.That(Said(Counted, "status"), Does.Contain(BeamFlowWording.AttemptFailed(4)), "the attempt counted, in words");
                 Assert.That(CodeOf(Counted), Is.EqualTo(Code), "the same code goes on");
                 Clock.Advance(TimeSpan.FromMinutes(9) + TimeSpan.FromSeconds(1));
@@ -163,6 +165,12 @@ namespace CampertronWebTests
                 await SendNow(Owner, Wrong);
                 WebPage Refused = await Settled(Owner, S);
                 Assert.That(Said(Refused, "status"), Is.EqualTo("Error: The pairing code was not accepted. Check the code the receiver shows, then send again."));
+                //the receiver's count follows its refusal (CI run 458's finding): waited for, bounded
+                var Counting = System.Diagnostics.Stopwatch.StartNew();
+                while (Peer.Flow.View().FailedAttempts == 0 && Counting.Elapsed < Long)
+                {
+                    await Task.Delay(25);
+                }
                 Assert.That(Peer.Flow.View().FailedAttempts, Is.EqualTo(1));
                 Assert.That(Peer.Flow.View().Ended, Is.False, "the receiver goes on");
                 await Act(Owner, "cancel");
