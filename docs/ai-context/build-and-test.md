@@ -142,6 +142,7 @@ docker run -d --name campertron -v /path/to/config:/config -v /path/to/cache:/ca
 8. **`CampertronGUITests` isolates itself** [V]. Its `[SetUpFixture]` (`GuiTestEnvironment`) sets `XDG_DATA_HOME` to a new temporary directory inside the test process, fails if `LocalApplicationData` does not resolve there, writes a `General.yaml` with `autoRefresh: false` and creates a tiny deterministic DB from the EF model (corrected layout, no omitted tables, asserted smaller than 5 MB). `Load.GetConfig()`, which `MainWindowViewModel` runs on a background task after the window has opened (R8, D33; before R8 it ran in `MainWindow`'s constructor), therefore neither extracts, repairs nor refreshes, and the tests use no network and no real data. The directory is deleted afterwards. On Windows and macOS `XDG_DATA_HOME` does not redirect `LocalApplicationData`, so the fixture ignores all GUI tests there.
 9. **Timing checks on a hosted runner** [V, §AV, §DB]. `dotnet test Campertron.sln` runs the three test projects at the same time, in CI on a hosted runner's four vCPUs, so one wall-clock sample of a CPU-bound step can be several times a desktop's (CI #328: 1,275 ms for a step of 180 to 320 ms here). Both hosted failures of one sample had bounds of less than five times a desktop's time (§AV: 2 s for 0.78 s; TD-62: 1 s for 0.2 to 0.3 s). A timing check of a quick step takes the fastest of several runs, which other work can only slow, with a measure of its work that no runner changes (the bytes it allocates on its thread) and counts that prove the step ran in the measurement, as `CampsiteSelectorTests` does since TD-62's fix (§DB, `CampsiteSelectorTimingTests`).
 
+10. **A watchdog's last resort** [V, D155, §EX]. A web test that makes no progress within its bound and grace (a `BeamPageTests` test 180 and 60 seconds, a host's stop 60 and 60, a teardown 30 and 60) ends the test process with `Campertron test watchdog: … (D155)`; its evidence precedes it in the output and in `CAMPERTRON_HANG_EVIDENCE` (else the test output folder's `hang-evidence`): words and numbers only. In CI it is kept, checked, after the failure (§Continuous integration).
 ## Continuous integration (`.github/workflows/ci.yml`)
 Added on branch `ci/add-build-test-workflow` (commit `ec70898`, PR #14) [V].
 - **Triggers:** `pull_request` targeting `master`, and `push` to `master`. Runs on `ubuntu-latest` with a 30-minute job timeout.
@@ -174,6 +175,10 @@ bash .github/test-network/ci-userns-window.sh --check-restored "$RUNNER_TEMP/use
 # if: always(): the containment's record in the log (the window's values, each run's summary and recorded destinations and
 # leftovers, the web suite's sanitized browser evidence), nothing uploaded; no browser folder or Avalonia collector may be
 # left; the records removed
+# since D155, if: failure() || cancelled(): the web suite's watchdog evidence (CAMPERTRON_HANG_EVIDENCE, the window step's) and
+# the runner's sequence of tests as names, checked (words and numbers, bounded; never a dump), then uploaded only if kept:
+python3 -I .github/test-network/hang-evidence.py --from "$RUNNER_TEMP/hang-evidence" --sequence-root . --out "$RUNNER_TEMP/hang-evidence-upload"
+# actions/upload-artifact (release.yml's pin), path: the checked folder only, 14 days; the job's result unchanged
 # for each .csproj listed by `dotnet sln Campertron.sln list`:
 dotnet list <project> package --vulnerable --include-transitive
 dotnet list <project> package --vulnerable --include-transitive --format json   # counted with jq; any finding fails the job
