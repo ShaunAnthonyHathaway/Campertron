@@ -164,16 +164,35 @@ namespace CampertronUnitTests.function.Beam.Network
             Assert.That(Activity.IndexOf("BeamBinding.Resolve(", StringComparison.Ordinal), Is.LessThan(Activity.IndexOf("new BeamListener(", StringComparison.Ordinal)));
         }
 
+        // Since phase 23 (D154) the web UI owns a receiver or a send of its own (WebBeam, a socket of its process beside Kestrel), and
+        // still no address of its host is Beam's: no mapped address names it (the web suite's endpoint test lists them all), no web
+        // source holds Beam's port (the shared flow's RecommendedPort is shown), and Beam is named only by the web adapter's files
         [Test]
         public void TheWebUIsHostAndImage_HaveNoBeamAddressOrPort()
         {
             string Root = RepositoryRoot();
+            string[] Adapter =
+            {
+                "CampertronWeb/WebBeam.cs", "CampertronWeb/WebTransfer.cs", "CampertronWeb/WebTransferWording.cs", "CampertronWeb/WebHostSettings.cs",
+                "CampertronWeb/WebSettingsWorkspaces.cs", "CampertronWeb/CampertronWebHost.cs", "CampertronWeb/Pages/Transfer.cshtml", "CampertronWeb/Pages/Transfer.cshtml.cs",
+                "CampertronWeb/Pages/System.cshtml", "CampertronWeb/Pages/System.cshtml.cs", "CampertronWeb/Assets/live.js", "CampertronWeb/Assets/site.css"
+            };
             foreach (string Source in Directory.EnumerateFiles(Path.Join(Root, "CampertronWeb"), "*", SearchOption.AllDirectories)
                 .Where(F => !F.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar) && !F.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
-                    && (F.EndsWith(".cs") || F.EndsWith(".cshtml") || F.EndsWith(".js"))))
+                    && (F.EndsWith(".cs") || F.EndsWith(".cshtml") || F.EndsWith(".js") || F.EndsWith(".css"))))
             {
+                string Relative = Path.GetRelativePath(Root, Source).Replace('\\', '/');
                 string Text = File.ReadAllText(Source);
-                Assert.That(Text, Does.Not.Contain("Beam").And.Not.Contain("8791"), Path.GetRelativePath(Root, Source));
+                Assert.That(Text, Does.Not.Contain("8791"), Relative + ": Beam's port is the flow's, never written here");
+                if (!Adapter.Contains(Relative))
+                {
+                    Assert.That(Text, Does.Not.Contain("Beam"), Relative);
+                }
+                // no address the host maps is Beam's
+                foreach (string Line in Text.Split('\n').Where(L => Regex.IsMatch(L, @"\.Map(Get|Post|Methods|Put|Delete|Patch|Group|Fallback)?\(")))
+                {
+                    Assert.That(Line, Does.Not.Contain("beam").IgnoreCase, Relative + ": a mapped address for Beam");
+                }
             }
             // the image publishes the web UI's port only: Beam's is never published by Campertron
             string Dockerfile = File.ReadAllText(Path.Join(Root, "CampertronConsole", "Dockerfile"));

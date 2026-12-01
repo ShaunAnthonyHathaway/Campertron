@@ -64,9 +64,9 @@ namespace CampertronWebTests
         // a web UI with a password, a settings folder with General.yaml, Email.yaml (a plain-text password), Ntfy.yaml (a topic),
         // Web.yaml, two search files and Camp.History, and a signed-in browser
         internal static async Task<(SystemHost S, Browser Owner)> Scene(bool Files = true, Func<SearchRunPlan, IProgress<SearchProgress>?, CancellationToken, SearchHostOptions?, SearchRunResult>? Run = null,
-            Action<WebHostSettings>? More = null)
+            Action<WebHostSettings>? More = null, string WebYaml = WebText)
         {
-            SystemHost S = await SystemHost.Start(WebYaml: WebText, Run: Run, More: Settings =>
+            SystemHost S = await SystemHost.Start(WebYaml: WebYaml, Run: Run, More: Settings =>
             {
                 //the flows walk through many steps: the rate limits' own tests keep the real numbers
                 Settings.TransferActionsPerClient = 1000;
@@ -331,8 +331,10 @@ namespace CampertronWebTests
             XElement Card = System_.Xml().Descendants("section").Single(E => (string?)E.Attribute("id") == "transfer");
             Assert.That(Card.Element("h2")!.Value, Is.EqualTo(WebTransferWording.Heading));
             Assert.That(Card.ElementsBeforeSelf("div").Any(D => (string?)D.Attribute("id") == "live-view"), Is.True, "after the campground data, outside the refresh's live part");
-            Assert.That(Card.Descendants("form").Select(F => (string?)F.Attribute("action")), Is.EqualTo(new[] { Address + "?handler=export", Address + "?handler=import" }));
-            Assert.That(Card.Descendants("button").Select(B => B.Value.Trim()), Is.EqualTo(new[] { WebTransferWording.ExportLabel, WebTransferWording.ImportLabel }));
+            Assert.That(Card.Descendants("form").Select(F => (string?)F.Attribute("action")), Is.EqualTo(new[] { Address + "?handler=export", Address + "?handler=import",
+                Address + "?handler=beamsend", Address + "?handler=beamreceive" }));
+            Assert.That(Card.Descendants("button").Select(B => B.Value.Trim()), Is.EqualTo(new[] { WebTransferWording.ExportLabel, WebTransferWording.ImportLabel,
+                WebTransferWording.SendBeamLabel, WebTransferWording.ReceiveBeamLabel }));
             Assert.That(System_.Xml().Descendants("nav").Single(N => (string?)N.Attribute("aria-label") == "Campertron").Descendants("a").Select(A => A.Value),
                 Is.EqualTo(new[] { "Start", "Searches", "Results", "Monitoring", "Settings", "Campgrounds", "Change password" }), "no new destination of the web UI's own");
             WebPage Page = await Owner.Get(Address);

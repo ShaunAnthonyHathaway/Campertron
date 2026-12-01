@@ -167,7 +167,9 @@ namespace CampertronUnitTests.function.Transfer
             // and since phase 19 (D139) the web UI's transfer page and its two helpers (its model and view, its one-step gate and session
             // state, its upload's in-memory read), and since phase 22b (D151) the card's Beam part, CampertronGUI/ViewModels/
             // TransferViewModel.Beam.cs, and the window's words, which show Beam's flow's shared words (BeamFlowWording) and name
-            // nothing else of the transfer; nothing else of the transfer in any application
+            // nothing else of the transfer; since phase 23 (D154) the web UI's Beam (WebBeam.cs: the web UI's one receiver or send,
+            // through the flow only) and the page's words, which show the flow's shared words; nothing else of the transfer in any
+            // application
             const string Using = "using CampertronLibrary.function.Transfer.SelfTest;";
             string[] Calls = { "TransferSelfTestCommand.IsRequest(args)", "TransferSelfTestCommand.Run(System.Console.Out)" };
             const string DesktopCard = "CampertronGUI/ViewModels/TransferViewModel.cs";
@@ -179,8 +181,11 @@ namespace CampertronUnitTests.function.Transfer
                     "TransferPackageReader.Unlock(", "TransferPassphrase.Check(", "TransferImport.Preview(", "TransferPackageFile.SuggestedFileName" },
                 ["CampertronWeb/Pages/Transfer.cshtml"] = new[] { "TransferPreviewParts.Of(" },
                 ["CampertronWeb/WebTransfer.cs"] = new[] { "TransferApply.Apply(" },
-                ["CampertronWeb/WebTransferUploads.cs"] = new[] { "TransferPackageReader.ReadBoundedAsync(" }
+                ["CampertronWeb/WebTransferUploads.cs"] = new[] { "TransferPackageReader.ReadBoundedAsync(" },
+                ["CampertronWeb/WebBeam.cs"] = new[] { "using CampertronLibrary.function.Transfer.Beam.Flow;", "BeamReceiveFlow.Start(", "BeamSendFlow.Start(" }
             };
+            const string WebWords = "CampertronWeb/WebTransferWording.cs";
+            int WebWordFiles = 0;
             int ConsolePrograms = 0;
             int DesktopCards = 0;
             int DesktopBeams = 0;
@@ -221,7 +226,21 @@ namespace CampertronUnitTests.function.Transfer
                     }
                     Assert.That(Text_, Does.Not.Match(@"\bTransfer(PackageWriter|Crypto|ApplyLock|BackupSet|Protection|Format)\b").And.Not.Contain("TransferExport.Build(")
                         .And.Not.Match(@"TransferPackageFile\.(Write|Read|CheckDestination|CheckSource)\(").And.Not.Contain("TransferExportFlow.Export(").And.Not.Contain("TransferApply.Step"), Relative);
+                    if (Relative == "CampertronWeb/WebBeam.cs")
+                    {
+                        // the web UI's Beam owns and coordinates only: no reader, package, preview or apply of its own (what arrives goes on
+                        // through the page's own import steps)
+                        Assert.That(Text_, Does.Not.Match(@"\bTransfer(PackageReader|PackageFile|Import|Apply|ExportFlow)\b").And.Not.Contain("TransferExport.Offer("), Relative);
+                    }
                     continue;
+                }
+                if (Relative == WebWords)
+                {
+                    WebWordFiles++;
+                    // the page's words show Beam's shared words (BeamFlowWording, by their full names) and nothing else of the transfer
+                    const string Shared = @"CampertronLibrary\.function\.Transfer\.Beam\.Flow\.BeamFlow(Wording|Rules)\.[A-Za-z]+\b";
+                    Assert.That(Regex.Matches(Text_, Shared), Is.Not.Empty, Relative);
+                    Text_ = Regex.Replace(Text_, Shared, string.Empty);
                 }
                 if (Relative == DesktopWords)
                 {
@@ -247,6 +266,7 @@ namespace CampertronUnitTests.function.Transfer
             }
             Assert.That((ConsolePrograms, DesktopCards, DesktopBeams, DesktopWordFiles), Is.EqualTo((1, 1, 1, 1)), "the console's Program.cs, the desktop card, its Beam part and the window's words were read");
             Assert.That(WebFiles.OrderBy(F => F, StringComparer.Ordinal), Is.EqualTo(WebAdapter.Keys.OrderBy(F => F, StringComparer.Ordinal)), "the web adapter's files were read");
+            Assert.That(WebWordFiles, Is.EqualTo(1), "the web page's words were read");
         }
 
         [Test]

@@ -227,9 +227,9 @@ namespace CampertronWebTests
             //the settings pages' row leads here, and the page names no desktop-only action
             Assert.That(Page.Xml().Descendants("nav").Single(N => (string?)N.Attribute("aria-label") == "Settings").Descendants("a").Select(A => A.Value),
                 Is.EqualTo(new[] { "General.yaml", "Email.yaml", "Ntfy.yaml", "Web.yaml", "System" }));
-            //since D139 the Export and Import card's two buttons follow the campground data, as in the desktop GUI
+            //since D139 the Export and Import card's two buttons follow the campground data, as in the desktop GUI, and since D154 Beam's two
             Assert.That(Page.Xml().Descendants("button").Select(B => B.Value.Trim()), Is.EqualTo(new[] { "Sign out", WebSystemWording.ThemeApply, RefreshWording.RefreshLabel,
-                WebTransferWording.ExportLabel, WebTransferWording.ImportLabel }));
+                WebTransferWording.ExportLabel, WebTransferWording.ImportLabel, WebTransferWording.SendBeamLabel, WebTransferWording.ReceiveBeamLabel }));
             Assert.That(Page.Text(), Does.Not.Contain("Open settings folder").And.Not.Contain("Theme:").And.Not.Contain("Restarting Campertron"));
 
             //Refresh campground data… asks with a GET, which only shows the confirmation

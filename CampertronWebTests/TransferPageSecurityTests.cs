@@ -112,15 +112,17 @@ namespace CampertronWebTests
         {
             Assembly Web = typeof(TransferModel).Assembly;
             Type View = Web.GetTypes().Single(T => T.Name.EndsWith("Pages_Transfer", StringComparison.Ordinal));
+            //since phase 23 (D154) Beam's web adapter too: the web UI's one activity and what its pages show of it
             return new[] { typeof(TransferModel), typeof(WebTransfer), typeof(WebTransferSession), typeof(WebTransferResult), typeof(WebTransferUpload), typeof(WebTransferWording), View,
-                Web.GetType("CampertronWeb.WebTransferUploads", true)! };
+                Web.GetType("CampertronWeb.WebTransferUploads", true)!, typeof(WebBeam), typeof(WebBeamEnd), typeof(WebBeamShown), typeof(WebBeamFieldErrors) };
         }
 
         // The web UI's page is an adapter of the shared transfer core: it reaches every step through the core (the offer, the choices,
         // the package made in memory, the bounded read, the reader, the passphrase's rules, the selection, the preview and its parts, the
         // apply, the shared name), and owns no rule: no file, cryptography, JSON, YAML, settings writer, secret source, environment
         // variable, lock, backup, protection, monitoring control, search, refresh, test notification, console or desktop type; its own
-        // words name no allow-list, kind, limit, cipher, file or the console's place; no Beam; the system page's card reaches nothing of it
+        // words name no allow-list, kind, limit, cipher, file or the console's place; since D154 Beam only through its flow (WebBeam scanned
+        // with the page); the system page's card reaches nothing of it
         [Test]
         public void TheWebPage_IsAnAdapterOfTheSharedCore_AndOwnsNoTransferRule()
         {
@@ -161,7 +163,10 @@ namespace CampertronWebTests
                 "Microsoft.AspNetCore.Http.HttpRequest::ReadFormAsync", "Microsoft.AspNetCore.Http.Features.FormOptions" };
             Assert.That(Members.Where(M => Owns.Any(M.StartsWith)), Is.Empty, "a rule, write, secret, framework file buffer or operation of its own");
             Assert.That(Called.Select(C => C.Assembly?.GetName().Name).Distinct(), Has.None.EqualTo("CampertronGUI").And.None.EqualTo("CampertronConsole"), "no other UI's code");
-            Assert.That(typeof(TransferModel).Assembly.GetTypes().Where(T => T.Name.Contains("Beam", StringComparison.OrdinalIgnoreCase)), Is.Empty, "no Beam");
+            //since phase 23 (D154) Beam's web adapter: its own few types (the web UI's one activity, its end, what a page shows, a field's
+            //problems) and the page's handlers, nothing else of Beam (BeamPageTests reads their IL)
+            Assert.That(typeof(TransferModel).Assembly.GetTypes().Where(T => T.Name.Contains("Beam", StringComparison.OrdinalIgnoreCase) && !T.IsNested).Select(T => T.Name),
+                Is.EquivalentTo(new[] { "WebBeam", "WebBeamKind", "WebBeamEnd", "WebBeamShown", "WebBeamFieldErrors" }), "Beam's web adapter only");
             //its own words: the literals of its code that are not the core's or the form layer's word constants (the C# compiler copies
             //those into it); no allow-list, kind, file, key, limit, cipher, the console's place or the suggested name's copy
             var Shared = typeof(TransferFlowWording).Assembly.GetTypes()

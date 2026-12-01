@@ -36,7 +36,7 @@ namespace CampertronGUITests
     // plain-text SMTP password (the fixture's canary), a topic and the pairing code are searched for in the window's texts and its
     // accessibility tree; nothing reaches the network, and nothing may start a search or a send of a notification.
     [NonParallelizable]
-    public class BeamCardTests : DesktopMonitoringTestBase
+    public partial class BeamCardTests : DesktopMonitoringTestBase
     {
         private const string Topic = "cnryTopic22bdesktop";
         private readonly List<BeamApplication> Apps = new();

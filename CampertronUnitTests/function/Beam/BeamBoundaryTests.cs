@@ -80,8 +80,9 @@ namespace CampertronUnitTests.function.Beam
         // Since v0.4.0's phase 22 (D150) the applications use Beam, but only through its flow (Beam/Flow: BeamApplication,
         // BeamReceiveFlow, BeamSendFlow, BeamFlowRules, BeamFlowWording, BeamReceivedPackage, BeamReceiveAddress and their views):
         // outside function/Transfer/Beam no source names the protocol core, the network layer or their results, by a whole
-        // identifier, and no namespace of Beam but the flow's. The interactive console's files (phase 22a) and, since phase 22b, the
-        // desktop GUI's Export and Import card use it; no other application file (the web UI's is phase 23's).
+        // identifier, and no namespace of Beam but the flow's. The interactive console's files (phase 22a), since phase 22b the
+        // desktop GUI's Export and Import card and since phase 23 (D154) the web UI's transfer page with its Beam, session state and
+        // words use it; no other application file.
         private static readonly string[] CoreAndNetworkTypes =
         {
             "BeamSender", "BeamReceiver", "BeamReceived", "BeamCode", "BeamConnection", "BeamDeterministic", "BeamProtocol", "BeamCrypto", "BeamSession", "BeamTranscript",
@@ -91,7 +92,7 @@ namespace CampertronUnitTests.function.Beam
         };
 
         [Test]
-        public void TheApplications_UseBeamOnlyThroughItsFlow_TheInteractiveConsoleAndTheDesktopCardOnly()
+        public void TheApplications_UseBeamOnlyThroughItsFlow_TheInteractiveConsoleTheDesktopCardAndTheWebPageOnly()
         {
             string Root = RepositoryRoot();
             string Beam = Path.Join(Root, "CampertronLibrary", "function", "Transfer", "Beam") + Path.DirectorySeparatorChar;
@@ -127,10 +128,12 @@ namespace CampertronUnitTests.function.Beam
                 }
             }
             string[] Desktop = { "CampertronGUI/ViewModels/TransferViewModel.cs", "CampertronGUI/ViewModels/TransferViewModel.Beam.cs", "CampertronGUI/DesktopTransferWording.cs" };
-            Assert.That(Users.All(U => U.StartsWith("CampertronLibrary/function/Interactive/", StringComparison.Ordinal) || Desktop.Contains(U)), Is.True, string.Join(", ", Users));
+            Assert.That(Users.All(U => U.StartsWith("CampertronLibrary/function/Interactive/", StringComparison.Ordinal) || Desktop.Contains(U) || U.StartsWith("CampertronWeb/", StringComparison.Ordinal)), Is.True, string.Join(", ", Users));
             Assert.That(Users, Does.Contain("CampertronLibrary/function/Interactive/Transfer/InteractiveBeam.cs"));
             Assert.That(Users.Where(U => U.StartsWith("CampertronGUI/", StringComparison.Ordinal)), Is.EquivalentTo(Desktop));
-            Assert.That(Users.Any(U => U.StartsWith("CampertronWeb/", StringComparison.Ordinal) || U.StartsWith("CampertronConsole/", StringComparison.Ordinal)), Is.False);
+            string[] Web = { "CampertronWeb/Pages/Transfer.cshtml", "CampertronWeb/Pages/Transfer.cshtml.cs", "CampertronWeb/WebBeam.cs", "CampertronWeb/WebTransfer.cs", "CampertronWeb/WebTransferWording.cs" };
+            Assert.That(Users.Where(U => U.StartsWith("CampertronWeb/", StringComparison.Ordinal)), Is.EquivalentTo(Web));
+            Assert.That(Users.Any(U => U.StartsWith("CampertronConsole/", StringComparison.Ordinal)), Is.False);
             // no project gained a package
             Assert.That(File.ReadAllText(Path.Join(Root, "CampertronLibrary", "CampertronLibrary.csproj")).Split("<PackageReference").Length - 1, Is.EqualTo(4));
         }
