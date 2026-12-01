@@ -564,7 +564,7 @@ Test names refer to `CampertronUnitTests/function/RecDotOrg/data/LoadUnitTests.c
 - [V] `BeamBrowserTests` 4 tests, 7 cases (headless Chrome through `ChromeLaunch`, contained): the receiver and the send with the keyboard alone in Light and Dark (Tab order, focus rings, the page updating by itself to what arrived and to the receipt, the focus in the new status, announcements without the code, the code in no node of Chrome's accessibility tree until Spell); 320 and 1,280 pixels with nothing cut off or sideways; Copy shown where there is a clipboard and copying only when pressed.
 - [V] `BeamCrossInterfaceTests` 3 (Linux): web to web; console to web and web to console with the real `--interactive` console on pseudo-terminals; the same package applied by the console and by a web UI leaving the same files, byte for byte.
 - [V] `BeamCardTests.Web.cs` 2 (`CampertronGUITests`): desktop to web and web to desktop with a real web UI process, each receiver's files equal to the transfer core's own import of the same choices.
-- [V] Negative controls WB01 to WB56 (§EW).
+- [V] Negative controls WB01 to WB58 (§EW).
 
 ### Settings file writes: the YAML document editor (D39) and the safe writers (D40)
 - **Tests [V]:** `YamlDocumentTests`, `YamlDocumentPreservationTests`, `YamlDocumentRefusalTests`, `ConfigFileReplaceTests`, since D111 `ConfigFileReplaceSecretBackupTests`, `GeneralYamlTimestampTests`, `SettingsBootstrapTests`, `AtomicRefreshTests` (below).
