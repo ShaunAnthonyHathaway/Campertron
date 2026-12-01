@@ -41,8 +41,10 @@ namespace CampertronWebTests
 
         // the profile's preferences written before its first start (since TD-75): Safe Browsing's network service off, observed
         // fetching its keys from www.gstatic.com (the tests' pages are the suite's own, on loopback), and the spell checker off,
-        // observed downloading its dictionary from redirector.gvt1.com in the browser tests
-        internal const string Preferences = "{\"safebrowsing\":{\"enabled\":false},\"browser\":{\"enable_spellchecking\":false}}";
+        // observed downloading its dictionary from redirector.gvt1.com in the browser tests; since D153 the navigation error
+        // pages' web service off, whose DNS probe after a name error asks google.com of Google's public DNS (8.8.8.8, 8.8.4.4)
+        // directly, around the resolver rule, wherever the system's DNS configuration is one Chrome reads (Ubuntu's; CI run 454)
+        internal const string Preferences = "{\"safebrowsing\":{\"enabled\":false},\"browser\":{\"enable_spellchecking\":false},\"alternate_error_pages\":{\"enabled\":false}}";
 
         // what an inherited environment may say about a proxy, removed from the browser's own
         internal static readonly string[] ProxyVariables =

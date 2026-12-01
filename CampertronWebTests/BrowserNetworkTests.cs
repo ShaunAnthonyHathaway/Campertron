@@ -83,6 +83,8 @@ namespace CampertronWebTests
                 {
                     Assert.That(Prefs.RootElement.GetProperty("safebrowsing").GetProperty("enabled").GetBoolean(), Is.False);
                     Assert.That(Prefs.RootElement.GetProperty("browser").GetProperty("enable_spellchecking").GetBoolean(), Is.False);
+                    // the error pages' web service, whose DNS probe asks Google's public DNS directly (D153, CI run 454)
+                    Assert.That(Prefs.RootElement.GetProperty("alternate_error_pages").GetProperty("enabled").GetBoolean(), Is.False);
                 }
                 // a restarted instance keeps the profile the browser wrote, and gets a log of its own
                 File.WriteAllText(Path.Join(Profile, "Default", "Preferences"), "{\"kept\":true}");

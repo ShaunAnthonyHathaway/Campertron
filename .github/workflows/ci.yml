@@ -200,6 +200,10 @@ jobs:
           for run in containment-self-test contained-build contained-test; do
             echo "== $run"
             cat "$RUNNER_TEMP/$run/summary.txt" 2> /dev/null || echo "(no record)"
+            # what was recorded, where anything was: each destination beyond loopback and each DNS server asked (address,
+            # protocol and port only), and the processes and listeners left (their names and ports)
+            awk '/set (beyond4|beyond6|icmp4|icmp6|dns4|dns6) /,/^[[:space:]]*}/' "$RUNNER_TEMP/$run/nft.txt" 2> /dev/null | grep -vE '^[[:space:]]*(type|flags|size|[}])' || true
+            cat "$RUNNER_TEMP/$run/left-processes.txt" "$RUNNER_TEMP/$run/left-listeners.txt" 2> /dev/null || true
           done
           echo "== the web suite's browser evidence"
           cat CampertronWebTests/bin/Release/net11.0/browser-network-evidence.json 2> /dev/null || echo "(no record)"

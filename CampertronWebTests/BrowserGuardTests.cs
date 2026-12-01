@@ -12,46 +12,74 @@ namespace CampertronWebTests
     [NonParallelizable]
     public class BrowserGuardTests
     {
-        private static (HttpListener Server, string Root) Serve()
+        // the page the tests open: a listener of their own on 127.0.0.1 that answers every request with one fixed page. Not
+        // .NET's HttpListener, whose start looks up this computer's name, by DNS where the name service can't answer it from its
+        // files (Ubuntu's, as on GitHub's runners; CI run 454, D153): the containment counts that lookup, as it must
+        internal sealed class Page : IDisposable
         {
-            for (int Attempt = 0; ; Attempt++)
+            private readonly System.Net.Sockets.TcpListener _Listener;
+            private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
+            internal string Root { get; }
+
+            internal Page()
             {
-                var Probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-                Probe.Start();
-                int Port = ((IPEndPoint)Probe.LocalEndpoint).Port;
-                Probe.Stop();
-                var Server = new HttpListener();
-                string Root = "http://127.0.0.1:" + Port.ToString(CultureInfo.InvariantCulture) + "/";
-                Server.Prefixes.Add(Root);
-                try
+                _Listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+                _Listener.Start();
+                Root = "http://127.0.0.1:" + ((IPEndPoint)_Listener.LocalEndpoint).Port.ToString(CultureInfo.InvariantCulture) + "/";
+                _ = Task.Run(Serve);
+            }
+
+            private async Task Serve()
+            {
+                byte[] Body = "<!doctype html><title>synthetic</title><p>synthetic page</p><textarea>synthetic text</textarea>"u8.ToArray();
+                byte[] Head = System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: "
+                    + Body.Length.ToString(CultureInfo.InvariantCulture) + "\r\nConnection: close\r\n\r\n");
+                while (!_Stop.IsCancellationRequested)
                 {
-                    Server.Start();
-                }
-                catch (HttpListenerException) when (Attempt < 5)
-                {
-                    continue;
-                }
-                _ = Task.Run(async () =>
-                {
-                    while (Server.IsListening)
+                    System.Net.Sockets.TcpClient Client;
+                    try
                     {
-                        HttpListenerContext Context;
-                        try
-                        {
-                            Context = await Server.GetContextAsync();
-                        }
-                        catch (Exception Ended) when (Ended is HttpListenerException or ObjectDisposedException or InvalidOperationException)
-                        {
-                            return;
-                        }
-                        byte[] Page = "<!doctype html><title>synthetic</title><p>synthetic page</p><textarea>synthetic text</textarea>"u8.ToArray();
-                        Context.Response.ContentType = "text/html";
-                        Context.Response.ContentLength64 = Page.Length;
-                        await Context.Response.OutputStream.WriteAsync(Page);
-                        Context.Response.Close();
+                        Client = await _Listener.AcceptTcpClientAsync(_Stop.Token);
                     }
-                });
-                return (Server, Root);
+                    catch (Exception Ended) when (Ended is OperationCanceledException or ObjectDisposedException or System.Net.Sockets.SocketException or InvalidOperationException)
+                    {
+                        return;
+                    }
+                    _ = Task.Run(async () =>
+                    {
+                        using (Client)
+                        {
+                            try
+                            {
+                                System.Net.Sockets.NetworkStream Stream = Client.GetStream();
+                                // the request's head, up to its empty line (a GET has no body)
+                                var Buffer = new byte[8192];
+                                int Read = 0;
+                                while (Read < Buffer.Length && !System.Text.Encoding.ASCII.GetString(Buffer, 0, Read).Contains("\r\n\r\n", StringComparison.Ordinal))
+                                {
+                                    int Got = await Stream.ReadAsync(Buffer.AsMemory(Read), _Stop.Token);
+                                    if (Got == 0)
+                                    {
+                                        return;
+                                    }
+                                    Read += Got;
+                                }
+                                await Stream.WriteAsync(Head, _Stop.Token);
+                                await Stream.WriteAsync(Body, _Stop.Token);
+                            }
+                            catch (Exception Ended) when (Ended is IOException or OperationCanceledException or System.Net.Sockets.SocketException or ObjectDisposedException)
+                            {
+                                //the browser went away
+                            }
+                        }
+                    });
+                }
+            }
+
+            public void Dispose()
+            {
+                _Stop.Cancel();
+                _Listener.Stop();
             }
         }
 
@@ -79,7 +107,8 @@ namespace CampertronWebTests
         public async Task AChromesWholeLife_StartPageIdleAndEnd_StaysOnLoopback_AndLeavesNothing()
         {
             Chrome.Require();
-            (HttpListener Server, string Root) = Serve();
+            using var Server = new Page();
+            string Root = Server.Root;
             int Before = BrowserNetwork.Instances;
             int Violations = BrowserNetwork.Violations.Count;
             Chrome B = await Chrome.Start();
@@ -100,8 +129,7 @@ namespace CampertronWebTests
             finally
             {
                 await B.DisposeAsync();
-                Server.Stop();
-                Server.Close();
+                Server.Dispose();
             }
             Assert.That(Chrome.ProcessesOf(Folder, Binaries), Is.Empty, "no process of it is left");
             Assert.That(Directory.Exists(Folder), Is.False, "its profile, home, data and NetLog are gone");
@@ -129,8 +157,13 @@ namespace CampertronWebTests
             }
             Assert.That(Failed, Is.Not.Null, "the guard failed the test");
             Assert.That(Failed!.Message, Does.Contain("a request to http://campertron-td75.invalid/page").And.Not.Contain("cnry-4"));
-            Assert.That(BrowserNetwork.Violations.Count(V => V.StartsWith(Instance + ": ", StringComparison.Ordinal)), Is.GreaterThan(0));
-            // the attempt was this test's own: taken back, so the run's own check does not fail for it
+            // the attempt was this test's own: only it is taken back, so the run's own check does not fail for it; anything else
+            // the browser did meanwhile stays a violation (CI run 454: on Ubuntu, Chrome's DNS probe after the name error asked
+            // Google's public DNS directly, which a take-back of everything hid)
+            List<string> Found = BrowserNetwork.Of(Instance);
+            Assert.That(Found, Is.Not.Empty);
+            Assert.That(Found, Is.All.StartsWith("a request to http://campertron-td75.invalid/page (traffic annotation "),
+                "nothing but the test's own request: " + string.Join(" | ", Found));
             BrowserNetwork.Forget(Instance);
             Assert.That(Directory.Exists(B.Folder), Is.False);
         }
@@ -281,7 +314,8 @@ namespace CampertronWebTests
             {
                 Assert.Ignore("Linux's namespaces and seccomp only.");
             }
-            (HttpListener Server, string Root) = Serve();
+            using var Server = new Page();
+            string Root = Server.Root;
             Chrome B = await Chrome.Start();
             try
             {
@@ -322,7 +356,7 @@ namespace CampertronWebTests
             finally
             {
                 await B.DisposeAsync();
-                Server.Close();
+                Server.Dispose();
             }
         }
 
