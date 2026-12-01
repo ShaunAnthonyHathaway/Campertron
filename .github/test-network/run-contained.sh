@@ -22,8 +22,10 @@
 # Usage: run-contained.sh [--evidence DIR] [--self-test] [--] COMMAND [ARGUMENT...]
 # Exit: the command's own exit code when nothing beyond loopback was attempted and nothing was left; 3 when an attempt was
 # recorded or something was left running or listening; 4 when the containment could not be made (nothing was run). With
-# --self-test: 0 when each of its probes (a public IPv4, a LAN and a public IPv6 address, a DNS lookup) was recorded and what it
-# left behind (a process and, with Python, a listener) was found, else 5.
+# --self-test: 0 when each of its probes (a public IPv4, a LAN and a public IPv6 address, a DNS lookup, whichever resolver it
+# asked) was recorded, what it left behind (a process and, with Python, a listener) was found, and inside it the boundary held:
+# loopback answered on 127.0.0.1 (and on ::1 where the kernel has IPv6), the default routes led only into the dummy, no proxy
+# variable was set, /run was masked and both telemetry opt-outs were set; else 5.
 set -u
 
 Evidence=""
@@ -57,6 +59,22 @@ Gid=$(id -g)
 # bounded and dropped; it is judged when the run ends (below)
 if [ $SelfTest -eq 1 ]; then
     set -- bash -c '
+        # the boundary as the command sees it, one line each, judged below
+        {
+            for Address in 127.0.0.1 ::1; do
+                if [ "$Address" = ::1 ] && [ ! -e /proc/net/if_inet6 ]; then echo "loopback $Address: no IPv6 in this kernel"; continue; fi
+                if timeout 5 python3 -I -c "import socket, sys
+f = socket.AF_INET6 if \":\" in sys.argv[1] else socket.AF_INET
+s = socket.socket(f); s.bind((sys.argv[1], 0)); s.listen()
+c = socket.socket(f); c.connect(s.getsockname()[:2]); a, _ = s.accept(); a.sendall(b\"ok\")
+sys.exit(0 if c.recv(2) == b\"ok\" else 1)" "$Address" 2> /dev/null; then echo "loopback $Address: ok"; else echo "loopback $Address: FAILED"; fi
+            done
+            echo "default routes: $( { ip route show default; ip -6 route show default; } | awk "{ for (i = 1; i < NF; i++) if (\$i == \"dev\") print \$(i + 1) }" | sort -u | tr "\n" " ")"
+            echo "proxy variables: $(env | grep -ciE "^(http|https|all|no|auto)_proxy=")"
+            [ -e /run/systemd ] || [ -e /run/dbus ] && echo "/run: NOT masked" || echo "/run: masked"
+            echo "telemetry opt-outs: DOTNET_CLI_TELEMETRY_OPTOUT=${DOTNET_CLI_TELEMETRY_OPTOUT:-unset} AVALONIA_TELEMETRY_OPTOUT=${AVALONIA_TELEMETRY_OPTOUT:-unset}"
+            echo "name service: $(readlink -f /etc/resolv.conf 2> /dev/null): $( (awk "\$1 == \"nameserver\" { printf \"%s \", \$2 }" /etc/resolv.conf || echo "unreadable") 2> /dev/null)"
+        } > "$CAMPERTRON_SELF_TEST_RECORD"
         timeout 2 bash -c "echo > /dev/tcp/192.0.2.1/443" 2> /dev/null
         timeout 2 bash -c "echo > /dev/tcp/2001:db8::7/443" 2> /dev/null
         timeout 2 bash -c "echo > /dev/tcp/192.168.77.7/80" 2> /dev/null
@@ -70,6 +88,7 @@ if [ $SelfTest -eq 1 ]; then
         exit 0'
 fi
 
+export CAMPERTRON_SELF_TEST_RECORD="$Evidence/self-test.txt"
 unshare --user --map-root-user --net --mount --pid --fork --mount-proc bash -s -- "$Evidence" "$Uid" "$Gid" "$@" <<'CONTAINED'
 set -u
 Evidence=$1; Uid=$2; Gid=$3; shift 3
@@ -148,9 +167,18 @@ echo "run-contained.sh: evidence in $Evidence" >&2
 # the self-test judges itself: each probe it made must be in the record
 if [ $SelfTest -eq 1 ]; then
     Missed=""
-    for Expected in "192.0.2.1 . tcp . 443" "192.168.77.7 . tcp . 80" "2001:db8::7 . tcp . 443" "127.0.0.53 . udp"; do
+    for Expected in "192.0.2.1 . tcp . 443" "192.168.77.7 . tcp . 80" "2001:db8::7 . tcp . 443"; do
         grep -qF "$Expected" "$Evidence/nft.txt" 2> /dev/null || Missed="$Missed [$Expected]"
     done
+    # the lookup's DNS packet, to whichever resolver it asked (/etc/resolv.conf's, or glibc's 127.0.0.1 where /run masked it)
+    awk '/set (dns4|dns6) /,/}/' "$Evidence/nft.txt" 2> /dev/null | grep -q "elements" || Missed="$Missed [a DNS packet]"
+    cat "$Evidence/self-test.txt" >&2 2> /dev/null
+    for Line in "loopback 127.0.0.1: ok" "default routes: ctn0 " "proxy variables: 0" "/run: masked" \
+        "telemetry opt-outs: DOTNET_CLI_TELEMETRY_OPTOUT=1 AVALONIA_TELEMETRY_OPTOUT=1"; do
+        grep -qxF "$Line" "$Evidence/self-test.txt" 2> /dev/null || Missed="$Missed [$Line]"
+    done
+    grep -qE "^loopback ::1: (ok|no IPv6 in this kernel)$" "$Evidence/self-test.txt" 2> /dev/null || Missed="$Missed [loopback ::1]"
+
     grep -q "sleep" "$Evidence/left-processes.txt" 2> /dev/null || Missed="$Missed [a process left]"
     if command -v python3 > /dev/null 2>&1 && ! grep -q "LISTEN" "$Evidence/left-listeners.txt" 2> /dev/null; then
         Missed="$Missed [a listener left]"
@@ -159,7 +187,7 @@ if [ $SelfTest -eq 1 ]; then
         echo "run-contained.sh: self-test FAILED (exit $Code; not recorded:${Missed:- nothing})" >&2
         exit 5
     fi
-    echo "run-contained.sh: self-test passed: a public IPv4, a LAN and a public IPv6 address and a DNS lookup were each recorded and refused, and what it left (a process, a listener) was found" >&2
+    echo "run-contained.sh: self-test passed: a public IPv4, a LAN and a public IPv6 address and a DNS lookup were each recorded and refused, what it left (a process, a listener) was found, and the boundary held (loopback, routes, no proxy, /run masked, telemetry off)" >&2
     exit 0
 fi
 exit $Code

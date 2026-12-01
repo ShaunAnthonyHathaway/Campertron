@@ -24,6 +24,11 @@ jobs:
     name: Restore, build, test, vulnerability scan
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # TD-76: Avalonia's build telemetry (Avalonia.BuildServices' AvaloniaStats task, before CoreCompile in each project that
+    # uses Avalonia: CampertronGUI and CampertronGUITests) is off for this job's restore, build and tests and their child
+    # processes. The Windows job below builds no Avalonia project.
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: "1"
 
     steps:
       # The full history and the tags: the documentation-policy checks below compare the documents with the
@@ -96,6 +101,25 @@ jobs:
             *) echo "::error title=Documentation policy::check-docs.sh exited with an unexpected code ($rc)"; exit "$rc" ;;
           esac
 
+      # TD-75 (ER-51): the build and the tests run inside .github/test-network/run-contained.sh: unprivileged user, network,
+      # mount and PID namespaces where nothing beyond loopback can be reached, every attempt (and every DNS packet) is
+      # recorded and fails the step, and what is left running fails it too. Its self-test must pass on this runner first:
+      # each probe beyond loopback recorded and dropped, what it left found. If the containment can't be made here, this step
+      # fails the job: the tests never run uncontained. The runner's facts are printed for the record.
+      - name: Check the test containment
+        run: |
+          set -euo pipefail
+          echo "Runner: ${ImageOS:-unknown} ${ImageVersion:-unknown}; kernel $(uname -r); user $(id -un) ($(id -u))"
+          for tool in unshare nft ip ss google-chrome; do
+            echo "$tool: $(command -v "$tool" || echo missing): $("$tool" --version 2>&1 | head -n 1 || true)"
+          done
+          for key in kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone user.max_user_namespaces user.max_net_namespaces; do
+            echo "$key = $(sysctl -n "$key" 2> /dev/null || echo absent)"
+          done
+          echo "resolv.conf nameservers: $(awk '$1 == "nameserver" { printf "%s ", $2 }' /etc/resolv.conf)"
+          bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/containment-self-test" --self-test
+          cat "$RUNNER_TEMP/containment-self-test/containment.txt" "$RUNNER_TEMP/containment-self-test/summary.txt"
+
       # setup-dotnet only installs the SDK; the root global.json decides which installed SDK dotnet uses
       # (a stable .NET 11 SDK, decision D31). The runner image also has other SDKs installed.
       - name: Set up .NET 11 SDK
@@ -131,21 +155,40 @@ jobs:
           check_package_policy "${assets[@]}"
           echo "Package policy passed for ${#assets[@]} projects."
 
+      # Contained (TD-75, TD-76): offline, from the packages restored above; an attempt beyond loopback (Avalonia's build
+      # telemetry would be one) or a process left (its collector) fails the step.
       - name: Build (Release)
-        run: dotnet build Campertron.sln --configuration Release --no-restore
+        run: bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/contained-build" -- dotnet build Campertron.sln --configuration Release --no-restore
 
       # The tests are integration tests: they extract the embedded SQLite
       # database (about 226 MB) and write through LocalApplicationData, which
       # XDG_DATA_HOME isolates in the runner's temp directory. No test reaches
-      # the network: the unit tests' NoLiveNetwork guard fails the run if one
-      # does. A missing XDG_DATA_HOME folder is created (D37); the step makes it.
+      # the network: each suite's NoLiveNetwork guard fails the run if one
+      # does, and since TD-75 the three suites run contained (the containment
+      # above), offline, --no-build. A missing XDG_DATA_HOME folder is created
+      # (D37); the step makes it.
       - name: Test (Release)
         env:
           XDG_DATA_HOME: ${{ runner.temp }}/campertron-data
         timeout-minutes: 15
         run: |
           mkdir -p "$XDG_DATA_HOME"
-          dotnet test Campertron.sln --configuration Release --no-build --blame-hang-timeout 10m
+          bash .github/test-network/run-contained.sh --evidence "$RUNNER_TEMP/contained-test" -- dotnet test Campertron.sln --configuration Release --no-build --blame-hang-timeout 10m
+
+      # The contained runs' record (TD-75): each run's summary (attempts beyond loopback and DNS packets recorded, processes
+      # and listeners left) and the web suite's sanitized browser evidence (hosts, counts and kinds only: no NetLog, query,
+      # header or packet). Then the records are removed.
+      - name: Show the containment's record
+        if: always()
+        run: |
+          set -uo pipefail
+          for run in containment-self-test contained-build contained-test; do
+            echo "== $run"
+            cat "$RUNNER_TEMP/$run/summary.txt" 2> /dev/null || echo "(no record)"
+          done
+          echo "== the web suite's browser evidence"
+          cat CampertronWebTests/bin/Release/net11.0/browser-network-evidence.json 2> /dev/null || echo "(no record)"
+          rm -rf "$RUNNER_TEMP/containment-self-test" "$RUNNER_TEMP/contained-build" "$RUNNER_TEMP/contained-test"
 
       # Scan every PackageReference-based project in the solution. docker-compose.dcproj
       # is not a PackageReference project and is skipped instead of failing the job.
