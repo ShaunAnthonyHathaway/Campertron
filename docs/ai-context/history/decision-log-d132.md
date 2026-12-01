@@ -323,7 +323,7 @@ Further: the authentication over the complete transcript, the version, the roles
 
 (7) **Found on the way, recorded:** a network namespace alone leaves the host's resolver reachable through /run (the script masks it); Avalonia's build telemetry runs in every build of the GUI project, CI's included, unless `AVALONIA_TELEMETRY_OPTOUT=1` is set (TD-76, open: the script sets it; the workflows' builds need a workflow change).
 
-**Evidence:** the NetLogs and nftables records of the baseline, each experiment and the corrected suite, the tests and the negative controls WN01 to WN37 (`validation/eu_v0.4.0.md` §EU).
+**Evidence:** the NetLogs and nftables records of the baseline, each experiment and the corrected suite, the tests and the negative controls WN01 to WN43 (`validation/eu_v0.4.0.md` §EU).
 
 **Stated rationale:** the maintainer's: attempted external communication counts, not only successful; defense in depth; and no claim of zero attempts that the evidence does not support.
 
