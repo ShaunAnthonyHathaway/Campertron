@@ -13,8 +13,10 @@
 #   and Avalonia's build telemetry off (DOTNET_CLI_TELEMETRY_OPTOUT=1, AVALONIA_TELEMETRY_OPTOUT=1: a build of the GUI project
 #   otherwise looks up Avalonia's service and leaves its collector running, TD-76), the .NET SDK's periodic check of its own
 #   vulnerabilities off (DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true, D153: once its cache is a day old any dotnet command asks
-#   builds.dotnet.microsoft.com; only "true" turns it off, "1" does not), and CAMPERTRON_TEST_CONTAINED=1, which the web
-#   suite's ContainmentTests check;
+#   builds.dotnet.microsoft.com; only "true" turns it off, "1" does not), its background check for workload updates off
+#   (DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true, D153: where its home has no check of the last day, as on a new runner,
+#   dotnet build asks api.nuget.org; CI run 453), and CAMPERTRON_TEST_CONTAINED=1, which the web suite's ContainmentTests
+#   check;
 # - the command runs as the invoking user's own uid and gid, never as root (a run as uid 0 would skip the tests of file
 #   permissions, and the containment is unprivileged by design: run as root, the script refuses);
 # - nftables counts every packet beyond loopback and every DNS packet (counters "beyond" and "dns"), beside the sets above;
@@ -33,7 +35,7 @@
 # --self-test: 0 when each of its probes (a public IPv4, a LAN and a public IPv6 address, a DNS lookup, whichever resolver it
 # asked) was recorded and counted, what it left behind (a process and, with Python, a listener) was found, and inside it the
 # boundary held: loopback answered on 127.0.0.1 (and on ::1 where the kernel has IPv6), the default routes led only into the
-# dummy, no proxy variable was set, /run was masked, the three opt-outs were set and it ran as the invoking user; 4 when the
+# dummy, no proxy variable was set, /run was masked, the opt-outs were set and it ran as the invoking user; 4 when the
 # containment could not be made; else 5.
 set -u
 
@@ -87,6 +89,7 @@ sys.exit(0 if c.recv(2) == b\"ok\" else 1)" "$Address" 2> /dev/null; then echo "
             [ -e /run/systemd ] || [ -e /run/dbus ] && echo "/run: NOT masked" || echo "/run: masked"
             echo "telemetry opt-outs: DOTNET_CLI_TELEMETRY_OPTOUT=${DOTNET_CLI_TELEMETRY_OPTOUT:-unset} AVALONIA_TELEMETRY_OPTOUT=${AVALONIA_TELEMETRY_OPTOUT:-unset}"
             echo "SDK vulnerability check: DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=${DOTNET_SDK_VULNERABILITY_CHECK_DISABLE:-unset}"
+            echo "SDK workload check: DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=${DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE:-unset}"
             echo "user: $(id -u)"
             echo "name service: $(readlink -f /etc/resolv.conf 2> /dev/null): $( (awk "\$1 == \"nameserver\" { printf \"%s \", \$2 }" /etc/resolv.conf || echo "unreadable") 2> /dev/null)"
         } > "$CAMPERTRON_SELF_TEST_RECORD"
@@ -159,7 +162,8 @@ table inet contained {
 NFT
 { echo "# interfaces"; ip -br addr; echo "# routes"; ip route; ip -6 route; } > "$Evidence/containment.txt"
 for Name in HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy auto_proxy AUTO_PROXY; do unset "$Name"; done
-export DOTNET_CLI_TELEMETRY_OPTOUT=1 AVALONIA_TELEMETRY_OPTOUT=1 DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true DOTNET_NOLOGO=1 \
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 AVALONIA_TELEMETRY_OPTOUT=1 DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true \
+    DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true DOTNET_NOLOGO=1 \
     CAMPERTRON_TEST_CONTAINED=1 XDG_RUNTIME_DIR="/run/user/$Uid"
 unset DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS
 # a build inside leaves no server of its own behind (MSBuild's nodes, its server, the compiler's): they would outlive the command
@@ -239,7 +243,8 @@ if [ $SelfTest -eq 1 ]; then
     grep -qxF "processes in the containment's namespaces after its end: 0" "$Evidence/summary.txt" 2> /dev/null || Missed="$Missed [nothing left in its namespaces]"
     for Line in "loopback 127.0.0.1: ok" "default routes: ctn0 " "proxy variables: 0" "/run: masked" \
         "telemetry opt-outs: DOTNET_CLI_TELEMETRY_OPTOUT=1 AVALONIA_TELEMETRY_OPTOUT=1" \
-        "SDK vulnerability check: DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true" "user: $Uid"; do
+        "SDK vulnerability check: DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true" \
+        "SDK workload check: DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true" "user: $Uid"; do
         grep -qxF "$Line" "$Evidence/self-test.txt" 2> /dev/null || Missed="$Missed [$Line]"
     done
     grep -qE "^loopback ::1: (ok|no IPv6 in this kernel)$" "$Evidence/self-test.txt" 2> /dev/null || Missed="$Missed [loopback ::1]"

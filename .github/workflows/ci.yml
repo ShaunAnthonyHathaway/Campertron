@@ -158,7 +158,7 @@ jobs:
       # user, network, mount and PID namespaces where nothing beyond loopback can be reached, every packet beyond it and every
       # DNS packet counted and failing the step, what is left running or listening failing it too), offline from the packages
       # restored above (--no-restore, --no-build), .NET's and Avalonia's telemetry and the SDK's periodic vulnerability check
-      # off. The runner's AppArmor forbids the unprivileged user namespace, so ci-userns-window.sh opens it for this command
+      # and workload-update check off (CI run 453: on a new runner the latter asks api.nuget.org from the build). The runner's AppArmor forbids the unprivileged user namespace, so ci-userns-window.sh opens it for this command
       # only: it records kernel.apparmor_restrict_unprivileged_userns, sets it to 0 with sudo (its only privileged command),
       # verifies it, runs the command as the runner's own user, then restores and verifies the value on every end (a failure,
       # a cancel's or a timeout's signal: exec makes it the step's own process, which GitHub signals) before the step can

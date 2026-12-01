@@ -399,6 +399,8 @@ namespace CampertronWebTests
             Assert.That(Environment.GetEnvironmentVariable("AVALONIA_TELEMETRY_OPTOUT"), Is.EqualTo("1"));
             // the literal value the SDK reads: "1" would leave its periodic check on (D153)
             Assert.That(Environment.GetEnvironmentVariable("DOTNET_SDK_VULNERABILITY_CHECK_DISABLE"), Is.EqualTo("true"));
+            // the SDK's background check for workload updates, which asks api.nuget.org from a build (CI run 453)
+            Assert.That(Environment.GetEnvironmentVariable("DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE"), Is.EqualTo("true"));
             Assert.That(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"), Is.Null);
             Assert.That(Directory.Exists("/run/user") ? Directory.EnumerateFileSystemEntries("/run/user", "bus", SearchOption.AllDirectories) : Enumerable.Empty<string>(),
                 Is.Empty, "no session bus in the runtime folder");

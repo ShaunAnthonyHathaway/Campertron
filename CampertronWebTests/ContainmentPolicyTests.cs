@@ -159,9 +159,15 @@ namespace CampertronWebTests
             }
             // the SDK's opt-out is the containment's, literally "true" (the SDK ignores "1")
             string Contained = Text(".github", "test-network", "run-contained.sh");
-            Assert.That(Contained, Does.Contain("DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true DOTNET_NOLOGO=1"));
+            Assert.That(Contained, Does.Contain("DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true \\\n    DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true DOTNET_NOLOGO=1"));
             Assert.That(Contained, Does.Not.Contain("DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=1"));
             Assert.That(Contained, Does.Contain("\"SDK vulnerability check: DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true\""), "the self-check requires it");
+            // and the SDK's background check for workload updates, which asks api.nuget.org from a build (CI run 453)
+            Assert.That(Contained, Does.Contain("\"SDK workload check: DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true\""), "the self-check requires it");
+            foreach (string File_ in new[] { "ci.yml", "release.yml" })
+            {
+                Assert.That(Text(".github", "workflows", File_), Does.Not.Contain("DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE"), File_ + ": the containment's, not a job's");
+            }
         }
 
         [Test]
