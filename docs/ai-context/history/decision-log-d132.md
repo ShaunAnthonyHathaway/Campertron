@@ -357,6 +357,6 @@ Further: the authentication over the complete transcript, the version, the roles
 (8) **Tests:** the web suite's `BeamPageTests`, `BeamAccessibilityTests`, `BeamBrowserTests` and `BeamCrossInterfaceTests`, and the GUI suite's desktop-to-web and web-to-desktop tests with a real web UI process; the web Local-network cases only in an isolated namespace (`CAMPERTRON_BEAM_LAN_TEST`, `CAMPERTRON_BEAM_LAN_TEST6`), as the network layer's are; the boundary tests widened to the web adapter's files by name.
 (9) **Not done, each with its own approval:** the release workflow's Beam step in the image's smoke test (BM-K) and the image's documentation of the port (`v0.4.0-beam.md` §Open items); the containment for `release.yml`'s verify job (D153 (6)).
 
-**Evidence:** the local contained runs, the namespace run, the cross-interface runs, the browser runs and the negative controls WB01 to WB58; the pull request's CI and Release dry run (`validation/eu_v0.4.0.md` §EW).
+**Evidence:** the local contained runs, the namespace run, the cross-interface runs, the browser runs and the negative controls WB01 to WB59; the pull request's CI and Release dry run (`validation/eu_v0.4.0.md` §EW).
 
 **Stated rationale:** the maintainer's: complete practical Beam in the web UI through the shared core only, the receiver's person alone deciding; no second transfer, preview, confirmation, apply, lock or recovery; the web UI's protection never weakened and never bypassed by a pairing code; v0.4.0's scope locked.

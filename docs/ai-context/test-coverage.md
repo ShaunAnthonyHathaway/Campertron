@@ -101,8 +101,8 @@ The documentation-policy number is the number of `PASS` lines of `.github/docs-p
 |---|---|---|---|---|---|
 | `CampertronUnitTests` | 153 | 2,205 | 3,696 | 3,664 passed, 32 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
 | `CampertronGUITests` | 44 | 485 | 742 | 742 passed inside `.github/test-network/run-contained.sh` (CI's too); outside it 741 passed, 1 skipped (`ContainmentEnvironmentTests`) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (headless, Linux only) |
-| `CampertronWebTests` | 54 | 434 | 653 | 651 passed and 2 skipped inside the script (CI's too: `BeamPageTests`' two Local-network cases, which run only in an isolated namespace); outside it 649 passed, 4 skipped (those two, `ContainmentTests`, `ContainmentScriptTests`' nested lookup) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
-| The three .NET test projects | 251 | 3,124 | 5,091 | 5,057 passed, 34 skipped (inside the script) | |
+| `CampertronWebTests` | 55 | 439 | 671 | 669 passed and 2 skipped inside the script (CI's too: `BeamPageTests`' two Local-network cases, which run only in an isolated namespace); outside it 667 passed, 4 skipped (those two, `ContainmentTests`, `ContainmentScriptTests`' nested lookup) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
+| The three .NET test projects | 252 | 3,129 | 5,109 | 5,075 passed, 34 skipped (inside the script) | |
 | Release policy (`.github/release-policy/test-release-policy.sh`) | — | 908 | — | 908 passed | `release.yml`'s `verify` job on every trigger (pull-request and manual dry runs too); not `ci.yml` |
 | Web mode's release smoke harness (`.github/release-policy/test-web-smoke.py`, Python, Linux only; one case of the release policy) | 6 | 76 | — | 76 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-web-smoke.py`; since D102 |
 | The Windows CI job's test summary (`.github/release-policy/test-windows-test-summary.py`, Python, any platform; one case of the release policy) | 1 | 24 | — | 24 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-windows-test-summary.py`; since D137 (17 until D149) |
@@ -168,6 +168,7 @@ The release-policy suite had 419 cases there, 465 since D59 (roadmap step 10, Ph
 - **Network:** no test reaches the network; `NoLiveNetwork` fails the run otherwise (`repository-map.md` §CampertronUnitTests).
 
 Beam in the web UI (D154, §EW) added the web UI's `BeamPageTests` (26 tests, 28 cases, two of them only in an isolated network namespace), `BeamAccessibilityTests` (21 steps in 1 test), `BeamBrowserTests` (4 tests, 7 cases, headless Chrome) and `BeamCrossInterfaceTests` (3, the console on pseudo-terminals), two cases of `WebHandlerTests` (the two Beam handlers with the key derivations' limits) and two GUI tests (`BeamCardTests.Web.cs`, a real web UI process), with the helper `BeamTestClock`; it adapted, without changing their counts, `TransferPageTests` (the card's and the start's two Beam buttons; Beam's web adapter types), `SystemPageTests` (the card's buttons), `LivePagesTests` (the transfer page among the live pages), `BeamBoundaryTests`, `BeamNetworkBoundaryTests` and `TransferBoundaryTests` (the web adapter's files by name), and the GUI's `DesktopTransferWording` (words moved into `BeamFlowWording`, text unchanged).
+CI run 459's tests-only correction (§EW) added `LiveKeysTests` (5 tests, 18 cases) and changed three tests' lists of another run's keys, their assertions unchanged.
 
 ## Test classes
 One row per class: its project, its file, its tests and cases, and its cases that skip on Linux.
@@ -289,6 +290,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `BeamAccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/BeamAccessibilityTests.cs` | 1 | 1 | — |
 | `BeamBrowserTests` | `CampertronWebTests` | `CampertronWebTests/BeamBrowserTests.cs` | 4 | 7 | — |
 | `BeamCrossInterfaceTests` | `CampertronWebTests` | `CampertronWebTests/BeamCrossInterfaceTests.cs` | 3 | 3 | — |
+| `LiveKeysTests` | `CampertronWebTests` | `CampertronWebTests/LiveKeysTests.cs` | 5 | 18 | — |
 | `MonitoringAccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/MonitoringAccessibilityTests.cs` | 1 | 1 | — |
 | `MonitoringPageTests` | `CampertronWebTests` | `CampertronWebTests/MonitoringPageTests.cs` | 19 | 19 | — |
 | `SystemPageTests` | `CampertronWebTests` | `CampertronWebTests/SystemPageTests.cs` | 20 | 20 | — |
@@ -564,7 +566,8 @@ Test names refer to `CampertronUnitTests/function/RecDotOrg/data/LoadUnitTests.c
 - [V] `BeamBrowserTests` 4 tests, 7 cases (headless Chrome through `ChromeLaunch`, contained): the receiver and the send with the keyboard alone in Light and Dark (Tab order, focus rings, the page updating by itself to what arrived and to the receipt, the focus in the new status, announcements without the code, the code in no node of Chrome's accessibility tree until Spell); 320 and 1,280 pixels with nothing cut off or sideways; Copy shown where there is a clipboard and copying only when pressed.
 - [V] `BeamCrossInterfaceTests` 3 (Linux): web to web; console to web and web to console with the real `--interactive` console on pseudo-terminals; the same package applied by the console and by a web UI leaving the same files, byte for byte.
 - [V] `BeamCardTests.Web.cs` 2 (`CampertronGUITests`): desktop to web and web to desktop with a real web UI process, each receiver's files equal to the transfer core's own import of the same choices.
-- [V] Negative controls WB01 to WB58 (§EW).
+- [V] `LiveKeysTests` 5 tests, 18 cases (CI run 459's tests-only correction, §EW): the live pages' tests' keys of another run (`LiveKeys`), each another valid key for every composition of the random name, digits only, all zeros and all `f` included; a text that is no name refused. `ResultsLiveTests`, `SystemLiveTests` and `MonitoringLiveTests` ask with them, each list first checked to hold no key of the run itself.
+- [V] Negative controls WB01 to WB59 (§EW).
 
 ### Settings file writes: the YAML document editor (D39) and the safe writers (D40)
 - **Tests [V]:** `YamlDocumentTests`, `YamlDocumentPreservationTests`, `YamlDocumentRefusalTests`, `ConfigFileReplaceTests`, since D111 `ConfigFileReplaceSecretBackupTests`, `GeneralYamlTimestampTests`, `SettingsBootstrapTests`, `AtomicRefreshTests` (below).
