@@ -10,7 +10,7 @@
 #    other value is refused;
 # 2. sudo for the sysctl's two writes only (sudo -n sysctl -q -w, to 0 and back), never for the command or anything else;
 # 3. verifies the value is 0 before the command starts, else the command never starts;
-# 4. runs the command as the runner's own user, in a process group of its own;
+# 4. runs the command as the runner's own user, in a process group of its own, its SIGINT and SIGQUIT not ignored;
 # 5. on every end (the command's, a failure, SIGINT, SIGTERM or SIGHUP, as GitHub sends a cancelled or timed-out step), first
 #    restores the starting value and verifies it, then stops what is left of the command;
 # 6. fails when the value could not be restored or verified, whatever the command's result.
@@ -149,8 +149,10 @@ if [ "$Original" = 1 ]; then
     say "$Key relaxed to 0 (verified) for the contained command only"
 fi
 
-# the command, in a process group of its own (setsid), as this user; wait is interrupted by a signal, so the traps run at once
-setsid "$@" &
+# the command, in a process group of its own (setsid), as this user, with SIGINT and SIGQUIT at their defaults (bash ignores both
+# in what it starts with &, and the command's own tests and consoles would inherit that); wait is interrupted by a signal, so
+# the traps run at once
+( trap - INT QUIT; exec setsid "$@" ) &
 Child=$!
 set +e
 wait "$Child"

@@ -135,7 +135,7 @@ namespace CampertronWebTests
                 Is.EqualTo(new[] { "write() { sudo -n sysctl -q -w \"$Key=$1\"; }" }), "one privileged command: the sysctl's write");
             Assert.That(Wrapper, Does.Contain("Key=kernel.apparmor_restrict_unprivileged_userns"));
             Assert.That(Code.Count(L => Regex.IsMatch(L, @"\bwrite \S")), Is.EqualTo(3), "to 0, back to the starting value, and the backstop's");
-            Assert.That(Wrapper, Does.Contain("setsid \"$@\" &"), "the command as this user, in a group of its own");
+            Assert.That(Wrapper, Does.Contain("( trap - INT QUIT; exec setsid \"$@\" ) &"), "the command as this user, in a group of its own, SIGINT not ignored");
             Assert.That(Wrapper, Does.Contain("trap on_exit EXIT").And.Contain("trap 'on_signal INT 2' INT").And.Contain("trap 'on_signal TERM 15' TERM").And.Contain("trap 'on_signal HUP 1' HUP"));
             Assert.That(Wrapper, Does.Contain("set -euo pipefail"));
         }

@@ -184,10 +184,13 @@ namespace CampertronWebTests
             RequireLinux();
             using var Stand_ = new Stand();
             string Saw = Path.Join(Stand_.Folder, "saw");
-            string Output = Window(Stand_, null, "1", "cat \"$STAND_STATE\" > " + Saw + "; id -u >> " + Saw, out int Code);
+            string Output = Window(Stand_, null, "1", "cat \"$STAND_STATE\" > " + Saw + "; id -u >> " + Saw + "; awk '/^SigIgn:/ { print $2 }' /proc/self/status >> " + Saw, out int Code);
             Assert.That(Code, Is.EqualTo(0), Output);
             string Own = File.ReadAllLines("/proc/self/status").Single(L => L.StartsWith("Uid:", StringComparison.Ordinal)).Split('\t', StringSplitOptions.RemoveEmptyEntries)[1];
-            Assert.That(File.ReadAllLines(Saw), Is.EqualTo(new[] { "0", Own }), "the command ran after the value was 0, as this user");
+            Assert.That(File.ReadAllLines(Saw)[..2], Is.EqualTo(new[] { "0", Own }), "the command ran after the value was 0, as this user");
+            // SIGINT (2) and SIGQUIT (3) not ignored in the command, whatever bash does to what it starts with & (its consoles' Ctrl+C)
+            ulong Ignored = System.Convert.ToUInt64(File.ReadAllLines(Saw)[2], 16);
+            Assert.That(Ignored & 0x6UL, Is.EqualTo(0UL), "SIGINT and SIGQUIT at their defaults in the command");
             Assert.That(Own, Is.Not.EqualTo("0"), "not as root");
             Assert.That(Stand_.Value, Is.EqualTo("1"), "restored");
             Assert.That(Stand_.SudoCalls, Is.EqualTo(BothWrites), "sudo for the sysctl's two writes only");
@@ -277,6 +280,13 @@ namespace CampertronWebTests
             File.WriteAllText(Stand_.State, "1\n");
             string Child = Path.Join(Stand_.Folder, "child");
             ProcessStartInfo Info = Stand_.Info("ci-userns-window.sh", "--record", Stand_.Record, "--", "/bin/bash", "-c", "echo $$ > " + Child + "; sleep 60; echo not-stopped");
+            // as GitHub's step process: SIGINT and SIGQUIT at their defaults, whatever this test process inherited (a shell's &
+            // ignores them, and bash can't trap a signal ignored when it started)
+            Info.ArgumentList.Insert(0, "/bin/bash");
+            Info.ArgumentList.Insert(0, "import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); signal.signal(signal.SIGQUIT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])");
+            Info.ArgumentList.Insert(0, "-c");
+            Info.ArgumentList.Insert(0, "-I");
+            Info.FileName = "/usr/bin/python3";
             using Process Started = Process.Start(Info)!;
             Task<string> Out = Started.StandardOutput.ReadToEndAsync(), Err = Started.StandardError.ReadToEndAsync();
             var Clock = Stopwatch.StartNew();

@@ -407,7 +407,7 @@ namespace CampertronWebTests
             {
                 //it is killed below
             }
-            if (!Browser.WaitForExit(5000))
+            if (!Browser.WaitForExit(15000))
             {
                 Browser.Kill(entireProcessTree: true);
                 Browser.WaitForExit(5000);
@@ -468,7 +468,9 @@ namespace CampertronWebTests
                 //it closes anyway
             }
             _Stop.Cancel();
-            if (!_Process.WaitForExit(5000))
+            // its own close, given time (D153): a browser killed now leaves its NetLog cut, and a residual request still open in
+            // a cut log has no evidence of its refusal or of its cancellation at the close, which fails the run
+            if (!_Process.WaitForExit(15000))
             {
                 _Process.Kill(entireProcessTree: true);
                 _Process.WaitForExit(5000);
