@@ -18,6 +18,10 @@
 // (Cancel, a start, a stop, the end). Its words are the page's (the attributes of #live); the time of the last update is
 // the browser's own.
 //
+// Since D154 (Beam's receiver, which is such an operation) it also shows the page's own Copy buttons (rendered hidden, with the
+// text to copy) where the browser gives the page a clipboard, and copies a button's text only when the person presses it, saying
+// the result in the page's own words (never the text copied). It never writes to the clipboard by itself.
+//
 // No library, nothing from another site, no inline code: the web UI serves this file itself, for a signed-in session only,
 // under its Content-Security-Policy (script-src 'self', connect-src 'self').
 (function () {
@@ -367,6 +371,7 @@
     //for no script can take another number of lines than the script's (a narrow window, another font, a later time),
     //and a line that changed after it would move the page under the user
     begin();
+    copyButtons();
     window.scrollTo(X, Y);
     //the focus was on a control of a replaced part (Cancel, Stop, a link): it goes to the same control, else to the
     //status; never anywhere when it was not in a replaced part
@@ -431,6 +436,32 @@
     Current.schedule(Current.Interval);
   }
 
+  // the page's Copy buttons (data-copy-text): shown only where the browser gives the page a clipboard (a secure context: this
+  // computer's own address, or HTTPS through a reverse proxy); elsewhere they stay hidden and the text is selected instead
+  function copyButtons() {
+    if (!(window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText)) {
+      return;
+    }
+    var Buttons = document.querySelectorAll('button[data-copy-text]');
+    for (var i = 0; i < Buttons.length; i++) {
+      Buttons[i].removeAttribute('hidden');
+    }
+  }
+
+  //a press of a Copy button: its text to the clipboard, its result in the page's words in #beam-copy-status (never the text)
+  document.addEventListener('click', function (Event) {
+    var Button = Event.target && Event.target.closest ? Event.target.closest('button[data-copy-text]') : null;
+    if (!Button || Button.hasAttribute('hidden') || !navigator.clipboard) {
+      return;
+    }
+    var Status = document.getElementById('beam-copy-status');
+    navigator.clipboard.writeText(Button.getAttribute('data-copy-text') || '').then(function () {
+      setText(Status, Button.getAttribute('data-copied') || '');
+    }, function () {
+      setText(Status, Button.getAttribute('data-copy-failed') || '');
+    });
+  });
+
   //a form that is sent leaves the page (Cancel, Start, Stop, the choice, Sign out): nothing more is asked meanwhile
   document.addEventListener('submit', function () {
     if (Current) {
@@ -450,4 +481,5 @@
   });
 
   begin();
+  copyButtons();
 }());

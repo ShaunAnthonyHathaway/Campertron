@@ -103,6 +103,34 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         internal const string SendQuestion = "Send these settings now?";
         internal const string NothingSent = "Nothing was sent.";
 
+        // ---- the fields and controls of a window or a page (since phase 23, D154: the desktop GUI's and the web UI's, written once) ----
+
+        internal const string SendHelp = "Choose what to send, then type the address, the port and the pairing code another Campertron's receiver shows. Nothing is sent until you confirm it.";
+        internal const string ReceiveHelp = "Start a receiver for one transfer: it shows an address, a port and a pairing code to type at the sender. What arrives changes nothing until you confirm it.";
+        internal const string ReceiverHeading = "The receiver";
+        internal const string SendNowLabel = "Send now";
+        internal const string AddressField = "The receiver's address";
+        internal const string AddressFieldHelp = "The IP address the receiver shows, such as 192.168.1.20 or 127.0.0.1; never a name.";
+        internal const string PortField = "The receiver's port";
+        internal const string CodeField = "Pairing code";
+        internal const string CodeFieldHelp = "The 12 letters and digits the receiver shows; hyphens, spaces and letter case don't matter. It is not shown as you type.";
+        internal const string ReceivePortField = "Port";
+        internal const string StartReceiverLabel = "Start the receiver";
+        internal const string StartReceiverHelp = "Starts listening for one transfer, for at most 10 minutes. Nothing is changed until you confirm what arrives.";
+        internal const string StopReceiverLabel = "Stop the receiver";
+        // the code on screen is kept out of the accessibility tree; this is the explicit way to hear it
+        internal const string SpellCodeLabel = "Spell the pairing code";
+        internal const string SpellCodeHelp = "Shows the pairing code once more with its characters one by one, and moves the focus to it, so that a screen reader reads it.";
+        internal const string SpelledLabel = "The pairing code, character by character";
+        internal static string Spelled(string Code) => string.Join(" ", Code.Select(C => C == '-' ? "," : C.ToString()));
+        internal const string CopyCodeLabel = "Copy the pairing code";
+        internal const string CopyAddressLabel = "Copy the address";
+        internal const string CopyPortLabel = "Copy the port";
+        internal const string CodeName = "The pairing code";
+        internal const string AddressName = "The address";
+        internal const string PortName = "The port";
+        internal static string Copied(string What) => What + " was copied.";
+
         internal static string SendStep(BeamSendStep Step) => Step switch
         {
             BeamSendStep.Connecting => "Connecting to the receiver.",

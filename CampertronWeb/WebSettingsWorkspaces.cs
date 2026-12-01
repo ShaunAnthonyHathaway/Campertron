@@ -307,6 +307,7 @@ namespace CampertronWeb
                 //a session that ended without a sign-out removes nothing by itself until a request asks for it
                 foreach (string Gone in _Spaces.Keys.Where(One => One != OpenKey && !_Sessions.IsAlive(One)).ToList())
                 {
+                    SessionEnded?.Invoke(Gone);
                     _Spaces[Gone].End();
                     _Spaces.Remove(Gone);
                 }
@@ -318,7 +319,22 @@ namespace CampertronWeb
             }
         }
 
+        // a session's workspace ended (null: every session's): since D154 its Beam receiver or send stops with it (WebBeam.EndFor)
+        internal event Action<string?>? SessionEnded;
+
         private void Ended(string? Id)
+        {
+            try
+            {
+                SessionEnded?.Invoke(Id);
+            }
+            finally
+            {
+                EndSpaces(Id);
+            }
+        }
+
+        private void EndSpaces(string? Id)
         {
             lock (_Lock)
             {

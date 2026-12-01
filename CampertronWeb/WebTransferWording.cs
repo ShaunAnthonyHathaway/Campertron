@@ -93,5 +93,51 @@ namespace CampertronWeb
         // a step that ended with an exception the core does not expect: its kind only, never its message
         internal static string Unexpected(string Kind) => "This step stopped because of an unexpected error (" + Kind + "), so its result is not known. "
             + "Look at the settings before you try again.";
+
+        // ---- Beam (v0.4.0's phase 23, D154): the page's own layout of the shared steps (BeamFlowWording); every word of a step the
+        // other UIs show too is the flow's, the transfer core's or BeamWording's (through the flow), never written again here ----
+
+        internal const string SendBeamLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Send + "…";
+        internal const string SendBeamHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendHelp;
+        internal const string ReceiveBeamLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Receive + "…";
+        internal const string ReceiveBeamHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiveHelp;
+        // another browser session's receiver or send is on (this session sees only that), or this session's own
+        internal const string BeamElsewhere = "Beam is in use by another browser session of this web UI: a receiver or a send is on there. Wait for it to end; nothing was done.";
+        internal const string BeamElsewhereNote = "Beam is in use by another browser session of this web UI. Export, Import and Beam wait until it ends.";
+        internal const string BeamOwnOn = "This browser session's receiver or send is still on. Stop it first; nothing was done.";
+        internal const string ContinueToReceiverLabel = "Continue to the receiver";
+        internal const string ReceiverHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiverHeading;
+        internal const string ContinueToReviewLabel = "Continue to the review";
+        internal const string ReceiveAddressHelp = "Only for Local network: the receiver listens on this one address. A device that can reach it can try to pair; the pairing code protects it.";
+        internal const string NoAddressChosen = "Choose an address";
+        internal const string ReviewSendHeading = "Review the send";
+        internal const string BackToReceiverLabel = "Back to the receiver";
+        internal const string ConfirmSendLabel = "Send these settings to this receiver now";
+        internal const string ConfirmSendHelp = "Not checked: nothing is sent.";
+        internal const string SendNowLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendNowLabel;
+        internal const string SendNotConfirmed = "Nothing was sent: check “" + ConfirmSendLabel + "” to send the settings.";
+        internal const string CancelSendLabel = "Stop the send";
+        internal const string CancelSendHelp = "Stops the send now; nothing more is sent.";
+        internal const string StopReceiverHelp = "Stops listening now; nothing is changed.";
+        internal const string ReceiveAddressNone = "Choose one of this computer's addresses for Local network, or choose This computer only.";
+        internal const string ShowLatest = "Show the latest state";
+        internal const string ReceiveResultHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiverHeading;
+        internal const string SendResultHeading = "The send";
+        internal const string CopyFailed = "Nothing was copied: this browser gives the page no clipboard here. Select the text instead.";
+        // a container (Load.GetFolders: /config and /cache): what a receiver for another computer needs there
+        internal static string ContainerNote => "Campertron runs in its container: This computer only is the container itself. "
+            + "To receive from another computer, publish the port deliberately when the container is started (for example -p " + RecommendedPort + ":" + RecommendedPort + "), choose the container's address under Local network, "
+            + "and give the sender the address of the computer that runs the container. Campertron publishes no port by itself.";
+        private static string RecommendedPort => CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowRules.RecommendedPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        internal const string ProxyNote = "Beam has a port of its own, apart from this web UI's: a reverse proxy in front of the web UI never forwards it.";
+        // the page's automatic progress while a receiver listens or a send runs (D109; WebLive): the web UI's own words
+        internal const string LiveManual = "Select Show the latest state to see how it is going.";
+        internal const string LiveUpdating = "This page updates by itself while Beam is on. Last update: {time}.";
+        internal const string LiveFailing = "This page can't get Beam's state right now (last update: {time}). That does not stop the receiver or the send, and the page keeps trying. Show the latest state shows the page as it is now.";
+        internal const string LiveResumed = "This page gets Beam's state again.";
+        internal const string LiveEndedNotShown = "Beam has ended, but this page can't show how right now, and it keeps trying. Show the latest state shows it.";
+        internal const string LiveSignedOut = "This page stopped updating: this browser is no longer signed in, so its receiver or send was stopped and anything that arrived was discarded.";
+        internal const string LiveOutOfDate = "This page stopped updating: it no longer shows this browser session's receiver or send. Show the latest state shows the page as it is now.";
+        internal static readonly WebLiveWords Live = new WebLiveWords(LiveManual, LiveUpdating, LiveFailing, LiveResumed, LiveEndedNotShown, LiveSignedOut, LiveOutOfDate);
     }
 }

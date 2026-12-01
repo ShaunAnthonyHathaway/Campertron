@@ -221,3 +221,10 @@ select { display: block; width: 100%; max-width: 32rem; margin-top: 0.25rem; pad
   .shown-light { display: none; }
   .shown-dark { display: inline; }
 }
+/* Beam (v0.4.0's phase 23, D154): the receiver's pairing code, large and in groups, selected whole with one click (it is kept out of
+   the accessibility tree; Spell the pairing code is the way to hear it); where the receiver listens and the port wrap anywhere */
+.beam-code { margin: 1rem 0; padding: 0.5rem 1rem 0.75rem; border: 2px solid var(--edge); border-radius: 4px; }
+.beam-code-label { margin: 0.25rem 0; font-weight: 700; }
+.beam-code-text { margin: 0.25rem 0; font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; font-size: 1.75rem; font-weight: 700; letter-spacing: 0.08em; overflow-wrap: anywhere; user-select: all; }
+.beam-where { margin: 0.5rem 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+#beam-code-spelled { font-weight: 700; overflow-wrap: anywhere; }

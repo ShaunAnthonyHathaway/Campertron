@@ -66,6 +66,8 @@ namespace CampertronWeb.Pages
         internal bool TransferInProgress { get; private set; }
         // the step's token the card's actions send back (a page that is out of date begins nothing)
         internal string TransferState { get; private set; } = string.Empty;
+        // another browser session's Beam receiver or send is on (D154: this session sees only that)
+        internal bool BeamElsewhere { get; private set; }
         internal const string ThemeShownId = "theme-shown";
 
         public Task<IActionResult> OnGetAsync(string? confirm) => Show(confirm, true);
@@ -95,6 +97,8 @@ namespace CampertronWeb.Pages
             View = _Refresh.View();
             TransferInProgress = !Space.Transfer.AtRest;
             TransferState = Space.Transfer.State;
+            string Owner = _Settings.Access.PasswordProtection ? User.FindFirstValue(CampertronWebHost.SessionClaim) ?? string.Empty : WebSettingsWorkspaces.OpenKey;
+            BeamElsewhere = HttpContext.RequestServices.GetRequiredService<WebBeam>().OnElsewhere(Owner);
             Theme = HttpContext.RequestServices.GetRequiredService<WebTheme>().Of(Request);
             Live = View.Running is WebRefreshOperation Running
                 ? new WebLiveView(_Refresh.KeyOf(Running), View.LiveState, View.LiveRank, Space.Observation, View.LiveView, WebLive.Milliseconds(_Settings.LiveInterval),

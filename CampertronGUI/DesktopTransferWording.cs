@@ -92,21 +92,21 @@ namespace Campertron
         // ---- Beam (since v0.4.0's phase 22b, D151): the window's own layout of the shared steps (BeamFlowWording) ----
 
         public const string SendBeamLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Send + "…";
-        public const string SendBeamHelp = "Choose what to send, then type the address, the port and the pairing code another Campertron's receiver shows. Nothing is sent until you confirm it.";
+        public const string SendBeamHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendHelp;
         public const string ReceiveBeamLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Receive + "…";
-        public const string ReceiveBeamHelp = "Start a receiver for one transfer: it shows an address, a port and a pairing code to type at the sender. What arrives changes nothing until you confirm it.";
+        public const string ReceiveBeamHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiveHelp;
         public const string ContinueLabel = "Continue";
-        public const string ReceiverHeading = "The receiver";
-        public const string AddressLabel = "The receiver's address";
-        public const string AddressHelp = "The IP address the receiver shows, such as 192.168.1.20 or 127.0.0.1; never a name.";
-        public const string PortLabel = "The receiver's port";
-        public const string CodeLabel = "Pairing code";
-        public const string CodeHelp = "The 12 letters and digits the receiver shows; hyphens, spaces and letter case don't matter. It is not shown as you type.";
+        public const string ReceiverHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiverHeading;
+        public const string AddressLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.AddressField;
+        public const string AddressHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.AddressFieldHelp;
+        public const string PortLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.PortField;
+        public const string CodeLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CodeField;
+        public const string CodeHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CodeFieldHelp;
         public static string BeamSummaryWithoutReceiver(int Files) => "Send " + Files.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (Files == 1 ? " settings or search file" : " settings and search files") + " to the receiver you type above.";
         public const string SendLabel = "Send…";
         public const string SendHelp = "Asks once more before anything is sent.";
         public const string SendConfirmHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendQuestion;
-        public const string SendNowLabel = "Send now";
+        public const string SendNowLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendNowLabel;
         public const string DontSendLabel = "Don't send";
         public const string DontSendHelp = "Close this question without sending anything (Escape)";
         public const string BackToSendChoicesLabel = "Back to the choices";
@@ -115,25 +115,26 @@ namespace Campertron
         public const string ThisComputerOnlyLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ThisComputerOnly;
         public const string LocalNetworkLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.LocalNetwork;
         public const string LocalAddressLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.AddressQuestion;
-        public const string ReceivePortLabel = "Port";
-        public const string StartReceiverLabel = "Start the receiver";
-        public const string StartReceiverHelp = "Starts listening for one transfer, for at most 10 minutes. Nothing is changed until you confirm what arrives.";
+        public const string ReceivePortLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceivePortField;
+        public const string StartReceiverLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.StartReceiverLabel;
+        public const string StartReceiverHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.StartReceiverHelp;
         public const string ReceiverOnHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiverOn;
         public const string CodeHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CodeLabel;
-        // the code on screen is kept out of the accessibility tree; this button is the explicit way to hear it
-        public const string SpellCodeLabel = "Spell the pairing code";
-        public const string SpellCodeHelp = "Shows the pairing code once more with its characters one by one, and moves the focus to it, so that a screen reader reads it.";
-        public const string SpelledLabel = "The pairing code, character by character";
-        public static string Spelled(string Code) => string.Join(" ", Code.Select(C => C == '-' ? "," : C.ToString()));
-        public const string CopyCodeLabel = "Copy the pairing code";
-        public const string CopyAddressLabel = "Copy the address";
-        public const string CopyPortLabel = "Copy the port";
-        public const string CodeName = "The pairing code";
-        public const string AddressName = "The address";
-        public const string PortName = "The port";
-        public static string Copied(string What) => What + " was copied.";
+        // the code on screen is kept out of the accessibility tree; this button is the explicit way to hear it (since phase 23, D154,
+        // these words are the shared flow's, which the web UI shows too)
+        public const string SpellCodeLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SpellCodeLabel;
+        public const string SpellCodeHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SpellCodeHelp;
+        public const string SpelledLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SpelledLabel;
+        public static string Spelled(string Code) => CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Spelled(Code);
+        public const string CopyCodeLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CopyCodeLabel;
+        public const string CopyAddressLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CopyAddressLabel;
+        public const string CopyPortLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CopyPortLabel;
+        public const string CodeName = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CodeName;
+        public const string AddressName = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.AddressName;
+        public const string PortName = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.PortName;
+        public static string Copied(string What) => CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Copied(What);
         public const string CopyFailed = "Nothing was copied: this computer gives Campertron no clipboard here.";
-        public const string StopReceiverLabel = "Stop the receiver";
+        public const string StopReceiverLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.StopReceiverLabel;
         public const string StopReceiverHelp = "Stops listening now; nothing is changed (Escape)";
         public const string ReceiverProgressName = "Beam receiver";
         // the window's close while Beam is on (a receiver, a send, or settings that arrived and wait)

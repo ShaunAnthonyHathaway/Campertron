@@ -4,6 +4,7 @@
 @using CampertronLibrary.function.Transfer
 @using CampertronLibrary.function.Transfer.Apply
 @using CampertronLibrary.function.Transfer.Flow
+@using CampertronLibrary.function.Transfer.Beam.Flow
 @{
     //Export and Import (v0.4.0's phase 19, D139): the session's step of the shared transfer core, in the core's words
     //(TransferFlowWording, TransferWording, TransferImportWording) and the web UI's own for the layout (WebTransferWording). A GET
@@ -12,6 +13,13 @@
     //Confirmations are check boxes, unchecked by default: nothing is made or written without one. Every message says its severity
     //in words; every control has a label; the page works without a script. The steps' words wrap anywhere (`.transfer`): the core's
     //sentences hold long names, which must never push a narrow window sideways
+    //Beam (v0.4.0's phase 23, D154): Send settings by Beam… and Receive settings by Beam…, the shared flow's steps in its words
+    //(BeamFlowWording) and the page's own for the layout. While the session's receiver listens or its send runs the page is a live
+    //page (D109: Assets/live.js, the partial _Live; #live-view holds the step, #live-announce outside it says only a change of state).
+    //The pairing code is on this session's page only, while it is live: kept out of the accessibility tree (aria-hidden), never in a
+    //live region, an address, a title or a field's value; Spell the pairing code (a POST) shows it once more character by character
+    //where the focus goes; Copy, only where the browser gives the page a clipboard (the script shows the button), copies it on the
+    //person's action only. The sender's code is a password field the page never fills in
     WebTransferSession S = Model.Session;
     WebTransferStage Stage = S.Stage;
     string State = S.State;
@@ -23,11 +31,27 @@
     string V(string Text) => TransferModel.Visible(Text);
     string Css(string Severity) => WebPageText.Css(Severity);
     string Role(string Severity) => Severity == MessageSeverity.Info ? "status" : "alert";
+    WebBeamFieldErrors? Errors = Model.FieldErrors;
+    string? Invalid(string? Error) => Error == null ? null : "true";
+    string? Described(params string?[] Ids) => WebPageText.Described(Ids);
+    WebLiveView? Live = Model.Live;
+    string Invariant(int Value) => Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+@section Head {
+@if (Live != null)
+{
+<script src="@WebAssets.LiveScriptPath" defer="defer"></script>
+}
 }
 <h1 id="transfer-heading" tabindex="-1" autofocus="@Auto("transfer-heading")">@WebTransferWording.Heading</h1>
 @await Html.PartialAsync("_SettingsNav", "system")
 <p><a href="/settings/system" id="back-to-system">@WebTransferWording.BackToSystem</a></p>
+@if (Live != null)
+{
+<p id="live-announce" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+}
 <div class="transfer">
+<div id="live-view">
 @if (Model.Notice != null)
 {
 <div class="message @Css(Model.NoticeSeverity)" id="page-notice" role="alert" tabindex="-1" autofocus="@Auto("page-notice")"><p>@MessageSeverity.AccessibleText(Model.Notice, Model.NoticeSeverity)</p></div>
@@ -52,15 +76,38 @@ case WebTransferStage.Start:
 </div>
 <p class="hint" id="import-start-help">@WebTransferWording.ImportHelp</p>
 </form>
+<p>@BeamFlowWording.Note</p>
+@if (Model.BeamElsewhere)
+{
+<p id="beam-elsewhere">@WebTransferWording.BeamElsewhereNote</p>
+}
+<form method="post" action="/settings/transfer?handler=beamsend" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" id="beam-send-start" aria-describedby="beam-send-start-help">@WebTransferWording.SendBeamLabel</button>
+</div>
+<p class="hint" id="beam-send-start-help">@WebTransferWording.SendBeamHelp</p>
+</form>
+<form method="post" action="/settings/transfer?handler=beamreceive" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" id="beam-receive-start" aria-describedby="beam-receive-start-help">@WebTransferWording.ReceiveBeamLabel</button>
+</div>
+<p class="hint" id="beam-receive-start-help">@WebTransferWording.ReceiveBeamHelp</p>
+</form>
 break;
 
 case WebTransferStage.ExportChoices:
+case WebTransferStage.BeamSendChoices:
 {
 TransferExportChoices C = S.Choices!;
+bool Beaming = Stage == WebTransferStage.BeamSendChoices;
 <section aria-labelledby="step-heading">
-<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ExportHeading</h2>
-<p>@TransferFlowWording.ExportExplanation</p>
-<p class="hint">@TransferFlowWording.NeverExported</p>
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@(Beaming ? BeamFlowWording.SendTitle : WebTransferWording.ExportHeading)</h2>
+<p>@(Beaming ? BeamFlowWording.SendExplanation : TransferFlowWording.ExportExplanation)</p>
+<p class="hint">@(Beaming ? BeamFlowWording.NeverSent : TransferFlowWording.NeverExported)</p>
 <form method="post" action="/settings/transfer?handler=choose" novalidate="novalidate">
 @Html.AntiForgeryToken()
 <input type="hidden" name="state" value="@State" />
@@ -101,7 +148,7 @@ string Name = C.Searches[At];
 }
 <fieldset aria-describedby="secrets-explanation secrets-note">
 <legend>@WebTransferWording.SecretsHeading</legend>
-<p class="hint" id="secrets-explanation">@TransferFlowWording.SecretsExplanation</p>
+<p class="hint" id="secrets-explanation">@(Beaming ? BeamFlowWording.SecretsExplanation : TransferFlowWording.SecretsExplanation)</p>
 <p class="hint" id="secrets-note">@WebTransferWording.SecretsNote</p>
 @foreach (TransferSecretKind Secret in TransferExportChoices.Secrets)
 {
@@ -116,7 +163,7 @@ string Id = "secret-" + Secret;
 }
 </fieldset>
 <div class="actions">
-<button type="submit" name="action" value="continue" id="export-continue">@WebTransferWording.ContinueExportLabel</button>
+<button type="submit" name="action" value="continue" id="export-continue">@(Beaming ? WebTransferWording.ContinueToReceiverLabel : WebTransferWording.ContinueExportLabel)</button>
 </div>
 </form>
 </section>
@@ -230,6 +277,13 @@ TransferImportSelection Sel = S.Selection!;
 TransferPackage P = S.Package!;
 <section aria-labelledby="step-heading">
 <h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ImportHeading</h2>
+@if (S.CameByBeam)
+{
+<div class="message info" id="status" role="status" tabindex="-1" autofocus="@Auto("status")">
+<p>@MessageSeverity.AccessibleText(S.BeamWords?.Message ?? BeamFlowWording.ReceiveState(BeamReceiveState.Arrived), MessageSeverity.Info)</p>
+<p id="came-by-beam">@BeamFlowWording.CameByBeam</p>
+</div>
+}
 <h3>@WebTransferWording.PackageHeading</h3>
 <p id="package-words">@V(TransferImportWording.PackageWords(P))</p>
 <p id="package-holds">@TransferFlowWording.Holds(Sel.Files.Count, Sel.Searches.Count, Sel.Secrets.Count)</p>
@@ -295,6 +349,10 @@ case WebTransferStage.ImportPreview:
 TransferPreview Preview = S.Preview!;
 <section aria-labelledby="step-heading">
 <h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.PreviewHeading</h2>
+@if (S.CameByBeam)
+{
+<p id="came-by-beam">@BeamFlowWording.CameByBeam</p>
+}
 @foreach (TransferPreviewSection Part in TransferPreviewParts.Of(Preview))
 {
 string Heading = Part.Kind switch
@@ -396,19 +454,294 @@ WebTransferResult R = S.Result!;
 </section>
 break;
 }
-}
-@if (Stage != WebTransferStage.Start)
+
+case WebTransferStage.BeamSendTarget:
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ReceiverHeading</h2>
+<p class="hint">@WebTransferWording.ProxyNote</p>
+<form method="post" action="/settings/transfer?handler=beamtarget" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="field">
+<label for="beam-address">@BeamFlowWording.AddressField</label>
+<p class="hint" id="beam-address-help">@BeamFlowWording.AddressFieldHelp</p>
+@if (Errors?.Address != null)
 {
+<p class="field-error" id="beam-address-error">@MessageSeverity.AccessibleText(Errors.Address, MessageSeverity.Error)</p>
+}
+<input type="text" id="beam-address" name="address" value="@V(S.BeamAddress)" maxlength="@Invariant(TransferModel.MaxTypedLength)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid="@Invalid(Errors?.Address)" aria-describedby="@Described("beam-address-help", Errors?.Address == null ? null : "beam-address-error")" autofocus="@Auto("beam-address")" />
+</div>
+<div class="field">
+<label for="beam-port">@BeamFlowWording.PortField</label>
+@if (Errors?.Port != null)
+{
+<p class="field-error" id="beam-port-error">@MessageSeverity.AccessibleText(Errors.Port, MessageSeverity.Error)</p>
+}
+<input type="text" id="beam-port" name="port" value="@V(S.BeamPort)" maxlength="@Invariant(TransferModel.MaxTypedLength)" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(Errors?.Port)" aria-describedby="@Described(Errors?.Port == null ? null : "beam-port-error")" autofocus="@Auto("beam-port")" />
+</div>
+<div class="actions">
+<button type="submit" id="beam-continue">@WebTransferWording.ContinueToReviewLabel</button>
+</div>
+</form>
+<form method="post" action="/settings/transfer?handler=back" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" class="secondary" id="back">@WebTransferWording.BackToChoicesLabel</button>
+</div>
+</form>
+</section>
+break;
+
+case WebTransferStage.BeamSendReview:
+{
+TransferExportChoices C = S.Choices!;
+List<string> Names = C.Files.Where(C.IsChosen).Select(TransferExportChoices.FileName).Concat(C.Searches.Where(C.IsChosen).Select(V)).ToList();
+List<string> Secrets = TransferExportChoices.Secrets.Where(C.IsChosen).Select(TransferModel.SecretLabel).ToList();
+int.TryParse(S.BeamPort.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int SendPort);
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ReviewSendHeading</h2>
+<p id="beam-summary">@V(BeamFlowWording.SendSummary(S.BeamAddress.Trim(), SendPort, C.FilesChosenCount))</p>
+<h3>@WebTransferWording.WillHoldHeading</h3>
+<ul id="will-hold">
+@foreach (string Name in Names)
+{
+<li>@Name</li>
+}
+</ul>
+@if (Secrets.Count > 0)
+{
+<div class="message warning" id="beam-secrets"><p>@MessageSeverity.AccessibleText(BeamFlowWording.SendSecrets(TransferExportChoices.Secrets.Where(C.IsChosen).Select(TransferWording.SecretWords).ToList()), MessageSeverity.Warning)</p></div>
+}
+else
+{
+<p id="beam-secrets">@BeamFlowWording.SendNoSecret</p>
+}
+<p class="hint" id="delivery-only">@BeamFlowWording.DeliveryOnly</p>
+<form method="post" action="/settings/transfer?handler=beamsendnow" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="field">
+<label for="beam-code">@BeamFlowWording.CodeField</label>
+<p class="hint" id="beam-code-help">@BeamFlowWording.CodeFieldHelp</p>
+@if (Errors?.Code != null)
+{
+<p class="field-error" id="beam-code-error">@MessageSeverity.AccessibleText(Errors.Code, MessageSeverity.Error)</p>
+}
+<input type="password" id="beam-code" name="code" maxlength="@Invariant(TransferModel.MaxTypedLength)" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" aria-invalid="@Invalid(Errors?.Code)" aria-describedby="@Described("beam-code-help", Errors?.Code == null ? null : "beam-code-error")" autofocus="@Auto("beam-code")" />
+</div>
+<div class="field check"><input type="checkbox" id="confirm-send" name="confirm" value="@TransferModel.ConfirmValue" aria-describedby="confirm-send-help" /><label for="confirm-send">@WebTransferWording.ConfirmSendLabel</label><p class="hint" id="confirm-send-help">@WebTransferWording.ConfirmSendHelp</p></div>
+<div class="actions">
+<button type="submit" id="beam-send-now">@WebTransferWording.SendNowLabel</button>
+</div>
+</form>
+<form method="post" action="/settings/transfer?handler=back" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" class="secondary" id="back">@WebTransferWording.BackToReceiverLabel</button>
+</div>
+</form>
+</section>
+break;
+}
+
+case WebTransferStage.BeamSending:
+{
+WebBeamShown? B = Model.Beam;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading">@BeamFlowWording.SendTitle</h2>
+<p class="status" id="status" tabindex="-1" autofocus="@Auto("status")">@(B?.StopAsked == true ? BeamFlowWording.StoppingSend : B?.Send?.Words ?? BeamFlowWording.SendStep(BeamSendStep.Connecting))</p>
+@if (Live != null)
+{
+@await Html.PartialAsync("_Live", Live)
+}
+<form method="post" action="/settings/transfer?handler=beamcancel" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" class="secondary" id="beam-cancel" aria-describedby="beam-cancel-help">@WebTransferWording.CancelSendLabel</button>
+</div>
+<p class="hint" id="beam-cancel-help">@WebTransferWording.CancelSendHelp</p>
+</form>
+<p><a href="/settings/transfer" id="show-latest">@WebTransferWording.ShowLatest</a></p>
+</section>
+break;
+}
+
+case WebTransferStage.BeamReceiveSetup:
+{
+IReadOnlyList<BeamReceiveAddress> Addresses = S.LocalAddresses;
+bool Network = S.ReceiveOnLocalNetwork;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@BeamFlowWording.ReceiveTitle</h2>
+<p>@BeamFlowWording.ReceiveExplanation</p>
+@if (Model.ContainerMode)
+{
+<p class="hint" id="container-note">@WebTransferWording.ContainerNote</p>
+}
+<p class="hint">@WebTransferWording.ProxyNote</p>
+<form method="post" action="/settings/transfer?handler=beamstart" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<fieldset aria-labelledby="scope-legend">
+<legend id="scope-legend">@BeamFlowWording.ScopeQuestion</legend>
+<div class="theme-choice"><input type="radio" id="scope-this" name="@TransferModel.ScopeField" value="@TransferModel.ScopeThisComputer" checked="@Check(!Network)" /><label for="scope-this">@BeamFlowWording.ThisComputerOnly</label></div>
+<div class="theme-choice"><input type="radio" id="scope-network" name="@TransferModel.ScopeField" value="@TransferModel.ScopeLocalNetwork" checked="@Check(Network)" aria-describedby="scope-network-note" autofocus="@Auto("scope-network")" /><label for="scope-network">@BeamFlowWording.LocalNetwork</label><p class="hint" id="scope-network-note">@BeamFlowWording.LocalNetworkNote</p></div>
+</fieldset>
+@if (Addresses.Count > 0)
+{
+<div class="field">
+<label for="beam-receive-address">@BeamFlowWording.AddressQuestion</label>
+<p class="hint" id="beam-receive-address-help">@WebTransferWording.ReceiveAddressHelp</p>
+@if (Errors?.ReceiveAddress != null)
+{
+<p class="field-error" id="beam-receive-address-error">@MessageSeverity.AccessibleText(Errors.ReceiveAddress, MessageSeverity.Error)</p>
+}
+<select id="beam-receive-address" name="address" aria-invalid="@Invalid(Errors?.ReceiveAddress)" aria-describedby="@Described("beam-receive-address-help", Errors?.ReceiveAddress == null ? null : "beam-receive-address-error")" autofocus="@Auto("beam-receive-address")">
+<option value="">@WebTransferWording.NoAddressChosen</option>
+@foreach (BeamReceiveAddress A in Addresses)
+{
+<option value="@A.Text" selected="@(string.Equals(A.Text, S.ReceiveAddress, StringComparison.Ordinal) ? "selected" : null)">@V(BeamFlowWording.AddressChoice(A.Text, A.InterfaceName))</option>
+}
+</select>
+</div>
+}
+else
+{
+@if (Errors?.ReceiveAddress != null)
+{
+<p class="field-error" id="beam-receive-address-error">@MessageSeverity.AccessibleText(Errors.ReceiveAddress, MessageSeverity.Error)</p>
+}
+<p class="hint" id="no-local-address">@BeamFlowWording.NoLocalAddress</p>
+}
+<div class="field">
+<label for="beam-receive-port">@BeamFlowWording.ReceivePortField</label>
+<p class="hint" id="beam-receive-port-help">@BeamFlowWording.PortHelp</p>
+@if (Errors?.ReceivePort != null)
+{
+<p class="field-error" id="beam-receive-port-error">@MessageSeverity.AccessibleText(Errors.ReceivePort, MessageSeverity.Error)</p>
+}
+<input type="text" id="beam-receive-port" name="port" value="@V(S.ReceivePort)" maxlength="@Invariant(TransferModel.MaxTypedLength)" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(Errors?.ReceivePort)" aria-describedby="@Described("beam-receive-port-help", Errors?.ReceivePort == null ? null : "beam-receive-port-error")" autofocus="@Auto("beam-receive-port")" />
+</div>
+<div class="actions">
+<button type="submit" id="beam-start" aria-describedby="beam-start-help">@BeamFlowWording.StartReceiverLabel</button>
+</div>
+<p class="hint" id="beam-start-help">@BeamFlowWording.StartReceiverHelp</p>
+</form>
+</section>
+break;
+}
+
+case WebTransferStage.BeamListening:
+{
+WebBeamShown? B = Model.Beam;
+BeamReceiveView? R = B?.Receive;
+string? Code = Model.Code;
+bool LastMinute = R != null && WebBeam.LastMinute(R);
+string StatusText = B?.StopAsked == true ? BeamFlowWording.StoppingReceiver : R?.Words ?? BeamFlowWording.ReceiveState(BeamReceiveState.Starting);
+if (B?.StopAsked != true && R != null && R.FailedAttempts > 0 && !R.Ended)
+{
+    StatusText += " " + BeamFlowWording.AttemptFailed(R.AttemptsLeft);
+}
+if (B?.StopAsked != true && LastMinute)
+{
+    StatusText += " " + BeamFlowWording.TimeLeft(R!.TimeLeft);
+}
+<section aria-labelledby="step-heading">
+<h2 id="step-heading">@BeamFlowWording.ReceiveTitle</h2>
+<p class="status" id="status" tabindex="-1" autofocus="@Auto("status")">@StatusText</p>
+@if (Live != null)
+{
+@await Html.PartialAsync("_Live", Live)
+}
+@if (R != null)
+{
+<p>@BeamFlowWording.ReceiverOn</p>
+<ul class="beam-where">
+<li id="beam-where">@BeamFlowWording.Where(R.LocalNetwork, R.Addresses)</li>
+<li id="beam-port-shown">@BeamFlowWording.Port(R.Port)</li>
+</ul>
+<div class="actions">
+<button type="button" class="secondary" id="beam-copy-address" data-copy-text="@(R.Addresses.FirstOrDefault() ?? string.Empty)" data-copied="@BeamFlowWording.Copied(BeamFlowWording.AddressName)" data-copy-failed="@WebTransferWording.CopyFailed" hidden="hidden">@BeamFlowWording.CopyAddressLabel</button>
+<button type="button" class="secondary" id="beam-copy-port" data-copy-text="@Invariant(R.Port)" data-copied="@BeamFlowWording.Copied(BeamFlowWording.PortName)" data-copy-failed="@WebTransferWording.CopyFailed" hidden="hidden">@BeamFlowWording.CopyPortLabel</button>
+</div>
+}
+@if (Code != null)
+{
+<div class="beam-code" id="beam-code-box">
+<p class="beam-code-label" id="beam-code-label">@BeamFlowWording.CodeLabel</p>
+<p class="beam-code-text" id="beam-code" aria-hidden="true">@Code</p>
+<p class="hint" id="beam-code-note">@BeamFlowWording.CodeNote</p>
+@if (S.Spelled)
+{
+<p id="beam-code-spelled" tabindex="-1" autofocus="@Auto("beam-code-spelled")">@BeamFlowWording.SpelledLabel: @BeamFlowWording.Spelled(Code)</p>
+}
+<form method="post" action="/settings/transfer?handler=beamspell" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" class="secondary" id="beam-spell" aria-describedby="beam-spell-help">@BeamFlowWording.SpellCodeLabel</button>
+<button type="button" class="secondary" id="beam-copy-code" data-copy-text="@Code" data-copied="@BeamFlowWording.Copied(BeamFlowWording.CodeName)" data-copy-failed="@WebTransferWording.CopyFailed" hidden="hidden">@BeamFlowWording.CopyCodeLabel</button>
+</div>
+<p class="hint" id="beam-spell-help">@BeamFlowWording.SpellCodeHelp</p>
+</form>
+<p class="hint" id="beam-copy-status" role="status"></p>
+</div>
+}
+@if (R != null && R.State is BeamReceiveState.Listening or BeamReceiveState.Pairing)
+{
+<p id="beam-time-left">@BeamFlowWording.TimeLeft(R.TimeLeft)</p>
+}
+<form method="post" action="/settings/transfer?handler=beamstop" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" id="beam-stop" aria-describedby="beam-stop-help">@BeamFlowWording.StopReceiverLabel</button>
+</div>
+<p class="hint" id="beam-stop-help">@WebTransferWording.StopReceiverHelp</p>
+</form>
+<p><a href="/settings/transfer" id="show-latest">@WebTransferWording.ShowLatest</a></p>
+</section>
+break;
+}
+
+case WebTransferStage.BeamSendResult:
+case WebTransferStage.BeamReceiveResult:
+{
+WebTransferResult R = S.BeamWords!;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading">@(Stage == WebTransferStage.BeamSendResult ? WebTransferWording.SendResultHeading : WebTransferWording.ReceiveResultHeading)</h2>
+<div class="message @Css(R.Severity)" id="status" role="@Role(R.Severity)" tabindex="-1" autofocus="@Auto("status")">
+<p>@MessageSeverity.AccessibleText(V(R.Message), R.Severity)</p>
+</div>
+@if (R.After.Count > 0)
+{
+<ul id="after">
+@foreach (string Line in R.After)
+{
+<li>@V(Line)</li>
+}
+</ul>
+}
+</section>
+break;
+}
+}
+@if (Stage is not (WebTransferStage.Start or WebTransferStage.BeamListening or WebTransferStage.BeamSending))
+{
+bool Ended = Stage is WebTransferStage.ExportDone or WebTransferStage.ImportResult or WebTransferStage.BeamSendResult or WebTransferStage.BeamReceiveResult;
 <form method="post" action="/settings/transfer?handler=cancel" novalidate="novalidate">
 @Html.AntiForgeryToken()
 <input type="hidden" name="state" value="@State" />
 <div class="actions">
-<button type="submit" class="secondary" id="cancel" aria-describedby="@(Stage is WebTransferStage.ExportDone or WebTransferStage.ImportResult ? null : "cancel-help")">@(Stage is WebTransferStage.ExportDone or WebTransferStage.ImportResult ? WebTransferWording.DoneLabel : WebTransferWording.CancelLabel)</button>
+<button type="submit" class="secondary" id="cancel" aria-describedby="@(Ended ? null : "cancel-help")">@(Ended ? WebTransferWording.DoneLabel : WebTransferWording.CancelLabel)</button>
 </div>
-@if (Stage is not (WebTransferStage.ExportDone or WebTransferStage.ImportResult))
+@if (!Ended)
 {
 <p class="hint" id="cancel-help">@WebTransferWording.CancelHelp</p>
 }
 </form>
 }
+</div>
 </div>
