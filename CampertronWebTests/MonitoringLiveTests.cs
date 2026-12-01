@@ -154,7 +154,18 @@ namespace CampertronWebTests
             await Act(Owner, "start", await Owner.Get("/monitoring"));
             M.Waits.Await();
             string Key = KeyOf(await Waiting(Owner));
-            foreach (string? Asked in new[] { null, "", "x", Key.ToUpperInvariant(), Key + "-1", Key + " ", "0000000000000000", new string('a', 5000), "<script>alert(1)</script>" })
+            //each another web UI's by construction (CI run 459: a name of digits only is its own upper case)
+            var NotThisOne = new List<string?>
+            {
+                null, "", "x", LiveKeys.AnotherInstance(Key), Key + "-1", Key + " ", LiveKeys.NotThisInstance("0000000000000000", Key), LiveKeys.NotThisInstance(LiveKeys.AllDigits, Key),
+                new string('a', 5000), "<script>alert(1)</script>",
+            };
+            if (LiveKeys.UpperCase(Key) is string Upper)
+            {
+                NotThisOne.Add(Upper);
+            }
+            Assert.That(NotThisOne, Has.None.EqualTo(Key), "the test's own keys are each another web UI's");
+            foreach (string? Asked in NotThisOne)
             {
                 (WebPage Page, JsonElement Answer) = await AskMonitoring(Owner, Asked);
                 Assert.That(State(Answer), Is.EqualTo("replaced"), Asked ?? "no key");

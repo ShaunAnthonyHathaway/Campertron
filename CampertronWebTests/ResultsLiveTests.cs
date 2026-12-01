@@ -416,11 +416,19 @@ namespace CampertronWebTests
             string Key = KeyOf(Second);
             Assert.That(Key, Is.Not.EqualTo(Old));
             string Instance = Key.Substring(0, Key.IndexOf('-'));
-            string[] NotThisRun =
+            //each another run's by construction (CI run 459: a name of digits only is its own upper case), the name of digits only
+            //that run met among them
+            var NotThisRun = new List<string>
             {
-                Old, "", "1", "2", Instance, Instance + "-", Instance + "-1", Instance + "-02", Instance.ToUpperInvariant() + "-2", "0000000000000000-2", Key + " ", Key + "\n",
+                Old, "", "1", "2", Instance, Instance + "-", Instance + "-1", Instance + "-02", LiveKeys.AnotherInstance(Instance) + "-2",
+                LiveKeys.NotThisInstance("0000000000000000", Instance) + "-2", LiveKeys.NotThisInstance(LiveKeys.AllDigits, Instance) + "-2", Key + " ", Key + "\n",
                 new string('a', 5000), "<script>alert(1)</script>", "../../General.yaml",
             };
+            if (LiveKeys.UpperCase(Instance) is string Upper)
+            {
+                NotThisRun.Add(Upper + "-2");
+            }
+            Assert.That(NotThisRun, Has.None.EqualTo(Key), "the test's own keys are each another run's");
             foreach (string Asked in NotThisRun)
             {
                 (WebPage Page, JsonElement Answer) = await Ask(Owner, Asked);
