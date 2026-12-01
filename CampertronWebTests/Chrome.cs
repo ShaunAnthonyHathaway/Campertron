@@ -9,8 +9,10 @@ namespace CampertronWebTests
     // A headless Chrome for the tests of the live pages' script (D108, D109): the real browser runs the web UI's own script
     // under its Content-Security-Policy against a test's web UI on a loopback port, and the test reads and steers it through
     // the DevTools protocol (a WebSocket of .NET's own; no package). Its profile, home and caches are a temporary folder of
-    // its own, removed afterwards; every host name fails to resolve (only the loopback address the tests use is reached),
-    // and its background services are off, so nothing leaves the computer. On a computer without Chrome the browser tests
+    // its own, removed afterwards; every host name fails to resolve (only the loopback address the tests use is reached), no
+    // proxy is used and its background services are off as far as a switch, feature or preference turns them off. Since TD-75
+    // it starts only through ChromeLaunch, and its own NetLog is read when it ends (ChromeNetLog): an attempt to reach beyond
+    // loopback fails the test, and Chrome's documented residual requests are recorded. On a computer without Chrome the browser tests
     // are skipped, except in CI (GitHub's Linux runners have Chrome), where a missing Chrome fails them.
     // Only what this class started is ever stopped (D109's correction of a leak): the process it started with its tree,
     // then any process left whose executable is that Chrome's own (its folder, from /proc/<pid>/exe) and whose command line
@@ -29,6 +31,7 @@ namespace CampertronWebTests
         private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement>> _Pending = new();
         private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
         private Task _Reader = Task.CompletedTask;
+        private readonly string _NetLog;
         private int _NextId;
         private string? _Session;
         private string? _Binaries;
@@ -60,11 +63,15 @@ namespace CampertronWebTests
         // called for each event on a thread of its own (it may send commands)
         internal Func<string, JsonElement, Task>? OnEvent { get; set; }
 
-        private Chrome(Process Process, string Folder)
+        private Chrome(Process Process, string Folder, string NetLog)
         {
             _Process = Process;
             _Folder = Folder;
+            _NetLog = NetLog;
         }
+
+        // this instance's own NetLog (TD-75): read when it ends
+        internal string NetLog => _NetLog;
 
         // the browser to run, or the test is ignored (failed in CI)
         internal static string Require()
@@ -80,6 +87,7 @@ namespace CampertronWebTests
                 }
                 Assert.Ignore("No Chrome on this computer (CAMPERTRON_TEST_CHROME names one): the results page's script is not run in a browser here.");
             }
+            NoLiveNetwork.NoteChrome(Found!);
             return Found!;
         }
 
@@ -90,32 +98,15 @@ namespace CampertronWebTests
             string Executable = Require();
             Folder ??= Path.Join(Path.GetTempPath(), "CampertronChrome-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Folder);
-            var Info = new ProcessStartInfo(Executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (string Argument in new[]
-            {
-                "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check",
-                "--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-extensions", "--disable-default-apps",
-                "--disable-breakpad", "--disable-crash-reporter", "--disable-domain-reliability", "--disable-client-side-phishing-detection",
-                "--disable-features=Translate,MediaRouter,OptimizationHints,DialMediaRouteProvider,AutofillServerCommunication,CertificateTransparencyComponentUpdater",
-                "--metrics-recording-only", "--mute-audio", "--password-store=basic", "--use-mock-keychain",
-                "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
-                "--remote-debugging-port=0", "--user-data-dir=" + Path.Join(Folder, "profile"), "--window-size=" + Width + "," + Height, "about:blank"
-            })
-            {
-                Info.ArgumentList.Add(Argument);
-            }
-            foreach ((string Name, string Sub) in new[] { ("HOME", "home"), ("XDG_CONFIG_HOME", "config"), ("XDG_CACHE_HOME", "cache"), ("XDG_DATA_HOME", "data") })
-            {
-                string Path_ = Path.Join(Folder, Sub);
-                Directory.CreateDirectory(Path_);
-                Info.Environment[Name] = Path_;
-            }
+            // each start writes its own NetLog (a restarted instance keeps its folder)
+            int Count = Directory.GetFiles(Folder, "netlog-*.json").Length;
+            ProcessStartInfo Info = ChromeLaunch.Info(Executable, Folder, Count, "--window-size=" + Width + "," + Height, "about:blank");
             Process Started = Process.Start(Info) ?? throw new InvalidOperationException("Chrome did not start.");
             Started.OutputDataReceived += (_, _) => { };
             Started.ErrorDataReceived += (_, _) => { };
             Started.BeginOutputReadLine();
             Started.BeginErrorReadLine();
-            var Browser = new Chrome(Started, Folder);
+            var Browser = new Chrome(Started, Folder, ChromeLaunch.NetLog(Folder, Count));
             Living[Browser] = 0;
             try
             {
@@ -456,6 +447,19 @@ namespace CampertronWebTests
             }
             _Process.Dispose();
             StopLeftovers();
+            // the browser and its own processes have ended: its NetLog is whole (or cut short by a kill) and read now (TD-75), and
+            // so is any other NetLog in its folder's own folders (a process of this instance that wrote one of its own)
+            ChromeNetLogReport Report = ChromeNetLog.Read(_NetLog);
+            BrowserNetwork.Record(Report, Path.GetFileName(_Folder) + "/" + Path.GetFileName(_NetLog));
+            if (Directory.Exists(_Folder))
+            {
+                foreach (string Other in Directory.GetFiles(_Folder, "netlog-*.json", SearchOption.AllDirectories).Where(F => Path.GetDirectoryName(F) != _Folder))
+                {
+                    ChromeNetLogReport Theirs = ChromeNetLog.Read(Other);
+                    BrowserNetwork.Record(Theirs, Path.GetRelativePath(Path.GetDirectoryName(_Folder)!, Other));
+                    Report.Violations.AddRange(Theirs.Violations);
+                }
+            }
             _Socket.Dispose();
             try
             {
@@ -475,6 +479,10 @@ namespace CampertronWebTests
                 {
                     await Task.Delay(200);
                 }
+            }
+            if (Report.Violations.Count > 0)
+            {
+                throw new AssertionException("Chrome reached beyond loopback (TD-75): " + string.Join("; ", Report.Violations));
             }
         }
 

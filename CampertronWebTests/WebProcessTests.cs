@@ -91,6 +91,12 @@ namespace CampertronWebTests
             Info.Environment["XDG_DATA_HOME"] = Result.Data;
             Info.Environment["HOME"] = Result.Home;
             Info.Environment.Remove("DOTNET_RUNNING_IN_CONTAINER");
+            // since TD-75: a request of its own beyond loopback goes to the suite's sink, is recorded and refused (NoLiveNetwork);
+            // a test's own values come after
+            foreach ((string Name, string Value) in NoLiveNetwork.ChildEnvironment())
+            {
+                Info.Environment[Name] = Value;
+            }
             foreach ((string Name, string Value) in Environment_)
             {
                 Info.Environment[Name] = Value;
