@@ -38,17 +38,20 @@ namespace CampertronWeb
 
         private readonly object _Lock = new object();
         private readonly WebRefresh _Refresh;
+        private readonly Action<WebDiagnosticPoint, int>? _Diagnostics;
         private Step? _Current;
         private bool _ShuttingDown;
 
-        internal WebTransfer(WebRefresh Refresh)
+        internal WebTransfer(WebRefresh Refresh, Action<WebDiagnosticPoint, int>? Diagnostics = null)
         {
             _Refresh = Refresh;
+            _Diagnostics = Diagnostics;
         }
 
         // a step may begin (none runs in this web UI and web mode is not stopping); null: refused, nothing begun
         internal Step? TryBegin(WebTransferStepKind Kind)
         {
+            Step? Taken;
             lock (_Lock)
             {
                 if (_ShuttingDown || _Current != null)
@@ -56,8 +59,10 @@ namespace CampertronWeb
                     return null;
                 }
                 _Current = new Step(Kind);
-                return _Current;
+                Taken = _Current;
             }
+            _Diagnostics?.Invoke(WebDiagnosticPoint.StepTaken, (int)Kind);
+            return Taken;
         }
 
         internal void End(Step Ended)
@@ -70,6 +75,24 @@ namespace CampertronWeb
                 }
             }
             Ended.Done.Set();
+            _Diagnostics?.Invoke(WebDiagnosticPoint.StepReleased, (int)Ended.Kind);
+        }
+
+        // what holds the step now, for a test's evidence (D155): never waits for the lock; a held lock is itself the answer
+        internal WebTransferProbe Probe()
+        {
+            if (!Monitor.TryEnter(_Lock))
+            {
+                return new WebTransferProbe(false, null, false);
+            }
+            try
+            {
+                return new WebTransferProbe(true, _Current?.Kind, _ShuttingDown);
+            }
+            finally
+            {
+                Monitor.Exit(_Lock);
+            }
         }
 
         // a Beam receiver or send is on in this web UI (a step is refused in Beam's words then, D154)
@@ -113,6 +136,7 @@ namespace CampertronWeb
         // write boundary); from there the apply ends applied or rolled back, whatever happens to the request
         internal TransferApplyResult Apply(TransferPreview Preview, Func<bool> HasUnsavedChanges, Func<bool> IsMonitoringStarting, CancellationToken Cancel)
         {
+            _Diagnostics?.Invoke(WebDiagnosticPoint.ApplyBegan, -1);
             bool Held = _Refresh.TryBeginImport();
             try
             {
@@ -125,6 +149,7 @@ namespace CampertronWeb
                 {
                     _Refresh.EndImport();
                 }
+                _Diagnostics?.Invoke(WebDiagnosticPoint.ApplyEnded, -1);
             }
         }
 
@@ -147,7 +172,9 @@ namespace CampertronWeb
                 _ShuttingDown = true;
                 Running = _Current;
             }
+            _Diagnostics?.Invoke(WebDiagnosticPoint.TransferShutdownBegan, Running == null ? -1 : (int)Running.Kind);
             Running?.Done.Wait();
+            _Diagnostics?.Invoke(WebDiagnosticPoint.TransferShutdownEnded, -1);
         }
     }
 
