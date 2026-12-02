@@ -1,5 +1,6 @@
 using System.Net.Http;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -24,6 +25,10 @@ namespace CampertronGUITests
     // when it can't fit, is a Tab stop only then, and every other result, new run and return to the tab shows it from its
     // beginning; a resize keeps a scroll that is still valid. The real window on the headless platform, in Light, Dark and
     // System, at the window's least size and larger ones; judged by bounds, viewports, extents, offsets and focus.
+    // D159 (PT3's HR-02-R1): one state decides whether the summary can take the focus: while it scrolls it is focusable, a Tab
+    // stop and keyboard focusable to assistive technology (its automation peer), and the keys scroll it; while everything fits
+    // it is none of these, and a click leaves it unfocused; one that stops scrolling while it has the focus gives it to the
+    // choice above it ("Results of"), whatever made it fit (a resize, another result, a new run's, a return to the tab).
     public class ResultsSummaryLayoutTests
     {
         private ResultsFolders Folders = null!;
@@ -63,6 +68,38 @@ namespace CampertronGUITests
 
         private static bool Scrolls(ScrollViewer Scroll) => Scroll.Extent.Height > Scroll.Viewport.Height + 0.5;
 
+        // what assistive technology is told: whether the summary can take the keyboard's focus
+        private static bool PeerFocusable(Control Control) => ControlAutomationPeer.CreatePeerForElement(Control).IsKeyboardFocusable();
+
+        // D159: the one rule, from the one state
+        private static void AssertFocusRule(ScrollViewer Scroll, string At)
+        {
+            bool Scrolling = Scrolls(Scroll);
+            Assert.That(Scroll.Focusable, Is.EqualTo(Scrolling), At + ": focusable exactly while it scrolls");
+            Assert.That(Scroll.IsTabStop, Is.EqualTo(Scrolling), At + ": a Tab stop exactly while it scrolls");
+            Assert.That(PeerFocusable(Scroll), Is.EqualTo(Scrolling), At + ": keyboard focusable to assistive technology exactly while it scrolls");
+        }
+
+        // a press and release of the left button on a control's first line, as a person clicks it
+        private static void Click(MainWindow Window, Control Target)
+        {
+            Point At = Target.TranslatePoint(new Point(Math.Min(20, Target.Bounds.Width / 2), Math.Min(8, Target.Bounds.Height / 2)), Window)
+                ?? throw new AssertionException(Target.Name + " is not in the window");
+            Window.MouseDown(At, MouseButton.Left, RawInputModifiers.None);
+            Settle(Window);
+            Window.MouseUp(At, MouseButton.Left, RawInputModifiers.None);
+            Settle(Window);
+        }
+
+        // where the focus may be after the summary gave it up: the choice above it, shown as a keyboard focus, usable
+        private static void AssertFocusOnTheChoice(MainWindow Window, string At)
+        {
+            ComboBox Choice = In<ComboBox>(Window, "ResultSearchChoice");
+            Assert.That(Focused(Window), Is.SameAs(Choice), At + ": the focus moved to the choice above the summary");
+            Assert.That(Choice.IsEffectivelyVisible && Choice.IsEffectivelyEnabled, Is.True, At + ": a choice that shows and can be used");
+            Assert.That(Choice.Classes.Contains(":focus-visible"), Is.True, At + ": shown as a keyboard focus");
+        }
+
         // PT3's review: two searches, every request refused (as PT3's containment refuses recreation.gov), both failed
         private (MainWindow Window, ResultsViewModel Results) AfterFailedRuns(TestGov? Gov = null)
         {
@@ -87,7 +124,7 @@ namespace CampertronGUITests
 
         // what the details show: each region's place and size, the summary's scroll and focus
         private sealed record Geometry(double SelectorBottom, double SummaryTop, double SummaryHeight, double SummaryExtent, double Offset,
-            double FirstTop, bool TabStop, double WordsHeight, double ListTop, double ListHeight, double ActionsTop, double CardBottom, double ClientHeight,
+            double FirstTop, bool TabStop, bool Focusable, bool PeerFocusable, double WordsHeight, double ListTop, double ListHeight, double ActionsTop, double CardBottom, double ClientHeight,
             double CardWidth, double SummaryWidth, bool Wide, bool TabScrolls, double TabExtentBottom);
 
         // the summary's first line: the run's own problems when it has any (a canceled run's, for one), else the result's status
@@ -106,14 +143,15 @@ namespace CampertronGUITests
             Border Card = In<Border>(Window, "ResultsCard");
             ScrollViewer Tab = In<ScrollViewer>(Window, "ResultsScroll");
             return new Geometry(Bottom(In<ComboBox>(Window, "ResultSearchChoice"), Window), Top(Scroll, Window), Scroll.Viewport.Height, Scroll.Extent.Height, Scroll.Offset.Y,
-                Top(FirstLine(Window), Scroll), Scroll.IsTabStop, Words.IsVisible ? Words.Bounds.Height : 0, Top(List, Window), List.Bounds.Height,
+                Top(FirstLine(Window), Scroll), Scroll.IsTabStop, Scroll.Focusable, PeerFocusable(Scroll), Words.IsVisible ? Words.Bounds.Height : 0, Top(List, Window), List.Bounds.Height,
                 Top(In<Button>(Window, "OpenBookingButton"), Window), Bottom(Card, Window), Window.ClientSize.Height, Card.Bounds.Width, Scroll.Bounds.Width,
                 In<ResponsiveColumns>(Window, "ResultsColumn").IsWide, Scrolls(Tab), Top(Tab, Window) - Tab.Offset.Y + Tab.Extent.Height);
         }
 
         // what holds for every result at every size: the choice, the summary, the words, the list and the actions each in a
         // region of their own, in that order, inside the card and the window; the summary from its beginning; it scrolls only
-        // when the list has no room left to give, and is a Tab stop exactly then; nothing wider than the card
+        // when the list has no room left to give, and can take the focus exactly then (D159: focusable, a Tab stop and keyboard
+        // focusable to assistive technology); nothing wider than the card
         private static void AssertRegions(Geometry G, string At, bool HasRows)
         {
             Assert.That(G.SummaryTop, Is.GreaterThanOrEqualTo(G.SelectorBottom + 5.5), At + ": the summary starts below the choice, never under it");
@@ -134,6 +172,8 @@ namespace CampertronGUITests
             Assert.That(G.SummaryWidth, Is.LessThanOrEqualTo(G.CardWidth), At + ": nothing wider than the card");
             bool Scrolling = G.SummaryExtent > G.SummaryHeight + 0.5;
             Assert.That(G.TabStop, Is.EqualTo(Scrolling), At + ": a Tab stop exactly while it scrolls");
+            Assert.That(G.Focusable, Is.EqualTo(Scrolling), At + ": focusable exactly while it scrolls (D159)");
+            Assert.That(G.PeerFocusable, Is.EqualTo(Scrolling), At + ": keyboard focusable to assistive technology exactly while it scrolls (D159)");
             if (HasRows)
             {
                 Assert.That(G.ListHeight, Is.GreaterThanOrEqualTo(72 - 0.5), At + ": a list with rows keeps its least height");
@@ -343,30 +383,246 @@ namespace CampertronGUITests
             Resize(Window, 720, 540);
             ScrollViewer Scroll = Summary(Window);
             Assert.That(Scrolls(Scroll), Is.True);
+            AssertFocusRule(Scroll, "720x540");
             In<ComboBox>(Window, "ResultSearchChoice").Focus(NavigationMethod.Tab);
             Settle(Window);
             Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
             Settle(Window);
             Assert.That(Focused(Window), Is.SameAs(Scroll), "Tab from the choice: the summary that scrolls");
+            double End = Scroll.Extent.Height - Scroll.Viewport.Height;
             Window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
             Settle(Window);
             Assert.That(Scroll.Offset.Y, Is.GreaterThan(0), "Down scrolls it");
+            double AfterDown = Scroll.Offset.Y;
+            Window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null);
+            Settle(Window);
+            Assert.That(Scroll.Offset.Y, Is.LessThan(AfterDown), "Up scrolls it back");
+            Window.KeyPress(Key.PageDown, RawInputModifiers.None, PhysicalKey.PageDown, null);
+            Settle(Window);
+            Assert.That(Scroll.Offset.Y, Is.GreaterThan(0), "Page Down scrolls it");
+            Window.KeyPress(Key.PageUp, RawInputModifiers.None, PhysicalKey.PageUp, null);
+            Settle(Window);
+            Assert.That(Scroll.Offset.Y, Is.EqualTo(0), "Page Up back to its beginning");
+            Window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
+            Settle(Window);
+            Assert.That(Scroll.Offset.Y, Is.EqualTo(End).Within(0.5), "End to its end");
             Window.KeyPress(Key.Home, RawInputModifiers.None, PhysicalKey.Home, null);
             Settle(Window);
             Assert.That(Scroll.Offset.Y, Is.EqualTo(0), "Home back to its beginning");
-            Window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
-            Settle(Window);
-            Assert.That(Scroll.Offset.Y, Is.EqualTo(Scroll.Extent.Height - Scroll.Viewport.Height).Within(0.5), "End to its end");
-            // a window where it fits: no needless stop
+            Assert.That(Focused(Window), Is.SameAs(Scroll), "the keys kept the focus on it");
+            // a window where it fits: no needless stop, nothing that can take the focus (D159)
             Resize(Window, 1280, 800);
             Settle(Window);
             Assert.That(Scrolls(Scroll), Is.False);
-            Assert.That(Scroll.IsTabStop, Is.False);
+            AssertFocusRule(Scroll, "1280x800");
             In<ComboBox>(Window, "ResultSearchChoice").Focus(NavigationMethod.Tab);
             Settle(Window);
             Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
             Settle(Window);
             Assert.That(Focused(Window), Is.Not.SameAs(Scroll), "a summary that fits is not a Tab stop");
+            Assert.That(Scroll.Focus(NavigationMethod.Tab), Is.False, "nor can it be given the focus");
+            Window.Close();
+        }
+
+        // ---- the focus: one state, both ways (D159, PT3's HR-02-R1) ----
+
+        // HR-02-R1's own regression: at 1280x800 the failed summary fits, but a click on its first line focused it and its
+        // automation peer called it keyboard focusable; now neither, while at 720x540 (it scrolls) a click focuses it, in each theme
+        [AvaloniaTest]
+        public void AClick_FocusesTheSummaryOnlyWhileItScrolls_InEveryTheme_AtTheLeastAndAWideSize()
+        {
+            var (Window, _) = AfterFailedRuns();
+            foreach (ThemeVariant Theme in new[] { ThemeVariant.Light, ThemeVariant.Dark, ThemeVariant.Default })
+            {
+                Application.Current!.RequestedThemeVariant = Theme;
+                foreach (var (W, H, Scrolling) in new[] { (1280.0, 800.0, false), (720.0, 540.0, true), (1920.0, 1080.0, false) })
+                {
+                    Resize(Window, W, H);
+                    Settle(Window);
+                    ScrollViewer Scroll = Summary(Window);
+                    string At = Theme + " " + W + "x" + H;
+                    Assert.That(Scrolls(Scroll), Is.EqualTo(Scrolling), At);
+                    AssertFocusRule(Scroll, At);
+                    In<ComboBox>(Window, "ResultSearchChoice").Focus(NavigationMethod.Tab);
+                    Settle(Window);
+                    Click(Window, FirstLine(Window));
+                    IInputElement? Now = Focused(Window);
+                    if (Scrolling)
+                    {
+                        Assert.That(Now, Is.SameAs(Scroll), At + ": a click on the summary that scrolls focuses it");
+                    }
+                    else
+                    {
+                        Assert.That(Now, Is.Not.SameAs(Scroll), At + ": a click on a summary that fits leaves it unfocused");
+                        Assert.That(Now is not Control Other || (Other.IsEffectivelyVisible && Other.Focusable), Is.True, At + ": no focus on what can't take it");
+                    }
+                }
+            }
+            Window.Close();
+        }
+
+        // a resize: one that makes it scroll makes it focusable (a height alone too, its viewport the only change), one that
+        // makes it fit while it has the focus moves the focus to the choice, and it never takes the focus back by itself
+        [AvaloniaTest]
+        public void AResize_DecidesTheSummarysFocusAgain_AndOneThatMakesAFocusedSummaryFit_MovesTheFocusToTheChoice()
+        {
+            var (Window, _) = AfterFailedRuns();
+            ScrollViewer Scroll = Summary(Window);
+            foreach (var (From, To) in new[] { ((720.0, 1000.0), (720.0, 540.0)), ((1280.0, 800.0), (720.0, 540.0)) })
+            {
+                string At = From + " to " + To;
+                Resize(Window, From.Item1, From.Item2);
+                Settle(Window);
+                Assert.That(Scrolls(Scroll), Is.False, At + ": it fits first");
+                AssertFocusRule(Scroll, At + ", before");
+                Resize(Window, To.Item1, To.Item2);
+                Settle(Window);
+                Assert.That(Scrolls(Scroll), Is.True, At + ": it scrolls now");
+                AssertFocusRule(Scroll, At + ", after: focusable now");
+                In<ComboBox>(Window, "ResultSearchChoice").Focus(NavigationMethod.Tab);
+                Settle(Window);
+                Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                Settle(Window);
+                Assert.That(Focused(Window), Is.SameAs(Scroll), At + ": Tab reaches it");
+                Window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
+                Settle(Window);
+                Assert.That(Scroll.Offset.Y, Is.GreaterThan(0), At + ": End scrolls it");
+                // back to where it fits, with the focus on it
+                Resize(Window, From.Item1, From.Item2);
+                Settle(Window);
+                Assert.That(Scrolls(Scroll), Is.False, At + ": it fits again");
+                AssertFocusRule(Scroll, At + ", back");
+                AssertFocusOnTheChoice(Window, At + ", back");
+                Assert.That(Scroll.Offset.Y, Is.EqualTo(0), At + ": everything fits: from its beginning");
+                // scrolling again: focusable again, the focus left where it is
+                Resize(Window, To.Item1, To.Item2);
+                Settle(Window);
+                AssertFocusRule(Scroll, At + ", again");
+                AssertFocusOnTheChoice(Window, At + ", again: the focus not taken back");
+            }
+            Window.Close();
+        }
+
+        // another result: one that scrolls makes the summary focusable, one that fits while it has the focus moves the focus
+        // to the choice; every kind of result (failed, incomplete, empty, a few openings, many, a long summary), at each size
+        // where some of them fit and some scroll (from the least size up)
+        [AvaloniaTest]
+        public void AnotherResult_DecidesTheSummarysFocusAgain_AndOneThatFitsMovesAFocusedSummarysFocusToTheChoice()
+        {
+            Folders.Write("Alpha.yaml", ResultsFolders.Search("Alpha", true));
+            SearchRunResult Kinds = EveryKind();
+            var (Window, Results) = After(Seams(new TestGov(), new ManualTimers(), Run: (_, _, _, _) => Kinds));
+            ScrollViewer Scroll = Summary(Window);
+            int Mixed = 0;
+            foreach (var (W, H) in Sizes)
+            {
+                Resize(Window, W, H);
+                var Scrolling = new List<ResultSearchViewModel>();
+                var Fitting = new List<ResultSearchViewModel>();
+                foreach (ResultSearchViewModel Result in Results.ResultSearches)
+                {
+                    Results.SelectedResult = Result;
+                    Settle(Window);
+                    AssertFocusRule(Scroll, W + "x" + H + " " + Result.FileName);
+                    (Scrolls(Scroll) ? Scrolling : Fitting).Add(Result);
+                }
+                if (Scrolling.Count == 0 || Fitting.Count == 0)
+                {
+                    continue;
+                }
+                Mixed++;
+                var Pairs = Scrolling.Select(Long => (Long, Short: Fitting[0])).Concat(Fitting.Skip(1).Select(Short => (Long: Scrolling[0], Short))).ToList();
+                foreach (var (Long, Short) in Pairs)
+                {
+                    string At = W + "x" + H + " " + Long.FileName + " then " + Short.FileName;
+                    Results.SelectedResult = Short;
+                    Settle(Window);
+                    AssertFocusRule(Scroll, At + ": fits");
+                    Results.SelectedResult = Long;
+                    Settle(Window);
+                    AssertFocusRule(Scroll, At + ": scrolls, focusable now");
+                    Assert.That(Scroll.Focus(NavigationMethod.Tab), Is.True, At + ": it takes the focus");
+                    Settle(Window);
+                    Results.SelectedResult = Short;
+                    Settle(Window);
+                    AssertFocusRule(Scroll, At + ": fits again");
+                    AssertFocusOnTheChoice(Window, At);
+                }
+            }
+            Assert.That(Mixed, Is.GreaterThan(0), "a size where some summaries fit and some scroll");
+            Window.Close();
+        }
+
+        // a new run's results replace the last: their summary decides it again. A run hides the results card while it runs,
+        // and with it the focus of a control in it (seen: the focus is cleared at Start), so a summary focused before a run
+        // has none after it, whether its new result fits or scrolls; never a focus on a summary that fits or on what is hidden
+        [AvaloniaTest]
+        public void ANewRunsResults_DecideTheSummarysFocusAgain_AndNeverLeaveTheFocusOnASummaryThatFits()
+        {
+            Folders.Write("Alpha.yaml", ResultsFolders.Search("Alpha", true));
+            SearchRunResult LongOne = RunResult(SearchRunStatus.CompletedWithProblems, Result("Long and empty.yaml", SearchState.Failed, Array.Empty<SearchOpening>(),
+                Months: Enumerable.Range(7, 6).Select(M => Month(M, false)).ToArray(), Issues: Enumerable.Range(7, 6).Select(NotChecked).ToArray()));
+            SearchRunResult ShortOne = RunResult(SearchRunStatus.Completed, Result("Empty.yaml", SearchState.Complete, Array.Empty<SearchOpening>()));
+            SearchRunResult Next = LongOne;
+            var (Window, Results) = After(Seams(new TestGov(), new ManualTimers(), Run: (_, _, _, _) => Next));
+            // at 1024x768 the long result's summary scrolls and the short one's fits
+            Resize(Window, 1024, 768);
+            Settle(Window);
+            ScrollViewer Scroll = Summary(Window);
+            Assert.That(Scrolls(Scroll), Is.True, "the long result scrolls at 1024x768");
+            AssertFocusRule(Scroll, "the first run");
+            foreach (var (Then, Fits) in new[] { (ShortOne, true), (LongOne, false), (LongOne, false), (ShortOne, true) })
+            {
+                string At = "a new run of " + Then.Searches[0].FileName;
+                if (Scroll.Focusable)
+                {
+                    Assert.That(Scroll.Focus(NavigationMethod.Tab), Is.True, At + ": the summary that scrolls takes the focus before it");
+                    Settle(Window);
+                }
+                Next = Then;
+                Run(Results);
+                Settle(Window);
+                Assert.That(Results.SelectedResult!.FileName, Is.EqualTo(Then.Searches[0].FileName), At);
+                Assert.That(Scrolls(Scroll), Is.EqualTo(!Fits), At);
+                AssertFocusRule(Scroll, At);
+                IInputElement? Now = Focused(Window);
+                Assert.That(Now, Is.Not.SameAs(Scroll), At + ": the summary has no focus after a run");
+                Assert.That(Now is not Control Other || (Other.IsEffectivelyVisible && Other.Focusable), Is.True, At + ": no focus on what can't take it");
+            }
+            Window.Close();
+        }
+
+        // a return to the tab: the rule as before; a resize made while another tab showed is decided when the tab shows again
+        [AvaloniaTest]
+        public void AReturnToTheTab_KeepsTheRule_AndAResizeMadeWhileAwayIsDecidedOnTheReturn()
+        {
+            var (Window, _) = AfterFailedRuns();
+            Resize(Window, 720, 540);
+            Settle(Window);
+            ScrollViewer Scroll = Summary(Window);
+            Assert.That(Scroll.Focus(NavigationMethod.Tab), Is.True, "it scrolls, so it takes the focus");
+            Settle(Window);
+            Tabs(Window).SelectedIndex = MainWindow.SearchesTabIndex;
+            Settle(Window);
+            Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
+            Settle(Window);
+            Assert.That(Scrolls(Scroll), Is.True);
+            AssertFocusRule(Scroll, "back at 720x540");
+            Assert.That(Scroll.Offset.Y, Is.EqualTo(0), "from its beginning");
+            // away again, the window made larger there, and back: it fits, so it can't take the focus, and nothing focused is it
+            Assert.That(Scroll.Focus(NavigationMethod.Tab), Is.True);
+            Settle(Window);
+            Tabs(Window).SelectedIndex = MainWindow.SearchesTabIndex;
+            Settle(Window);
+            Resize(Window, 1280, 800);
+            Settle(Window);
+            Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
+            Settle(Window);
+            Assert.That(Scrolls(Scroll), Is.False);
+            AssertFocusRule(Scroll, "back at 1280x800");
+            IInputElement? Now = Focused(Window);
+            Assert.That(Now, Is.Not.SameAs(Scroll), "no focus on a summary that fits");
+            Assert.That(Now is not Control Other || (Other.IsEffectivelyVisible && Other.Focusable), Is.True, "no focus on what can't take it");
             Window.Close();
         }
 

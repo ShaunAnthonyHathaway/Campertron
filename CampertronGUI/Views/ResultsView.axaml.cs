@@ -33,17 +33,34 @@ namespace Campertron.Views
                     Fit(Bounds.Height);
                 }
             };
-            // D158 (PT3's HR-02): the summary is a Tab stop only while it scrolls, never a needless stop; focused, the arrow
-            // keys, Page Up and Page Down, Home and End scroll it (SummaryKeyDown), so its hidden lines are reachable by the
-            // keyboard
+            // D158 (PT3's HR-02) and D159 (HR-02-R1): the summary takes the focus only while it scrolls, never a needless stop or
+            // a click's target; focused, the arrow keys, Page Up and Page Down, Home and End scroll it (SummaryKeyDown), so its
+            // hidden lines are reachable by the keyboard. Its extent or viewport changes with another result, a new run's and a
+            // resize, so each of them decides it again (FitSummaryFocus)
             ResultSummaryScroll.PropertyChanged += (_, e) =>
             {
                 if (e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty)
                 {
-                    ResultSummaryScroll.IsTabStop = SummaryScrolls;
+                    FitSummaryFocus();
                 }
             };
             ResultSummaryScroll.KeyDown += SummaryKeyDown;
+        }
+
+        // D159 (PT3's HR-02-R1): one state, SummaryScrolls, decides whether the summary can take the focus: focusable (a
+        // click's, and its automation peer's keyboard focusability, follow it) and a Tab stop, both while it scrolls and
+        // neither while everything fits. A summary that stops scrolling while it has the focus first gives it to the choice
+        // above it ("Results of": the control before it in the reading and Tab order, there and enabled whenever the summary
+        // is), shown as a keyboard focus; where that can't take it, no control keeps a focus it can't use
+        private void FitSummaryFocus()
+        {
+            bool Scrolls = SummaryScrolls;
+            if (!Scrolls && ResultSummaryScroll.IsFocused && !ResultSearchChoice.Focus(NavigationMethod.Tab))
+            {
+                TopLevel.GetTopLevel(this)?.FocusManager?.Focus(null);
+            }
+            ResultSummaryScroll.Focusable = Scrolls;
+            ResultSummaryScroll.IsTabStop = Scrolls;
         }
 
         // the focused summary itself (not a text inside it that has the focus), while it scrolls, without a modifier

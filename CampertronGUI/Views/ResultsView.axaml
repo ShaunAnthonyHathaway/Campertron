@@ -134,10 +134,10 @@
 					</Grid>
 					<!-- the summary as high as it needs (all the room without openings, at most half with them; ResultDetailsPanel), then
 					     the words said without openings, then the list in the rest: the summary scrolls only when it can't fit, and only
-					     then is it a Tab stop (ResultsView) -->
+					     then can it take the focus (focusable, a Tab stop; D159, HR-02-R1: ResultsView sets both from that one state) -->
 					<views:ResultDetailsPanel Name="ResultDetails" Grid.Row="1" Spacing="6" ListMinimum="72">
 					<ScrollViewer Name="ResultSummaryScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-					              Focusable="True" IsTabStop="False" AutomationProperties.Name="{x:Static forms:ResultsWording.SummaryName}">
+					              Focusable="False" IsTabStop="False" AutomationProperties.Name="{x:Static forms:ResultsWording.SummaryName}">
 						<StackPanel Spacing="2">
 							<ItemsControl Name="RunIssues" ItemsSource="{Binding RunIssueLines}" IsVisible="{Binding HasRunIssues}">
 								<ItemsControl.ItemTemplate>
