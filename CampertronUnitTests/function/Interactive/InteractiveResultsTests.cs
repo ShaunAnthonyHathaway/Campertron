@@ -31,7 +31,7 @@ namespace CampertronUnitTests.function.Interactive
     // waits for the console to have looked at it. Nothing may be sent, Camp.History never read, created, changed or
     // re-armed, and no exception's text or other settings file's secret shown (canaries).
     [NonParallelizable]
-    public class InteractiveResultsTests : ConfigEditTestBase
+    public partial class InteractiveResultsTests : ConfigEditTestBase
     {
         private const string CampgroundId = "990801";
         private const string Canary = "cnry-results-3e9b";

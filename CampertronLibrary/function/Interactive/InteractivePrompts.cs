@@ -91,15 +91,30 @@ namespace CampertronLibrary.function.Interactive
         // after "Press Enter to continue." when something was written since the last answer that the user may not have read
         // yet (a result, an error, a summary), never while a question is asked or an operation runs. A terminal that can't
         // clear just goes on below. The main menu then shows the logo; a notice carried from the screen before follows
-        internal void Show(InteractiveScreen Screen)
+        internal void Show(InteractiveScreen Screen) => _ = Begin(Screen, null, false);
+
+        // Since D158 (PT3's human review, HR-01): a round of the same screen after one of its own choices that stays on it (a
+        // choice included or left out, another part of a list, a day or a value checked) is drawn again whole instead of
+        // going on below, so a screen the user changes choice by choice never stacks a copy of itself after each one. Where
+        // the terminal can draw a screen again (InteractiveTerminal.CanRedraw) and nothing written since the last answer is
+        // still to be read, the visible screen is cleared (never the scrollback) and Top writes the screen's top again (its
+        // title and explanations: what its round does not write); a notice the choice carried (Carry: a secret that can't be
+        // chosen, a file chosen) follows it, and the round then writes the rest (its state, its choices, its question).
+        // Elsewhere (a dumb terminal, one without TERM, one whose size is not known) and after anything still to be read, the
+        // round goes on below exactly as Show's. Coming back to the screen from another (a part of it) is arriving, as Show's,
+        // with Top written again when the screen was cleared. True when the screen was drawn from its top (Top written)
+        internal bool Redraw(InteractiveScreen Screen, Action? Top) => Begin(Screen, Top, true);
+
+        private bool Begin(InteractiveScreen Screen, Action? Top, bool Again)
         {
+            bool Cleared = false;
             if (!ReferenceEquals(Shown, Screen))
             {
                 if (Unread && Shown != null)
                 {
                     Continue();
                 }
-                bool Cleared = Terminal.ClearScreen();
+                Cleared = Terminal.ClearScreen();
                 if (!Cleared && Shown != null)
                 {
                     //the plain fallback: the new screen follows after an empty line
@@ -115,15 +130,26 @@ namespace CampertronLibrary.function.Interactive
                 }
                 Unread = false;
             }
+            else if (Again && !Unread && Terminal.CanRedraw)
+            {
+                //the same screen drawn again: one current copy, never one more below the last (D158)
+                Cleared = Terminal.ClearScreen();
+            }
+            if (Again && Cleared)
+            {
+                Top?.Invoke();
+            }
             if (Carried != null)
             {
                 string Notice = Carried;
                 Carried = null;
                 Say(Notice);
             }
+            return Again && Cleared;
         }
 
-        // a notice for the next screen's top (Cancelled., after Esc in a menu below the main menu)
+        // a notice for the next screen's top (Cancelled., after Esc in a menu below the main menu); since D158 also a choice's
+        // own sentence for the top of its screen drawn again (Redraw), said once
         public void Carry(string Text) => Carried = Text;
 
         // "Press Enter to continue.", answered by a line; Esc and Ctrl+C continue too. The end of the input ends the next

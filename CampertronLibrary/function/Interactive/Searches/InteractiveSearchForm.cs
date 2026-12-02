@@ -273,11 +273,26 @@ namespace CampertronLibrary.function.Interactive.Searches
             return Choices[Picked.Value].Run();
         }
 
-        // a screen's loop: its choices until Done, Esc, Ctrl+C (the form's choices again) or the end of the input
+        // a screen's loop: its choices until Done, Esc, Ctrl+C (the form's choices again) or the end of the input. Since D158
+        // (PT3's HR-01) a round after one of its own choices that stays on it (a day or a value checked or unchecked, a value
+        // added or removed, the campground or the matching changed) is drawn again whole where the terminal can, never one
+        // more copy below the last; its first round, and the round after a screen of its own ended (Done, Esc: the screen
+        // the user comes back to keeps how it is entered), follow below as before, and so does a round after anything still
+        // to be read (a find that matched nothing, Cancelled.). Each round writes the whole of it, so nothing more is written
+        // at its top
+        private bool CameBack;
+
         private Step Until(Func<Step> Once)
         {
+            bool Again = false;
             while (true)
             {
+                if (Again && !CameBack)
+                {
+                    FormScreen?.Redraw();
+                }
+                Again = true;
+                CameBack = false;
                 Step Next = Once();
                 if (Next == Step.EndOfInput)
                 {
@@ -285,6 +300,7 @@ namespace CampertronLibrary.function.Interactive.Searches
                 }
                 if (Next == Step.Back)
                 {
+                    CameBack = true;
                     return Step.Stay;
                 }
             }

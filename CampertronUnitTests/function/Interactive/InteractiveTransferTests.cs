@@ -24,7 +24,7 @@ namespace CampertronUnitTests.function.Interactive
     // written (boolean checks); nothing may be sent (the email's send seam and ntfy's handler seam count every attempt), no
     // monitoring made, no search or refresh run, and nothing reaches the network.
     [NonParallelizable]
-    public class InteractiveTransferTests
+    public partial class InteractiveTransferTests
     {
         private const string SmtpCanary = TransferTestBase.SmtpCanary;
         private const string TokenCanary = TransferTestBase.TokenCanary;

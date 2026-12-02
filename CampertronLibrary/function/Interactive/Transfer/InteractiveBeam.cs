@@ -31,14 +31,20 @@ namespace CampertronLibrary.function.Interactive.Transfer
     {
         // ---- send ----
 
+        // a send's title and explanations, at the top of its screen
+        private static void IntroduceSend(InteractivePrompts Prompts)
+        {
+            Prompts.Heading(BF.SendTitle);
+            Prompts.Say(BF.SendExplanation);
+            Prompts.Say(BF.NeverSent);
+        }
+
         internal static InteractiveStep Send(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams)
         {
             InteractivePrompts Prompts = Session.Prompts;
             InteractiveScreen Here = Prompts.Screen();
             Here.Show();
-            Prompts.Heading(BF.SendTitle);
-            Prompts.Say(BF.SendExplanation);
-            Prompts.Say(BF.NeverSent);
+            IntroduceSend(Prompts);
             if (Seams.HasUnsavedChanges())
             {
                 InteractiveTransfer.Result(Prompts, BF.SendUnsaved, MessageSeverity.Error);
@@ -56,14 +62,16 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 InteractiveTransfer.Result(Prompts, BF.NothingToSend, MessageSeverity.Info);
                 return InteractiveStep.Done;
             }
-            foreach (string Name in Choices.SearchesNotOffered)
+            InteractiveTransferExport.Offered(Prompts, Choices, BF.SecretsExplanation);
+            //since D158 (PT3's HR-01): the screen's top, written again when a choice draws the screen again
+            Action Top = () =>
             {
-                InteractiveTransfer.Result(Prompts, TransferFlowWording.SearchNotOffered(InteractiveSettingsForm.Visible(Name)), MessageSeverity.Warning);
-            }
-            Prompts.Say(BF.SecretsExplanation);
+                IntroduceSend(Prompts);
+                InteractiveTransferExport.Offered(Prompts, Choices, BF.SecretsExplanation);
+            };
             while (true)
             {
-                InteractiveTransferExport.ExportChoice Chosen = InteractiveTransferExport.ChooseToSend(Prompts, Here, Choices, W.ChooseWhatToSend);
+                InteractiveTransferExport.ExportChoice Chosen = InteractiveTransferExport.ChooseToSend(Prompts, Here, Choices, W.ChooseWhatToSend, Top);
                 if (Chosen == InteractiveTransferExport.ExportChoice.EndOfInput)
                 {
                     return InteractiveStep.EndOfInput;
@@ -361,9 +369,18 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Prompts.Heading(W.PackageHeading);
                 Prompts.Say(BF.CameByBeam);
                 Prompts.Say(TransferImportWording.PackageWords(Package));
+                //since D158 (PT3's HR-01): the screen's top, written again when a choice draws the screen again
+                TransferPackage Arrived = Package;
+                Action Top = () =>
+                {
+                    Prompts.Heading(W.ReceivedTitle);
+                    Prompts.Heading(W.PackageHeading);
+                    Prompts.Say(BF.CameByBeam);
+                    Prompts.Say(TransferImportWording.PackageWords(Arrived));
+                };
                 try
                 {
-                    return InteractiveTransferImport.ImportPackage(Session, Settings, Seams, Import, Package, Received.Use, BF.PackageExpired);
+                    return InteractiveTransferImport.ImportPackage(Session, Settings, Seams, Import, Package, Top, Received.Use, BF.PackageExpired);
                 }
                 finally
                 {

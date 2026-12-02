@@ -4,8 +4,9 @@ namespace CampertronLibrary.function.Interactive
 {
     // A screen of the interactive console (since D130, PT1's console findings): the main menu, a menu, a form or a guided
     // setup step, made when the user arrives at it and shown at the top of each of its rounds (InteractivePrompts.Show):
-    // arriving starts it on a cleared screen where the terminal can clear, a round after an action goes on below. Main: the
-    // main menu, which shows the Campertron logo (InteractiveBranding)
+    // arriving starts it on a cleared screen where the terminal can clear, a round after an action goes on below; since D158
+    // (PT3's HR-01) a round after one of its own choices that stays on it is drawn again whole where the terminal can
+    // (Redraw). Main: the main menu, which shows the Campertron logo (InteractiveBranding)
     public sealed class InteractiveScreen
     {
         private readonly InteractivePrompts Prompts;
@@ -18,6 +19,10 @@ namespace CampertronLibrary.function.Interactive
         }
 
         public void Show() => Prompts.Show(this);
+
+        // since D158: the round after one of this screen's own choices that stays on it (InteractivePrompts.Redraw); Top writes
+        // the screen's title and explanations, which its round does not write; true when the screen was drawn from its top
+        internal bool Redraw(Action? Top = null) => Prompts.Redraw(this, Top);
     }
 
     // The interactive console's branding (since D130): the no-argument menu's own Campertron logo (Menu.LogoLines), drawn

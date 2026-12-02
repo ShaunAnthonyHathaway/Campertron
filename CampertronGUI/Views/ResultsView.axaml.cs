@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Campertron.ViewModels;
 using System;
 using System.ComponentModel;
@@ -31,6 +33,58 @@ namespace Campertron.Views
                     Fit(Bounds.Height);
                 }
             };
+            // D158 (PT3's HR-02): the summary is a Tab stop only while it scrolls, never a needless stop; focused, the arrow
+            // keys, Page Up and Page Down, Home and End scroll it (SummaryKeyDown), so its hidden lines are reachable by the
+            // keyboard
+            ResultSummaryScroll.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty)
+                {
+                    ResultSummaryScroll.IsTabStop = SummaryScrolls;
+                }
+            };
+            ResultSummaryScroll.KeyDown += SummaryKeyDown;
+        }
+
+        // the focused summary itself (not a text inside it that has the focus), while it scrolls, without a modifier
+        private void SummaryKeyDown(object? Sender, KeyEventArgs e)
+        {
+            if (!ReferenceEquals(e.Source, ResultSummaryScroll) || !SummaryScrolls || e.KeyModifiers != KeyModifiers.None)
+            {
+                return;
+            }
+            switch (e.Key)
+            {
+                case Key.Up: ResultSummaryScroll.LineUp(); break;
+                case Key.Down: ResultSummaryScroll.LineDown(); break;
+                case Key.PageUp: ResultSummaryScroll.PageUp(); break;
+                case Key.PageDown: ResultSummaryScroll.PageDown(); break;
+                case Key.Home: ResultSummaryScroll.ScrollToHome(); break;
+                case Key.End: ResultSummaryScroll.ScrollToEnd(); break;
+                default: return;
+            }
+            e.Handled = true;
+        }
+
+        // the selected result's summary needs more height than it has (it scrolls)
+        internal bool SummaryScrolls => ResultSummaryScroll.Extent.Height > ResultSummaryScroll.Viewport.Height + 0.5;
+
+        // D158 (PT3's HR-02): another result (chosen, or a new run's), and each time the tab is shown again (its content back
+        // in the window), is shown from the beginning of its summary: a scroll kept from before never hides its first lines
+        // under the choice. A resize keeps a scroll that is still valid (the scroll viewer clamps it, to the top once
+        // everything fits)
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            ShowSummaryFromTop();
+        }
+
+        private void ShowSummaryFromTop()
+        {
+            if (ResultSummaryScroll.Offset.Y != 0)
+            {
+                ResultSummaryScroll.Offset = new Vector(ResultSummaryScroll.Offset.X, 0);
+            }
         }
 
         // The booking page opens through the platform's launcher (Avalonia's ILauncher: a checked https link to show, no
@@ -62,6 +116,10 @@ namespace Campertron.Views
             {
                 Fit(Bounds.Height);
             }
+            if (e.PropertyName is nameof(ResultsViewModel.SelectedResult) or nameof(ResultsViewModel.ResultSearches) or nameof(ResultsViewModel.RunIssueLines))
+            {
+                ShowSummaryFromTop();
+            }
         }
 
         private async Task<bool> Launch(Uri Link)
@@ -75,10 +133,11 @@ namespace Campertron.Views
             return CampgroundDetailsView.CopyTextAsync(TopLevel.GetTopLevel(this)?.Clipboard, Text);
         }
 
-        // A low window keeps the result list usable: the list of search files and the summary get smaller, and the list of
-        // search files gets smaller still once there are results (it scrolls; Start stays where it is). The controls above
-        // the result list (Start, Cancel, the status) keep their size. In the two-column layout (D106) the run card has a
-        // column of its own beside the results, so its list of search files may take more of the height.
+        // A low window keeps the result list usable: the list of search files gets smaller, and smaller still once there are
+        // results (it scrolls; Start stays where it is). The controls above the result list (Start, Cancel, the status) keep
+        // their size. In the two-column layout (D106) the run card has a column of its own beside the results, so its list of
+        // search files may take more of the height. The selected result's summary is not sized here since D158 (PT3's HR-02):
+        // ResultDetailsPanel gives it the room the results card has, no longer a share of the window's height.
         protected override void OnSizeChanged(SizeChangedEventArgs e)
         {
             base.OnSizeChanged(e);
@@ -117,7 +176,6 @@ namespace Campertron.Views
             bool Results = (DataContext as ResultsViewModel)?.HasResults == true;
             SearchChoicesScroll.MaxHeight = ResultsColumn.IsWide ? Math.Clamp(Height * 0.5, 64, 640)
                 : Results ? Math.Clamp(Height * 0.1, 44, 180) : Math.Clamp(Height * 0.3, 64, 320);
-            ResultSummaryScroll.MaxHeight = Math.Clamp(Height * (Height < 600 ? 0.1 : 0.14), 40, 180);
         }
     }
 }

@@ -35,9 +35,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
             InteractivePrompts Prompts = Session.Prompts;
             InteractiveScreen Here = Prompts.Screen();
             Here.Show();
-            Prompts.Heading(W.ExportTitle);
-            Prompts.Say(F.ExportExplanation);
-            Prompts.Say(F.NeverExported);
+            Introduce(Prompts);
             if (Seams.HasUnsavedChanges())
             {
                 InteractiveTransfer.Result(Prompts, F.ExportUnsaved, MessageSeverity.Error);
@@ -50,14 +48,16 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 InteractiveTransfer.Result(Prompts, F.NothingToExport, MessageSeverity.Info);
                 return InteractiveStep.Done;
             }
-            foreach (string Name in Choices.SearchesNotOffered)
+            Offered(Prompts, Choices, F.SecretsExplanation);
+            //since D158 (PT3's HR-01): the screen's top, written again when a choice draws the screen again
+            Action Top = () =>
             {
-                InteractiveTransfer.Result(Prompts, F.SearchNotOffered(InteractiveSettingsForm.Visible(Name)), MessageSeverity.Warning);
-            }
-            Prompts.Say(F.SecretsExplanation);
+                Introduce(Prompts);
+                Offered(Prompts, Choices, F.SecretsExplanation);
+            };
             while (true)
             {
-                Next Chosen = Choose(Prompts, Here, Choices, W.ChooseWhatToExport);
+                Next Chosen = Choose(Prompts, Here, Choices, W.ChooseWhatToExport, Top);
                 if (Chosen == Next.EndOfInput)
                 {
                     return InteractiveStep.EndOfInput;
@@ -114,9 +114,29 @@ namespace CampertronLibrary.function.Interactive.Transfer
             }
         }
 
+        // Export's title and explanations, at the top of its screen
+        private static void Introduce(InteractivePrompts Prompts)
+        {
+            Prompts.Heading(W.ExportTitle);
+            Prompts.Say(F.ExportExplanation);
+            Prompts.Say(F.NeverExported);
+        }
+
+        // what the offer says before the choices: each search file not offered, then the secrets' explanation (Export's or a
+        // Beam send's)
+        internal static void Offered(InteractivePrompts Prompts, TransferExportChoices Choices, string SecretsExplanation)
+        {
+            foreach (string Name in Choices.SearchesNotOffered)
+            {
+                InteractiveTransfer.Result(Prompts, F.SearchNotOffered(InteractiveSettingsForm.Visible(Name)), MessageSeverity.Warning);
+            }
+            Prompts.Say(SecretsExplanation);
+        }
+
         // the choices, until Continue, Back (also Esc and Ctrl+C) or the end of the input; each number includes or leaves out.
-        // Since v0.4.0's phase 22 (D150) also a Beam send's, under its own title (InteractiveBeam)
-        internal static ExportChoice ChooseToSend(InteractivePrompts Prompts, InteractiveScreen Here, TransferExportChoices Choices, string Title) => Choose(Prompts, Here, Choices, Title) switch
+        // Since v0.4.0's phase 22 (D150) also a Beam send's, under its own title (InteractiveBeam). Top (since D158): the
+        // screen's top, written again when a choice draws the screen again
+        internal static ExportChoice ChooseToSend(InteractivePrompts Prompts, InteractiveScreen Here, TransferExportChoices Choices, string Title, Action Top) => Choose(Prompts, Here, Choices, Title, Top) switch
         {
             Next.Continue => ExportChoice.Continue,
             Next.Back => ExportChoice.Back,
@@ -130,11 +150,21 @@ namespace CampertronLibrary.function.Interactive.Transfer
             EndOfInput
         }
 
-        private static Next Choose(InteractivePrompts Prompts, InteractiveScreen Here, TransferExportChoices Choices, string Title)
+        private static Next Choose(InteractivePrompts Prompts, InteractiveScreen Here, TransferExportChoices Choices, string Title, Action Top)
         {
+            bool Again = false;
             while (true)
             {
-                Here.Show();
+                //since D158 (PT3's HR-01): a round after a choice that stays here (a file, the search files or a secret included
+                //or left out) is drawn again whole where the terminal can, never one more copy below the last
+                if (Again)
+                {
+                    Here.Redraw(Top);
+                }
+                else
+                {
+                    Here.Show();
+                }
                 var Options = new List<string>();
                 var Actions = new List<Func<Next?>>();
                 foreach (TransferEntryKind File in Choices.Files)
@@ -166,7 +196,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     {
                         if (Choices.Choose(Secret, !Choices.IsChosen(Secret)) is TransferFailure Refused)
                         {
-                            InteractiveTransfer.Result(Prompts, Refused.Message, MessageSeverity.Info);
+                            //said with the screen drawn again (D158)
+                            InteractiveTransfer.CarryResult(Prompts, Refused.Message, MessageSeverity.Info);
                         }
                         return null;
                     });
@@ -188,6 +219,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 {
                     return Done;
                 }
+                Again = true;
             }
         }
 

@@ -19,7 +19,7 @@ namespace CampertronUnitTests.function.Interactive
     // send seam and ntfy's handler seam count every attempt), searched or started, and no other settings file's secret may be
     // shown (canaries, boolean checks).
     [NonParallelizable]
-    public class InteractiveSearchesTests : ConfigEditTestBase
+    public partial class InteractiveSearchesTests : ConfigEditTestBase
     {
         private static readonly DateTime UtcNow = new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc);
         private string Secrets = string.Empty;
