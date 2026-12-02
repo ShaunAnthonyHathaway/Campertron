@@ -163,10 +163,8 @@ namespace CampertronUnitTests.function.Interactive
             Task<Socket> Accepted = Silent.AcceptAsync();
             InteractiveTransfer.Seams = Seams(Poll: At == Moment.DuringTheFirstWait ? TimeSpan.FromSeconds(1) : null);
             var Sending = new MenuTerminal(Script(IntoSend, new object[] { P(W.ContinueSend), L("127.0.0.1"), L(Port), L("QFE6-QP3J-8WF9"), Yes }));
-            // the line of its first step: the step the flow has reached when the console first looks, Connecting's or, once the
-            // loopback connection was already made (a slower machine: CI #465, Release dry run #192), a later one's
-            var Steps = new[] { BeamSendStep.Connecting, BeamSendStep.Pairing, BeamSendStep.Proving, BeamSendStep.Preparing, BeamSendStep.Sending, BeamSendStep.Waiting }.Select(BF.SendStep).ToHashSet();
-            bool FirstStep(string Text) => Steps.Contains(Text);
+            // the line of its first step: the step the flow has reached when the console first looks (SendStepLines)
+            bool FirstStep(string Text) => SendStepLines.Contains(Text);
             SignalAt(Sending, At, Name, W.StopSendHow, W.StopSendHow, W.StopSendHow, FirstStep, () => Accepted.IsCompletedSuccessfully);
             if (At == Moment.WhileTheScreenIsWritten)
             {

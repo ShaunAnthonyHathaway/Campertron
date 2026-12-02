@@ -162,6 +162,11 @@ namespace CampertronUnitTests.function.Interactive
         private static object[] Script(params object[][] Parts) => Parts.SelectMany(Part => Part).ToArray();
 
         private static readonly object[] IntoSend = { P(W.ExportAndImport), P(BF.Send) };
+
+        // the send's step lines in the flow's order, its ends left out. The console says the step the flow has reached each time it
+        // looks (D150): Connecting's when it first looks before the connection was made, else a later one's first, or none once the
+        // send has ended (a slower machine: CI #465 and #466, Release dry run #192), so a test never waits for one step's line
+        private static readonly List<string> SendStepLines = new[] { BeamSendStep.Connecting, BeamSendStep.Pairing, BeamSendStep.Proving, BeamSendStep.Preparing, BeamSendStep.Sending, BeamSendStep.Waiting }.Select(BF.SendStep).ToList();
         private static readonly object[] IntoReceive = { P(W.ExportAndImport), P(BF.Receive) };
         private static readonly object[] OutToExit = { P("Back to the main menu"), P("Exit") };
         private const string SmtpChoice = "SECRET the SMTP password: left out";
@@ -411,7 +416,11 @@ namespace CampertronUnitTests.function.Interactive
                 Assert.That(Package.Encrypted, Is.True);
                 Assert.That(Package.Entries.Where(E => E.IsSecret).Select(E => E.Text), Is.EqualTo(new[] { TransferTestBase.TopicCanary }));
                 Assert.That(Sending.Texts, Does.Contain(BF.SendSecrets(new[] { "ntfy's topic" })).And.Contain(BF.DeliveryOnly));
-                Assert.That(Sending.Texts, Does.Contain(BF.SendStep(BeamSendStep.Connecting)).And.Contain(W.StopSendHow));
+                Assert.That(Sending.Texts, Does.Contain(W.StopSendHow));
+                List<int> Steps = Sending.Texts.Where(SendStepLines.Contains).Select(T => SendStepLines.IndexOf(T)).ToList();
+                // none when the delivery was over before the console first looked; that it says them is the stop-window cases' (a
+                // receiver that never answers keeps the send at its first step)
+                Assert.That(Steps, Is.Ordered.And.Unique, "the steps it said, in their order: " + string.Join(", ", Steps));
                 AssertNoCanary(Sending);
             }
         }

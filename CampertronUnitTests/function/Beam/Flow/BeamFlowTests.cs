@@ -391,6 +391,10 @@ namespace CampertronUnitTests.function.Beam.Flow
             }
         }
 
+        // the flow's listener's own status (the view shows no count of connections), read through the flow's private field
+        private static BeamListenerStatus ListenerStatus(BeamReceiveFlow R) =>
+            ((BeamListener)typeof(BeamReceiveFlow).GetField("Listener", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(R)!).Status();
+
         // PT3's F-04 at the flow: a connection that leaves before it paired (before its Hello, after it, after the Welcome) brings the
         // receiver back to Listening with nothing counted, the same code and the same time; a busy refusal while one is held
         [TestCase("ConnectAndLeave")]
@@ -406,10 +410,13 @@ namespace CampertronUnitTests.function.Beam.Flow
             using (R)
             {
                 string Right = Code(R!);
-                // the attempt's connection was taken (its session began) and its session ended: Listening again
-                long Began = R!.View().Version;
+                // the attempt's connection was taken and its session ended: the listener counted it and listens again. One status,
+                // never the view's version, which an accept loop also moves on, still listening, at its start and between an
+                // accept and its session (Release dry run #193: the held sender below then met that session, busy). The listener
+                // counts a connection and begins its session under one lock, so a counted connection while it listens is one whose
+                // session ended
                 Assert.That(await BeamRawAttempts.Run(Port, What), Is.Null);
-                await Changed.Until(() => R.View().Version >= Began + 2 && R.View().State == BeamReceiveState.Listening);
+                await Changed.Until(() => ListenerStatus(R!) is { Connections: 1, State: BeamListenerState.Listening });
                 // a held handshake makes the receiver busy for another; when it leaves, the receiver listens again
                 using (System.Net.Sockets.Socket Held = await BeamRawAttempts.Hold(Port))
                 {
