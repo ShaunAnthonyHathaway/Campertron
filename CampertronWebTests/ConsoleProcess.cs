@@ -318,6 +318,17 @@ namespace CampertronWebTests
             return false;
         }
 
+        // the process's state for a failure's message: still running (and its console's process, if one is found) or ended, with its code
+        internal string State()
+        {
+            if (Process.HasExited)
+            {
+                return "ended with exit code " + Process.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            int? Console_ = ConsolePid();
+            return "still running" + (Console_ is int Pid ? ", its console process " + Pid.ToString(System.Globalization.CultureInfo.InvariantCulture) : ", no console process found");
+        }
+
         internal static int Occurrences(string Text, string Part)
         {
             int Count = 0;

@@ -101,6 +101,54 @@ namespace CampertronWebTests
         // the output with each wrapped line joined to the line before it (a wrapped part starts with two spaces)
         internal static string Joined(string Out) => Out.Replace("\r\n", "\n").Replace("\n  ", " ");
 
+        // whether the output holds Sentence whole, its wrapped lines joined, in its exact words and order
+        internal static bool HoldsWhole(string Out, string Sentence) => Joined(Out).Contains(Sentence, StringComparison.Ordinal);
+
+        // CI #468: a console writes a long sentence as wrapped lines, each a write of its own, so its reader can hold the first line
+        // a moment before the last; a wait for the first line alone followed at once by an assertion of the whole sentence failed
+        // whenever the last line came after it. The wait is for the whole sentence: Output is looked at, and while the sentence is
+        // not in it whole Pause says whether to look again (a real one waits 25 ms, false once the process ended or the time is
+        // over, as ConsoleProcess.WaitFor); once Pause says no, one last look decides. The tests give it a scripted output and
+        // pauses (ConsoleWrappedSentenceTests), so no clock or scheduling decides them
+        internal static bool WaitForWhole(Func<string> Output, string Sentence, Func<bool> Pause)
+        {
+            while (!HoldsWhole(Output(), Sentence))
+            {
+                if (!Pause())
+                {
+                    return HoldsWhole(Output(), Sentence);
+                }
+            }
+            return true;
+        }
+
+        // waits up to Seconds for Sentence whole in Console's output; on failure says the sentence, how long it looked, the bound,
+        // the process's state and the output it had
+        internal static void AssertShownWhole(ConsoleProcess Console, string Sentence, int Seconds = 30)
+        {
+            var Watch = System.Diagnostics.Stopwatch.StartNew();
+            bool Ended = false;
+            bool Pause()
+            {
+                if (Console.Process.HasExited)
+                {
+                    Console.Process.WaitForExit();
+                    Ended = true;
+                    return false;
+                }
+                if (Watch.Elapsed >= TimeSpan.FromSeconds(Seconds))
+                {
+                    return false;
+                }
+                Thread.Sleep(25);
+                return true;
+            }
+            bool Shown = WaitForWhole(() => Console.Out, Sentence, Pause);
+            Assert.That(Shown, Is.True, "the whole sentence, its wrapped lines joined: \"" + Sentence + "\"; looked for "
+                + Watch.Elapsed.TotalSeconds.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " s of at most " + Seconds
+                + " s, until " + (Ended ? "the process ended" : "the time was over") + "; the process: " + Console.State() + "; its output: " + Console.Out);
+        }
+
         // waits for a choice by its label, then types its number
         internal static void AnswerChoice(ConsoleProcess Console, ref int Pages, string Label)
         {
@@ -151,8 +199,8 @@ namespace CampertronWebTests
             Answer(Sender, ref SenderPages, "The receiver's port (Enter keeps 8791): ", Port + "\r");
             Answer(Sender, ref SenderPages, "The pairing code the receiver shows (not shown as you type): ", Code.ToLowerInvariant() + "\r");
             Answer(Sender, ref SenderPages, "Send these settings now? [y/N]: ", "y\r");
-            Assert.That(Sender.WaitFor("Info: The receiver has the settings."), Is.True, Sender.Out);
-            Assert.That(Joined(Sender.Out), Does.Contain("Info: The receiver has the settings. They are applied only if the person at the receiver confirms them there."));
+            // the delivery's sentence, waited for whole (two wrapped lines, each a write of its own; CI #468)
+            AssertShownWhole(Sender, "Info: The receiver has the settings. They are applied only if the person at the receiver confirms them there.");
             Answer(Sender, ref SenderPages, "  5. Back to the main menu", "5\r", 2);
             Answer(Sender, ref SenderPages, Choose, "11\r", 2);
             Assert.That(Sender.Exit(60), Is.Zero, Sender.Out);
