@@ -252,12 +252,14 @@ namespace CampertronLibrary.function.Transfer.Beam
         }
 
         // one message within a time limit: the header first, then Accepts decides from the type and the declared length, before
-        // anything of the body is allocated or read. A wrong type or length, or the peer's end, is one failure.
+        // anything of the body is allocated or read. A wrong type or length, or the peer's end, is one failure. With Idle (the
+        // package's 15 seconds), every read of the message, from its first byte (the header's) to its last, must bring a byte
+        // within Idle; a byte that comes starts Idle again but never moves Limit, so a peer that drips bytes is still cut at Limit
         protected async Task<(BeamMessageType Type, byte[] Body)> ReadMessageAsync(Func<BeamMessageType, uint, bool> Accepts, TimeSpan Limit, CancellationToken Session, TimeSpan? Idle = null)
         {
             using var StepEnd = new CancellationTokenSource(Limit, Time);
             using var Both = CancellationTokenSource.CreateLinkedTokenSource(Session, StepEnd.Token);
-            (BeamMessageType Type, uint Length)? Header = await BeamFrames.ReadHeaderAsync(Connection, Both.Token).ConfigureAwait(false);
+            (BeamMessageType Type, uint Length)? Header = await BeamFrames.ReadHeaderAsync(Connection, Both.Token, Time, Idle).ConfigureAwait(false);
             if (Header == null || !Accepts(Header.Value.Type, Header.Value.Length))
             {
                 throw new BeamEnd(BeamOutcome.Failed, BeamProblem.TransferFailed);

@@ -60,6 +60,26 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         internal static string AttemptFailed(int Left) => Left == 1
             ? "A pairing attempt failed. 1 attempt is left before the receiver stops."
             : "A pairing attempt failed. " + Left.ToString(CultureInfo.InvariantCulture) + " attempts are left before the receiver stops.";
+        // a sender of another version of Campertron tried and was refused (PT3's F-03; v0.4.0-beam.md §Error model): the core's own
+        // sentence, written once there; nothing of the sender, its versions or the protocol
+        internal static string OtherVersionTried => BeamWording.ReceiverWords(BeamOutcome.Refused, BeamProblem.NoCommonVersion);
+
+        // the receiver's status while it is on, as a page or a window shows it whole (since PT3's F-03 and F-04, written once here
+        // for the web UI's page and the desktop card's return to waiting): the state's sentence, then the failed attempts with
+        // the attempts left, then another version's attempt, each once it happened; never the code
+        internal static string ReceiveStatus(BeamReceiveView View)
+        {
+            string Text = View.Words;
+            if (!View.Ended && View.FailedAttempts > 0)
+            {
+                Text += " " + AttemptFailed(View.AttemptsLeft);
+            }
+            if (!View.Ended && View.OtherVersionAttempts > 0)
+            {
+                Text += " " + OtherVersionTried;
+            }
+            return Text;
+        }
 
         internal static string ReceiveState(BeamReceiveState State) => State switch
         {

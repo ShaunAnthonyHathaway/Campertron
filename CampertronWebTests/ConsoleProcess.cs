@@ -21,6 +21,8 @@ namespace CampertronWebTests
         private readonly StringBuilder Errors = new();
         private Task? Reading;
         private Task? ReadingErrors;
+        // since PT3's F-01: told by the output's reader after each read, on its thread (SignalWhenShown)
+        private volatile Action? AfterRead;
 
         internal ConsoleProcess()
         {
@@ -242,13 +244,13 @@ namespace CampertronWebTests
         {
             Process = new Process { StartInfo = Start };
             Process.Start();
-            Reading = Copy(Process.StandardOutput, Output);
-            ReadingErrors = Copy(Process.StandardError, Errors);
+            Reading = Copy(Process.StandardOutput, Output, () => AfterRead);
+            ReadingErrors = Copy(Process.StandardError, Errors, () => null);
             return this;
         }
 
         // reads a stream as it comes, not line by line: a question has no line break after it
-        private static Task Copy(StreamReader From, StringBuilder To)
+        private static Task Copy(StreamReader From, StringBuilder To, Func<Action?> After)
         {
             return Task.Run(() =>
             {
@@ -260,8 +262,40 @@ namespace CampertronWebTests
                     {
                         To.Append(Buffer, 0, Count);
                     }
+                    After()?.Invoke();
                 }
             });
+        }
+
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+        private static extern int SendSignal(int Pid, int Signal);
+
+        // since PT3's F-01: the signal (TERM or HUP) sent by the output's reader itself, with no poll and no other process, the
+        // moment the output read after this call holds Text; to the console's process as it is found now. The task ends when it was
+        // sent (true), or false when the console ended first
+        internal Task<bool> SignalWhenShown(string Text, string Name)
+        {
+            int? Pid = ConsolePid();
+            Assert.That(Pid, Is.Not.Null, "the console runs");
+            int Number = Name switch
+            {
+                "TERM" => 15,
+                "HUP" => 1,
+                _ => throw new ArgumentException("TERM or HUP", nameof(Name))
+            };
+            int From = Out.Length;
+            var Sent = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            AfterRead = () =>
+            {
+                string Now = Out;
+                if (Now.IndexOf(Text, Math.Min(From, Now.Length), StringComparison.Ordinal) >= 0)
+                {
+                    AfterRead = null;
+                    Sent.TrySetResult(SendSignal(Pid.Value, Number) == 0);
+                }
+            };
+            _ = Reading!.ContinueWith(_ => Sent.TrySetResult(false), TaskScheduler.Default);
+            return Sent.Task;
         }
 
         // waits until the output holds Text Times times (or more); false when the process ended first or the time is over

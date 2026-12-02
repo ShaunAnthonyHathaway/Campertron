@@ -260,48 +260,48 @@ namespace CampertronWeb
                 Options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => Context.Request.Path == HealthPath
                         ? RateLimitPartition.GetNoLimiter("health")
-                        : RateLimitPartition.GetFixedWindowLimiter(WebSecurity.ClientKey(Context), Key => Window(RequestsPerClient, Settings))),
+                        : Fixed(WebSecurity.ClientKey(Context), RequestsPerClient, Settings)),
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsCredentialsPost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("credentials", Key => Window(CredentialsInAll, Settings))
+                        ? Fixed("credentials", CredentialsInAll, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     //a client's test notifications (the settings pages' "?handler=test")
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsTestPost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("test " + WebSecurity.ClientKey(Context), Key => Window(TestsPerClient, Settings))
+                        ? Fixed("test " + WebSecurity.ClientKey(Context), TestsPerClient, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     //a client's new search files (the searches pages' "?handler=create" and "?handler=saveas")
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsFilePost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("file " + WebSecurity.ClientKey(Context), Key => Window(FilesPerClient, Settings))
+                        ? Fixed("file " + WebSecurity.ClientKey(Context), FilesPerClient, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     //a client's searches started (the results page's "?handler=start")
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsRunPost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("run " + WebSecurity.ClientKey(Context), Key => Window(RunsPerClient, Settings))
+                        ? Fixed("run " + WebSecurity.ClientKey(Context), RunsPerClient, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     //a client's monitoring actions (the monitoring page's POSTs)
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsMonitoringPost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("monitoring " + WebSecurity.ClientKey(Context), Key => Window(MonitoringActionsPerClient, Settings))
+                        ? Fixed("monitoring " + WebSecurity.ClientKey(Context), MonitoringActionsPerClient, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     //a client's refresh actions (the system page's POSTs but the theme's)
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsRefreshPost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("refresh " + WebSecurity.ClientKey(Context), Key => Window(RefreshActionsPerClient, Settings))
+                        ? Fixed("refresh " + WebSecurity.ClientKey(Context), RefreshActionsPerClient, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     //a client's theme choices (the system page's "?handler=theme", D110)
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsThemePost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("theme " + WebSecurity.ClientKey(Context), Key => Window(ThemeChoicesPerClient, Settings))
+                        ? Fixed("theme " + WebSecurity.ClientKey(Context), ThemeChoicesPerClient, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     //a client's Export and Import actions (D139: every POST to the transfer page, whatever its handler)
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => WebTransferUploads.IsTransferPost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("transfer " + WebSecurity.ClientKey(Context), Key => Window(Settings.TransferActionsPerClient, Settings))
+                        ? Fixed("transfer " + WebSecurity.ClientKey(Context), Settings.TransferActionsPerClient, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     //a client's passphrases and packages made (D139: each a key derivation), and all clients' together
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsTransferPassphrasePost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("passphrase " + WebSecurity.ClientKey(Context), Key => Window(Settings.PassphraseChecksPerClient, Settings))
+                        ? Fixed("passphrase " + WebSecurity.ClientKey(Context), Settings.PassphraseChecksPerClient, Settings)
                         : RateLimitPartition.GetNoLimiter("other")),
                     PartitionedRateLimiter.Create<HttpContext, string>(Context => IsTransferPassphrasePost(Context)
-                        ? RateLimitPartition.GetFixedWindowLimiter("passphrases", Key => Window(Settings.PassphraseChecksInAll, Settings))
+                        ? Fixed("passphrases", Settings.PassphraseChecksInAll, Settings)
                         : RateLimitPartition.GetNoLimiter("other")));
                 //the pages that take a password or a setup code: a client's POSTs to them
                 Options.AddPolicy(CredentialsPolicy, Context => HttpMethods.IsPost(Context.Request.Method)
-                    ? RateLimitPartition.GetFixedWindowLimiter(WebSecurity.ClientKey(Context), Key => Window(CredentialsPerClient, Settings))
+                    ? Fixed(WebSecurity.ClientKey(Context), CredentialsPerClient, Settings)
                     : RateLimitPartition.GetNoLimiter("read"));
             });
 
@@ -391,6 +391,52 @@ namespace CampertronWeb
             QueueLimit = 0,
             AutoReplenishment = true
         };
+
+        // Every limit of the web UI: a fixed window without a queue, whose permits are taken only by a request's first try (PT3's
+        // F-05). ASP.NET Core's rate-limiting middleware tries a refused request a second time by its waiting path (AcquireAsync).
+        // With no queue anywhere that second try can never wait for a permit; it could only take permits again from the limits
+        // before the one that refused (the transfer page's 20 and a client's 240 counted a key derivation's refusal twice). So the
+        // second try takes nothing and is refused at once: each request is counted once in each limit it meets, a refused one too
+        private static RateLimitPartition<string> Fixed(string Key, int Permits, WebHostSettings Settings) =>
+            RateLimitPartition.Get(Key, _ => new OneTry(new FixedWindowRateLimiter(Window(Permits, Settings))));
+
+        internal sealed class OneTry : RateLimiter
+        {
+            private readonly RateLimiter Inner;
+
+            internal OneTry(RateLimiter Inner)
+            {
+                this.Inner = Inner;
+            }
+
+            public override TimeSpan? IdleDuration => Inner.IdleDuration;
+            public override RateLimiterStatistics? GetStatistics() => Inner.GetStatistics();
+            protected override RateLimitLease AttemptAcquireCore(int PermitCount) => Inner.AttemptAcquire(PermitCount);
+            // the waiting path: no queue, so nothing to wait for and nothing taken
+            protected override ValueTask<RateLimitLease> AcquireAsyncCore(int PermitCount, CancellationToken Cancel) => ValueTask.FromResult<RateLimitLease>(new Refused());
+
+            protected override void Dispose(bool Disposing)
+            {
+                if (Disposing)
+                {
+                    Inner.Dispose();
+                }
+                base.Dispose(Disposing);
+            }
+
+            protected override ValueTask DisposeAsyncCore() => Inner.DisposeAsync();
+
+            private sealed class Refused : RateLimitLease
+            {
+                public override bool IsAcquired => false;
+                public override IEnumerable<string> MetadataNames => Array.Empty<string>();
+                public override bool TryGetMetadata(string MetadataName, out object? Metadata)
+                {
+                    Metadata = null;
+                    return false;
+                }
+            }
+        }
 
         // Each handler-specific limit counts by the handler the page runs (WebHandlers.Is: the address's first "handler", compared
         // as Razor Pages compares it), never by the query's whole text, which for a repeated name is both names (TD-71); an address

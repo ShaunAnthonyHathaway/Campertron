@@ -32,12 +32,24 @@ namespace CampertronUnitTests.function.Interactive
         }
 
         public override bool CanHideInput => Hides;
-        public override void WriteLine(string Text) => Written.Add(("out", Text));
-        public override void WriteHeading(string Text) => Written.Add(("heading", Text));
-        public override void WriteWarning(string Text) => Written.Add(("warning", Text));
-        public override void WriteError(string Text) => Written.Add(("error", Text));
-        public override void WritePrompt(string Text) => Written.Add(("prompt", Text));
-        public override void WriteStopped() => Written.Add(("stopped", "Stopped."));
+        public override void WriteLine(string Text) => Add("out", Text);
+        public override void WriteHeading(string Text) => Add("heading", Text);
+        public override void WriteWarning(string Text) => Add("warning", Text);
+        public override void WriteError(string Text) => Add("error", Text);
+        public override void WritePrompt(string Text) => Add("prompt", Text);
+        public override void WriteStopped() => Add("stopped", "Stopped.");
+
+        // told on the writer's thread just before a line is written and just after its last character (since PT3's F-01: a
+        // signal at an exact moment of a screen); nothing by default
+        internal Action<string, string>? Writing { get; set; }
+        internal Action<string, string>? Wrote { get; set; }
+
+        private void Add(string Kind, string Text)
+        {
+            Writing?.Invoke(Kind, Text);
+            Written.Add((Kind, Text));
+            Wrote?.Invoke(Kind, Text);
+        }
 
         // ---- the screen (since D130): recorded as events among the lines, never as a picture of a screen ----
 

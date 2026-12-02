@@ -26,7 +26,7 @@ namespace CampertronUnitTests.function.Interactive
     // ports. The secrets of both computers and the pairing code are canaries: the code only on the receiver's own screen, never at
     // the sender; no secret in any line. Nothing is sent by email or ntfy, no monitoring is made, and nothing reaches the network.
     [NonParallelizable]
-    public class InteractiveBeamTests
+    public partial class InteractiveBeamTests
     {
         private string Root = string.Empty;
         private string Sender => Path.Join(Root, "sender");
@@ -43,6 +43,7 @@ namespace CampertronUnitTests.function.Interactive
         private ManualTime? Clock;
         private Func<IReadOnlyList<BeamReceiveAddress>>? Addresses;
         private Action? AskToStop;
+        private int Registered;
 
         [SetUp]
         public void Folders()
@@ -56,6 +57,7 @@ namespace CampertronUnitTests.function.Interactive
             Clock = null;
             Addresses = null;
             AskToStop = null;
+            Registered = 0;
             InteractiveTransfer.Seams = Seams();
             OriginalOut = Console.Out;
             OriginalErr = Console.Error;
@@ -95,11 +97,17 @@ namespace CampertronUnitTests.function.Interactive
             }
         }
 
-        private InteractiveTransferSeams Seams(Func<bool>? Unsaved = null) => new InteractiveTransferSeams
+        private InteractiveTransferSeams Seams(Func<bool>? Unsaved = null, TimeSpan? Poll = null) => new InteractiveTransferSeams
         {
-            PollInterval = TimeSpan.FromMilliseconds(5),
+            PollInterval = Poll ?? TimeSpan.FromMilliseconds(5),
             HasUnsavedChanges = Unsaved ?? (() => false),
-            WhenAskedToStop = Ask => { AskToStop = Ask; return new Nothing(); },
+            // the console's SIGTERM and SIGHUP as this seam gives them; Registered counts the registrations held (PT3's F-01)
+            WhenAskedToStop = Ask =>
+            {
+                Volatile.Write(ref AskToStop, Ask);
+                Interlocked.Increment(ref Registered);
+                return new Released(() => Interlocked.Decrement(ref Registered));
+            },
             NewBeam = () =>
             {
                 var App = new BeamApplication(Clock, Addresses);
@@ -111,11 +119,11 @@ namespace CampertronUnitTests.function.Interactive
             }
         };
 
-        private sealed class Nothing : IDisposable
+        private sealed class Released : IDisposable
         {
-            public void Dispose()
-            {
-            }
+            private Action? Do;
+            internal Released(Action Do) => this.Do = Do;
+            public void Dispose() => Interlocked.Exchange(ref Do, null)?.Invoke();
         }
 
         // ---- the folders, the scripts and the sessions ----
@@ -154,6 +162,11 @@ namespace CampertronUnitTests.function.Interactive
         private static object[] Script(params object[][] Parts) => Parts.SelectMany(Part => Part).ToArray();
 
         private static readonly object[] IntoSend = { P(W.ExportAndImport), P(BF.Send) };
+
+        // the send's step lines in the flow's order, its ends left out. The console says the step the flow has reached each time it
+        // looks (D150): Connecting's when it first looks before the connection was made, else a later one's first, or none once the
+        // send has ended (a slower machine: CI #465 and #466, Release dry run #192), so a test never waits for one step's line
+        private static readonly List<string> SendStepLines = new[] { BeamSendStep.Connecting, BeamSendStep.Pairing, BeamSendStep.Proving, BeamSendStep.Preparing, BeamSendStep.Sending, BeamSendStep.Waiting }.Select(BF.SendStep).ToList();
         private static readonly object[] IntoReceive = { P(W.ExportAndImport), P(BF.Receive) };
         private static readonly object[] OutToExit = { P("Back to the main menu"), P("Exit") };
         private const string SmtpChoice = "SECRET the SMTP password: left out";
@@ -355,6 +368,36 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Receiving.Texts, Does.Contain(BF.AttemptFailed(4)).And.Contain("Info: Stopped. Nothing was changed."));
         }
 
+        // PT3's F-03: a sender of another version is refused (protocol 1's refusal 1) and the console's receiver says so once, in the
+        // shared sentence, and keeps listening with its code; a probe that leaves says nothing; a wrong code after it is said too
+        [Test]
+        public async Task TheConsolesReceiver_SaysASenderOfAnotherVersionTried_Once_AndKeepsListening()
+        {
+            int Port = Free();
+            MenuTerminal Receiving = null!;
+            Receiving = new MenuTerminal(Script(IntoReceive, new object[]
+            {
+                P(BF.ThisComputerOnly), L(Port), Yes,
+                Do(() =>
+                {
+                    Assert.That(BeamRawAttempts.Run(Port, BeamRawAttempts.Kind.ConnectAndLeave).GetAwaiter().GetResult(), Is.Null);
+                    //the probe's session may still be ending: until it has, another connection is refused busy (2), bounded
+                    byte? Refusal = 2;
+                    for (var Waited = System.Diagnostics.Stopwatch.StartNew(); Refusal == 2 && Waited.Elapsed < BeamTesting.Guard; Thread.Sleep(10))
+                    {
+                        Refusal = BeamRawAttempts.Run(Port, BeamRawAttempts.Kind.OtherVersion).GetAwaiter().GetResult();
+                    }
+                    Assert.That(Refusal, Is.EqualTo((byte)1));
+                }),
+                new Press(TerminalInputKind.Escape, () => Receiving.Texts.Contains(BF.OtherVersionTried))
+            }, OutToExit));
+            Assert.That(await Console_(Receiving, Receiver).WaitAsync(BeamTesting.Guard), Is.Zero);
+            Assert.That(Receiving.Texts.Count(T => T == BF.OtherVersionTried), Is.EqualTo(1), "said once");
+            Assert.That(Receiving.Texts, Does.Not.Contain(BF.AttemptFailed(4)), "not a failed proof");
+            Assert.That(Receiving.Texts, Does.Contain("Info: Stopped. Nothing was changed."));
+            Assert.That(Receiving.AllText, Does.Not.Contain("version 2").And.Not.Contain("protocol"), "no version or protocol detail");
+        }
+
         // ---- the console with the shared flow ----
 
         [Test]
@@ -373,7 +416,11 @@ namespace CampertronUnitTests.function.Interactive
                 Assert.That(Package.Encrypted, Is.True);
                 Assert.That(Package.Entries.Where(E => E.IsSecret).Select(E => E.Text), Is.EqualTo(new[] { TransferTestBase.TopicCanary }));
                 Assert.That(Sending.Texts, Does.Contain(BF.SendSecrets(new[] { "ntfy's topic" })).And.Contain(BF.DeliveryOnly));
-                Assert.That(Sending.Texts, Does.Contain(BF.SendStep(BeamSendStep.Connecting)).And.Contain(W.StopSendHow));
+                Assert.That(Sending.Texts, Does.Contain(W.StopSendHow));
+                List<int> Steps = Sending.Texts.Where(SendStepLines.Contains).Select(T => SendStepLines.IndexOf(T)).ToList();
+                // none when the delivery was over before the console first looked; that it says them is the stop-window cases' (a
+                // receiver that never answers keeps the send at its first step)
+                Assert.That(Steps, Is.Ordered.And.Unique, "the steps it said, in their order: " + string.Join(", ", Steps));
                 AssertNoCanary(Sending);
             }
         }

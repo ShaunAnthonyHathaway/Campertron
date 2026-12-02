@@ -130,89 +130,101 @@ namespace CampertronLibrary.function.Interactive.Transfer
             }
         }
 
-        // the send, its lines and its keys, until it has ended; then its sentences
+        // the send, its lines and its keys, until it has ended; then its sentences. PT3's F-01: the keys are read as they are typed,
+        // and SIGTERM and SIGHUP stop the send, from before it starts and before its first line until it has ended (a request that
+        // comes before the flow exists stops it as it starts); only then do they end the console as anywhere else
         private static InteractiveStep RunSend(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams, TransferExportSelection Selection, string Address, int Port, SecretText Code)
         {
             InteractivePrompts Prompts = Session.Prompts;
             BeamApplication App = Session.BeamFor(Seams);
-            (BeamSendFlow? Flow, string? Refusal) = BeamSendFlow.Start(App, Settings, Selection, Address, Port, Code.Reveal());
-            if (Flow == null)
-            {
-                InteractiveTransfer.Result(Prompts, Refusal!, MessageSeverity.Error);
-                return InteractiveStep.Done;
-            }
             var Lines = new BeamLines(Prompts);
             int StopAsked = 0;
             bool InputEnded = false;
-            try
+            BeamSendFlow? Flow = null;
+            string? Refusal = null;
+            using (Prompts.Terminal.ReadKeysAsTheyAreTyped())
+            using (Seams.WhenAskedToStop(() =>
             {
-                Lines.Say(W.StopSendHow);
-                bool SaidStop = false;
-                using (Prompts.Terminal.ReadKeysAsTheyAreTyped())
-                using (Seams.WhenAskedToStop(() =>
+                Interlocked.Exchange(ref StopAsked, 1);
+                Volatile.Read(ref Flow)?.Cancel();
+            }))
+            {
+                (BeamSendFlow? Started, Refusal) = BeamSendFlow.Start(App, Settings, Selection, Address, Port, Code.Reveal());
+                if (Started != null)
                 {
-                    Interlocked.Exchange(ref StopAsked, 1);
-                    Flow.Cancel();
-                }))
-                {
-                    BeamSendStep? Last = null;
-                    bool Stopping = false;
-                    while (true)
+                    Volatile.Write(ref Flow, Started);
+                    if (Volatile.Read(ref StopAsked) != 0)
                     {
-                        BeamSendView View = Flow.View();
-                        if (View.Step != Last && !View.Ended)
+                        Started.Cancel();
+                    }
+                    try
+                    {
+                        Lines.Say(W.StopSendHow);
+                        bool SaidStop = false;
+                        BeamSendStep? Last = null;
+                        bool Stopping = false;
+                        while (true)
                         {
-                            Lines.Say(View.Words);
-                            Last = View.Step;
-                        }
-                        if (Flow.Completion.Wait(Seams.PollInterval))
-                        {
-                            break;
+                            BeamSendView View = Started.View();
+                            if (View.Step != Last && !View.Ended)
+                            {
+                                Lines.Say(View.Words);
+                                Last = View.Step;
+                            }
+                            if (Started.Completion.Wait(Seams.PollInterval))
+                            {
+                                break;
+                            }
+                            if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
+                            {
+                                SaidStop = true;
+                                Lines.Say(W.SendAskedToStop);
+                            }
+                            while (!InputEnded && Prompts.Terminal.NextKeyTyped() is TerminalInputKind Key)
+                            {
+                                if (Key == TerminalInputKind.EndOfInput)
+                                {
+                                    InputEnded = true;
+                                    Lines.Say(W.SendInputEnded);
+                                    Started.Cancel();
+                                }
+                                else if ((Key == TerminalInputKind.Escape || Key == TerminalInputKind.Interrupt) && !Stopping)
+                                {
+                                    Stopping = true;
+                                    Lines.Say(BF.StoppingSend);
+                                    Started.Cancel();
+                                }
+                            }
+                            if (Lines.TerminalGone)
+                            {
+                                Started.Cancel();
+                            }
                         }
                         if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
                         {
-                            SaidStop = true;
                             Lines.Say(W.SendAskedToStop);
                         }
-                        while (!InputEnded && Prompts.Terminal.NextKeyTyped() is TerminalInputKind Key)
+                        BeamSendOutcome Outcome = Started.Completion.GetAwaiter().GetResult();
+                        for (int At = 0; At < Outcome.Words.Count; At++)
                         {
-                            if (Key == TerminalInputKind.EndOfInput)
-                            {
-                                InputEnded = true;
-                                Lines.Say(W.SendInputEnded);
-                                Flow.Cancel();
-                            }
-                            else if ((Key == TerminalInputKind.Escape || Key == TerminalInputKind.Interrupt) && !Stopping)
-                            {
-                                Stopping = true;
-                                Lines.Say(BF.StoppingSend);
-                                Flow.Cancel();
-                            }
+                            Lines.Result(Outcome.Words[At], Outcome.Delivered ? MessageSeverity.Info : At == 0 ? MessageSeverity.Error : MessageSeverity.Info);
                         }
-                        if (Lines.TerminalGone)
+                        if (Outcome.Delivered)
                         {
-                            Flow.Cancel();
+                            Lines.Say(BF.DeliveryOnly);
                         }
                     }
-                }
-                if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
-                {
-                    Lines.Say(W.SendAskedToStop);
-                }
-                BeamSendOutcome Outcome = Flow.Completion.GetAwaiter().GetResult();
-                for (int At = 0; At < Outcome.Words.Count; At++)
-                {
-                    Lines.Result(Outcome.Words[At], Outcome.Delivered ? MessageSeverity.Info : At == 0 ? MessageSeverity.Error : MessageSeverity.Info);
-                }
-                if (Outcome.Delivered)
-                {
-                    Lines.Say(BF.DeliveryOnly);
+                    finally
+                    {
+                        Started.Dispose();
+                    }
                 }
             }
-            finally
+            if (Refusal != null)
             {
-                Flow.Dispose();
+                InteractiveTransfer.Result(Prompts, Refusal, MessageSeverity.Error);
             }
+            //decided only once the keys and the signals are the console's again: a signal from here on ends it as anywhere else
             return InputEnded || Lines.TerminalGone ? InteractiveStep.EndOfInput : Volatile.Read(ref StopAsked) != 0 ? InteractiveStep.Stopped : InteractiveStep.Done;
         }
 
@@ -321,14 +333,17 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     InteractiveTransfer.Result(Prompts, BF.NotStarted, MessageSeverity.Info);
                     continue;
                 }
-                (BeamReceiveFlow? Flow, string? Refusal) = BeamReceiveFlow.Start(App, LocalNetwork, Address, Port);
-                if (Flow == null)
+                (InteractiveStep After, BeamReceivedPackage? Received, string? Refusal) = Listen(Prompts, Seams, () => BeamReceiveFlow.Start(App, LocalNetwork, Address, Port));
+                if (Refusal != null)
                 {
-                    //the port in use, an address gone, no encryption: said, and the choices again
-                    InteractiveTransfer.Result(Prompts, Refusal!, MessageSeverity.Error);
-                    continue;
+                    //the port in use, an address gone, no encryption: said, and the choices again (unless the console was asked to end)
+                    InteractiveTransfer.Result(Prompts, Refusal, MessageSeverity.Error);
+                    if (After == InteractiveStep.Done)
+                    {
+                        continue;
+                    }
+                    return After;
                 }
-                (InteractiveStep After, BeamReceivedPackage? Received) = Listen(Prompts, Seams, Flow);
                 if (Received == null)
                 {
                     return After;
@@ -358,120 +373,143 @@ namespace CampertronLibrary.function.Interactive.Transfer
             }
         }
 
-        // The receiver's screen while it is on, until it ended: its place, its port, its code and time, a line for each change and
-        // Esc, Ctrl+C, the input's end, a terminal that is gone, SIGTERM and SIGHUP, each of which stops it. Its end is said; when
-        // settings arrived, the package for the import. The flow is always stopped and disposed here: nothing of it is left
-        private static (InteractiveStep, BeamReceivedPackage?) Listen(InteractivePrompts Prompts, InteractiveTransferSeams Seams, BeamReceiveFlow Flow)
+        // The receiver, started here (Start: the flow, or the refusal's sentence for the caller to say), and its screen while it is
+        // on, until it ended: its place, its port, its code and time, a line for each change and Esc, Ctrl+C, the input's end, a
+        // terminal that is gone, SIGTERM and SIGHUP, each of which stops it. Its end is said; when settings arrived, the package for
+        // the import. The flow is always stopped and disposed here: nothing of it is left
+        private static (InteractiveStep After, BeamReceivedPackage? Received, string? Refusal) Listen(InteractivePrompts Prompts, InteractiveTransferSeams Seams, Func<(BeamReceiveFlow? Flow, string? Refusal)> Start)
         {
             var Lines = new BeamLines(Prompts);
             int StopAsked = 0;
             bool InputEnded = false;
+            BeamReceiveFlow? Flow = null;
+            string? Refusal = null;
             BeamReceivedPackage? Received = null;
-            try
+            //PT3's F-01: the keys are read as they are typed, and SIGTERM and SIGHUP stop the receiver, from before it starts and
+            //before its first line until it has ended, so that whenever its screen says how to stop it every way already does (a
+            //request that comes before the flow exists stops it as it starts); only then do they end the console as anywhere else
+            using (Prompts.Terminal.ReadKeysAsTheyAreTyped())
+            using (Seams.WhenAskedToStop(() =>
             {
-                BeamReceiveView First = Flow.View();
-                Prompts.Heading(W.ReceiverHeading);
-                Lines.Say(BF.ReceiverOn);
-                Lines.Say(BF.Where(First.LocalNetwork, First.Addresses));
-                Lines.Say(BF.Port(First.Port));
-                ShowCode(Lines, Flow);
-                Lines.Say(BF.CodeNote);
-                Lines.Say(BF.TimeLeft(First.TimeLeft));
-                if (First.LocalNetwork)
+                Interlocked.Exchange(ref StopAsked, 1);
+                Volatile.Read(ref Flow)?.Stop();
+            }))
+            {
+                (BeamReceiveFlow? Started, Refusal) = Start();
+                if (Started != null)
                 {
-                    Lines.Say(BF.LocalNetworkNote);
-                }
-                Lines.Say(W.StopReceiverHow);
-                bool SaidStop = false;
-                using (Prompts.Terminal.ReadKeysAsTheyAreTyped())
-                using (Seams.WhenAskedToStop(() =>
-                {
-                    Interlocked.Exchange(ref StopAsked, 1);
-                    Flow.Stop();
-                }))
-                {
-                    BeamReceiveState Last = First.State;
-                    int FailedSaid = First.FailedAttempts;
-                    bool SaidLastMinute = First.TimeLeft <= TimeSpan.FromMinutes(1);
-                    bool Stopping = false;
-                    while (!Flow.Completion.Wait(Seams.PollInterval))
+                    Volatile.Write(ref Flow, Started);
+                    if (Volatile.Read(ref StopAsked) != 0)
                     {
+                        Started.Stop();
+                    }
+                    try
+                    {
+                        BeamReceiveView First = Started.View();
+                        Prompts.Heading(W.ReceiverHeading);
+                        Lines.Say(BF.ReceiverOn);
+                        Lines.Say(BF.Where(First.LocalNetwork, First.Addresses));
+                        Lines.Say(BF.Port(First.Port));
+                        ShowCode(Lines, Started);
+                        Lines.Say(BF.CodeNote);
+                        Lines.Say(BF.TimeLeft(First.TimeLeft));
+                        if (First.LocalNetwork)
+                        {
+                            Lines.Say(BF.LocalNetworkNote);
+                        }
+                        Lines.Say(W.StopReceiverHow);
+                        bool SaidStop = false;
+                        BeamReceiveState Last = First.State;
+                        int FailedSaid = First.FailedAttempts;
+                        int OtherVersionSaid = First.OtherVersionAttempts;
+                        bool SaidLastMinute = First.TimeLeft <= TimeSpan.FromMinutes(1);
+                        bool Stopping = false;
+                        while (!Started.Completion.Wait(Seams.PollInterval))
+                        {
+                            if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
+                            {
+                                SaidStop = true;
+                                Lines.Say(W.ReceiverAskedToStop);
+                            }
+                            while (!InputEnded && Prompts.Terminal.NextKeyTyped() is TerminalInputKind Key)
+                            {
+                                if (Key == TerminalInputKind.EndOfInput)
+                                {
+                                    InputEnded = true;
+                                    Lines.Say(W.ReceiverInputEnded);
+                                    Started.Stop();
+                                }
+                                else if ((Key == TerminalInputKind.Escape || Key == TerminalInputKind.Interrupt) && !Stopping)
+                                {
+                                    Stopping = true;
+                                    Lines.Say(BF.StoppingReceiver);
+                                    Started.Stop();
+                                }
+                            }
+                            if (Lines.TerminalGone)
+                            {
+                                Started.Stop();
+                            }
+                            BeamReceiveView View = Started.View();
+                            if (View.FailedAttempts > FailedSaid)
+                            {
+                                FailedSaid = View.FailedAttempts;
+                                Lines.Say(BF.AttemptFailed(View.AttemptsLeft));
+                            }
+                            //a sender of another version tried (PT3's F-03): said once for each
+                            if (View.OtherVersionAttempts > OtherVersionSaid)
+                            {
+                                OtherVersionSaid = View.OtherVersionAttempts;
+                                Lines.Say(BF.OtherVersionTried);
+                            }
+                            if (View.State != Last)
+                            {
+                                //a sender connecting, pairing, the package checked; Listening again after an attempt says nothing more
+                                if (View.State is BeamReceiveState.Pairing or BeamReceiveState.Receiving or BeamReceiveState.Checking)
+                                {
+                                    Lines.Say(View.Words);
+                                }
+                                Last = View.State;
+                            }
+                            if (!SaidLastMinute && View.State == BeamReceiveState.Listening && View.TimeLeft <= TimeSpan.FromMinutes(1))
+                            {
+                                SaidLastMinute = true;
+                                Lines.Say(BF.TimeLeft(View.TimeLeft));
+                            }
+                        }
+                        //a request to stop that came with the end is said too
                         if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
                         {
-                            SaidStop = true;
                             Lines.Say(W.ReceiverAskedToStop);
                         }
-                        while (!InputEnded && Prompts.Terminal.NextKeyTyped() is TerminalInputKind Key)
+                        BeamReceiveView End = Started.View();
+                        if (End.State == BeamReceiveState.Arrived)
                         {
-                            if (Key == TerminalInputKind.EndOfInput)
-                            {
-                                InputEnded = true;
-                                Lines.Say(W.ReceiverInputEnded);
-                                Flow.Stop();
-                            }
-                            else if ((Key == TerminalInputKind.Escape || Key == TerminalInputKind.Interrupt) && !Stopping)
-                            {
-                                Stopping = true;
-                                Lines.Say(BF.StoppingReceiver);
-                                Flow.Stop();
-                            }
+                            Received = Started.TakePackage();
                         }
-                        if (Lines.TerminalGone)
+                        for (int At = 0; At < End.EndWords.Count; At++)
                         {
-                            Flow.Stop();
-                        }
-                        BeamReceiveView View = Flow.View();
-                        if (View.FailedAttempts > FailedSaid)
-                        {
-                            FailedSaid = View.FailedAttempts;
-                            Lines.Say(BF.AttemptFailed(View.AttemptsLeft));
-                        }
-                        if (View.State != Last)
-                        {
-                            //a sender connecting, pairing, the package checked; Listening again after an attempt says nothing more
-                            if (View.State is BeamReceiveState.Pairing or BeamReceiveState.Receiving or BeamReceiveState.Checking)
-                            {
-                                Lines.Say(View.Words);
-                            }
-                            Last = View.State;
-                        }
-                        if (!SaidLastMinute && View.State == BeamReceiveState.Listening && View.TimeLeft <= TimeSpan.FromMinutes(1))
-                        {
-                            SaidLastMinute = true;
-                            Lines.Say(BF.TimeLeft(View.TimeLeft));
+                            Lines.Result(End.EndWords[At], End.State == BeamReceiveState.Arrived ? MessageSeverity.Info
+                                : End.State is BeamReceiveState.Stopped or BeamReceiveState.Expired ? MessageSeverity.Info : MessageSeverity.Error);
                         }
                     }
-                }
-                //a request to stop that came with the end is said too
-                if (Volatile.Read(ref StopAsked) != 0 && !SaidStop)
-                {
-                    Lines.Say(W.ReceiverAskedToStop);
-                }
-                BeamReceiveView End = Flow.View();
-                if (End.State == BeamReceiveState.Arrived)
-                {
-                    Received = Flow.TakePackage();
-                }
-                for (int At = 0; At < End.EndWords.Count; At++)
-                {
-                    Lines.Result(End.EndWords[At], End.State == BeamReceiveState.Arrived ? MessageSeverity.Info
-                        : End.State is BeamReceiveState.Stopped or BeamReceiveState.Expired ? MessageSeverity.Info : MessageSeverity.Error);
+                    finally
+                    {
+                        //stopped, its end published, and disposed: no listener, connection or task is left
+                        Started.Stop();
+                        Started.Completion.Wait(TimeSpan.FromSeconds(30));
+                        Started.Dispose();
+                    }
                 }
             }
-            finally
-            {
-                //stopped, its end published, and disposed: no listener, connection or task is left
-                Flow.Stop();
-                Flow.Completion.Wait(TimeSpan.FromSeconds(30));
-                Flow.Dispose();
-            }
+            //decided only once the keys and the signals are the console's again: a signal from here on ends it as anywhere else
             InteractiveStep After = InputEnded || Lines.TerminalGone ? InteractiveStep.EndOfInput : Volatile.Read(ref StopAsked) != 0 ? InteractiveStep.Stopped : InteractiveStep.Done;
             if (After != InteractiveStep.Done)
             {
                 Received?.Discard();
-                return (After, null);
+                return (After, null, Refusal);
             }
-            return (After, Received);
+            return (After, Received, Refusal);
         }
 
         // the code on a line of its own, while it is live: copied from the receiver for this one line and cleared at once
