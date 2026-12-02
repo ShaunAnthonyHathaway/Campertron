@@ -238,6 +238,7 @@ namespace CampertronWeb
         // the flow, which may hold the flow's own lock while this takes the web UI's); idempotent with the pages' own look
         private void Watch(Activity Started)
         {
+            _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamActivityStarted, (int)Started.Kind);
             Started.Completion.ContinueWith(_ =>
             {
                 lock (_Lock)
@@ -280,6 +281,7 @@ namespace CampertronWeb
                     bool Calm = View.State is BeamReceiveState.Stopped or BeamReceiveState.Expired || (View.State == BeamReceiveState.Arrived && Received != null);
                     Result = new WebTransferResult(null, Words[0], Calm ? MessageSeverity.Info : MessageSeverity.Error, Array.Empty<string>(), Words.Skip(1).ToList(), false);
                     Flow.Dispose();
+                    _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamFlowDisposed, (int)Ended.Kind);
                 }
                 else
                 {
@@ -294,6 +296,7 @@ namespace CampertronWeb
                     }
                     Result = new WebTransferResult(null, Outcome.Words[0], Outcome.Delivered ? MessageSeverity.Info : MessageSeverity.Error, Array.Empty<string>(), After, false);
                     Send.Dispose();
+                    _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamFlowDisposed, (int)Ended.Kind);
                 }
             }
             finally
@@ -303,6 +306,7 @@ namespace CampertronWeb
                     _Current = null;
                 }
                 _Transfer.End(Ended.Step);
+                _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamActivityEnded, (int)Ended.Kind);
             }
             if (Ended.Abandoned)
             {
@@ -489,6 +493,7 @@ namespace CampertronWeb
                 //Dispose closes the listener's port (or the send's connection) before it returns
                 Stopping.Receive?.Dispose();
                 Stopping.Send?.Dispose();
+                _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamFlowDisposed, (int)Stopping.Kind);
                 lock (_Lock)
                 {
                     FinishIfEndedLocked();
@@ -500,6 +505,7 @@ namespace CampertronWeb
         // is waited for a bounded time, so the transfer step it held is given back before web mode waits for an apply
         internal void Shutdown()
         {
+            _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamShutdownBegan, -1);
             Activity? Running;
             BeamApplication? App;
             lock (_Lock)
@@ -514,6 +520,10 @@ namespace CampertronWeb
             }
             Running?.Receive?.Dispose();
             Running?.Send?.Dispose();
+            if (Running != null)
+            {
+                _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamFlowDisposed, (int)Running.Kind);
+            }
             App?.Dispose();
             if (Running != null)
             {
@@ -534,6 +544,26 @@ namespace CampertronWeb
                     End.Received?.Discard();
                 }
                 _Ended.Clear();
+            }
+            _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamShutdownEnded, -1);
+        }
+
+        // the activity's state now, for a test's evidence (D155): never waits for the lock; a held lock is itself the answer
+        internal WebBeamProbe Probe()
+        {
+            if (!Monitor.TryEnter(_Lock))
+            {
+                return new WebBeamProbe(false, false, null, false, false, null, 0, false);
+            }
+            try
+            {
+                Activity? Now = _Current;
+                return new WebBeamProbe(true, _App != null, Now?.Kind, Now?.Finished ?? false, Now?.Abandoned ?? false,
+                    Now == null || (Now.Receive == null && Now.Send == null) ? null : Now.Completion.Status, _Ended.Count, _ShuttingDown);
+            }
+            finally
+            {
+                Monitor.Exit(_Lock);
             }
         }
 

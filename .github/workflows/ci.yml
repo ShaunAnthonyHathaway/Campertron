@@ -171,6 +171,8 @@ jobs:
         env:
           XDG_DATA_HOME: ${{ runner.temp }}/campertron-data
           CAMPERTRON_REQUIRE_CONTAINMENT: "1"
+          # where the web suite's watchdogs write their evidence of a hang (D155): kept below only after a failure, checked first
+          CAMPERTRON_HANG_EVIDENCE: ${{ runner.temp }}/hang-evidence
         timeout-minutes: 22
         run: |
           mkdir -p "$XDG_DATA_HOME"
@@ -215,6 +217,25 @@ jobs:
             echo "::error title=Containment::something was left: $left browser folder(s), ${collector:-0} Avalonia collector(s)"
             exit 1
           fi
+
+      # CI run 461's investigation (D155): after a failure or a cancel, the web suite's watchdog evidence and the runner's sequence
+      # of tests, checked to hold words and numbers only and bounded in size, never a dump (a dump holds the process's memory and
+      # so the tests' synthetic secrets and codes). A refusal keeps nothing; the job stays failed whatever these steps do.
+      - name: Keep the hang evidence
+        id: hang-evidence
+        if: failure() || cancelled()
+        timeout-minutes: 5
+        run: python3 -I .github/test-network/hang-evidence.py --from "$RUNNER_TEMP/hang-evidence" --sequence-root . --out "$RUNNER_TEMP/hang-evidence-upload"
+
+      - name: Upload the hang evidence
+        if: (failure() || cancelled()) && steps.hang-evidence.outcome == 'success'
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hang-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hang-evidence-upload
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Scan every PackageReference-based project in the solution. docker-compose.dcproj
       # is not a PackageReference project and is skipped instead of failing the job.

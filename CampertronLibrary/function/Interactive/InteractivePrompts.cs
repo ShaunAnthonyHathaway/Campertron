@@ -134,8 +134,13 @@ namespace CampertronLibrary.function.Interactive
             {
                 return;
             }
-            Prompt(InteractiveWording.PressEnter);
-            TerminalInput Input = Terminal.ReadContinue();
+            TerminalInput Input;
+            //Ctrl+C a key from before the prompt's first character until its answer is read (D155)
+            using (Terminal.Question())
+            {
+                Prompt(InteractiveWording.PressEnter);
+                Input = Terminal.ReadContinue();
+            }
             if (Input.Kind == TerminalInputKind.EndOfInput)
             {
                 InputEnded = true;
@@ -205,6 +210,8 @@ namespace CampertronLibrary.function.Interactive
                 throw new ArgumentException("A choice needs at least one option.", nameof(Options));
             }
             int Tries = 0;
+            //Ctrl+C a key for the whole question, its retries included, from before its first character (D155)
+            using IDisposable Asking = Terminal.Question();
             while (true)
             {
                 Heading(Title);
@@ -245,6 +252,8 @@ namespace CampertronLibrary.function.Interactive
         public PromptResult<bool> Confirm(string Question, bool DefaultAnswer, int Attempts = DefaultAttempts)
         {
             int Tries = 0;
+            //Ctrl+C a key for the whole question, its retries included, from before its first character (D155)
+            using IDisposable Asking = Terminal.Question();
             while (true)
             {
                 Prompt(Question + (DefaultAnswer ? " [Y/n]: " : " [y/N]: "));
@@ -283,6 +292,8 @@ namespace CampertronLibrary.function.Interactive
         public PromptResult<string> Text(string Question, bool Required, Func<string, string?>? Check = null, int Attempts = DefaultAttempts, bool Trim = true, string? EnterKeeps = null)
         {
             int Tries = 0;
+            //Ctrl+C a key for the whole question, its retries included, from before its first character (D155)
+            using IDisposable Asking = Terminal.Question();
             while (true)
             {
                 Prompt(Question + (Required ? ": " : EnterKeeps != null ? InteractiveWording.EnterKeeps(EnterKeeps) : InteractiveWording.OptionalSuffix));
@@ -312,6 +323,8 @@ namespace CampertronLibrary.function.Interactive
         public PromptResult<SecretText> Secret(string Question, int Attempts = DefaultAttempts)
         {
             int Tries = 0;
+            //Ctrl+C a key for the whole question, its retries included, from before its first character (D155)
+            using IDisposable Asking = Terminal.Question();
             while (true)
             {
                 if (!Terminal.CanHideInput)

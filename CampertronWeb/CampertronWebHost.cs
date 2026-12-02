@@ -153,7 +153,7 @@ namespace CampertronWeb
             Services.AddSingleton(Refresh);
             //the web UI's Export and Import (v0.4.0's phase 19, D139): one step at a time for all sessions, an apply held apart from a
             //refresh, and waited for when web mode stops; every rule is the transfer core's
-            var Transfer = new WebTransfer(Refresh);
+            var Transfer = new WebTransfer(Refresh, Settings.Diagnostics);
             Services.AddSingleton(Transfer);
             //the web UI's Beam (v0.4.0's phase 23, D154): its one receiver or send, owned by the session that started it, one busy state
             //with Export and Import; made at a person's first start, never here. A session's end stops its receiver or send
@@ -317,6 +317,7 @@ namespace CampertronWeb
             //step may begin (its port closed, what arrived discarded), never waited for beyond its own end
             App.Lifetime.ApplicationStopping.Register(() =>
             {
+                Settings.Diagnostics?.Invoke(WebDiagnosticPoint.HostStoppingBegan, -1);
                 Transfer.BeginShutdown();
                 Beam.Shutdown();
                 Refresh.BeginShutdown();
@@ -324,6 +325,7 @@ namespace CampertronWeb
                 Monitoring.Controller.Shutdown();
                 Refresh.Shutdown();
                 Transfer.Shutdown();
+                Settings.Diagnostics?.Invoke(WebDiagnosticPoint.HostStoppingEnded, -1);
             });
             App.Use(WebSecurity.Failures(Lines));
             App.Use(WebSecurity.Methods());

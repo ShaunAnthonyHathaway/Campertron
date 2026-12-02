@@ -173,7 +173,7 @@ namespace CampertronUnitTests.function.Beam.Network
             string Root = RepositoryRoot();
             string[] Adapter =
             {
-                "CampertronWeb/WebBeam.cs", "CampertronWeb/WebTransfer.cs", "CampertronWeb/WebTransferWording.cs", "CampertronWeb/WebHostSettings.cs",
+                "CampertronWeb/WebBeam.cs", "CampertronWeb/WebTransfer.cs", "CampertronWeb/WebTransferWording.cs", "CampertronWeb/WebHostSettings.cs", "CampertronWeb/WebDiagnostics.cs",
                 "CampertronWeb/WebSettingsWorkspaces.cs", "CampertronWeb/CampertronWebHost.cs", "CampertronWeb/Pages/Transfer.cshtml", "CampertronWeb/Pages/Transfer.cshtml.cs",
                 "CampertronWeb/Pages/System.cshtml", "CampertronWeb/Pages/System.cshtml.cs", "CampertronWeb/Assets/live.js", "CampertronWeb/Assets/site.css"
             };

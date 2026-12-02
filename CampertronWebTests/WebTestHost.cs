@@ -26,6 +26,19 @@ namespace CampertronWebTests
         internal DateTime Now { get; set; } = new DateTime(2026, 11, 23, 12, 0, 0, DateTimeKind.Utc);
         private bool OwnsFolder;
 
+        // CI run 461's investigation (D155): the running test's trace (HangTrace.Active), else one of this host's own, which the web
+        // UI's points reach (WebHostSettings.Diagnostics); and the bound of this host's stop, watched apart from the test's: the
+        // evidence at StopBound, the last resort (the process ends) after StopGrace more. A normal stop takes well under a second;
+        // Beam's waits at most 10 seconds for an activity's end, and an apply that runs is waited for to its end (never abandoned)
+        internal HangTrace Trace { get; } = HangTrace.Active ?? new HangTrace(TestContext.CurrentContext.Test.MethodName ?? "a web test");
+        internal TimeSpan StopBound { get; set; } = TimeSpan.FromSeconds(60);
+        internal TimeSpan StopGrace { get; set; } = TimeSpan.FromSeconds(60);
+        internal Action<string> StopLastResort { get; set; } = HangWatch.FailFast;
+        // where the stop watch's evidence goes when a test makes it fire on purpose (null: the test's output and a file)
+        internal Action<string>? StopEvidence { get; set; }
+        internal HangWatch? StopWatch { get; private set; }
+        private int DisposeStarted;
+
         internal static string NewFolder()
         {
             string Folder = Path.Join(Path.GetTempPath(), "CampertronWebTests-" + Guid.NewGuid().ToString("N"));
@@ -47,6 +60,7 @@ namespace CampertronWebTests
                 Assert.That(new WebPasswordFile(Host.Folder).Create(Password, Iterations), Is.True);
             }
             Host.Settings = Host.NewSettings();
+            Host.Settings.Diagnostics = Host.Trace.Web;
             Configure?.Invoke(Host.Settings);
             string[]? Problem = WebMode.Prepare(Host.Settings, WebArguments.Parse(new[] { "--web", "--listen", "127.0.0.1" }));
             Assert.That(Problem, Is.Null, "the web UI's start was refused: " + string.Join(" | ", Problem ?? Array.Empty<string>()));
@@ -54,7 +68,30 @@ namespace CampertronWebTests
             await Host.App.StartAsync();
             IPEndPoint EndPoint = CampertronWebHost.EndPoints(Host.App).Single();
             Host.Root = new Uri("http://127.0.0.1:" + EndPoint.Port + "/");
+            Host.Trace.AddProbe(Host.Probe);
+            Host.Trace.Mark(HangPoint.HostStarted);
             return Host;
+        }
+
+        // the web UI's transfer step and Beam activity now, read without waiting for their locks (WebTransfer.Probe, WebBeam.Probe)
+        internal IEnumerable<string> Probe()
+        {
+            string Transfer, Beam;
+            try
+            {
+                WebTransferProbe T = Service<WebTransfer>().Probe();
+                Transfer = !T.LockFree ? "the transfer's lock is held" : "transfer step " + (T.Held?.ToString() ?? "none") + (T.ShuttingDown ? ", shutting down" : "");
+                WebBeamProbe B = Service<WebBeam>().Probe();
+                Beam = !B.LockFree ? "Beam's lock is held"
+                    : "Beam " + (B.Made ? "made" : "not made") + ", activity " + (B.Kind?.ToString() ?? "none")
+                        + (B.Kind == null ? "" : " (finished " + B.Finished + ", abandoned " + B.Abandoned + ", completion " + (B.Completion?.ToString() ?? "none") + ")")
+                        + ", ends not taken " + B.EndsUntaken + (B.ShuttingDown ? ", shutting down" : "");
+            }
+            catch (ObjectDisposedException)
+            {
+                return new[] { "host on port " + Port + ": disposed" };
+            }
+            return new[] { "host on port " + Port + ": " + Transfer, "host on port " + Port + ": " + Beam };
         }
 
         internal WebHostSettings NewSettings() => new WebHostSettings
@@ -92,10 +129,22 @@ namespace CampertronWebTests
 
         public async ValueTask DisposeAsync()
         {
+            //once: a test that stops its host on purpose disposes it again at its end
+            if (Interlocked.Exchange(ref DisposeStarted, 1) == 1)
+            {
+                return;
+            }
             if (App != null)
             {
-                await App.StopAsync();
-                await App.DisposeAsync();
+                //the stop is waited for to its end, never abandoned; its watch writes the evidence and, past its grace, ends the process
+                Trace.Mark(HangPoint.HostStopBegan);
+                using (StopWatch = new HangWatch("a web host's stop", StopBound, StopGrace, Trace, LastResort: StopLastResort, Expired: StopEvidence))
+                {
+                    await App.StopAsync();
+                    Trace.Mark(HangPoint.HostStopEnded);
+                    await App.DisposeAsync();
+                    Trace.Mark(HangPoint.HostDisposed);
+                }
             }
             if (OwnsFolder && Directory.Exists(Folder))
             {

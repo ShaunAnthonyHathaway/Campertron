@@ -166,7 +166,7 @@ namespace CampertronWebTests
             //since phase 23 (D154) Beam's web adapter: its own few types (the web UI's one activity, its end, what a page shows, a field's
             //problems) and the page's handlers, nothing else of Beam (BeamPageTests reads their IL)
             Assert.That(typeof(TransferModel).Assembly.GetTypes().Where(T => T.Name.Contains("Beam", StringComparison.OrdinalIgnoreCase) && !T.IsNested).Select(T => T.Name),
-                Is.EquivalentTo(new[] { "WebBeam", "WebBeamKind", "WebBeamEnd", "WebBeamShown", "WebBeamFieldErrors" }), "Beam's web adapter only");
+                Is.EquivalentTo(new[] { "WebBeam", "WebBeamKind", "WebBeamEnd", "WebBeamShown", "WebBeamFieldErrors", "WebBeamProbe" }), "Beam's web adapter only");
             //its own words: the literals of its code that are not the core's or the form layer's word constants (the C# compiler copies
             //those into it); no allow-list, kind, file, key, limit, cipher, the console's place or the suggested name's copy
             var Shared = typeof(TransferFlowWording).Assembly.GetTypes()

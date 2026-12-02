@@ -802,6 +802,127 @@ namespace CampertronWebTests
             Assert.That(Directory.GetFileSystemEntries(Console.Data), Is.Empty);
         }
 
+        public enum CtrlCAt
+        {
+            AMenuAsItShows,
+            ALongPromptAsItBegins,
+            AMarkedChoice,
+            AfterADigit,
+            AfterAWrongNumber,
+            AYesNoQuestion,
+            ATextQuestion,
+            ASecretQuestion,
+            APause
+        }
+
+        // D155 (Release dry run #190): Ctrl+C typed the moment a question below the main menu shows (no harmless key first: the
+        // moment the console's Ctrl+C window was) cancels that question as Esc does (a pause goes on, as its Enter would), and the
+        // console goes on: the screen before it again, then the end of the input ends it with 0. Never "Stopped.", never the
+        // console's end, nothing written, the terminal (one that starts with its own echo on, as a person's) left exactly as the
+        // console found it, no console process left. The unit tests' InteractiveQuestionCtrlCTests are the deterministic proof;
+        // this is the real console on a real pseudo-terminal
+        [TestCase(CtrlCAt.AMenuAsItShows)]
+        [TestCase(CtrlCAt.ALongPromptAsItBegins)]
+        [TestCase(CtrlCAt.AMarkedChoice)]
+        [TestCase(CtrlCAt.AfterADigit)]
+        [TestCase(CtrlCAt.AfterAWrongNumber)]
+        [TestCase(CtrlCAt.AYesNoQuestion)]
+        [TestCase(CtrlCAt.ATextQuestion)]
+        [TestCase(CtrlCAt.ASecretQuestion)]
+        [TestCase(CtrlCAt.APause)]
+        public void Interactive_OnATerminal_CtrlCAsSoonAsAQuestionShows_CancelsIt_AndTheConsoleGoesOn(CtrlCAt At)
+        {
+            using ConsoleProcess Console = OnTerminal();
+            Directory.CreateDirectory(Console.Settings);
+            File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), "outputTo: Console\nrefreshRidbDataDayInterval: 30\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Web.yaml"), "passwordProtection: true\nnetworkListening: true\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Email.yaml"), "smtpServer: smtp.example.invalid\nsmtpPort: 587\nsmtpUsername: someone\nsendFromAddress: from@example.invalid\nsendToAddressList:\n- to@example.invalid\n");
+            List<string> Before = ConsoleProcess.Snapshot(Console.Settings);
+            const string ThreeChoices = "Choose a number from 1 to 3: ";
+            const string WebForm = "Choose a number from 1 to 6: ";
+
+            //a long prompt on a narrow terminal: the yes/no question's prompt is wider than the terminal
+            Console.StartOnTerminalThenSettings(new[] { "--interactive" }, At == CtrlCAt.ALongPromptAsItBegins ? 30 : 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            ReadingOnAnEchoingTerminal(Console, Choose);
+            string BackTo;
+            if (At == CtrlCAt.APause)
+            {
+                Console.Type("1\r");
+                Assert.That(Console.WaitFor(InteractiveWording.PressEnter), Is.True, Console.Out);
+                BackTo = Choose;
+            }
+            else if (At == CtrlCAt.ASecretQuestion)
+            {
+                Console.Type("2\r");
+                Assert.That(Console.WaitFor(ThreeChoices), Is.True, Console.Out);
+                Console.Type("1\r");
+                //the email form without a password: ten choices, the fifth the plain-text password's
+                Assert.That(Console.WaitFor("Choose a number from 1 to 10: "), Is.True, Console.Out);
+                Console.Type("5\r");
+                Assert.That(Console.WaitFor("New plain-text password" + InteractiveWording.SecretSuffix), Is.True, Console.Out);
+                BackTo = "Choose a number from 1 to 10: ";
+            }
+            else
+            {
+                Console.Type("3\r");
+                Assert.That(Console.WaitFor(ThreeChoices), Is.True, Console.Out);
+                BackTo = Choose;
+                switch (At)
+                {
+                    case CtrlCAt.AMarkedChoice:
+                        Console.Type(Down);
+                        Assert.That(Console.WaitFor("\r> 1. General settings"), Is.True, Console.Out);
+                        break;
+                    case CtrlCAt.AfterADigit:
+                        Console.Type("2");
+                        Assert.That(Console.WaitFor(ThreeChoices + "2"), Is.True, Console.Out);
+                        break;
+                    case CtrlCAt.AfterAWrongNumber:
+                        Console.Type("9\r");
+                        Assert.That(Console.WaitFor(ThreeChoices, 2), Is.True, "the problem said, the question again: " + Console.Out);
+                        break;
+                    case CtrlCAt.ATextQuestion:
+                    {
+                        Console.Type("1\r");
+                        Assert.That(Console.WaitFor("Choose a number from 1 to ", 3), Is.True, Console.Out);
+                        string Shown = Console.Out;
+                        var Item = System.Text.RegularExpressions.Regex.Match(Shown, @"(?m)^\s+(\d+)\. Change Refresh interval \(days\)");
+                        Assert.That(Item.Success, Is.True, Shown);
+                        BackTo = System.Text.RegularExpressions.Regex.Matches(Shown, @"Choose a number from 1 to (\d+): ").Last().Value;
+                        Console.Type(Item.Groups[1].Value + "\r");
+                        Assert.That(Console.WaitFor("New value" + InteractiveWording.OptionalSuffix), Is.True, Console.Out);
+                        break;
+                    }
+                    case CtrlCAt.AYesNoQuestion:
+                    case CtrlCAt.ALongPromptAsItBegins:
+                        Console.Type("2\r");
+                        Assert.That(Console.WaitFor(WebForm), Is.True, Console.Out);
+                        Console.Type("1\r");
+                        //the long prompt: Ctrl+C as soon as its beginning shows (the form's own lines name the field too, never
+                        //with the question's mark)
+                        Assert.That(Console.WaitFor(At == CtrlCAt.ALongPromptAsItBegins ? "Require a password (passwordProtection)?" : "Require a password (passwordProtection)? [Y/n]: "), Is.True, Console.Out);
+                        BackTo = WebForm;
+                        break;
+                }
+            }
+            int Times = ConsoleProcess.Occurrences(Console.Out, BackTo) + 1;
+            Console.Type("\u0003");
+            Assert.That(Console.WaitFor(BackTo, Times), Is.True, "the question cancelled, the screen before it again: " + Console.Out);
+            Console.Type("\u0004");
+            Assert.That(Console.WaitFor("CONSOLE-EXIT="), Is.True, "the console ended: " + Console.Out);
+            Assert.That(Console.WaitFor("icanon", 2), Is.True, Console.Out);
+            Console.Exit();
+
+            Assert.That(ExitLine(Console.Out), Is.EqualTo("CONSOLE-EXIT=0"), "the end of the input ends it: " + Console.Out);
+            Assert.That(Console.Out + Console.Err, Does.Not.Contain("Stopped."), "never the console's end at a question");
+            Assert.That(System.Text.RegularExpressions.Regex.Replace(Console.Out, @"\s+", " "), Does.Contain("The input ended, so the interactive console ended."), "wrapped on a narrow terminal");
+            string Settings = SettingsBefore(Console.Out);
+            Assert.That(HasWord(Settings, "icanon") && HasWord(Settings, "echo") && HasWord(Settings, "isig"), Is.True, "a terminal as a person's starts: " + Settings);
+            Assert.That(SettingsAfter(Console.Out), Is.EqualTo(Settings), "the terminal left exactly as the console found it, Ctrl+C its interrupt again");
+            Assert.That(Console.ConsolePid(), Is.Null, "no console left");
+            Assert.That(ConsoleProcess.Snapshot(Console.Settings), Is.EqualTo(Before), "nothing written");
+        }
+
         [Test]
         public void Interactive_OnATerminal_EscAtTheMainMenu_HasNothingToCancel_ThenCtrlDEndsItWith0()
         {

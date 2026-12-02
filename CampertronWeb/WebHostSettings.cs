@@ -75,6 +75,9 @@ namespace CampertronWeb
         internal Func<IReadOnlyList<(IPAddress Address, string InterfaceName)>>? BeamAddressList { get; set; }
         // how long Stop and Cancel wait for a receiver's or a send's end before the page is shown again (its end is then the page's)
         internal TimeSpan BeamStopWait { get; set; } = TimeSpan.FromSeconds(5);
+        // a test's view of the transfer's and Beam's lifecycle (CI run 461's investigation, D155): each fixed point as it passes, with a
+        // step's kind or -1; never set in web mode (WebDiagnostics)
+        internal Action<WebDiagnosticPoint, int>? Diagnostics { get; set; }
 
         private static string? SafeMachineName()
         {

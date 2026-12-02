@@ -22,16 +22,20 @@ namespace CampertronWebTests
         internal const string CodeCanaryPattern = "[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}";
         internal static readonly TimeSpan Long = TimeSpan.FromSeconds(30);
         private TransferPageTests Seams = null!;
+        private HangScope Hang = null!;
 
         [SetUp]
         public void SetUp()
         {
+            Hang = new HangScope();
             Seams = new TransferPageTests();
             Seams.SetUp();
+            //the apply's stages into the trace, by their fixed names (a test that sets its own seam replaces this one)
+            TransferApply.Step = (Name, Path_) => Hang.Trace.Stage(Name);
         }
 
         [TearDown]
-        public void TearDown() => Seams.TearDown();
+        public void TearDown() => Hang.TearDown(() => Seams.TearDown());
 
         // ---- the scene ----
 
@@ -82,9 +86,11 @@ namespace CampertronWebTests
             {
                 Assert.That(Choices.Choose(Secret, true), Is.Null, "the peer's secret " + Secret);
             }
+            HangTrace.Active?.Mark(HangPoint.PeerSendStarted);
             (BeamSendFlow? Flow, string? Refusal) = BeamSendFlow.Start(App, Folder, Choices.Selection(), Address, Port, Code);
             Assert.That(Refusal, Is.Null);
             BeamSendOutcome Outcome = await Flow!.Completion.WaitAsync(Long);
+            HangTrace.Active?.Mark(HangPoint.PeerSendEnded, Outcome.Delivered ? 1 : 0);
             Flow.Dispose();
             return Outcome;
         }
@@ -140,7 +146,10 @@ namespace CampertronWebTests
             {
                 Fields.Add(("address", NetworkAddress));
             }
-            return await Act(Owner, "beamstart", Fields.ToArray());
+            HangTrace.Active?.Mark(HangPoint.ReceiverStartAsked);
+            WebPage Listening = await Act(Owner, "beamstart", Fields.ToArray());
+            HangTrace.Active?.Mark(HangPoint.ReceiverListening, FormOf(Listening, "beamstop") == null ? 0 : 1);
+            return Listening;
         }
 
         // the code as the receiver's page shows it
@@ -148,6 +157,8 @@ namespace CampertronWebTests
         {
             string? Code = Said(Page, "beam-code");
             Assert.That(Code, Does.Match("^" + CodeCanaryPattern + "$"), "the code on the receiver's page: " + Page.Body);
+            //that a code was shown, never the code
+            HangTrace.Active?.Mark(HangPoint.CodeShown);
             return Code!;
         }
 
@@ -160,6 +171,7 @@ namespace CampertronWebTests
                 WebPage Page = await Owner.Get(Address);
                 if (FormOf(Page, "beamstop") == null && FormOf(Page, "beamcancel") == null)
                 {
+                    HangTrace.Active?.Mark(HangPoint.ArrivedTaken);
                     return Page;
                 }
                 Assert.That(Clock.Elapsed, Is.LessThan(Long), "the activity ended: " + Page.Body);
@@ -258,12 +270,16 @@ namespace CampertronWebTests
 
                 WebPage Choices = await Owner.Get(Address);
                 WebPage Preview = await Act(Owner, "select", Checked(Choices, "select").Append(("action", "show")).ToArray());
+                S.Host.Trace.Mark(HangPoint.PreviewShown);
                 Assert.That(Said(Preview, "came-by-beam"), Is.EqualTo(BeamFlowWording.CameByBeam));
                 Assert.That(Preview.Xml().Descendants("input").Single(I => (string?)I.Attribute("id") == "confirm-apply").Attribute("checked"), Is.Null, "unchecked by default");
                 WebPage NotConfirmed = await Act(Owner, "apply");
                 Assert.That(Notice(NotConfirmed), Does.Contain(WebTransferWording.ApplyNotConfirmed));
                 Assert.That(Contents(S.Folder), Is.EqualTo(Before), "nothing without the confirmation");
+                S.Host.Trace.Mark(HangPoint.ConfirmSubmitted);
+                S.Host.Trace.Mark(HangPoint.ApplyAsked);
                 WebPage Applied = await Act(Owner, "apply", ("confirm", TransferModel.ConfirmValue));
+                S.Host.Trace.Mark(HangPoint.ApplyAnswered);
                 Assert.That(Said(Applied, "result"), Is.EqualTo("Info: " + TransferImportWording.Applied));
                 Assert.That(File.ReadAllText(S.In("Beamed.yaml")), Is.EqualTo(PeerSearch), "the search file added");
                 Assert.That(File.ReadAllText(S.In("Alpha.yaml")), Is.EqualTo(ResultsPageTests.Search("First trip")), "a search the package did not hold is never deleted");
@@ -383,17 +399,8 @@ namespace CampertronWebTests
                 Assert.That(File.ReadAllText(S.In("Ntfy.yaml")), Does.Contain("enabled: false"), "the package's Ntfy.yaml taken");
                 AssertNothingSecret(S, Owner, Code, Applied.Body, Preview.Body, Arrived.Body);
                 //what arrived lived in memory only: no new file of the temporary folder holds a secret it carried
-                foreach (string New in Directory.GetFiles(Path.GetTempPath()).Where(F => !TempBefore.Contains(F)))
+                foreach ((string New, string Text) in NewTextFiles(Path.GetTempPath(), TempBefore))
                 {
-                    string Text;
-                    try
-                    {
-                        Text = File.ReadAllText(New);
-                    }
-                    catch (IOException)
-                    {
-                        continue;
-                    }
                     Assert.That(Text, Does.Not.Contain(PeerSmtp).And.Not.Contain(PeerTopic), "a temporary file with a secret that arrived: " + New);
                 }
             }
@@ -404,6 +411,31 @@ namespace CampertronWebTests
         }
 
         // ---- shared checks ----
+
+        // The folder's files that were not there before, read, but only regular files that hold something: never a named pipe or a
+        // socket. Every .NET process makes its debugger's named pipes in the temporary folder, and opening one for reading waits for a
+        // writer that may never come: under load, with other processes starting, this scan once waited for good (D155, §EX). A pipe
+        // or a socket has no size, and an empty file holds no secret.
+        internal static IEnumerable<(string Path, string Text)> NewTextFiles(string Folder, IReadOnlySet<string> Before)
+        {
+            foreach (FileInfo File_ in new DirectoryInfo(Folder).EnumerateFiles())
+            {
+                if (Before.Contains(File_.FullName) || File_.Attributes.HasFlag(FileAttributes.ReparsePoint) || File_.Length == 0)
+                {
+                    continue;
+                }
+                string Text;
+                try
+                {
+                    Text = File.ReadAllText(File_.FullName);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    continue;
+                }
+                yield return (File_.FullName, Text);
+            }
+        }
 
         // no secret, canary, path or pairing code in the bodies given, the console's lines, the page now, or the web UI's own state
         internal static void AssertNothingSecret(SystemHost S, Browser Owner, string Code, params string[] Bodies)

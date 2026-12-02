@@ -1,6 +1,9 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using CampertronLibrary.function.Transfer;
 using CampertronLibrary.function.Transfer.Apply;
+using CampertronLibrary.function.Transfer.Beam;
 using CampertronLibrary.function.Transfer.Beam.Flow;
 using static CampertronWebTests.TransferPageTests;
 using SystemHost = CampertronWebTests.SystemPageTests.SystemHost;
@@ -249,17 +252,7 @@ namespace CampertronWebTests
         {
             await using Scene Sc = await Scene.Start(Width, Height);
             Chrome B = Sc.B;
-            const string Fits = "Array.from(document.querySelectorAll('main button:not([hidden]), main input:not([type=hidden]), main select, main label, main h1, main h2, main h3'))"
-                + ".filter(function (e) { var r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > document.documentElement.clientWidth + 1); })"
-                + ".map(function (e) { return e.id || e.tagName; })";
-            const string Overflows = "Array.from(document.querySelectorAll('main li, main p, main label, main h1, main h2, main h3, main legend, main .message, main option'))"
-                + ".filter(function (e) { return e.getBoundingClientRect().width > 0 && e.scrollWidth > e.clientWidth + 1; }).map(function (e) { return (e.id || e.tagName) + ': ' + (e.textContent || '').trim().slice(0, 60); })";
-            async Task Check(string What)
-            {
-                Assert.That(await B.Number("document.documentElement.scrollWidth"), Is.LessThanOrEqualTo(Width), What + ": nothing sideways");
-                Assert.That((await B.Evaluate(Fits)).EnumerateArray().Select(E => E.GetString()), Is.Empty, What + ": no control cut off");
-                Assert.That((await B.Evaluate(Overflows)).EnumerateArray().Select(E => E.GetString()), Is.Empty, What + ": no text wider than its box");
-            }
+            async Task Check(string What) => await Fit(B, Width, What);
             int Port = BeamPageTests.FreePort();
             await B.Open(Sc.Root + "settings/transfer");
             await Check("the start");
@@ -284,14 +277,157 @@ namespace CampertronWebTests
             await B.Evaluate("document.getElementById('beam-address').value = 'a-very-long-name-that-is-no-address.campground.example.invalid'");
             await B.Press("#beam-continue");
             await Check("the receiver's fields with a problem");
-            await B.Evaluate("document.getElementById('beam-address').value = '::1'; document.getElementById('beam-port').value = '" + Port + "'");
+            //the send's end is the error with Beam's longest words: the port held by the test, so the system refuses the connection
+            //(never another process's listener on a port the receiver gave back; D155, Release dry run #190)
+            using Socket Refusing = Held(IPAddress.IPv6Loopback, out int RefusingPort);
+            await B.Evaluate("document.getElementById('beam-address').value = '::1'; document.getElementById('beam-port').value = '" + RefusingPort + "'");
             await B.Press("#beam-continue");
             await Check("the review with a secret");
             await B.Evaluate("document.getElementById('beam-code').value = 'AAAA-BBBB-CCCC'; document.getElementById('confirm-send').checked = true");
             await B.Press("#beam-send-now");
             await B.Until("document.getElementById('after') !== null || (document.getElementById('status') && document.getElementById('status').className.indexOf('message') >= 0)", "the send's end");
+            Assert.That(await B.Text("document.getElementById('status').textContent.replace(/\\s+/g, ' ').trim()"), Is.EqualTo("Error: " + BeamWording.SenderWords(BeamOutcome.Failed, BeamProblem.CouldNotConnect)),
+                "the send's end: Beam's longest error words");
             await Check("the send's end");
             await Sc.NoErrorsOrViolations();
+        }
+
+        // Release dry run #190 (D155): the page's boxes as a person sees them at this width: nothing sideways, no control cut off, no
+        // visible text wider than its box (wrapped, never clipped); the live announcement is not a box on screen: it is visually
+        // hidden by design (one pixel, clipped, read by screen readers), and when it says something it says the status's own words
+        internal static async Task Fit(Chrome B, int Width, string What)
+        {
+            const string Fits = "Array.from(document.querySelectorAll('main button:not([hidden]), main input:not([type=hidden]), main select, main label, main h1, main h2, main h3'))"
+                + ".filter(function (e) { var r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > document.documentElement.clientWidth + 1); })"
+                + ".map(function (e) { return e.id || e.tagName; })";
+            const string Overflows = "Array.from(document.querySelectorAll('main li, main p, main label, main h1, main h2, main h3, main legend, main .message, main option'))"
+                + ".filter(function (e) { return !e.closest('.visually-hidden') && e.getBoundingClientRect().width > 0 && e.scrollWidth > e.clientWidth + 1; })"
+                + ".map(function (e) { return (e.id || e.tagName) + ': ' + (e.textContent || '').trim().slice(0, 60); })";
+            const string Hidden = "(function () { var r = document.getElementById('live-announce'); if (!r) { return 'none'; } var c = getComputedStyle(r);"
+                + " return [r.className, c.position, c.clipPath, Math.round(r.getBoundingClientRect().width), r.getAttribute('role'), r.getAttribute('aria-live')].join('|'); })()";
+            Assert.That(await B.Number("document.documentElement.scrollWidth"), Is.LessThanOrEqualTo(Width), What + ": nothing sideways");
+            Assert.That((await B.Evaluate(Fits)).EnumerateArray().Select(E => E.GetString()), Is.Empty, What + ": no control cut off");
+            Assert.That((await B.Evaluate(Overflows)).EnumerateArray().Select(E => E.GetString()), Is.Empty, What + ": no visible text wider than its box");
+            string Region = (await B.Text(Hidden))!;
+            Assert.That(Region, Is.EqualTo("none").Or.EqualTo("visually-hidden|absolute|inset(50%)|1|status|polite"), What + ": the live announcement visually hidden, for screen readers");
+            string Said = (await B.Text("(document.getElementById('live-announce') || {}).textContent || ''"))!;
+            if (Said.Length > 0)
+            {
+                Assert.That(Said, Is.EqualTo(await B.Text("document.getElementById('status').textContent.replace(/\\s+/g, ' ').trim()")), What + ": the announcement is the status's own words");
+            }
+        }
+
+        // a port of ::1 or 127.0.0.1 the test holds without listening: a connection there is refused by the system, and no other socket
+        // can bind it while held (.NET's bind turns the system's address reuse on; off after the bind, the hold is exclusive)
+        internal static Socket Held(IPAddress Address, out int Port)
+        {
+            var One = new Socket(Address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            if (OperatingSystem.IsWindows())
+            {
+                One.ExclusiveAddressUse = true;
+            }
+            One.Bind(new IPEndPoint(Address, 0));
+            if (OperatingSystem.IsLinux())
+            {
+                One.SetRawSocketOption(1, 2, BitConverter.GetBytes(0));
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                One.SetRawSocketOption(0xffff, 4, BitConverter.GetBytes(0));
+            }
+            Port = ((IPEndPoint)One.LocalEndPoint!).Port;
+            return One;
+        }
+
+        public enum SendEnd
+        {
+            Receipt,
+            RefusedAtOnce,
+            BrokenWhileLive
+        }
+
+        // The send's end at a narrow and a wider width, in Light and Dark: its receipt, Beam's longest error (a refused connection),
+        // and an error that arrives while the page updates by itself (a sender that connected and then lost its connection): every
+        // visible box fits and wraps, the announcement is the status's own words in a visually hidden region, and a focus on Cancel
+        // goes to the status when Cancel is gone (D155, Release dry run #190)
+        [TestCase(320, 640, "light", SendEnd.Receipt)]
+        [TestCase(320, 640, "light", SendEnd.RefusedAtOnce)]
+        [TestCase(320, 640, "dark", SendEnd.RefusedAtOnce)]
+        [TestCase(320, 640, "light", SendEnd.BrokenWhileLive)]
+        [TestCase(320, 640, "dark", SendEnd.BrokenWhileLive)]
+        [TestCase(640, 800, "light", SendEnd.BrokenWhileLive)]
+        public async Task TheSendsEnd_FitsWrapsAndIsAnnounced_AtEachWidth_InItsReceiptAndItsErrors(int Width, int Height, string Theme, SendEnd End)
+        {
+            await using Scene Sc = await Scene.Start(Width, Height, Theme);
+            Chrome B = Sc.B;
+            int Port = 0;
+            string Code = "AAAA-BBBB-CCCC";
+            BeamPageTests.PeerReceiver? Peer = null;
+            Socket? Refusing = null;
+            TcpListener? Silent = null;
+            try
+            {
+                switch (End)
+                {
+                    case SendEnd.Receipt:
+                        Port = BeamPageTests.FreePort();
+                        Peer = BeamPageTests.PeerReceiver.Start(Port);
+                        Code = Peer.Code;
+                        break;
+                    case SendEnd.RefusedAtOnce:
+                        Refusing = Held(IPAddress.Loopback, out Port);
+                        break;
+                    default:
+                        //a receiver's address that accepts the connection and then says nothing: the send waits on its page
+                        Silent = new TcpListener(IPAddress.Loopback, 0);
+                        Silent.Start();
+                        Port = ((IPEndPoint)Silent.LocalEndpoint).Port;
+                        break;
+                }
+                await B.Open(Sc.Root + "settings/transfer");
+                await B.Press("#beam-send-start");
+                await B.Press("#export-continue");
+                await B.Evaluate("document.getElementById('beam-address').value = '127.0.0.1'; document.getElementById('beam-port').value = '" + Port + "'");
+                await B.Press("#beam-continue");
+                await B.Evaluate("document.getElementById('beam-code').value = '" + Code + "'; document.getElementById('confirm-send').checked = true");
+                await B.Press("#beam-send-now");
+                if (End == SendEnd.BrokenWhileLive)
+                {
+                    using Socket Accepted = await Silent!.AcceptSocketAsync().WaitAsync(BeamPageTests.Long);
+                    await B.Until("document.getElementById('beam-cancel') !== null && document.getElementById('live') !== null", "the send's page, updating by itself");
+                    await Fit(B, Width, "the send going on");
+                    await B.Evaluate("document.getElementById('beam-cancel').focus()");
+                    Accepted.Close();
+                    Silent.Stop();
+                }
+                await B.Until("document.getElementById('after') !== null || (document.getElementById('status') && document.getElementById('status').className.indexOf('message') >= 0 && document.getElementById('beam-cancel') === null)", "the send's end");
+                string Status = (await B.Text("document.getElementById('status').textContent.replace(/\\s+/g, ' ').trim()"))!;
+                switch (End)
+                {
+                    case SendEnd.Receipt:
+                        Assert.That(Status, Does.StartWith("Info: The receiver has the settings."));
+                        Assert.That(await Peer!.Arrived(), Is.Not.Null);
+                        break;
+                    case SendEnd.RefusedAtOnce:
+                        Assert.That(Status, Is.EqualTo("Error: " + BeamWording.SenderWords(BeamOutcome.Failed, BeamProblem.CouldNotConnect)), "Beam's longest error words");
+                        break;
+                    default:
+                        Assert.That(Status, Does.StartWith("Error: "));
+                        Assert.That(await B.Text("(document.getElementById('live-announce') || {}).textContent || ''"), Is.EqualTo(Status), "announced in the status's own words");
+                        Assert.That(await B.Text("document.activeElement && document.activeElement.id"), Is.EqualTo("status"), "the focus on Cancel goes to the status when Cancel is gone");
+                        break;
+                }
+                Assert.That(await B.Is("(function () { var e = document.getElementById('status'); var c = getComputedStyle(e); return c.whiteSpace !== 'nowrap' && e.scrollWidth <= e.clientWidth + 1; })()"), Is.True, "the status wraps");
+                await Fit(B, Width, "the send's end");
+                await ThemeLook.Check(B, Theme, Theme, "the send's end");
+                await Sc.NoErrorsOrViolations();
+            }
+            finally
+            {
+                Peer?.Dispose();
+                Refusing?.Dispose();
+                Silent?.Stop();
+            }
         }
 
         // Copy (where the browser gives the page a clipboard: this computer's own address is a secure context): shown by the script,

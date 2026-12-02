@@ -171,6 +171,101 @@ namespace CampertronUnitTests.function.Beam.Network
             return ((IPEndPoint)Probe.LocalEndPoint!).Port;
         }
 
+        // A listener on its own address with the other addresses held (Release dry run #190, D155): a port free on every address
+        // named, the others held by sockets of the test, bound and not listening, then the listener started on its own address with
+        // that port. A connection to a held address is refused by the system, never answered by another process's listener (the
+        // suites run in parallel on one loopback), and the listener's start proves it took none of them (it takes no address in use).
+        // Something else on the listener's own address and port: another port, a few times.
+        internal static (Rx Listener, Held Others) StartedWithTheOthersHeld(IPAddress[] Own, IPAddress[] Others, BeamScope Scope = BeamScope.ThisComputer)
+        {
+            for (int Attempt = 0; Attempt < 20; Attempt++)
+            {
+                int Port = FreePort(Own[0]);
+                if (Port < BeamNetwork.LowestPort || Own.Concat(Others).Any(A => !CanBind(new IPEndPoint(A, Port))))
+                {
+                    continue;
+                }
+                Held? Others_ = Held.Hold(Port, Others);
+                if (Others_ == null)
+                {
+                    continue;
+                }
+                var R = new Rx(Own, Port, Scope);
+                BeamProblem Problem = R.Listener.Start();
+                if (Problem == BeamProblem.None)
+                {
+                    return (R, Others_);
+                }
+                R.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                Others_.Dispose();
+                Assert.That(Problem, Is.EqualTo(BeamProblem.PortInUse), "only a port taken by something else is tried again");
+            }
+            Assert.Fail("no port free on every address within 20 tries");
+            return default;
+        }
+
+        // sockets of the test, bound on a port without address reuse and not listening: no other socket can bind there, and a connection
+        // is refused
+        internal sealed class Held : IDisposable
+        {
+            private readonly List<Socket> Sockets;
+            private Held(List<Socket> Sockets) => this.Sockets = Sockets;
+            internal int Count => Sockets.Count;
+
+            internal static Held? Hold(int Port, IPAddress[] Addresses)
+            {
+                var Taken = new List<Socket>();
+                foreach (IPAddress Address in Addresses)
+                {
+                    LoopbackOnly.Check(Address);
+                    var One = new Socket(Address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                    try
+                    {
+                        if (Address.AddressFamily == AddressFamily.InterNetworkV6)
+                        {
+                            One.DualMode = false;
+                        }
+                        //no other socket may bind this address and port while the test holds it. Windows: exclusive use, asked before
+                        //the bind. Unix: .NET's bind turns the system's SO_REUSEADDR on for TCP (measured, D155), and the system lets a
+                        //second socket bind a port held by a socket that is not listening when both allow reuse; turned off after the
+                        //bind, the hold is exclusive (SOL_SOCKET and SO_REUSEADDR are 1 and 2 on Linux, 0xffff and 4 on macOS)
+                        if (OperatingSystem.IsWindows())
+                        {
+                            One.ExclusiveAddressUse = true;
+                        }
+                        One.Bind(new IPEndPoint(Address, Port));
+                        if (OperatingSystem.IsLinux())
+                        {
+                            One.SetRawSocketOption(1, 2, BitConverter.GetBytes(0));
+                        }
+                        else if (OperatingSystem.IsMacOS())
+                        {
+                            One.SetRawSocketOption(0xffff, 4, BitConverter.GetBytes(0));
+                        }
+                        Taken.Add(One);
+                    }
+                    catch (SocketException)
+                    {
+                        One.Dispose();
+                        foreach (Socket Back in Taken)
+                        {
+                            Back.Dispose();
+                        }
+                        return null;
+                    }
+                }
+                return new Held(Taken);
+            }
+
+            public void Dispose()
+            {
+                foreach (Socket One in Sockets)
+                {
+                    One.Dispose();
+                }
+            }
+        }
+
         // a port that both loopback addresses can bind now, from the system's range
         internal static int FreePortOfBoth()
         {
