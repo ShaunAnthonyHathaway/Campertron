@@ -12,9 +12,10 @@ namespace CampertronGUITests
 {
     // PT3's F-03 and F-04 at the desktop card (business-rules-gui §46): a sender that leaves before it paired brings the card's status
     // from "A sender is connecting." back to waiting, with the same receiver, code, port and time and nothing counted (before the
-    // correction it stayed on "connecting"); a sender of another version is said in the shared sentence; a wrong code after it is still
-    // counted from five; Stop, the 10 minutes and the window's close while a sender is there each end the receiver as before. Raw
-    // attempts over loopback in protocol 1's frames (BeamRawAttempts); the receiver's clock is the test's.
+    // correction it stayed on "connecting"); a sender of another version is said in the shared sentence, since PT3's F-06 with the
+    // waiting status, never alone (BeamCardVersionTests); a wrong code after it is still counted from five; Stop, the 10 minutes and
+    // the window's close while a sender is there each end the receiver as before. Raw attempts over loopback in protocol 1's frames
+    // (BeamRawAttempts); the receiver's clock is the test's.
     public partial class BeamCardTests
     {
         private static readonly string WaitingWords = BF.ReceiveState(CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveState.Listening);
@@ -76,7 +77,8 @@ namespace CampertronGUITests
         }
 
         // a wrong code's count is kept through a sender that leaves, and the next is the fourth; then a sender of another version is
-        // said once in the shared sentence and is not a failed proof; the right code then pairs
+        // said once in the shared sentence, with the waiting status and the count (PT3's F-06), and is not a failed proof; the right
+        // code then pairs
         [AvaloniaTest]
         public void TheCount_IsKeptThroughASenderThatLeaves_ASenderOfAnotherVersionIsSaid_AndTheRightCodeStillPairs()
         {
@@ -89,8 +91,9 @@ namespace CampertronGUITests
             }
             WaitUntil(() => Card.ListenStatus == WaitingWords + " " + BF.AttemptFailed(4), () => "waiting, the count kept: " + Card.ListenStatus);
             Assert.That(Raw(() => BeamRawAttempts.Run(Port, BeamRawAttempts.Kind.OtherVersion)), Is.EqualTo((byte)1));
-            WaitUntil(() => Card.ListenStatus == BF.OtherVersionTried, () => "another version: " + Card.ListenStatus);
-            Assert.That(InCard<TextBlock>(Window, "ListenStatusText").Text, Is.EqualTo(BF.OtherVersionTried), "on screen, in the polite live status");
+            string WaitingAgain = WaitingWords + " " + BF.AttemptFailed(4) + " " + BF.OtherVersionTried;
+            WaitUntil(() => Card.ListenStatus == WaitingAgain, () => "another version, said with waiting, never alone: " + Card.ListenStatus);
+            Assert.That(InCard<TextBlock>(Window, "ListenStatusText").Text, Is.EqualTo(WaitingAgain), "on screen, in the polite live status");
             Assert.That(Avalonia.Automation.AutomationProperties.GetLiveSetting(InCard<TextBlock>(Window, "ListenStatusText")), Is.EqualTo(Avalonia.Automation.AutomationLiveSetting.Polite));
             Assert.That(Card.ShownCode, Is.EqualTo(Code));
             Assert.That(Raw(() => BeamRawAttempts.Run(Port, BeamRawAttempts.Kind.WrongProof)), Is.EqualTo((byte)3));

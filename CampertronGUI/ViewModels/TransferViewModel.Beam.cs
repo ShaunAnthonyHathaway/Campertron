@@ -828,21 +828,7 @@ namespace Campertron.ViewModels
             bool NewOtherVersion = View.OtherVersionAttempts > _OtherVersionSaid;
             _FailedSaid = Math.Max(_FailedSaid, View.FailedAttempts);
             _OtherVersionSaid = Math.Max(_OtherVersionSaid, View.OtherVersionAttempts);
-            if (NewFailure || NewOtherVersion)
-            {
-                ListenStatus = NewFailure && NewOtherVersion ? BF.AttemptFailed(View.AttemptsLeft) + " " + BF.OtherVersionTried
-                    : NewFailure ? BF.AttemptFailed(View.AttemptsLeft) : BF.OtherVersionTried;
-            }
-            else if (View.State != _LastReceiveState && View.State is BeamReceiveState.Pairing or BeamReceiveState.Receiving or BeamReceiveState.Checking)
-            {
-                ListenStatus = View.Words;
-            }
-            else if (View.State == BeamReceiveState.Listening && _LastReceiveState is BeamReceiveState.Pairing && !_CancelAsked)
-            {
-                //a sender that left without pairing (PT3's F-04): waiting again, in the web UI's words (the same receiver, code,
-                //port and time; the failed attempts still counted and said)
-                ListenStatus = BF.ReceiveStatus(View);
-            }
+            ListenStatus = ListenStatusAfter(ListenStatus, View, _LastReceiveState, NewFailure, NewOtherVersion, _CancelAsked);
             _LastReceiveState = View.State;
             if (View.State is BeamReceiveState.Listening or BeamReceiveState.Pairing)
             {
@@ -853,6 +839,38 @@ namespace Campertron.ViewModels
             {
                 ReceiverEnded(View);
             }
+        }
+
+        // The receiver's status after one look at its view, or Current as it is (business-rules-gui §46): Last is the state the look
+        // before saw, NewFailure and NewOtherVersion an attempt this look is the first to see, CancelAsked the person's Stop.
+        // A sender of another version is an event, not the receiver's state (PT3's F-06): while the receiver is still on and not
+        // stopping, it is said with the status the receiver is in after it, the shared ReceiveStatus the web UI shows ("Waiting for
+        // a sender." and the core's sentence, the failed attempts kept), in one change of the polite status, never in its place.
+        // A failed attempt is said with the attempts left; a sender's new state (connecting, receiving, checking) is said; a sender
+        // that left before it paired brings back waiting (PT3's F-04). Nothing says waiting after Stop or at an end (the end is the
+        // result's), and an unchanged look changes nothing, so nothing is announced again.
+        internal static string? ListenStatusAfter(string? Current, BeamReceiveView View, BeamReceiveState? Last, bool NewFailure, bool NewOtherVersion, bool CancelAsked)
+        {
+            if (NewOtherVersion && !CancelAsked && View.State is BeamReceiveState.Listening or BeamReceiveState.Pairing)
+            {
+                return BF.ReceiveStatus(View);
+            }
+            if (NewFailure || NewOtherVersion)
+            {
+                return NewFailure && NewOtherVersion ? BF.AttemptFailed(View.AttemptsLeft) + " " + BF.OtherVersionTried
+                    : NewFailure ? BF.AttemptFailed(View.AttemptsLeft) : BF.OtherVersionTried;
+            }
+            if (View.State != Last && View.State is BeamReceiveState.Pairing or BeamReceiveState.Receiving or BeamReceiveState.Checking)
+            {
+                return View.Words;
+            }
+            if (View.State == BeamReceiveState.Listening && Last is BeamReceiveState.Pairing && !CancelAsked)
+            {
+                //a sender that left without pairing (PT3's F-04): waiting again, in the web UI's words (the same receiver, code,
+                //port and time; the failed attempts still counted and said)
+                return BF.ReceiveStatus(View);
+            }
+            return Current;
         }
 
         private void ReceiverEnded(BeamReceiveView End)
