@@ -450,10 +450,11 @@ namespace CampertronWeb
 
         internal static bool LastMinute(BeamReceiveView R) => R.State is BeamReceiveState.Listening or BeamReceiveState.Pairing && R.TimeLeft <= TimeSpan.FromMinutes(1);
 
-        // the page's parts change with the state, whether the code is live, the attempts that failed and the last minute
+        // the page's parts change with the state, whether the code is live, the attempts that failed, another version's attempts
+        // (PT3's F-03) and the last minute
         internal static string LiveView(WebBeamShown Shown) => Shown.Kind == WebBeamKind.Send
             ? WebLive.Signature("beam-send", Shown.Key, LiveState(Shown))
-            : WebLive.Signature("beam-receive", Shown.Key, LiveState(Shown), Shown.Receive!.CodeLive, Shown.Receive.FailedAttempts, LastMinute(Shown.Receive));
+            : WebLive.Signature("beam-receive", Shown.Key, LiveState(Shown), Shown.Receive!.CodeLive, Shown.Receive.FailedAttempts, Shown.Receive.OtherVersionAttempts, LastMinute(Shown.Receive));
 
         // what the page already shows in words and changes in place: the receiver's time left (never the code)
         internal static Dictionary<string, string> LiveFields(WebBeamShown Shown)

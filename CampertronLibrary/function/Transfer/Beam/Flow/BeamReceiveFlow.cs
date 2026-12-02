@@ -33,6 +33,9 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         internal bool CodeLive { get; init; }
         internal int FailedAttempts { get; init; }
         internal int AttemptsLeft { get; init; }
+        // the attempts of a sender with another version of Campertron, refused (PT3's F-03): each is said once, in
+        // BeamFlowWording.OtherVersionTried; they count toward the 20 connections, never toward the failed attempts
+        internal int OtherVersionAttempts { get; init; }
         // the state's own sentence
         internal string Words { get; init; } = string.Empty;
         // the end's sentences (the result's, then the reader's for a refused package); empty until it ended
@@ -119,6 +122,7 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
                 CodeLive = S.CodeLive,
                 FailedAttempts = S.FailedProofs,
                 AttemptsLeft = S.FailedProofsLeft,
+                OtherVersionAttempts = S.OtherVersionAttempts,
                 Words = BeamFlowWording.ReceiveState(State),
                 EndWords = EndWords,
                 Version = S.Version

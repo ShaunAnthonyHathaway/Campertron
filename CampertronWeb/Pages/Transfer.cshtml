@@ -639,11 +639,7 @@ WebBeamShown? B = Model.Beam;
 BeamReceiveView? R = B?.Receive;
 string? Code = Model.Code;
 bool LastMinute = R != null && WebBeam.LastMinute(R);
-string StatusText = B?.StopAsked == true ? BeamFlowWording.StoppingReceiver : R?.Words ?? BeamFlowWording.ReceiveState(BeamReceiveState.Starting);
-if (B?.StopAsked != true && R != null && R.FailedAttempts > 0 && !R.Ended)
-{
-    StatusText += " " + BeamFlowWording.AttemptFailed(R.AttemptsLeft);
-}
+string StatusText = B?.StopAsked == true ? BeamFlowWording.StoppingReceiver : R != null ? BeamFlowWording.ReceiveStatus(R) : BeamFlowWording.ReceiveState(BeamReceiveState.Starting);
 if (B?.StopAsked != true && LastMinute)
 {
     StatusText += " " + BeamFlowWording.TimeLeft(R!.TimeLeft);

@@ -68,11 +68,12 @@ namespace CampertronLibrary.function.Transfer.Beam
             return true;
         }
 
-        // the next frame's type and body length, or null when the peer's bytes end first
-        internal static async Task<(BeamMessageType Type, uint Length)?> ReadHeaderAsync(BeamConnection Connection, CancellationToken Cancel)
+        // the next frame's type and body length, or null when the peer's bytes end first. With Idle, each read of the header must
+        // bring a byte within that time too, its first byte included (PT3's F-02: the package's 15 seconds without a byte)
+        internal static async Task<(BeamMessageType Type, uint Length)?> ReadHeaderAsync(BeamConnection Connection, CancellationToken Cancel, TimeProvider? Time = null, TimeSpan? Idle = null)
         {
             byte[] Header = new byte[BeamProtocol.FrameHeaderBytes];
-            if (!await ReadExactAsync(Connection, Header, Cancel).ConfigureAwait(false))
+            if (!await ReadExactAsync(Connection, Header, Cancel, Time, Idle).ConfigureAwait(false))
             {
                 return null;
             }

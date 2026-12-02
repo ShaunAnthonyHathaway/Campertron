@@ -73,6 +73,9 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
         internal int FailedProofsLeft { get; init; }
         // the last attempt that did not pair, as a category (None before any)
         internal BeamProblem LastAttempt { get; init; }
+        // the attempts refused because the sender offered no version of the protocol this Campertron speaks (the refusal "no
+        // common version"; PT3's F-03): a count, so that a host can say each one once; nothing of the sender or its versions
+        internal int OtherVersionAttempts { get; init; }
         // the end, once it is published
         internal BeamResult? Result { get; init; }
         // moves on at every change
@@ -145,6 +148,7 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
         private BeamResult? Result;
         private BeamReceived? Delivered;
         private BeamProblem LastAttempt = BeamProblem.None;
+        private int OtherVersionAttempts;
         private long Version;
 
         // Addresses: one or two (BeamBinding's); Port: 1024 to 65535, or 0 for a port the system chooses, which only the tests
@@ -348,6 +352,7 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
             FailedProofs = Attempts.FailedProofs,
             FailedProofsLeft = Attempts.FailedProofsLeft,
             LastAttempt = LastAttempt,
+            OtherVersionAttempts = OtherVersionAttempts,
             Result = Result,
             Version = Version
         };
@@ -822,6 +827,10 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
                     else
                     {
                         LastAttempt = Received.Problem == BeamProblem.None ? BeamProblem.TransferFailed : Received.Problem;
+                        if (Received.Problem == BeamProblem.NoCommonVersion)
+                        {
+                            OtherVersionAttempts++;
+                        }
                     }
                     if (Attempts.Ended)
                     {

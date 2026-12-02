@@ -53,6 +53,7 @@ namespace Campertron.ViewModels
         private DispatcherTimer? _BeamTimer;
         private BeamReceiveState? _LastReceiveState;
         private int _FailedSaid;
+        private int _OtherVersionSaid;
         private bool _CancelAsked;
 
         // this card's Beam: made at its first use, disposed at the window's end
@@ -631,6 +632,7 @@ namespace Campertron.ViewModels
             _CancelAsked = false;
             _LastReceiveState = null;
             _FailedSaid = 0;
+            _OtherVersionSaid = 0;
             BeamReceiveView View = Flow.View();
             ListenAddresses = View.Addresses;
             ListenLocalNetwork = View.LocalNetwork;
@@ -821,14 +823,25 @@ namespace Campertron.ViewModels
                 ShownCode = null;
                 SpelledCode = null;
             }
-            if (View.FailedAttempts > _FailedSaid)
+            //a failed attempt, and since PT3's F-03 a sender of another version, each said once
+            bool NewFailure = View.FailedAttempts > _FailedSaid;
+            bool NewOtherVersion = View.OtherVersionAttempts > _OtherVersionSaid;
+            _FailedSaid = Math.Max(_FailedSaid, View.FailedAttempts);
+            _OtherVersionSaid = Math.Max(_OtherVersionSaid, View.OtherVersionAttempts);
+            if (NewFailure || NewOtherVersion)
             {
-                _FailedSaid = View.FailedAttempts;
-                ListenStatus = BF.AttemptFailed(View.AttemptsLeft);
+                ListenStatus = NewFailure && NewOtherVersion ? BF.AttemptFailed(View.AttemptsLeft) + " " + BF.OtherVersionTried
+                    : NewFailure ? BF.AttemptFailed(View.AttemptsLeft) : BF.OtherVersionTried;
             }
             else if (View.State != _LastReceiveState && View.State is BeamReceiveState.Pairing or BeamReceiveState.Receiving or BeamReceiveState.Checking)
             {
                 ListenStatus = View.Words;
+            }
+            else if (View.State == BeamReceiveState.Listening && _LastReceiveState is BeamReceiveState.Pairing && !_CancelAsked)
+            {
+                //a sender that left without pairing (PT3's F-04): waiting again, in the web UI's words (the same receiver, code,
+                //port and time; the failed attempts still counted and said)
+                ListenStatus = BF.ReceiveStatus(View);
             }
             _LastReceiveState = View.State;
             if (View.State is BeamReceiveState.Listening or BeamReceiveState.Pairing)
