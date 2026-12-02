@@ -345,6 +345,90 @@ namespace CampertronUnitTests.function.Beam.Flow
             }
         }
 
+        // PT3's F-03: a sender of another version is refused (protocol 1's refusal 1, unchanged) and the receiver says so, in the
+        // shared sentence, while it keeps listening: no version, address or detail; not a failed proof (the attempts left stay
+        // five); the code and the time kept; the right code still pairs
+        [Test]
+        public async Task ASenderOfAnotherVersion_IsRefused_TheReceiverSaysSoInTheSharedSentence_AndKeepsListening()
+        {
+            using var Rx = new BeamApplication();
+            using var Tx = new BeamApplication();
+            int Port = BeamNet.FreePortOfBoth();
+            var Changed = new Changes();
+            (BeamReceiveFlow? R, _) = BeamReceiveFlow.Start(Rx, false, null, Port, Changed.Pulse);
+            using (R)
+            {
+                string Right = Code(R!);
+                BeamReceiveView Before = R!.View();
+                Assert.That(Before.OtherVersionAttempts, Is.Zero);
+                Assert.That(BeamFlowWording.ReceiveStatus(Before), Is.EqualTo(Before.Words), "nothing more said before an attempt");
+                Assert.That(await BeamRawAttempts.Run(Port, BeamRawAttempts.Kind.OtherVersion), Is.EqualTo((byte)1), "protocol 1's refusal: no common version");
+                await Changed.Until(() => R.View().OtherVersionAttempts == 1 && R.View().State == BeamReceiveState.Listening);
+                BeamReceiveView After = R.View();
+                Assert.That(After.FailedAttempts, Is.Zero, "not a failed proof");
+                Assert.That(After.AttemptsLeft, Is.EqualTo(5));
+                Assert.That(After.Ended, Is.False);
+                Assert.That(Code(R), Is.EqualTo(Right), "the same code");
+                Assert.That(After.TimeLeft, Is.LessThanOrEqualTo(Before.TimeLeft), "the same ten minutes, not started again");
+                Assert.That(BeamFlowWording.OtherVersionTried, Is.EqualTo("A sender with another version of Campertron tried. Nothing was changed."));
+                Assert.That(BeamFlowWording.ReceiveStatus(After), Is.EqualTo(After.Words + " " + BeamFlowWording.OtherVersionTried));
+                Assert.That(BeamFlowWording.ReceiveStatus(After), Does.Not.Match("[0-9]"), "no version, address, port or detail");
+                // a wrong code after it: both are said, each once
+                string Wrong = Right[0] == 'A' ? "B" + Right.Substring(1) : "A" + Right.Substring(1);
+                (BeamSendFlow? First, _) = BeamSendFlow.Start(Tx, Sender, Choices().Selection(), "127.0.0.1", Port, Wrong);
+                await First!.Completion.WaitAsync(Guard);
+                First.Dispose();
+                await Changed.Until(() => R.View().FailedAttempts == 1 && R.View().State == BeamReceiveState.Listening);
+                Assert.That(BeamFlowWording.ReceiveStatus(R.View()), Is.EqualTo(R.View().Words + " " + BeamFlowWording.AttemptFailed(4) + " " + BeamFlowWording.OtherVersionTried));
+                (BeamSendFlow? Second, _) = BeamSendFlow.Start(Tx, Sender, Choices().Selection(), "127.0.0.1", Port, Right);
+                using (Second)
+                {
+                    Assert.That((await Second!.Completion.WaitAsync(Guard)).Delivered, Is.True);
+                }
+                await R.Completion.WaitAsync(Guard);
+                Assert.That(R.View().Ended, Is.True);
+                Assert.That(BeamFlowWording.ReceiveStatus(R.View()), Is.EqualTo(R.View().Words), "an ended receiver says its end only");
+            }
+        }
+
+        // PT3's F-04 at the flow: a connection that leaves before it paired (before its Hello, after it, after the Welcome) brings the
+        // receiver back to Listening with nothing counted, the same code and the same time; a busy refusal while one is held
+        [TestCase("ConnectAndLeave")]
+        [TestCase("HelloAndLeave")]
+        [TestCase("WelcomeAndLeave")]
+        public async Task ASenderThatLeavesBeforeItPaired_BringsTheReceiverBackToListening_NothingCounted(string How)
+        {
+            BeamRawAttempts.Kind What = Enum.Parse<BeamRawAttempts.Kind>(How);
+            using var Rx = new BeamApplication();
+            int Port = BeamNet.FreePortOfBoth();
+            var Changed = new Changes();
+            (BeamReceiveFlow? R, _) = BeamReceiveFlow.Start(Rx, false, null, Port, Changed.Pulse);
+            using (R)
+            {
+                string Right = Code(R!);
+                // the attempt's connection was taken (its session began) and its session ended: Listening again
+                long Began = R!.View().Version;
+                Assert.That(await BeamRawAttempts.Run(Port, What), Is.Null);
+                await Changed.Until(() => R.View().Version >= Began + 2 && R.View().State == BeamReceiveState.Listening);
+                // a held handshake makes the receiver busy for another; when it leaves, the receiver listens again
+                using (System.Net.Sockets.Socket Held = await BeamRawAttempts.Hold(Port))
+                {
+                    await Changed.Until(() => R!.View().State == BeamReceiveState.Pairing);
+                    Assert.That(await BeamRawAttempts.Busy(Port), Is.EqualTo((byte)2), "busy");
+                }
+                await Changed.Until(() => R!.View().State == BeamReceiveState.Listening);
+                BeamReceiveView After = R!.View();
+                Assert.That(After.FailedAttempts, Is.Zero);
+                Assert.That(After.OtherVersionAttempts, Is.Zero);
+                Assert.That(After.AttemptsLeft, Is.EqualTo(5));
+                Assert.That(Code(R), Is.EqualTo(Right));
+                Assert.That(BeamFlowWording.ReceiveStatus(After), Is.EqualTo(BeamFlowWording.ReceiveState(BeamReceiveState.Listening)));
+                R.Stop();
+                await R.Completion.WaitAsync(Guard);
+                Assert.That(BeamNet.CanBind(new IPEndPoint(IPAddress.Loopback, Port)), Is.True);
+            }
+        }
+
         [Test]
         public async Task OneActivityForAnApplication_ASecondReceiverOrASendWhileOneIsOn_IsRefusedInFixedWords()
         {

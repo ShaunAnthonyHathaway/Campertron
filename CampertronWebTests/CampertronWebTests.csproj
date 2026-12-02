@@ -32,4 +32,10 @@
     <ProjectReference Include="..\CampertronConsole\CampertronConsole.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- since PT3's corrections (F-03, F-04): the unit suite's raw attempts at a receiver (loopback TCP, protocol 1's frames), one file
+         for the three suites, so that each receiver meets the same attempts -->
+    <Compile Include="..\CampertronUnitTests\function\Beam\Network\BeamRawAttempts.cs" Link="BeamRawAttempts.cs" />
+  </ItemGroup>
+
 </Project>

@@ -211,6 +211,47 @@ namespace CampertronWebTests
             Assert.That(ConsoleProcess.Snapshot(Receiver.Settings), Is.EqualTo(Before), "nothing written");
         }
 
+        // PT3's F-01 on a real terminal: SIGTERM and SIGHUP sent by the output's reader itself the moment the receiver's screen
+        // begins (its heading) and the moment its line "Press Esc or Ctrl+C to stop the receiver." is read: the receiver's own
+        // handler already holds and stops it first, and the console ends in order with 0 (before the correction a signal there ended
+        // the process by itself, 143 or 129, the receiver's stop never said), the terminal exactly as it was, no listener left
+        [TestCase("SIGTERM", "Receiving")]
+        [TestCase("SIGHUP", "Receiving")]
+        [TestCase("SIGTERM", StopHow)]
+        [TestCase("SIGHUP", StopHow)]
+        public void ASignal_TheMomentTheReceiversScreenIsRead_StopsItFirst_AndEndsTheConsoleInOrder(string SignalName, string Shown)
+        {
+            using ConsoleProcess Receiver = OnTerminal();
+            Settings(Receiver, false);
+            List<string> Before = ConsoleProcess.Snapshot(Receiver.Settings);
+            int Port = FreePort();
+            int Pages = 0;
+            Receiver.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Answer(Receiver, ref Pages, Choose, "9\r");
+            Answer(Receiver, ref Pages, "  4. Receive settings by Beam", "4\r");
+            Answer(Receiver, ref Pages, "  1. This computer only", "1\r");
+            Answer(Receiver, ref Pages, "Port (Enter keeps 8791): ", Port + "\r");
+            Answer(Receiver, ref Pages, "Start the receiver now? [y/N]: ", string.Empty);
+            Task<bool> Sent = Receiver.SignalWhenShown(Shown, SignalName.Substring(3));
+            Receiver.Type("y\r");
+            Assert.That(Sent.Wait(TimeSpan.FromSeconds(30)) && Sent.Result, Is.True, "the signal was sent at the moment: " + Receiver.Out);
+            Assert.That(Receiver.WaitFor("CONSOLE-EXIT="), Is.True, "the console ended: " + Receiver.Out);
+            Assert.That(Receiver.WaitFor("icanon", 2), Is.True, Receiver.Out);
+            Receiver.Exit();
+
+            string Out = Receiver.Out.Replace("\r\n", "\n");
+            Assert.That(Regex.Match(Out, @"\nCONSOLE-EXIT=(\d+)").Groups[1].Value, Is.EqualTo("0"), "ended in order, not by the signal: " + Out);
+            Assert.That(Joined(Out), Does.Contain("Campertron was asked to stop: the receiver is stopped first."));
+            Assert.That(Out, Does.Contain("Info: Stopped. Nothing was changed."));
+            string SettingsBefore = Out.Substring(0, Out.IndexOf(ConsoleProcess.SettingsBeforeEnd, StringComparison.Ordinal));
+            string SettingsAfter = Out.Substring(Out.LastIndexOf("CONSOLE-EXIT=", StringComparison.Ordinal));
+            SettingsAfter = SettingsAfter.Substring(SettingsAfter.IndexOf('\n') + 1);
+            Assert.That(SettingsAfter.Trim(), Is.EqualTo(SettingsBefore.Trim()), "the terminal left exactly as the console found it");
+            Assert.That(Receiver.ConsolePid(), Is.Null, "no console left");
+            Assert.That(CanBind(IPAddress.Loopback, Port) && CanBind(IPAddress.IPv6Loopback, Port), Is.True, "no listener left");
+            Assert.That(ConsoleProcess.Snapshot(Receiver.Settings), Is.EqualTo(Before), "nothing written");
+        }
+
         [Test]
         public void TheInputsEnd_WhileTheReceiverListens_StopsIt_AndEndsTheConsoleWith0()
         {
