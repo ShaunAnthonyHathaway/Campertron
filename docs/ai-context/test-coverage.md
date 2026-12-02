@@ -95,16 +95,18 @@ TD-75's and TD-76's corrections in CI (D153, §EV, 2026-12-01 UTC, the branch `v
   Changed, as strict as before or stricter: `ContainmentTests` also checks the three opt-outs, no session bus, the containment's first process and a user not root, and fails where CI requires the containment; the two tests that kill a browser on purpose take back only the violation their kill causes.
 CI run 461's investigation (D155, §EX, 2026-12-01 UTC, the branch `v0.4.0/ci461-hang-investigation`) counted the same way, in Debug: 3,696, 742 and 699 cases in 153, 44 and 57 classes (phase 23's CI correction had made 671 web cases, §EW); 19 new test methods (28 cases): `BeamPageTests` 7 (11 cases), `HangWatchTests` 5, `HangEvidenceScriptTests` 6 (11 cases), `ContainmentPolicyTests` 1.
   Changed, as strict as before or stricter: `ContainmentPolicyTests`' workflow test allows exactly one upload, the checked hang evidence's, with `release.yml`'s pinned action; `TransferPageSecurityTests` lists the web UI's Beam-named types with the probe's; `BeamNetworkBoundaryTests` lists the diagnostic seam's file among those that may name Beam; `BeamPageTests`' temporary-folder scan reads regular files with content only.
+Release dry run #190's four failures (D155, §EX) counted the same way, in Debug: 3,697, 742 and 707 cases in 153, 44 and 57 classes; 4 new test methods (9 cases): `BeamBrowserTests` 1 (6 cases), `BrowserGuardTests` 2, `BeamListenerTests` 1.
+  Changed, as strict as before or stricter: `BeamBrowserTests`' layout check measures the boxes a person sees (a visually hidden live region is checked for what it is, its words the status's) and sends to a port the test holds; `BrowserGuardTests` judges a renderer once its sandbox is in place (a bounded wait, every look kept) and looks for a forbidden switch on every Chrome process; three `BeamListenerTests` hold the other addresses' port exclusively.
 In §What each test checks a bare number after a class is its number of cases. The release-policy number is the number of `PASS` lines of `test-release-policy.sh`. When a change adds or removes tests, update the counts here in the same pull request. The validation records that added or changed tests are §K, §M, §N, §O, §P, §Q, §R, §T, §X, §Y, §Z, §AA, §AB, §AD to §AL, §AN to §AZ , §BB to §BD, §BJ to §BU, §CC, §CD, §CE, §CF, §CG, §CH, §CI, §CJ, §CK, §CL, §CM, §CN, §CO, §CQ, §CS, §CT, §CU, §CV, §CW, §CX, §CY, §DB, §DF, §DI, §DJ, §DK, §DL, §DM, §DN, §DO, §DP, §DQ, §DR, §DS, §DT, §DU, §DV, §DW, §DX, §DY, §DZ, §EA, §EB, §EE, §EF, §EG, §EH, §EI, §EJ, §EK, §EL, §EM, §EN, §EP, §EQ, §ER, §ES, §ET, §EU, §EV (`history/README.md` §Validation record index).
 The documentation-policy number is the number of `PASS` lines of `.github/docs-policy/test-check-docs.sh`, counted at `fbffad6` (2026-11-18 UTC: the 89 of `6df374c` and the nine tests of the `ci.yml` steps added with PR #91), under GNU awk and under mawk; where `unshare -rn` is not available, as on the CI runner, its network-namespace test prints `SKIP` instead and 97 pass. Since PR #120 (two tests of later decision logs) 100, and 99 where `unshare -rn` is not available; since §CP (two tests of the always-loaded limit) 102, and 101 there.
 
 ## Totals
 | Suite | Classes | Tests | Cases | On Linux | Runs in |
 |---|---|---|---|---|---|
-| `CampertronUnitTests` | 153 | 2,205 | 3,696 | 3,664 passed, 32 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
+| `CampertronUnitTests` | 153 | 2,206 | 3,697 | 3,665 passed, 32 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
 | `CampertronGUITests` | 44 | 485 | 742 | 742 passed inside `.github/test-network/run-contained.sh` (CI's too); outside it 741 passed, 1 skipped (`ContainmentEnvironmentTests`) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (headless, Linux only) |
-| `CampertronWebTests` | 57 | 458 | 699 | 697 passed and 2 skipped inside the script (CI's too: `BeamPageTests`' two Local-network cases, which run only in an isolated namespace); outside it 695 passed, 4 skipped (those two, `ContainmentTests`, `ContainmentScriptTests`' nested lookup) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
-| The three .NET test projects | 254 | 3,148 | 5,137 | 5,103 passed, 34 skipped (inside the script) | |
+| `CampertronWebTests` | 57 | 461 | 707 | 705 passed and 2 skipped inside the script (CI's too: `BeamPageTests`' two Local-network cases, which run only in an isolated namespace); outside it 703 passed, 4 skipped (those two, `ContainmentTests`, `ContainmentScriptTests`' nested lookup) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
+| The three .NET test projects | 254 | 3,152 | 5,146 | 5,112 passed, 34 skipped (inside the script) | |
 | Release policy (`.github/release-policy/test-release-policy.sh`) | — | 908 | — | 908 passed | `release.yml`'s `verify` job on every trigger (pull-request and manual dry runs too); not `ci.yml` |
 | Web mode's release smoke harness (`.github/release-policy/test-web-smoke.py`, Python, Linux only; one case of the release policy) | 6 | 76 | — | 76 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-web-smoke.py`; since D102 |
 | The Windows CI job's test summary (`.github/release-policy/test-windows-test-summary.py`, Python, any platform; one case of the release policy) | 1 | 24 | — | 24 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-windows-test-summary.py`; since D137 (17 until D149) |
@@ -279,7 +281,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `LivePagesTests` | `CampertronWebTests` | `CampertronWebTests/LivePagesTests.cs` | 4 | 6 | — |
 | `ChromeHarnessTests` | `CampertronWebTests` | `CampertronWebTests/ChromeHarnessTests.cs` | 3 | 3 | — |
 | `BrowserNetworkTests` | `CampertronWebTests` | `CampertronWebTests/BrowserNetworkTests.cs` | 13 | 51 | — |
-| `BrowserGuardTests` | `CampertronWebTests` | `CampertronWebTests/BrowserGuardTests.cs` | 7 | 7 | — |
+| `BrowserGuardTests` | `CampertronWebTests` | `CampertronWebTests/BrowserGuardTests.cs` | 9 | 9 | — |
 | `ContainmentTests` | `CampertronWebTests` | `CampertronWebTests/BrowserGuardTests.cs` | 1 | 1 | 1 |
 | `ContainmentPolicyTests` | `CampertronWebTests` | `CampertronWebTests/ContainmentPolicyTests.cs` | 6 | 6 | — |
 | `ContainmentScriptTests` | `CampertronWebTests` | `CampertronWebTests/ContainmentScriptTests.cs` | 10 | 19 | 1 |
@@ -290,7 +292,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `TransferBrowserTests` | `CampertronWebTests` | `CampertronWebTests/TransferBrowserTests.cs` | 2 | 4 | — |
 | `BeamPageTests` | `CampertronWebTests` | `CampertronWebTests/BeamPageLifecycleTests.cs`, `CampertronWebTests/BeamPageSecurityTests.cs`, `CampertronWebTests/BeamPageShutdownTests.cs`, `CampertronWebTests/BeamPageTests.cs`, `CampertronWebTests/BeamWordsAndNetworkTests.cs` | 33 | 39 | 2 |
 | `BeamAccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/BeamAccessibilityTests.cs` | 1 | 1 | — |
-| `BeamBrowserTests` | `CampertronWebTests` | `CampertronWebTests/BeamBrowserTests.cs` | 4 | 7 | — |
+| `BeamBrowserTests` | `CampertronWebTests` | `CampertronWebTests/BeamBrowserTests.cs` | 5 | 13 | — |
 | `BeamCrossInterfaceTests` | `CampertronWebTests` | `CampertronWebTests/BeamCrossInterfaceTests.cs` | 3 | 3 | — |
 | `LiveKeysTests` | `CampertronWebTests` | `CampertronWebTests/LiveKeysTests.cs` | 5 | 18 | — |
 | `HangWatchTests` | `CampertronWebTests` | `CampertronWebTests/HangWatchTests.cs` | 5 | 5 | — |
@@ -378,7 +380,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `BeamBoundaryTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/BeamBoundaryTests.cs` | 6 | 40 | — |
 | `BeamAddressTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamAddressTests.cs` | 12 | 100 | — |
 | `BeamTcpConnectionTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamTcpConnectionTests.cs` | 9 | 11 | — |
-| `BeamListenerTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamListenerTests.cs` | 19 | 28 | — |
+| `BeamListenerTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamListenerTests.cs` | 20 | 29 | — |
 | `BeamListenerPolicyTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamListenerPolicyTests.cs` | 12 | 18 | — |
 | `BeamLoopbackTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamLoopbackTests.cs` | 11 | 13 | — |
 | `BeamSendTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamSendTests.cs` | 9 | 38 | — |
@@ -579,6 +581,7 @@ Test names refer to `CampertronUnitTests/function/RecDotOrg/data/LoadUnitTests.c
 - [V] `BeamPageTests`' shutdown part (`BeamPageShutdownTests.cs`, 7 tests, 11 cases): web mode's stop at each point of a receive and its apply (listening, delivered not taken, arrived, previewed, applied), each step taken given back once and the port closed, Beam stopping before the transfer's shutdown waits; during an apply's critical stage (waited for, the host's and the transfer's watches writing the evidence, never abandoned); with a silent sender's connection (closed); with a starved thread pool; after an apply that fails unexpectedly (its step given back); the evidence words and numbers only; the temporary folder's scan never opening a named pipe.
 - [V] `ContainmentPolicyTests`' sixth: the hang evidence kept only after a failure or a cancel, checked first, uploaded only when kept, from the checked folder only, with `release.yml`'s pinned action, never `continue-on-error`.
 - [V] Negative controls HG01 to HG27 (§EX).
+- [V] Release dry run #190's four failures (§EX): `BeamBrowserTests.TheSendsEnd_FitsWrapsAndIsAnnounced_AtEachWidth_InItsReceiptAndItsErrors` (6 cases: the receipt, Beam's longest error refused at once, an error that arrives while the page is live, at 320 and 640 pixels, Light and Dark: every visible box wraps, the announcement is the status's words in a visually hidden region, the focus on Cancel goes to the status); `BrowserGuardTests.TheSandboxJudge_…` (a new renderer's first looks waited for, one that never installs its filter failed, a look at another process refused) and `EveryNewRenderer_InstallsItsFilterWithinTheBound_…` (new targets' renderers from their first moments); `BeamListenerTests.AnotherProcessesListener_…` (another listener answers on 127.0.0.1, never on a port the test holds). Negative controls RV01 to RV20 (§EX).
 
 ### Settings file writes: the YAML document editor (D39) and the safe writers (D40)
 - **Tests [V]:** `YamlDocumentTests`, `YamlDocumentPreservationTests`, `YamlDocumentRefusalTests`, `ConfigFileReplaceTests`, since D111 `ConfigFileReplaceSecretBackupTests`, `GeneralYamlTimestampTests`, `SettingsBootstrapTests`, `AtomicRefreshTests` (below).
