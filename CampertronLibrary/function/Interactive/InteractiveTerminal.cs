@@ -101,6 +101,15 @@ namespace CampertronLibrary.function.Interactive
         // operation's own rule decides what it does. A terminal that can't read Ctrl+C as a key keeps its own handling
         public virtual IDisposable ReadKeysAsTheyAreTyped() => NothingToRestore.Instance;
 
+        // ---- a question (since D155: Release dry run #190's finding, the console's Ctrl+C window) ----
+
+        // While the returned object is not disposed, a question is on the screen: Ctrl+C is read as a key from before its first
+        // character until its answer is read, its retries included, so that a Ctrl+C typed at any moment of the question cancels
+        // it (as Esc does; at the main menu it ends the console with 130, as it always did) instead of ending the console as an
+        // interrupt; disposed (an answer, Esc, Ctrl+C, the end of the input, an exception), Ctrl+C is as it was before. Outside a
+        // question it keeps ending the console. A terminal that can't read Ctrl+C as a key keeps its own handling
+        public virtual IDisposable Question() => NothingToRestore.Instance;
+
         // The next key typed, without waiting for one and without Enter: null when none was typed; Escape, Interrupt (Ctrl+C)
         // and EndOfInput (Ctrl+D, on Windows also Ctrl+Z, or a terminal that is gone) as a question reads them; Line for any
         // other key, which an operation ignores. The key is never written back
@@ -117,9 +126,10 @@ namespace CampertronLibrary.function.Interactive
 
     // The terminal the console runs in. Its lines go through ConsoleUi (ER-13), so color and wrapping follow the console's
     // one policy (color only on a terminal that has it, never with NO_COLOR or TERM=dumb). Its answers are read key by key
-    // (KeyLineReader), so Esc can cancel a question and a secret is never echoed; while an answer is read Ctrl+C is read as
-    // a key (Console.TreatControlCAsInput, restored after the answer), so the first Ctrl+C cancels the question instead of
-    // ending the process. Only for a person at a terminal: InteractiveConsole refuses to start without one.
+    // (KeyLineReader), so Esc can cancel a question and a secret is never echoed; while a question is asked, from before its
+    // prompt is written until its answer is read (Question, since D155), Ctrl+C is read as a key (Console.TreatControlCAsInput,
+    // restored after the question), so the first Ctrl+C cancels the question instead of ending the process. Only for a person
+    // at a terminal: InteractiveConsole refuses to start without one.
     internal sealed class ConsoleTerminal : InteractiveTerminal
     {
         private readonly ConsoleUi.Capabilities Caps;
@@ -212,7 +222,14 @@ namespace CampertronLibrary.function.Interactive
         public override TerminalInput ReadSecret() => CanHideInput ? Read(true) : TerminalInput.Unavailable;
 
         // Ctrl+C read as a key until the operation ends, then as it was before
-        public override IDisposable ReadKeysAsTheyAreTyped()
+        public override IDisposable ReadKeysAsTheyAreTyped() => ControlCAsAKey(base.ReadKeysAsTheyAreTyped);
+
+        // Ctrl+C read as a key from before a question's first character until its answer is read, then as it was before (D155)
+        public override IDisposable Question() => ControlCAsAKey(base.Question);
+
+        // the one way the console reads Ctrl+C as a key for a while: the mode before taken, Ctrl+C a key, and that mode given
+        // back once, whatever ends it (a terminal that is gone by then changes nothing)
+        private IDisposable ControlCAsAKey(Func<IDisposable> Otherwise)
         {
             bool Before;
             try
@@ -223,7 +240,7 @@ namespace CampertronLibrary.function.Interactive
             catch (Exception ex) when (ex is IOException || ex is InvalidOperationException || ex is PlatformNotSupportedException)
             {
                 //a console that can't read Ctrl+C as a key: Ctrl+C keeps ending the process (ConsoleUi's handler)
-                return base.ReadKeysAsTheyAreTyped();
+                return Otherwise();
             }
             return new Restore(() => SetControlCAsInput(Before));
         }
