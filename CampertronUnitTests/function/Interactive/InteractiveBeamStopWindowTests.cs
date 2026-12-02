@@ -53,7 +53,7 @@ namespace CampertronUnitTests.function.Interactive
 
         // the moments of a screen: Writing and Wrote tell each line; the first wait's moment is a signal from another thread a
         // tenth of a second after the stop line, while the console waits a whole second and has not yet looked at a key
-        private void SignalAt(MenuTerminal Terminal, Moment At, string Name, string FirstLine, string ScreenLine, string StopLine, string? BeforeWaitLine, Func<bool> Active)
+        private void SignalAt(MenuTerminal Terminal, Moment At, string Name, string FirstLine, string ScreenLine, string StopLine, Func<string, bool>? BeforeWait, Func<bool> Active)
         {
             bool Sent = false;
             void Once()
@@ -78,14 +78,14 @@ namespace CampertronUnitTests.function.Interactive
                 case Moment.BeforeTheFirstWait:
                     // the receiver: nothing runs between its stop line and its first wait, so this is that line's end; the send: the
                     // line of its first step, which comes after its stop line and before its first wait
-                    string Last = BeforeWaitLine ?? StopLine;
-                    Terminal.Wrote = (Kind, Text) => { if (Text == Last) Once(); };
+                    Func<string, bool> Last = BeforeWait ?? (Text => Text == StopLine);
+                    Terminal.Wrote = (Kind, Text) => { if (Last(Text)) Once(); };
                     break;
                 case Moment.DuringTheFirstWait:
-                    string Waits = BeforeWaitLine ?? StopLine;
+                    Func<string, bool> Waits = BeforeWait ?? (Text => Text == StopLine);
                     Terminal.Wrote = (Kind, Text) =>
                     {
-                        if (Text == Waits && !Sent)
+                        if (Waits(Text) && !Sent)
                         {
                             Sent = true;
                             Task.Run(async () =>
@@ -163,7 +163,10 @@ namespace CampertronUnitTests.function.Interactive
             Task<Socket> Accepted = Silent.AcceptAsync();
             InteractiveTransfer.Seams = Seams(Poll: At == Moment.DuringTheFirstWait ? TimeSpan.FromSeconds(1) : null);
             var Sending = new MenuTerminal(Script(IntoSend, new object[] { P(W.ContinueSend), L("127.0.0.1"), L(Port), L("QFE6-QP3J-8WF9"), Yes }));
-            string FirstStep = BF.SendStep(BeamSendStep.Connecting);
+            // the line of its first step: the step the flow has reached when the console first looks, Connecting's or, once the
+            // loopback connection was already made (a slower machine: CI #465, Release dry run #192), a later one's
+            var Steps = new[] { BeamSendStep.Connecting, BeamSendStep.Pairing, BeamSendStep.Proving, BeamSendStep.Preparing, BeamSendStep.Sending, BeamSendStep.Waiting }.Select(BF.SendStep).ToHashSet();
+            bool FirstStep(string Text) => Steps.Contains(Text);
             SignalAt(Sending, At, Name, W.StopSendHow, W.StopSendHow, W.StopSendHow, FirstStep, () => Accepted.IsCompletedSuccessfully);
             if (At == Moment.WhileTheScreenIsWritten)
             {
@@ -172,7 +175,7 @@ namespace CampertronUnitTests.function.Interactive
                 bool Sent = false;
                 Sending.Writing = (Kind, Text) =>
                 {
-                    if (Text == FirstStep && !Sent)
+                    if (FirstStep(Text) && !Sent)
                     {
                         Sent = true;
                         Signal(Sending, At, Name);
