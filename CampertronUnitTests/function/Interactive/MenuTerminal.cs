@@ -59,6 +59,10 @@ namespace CampertronUnitTests.function.Interactive
         internal int Columns { get; set; }
         public override bool WidthKnown => Columns > 0;
         public override int Width => Columns > 0 ? Columns : int.MaxValue;
+        // since D158 (PT3's HR-01): whether this terminal draws a screen again over itself (a terminal that clears and reports
+        // its size); false by default, so every test of D130's rounds keeps its terminal as it was
+        internal bool Redraws { get; set; }
+        public override bool CanRedraw => Redraws && CanClear;
         public override bool ClearScreen()
         {
             //an operation's progress is never taken away while it runs (since D130: every test that runs one checks it)
@@ -85,6 +89,34 @@ namespace CampertronUnitTests.function.Interactive
             return TerminalInput.Line(string.Empty);
         }
         internal int Clears => Written.Count(W => W.Kind == "clear");
+
+        // since D158 (PT3's HR-01): each drawing of the screen, the entries between one clear and the next (the first: those
+        // before any clear); a screen drawn again starts a new one
+        internal List<List<(string Kind, string Text)>> Screens
+        {
+            get
+            {
+                var All = new List<List<(string Kind, string Text)>> { new() };
+                foreach ((string Kind, string Text) Each in Written)
+                {
+                    if (Each.Kind == "clear")
+                    {
+                        All.Add(new());
+                    }
+                    else
+                    {
+                        All[^1].Add(Each);
+                    }
+                }
+                return All;
+            }
+        }
+
+        // the drawings that hold the menu under Heading (the question's own heading), in order, and their places among Screens
+        internal List<List<(string Kind, string Text)>> ScreensOf(string Heading) =>
+            Screens.Where(Screen => Screen.Contains(("heading", Heading))).ToList();
+        internal List<int> PlacesOf(string Heading) =>
+            Screens.Select((Screen, At) => (Screen, At)).Where(X => X.Screen.Contains(("heading", Heading))).Select(X => X.At).ToList();
         internal int Continues => Written.Count(W => W.Kind == "continue");
 
         private object Next()

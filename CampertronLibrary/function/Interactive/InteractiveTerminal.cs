@@ -80,6 +80,10 @@ namespace CampertronLibrary.function.Interactive
         public virtual void WriteLogo(string Text) => WriteLine(Text);
         // the answer to "Press Enter to continue.": a line, as every answer (a test's terminal may answer it by itself)
         public virtual TerminalInput ReadContinue() => ReadLine();
+        // Whether this terminal can draw a screen again over itself (since D158, PT3's HR-01: a round after a choice that stays
+        // on its screen, InteractivePrompts.Redraw): a person at a terminal that clears (ClearScreen's rule) and reports its
+        // size (the arrows' rule, CanMarkChoices). Elsewhere a round goes on below, as always
+        public virtual bool CanRedraw => false;
 
         // ---- a numbered choice's marker (since v0.4.0's phase 19a, D141) ----
 
@@ -171,6 +175,10 @@ namespace CampertronLibrary.function.Interactive
         // the window's own width now (20 to 500 columns), never the width found at the start alone: a window narrowed below
         // 20 columns since would otherwise be drawn on as if it still had that width
         public override bool CanMarkChoices => Caps.Interactive && Caps.ControlSequences && Reported() != null && Height >= 2;
+        // since D158: a screen is drawn again only on the terminals the arrows mark choices on: one that clears (control
+        // sequences, a person at it; never redirected, dumb or without TERM; NO_COLOR changes nothing) and reports its width
+        // (20 to 500 columns) and height (2 rows or more) now; elsewhere a round goes on below
+        public override bool CanRedraw => Caps.Interactive && Caps.ControlSequences && Reported() != null && Height >= 2;
         public override int Height
         {
             get

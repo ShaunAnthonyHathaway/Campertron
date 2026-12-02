@@ -122,11 +122,15 @@ namespace CampertronLibrary.function.Interactive.Settings
             return new InteractiveSettingsForm(Prompts, Form, BackLabel, Clock, EmailVariableSet, NtfyVariableSet, Host).Loop();
         }
 
+        // the form's screen while it is shown (since D158: a search form's screens of choices draw it again, Redraw)
+        private protected InteractiveScreen? FormScreen;
+
         private protected ScreenEnd Loop()
         {
             //since D130 (PT1): the form is a screen of its own: started on a cleared screen on arrival and when the user comes
             //back to it; a round after one of its own actions goes on below, so what the action said stays readable
             InteractiveScreen Here = Host?.Screen ?? Prompts.Screen();
+            FormScreen = Here;
             Here.Show();
             ShowIntroduction();
             while (true)

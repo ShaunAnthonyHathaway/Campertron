@@ -56,22 +56,37 @@ namespace CampertronLibrary.function.Interactive.Transfer
             }
             Prompts.Heading(W.PackageHeading);
             Prompts.Say(TransferImportWording.PackageWords(Package));
-            return ImportPackage(Session, Settings, Seams, Here, Package);
+            //since D158 (PT3's HR-01): the screen's top, written again when a choice draws the screen again (not the package's
+            //question: its answer is the package shown)
+            Action Top = () =>
+            {
+                Prompts.Heading(W.ImportTitle);
+                Prompts.Say(F.ImportExplanation);
+                Prompts.Heading(W.PackageHeading);
+                Prompts.Say(TransferImportWording.PackageWords(Package));
+            };
+            return ImportPackage(Session, Settings, Seams, Here, Package, Top);
         }
 
         // An import once its package was read (v0.4.0's phase 22, D150: shared by an Import's file and a Beam delivery, so both
         // go through the same choices, preview, confirmation and apply): the package's counts, the choices, the core's preview,
         // the confirmation (No by default) and the core's apply. Use: for a Beam delivery, its package for each preview and each
         // apply (BeamReceivedPackage.Use), null once it was not used for 15 minutes; Gone is then said and nothing is applied.
+        // Top (since D158): the screen's top above the package's counts, written again when a choice draws the screen again
         internal static InteractiveStep ImportPackage(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams, InteractiveScreen Here, TransferPackage Package,
-            Func<TransferPackage?>? Use = null, string? Gone = null)
+            Action Top, Func<TransferPackage?>? Use = null, string? Gone = null)
         {
             InteractivePrompts Prompts = Session.Prompts;
             var Selection = new TransferImportSelection(Package);
             Prompts.Say(F.Holds(Selection.Files.Count, Selection.Searches.Count, Selection.Secrets.Count));
+            Action Whole = () =>
+            {
+                Top();
+                Prompts.Say(F.Holds(Selection.Files.Count, Selection.Searches.Count, Selection.Secrets.Count));
+            };
             while (true)
             {
-                Next Chosen = Choose(Prompts, Here, Selection);
+                Next Chosen = Choose(Prompts, Here, Selection, Whole);
                 if (Chosen == Next.EndOfInput)
                 {
                     return InteractiveStep.EndOfInput;
@@ -208,12 +223,22 @@ namespace CampertronLibrary.function.Interactive.Transfer
             }
         }
 
-        // the choices, until the preview is asked for, Back (also Esc and Ctrl+C) or the end of the input
-        private static Next Choose(InteractivePrompts Prompts, InteractiveScreen Here, TransferImportSelection Selection)
+        // the choices, until the preview is asked for, Back (also Esc and Ctrl+C) or the end of the input. Since D158 (PT3's
+        // HR-01) a round after a choice that stays here (a file, the search files or a secret included or left out) is drawn
+        // again whole where the terminal can, Top first, never one more copy below the last
+        private static Next Choose(InteractivePrompts Prompts, InteractiveScreen Here, TransferImportSelection Selection, Action Top)
         {
+            bool Again = false;
             while (true)
             {
-                Here.Show();
+                if (Again)
+                {
+                    Here.Redraw(Top);
+                }
+                else
+                {
+                    Here.Show();
+                }
                 var Options = new List<string>();
                 var Actions = new List<Func<Next?>>();
                 foreach (TransferEntryKind File in Selection.Files)
@@ -247,7 +272,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     {
                         if (Selection.Choose(Secret, !Selection.IsChosen(Secret)) is string Refused)
                         {
-                            InteractiveTransfer.Result(Prompts, Refused, MessageSeverity.Info);
+                            //said with the screen drawn again (D158)
+                            InteractiveTransfer.CarryResult(Prompts, Refused, MessageSeverity.Info);
                         }
                         return null;
                     });
@@ -269,6 +295,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 {
                     return Done;
                 }
+                Again = true;
             }
         }
 

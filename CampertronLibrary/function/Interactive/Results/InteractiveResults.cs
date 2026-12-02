@@ -142,14 +142,20 @@ namespace CampertronLibrary.function.Interactive.Results
             }
             InteractiveResultsState State = StateOf(Session, Folder);
             bool First = true;
+            bool Changed = false;
+            void Title() => Prompts.Heading(W.ResultsTitle);
             while (true)
             {
-                if (!First)
+                //since D158 (PT3's HR-01): a round after a choice that changes which files are chosen (one chosen or left out,
+                //Select enabled, Select all, Clear selection) is drawn again whole where the terminal can, its sentence after
+                //the title, never one more copy below the last; after anything else it goes on below as before
+                if (!First && !(Changed && Here.Redraw(Title)))
                 {
                     Here.Show();
-                    Prompts.Heading(W.ResultsTitle);
+                    Title();
                 }
                 First = false;
+                Changed = false;
                 Prompts.Say(W.ResultsNote);
                 string? Notice = null;
                 State.List.Rescan(false, Text => Notice = Text);
@@ -208,6 +214,7 @@ namespace CampertronLibrary.function.Interactive.Results
                 if (At < StartAt)
                 {
                     Toggle(Prompts, Rows[At]);
+                    Changed = true;
                 }
                 else if (At == StartAt)
                 {
@@ -220,14 +227,17 @@ namespace CampertronLibrary.function.Interactive.Results
                 else if (At == StartAt + 1)
                 {
                     State.List.SelectEnabled();
+                    Changed = true;
                 }
                 else if (At == StartAt + 2)
                 {
                     State.List.SelectAllRunnable();
+                    Changed = true;
                 }
                 else if (At == StartAt + 3)
                 {
                     State.List.ClearSelection();
+                    Changed = true;
                 }
                 else if (At == ShowAt)
                 {
@@ -261,17 +271,18 @@ namespace CampertronLibrary.function.Interactive.Results
         private static string Label(ResultsSearchRow Row) =>
             Safe(W.Row(Row.Title, Row.IsSelected ? W.Chosen : W.NotChosen, Row.HelpText, Row.RunState));
 
-        // a search file chosen or left out, by the shared row's rule (a file that can't run can't be chosen: its reason)
+        // a search file chosen or left out, by the shared row's rule (a file that can't run can't be chosen: its reason); since
+        // D158 its sentence is said at the top of the screen drawn again (Carry), where it was said before otherwise
         private static void Toggle(InteractivePrompts Prompts, ResultsSearchRow Row)
         {
             string Title = Row.Title + " (" + Row.FileName + ")";
             if (!Row.IsRunnable)
             {
-                Prompts.Say(Safe(W.CantBeChosen(Title, Row.Reason)));
+                Prompts.Carry(Safe(W.CantBeChosen(Title, Row.Reason)));
                 return;
             }
             Row.IsSelected = !Row.IsSelected;
-            Prompts.Say(Safe(Row.IsSelected ? W.NowChosen(Title) : W.NoLongerChosen(Title)));
+            Prompts.Carry(Safe(Row.IsSelected ? W.NowChosen(Title) : W.NoLongerChosen(Title)));
         }
 
         // Start search: the console's folders, then ResultsStart's checks and words, then the run and its results

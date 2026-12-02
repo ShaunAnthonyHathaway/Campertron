@@ -80,9 +80,20 @@ namespace CampertronLibrary.function.Interactive.Transfer
         {
             InteractiveScreen Here = Prompts.Screen();
             int First = 0;
+            bool Again = false;
             while (true)
             {
-                Here.Show();
+                //since D158 (PT3's HR-01): a round after a choice that stays here (a file included or left out, all of them,
+                //another part) is drawn again whole where the terminal can, never one more copy below the last
+                if (Again)
+                {
+                    Here.Redraw();
+                }
+                else
+                {
+                    Here.Show();
+                }
+                Again = true;
                 int Last = Math.Min(First + PartSize, Names.Count);
                 Prompts.Say(W.Part(First + 1, Last, Names.Count));
                 var Options = new List<string>();
@@ -141,7 +152,15 @@ namespace CampertronLibrary.function.Interactive.Transfer
         // a sentence the console shows with its severity's word first, as every result of it is shown (MessageSeverity), its
         // control characters replaced
         internal static void Result(InteractivePrompts Prompts, string Text, string Severity) =>
-            Prompts.Say(InteractiveSettingsForm.Visible(MessageSeverity.AccessibleText(Text, Severity)));
+            Prompts.Say(Shown(Text, Severity));
+
+        // since D158 (PT3's HR-01): a choice's own sentence (a secret that can't be chosen), said once at the top of its screen
+        // drawn again (InteractivePrompts.Carry, Redraw), in the same words as Result's; where the screen is not drawn again it
+        // comes just where Result would have put it
+        internal static void CarryResult(InteractivePrompts Prompts, string Text, string Severity) =>
+            Prompts.Carry(Shown(Text, Severity));
+
+        private static string Shown(string Text, string Severity) => InteractiveSettingsForm.Visible(MessageSeverity.AccessibleText(Text, Severity));
 
         // this console's facts an apply asks for after its confirmation and before its lock (TransferApplyHost)
         internal static TransferApplyHost Host(InteractiveSession Session, InteractiveTransferSeams Seams) => new TransferApplyHost(

@@ -52,6 +52,9 @@ namespace CampertronUnitTests.function.Interactive
         // "Press Enter to continue." answered by itself (Enter) unless a test reads it from the script
         internal bool ScriptsContinue { get; set; }
         public override bool WidthKnown => KnowsWidth;
+        // since D158 (PT3's HR-01): whether this terminal draws a screen again over itself; false by default
+        internal bool Redraws { get; set; }
+        public override bool CanRedraw => Redraws && CanClear;
         public override bool ClearScreen()
         {
             if (CanClear)
