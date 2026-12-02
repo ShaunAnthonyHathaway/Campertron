@@ -334,11 +334,20 @@ namespace CampertronWebTests
                     {
                         continue;
                     }
+                    Assert.That(ChromeLaunch.Forbidden.Where(F => CommandLine.Split(' ').Any(A => A == F || A.StartsWith(F + "=", StringComparison.Ordinal))), Is.Empty,
+                        "no Chrome process runs with a forbidden switch (--no-sandbox among them)");
                     if (CommandLine.Contains("--type=renderer", StringComparison.Ordinal))
                     {
+                        //a renderer is judged when its sandbox is in place: a new one (Chrome starts spare renderers) runs for its first
+                        //milliseconds with one thread and no filter yet; waited for, bounded, never taken from its first look (D155)
+                        (SandboxSample? Final, List<SandboxSample> Seen) = AwaitSandboxed(() => SandboxSample.Of(One), One, SandboxBound);
+                        if (Final == null)
+                        {
+                            continue;
+                        }
                         Renderers++;
-                        Assert.That(Status, Does.Match(@"(?m)^Seccomp:\s+2$"), "a renderer under seccomp-BPF");
-                        Assert.That(Status, Does.Match(@"(?m)^NoNewPrivs:\s+1$"), "a renderer that can't gain privileges");
+                        Assert.That(Final.Seccomp, Is.EqualTo(2), "a renderer under seccomp-BPF: " + SandboxSample.Evidence(Seen));
+                        Assert.That(Final.NoNewPrivs, Is.EqualTo(1), "a renderer that can't gain privileges: " + SandboxSample.Evidence(Seen));
                         Assert.That(Its, Is.Not.EqualTo(Net), "a renderer in a network namespace of its own (sandboxed)");
                         Assert.That(Namespace(One, "pid"), Is.Not.EqualTo(Pid), "a renderer in a PID namespace of its own (sandboxed)");
                     }
@@ -352,6 +361,144 @@ namespace CampertronWebTests
                 Assert.That(Renderers, Is.GreaterThanOrEqualTo(1), "a renderer ran");
                 Assert.That(InThisNetwork, Is.GreaterThanOrEqualTo(2), "the browser's own process and its network service");
                 Assert.That(ChromeLaunch.Hardening, Has.None.Matches<string>(S => ChromeLaunch.Forbidden.Any(F => S == F || S.StartsWith(F + "=", StringComparison.Ordinal))));
+            }
+            finally
+            {
+                await B.DisposeAsync();
+                Server.Dispose();
+            }
+        }
+
+        // how long a new renderer may take to install its filter: measured in 1 to 4 milliseconds (D155, §EX); bounded far above
+        internal static readonly TimeSpan SandboxBound = TimeSpan.FromSeconds(10);
+
+        // a process's sandbox as /proc says (its id and parent, threads, voluntary switches, NoNewPrivs, seccomp mode, the depth of
+        // its PID namespaces, state): numbers and fixed words only, never its arguments, environment or memory
+        internal sealed record SandboxSample(int Pid, int PPid, int Threads, long Switches, int NoNewPrivs, int Seccomp, int Depth, string State, long At)
+        {
+            internal static SandboxSample? Of(int Pid)
+            {
+                try
+                {
+                    return Parse(File.ReadAllText("/proc/" + Pid.ToString(CultureInfo.InvariantCulture) + "/status"));
+                }
+                catch (Exception Gone) when (Gone is IOException or UnauthorizedAccessException)
+                {
+                    return null;
+                }
+            }
+
+            internal static SandboxSample Parse(string Status)
+            {
+                string Get(string Key) => System.Text.RegularExpressions.Regex.Match(Status, "(?m)^" + Key + @":\s+(.*)$").Groups[1].Value.Trim();
+                int Int(string Key) => int.TryParse(Get(Key).Split(' ', '\t')[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int V) ? V : -1;
+                return new SandboxSample(Int("Pid"), Int("PPid"), Int("Threads"), long.TryParse(Get("voluntary_ctxt_switches"), NumberStyles.Integer, CultureInfo.InvariantCulture, out long S) ? S : -1,
+                    Int("NoNewPrivs"), Int("Seccomp"), Get("NSpid").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length, Get("State").Split(' ')[0],
+                    System.Diagnostics.Stopwatch.GetTimestamp());
+            }
+
+            internal static string Evidence(IReadOnlyList<SandboxSample> Seen) => Seen.Count == 0 ? "no sample" : string.Join("; ", Seen.Select((S, I) =>
+                (I == 0 ? "" : "+" + System.Diagnostics.Stopwatch.GetElapsedTime(Seen[0].At, S.At).TotalMilliseconds.ToString("0.0", CultureInfo.InvariantCulture) + "ms ")
+                + "pid " + S.Pid + " ppid " + S.PPid + " threads " + S.Threads + " switches " + S.Switches + " nnp " + S.NoNewPrivs + " seccomp " + S.Seccomp
+                + " pid-namespaces " + S.Depth + " state " + S.State));
+        }
+
+        // a process's sandbox once in place: looked at until its filter is installed (seccomp mode 2), it ends, or the bound passes;
+        // every look kept, the same process each time (a look at another is the test's own mistake)
+        internal static (SandboxSample? Final, List<SandboxSample> Seen) AwaitSandboxed(Func<SandboxSample?> Next, int Pid, TimeSpan Bound)
+        {
+            var Seen = new List<SandboxSample>();
+            var Clock = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                SandboxSample? Now = Next();
+                if (Now == null)
+                {
+                    return (null, Seen);
+                }
+                Assert.That(Now.Pid, Is.EqualTo(Pid), "the process looked at is the one judged");
+                if (Seen.Count == 0 || Seen[^1] with { At = Now.At } != Now)
+                {
+                    Seen.Add(Now);
+                }
+                if (Now.Seccomp == 2 || Clock.Elapsed >= Bound)
+                {
+                    return (Now, Seen);
+                }
+                Thread.Sleep(2);
+            }
+        }
+
+        // the judge of a renderer's sandbox on /proc texts the test gives: a new renderer seen before its filter is waited for, one
+        // that never installs it fails with every look, one that ends is no renderer to judge, and a look at another process is refused
+        [Test]
+        public void TheSandboxJudge_WaitsForANewRenderersFilter_AndFailsOneThatNeverInstallsIt()
+        {
+            static string Status(int Pid, int Threads, int Nnp, int Seccomp) => "Name:\tchrome\nState:\tR (running)\nPid:\t" + Pid + "\nPPid:\t68\nNSpid:\t" + Pid + "\t68\t1\nThreads:\t" + Threads
+                + "\nNoNewPrivs:\t" + Nnp + "\nSeccomp:\t" + Seccomp + "\nvoluntary_ctxt_switches:\t1\n";
+            //Release dry run #190's look: one thread, NoNewPrivs set, the filter not yet installed, then installed
+            var Born = new Queue<string>(new[] { Status(83047, 1, 1, 0), Status(83047, 1, 1, 0), Status(83047, 9, 1, 2) });
+            (SandboxSample? Final, List<SandboxSample> Seen) = AwaitSandboxed(() => SandboxSample.Parse(Born.Dequeue()), 83047, TimeSpan.FromSeconds(10));
+            Assert.That((Final!.Seccomp, Final.NoNewPrivs, Final.Depth, Seen.Count), Is.EqualTo((2, 1, 3, 2)), "waited for, its first looks kept");
+            (Final, Seen) = AwaitSandboxed(() => SandboxSample.Parse(Status(83048, 1, 1, 0)), 83048, TimeSpan.FromMilliseconds(100));
+            Assert.That(Final!.Seccomp, Is.EqualTo(0), "never installed: judged at the bound as it is");
+            Assert.That(SandboxSample.Evidence(Seen), Does.Contain("pid 83048 ppid 68 threads 1").And.Contain("seccomp 0 pid-namespaces 3"));
+            (Final, Seen) = AwaitSandboxed(() => null, 83049, TimeSpan.FromSeconds(10));
+            Assert.That((Final, Seen.Count), Is.EqualTo(((SandboxSample?)null, 0)), "a process that ended is not judged");
+            Assert.That(() => AwaitSandboxed(() => SandboxSample.Parse(Status(1, 9, 1, 2)), 83050, TimeSpan.FromSeconds(1)), Throws.InstanceOf<AssertionException>(), "another process's look is refused");
+        }
+
+        // every renderer Chrome starts while it runs installs its filter within the bound, the first moments included (new targets,
+        // each with renderers of its own, looked at as soon as they appear)
+        [Test]
+        public async Task EveryNewRenderer_InstallsItsFilterWithinTheBound_TheFirstMomentsIncluded()
+        {
+            Chrome.Require();
+            if (!OperatingSystem.IsLinux())
+            {
+                Assert.Ignore("Linux's seccomp only.");
+            }
+            using var Server = new Page();
+            Chrome B = await Chrome.Start();
+            try
+            {
+                await B.Open(Server.Root);
+                var Known = Chrome.ProcessesOf(B.Folder, B.Binaries).ToHashSet();
+                var Judged = new List<(int Pid, SandboxSample First, SandboxSample? Final, List<SandboxSample> Seen)>();
+                for (int N = 0; N < 3; N++)
+                {
+                    await B.Send("Target.createTarget", new { url = Server.Root + "?n=" + N, newWindow = true }, OfBrowser: true);
+                    var Clock = System.Diagnostics.Stopwatch.StartNew();
+                    while (Clock.Elapsed < TimeSpan.FromSeconds(5) && Judged.Count <= N)
+                    {
+                        foreach (int One in Chrome.ProcessesOf(B.Folder, B.Binaries).Where(P => !Known.Contains(P)))
+                        {
+                            Known.Add(One);
+                            string? CommandLine = null;
+                            try
+                            {
+                                CommandLine = File.ReadAllText("/proc/" + One.ToString(CultureInfo.InvariantCulture) + "/cmdline").Replace('\0', ' ');
+                            }
+                            catch (Exception Gone) when (Gone is IOException or UnauthorizedAccessException)
+                            {
+                            }
+                            if (CommandLine == null || !CommandLine.Contains("--type=renderer", StringComparison.Ordinal))
+                            {
+                                continue;
+                            }
+                            (SandboxSample? Final, List<SandboxSample> Seen) = AwaitSandboxed(() => SandboxSample.Of(One), One, SandboxBound);
+                            if (Seen.Count > 0)
+                            {
+                                Judged.Add((One, Seen[0], Final, Seen));
+                            }
+                        }
+                    }
+                }
+                Assert.That(Judged, Is.Not.Empty, "a new renderer was looked at");
+                foreach (var J in Judged.Where(J => J.Final != null))
+                {
+                    Assert.That((J.Final!.Seccomp, J.Final.NoNewPrivs), Is.EqualTo((2, 1)), "renderer " + J.Pid + ": " + SandboxSample.Evidence(J.Seen));
+                }
             }
             finally
             {

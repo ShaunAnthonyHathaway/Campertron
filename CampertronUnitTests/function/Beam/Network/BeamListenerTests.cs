@@ -18,7 +18,10 @@ namespace CampertronUnitTests.function.Beam.Network
         [Test]
         public async Task IPv4Loopback_ListensThere_AndOnlyThere_OnThePortItReports()
         {
-            await using Rx R = new Rx().Started();
+            //::1 held on the listener's port by the test: a refusal there is the system's, never another process's listener (D155)
+            (Rx R, BeamNet.Held Others) = BeamNet.StartedWithTheOthersHeld(new[] { BeamNet.V4 }, BeamNet.HasIPv6Loopback() ? new[] { BeamNet.V6 } : Array.Empty<IPAddress>());
+            await using Rx R_ = R;
+            using BeamNet.Held Others_ = Others;
             BeamListenerStatus S = R.Status;
             Assert.That(S.State, Is.EqualTo(BeamListenerState.Listening));
             Assert.That(S.Endpoints, Has.Count.EqualTo(1));
@@ -44,7 +47,10 @@ namespace CampertronUnitTests.function.Beam.Network
         public async Task IPv6Loopback_ListensThere_AndNeverTakesIPv4ThroughIt()
         {
             BeamNet.RequireIPv6();
-            await using Rx R = new Rx(new[] { BeamNet.V6 }).Started();
+            //127.0.0.1 held on the listener's port by the test: a refusal there is the system's, never another process's listener (D155)
+            (Rx R, BeamNet.Held Others) = BeamNet.StartedWithTheOthersHeld(new[] { BeamNet.V6 }, new[] { BeamNet.V4 });
+            await using Rx R_ = R;
+            using BeamNet.Held Others_ = Others;
             Assert.That(R.Status.Endpoints.Single().Address, Is.EqualTo(IPAddress.IPv6Loopback));
             using Socket Client = await BeamNet.Connect(R.Endpoint);
             Assert.That(await BeamNet.Refuses(new IPEndPoint(IPAddress.Loopback, R.Status.Port)), Is.True);
@@ -266,26 +272,51 @@ namespace CampertronUnitTests.function.Beam.Network
             }
         }
 
+        // Release dry run #190 (D155): a port the system picks free on 127.0.0.2 can be another process's on 127.0.0.1, which the
+        // parallel suites' hosts use on any port: that listener answers a check of 127.0.0.1, as Beam's would. A port the test holds
+        // on 127.0.0.1 can't be listened on by anyone else, so a connection there is refused by the system
+        [Test]
+        public async Task AnotherProcessesListener_AnswersOnTheOtherAddress_ButNeverOnAPortTheTestHolds()
+        {
+            var Chosen = IPAddress.Parse("127.0.0.2");
+            if (!BeamNet.CanBind(new IPEndPoint(Chosen, 0)))
+            {
+                Assert.Ignore("this computer has no 127.0.0.2");
+            }
+            await using (Rx Unheld = new Rx(new[] { Chosen }, Scope: BeamScope.LocalNetwork).Started())
+            {
+                int Port = Unheld.Status.Port;
+                using var Another = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                Another.Bind(new IPEndPoint(IPAddress.Loopback, Port));
+                Another.Listen();
+                Assert.That(await BeamNet.Refuses(new IPEndPoint(IPAddress.Loopback, Port)), Is.False, "another listener on 127.0.0.1 answers on the same port");
+                Assert.That(Unheld.Status.Connections, Is.Zero, "and it is not Beam's: the listener counted no connection");
+            }
+            (Rx R, BeamNet.Held Others) = BeamNet.StartedWithTheOthersHeld(new[] { Chosen }, new[] { BeamNet.V4 }, BeamScope.LocalNetwork);
+            using BeamNet.Held Others_ = Others;
+            await using (R)
+            {
+                int Port = R.Status.Port;
+                using var Another = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                Assert.That(() => Another.Bind(new IPEndPoint(IPAddress.Loopback, Port)), Throws.InstanceOf<SocketException>(), "the held port is nobody else's");
+                Assert.That(await BeamNet.Refuses(new IPEndPoint(IPAddress.Loopback, Port)), Is.True, "refused by the system");
+            }
+        }
+
         [Test]
         public async Task OneChosenAddress_IsTheOnlyOneBound_NotTheRestOfItsNetwork()
         {
             // 127.0.0.2 stands for a chosen address of the local network (Linux and Windows route all of 127.0.0.0/8 to loopback)
             var Chosen = IPAddress.Parse("127.0.0.2");
-            Rx R;
-            try
+            if (!BeamNet.CanBind(new IPEndPoint(Chosen, 0)))
             {
-                R = new Rx(new[] { Chosen }, Scope: BeamScope.LocalNetwork);
-                if (R.Listener.Start() == BeamProblem.AddressUnavailable)
-                {
-                    await R.DisposeAsync();
-                    Assert.Ignore("this computer has no 127.0.0.2 (macOS configures 127.0.0.1 only)");
-                }
+                Assert.Ignore("this computer has no 127.0.0.2 (macOS configures 127.0.0.1 only)");
             }
-            catch (SocketException)
-            {
-                Assert.Ignore("this computer has no 127.0.0.2");
-                return;
-            }
+            //127.0.0.1 and ::1 held on the listener's port by the test: their refusal is the system's, never another process's
+            //listener, which the parallel suites' hosts can be on any port of 127.0.0.1 (Release dry run #190, D155)
+            (Rx R, BeamNet.Held Others) = BeamNet.StartedWithTheOthersHeld(new[] { Chosen },
+                BeamNet.HasIPv6Loopback() ? new[] { BeamNet.V4, BeamNet.V6 } : new[] { BeamNet.V4 }, BeamScope.LocalNetwork);
+            using BeamNet.Held Others_ = Others;
             await using (R)
             {
                 BeamListenerStatus S = R.Status;
