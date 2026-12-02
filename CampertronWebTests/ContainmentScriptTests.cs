@@ -128,31 +128,55 @@ namespace CampertronWebTests
             Assert.That(File.Exists(Path.Join(Stand_.Folder, "evidence", "started")), Is.False);
         }
 
-        // a DNS lookup alone (Avalonia's build telemetry's first act, TD-76; the SDK's periodic check's) fails a contained run,
-        // counted apart from the packets beyond loopback (it goes to the loopback resolver); run in a containment of its own,
-        // nested in the run's, so the lookup reaches nothing (only inside the containment: where it can't be made, as on a
-        // GitHub-hosted runner outside CI's window, it would exit 4)
-        [Test]
-        public void ADnsLookupAlone_FailsTheContainedRun()
+        // a DNS query alone (Avalonia's build telemetry's first act, TD-76; the SDK's periodic check's) fails a contained run,
+        // counted apart from the packets beyond loopback, and one to a resolver beyond loopback is counted as both, recorded
+        // with its address and port, gets no answer and fails it too. D159 (CI run 474): the query goes to the test's own
+        // address (NestedContainment's probe), never through the computer's resolver configuration, which every containment
+        // inherits and a runner sets: run 474's named a resolver beyond loopback, so its lookup was counted beyond loopback too
+        // and the expectation of none failed; elsewhere it was a link into the masked /run, and the lookup went to 127.0.0.1.
+        // The name service's own lookup, through whichever resolver, is the script's self-test's. Run in a containment of its
+        // own, nested in the run's, so the query reaches nothing (only inside the containment: where it can't be made, as on a
+        // GitHub-hosted runner outside CI's window, it would exit 4); its evidence is judged whole, and a failure's message is
+        // the run's bounded diagnostic (CI's log keeps it) before its folder is removed
+        [TestCase("127.0.0.1")]
+        [TestCase("192.0.2.53")]
+        [TestCase("2001:db8::53")]
+        public void ADnsLookupAlone_FailsTheContainedRun(string Address)
         {
             RequireLinux();
             if (Environment.GetEnvironmentVariable("CAMPERTRON_TEST_CONTAINED") != "1")
             {
-                Assert.Ignore("Run inside .github/test-network/run-contained.sh only: the lookup is made in a containment nested in it.");
+                Assert.Ignore("Run inside .github/test-network/run-contained.sh only: the query is made in a containment nested in it.");
             }
-            using var Stand_ = new Stand();
-            string Evidence = Path.Join(Stand_.Folder, "evidence");
-            var Info = new ProcessStartInfo("/bin/bash") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (string Argument in new[] { Script("run-contained.sh"), "--evidence", Evidence, "--", "getent", "hosts", "campertron-dns-only.invalid" })
+            using NestedContainment Run = NestedContainment.Run(Script("run-contained.sh"), Address);
+            string? Failure = Run.Failure();
+            if (Failure != null)
             {
-                Info.ArgumentList.Add(Argument);
+                Assert.Fail(Failure);
             }
-            (int Code, string Output) = Stand.Run(Info);
-            Assert.That(Code, Is.EqualTo(3), Output);
-            string[] Summary = File.ReadAllLines(Path.Join(Evidence, "summary.txt"));
-            Assert.That(Summary, Has.Some.Matches(@"^DNS packets: [1-9][0-9]* "), "the lookup counted");
-            Assert.That(Summary, Has.Member("packets beyond loopback: 0 (nft counter beyond)"), "nothing else");
-            Assert.That(Summary, Has.Member("processes left running: 0 (left-processes.txt)"));
+        }
+
+        // D159: the containment's chain only counts and records; no rule lets a packet through uncounted or skips the rules
+        // after it (an address or a port allowed, as a resolver of a runner's might be), whatever a runner's resolver is
+        [Test]
+        public void TheContainmentsChain_OnlyCountsAndRecords_NoRuleLetsAPacketThroughOrSkipsTheRest()
+        {
+            string Text = File.ReadAllText(Script("run-contained.sh"));
+            int From = Text.IndexOf("nft -f - <<'NFT'", StringComparison.Ordinal);
+            int To = Text.IndexOf("\nNFT\n", From, StringComparison.Ordinal);
+            Assert.That(From, Is.GreaterThan(0), "the table");
+            Assert.That(To, Is.GreaterThan(From), "the table's end");
+            string[] Chain = Text[From..To].Split('\n').SkipWhile(L => !L.Contains("chain out {", StringComparison.Ordinal)).Skip(1)
+                .TakeWhile(L => L.Trim() != "}").Select(L => L.Trim()).Where(L => L.Length > 0).ToArray();
+            Assert.That(Chain[0], Is.EqualTo("type filter hook output priority 0; policy accept;"), "a hook on every packet sent");
+            string[] Rules = Chain[1..];
+            Assert.That(Rules, Has.Length.GreaterThanOrEqualTo(12), "its counters and sets");
+            Assert.That(Rules[0], Is.EqualTo("meta l4proto { tcp, udp } th dport 53 counter name \"dns\""), "every DNS packet counted first, to any address");
+            foreach (string Rule in Rules)
+            {
+                Assert.That(Rule, Does.Match(@"(counter name ""(dns|beyond)""|update @[a-z0-9]+ \{ [^}]+ \})$"), "a rule that only counts or records: " + Rule);
+                Assert.That(Rule.Split(' ', '{', '}', ',', ';'), Has.None.AnyOf("accept", "drop", "reject", "return", "jump", "goto", "queue", "continue"), "no verdict: " + Rule);
+            }
         }
 
         // ---- ci-userns-window.sh ----
