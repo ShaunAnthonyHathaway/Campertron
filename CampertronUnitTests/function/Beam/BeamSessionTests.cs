@@ -436,6 +436,47 @@ namespace CampertronUnitTests.function.Beam
             AssertQuiet(P);
         }
 
+        // TD-67's occurrence in CI #459 (ACancellation_…(0,True): the sender's outcome Failed where Cancelled was expected).
+        // The link's stall is read from ReaderWaiting, which stays true while a reader that the link's last change woke is on
+        // its way back to its wait. A cancellation that arrives then finds no wait to end; the pair's Finish sees the stall,
+        // moves the time, the receiver expires and closes, and the reader, which had looked at the cancellation before it
+        // was asked for, read the end of the stream at the gate: Failed. The link now looks at the cancellation at the gate
+        // too, so a read that was cancelled before it could see the end ends as cancelled, whichever came first.
+        [Test]
+        public async Task ACancellation_ThatArrivesWhileTheReaderIsBetweenItsWaits_StillEndsAsCancelled()
+        {
+            using var Cancel = new CancellationTokenSource();
+            Pair P = await HeldAt(0, SenderCancel: Cancel.Token);
+            using var Between = new ManualResetEventSlim(false);
+            using var GoOn = new ManualResetEventSlim(false);
+            P.Link.ToSender.BetweenCancelCheckAndGate = () =>
+            {
+                P.Link.ToSender.BetweenCancelCheckAndGate = null;
+                Between.Set();
+                GoOn.Wait(Guard);
+            };
+            // any change of the link wakes its readers, as the other side's own bookkeeping does
+            lock (P.Link.Gate)
+            {
+                P.Link.Pulse();
+            }
+            Assert.That(Between.Wait(Guard), Is.True, "the sender's reader is past its look at the cancellation and before the gate");
+            Assert.That(P.Link.ToSender.ReaderWaiting, Is.True, "and the link still says that it waits");
+
+            Cancel.Cancel();
+            Task<(BeamResult Sender, BeamReceived Receiver)> Finishing = P.Finish();
+            // the stall moves the time: the receiver, which never got the Hello, expires and closes its end
+            await P.ReceiverRun!.WaitAsync(Guard);
+            GoOn.Set();
+            (BeamResult Sent, BeamReceived Got) = await Finishing;
+
+            Assert.That(Got.Outcome, Is.EqualTo(BeamOutcome.Expired));
+            Assert.That(Sent.Outcome, Is.EqualTo(BeamOutcome.Cancelled), "cancelled, not failed by the end of the stream it read afterwards");
+            Assert.That(Sent.Problem, Is.EqualTo(BeamProblem.Cancelled));
+            Assert.That(P.Sender!.State, Is.EqualTo(BeamSenderState.Cancelled));
+            AssertQuiet(P);
+        }
+
         [Test]
         public async Task BothSidesCancelled_OrDisposedWhileTheyRun_EndAsCancelled_ThenDisposed_NothingLeft()
         {

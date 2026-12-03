@@ -851,7 +851,10 @@ namespace CampertronWebTests
             using Browser Owner = await M.Host.SignedIn();
             await Act(Owner, "start", await Owner.Get("/monitoring"));
             Assert.That(InSend.Wait(Long), Is.True);
-            WebPage Sending = await Owner.Get("/monitoring");
+            //TD-67 (§EX's observation under load, phase 23c): the check can be in its send a moment before the controller's own
+            //start task ends and clears its Starting. The only transitional state here is that Starting: waited for, bounded
+            //and on that condition only; the send is held, so the state read then is the stable one, asserted exactly
+            WebPage Sending = await Until(Owner, P => !State(P).StartsWith("Starting", StringComparison.Ordinal), "the controller left its Starting");
             Assert.That(State(Sending), Is.EqualTo("Running: check 1 is sending its notifications."));
             WebPage Stopping = await Act(Owner, "stop", Sending);
             Assert.That(State(Stopping), Does.StartWith("Stopping: "));

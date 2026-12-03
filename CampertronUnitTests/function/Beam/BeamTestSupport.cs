@@ -36,6 +36,9 @@ namespace CampertronUnitTests.function.Beam
         internal int MostBuffered { get; private set; }
         internal bool ReaderWaiting { get; private set; }
         internal bool WriterWaiting { get; private set; }
+        // a test's stop of a read between its look at the cancellation and its turn at the gate (TD-67, phase 23c): a reader
+        // the link's last change woke is there for a moment while ReaderWaiting still says that it waits
+        internal Action? BetweenCancelCheckAndGate;
         // a reader waits for bytes that are not coming by themselves (read under the link's gate)
         internal bool Starved => ReaderWaiting && (Blocked || Readable == 0) && !(Ended && Data.Count == 0 && !Blocked);
         // the bytes a read may take now
@@ -83,9 +86,19 @@ namespace CampertronUnitTests.function.Beam
                     }
                     Cancel.ThrowIfCancellationRequested();
                 }
+                BetweenCancelCheckAndGate?.Invoke();
                 Task Wait;
                 lock (Link.Gate)
                 {
+                    // TD-67 (phase 23c): the cancellation is looked at again here, where the read decides. A reader that the
+                    // link's last change woke had looked before it was asked for; without this look it could read the end of
+                    // the stream that the other side's close made afterwards, and a cancelled read ended as a broken one
+                    if (Cancel.IsCancellationRequested)
+                    {
+                        ReaderWaiting = false;
+                        Link.Pulse();
+                        throw new OperationCanceledException(Cancel);
+                    }
                     if (!Blocked && Readable > 0)
                     {
                         int Count = Math.Min(Math.Min(Buffer.Length, Readable), MaxRead);
