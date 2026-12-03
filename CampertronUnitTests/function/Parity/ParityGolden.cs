@@ -1,8 +1,8 @@
 namespace CampertronParity
 {
-    // v0.4.0's phase 24: what every step of ParityScenarios leaves, written out (found once with the shared form,
-    // ParityScenarioTests.Discover, and read; a change of one of these is a change of what every interface writes). The
-    // synthetic secrets are ParityScenarios' own constants, so that no test's output repeats one from here.
+    // v0.4.0's phase 24: what every step of ParityScenarios leaves, written out (found once with the shared form and
+    // read; a change of one of these is a change of what every interface writes). The synthetic secrets are
+    // ParityScenarios' own constants, so that no test's output repeats one from here.
     internal static class ParityGolden
     {
         internal const string GeneralEdit =

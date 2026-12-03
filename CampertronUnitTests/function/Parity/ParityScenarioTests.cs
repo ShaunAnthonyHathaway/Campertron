@@ -152,35 +152,8 @@ namespace CampertronUnitTests.function.Parity
             Assert.That(File.ReadAllText(Target), Is.EqualTo(ParityScenarios.UnknownKeySearch));
             Assert.That(File.Exists(Target + ".bak"), Is.False);
         }
-
-        // the scenarios found: each step from the file the one before it left, written out for ParityGolden (run by hand only)
-        [Test, Explicit("writes the scenarios' outcomes into CAMPERTRON_PARITY_DUMP")]
-        public void Discover()
-        {
-            string? Dump = Environment.GetEnvironmentVariable("CAMPERTRON_PARITY_DUMP");
-            Assume.That(Dump, Is.Not.Null.And.Not.Empty);
-            var Last = new Dictionary<string, string?>();
-            var Lines = new List<string>();
-            foreach (ParityStep Step in ParityScenarios.Steps)
-            {
-                DeleteFolder();
-                CreateFolder();
-                string? Before = Step.Before == "?" ? Last[Step.File] : Step.Before;
-                (string? After, string? Backup, string? Status) = Run(Step, Before);
-                Last[Step.File] = After;
-                Lines.Add(Step.Name + "\tAFTER\t" + System.Text.Json.JsonSerializer.Serialize(After));
-                Lines.Add(Step.Name + "\tBACKUP\t" + System.Text.Json.JsonSerializer.Serialize(Backup));
-                Lines.Add(Step.Name + "\tSTATUS\t" + System.Text.Json.JsonSerializer.Serialize(Status));
-            }
-            DeleteFolder();
-            CreateFolder();
-            File.WriteAllText(Path.Join(Folder, "General.yaml"), ParityScenarios.GeneralBefore);
-            File.WriteAllText(Path.Join(Folder, ParityScenarios.SearchFile), ParityScenarios.UnknownKeySearch);
-            SettingsFileViewModel Unknown = FormOf(ParityScenarios.Steps.First(S => S.IsSearch));
-            Lines.Add("Unknown\tSTATE\t" + System.Text.Json.JsonSerializer.Serialize(Unknown.StateText) + "\t" + Unknown.IsEditable + "\t" + System.Text.Json.JsonSerializer.Serialize(string.Join(" | ", Unknown.FileNotices.Select(N => N.Severity + ": " + N.Message))));
-            File.WriteAllLines(Dump!, Lines);
-        }
     }
+
     // the shared forms over a folder, with the tests' own campground list (no database)
     internal static class ParityForms
     {
