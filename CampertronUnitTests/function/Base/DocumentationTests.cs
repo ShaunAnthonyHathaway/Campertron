@@ -18,13 +18,13 @@ namespace CampertronUnitTests.function.Base
     // "doesn't") is not the claim. Read-only on the repository; nothing is run, fetched or written outside a temporary folder.
     public class DocumentationTests
     {
-        private const string LinuxArmSentence = "The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. "
+        internal const string LinuxArmSentence = "The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. "
             + "This is compatibility evidence, not native-hardware testing.";
         private static readonly DateTime Now = new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Local);
 
         // ---- the files ----
 
-        private static string RepositoryRoot()
+        internal static string RepositoryRoot()
         {
             for (DirectoryInfo? At = new DirectoryInfo(TestContext.CurrentContext.TestDirectory); At != null; At = At.Parent)
             {
@@ -37,8 +37,8 @@ namespace CampertronUnitTests.function.Base
             return string.Empty;
         }
 
-        private static string Repo(params string[] Parts) => Path.Join(new[] { RepositoryRoot() }.Concat(Parts).ToArray());
-        private static string Read(params string[] Parts) => File.ReadAllText(Repo(Parts)).Replace("\r\n", "\n");
+        internal static string Repo(params string[] Parts) => Path.Join(new[] { RepositoryRoot() }.Concat(Parts).ToArray());
+        internal static string Read(params string[] Parts) => File.ReadAllText(Repo(Parts)).Replace("\r\n", "\n");
         private static string Relative(string FullPath) => Path.GetRelativePath(RepositoryRoot(), FullPath).Replace('\\', '/');
 
         // README.md, the guides directly in docs/ and every README of examples/: what a user reads
@@ -53,7 +53,7 @@ namespace CampertronUnitTests.function.Base
         private static string Guide(string Name) => Read("docs", Name);
 
         // the proposed fragment of the release notes: the text between the draft's two marker lines
-        private static string NotesFragment()
+        internal static string NotesFragment()
         {
             string Draft = Read("docs", "ai-context", "v0.4.0-release-notes-draft.md");
             Match Found = Regex.Match(Draft, "<!-- fragment:start -->\n(.*)\n<!-- fragment:end -->", RegexOptions.Singleline);
@@ -67,15 +67,15 @@ namespace CampertronUnitTests.function.Base
             @"\b(no|not|never|none|nothing|neither|nor|without|unless|cannot|isn't|aren't|doesn't|don't|can't|won't|wasn't|weren't|no longer|used to|instead of)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        private static IEnumerable<string> Sentences(string Text) =>
+        internal static IEnumerable<string> Sentences(string Text) =>
             Regex.Split(Text.Replace('’', '\''), @"(?<=[.!?])\s+|\n+").Select(S => S.Trim()).Where(S => S.Length > 0);
 
         // the sentences that make a claim: they match its pattern and deny nothing
-        private static List<string> Claims(string Text, string Pattern) =>
+        internal static List<string> Claims(string Text, string Pattern) =>
             Sentences(Text).Where(S => Regex.IsMatch(S, Pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) && !Denial.IsMatch(S)).ToList();
 
         // claims the product does not keep, each with the pattern of a sentence that would make it
-        private static readonly (string Claim, string Pattern)[] FalseClaims =
+        internal static readonly (string Claim, string Pattern)[] FalseClaims =
         {
             ("New search copies the example", @"\bNew search\b.*\bcop(y|ies|ied)\b.*\bexample\b|\bNew search\b.*\bstarts? (from|with) the (Zion )?example\b"),
             ("Beam finds receivers", @"\bBeam\b.*\b(discovers?|discovery|finds? (the )?(receivers?|other computers?|other Campertrons?)|looks for|scans for|announces?)\b|\bBeam discovery\b"),
@@ -84,7 +84,7 @@ namespace CampertronUnitTests.function.Base
             ("a firewall or router is set up by Campertron", @"\b(opens?|configures?|changes?|sets up|adds?)\b[^.]{0,40}\b(firewall|router)\b.*\b(automatically|by itself|for you)\b|\bautomatic(ally)? (firewall|LAN|router)\b"),
             ("Beam's port is published by itself", @"\bBeam\b.*\bport\b.*\b(published|exposed|opened)\b.*\b(automatically|by itself|by default)\b|\b(automatically|by default)\b.*\bpublish(es|ed)?\b.*\bBeam\b"),
             ("a relay or cloud service carries Beam", @"\b(cloud relay|relay server|through the cloud|cloud service)\b.*\bBeam\b|\bBeam\b.*\b(cloud relay|relay server|through the cloud)\b"),
-            ("linux-arm on native hardware", @"(\blinux-arm\b(?!64)|\b32-bit ARM\b|\bLinux ARM build\b).*\b((started|run|runs|tested|exercised) natively|on (real|native) hardware|native-hardware test(ed|ing))\b"),
+            ("linux-arm on native hardware", @"(\blinux-arm\b(?!64)|\b32-bit ARM\b|\bLinux ARM build\b).*\b((started|run|runs|tested|exercised) natively|on (real|native)( [\w-]+){0,2} hardware|native-hardware test(ed|ing))\b"),
             ("data that was not checked is no availability", @"\b(not checked|didn't answer|unchecked)\b.*\b(no availability|is full|fully booked|nothing (is )?open)\b"),
             ("an Unraid Community Applications template", @"\bCommunity Applications\b"),
             ("Campertron serves HTTPS itself", @"\b(built-in HTTPS|HTTPS server of its own|serves HTTPS itself|supports HTTPS directly)\b"),

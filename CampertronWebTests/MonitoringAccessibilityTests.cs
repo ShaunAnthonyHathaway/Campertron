@@ -95,7 +95,10 @@ namespace CampertronWebTests
                 };
                 await Act(Owner, "start", await Owner.Get("/monitoring"));
                 Assert.That(InSend.Wait(Long), Is.True);
-                WebPage Sending = await Owner.Get("/monitoring");
+                //TD-67 (the readiness audit's sweep): the check can be in its send a moment before the controller's own start task ends
+                //and clears its Starting. That Starting is the only transitional state here: waited for, bounded and on that
+                //condition only; the send is held, so the page read then is the stable one
+                WebPage Sending = await Until(Owner, P => !State(P).StartsWith("Starting", StringComparison.Ordinal), "the controller left its Starting");
                 Found.Add(("sending", Sending));
                 Found.Add(("stopping", await Act(Owner, "stop", Sending)));
                 Release.Set();

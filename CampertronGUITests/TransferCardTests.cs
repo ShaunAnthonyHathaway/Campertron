@@ -1085,6 +1085,10 @@ namespace CampertronGUITests
             Assert.That(Card.ResultText, Is.EqualTo(Refused(TransferImportProblem.MonitoringStarting)));
             HoldStart.Set();
             Waited.Await();
+            //TD-67 (the readiness audit's sweep): the service's first wait begins a moment before the controller's own start task
+            //ends and clears its Starting, and an import is refused while it starts. Waited for, bounded and on that condition only
+            WaitUntil(() => ViewModel.Monitoring!.Controller.View().Busy != MonitoringControlBusy.Starting, () => "the monitoring left its Starting");
+            Assert.That(ViewModel.Monitoring!.Controller.View().Busy, Is.EqualTo(MonitoringControlBusy.None), "running, no action under way");
             long Generation = ViewModel.Monitoring!.Controller.View().Generation;
             Press(Window, Card.DoneCommand);
             ImportFrom(Window, Card, Bytes);

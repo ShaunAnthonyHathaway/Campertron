@@ -215,7 +215,9 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Prepared, Is.Zero, "nothing prepared without a monitoring");
 
             Controller.Act(MonitoringControlAction.Start, View.Token);
-            MonitoringControlView OnRequest = Until(Controller, V => V.Generation == 2 && V.ThisStart != null, "the second start");
+            //TD-67 (the readiness audit's sweep): the controller publishes a start's facts a moment before its start task ends and
+            //clears its Starting. The state's words are read once that action has ended too: waited for on that condition only
+            MonitoringControlView OnRequest = Until(Controller, V => V.Generation == 2 && V.ThisStart != null && V.Busy == MonitoringControlBusy.None, "the second start, ended");
             Assert.That(OnRequest.ThisStart!.WithHost, Is.False);
             Assert.That(MonitoringWording.StateText(OnRequest, Host), Is.EqualTo("Not running: the last start did not start it."));
             AssertNothingOnTheConsole();
