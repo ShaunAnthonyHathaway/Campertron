@@ -299,7 +299,9 @@ namespace CampertronGUITests
             {
                 ConfigFileReplace.Step = OriginalStep;
             }
-            Assert.That(In<TextBlock>(Editor, "StatusText").Text, Is.EqualTo("Email.yaml could not be written (injected)."));
+            //the operating system's error by its kind, never its own text (#65, D162): the shared form's words, here too
+            Assert.That(In<TextBlock>(Editor, "StatusText").Text,
+                Is.EqualTo("The operating system reported a problem while Campertron read or wrote Email.yaml (for example a read-only or disconnected folder)."));
             Assert.That(File.ReadAllBytes(Email), Is.EqualTo(Before));
             Assert.That(Directory.GetFiles(Folder, "*.tmp"), Is.Empty);
             Assert.That(Settings.Email.SmtpPasswordFile.IsChanged, Is.True, "the edit is kept");

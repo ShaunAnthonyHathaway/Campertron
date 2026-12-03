@@ -247,7 +247,9 @@ namespace CampertronUnitTests.function.Base
             ConfigFileReplace.Step = (Name, Path_) => { };
 
             Assert.That(Failed.Succeeded, Is.False);
-            Assert.That(Failed.Message, Is.EqualTo("injected failure at " + StepName));
+            //an error the writer did not word itself is the operating system's: said by its kind, never its own text (#65, D162)
+            Assert.That(Failed.Message, Is.EqualTo(SettingsFileError.Words(SettingsFileError.Kind.Other, "Email.yaml")));
+            Assert.That(Failed.Message, Does.Not.Contain("injected"));
             Assert.That(Text(Email), Is.EqualTo(EmailText), "the file as it was");
             Assert.That(Yaml.LoadSettingsText<EmailConfig>(Text(Email)).SmtpPassword, Is.EqualTo(Secret), "still usable: nothing was removed");
             bool Installed = StepName == "backup-installed" || StepName == "before-precondition" || StepName == "before-replace";
@@ -461,7 +463,9 @@ namespace CampertronUnitTests.function.Base
                 }
                 ConfigEditResult Failed = Session.Save();
                 Assert.That(Failed.Succeeded, Is.False);
-                Assert.That(Failed.Message, Does.Contain("denied"));
+                Assert.That(Failed.Message, Is.EqualTo("The operating system did not allow Campertron to read or write Email.yaml. Check the permissions of the file and of its folder."),
+                    "the kind in fixed words, never the runtime's sentence with the folder's path (#65, D162)");
+                Assert.That(Failed.Message, Does.Not.Contain(Folder).And.Not.Contain(".tmp"));
                 Assert.That(Text(Email), Is.EqualTo(EmailText));
                 Assert.That(Files(), Is.EqualTo(new[] { "Email.yaml" }));
                 AssertNothingShown(Session, "an unwritable folder");

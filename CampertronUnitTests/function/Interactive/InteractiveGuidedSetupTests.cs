@@ -625,7 +625,7 @@ namespace CampertronUnitTests.function.Interactive
                     Writes++;
                     if (Fail)
                     {
-                        throw new IOException("Email.yaml could not be replaced.");
+                        throw ConfigFileReplace.Own(new IOException("Email.yaml could not be replaced."));
                     }
                 }
             };

@@ -501,7 +501,8 @@ namespace CampertronUnitTests.function.Forms
             Searches.NewSearch();
 
             Assert.That(Searches.NewSearchIsError, Is.True);
-            Assert.That(Searches.NewSearchMessage, Is.EqualTo("the disk refused the write"));
+            //the operating system's error by its kind, never its own text (#65, D162)
+            Assert.That(Searches.NewSearchMessage, Is.EqualTo(SettingsFileError.Words(SettingsFileError.Kind.Other, "Trip.yaml")));
             Assert.That(Directory.GetFileSystemEntries(Folder), Is.Empty, "no file, partial or temporary");
             Assert.That(Searches.SelectedFile, Is.Null);
         }

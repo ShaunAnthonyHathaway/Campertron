@@ -170,7 +170,9 @@ namespace CampertronUnitTests.function.Base
             ConfigFileReplace.Step = (Name, Path_) => { };
 
             Assert.That(Failed.Succeeded, Is.False);
-            Assert.That(Failed.Message, Is.EqualTo("injected failure at " + StepName));
+            //an error the writer did not word itself is the operating system's: said by its kind, never its own text (#65, D162)
+            Assert.That(Failed.Message, Is.EqualTo(SettingsFileError.Words(SettingsFileError.Kind.Other, "Ntfy.yaml")));
+            Assert.That(Failed.Message, Does.Not.Contain("injected"));
             Assert.That(Text(Ntfy), Is.EqualTo(NtfyText(Topic)), "the file as it was");
             bool Installed = StepName == "backup-installed" || StepName == "before-precondition" || StepName == "before-replace";
             Assert.That(Text(Ntfy + ".bak"), Is.EqualTo(Installed ? ClearedTopic(NtfyText(Topic), Topic) : NtfyText(Older)), "a whole backup: the older one or the new one without the topic");

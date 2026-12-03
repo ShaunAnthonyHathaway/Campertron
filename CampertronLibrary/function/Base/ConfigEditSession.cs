@@ -463,7 +463,7 @@ namespace CampertronLibrary.function.Base
             {
                 // ConfigFileReplace's messages name the file and the problem, never its content
                 State = ConfigEditState.Unreadable;
-                StateReason = ex.Message;
+                StateReason = SettingsFileError.InWords(ex, FileName);
                 Recompute();
                 return;
             }
@@ -775,7 +775,7 @@ namespace CampertronLibrary.function.Base
                 // the writer's messages name the file and the problem, never a value; a change by another program (or a
                 // replacement whose read-back failed) shows up as a conflict, the edits stay
                 CheckForExternalChange();
-                return new ConfigEditResult(false, ex.Message);
+                return new ConfigEditResult(false, SettingsFileError.InWords(ex, FileName));
             }
             // where the previous version is (D111, D112: without the plain-text password or the topic this save replaced or
             // removed)
@@ -788,7 +788,7 @@ namespace CampertronLibrary.function.Base
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
                 CheckForExternalChange();
-                return new ConfigEditResult(false, $"{FileName} was saved, but it could not be read again: {ex.Message}");
+                return new ConfigEditResult(false, $"{FileName} was saved, but it could not be read again: {SettingsFileError.InWords(ex, FileName)}");
             }
             if (Written.Text != Expected)
             {
@@ -843,14 +843,14 @@ namespace CampertronLibrary.function.Base
             YamlDocumentResult Cleared = YamlDocument.Edit(_File.Text, new[] { YamlDocumentEdit.SetScalar(Secret.Key, string.Empty) }, Clone(Model));
             if (!Cleared.Succeeded || Cleared.Text == null)
             {
-                throw new InvalidDataException($"Campertron could not make the backup of {FileName} without {Secret.LeftOut}; {FileName} was left as it is.");
+                throw ConfigFileReplace.Own(new InvalidDataException($"Campertron could not make the backup of {FileName} without {Secret.LeftOut}; {FileName} was left as it is."));
             }
             string Kept = WithoutRanges(Expected, YamlDocument.Analyze(Expected).Properties.Where(P => P.Key == Secret.Key).Select(P => (P.ValueStart, P.ValueEnd)).ToList());
             Func<string, string?> Check = Written =>
                 SameModel(TryLoad(Written), Model) && Occurrences(Written, Old) <= Occurrences(Kept, Old) ? null : "it would still hold " + Secret.What;
             if (Check(Cleared.Text) != null)
             {
-                throw new InvalidDataException($"Nothing was saved: the backup of {FileName} would still hold {Secret.What}, because another setting this save changes holds it too. Save the other changes first, then {Secret.Change} on its own.");
+                throw ConfigFileReplace.Own(new InvalidDataException($"Nothing was saved: the backup of {FileName} would still hold {Secret.What}, because another setting this save changes holds it too. Save the other changes first, then {Secret.Change} on its own."));
             }
             return new ConfigFileReplace.SecretFreeBackup(Cleared.Text, Check, Secret.LeftOut);
         }
@@ -907,7 +907,7 @@ namespace CampertronLibrary.function.Base
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
                 // the writer's messages name the file and the problem, never a value; nothing was created
-                return new ConfigEditResult(false, ex.Message);
+                return new ConfigEditResult(false, SettingsFileError.InWords(ex, FileName));
             }
             ConfigFileReplace.SettingsFile Written;
             try
@@ -917,7 +917,7 @@ namespace CampertronLibrary.function.Base
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
                 CheckForExternalChange();
-                return new ConfigEditResult(false, $"{FileName} was created, but it could not be read again: {ex.Message}");
+                return new ConfigEditResult(false, $"{FileName} was created, but it could not be read again: {SettingsFileError.InWords(ex, FileName)}");
             }
             if (Written.Text != Expected)
             {
@@ -977,7 +977,7 @@ namespace CampertronLibrary.function.Base
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
-                return new ConfigEditResult(false, ex.Message);
+                return new ConfigEditResult(false, SettingsFileError.InWords(ex, Name));
             }
             NewFileName = Name;
             return new ConfigEditResult(true, $"Saved as {Name}. {FileName} was not changed.");
@@ -1055,7 +1055,7 @@ namespace CampertronLibrary.function.Base
             List<string> Overlapping = ChangedKeys.Where(K => _TheirModel == null || !SameValue(Property(K).PropertyType, Property(K).GetValue(_Original!), Property(K).GetValue(_TheirModel))).ToList();
             bool CanApply = _TheirModel != null && _TheirAnalysis!.Succeeded && Build(Now!.Text, _TheirModel, _TheirAnalysis, new List<ConfigEditNotice>()).Text != null;
             string Message = Problem != null
-                ? $"{FileName} was changed by another program and can't be read now ({Problem.Message}) Your changes are kept here; nothing was written."
+                ? $"{FileName} was changed by another program and can't be read now ({SettingsFileError.InWords(Problem, FileName)}) Your changes are kept here; nothing was written."
                 : _TheirModel == null || !_TheirAnalysis!.Succeeded
                     ? $"{FileName} was changed by another program, and the new version can't be edited here. Your changes are kept here; nothing was written."
                     : Overlapping.Count > 0
@@ -1102,7 +1102,7 @@ namespace CampertronLibrary.function.Base
             List<string> Overlapping = ChangedKeys.Where(K => _TheirModel == null || !SameValue(Property(K).PropertyType, Property(K).GetValue(_Original!), Property(K).GetValue(_TheirModel))).ToList();
             bool CanApply = _TheirModel != null && _TheirAnalysis!.Succeeded && Build(Now!.Text, _TheirModel, _TheirAnalysis, new List<ConfigEditNotice>()).Text != null;
             string Message = Problem != null
-                ? $"{FileName} was created by another program while you were preparing a new one, and it can't be read now ({Problem.Message}) Your changes are kept here; nothing was written."
+                ? $"{FileName} was created by another program while you were preparing a new one, and it can't be read now ({SettingsFileError.InWords(Problem, FileName)}) Your changes are kept here; nothing was written."
                 : _TheirModel == null || !_TheirAnalysis!.Succeeded
                     ? $"{FileName} was created by another program while you were preparing a new one, and it can't be edited here. Your changes are kept here; nothing was written."
                     : Overlapping.Count > 0
@@ -1204,7 +1204,7 @@ namespace CampertronLibrary.function.Base
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
-                return new ConfigEditResult(false, ex.Message);
+                return new ConfigEditResult(false, SettingsFileError.InWords(ex, FileName));
             }
             _Scalars.Clear();
             _Lists.Clear();
@@ -1238,7 +1238,7 @@ namespace CampertronLibrary.function.Base
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
-                return new ConfigEditResult(false, ex.Message);
+                return new ConfigEditResult(false, SettingsFileError.InWords(ex, FileName));
             }
             Load();
             return Created
@@ -1338,7 +1338,7 @@ namespace CampertronLibrary.function.Base
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
-                return new ConfigEditResult(false, ex.Message);
+                return new ConfigEditResult(false, SettingsFileError.InWords(ex, Name));
             }
             FileName = Name;
             return new ConfigEditResult(true, $"Created {Name}, a blank search: choose its campground, dates and number of people. It is not enabled (autoRun: false): the {(Place ?? SearchPlace.Tab).Results} runs it when you select it, "

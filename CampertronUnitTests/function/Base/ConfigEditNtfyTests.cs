@@ -335,7 +335,9 @@ namespace CampertronUnitTests.function.Base
                 }
             };
             ConfigEditResult Failed = Session.Save();
-            Assert.That((Failed.Succeeded, Failed.Message), Is.EqualTo((false, "Ntfy.yaml could not be written (injected).")));
+            //the operating system's error by its kind, never its own text (#65, D162)
+            Assert.That((Failed.Succeeded, Failed.Message), Is.EqualTo((false, SettingsFileError.Words(SettingsFileError.Kind.Other, "Ntfy.yaml"))));
+            Assert.That(Failed.Message, Does.Not.Contain("injected"));
             Assert.That(Files(), Is.Empty, "no file and no temporary file");
             Assert.That(Session.IsNew && Session.IsChanged("topic"), Is.True);
 
