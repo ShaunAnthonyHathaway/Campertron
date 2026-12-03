@@ -1,0 +1,29 @@
+# A consecutive stay at one campsite, without moving.
+# Three nights in a row at Watchman Campground (Zion National Park), any day of the week, in the next 60 days.
+# Campertron shows only stays where one campsite is open every night of the stay, so you never change campsites.
+# Not enabled: check Enabled (autoRun), or write autoRun: true, when the Monitoring should check it.
+displayName: Watchman, three nights, one campsite
+autoRun: false
+campgroundID: 232445
+totalHumans: 2
+searchBy: DaysOut
+searchValue: 60
+searchValueDates: []
+showMonday: true
+showTuesday: true
+showWednesday: true
+showThursday: true
+showFriday: true
+showSaturday: true
+showSunday: true
+filterMatching: Exact
+includeEquipment: []
+excludeEquipment: []
+includeSites: []
+excludeSites: []
+includeAttributes: []
+excludeAttributes: []
+includeCampsiteType: []
+excludeCampsiteType: []
+consecutiveDays: 3
+stayAtOneCampsite: true

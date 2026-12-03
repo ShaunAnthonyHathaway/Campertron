@@ -1,6 +1,6 @@
 ## Notification examples
 
-Ready-made settings for the unattended monitoring (`outputTo: Email` or `outputTo: Ntfy`), one folder for each way to be notified. Everything except the plaintext email password needs Campertron 0.2.0 or newer. The main [README](../../README.md) explains each setting: [Choose where results go](../../README.md#choose-where-results-go), [The email password](../../README.md#the-email-password) and [Notifications with ntfy](../../README.md#notifications-with-ntfy).
+Ready-made settings for the unattended monitoring (`outputTo: Email` or `outputTo: Ntfy`), one folder for each way to be notified. [Notifications and monitoring](../../docs/notifications.md) explains each setting: [Choose where results go](../../docs/notifications.md#choose-where-results-go), [The email password](../../docs/notifications.md#the-email-password) and [ntfy](../../docs/notifications.md#ntfy).
 
 | Folder | How you are notified | Files |
 |---|---|---|
@@ -12,14 +12,14 @@ Ready-made settings for the unattended monitoring (`outputTo: Email` or `outputT
 | [email-and-ntfy](email-and-ntfy) | email and ntfy; the password and the token in files | `General.yaml`, `Email.yaml`, `Ntfy.yaml` |
 | [docker](docker) | the container with the password and the token as read-only Docker Compose secrets | `compose.yaml` |
 
-To use one, copy its files into your settings folder (see [First start](../../README.md#first-start)), next to your search files, and replace every placeholder:
+To use one, copy its files into your settings folder (see [The settings folder](../../docs/getting-started.md#the-settings-folder)), next to your search files, and replace every placeholder:
 
 - `smtp.example.com`, `you@example.com` and `your-app-password`: your email provider's settings. With a password file or the variable, leave `smtpPassword: ''`.
 - `campertron-<random>`: your own topic, for example `campertron-` followed by the output of `openssl rand -hex 12`. Campertron refuses the placeholder, so a copied example never publishes to a topic others can read. On a server without access control, anyone who knows the topic can read your notifications.
 - `https://ntfy.example.net`: your own ntfy server's address, or `https://ntfy.sh`.
-- `<version>` in `compose.yaml`: the image's version, 0.2.0 or newer.
+- `<version>` in `compose.yaml`: the image's version.
 
-CampertronGUI's **Settings** > **Campertron** and, since version 0.3.0, the web UI's **Settings** pages and guided setup can also create and edit `General.yaml`, `Email.yaml` and `Ntfy.yaml` for you, with the same settings, including the paths of the password file and the token file. They read the password file, the token file or the variables only when you choose **Send a test email** or **Send a test notification**, for that one message, and never show or store what they read.
+The desktop app, the web UI and the interactive console can also create and edit `General.yaml`, `Email.yaml` and `Ntfy.yaml` for you, in their settings forms and their guided setup, with the same settings, including the paths of the password file and the token file. They read the password file, the token file or the variables only when you choose **Send a test email** or **Send a test notification**, for that one message, and never show or store what they read.
 
 At least one search must be enabled (`autoRun: true`) and have a campground: otherwise email and ntfy mode stop right after they start with an error and exit code 1. Campertron reads these files, the password file and the token file once, when it starts; restart it after you change them. In ntfy mode Campertron still creates an empty `Email.yaml` when there is none; it doesn't use it.
 

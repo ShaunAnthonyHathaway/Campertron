@@ -23,7 +23,7 @@ COMPAT_SMOKE_RIDS_DEFAULT="win-x86"
 NATIVE_SMOKE_TEXT="yes: console clean install and GUI smoke test"
 COMPAT_SMOKE_TEXT="on 64-bit Windows: console clean install and GUI smoke test"
 NOT_NATIVE_TEXT="no: supported and cross-built, not run natively"
-NATIVE_SMOKE_STATEMENT="linux-arm64, linux-x64, osx-arm64, osx-x64, win-arm64 and win-x64 are run natively in CI before publication: the console's clean install and the GUI's built-in smoke test (window, data, clean close). win-x86 runs the same tests as a 32-bit process on 64-bit Windows, not on a 32-bit system. linux-arm is supported and built from the same sources, but is not run in CI."
+NATIVE_SMOKE_STATEMENT="linux-arm64, linux-x64, osx-arm64, osx-x64, win-arm64 and win-x64 are run natively in CI before publication: the console's clean install and the GUI's built-in smoke test (window, data, clean close). win-x86 runs the same tests as a 32-bit process on 64-bit Windows, not on a 32-bit system. The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. This is compatibility evidence, not native-hardware testing."
 CONTAINER_SMOKE_STATEMENT="Both images are run in CI before publication."
 # The web UI (D92, D113): the console hosts it (CampertronConsole --web, port 8790, every network interface by default, a
 # password by default, plain HTTP only). The generated Downloads and Docker sections say how to start and reach it and how to
@@ -163,7 +163,7 @@ validate_notes() {
   [ "$(grep -cF "$NATIVE_SMOKE_TEXT" "$notes")" -eq "$native" ] || { _vn_fail "a platform that is not run natively is marked as smoke-tested"; return 1; }
   [ "$(grep -cF "$COMPAT_SMOKE_TEXT" "$notes")" -eq "$compat" ] || { _vn_fail "a platform that is not run on 64-bit Windows is marked as run there"; return 1; }
   [ "$(grep -cF "$NOT_NATIVE_TEXT" "$notes")" -eq $((8 - native - compat)) ] || { _vn_fail "the $((8 - native - compat)) platforms that are not run are not all marked as not run"; return 1; }
-  grep -qF "$NATIVE_SMOKE_STATEMENT" "$notes" || { _vn_fail "smoke-test statement (native, 64-bit Windows, not run) missing"; return 1; }
+  grep -qF "$NATIVE_SMOKE_STATEMENT" "$notes" || { _vn_fail "smoke-test statement (native, 64-bit Windows, linux-arm emulated) missing"; return 1; }
   grep -qF "$CONTAINER_SMOKE_STATEMENT" "$notes" || { _vn_fail "container smoke-test statement missing"; return 1; }
   grep -qxF "## Compatibility with older versions" "$notes" || { _vn_fail "compatibility section missing"; return 1; }
   grep -qF "Do not run versions older than 0.1.0-beta.4" "$notes" || { _vn_fail "warning against running versions older than 0.1.0-beta.4 missing"; return 1; }

@@ -1,0 +1,65 @@
+# Security and privacy
+
+What Campertron keeps, shows and sends, what protects it, and what it doesn't protect. Campertron is made for one person or household on computers and a network they trust.
+
+## What Campertron contacts
+
+- **recreation.gov**, for availability and, when you refresh it, the campground data.
+- **Your email provider's SMTP server** and **your ntfy server**, only for the Monitoring's notifications and the tests you send.
+- **Another Campertron**, only when you send by Beam to an address you typed.
+
+There is no account, no telemetry and no update check. The web UI loads nothing from another site.
+
+## The settings folder
+
+Everything Campertron knows is in the [settings folder](getting-started.md#the-settings-folder), protected only by the folder's permissions:
+
+- Your searches, `Camp.History` and the cache say where and when you want to camp.
+- `Email.yaml` can hold the SMTP password in plain text, and `Ntfy.yaml` holds the ntfy topic.
+- Nothing is encrypted at rest except a settings package that carries a secret.
+
+Keep the folder readable by your own user account only. The container guide's simplest recipe (`chmod a+rwX`) makes it readable for every user of the computer; on a shared computer use the narrower one ([Docker](docker.md#the-folders)).
+
+## Secrets
+
+| Secret | Where it is kept | Where it is shown |
+|---|---|---|
+| SMTP password | a file you name (`smtpPasswordFile`), the variable `CAMPERTRON_EMAIL_PASSWORD`, or `Email.yaml` in plain text | masked in the desktop app until you choose **Show password**; never in the web UI or a console |
+| ntfy access token | a file you name (`tokenFile`) or the variable `CAMPERTRON_NTFY_TOKEN` | never |
+| ntfy topic | `Ntfy.yaml` | in the `Ntfy.yaml` forms; in the interactive console only when you ask |
+| Web UI password | `Web.password`, as a protected hash | never |
+| Web UI setup code | memory | once, in web mode's output, while no password is set |
+| A settings package's passphrase | nowhere | never; masked as you type |
+| Beam pairing code | the receiver's memory | on the receiver's screen while it listens |
+
+- **Prefer a password file to the plain-text password,** and a file to an environment variable: anyone who can inspect the process or the container can read a variable.
+- **A save keeps a backup** of the previous file as `<name>.yaml.bak`. When a save replaces or removes a plain-text password or the ntfy topic, the backup is written without it. Backups made by versions before 0.3.0 can still hold an old password or topic: delete them if you changed one.
+- **An imported password or token** is written to a new file only your user account can read, never into `Email.yaml`.
+- **Campertron's output never contains** a password, a token, a topic or a pairing code that was typed. A message about a failed save names the file, not its folder, and never repeats the operating system's own text.
+- **Deleting a file doesn't erase it from the disk,** and Campertron doesn't clear a secret from memory or from the clipboard. If a secret may have leaked, change it at its provider.
+
+## The web UI
+
+- **HTTP only.** The password, the session and every page cross your network unencrypted. Use it on a network you trust or behind a reverse proxy you run that serves HTTPS ([the web UI guide](web-ui.md#https-through-a-reverse-proxy)); never forward a router's port to it.
+- **One password, no user accounts.** Everyone who signs in can change every setting and sees the same Monitoring.
+- **Password protection is on by default.** Turning it off while the web UI listens on the network asks you to confirm once, and web mode's first line then says that no password is required. In the container, web mode is off unless you add `--web`.
+- It refuses requests under names it doesn't know, accepts changes only from its own pages, limits repeated requests and shows no path of the computer it runs on.
+
+## Settings packages and Beam
+
+- **A package without a secret is not encrypted** and can be read and changed by whoever has it. A package with a secret is encrypted with your passphrase; choose a long one and tell it to the receiver another way than the file.
+- **An import always shows its preview first** and changes nothing before you confirm. Read the preview of a package you didn't make yourself: its search files decide what your Monitoring checks.
+- **A Beam receiver is open for one transfer, for at most 10 minutes,** on this computer only unless you choose one of its network addresses. On a network address, every device that can reach it can try to pair; five wrong tries close it. The pairing code is the protection: give it only to the person who sends.
+- **Beam never changes a firewall, a router or a container, and never looks for other computers.** A sender can't make a receiver import.
+- **A copied pairing code stays on the clipboard** until something replaces it. It works once.
+
+## What is not protected
+
+- Another user of your computer who can read your settings folder, your process or your clipboard.
+- Someone who can watch a network the web UI is used on without HTTPS.
+- A crash or power cut during an import: each file stays complete, old or new, but the set isn't repaired by itself.
+- The programs aren't code-signed, so your operating system can't confirm who made them; [verify your download](platforms.md#verify-your-download) instead.
+
+## Reporting a problem
+
+Please report a security problem through [GitHub Issues](https://github.com/ShaunAnthonyHathaway/Campertron/issues) without including a password, a token, a topic or your settings folder's contents.

@@ -1,0 +1,97 @@
+# Export, Import and Beam
+
+Three ways to move your settings and searches from one Campertron to another:
+
+- **Export** writes them into one file, a **settings package**.
+- **Import** reads a settings package, shows a **preview** of what it would change, and applies it only after you confirm.
+- **Beam** sends the same settings straight to another Campertron that is receiving, without a file. What arrives is imported the same way: preview first, then your confirmation at the receiver.
+
+They are in the desktop app (**Settings** > **System** > **Export and Import**), the web UI (**Settings** > **System** > **Export and Import**) and the interactive console (**Export and Import** in the main menu). All three use the same rules and words and read each other's packages.
+
+## What is and is not transferred
+
+| | |
+|---|---|
+| **Transferred** | `General.yaml`, `Email.yaml`, `Ntfy.yaml` and the search files you choose, as they are **saved**. An unsaved change is never included. |
+| **Only if you choose each one** | The secrets: the SMTP password, the ntfy access token and the ntfy topic. |
+| **Never** | `Web.yaml` and the web UI's password, `Camp.History`, the campground data, backups and every other file. |
+| **Kept from the receiving computer** | Values that belong to one computer: when its campground data was refreshed, its plain-text SMTP password and, unless you import the secret, where its password and token come from. |
+
+A secret that comes only from an environment variable can't be exported: Campertron never reads a variable for a transfer.
+
+## Export
+
+1. Choose **Export settings…**. Save or discard unsaved changes first.
+2. Choose the settings files and the search files. Every one is included at first; the secrets are not.
+3. Choose where the package is written (the desktop app and the console ask for a file; the web UI's package is a download). The suggested name is `Campertron settings.json`.
+4. Review what it will hold and confirm.
+
+- **A package without a secret is not encrypted.** Whoever has the file can read its settings: email addresses, server names and campgrounds, for example. Its checksums detect damage only, not a change someone made on purpose.
+- **A package with a secret is encrypted** with a passphrase you choose, of 10 to 128 characters, typed twice. Campertron can't recover a forgotten passphrase, and the package can't be read without it.
+- The package is written and read back before Campertron says it is done. It never writes a package into the settings folder.
+
+A settings package holds at most 256 files of at most 65,536 bytes each and is at most 1,048,576 bytes.
+
+## Import
+
+1. Choose **Import settings…** and the package (in the web UI, upload it). An encrypted package asks for its passphrase.
+2. Choose what to import. Every file and every secret the package carries is included at first.
+3. Look at the **preview**: each file that will be created or replaced, what is kept from this computer, what happens to each secret, what `outputTo` will be, any warnings, and anything that stops the import.
+4. Confirm. **Apply** writes the changes and can't be cancelled once it has started; it takes a moment.
+
+What an import does and doesn't do:
+
+- **It deletes nothing.** A search file the package doesn't hold stays as it is. A search file with the same name is replaced; the preview names it.
+- **It keeps a backup** of every file it replaces in the folder `Campertron.transfer.backup` in the settings folder, without passwords or topic. Nothing reads that folder; it is there for you.
+- **An imported password or token goes into a new file** that only you can read (`Email.password.<id>` or `Ntfy.token.<id>` in the settings folder), and `smtpPasswordFile` or `tokenFile` names it. An import never writes a plain-text password into `Email.yaml`.
+- **`outputTo` changes only if the Monitoring could start with it.** If the imported settings would leave the Monitoring unable to start, the preview says why, and you can import the rest while `outputTo` stays as it was.
+- **It starts, stops and restarts nothing.** A Monitoring that is running keeps the settings it started with and reads the new ones when it next starts. The preview's last part says what reads the new files when: with `outputTo: Email` or `Ntfy`, the console without arguments, a container that starts it so and the web UI monitor by themselves from their next start; the desktop app and the interactive console only after **Start**.
+- **A stale preview is refused.** If the settings changed after the preview was made, nothing is imported and you look at the preview again.
+- **If something fails, the import puts back what it wrote.** If even that fails, it says **Manual recovery needed** and names the files; the backup folder holds the earlier settings without their passwords and topic.
+
+Only one import runs on a settings folder at a time. An import is refused while you have unsaved changes in the same interface, while the campground data is being refreshed there, or while its Monitoring is just starting.
+
+## Beam
+
+Beam needs a Campertron of version 0.4.0 or newer on both sides: one **receives**, one **sends**. Either can be the desktop app, the web UI or the interactive console, on the same computer or on two computers of your network.
+
+### At the receiver
+
+1. Choose **Receive settings by Beam…**.
+2. Choose who may send:
+   - **This computer only** (the default): only a Campertron on the same computer can send.
+   - **Local network (one of this computer's addresses)**: you choose one address; every device that can reach it can try to pair.
+3. Choose the port, from 1024 to 65535. 8791 is recommended; any free port will do.
+4. Start the receiver. It shows the **address**, the **port** and a one-use **pairing code** of 12 letters and digits.
+
+The receiver is for one transfer. It stops by itself after one transfer, after 10 minutes without a sender, or after 5 failed pairing attempts, and you can stop it at any time. Give the pairing code only to the person who sends.
+
+### At the sender
+
+1. Choose **Send settings by Beam…** and what to send: the same choices as Export, with no secret unless you choose it.
+2. Type the receiver's address (the IP address it shows, never a name), its port and its pairing code. The code is not shown as you type.
+3. Review and confirm.
+
+The sender is told only that **the receiver has the settings**. Whether they are imported is decided by the person at the receiver, and the sender is never told. The settings travel encrypted; no passphrase is needed.
+
+### Back at the receiver
+
+What arrived is shown as an import: the same choices, the same preview, the same confirmation. **Nothing is changed until the person at the receiver confirms it there.** What arrived is kept in memory only and is discarded if it isn't used within 15 minutes.
+
+### What Beam is not
+
+- **It doesn't look for other computers.** Nothing is announced on your network, and you always type the receiver's address.
+- **It uses no service in between.** There is no account and no relay server: one Campertron connects straight to the other, at the address you type.
+- **It changes no firewall, router or container.** A firewall on the receiving computer may have to allow the port; you decide that.
+- **It can't make another computer import.** A sender only delivers.
+- **It is separate from the web UI's port.** A reverse proxy in front of the web UI never forwards Beam, and where a receiver listens has nothing to do with the web UI's `--listen`, `allowedHosts` or `trustedProxies`.
+- **In a container, This computer only is the container itself.** To receive from another computer, publish the port deliberately when you start the container, choose the container's address under **Local network**, and give the sender the address of the computer that runs the container ([Docker](docker.md#beam-in-a-container)).
+
+### If Beam can't connect
+
+- Check the address, the port and the code; the code works once, so start the receiver again after a failed transfer.
+- A receiver on **This computer only** can't be reached from another computer: choose **Local network**.
+- A firewall, a guest Wi-Fi network or a VPN can keep two computers from reaching each other. Campertron can't see or change that.
+- "This Campertron and the receiver's can't beam to each other. Use Export and Import instead." means the two versions don't speak the same Beam. A settings package works between them.
+
+Beam was tested between Campertrons on one computer. It was not tested between two real computers, through a firewall, a router, a VPN or a container's published port. **Export and Import always work as the fallback.**
