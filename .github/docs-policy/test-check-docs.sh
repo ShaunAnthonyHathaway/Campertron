@@ -548,6 +548,8 @@ d="$(case_dir)"; echo 'Read `release-process.md` §Rollback policy first.' >> "$
 expect "a section label that matches nothing is an error" "$d" 1 '^ERROR \[label.section\] docs/ai-context/repository-map.md:[0-9]+: section label §Rollback policy.* \(cited in docs/ai-context/release-process.md\)'
 d="$(case_dir)"; echo 'Read `release-process.md` §Failure policy, `history/validation/a-b.md` §B, business-rules §2 and B&T §Moved sections.' >> "$d/docs/ai-context/repository-map.md"
 expect "labels resolve through bold labels, records, the section index and stubs" "$d" 0 ''
+d="$(case_dir)"; mkdir -p "$d/docs"; printf '# The console\n\nA user guide outside docs/ai-context.\n' > "$d/docs/console.md"; echo 'Read release-process §Failure policy for the console, §Failure policy again.' >> "$d/docs/ai-context/repository-map.md"
+expect "a bare word before a label names a document of docs/ai-context only, never a user guide of that name" "$d" 0 ''
 d="$(case_dir)"; printf '\n### A. Another first record\n- Verified.\n' >> "$d/docs/ai-context/history/validation/a-b.md"
 expect "a lettered record defined twice is an error" "$d" 1 '^ERROR \[id.sequence\] docs/ai-context/history/validation/a-b.md:[0-9]+: §A is defined twice'
 d="$(case_dir)"; printf '\n## 1. Search again\n- More rules.\n' >> "$d/docs/ai-context/business-rules-gui.md"

@@ -415,7 +415,10 @@ FILENAME ~ /plain\.tsv$/ {
 # its text before " (" or ": ", its number or letters ("13. ...", "AZ. ..."), or a bold run. A citation
 # may also shorten a heading to its first words ("§Recommended verification"). History files are not
 # checked: they name sections as they were then. A label inside a next-free declaration is new.
-"$AWK" -F '\t' -v FINDINGS="$F" -v FILES="$WORK/files" -v CUR="$WORK/currentscope" -v HIST="$HIST/" -v BT="$AI/build-and-test.md" "$AWKLIB"'
+# A file is named with its .md, or by its bare name when it is a document of docs/ai-context (the
+# router's convention): a bare word never names a file elsewhere, such as a user guide docs/console.md,
+# which an ordinary word ("the console, §Runtime modes") would otherwise take the label from.
+"$AWK" -F '\t' -v FINDINGS="$F" -v FILES="$WORK/files" -v CUR="$WORK/currentscope" -v HIST="$HIST/" -v BT="$AI/build-and-test.md" -v AIDIR="$AI/" "$AWKLIB"'
 function addlabel(f, s) { s = trim(s); if (s == "" || ((f SUBSEP s) in haslab)) return; haslab[f, s] = 1; labn[f]++; labv[f, labn[f]] = s }
 function matchin(f, a,   i, L, nx, c) {
   if (f == "" || f == "AMBIGUOUS") return 0
@@ -445,7 +448,7 @@ function doctoken(before, from,   n, w, k, wd, r) {
     if (wd == "MP") return "docs/ai-context/maintainer-procedures.md"
     if (wd == "router") return "docs/ai-context/README.md"
     if (wd ~ /\.md$/) { r = resolvetok(wd, from); if (r != "") { lasttok = wd; return r } }
-    else if (wd ~ /^[A-Za-z0-9_.\/-]+$/ && wd !~ /^[0-9.]+$/) { r = resolvetok(wd ".md", from); if (r != "" && r != "AMBIGUOUS") { lasttok = wd ".md"; return r } }
+    else if (wd ~ /^[A-Za-z0-9_.\/-]+$/ && wd !~ /^[0-9.]+$/) { r = resolvetok(wd ".md", from); if (r != "" && r != "AMBIGUOUS" && index(r, AIDIR) == 1) { lasttok = wd ".md"; return r } }
   }
   return ""
 }
