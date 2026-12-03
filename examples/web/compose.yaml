@@ -1,0 +1,19 @@
+# Docker Compose: the web UI in a container (replace <version> with a published version).
+# See docs/docker.md. ~/campertron/config and ~/campertron/cache must be writable for user ID 1654.
+# The first start writes a one-time setup code to the log: docker compose logs
+services:
+  campertron:
+    image: ghcr.io/shaunanthonyhathaway/campertronconsole:<version>
+    command: ["--web"]
+    restart: on-failure:3
+    ports:
+      # The web UI. To keep it to the computer Docker runs on, write "127.0.0.1:8790:8790".
+      - "8790:8790"
+      # A Beam receiver's port is not published unless you add it. Uncomment only to receive settings by Beam from
+      # another computer, then choose Local network and the container's address in the web UI (docs/docker.md).
+      # - "8791:8791"
+    volumes:
+      - ~/campertron/config:/config
+      - ~/campertron/cache:/cache
+    healthcheck:
+      test: ["CMD", "dotnet", "CampertronConsole.dll", "--healthcheck"]

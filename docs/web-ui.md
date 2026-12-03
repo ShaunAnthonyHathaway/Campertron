@@ -1,6 +1,6 @@
-# The web UI guide
+# The web UI
 
-The details of running Campertron's web UI (`CampertronConsole --web`, version 0.3.0 or newer). The [README](../README.md#the-web-ui) has the essentials: starting it, the setup code, the guided setup and keeping it safe on your network. Everything here uses the same settings folder as the desktop app and the console.
+`CampertronConsole --web` serves Campertron's own pages to your browser. It uses the same settings folder, checks and words as the desktop app and the consoles, runs the Monitoring for you and is the interface to use on a computer or server that stays on. It is part of every `console` download and of the container image.
 
 ## Start it
 
@@ -11,21 +11,19 @@ The details of running Campertron's web UI (`CampertronConsole --web`, version 0
 On Windows: `.\CampertronConsole.exe --web`. Web mode writes a few lines, each with the time, for example:
 
 ```text
-CampertronConsole 0.3.0 | .NET 11.0.0 (X64) | settings /home/you/.local/share/CampertronConfig | web UI
+CampertronConsole <version> | .NET 11.0.0 (X64) | settings /home/you/.local/share/CampertronConfig | web UI
 Web UI: listening on http://[::]:8790 (every network interface of this computer); open http://<this computer's address>:8790/ in a browser. A password is required.
 ```
 
-It runs until you stop it (Ctrl+C in its terminal, or stopping its service or container), then writes "Web UI: stopped." and exits with code 0.
+By default it listens on port 8790 on **every network interface**, so other devices on your network can open `http://<this computer's name or address>:8790/`; on the same computer, open `http://localhost:8790/`.
 
-The options:
-
-- `--listen <address>`: where to listen. Without it, web mode listens on every network interface. `--listen 127.0.0.1` (or `--listen localhost`) keeps it to this computer. Write one IP address (IPv4, or IPv6 without brackets) or `localhost`.
+- `--listen <address>`: where to listen. `--listen 127.0.0.1` (or `--listen localhost`) keeps it to this computer. Write one IP address (IPv4, or IPv6 without brackets) or `localhost`.
 - `--port <port>`: the port, 1 to 65535; the default is 8790.
 - Both can also be written with an equals sign: `--listen=127.0.0.1`, `--port=8791`.
 
-A command line with `--web`, `--healthcheck`, `--listen` or `--port` is checked as a whole before anything starts. A wrong value, an argument web mode doesn't know (also `--version`), an argument given twice, `--listen` or `--port` without `--web` or `--healthcheck`, or `--web` together with `--healthcheck` writes one error with the usage line and exits with code 1. If web mode can't start (for example, the port is in use or `Web.yaml` has an error), it says why and exits with code 1.
+A command line with `--web`, `--healthcheck`, `--listen` or `--port` is checked as a whole before anything starts: a wrong value, an unknown argument, an argument given twice, or `--web` together with `--healthcheck` writes one error with the usage line and exits with code 1. If web mode can't start (for example, the port is in use or `Web.yaml` has an error), it says why and exits with code 1.
 
-When `General.yaml` says `outputTo: Email` or `Ntfy` and your settings are complete, web mode also starts the monitoring. Otherwise it waits for you to set things up; it creates no settings or search file when it starts.
+When `General.yaml` says `outputTo: Email` or `Ntfy` and your settings are complete, web mode also starts the Monitoring. Otherwise it waits for you to set things up; it creates no settings or search file when it starts.
 
 ## The password and sessions
 
@@ -38,58 +36,89 @@ Web UI setup code: >>> XXXX-XXXX-XXXX <<<
 
 Every page leads to **Set the password** until it is set. Enter the code (12 letters and digits; hyphens, spaces and letter case don't matter) and the new password twice, then sign in.
 
-- The code is valid for 30 minutes and for one use, and lives only in web mode's memory: it is never on a page or in a file. A wrong code changes nothing. If it has expired, choose **Write a new setup code to the console** on the page; a restart of web mode also writes a new code and makes the old one worthless.
-- The password has 10 to 128 characters and not only spaces; a long phrase is a good password. Campertron keeps only a protected hash of it (PBKDF2-SHA256) in `Web.password` in the settings folder, readable only by you. The password itself is never written, logged or shown.
+- The code is valid for 30 minutes and for one use, and lives only in web mode's memory. If it has expired, choose **Write a new setup code to the console** on the page; a restart of web mode also writes a new one.
+- The password has 10 to 128 characters and not only spaces; a long phrase is a good password. Campertron keeps only a protected hash of it in `Web.password` in the settings folder. The password itself is never written, logged or shown.
 - **Change password** in the menu asks for the current password and the new one twice, and signs out every browser, including yours.
 - **Forgot the password?** Stop web mode, delete `Web.password` and start web mode again: it writes a new setup code.
 
-Signing in starts a session that lasts until you choose **Sign out**, change the password, don't use it for 8 hours, or at most 7 days. A restart of web mode ends every session, so you sign in again after a restart or an upgrade. A page left open to follow a running search, refresh or monitoring doesn't keep you signed in. Unsaved changes in a settings or search form are kept while you move between pages and end with your session; nothing of them is written to disk.
+Signing in starts a session that lasts until you choose **Sign out**, change the password, don't use it for 8 hours, or at most 7 days. A restart of web mode ends every session. A page left open to follow a running search, refresh, Monitoring or Beam doesn't keep you signed in. Unsaved changes in a settings or search form are kept while you move between pages and end with your session; nothing of them is written to disk.
+
+## Guided setup
+
+When nothing is set up yet, the **Start** page leads you to the **guided setup** once after you sign in: choose email or ntfy, enter its settings and send a test, create a search, and turn the Monitoring on ([Getting started](getting-started.md#guided-setup)). Each step saves the same files as the **Settings** and **Searches** pages. **Skip guided setup** takes you to the full web UI, and the **Start** page offers guided setup again at any time.
+
+<img src="ss14.png" width="640" alt="The web UI's guided setup in the dark theme, step 1 of 4: how do you want to be told about new openings, by email or with ntfy, with a Continue button and a link to skip guided setup">
 
 ## The pages
 
 - **Start:** what the web UI does, how far your settings are for the guided setup, the version and whether a password is required.
-- **Searches:** your search files, **New search**, each file's editor with the campground picker and the filter lists, and **Save as**, as in the desktop app's **Searches** tab. A search file can't be deleted, renamed or run here; delete one in your file manager if you no longer need it. The first time it is opened, the web UI prepares the campground data that comes with Campertron.
-- **Results:** runs the search files you select when you choose **Start**. One search runs at a time for the whole web UI; its progress, **Cancel** and results belong to the browser session that started it, and another session can start its own afterwards. The results stay in the web UI's memory until your next run, until your session ends or until web mode stops, shown 200 openings at a time. **Start** is unavailable while the campground data is being refreshed.
+- **Searches:** your search files, **New search file** (a [blank search](searches.md#a-new-search-starts-blank)), each file's form with the campground picker and the filter lists, and **Save as**. A search file can't be deleted, renamed or run here.
+- **Results:** runs the search files you select when you choose **Start**. One search runs at a time for the whole web UI; its progress, **Cancel** and results belong to the browser session that started it. The results stay in the web UI's memory until your next run, until your session ends or until web mode stops, shown 200 openings at a time.
 - **Monitoring:** described below.
-- **Settings:** `General.yaml`, `Email.yaml`, `Ntfy.yaml`, `Web.yaml` and **System**: the theme (System, the default, follows your browser's setting; **Light** and **Dark** always use that theme, kept by this browser for every page), the current configuration without the folders' paths, and the campground data with **Refresh campground data…**.
-- **Campgrounds:** **By Park**, **By City** and **By State**, then a campground's ID, contact details, description, directions and fees, 50 campgrounds a page.
+- **Settings:** `General.yaml`, `Email.yaml`, `Ntfy.yaml`, `Web.yaml` and **System**: the theme (**System**, **Light** or **Dark**, kept by each browser), the current configuration without the folders' paths, the campground data with **Refresh campground data…**, and **Export and Import**.
+- **Campgrounds:** **By Park**, **By City** and **By State**, then a campground's ID, contact details, description, directions and fees.
 
-The **Results**, **System** and **Monitoring** pages update by themselves, in place, while their search, refresh or monitoring runs, with the web UI's own small script. If the updates stop getting through (the network, a proxy), the page says so and keeps trying; what it shows keeps running. **Show the latest progress** or **Show the latest status** reloads the page, and is how a browser without JavaScript follows a run. The other pages don't change by themselves: reload one to see what changed elsewhere. If a page is out of date when you send it (the settings changed in another tab or on disk, or the page was sent twice), nothing you entered is applied and the page says so.
+The **Results**, **System**, **Monitoring** and Beam pages update by themselves, in place, while their search, refresh, Monitoring or transfer runs. If the updates stop getting through, the page says so and keeps trying; what it shows keeps running. **Show the latest …** reloads the page, and is how a browser without JavaScript follows a run. If a page is out of date when you send it (the settings changed in another tab or on disk, or the page was sent twice), nothing you entered is applied and the page says so.
+
+The web UI never shows a path of the computer it runs on.
 
 ### The Monitoring page
 
-The monitoring belongs to the web UI, not to your browser: it goes on when you sign out or close the page, and every signed-in browser sees and controls the same one. The page shows whether it runs, why it didn't start or why it stopped, when it started, which notifications it sends, how many searches it checks, the last and the next check, a note when the search files changed since it started, and the last check's new openings, the same ones its notifications sent, with their booking links.
+The Monitoring belongs to the web UI, not to your browser: it goes on when you sign out or close the page, and every signed-in browser sees and controls the same one. The page shows whether it runs, why it didn't start or why it stopped, when it started, which notifications it sends, how many searches it checks, the last and the next check, a note when the search files changed since it started, and the last check's new openings with their booking links.
 
-- **Start** reads the settings and the search files and starts the monitoring. **Stop** ends it until you start it again or web mode starts again: a check that is searching ends at its next step and sends nothing; a check that is sending finishes and records its notifications first. **Restart** is **Stop** and then **Start**, to read changed settings or searches.
-- Nothing pauses or restarts it by itself, except a refresh of the campground data in the web UI, which pauses it and starts it again afterwards, whether the refresh succeeded or not. A refresh started by the desktop app or the console doesn't pause it.
-- When a notification can't be sent, the monitoring stops and the page shows why; fix the problem, then choose **Start**. When recreation.gov limits the requests, the monitoring stops, sends nothing for that check and says so, and **Start** and **Restart** wait five minutes.
-- The last check's openings are replaced by the next check and are not kept as a history. When web mode stops, the monitoring stops too.
+- **Start** reads the settings and the search files and starts the Monitoring. **Stop** ends it until you start it again or web mode starts again: a check that is searching ends at its next step and sends nothing; a check that is sending finishes and records its notifications first. **Restart** is **Stop** and then **Start**, to read changed settings or searches.
+- Nothing pauses or restarts it by itself, except a refresh of the campground data in the web UI, which pauses it and starts it again afterwards.
+- When a notification can't be sent, the Monitoring stops and the page shows why; fix the problem, then choose **Start**. When recreation.gov limits the requests, **Start** and **Restart** wait five minutes.
+- When web mode stops, the Monitoring stops too.
 
 ### The settings pages
 
-The web UI's **Settings** pages and the desktop app's **Settings** > **Campertron** tab edit the same files with the same checks:
+- **Check changes** shows what each setting does and any problem, and the preview shows exactly the lines **Save** will write. **Save** changes only those lines, keeps your comments and leaves the previous version as `<name>.yaml.bak` (for `Email.yaml` and `Ntfy.yaml` without a plain-text password or topic the save replaced or removed).
+- Campertron never saves an invalid value, and never saves `outputTo: Email` or `Ntfy` before the notification settings are ready and at least one search is **Enabled (`autoRun`)** with a campground.
+- If a file changed on disk while you were editing it, the page shows the conflict and never writes over a change it hasn't shown you.
+- On the **Email.yaml** page the plain-text password is write-only: its box is always empty, the page says only whether one is set, and **Remove the plain-text password** clears it. The **Email.yaml** and **Ntfy.yaml** pages say whether `CAMPERTRON_EMAIL_PASSWORD` or `CAMPERTRON_NTFY_TOKEN` is set where web mode runs, yes or no, never its value.
+- **Send a test email** and **Send a test notification** send one message with the saved settings from the computer web mode runs on ([Notifications](notifications.md#test-email-and-test-notification)).
+- A setting takes effect when the program that uses it starts: the Monitoring's settings at its next **Start** or **Restart**, `Web.yaml` at web mode's next start.
 
-- **Check changes** shows what each setting does and any problem, and the preview shows exactly the lines **Save** will write. **Save** changes only those lines, keeps your comments and leaves the previous version as `<name>.yaml.bak` (for `Email.yaml` and `Ntfy.yaml` without a plain-text password or topic the save replaced or removed). **Revert changes** brings back the saved values, and **Reload from disk** reads the file again.
-- Campertron never saves an invalid value, and never saves `outputTo: Email` or `Ntfy` before `Email.yaml` (or `Ntfy.yaml`) is ready and at least one search is **Enabled (autoRun)** with a campground. A search change that leaves the monitoring nothing to check (for example disabling your last enabled search) shows a warning, but you can save it.
-- If a file changed on disk while you were editing it, the page shows the conflict and lets you apply your changes to the new file, create the file again with your changes, or discard them. It never writes over a change it hasn't shown you.
-- The SMTP password file (`smtpPasswordFile`) and the ntfy token file (`tokenFile`) are checked where web mode runs, without opening them: a missing, empty, too large or unreadable file is an error while email (or ntfy) is in use, otherwise a warning, and a file other users can read is a warning. None of these stops you from saving.
-- On the **Email.yaml** page the plain-text password is write-only: its box is always empty, the page says only whether one is set, text you enter replaces it when you save, and **Remove the plain-text password** clears it. The **Email.yaml** and **Ntfy.yaml** pages say whether `CAMPERTRON_EMAIL_PASSWORD` or `CAMPERTRON_NTFY_TOKEN` is set where web mode runs, yes or no, never its value.
-- A setting takes effect when the program that uses it starts: the monitoring's settings at its next **Start** or **Restart**, `Web.yaml` at web mode's next start.
+## Export, Import and Beam
+
+**Settings** > **System** > **Export and Import** opens the transfer page ([Export, Import and Beam](transfer.md) explains every step):
+
+<img src="ss21.png" width="640" alt="The web UI's Export and Import page in the dark theme, before anything is started: Export settings, Import settings, Send settings by Beam and Receive settings by Beam, each with a sentence saying that nothing is made, written or sent until you confirm it">
+
+- **Export settings…** makes the settings package in memory and your browser downloads it; nothing is written on the computer web mode runs on. **Import settings…** reads a package you upload, shows what it would change and changes nothing until you check the confirmation and choose **Apply now**.
+- **An upload may be up to 1,114,112 bytes** (a settings package of at most 1,048,576 bytes and its form). Every other request to the web UI is limited to 1 MB.
+- **One transfer step runs at a time** for the whole web UI. An uploaded package and its preview are kept in memory only, and discarded 15 minutes after their last use or when your session ends.
+- **Beam has a port of its own**, apart from the web UI's. **Receive settings by Beam…** starts a receiver for one transfer, on **This computer only** unless you choose **Local network** and one of this computer's addresses; the recommended port is 8791. It belongs to the browser session that started it: signing out stops it, and another signed-in browser sees only that Beam is in use.
+- **The pairing code** is on the receiver's page only while it listens. **Spell the pairing code** shows it character by character for a screen reader; **Copy the pairing code** is offered only where the browser gives the page a clipboard (on this computer's own address, or over HTTPS).
+- **A reverse proxy in front of the web UI never forwards Beam,** and the web UI's forwarded headers have nothing to do with where a receiver listens. Campertron publishes no port, changes no firewall and never looks for other computers by itself.
+
+## Keep it safe on your network
+
+The web UI is made for a home network you trust:
+
+- **It speaks plain HTTP.** Whoever can watch your network traffic can read the password, the session and every page. A password doesn't make it safe to open to the Internet: don't forward a port of your router to it.
+- **It listens on every network interface by default.** If you use it only on the computer it runs on, start it with `--listen 127.0.0.1` (in Docker, publish the port as `127.0.0.1:8790:8790`).
+- **The password is on by default.** If you turn it off (`passwordProtection: false` in `Web.yaml`), everyone who can reach the web UI can change your settings, searches and notifications.
+- **For HTTPS, put it behind a reverse proxy you run** (next section). Campertron has no HTTPS server of its own.
+
+The web UI answers only to its own names: an IP address, `localhost`, the computer's own name (also with `.local`) and the names in `allowedHosts`. A request for any other name is refused, which protects against websites that try to reach it through your browser. Every change is a form sent from its own pages. It limits sign-in attempts and other repeated requests, writes failed sign-ins to its output with the client's address and a count, and sends headers that keep browsers from framing it, sniffing its files or loading anything from elsewhere. Apart from the setup code, its output never contains a password, a page's address or anything you entered in a page.
 
 ## HTTPS through a reverse proxy
 
 The web UI itself speaks plain HTTP. For HTTPS, put it behind a reverse proxy you run, such as the one many home servers already have, and keep the web UI itself off the network (`--listen 127.0.0.1`, or a Docker network only the proxy shares). Then, in `Web.yaml`:
 
 - list the proxy's address (or its network) in `trustedProxies`, and the name it serves the web UI under in `allowedHosts`;
-- let the proxy pass the browser's host name on (as `Host` or `X-Forwarded-Host`) and `X-Forwarded-Proto`, and serve the web UI at the root of that name (`https://campertron.example.net/`, not under a path).
+- let the proxy pass the browser's host name on (as `Host` or `X-Forwarded-Host`) and `X-Forwarded-Proto`, and serve the web UI at the root of that name (`https://campertron.example.net/`, not under a path);
+- let the proxy accept request bodies of at least 1,114,112 bytes for the web UI, or an import's upload of a large settings package is refused by the proxy before it reaches Campertron. Many proxies allow 1 MB by default, which is slightly too little.
 
 The web UI reads forwarded headers only from the proxies you list, never from anyone else, also not from this computer itself unless you list it. Without the right settings the browser's HTTPS address isn't the web UI's own, so its forms are refused, with a page that says what to set.
 
-The web UI also answers only to its own names: an IP address, `localhost`, the computer's own name (also with `.local`) and the names in `allowedHosts`. A request for any other name is refused, which protects against websites that try to reach it through your browser. Every change is a form sent from its own pages. It limits sign-in attempts, writes failed sign-ins to its output with the client's address and a count (at most one line a minute for an address), and sends headers that keep browsers from framing it, sniffing its files or loading anything from elsewhere. Apart from the setup code, its output never contains a password, a page's address or anything you entered in a page.
+A proxy carries the web UI only. It doesn't carry Beam, and forwarding Beam's port through anything is not supported. No reverse proxy was part of Campertron's own tests.
 
 ## Web.yaml
 
-`Web.yaml` in the settings folder holds the web UI's settings. It is optional (without it the defaults apply) and holds no secret. Edit it under **Settings** > **Web.yaml** in the desktop app or the web UI, or with a text editor, then restart web mode.
+`Web.yaml` in the settings folder holds the web UI's settings. It is optional (without it the defaults apply) and holds no secret. Edit it under **Settings** > **Web.yaml** in any interface, or with a text editor, then restart web mode. It is never exported, imported or sent by Beam: it belongs to one computer.
 
 ```yaml
 passwordProtection: true
@@ -111,10 +140,22 @@ The port is set only with `--port`, and the password only in the web UI.
 
 ## Health check
 
-`CampertronConsole --healthcheck` asks a running web UI on this computer whether it answers, within 5 seconds. It writes "Campertron's web UI answers." and exits with code 0, or "Campertron's web UI does not answer." and exits with code 1. Give it the same `--listen` and `--port` as web mode if you changed them (without `--listen` it asks `127.0.0.1`, and `::1` for `--listen ::`):
+`CampertronConsole --healthcheck` asks a running web UI on this computer whether it answers, within 5 seconds. It writes "Campertron's web UI answers." and exits with code 0, or "Campertron's web UI does not answer." and exits with code 1. Give it the same `--listen` and `--port` as web mode if you changed them:
 
 ```sh
 ./CampertronConsole --healthcheck --port 8791
 ```
 
-It uses the address `/healthz`, which answers `ok` without a password and says nothing else. It only shows that the web UI is up; whether the monitoring runs is on the **Monitoring** page. In a container: `docker exec campertron dotnet CampertronConsole.dll --healthcheck`, which is what the [README's Compose example](../README.md#the-web-ui-in-docker) runs as its health check. The image itself has no health check, because its default mode serves no web page.
+It uses the address `/healthz`, which answers `ok` without a password and says nothing else. It only shows that the web UI is up; whether the Monitoring runs is on the **Monitoring** page. [Docker](docker.md#the-web-ui) shows it as a container's health check.
+
+## Stopping
+
+Stop web mode with Ctrl+C in its terminal, or by stopping its service or container. It stops a Beam receiver or send, stops the Monitoring, lets a refresh stop or finish installing and an import finish applying, then writes "Web UI: stopped." and exits with code 0. Every session ends; nothing resumes by itself except the Monitoring, which the next start of web mode starts again when `outputTo` is `Email` or `Ntfy`.
+
+## On a phone and without JavaScript
+
+The pages fit a phone's screen and work without JavaScript: every action is a form, and the web UI's one small script only updates the pages that follow something running and offers the copy buttons.
+
+## What was tested
+
+The web UI's automated tests run on Linux, with headless Chrome for the pages that update by themselves. On Windows and macOS, and in both container images, the release checks start web mode, check its answers, its pages behind the password and its stop; they don't sign in and use it there. Firefox, Safari, a real reverse proxy and a screen reader were not part of the tests ([Platform support](platforms.md)).

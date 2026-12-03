@@ -1,0 +1,27 @@
+# The blank search that New search writes, to fill in: not enabled, no name, no campground, no number of people,
+# 0 days ahead, every day of the week, no filter, single nights. A search without a campground is skipped.
+displayName:
+autoRun: false
+campgroundID:
+totalHumans:
+searchBy: DaysOut
+searchValue: 0
+searchValueDates: []
+showMonday: true
+showTuesday: true
+showWednesday: true
+showThursday: true
+showFriday: true
+showSaturday: true
+showSunday: true
+filterMatching: Exact
+includeEquipment: []
+excludeEquipment: []
+includeSites: []
+excludeSites: []
+includeAttributes: []
+excludeAttributes: []
+includeCampsiteType: []
+excludeCampsiteType: []
+consecutiveDays: 1
+stayAtOneCampsite: false

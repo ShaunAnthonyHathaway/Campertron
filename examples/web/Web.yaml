@@ -1,0 +1,13 @@
+# Web.yaml: the web UI's settings (CampertronConsole --web). The file is optional: without it these defaults apply.
+# It holds no secret (the web UI's password is set in the web UI) and is never exported, imported or sent by Beam.
+# Web mode reads it when it starts. See docs/web-ui.md.
+
+# true: the web UI asks for its password. false lets everyone who can reach it change your settings.
+passwordProtection: true
+# true: listen on every network interface. false: this computer only. In a container leave it true and publish the
+# port on 127.0.0.1 instead.
+networkListening: true
+# More host names the web UI answers to, such as the name a reverse proxy serves it under. IP addresses need no entry.
+allowedHosts: []
+# The reverse proxies whose forwarded headers the web UI reads: an IP address, or a network such as 172.18.0.0/16.
+trustedProxies: []
