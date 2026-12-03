@@ -789,7 +789,7 @@ namespace Campertron.ViewModels
         // the search's settings the step shows (the web UI's guided search page shows the same)
         private static HashSet<SettingField> MainSettings(SearchFileViewModel File) => new HashSet<SettingField>
         {
-            File.AutoRun, File.DisplayName, File.Campground, File.SearchBy, File.SearchValue, File.SearchValueDates, File.ConsecutiveDays, File.TotalHumans
+            File.AutoRun, File.DisplayName, File.Campground, File.SearchBy, File.SearchValue, File.SearchValueDates, File.ConsecutiveDays, File.StayAtOneCampsite, File.TotalHumans
         };
 
         // the step's form is followed while it is shown: its problems and the search's other changes follow every edit

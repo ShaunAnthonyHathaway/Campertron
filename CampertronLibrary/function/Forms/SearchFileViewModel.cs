@@ -50,7 +50,9 @@ namespace CampertronLibrary.function.Forms
             SearchBy = new ChoiceSettingField("searchBy", "_Dates to search (searchBy)", "Which dates the search looks at.");
             SearchValue = new TextSettingField("searchValue", "Days or _months ahead (searchValue)", "Used by DaysOut and MonthsOut: how many days or months from today.");
             SearchValueDates = new ListSettingField("searchValueDates", "Dat_es (searchValueDates)", "Used by SpecificDates, Until and StartEndDate. Write dates as yyyy-MM-dd, such as 2026-07-04.", "date", "A date, written as yyyy-MM-dd.");
-            ConsecutiveDays = new TextSettingField("consecutiveDays", "_Consecutive nights (consecutiveDays)", "1 shows single nights; 2 or more shows only runs of that many nights in a row at one campsite.");
+            ConsecutiveDays = new TextSettingField("consecutiveDays", "_Consecutive nights (consecutiveDays)", StayWording.ConsecutiveNightsHint);
+            //TD-65 (D160): unchecked, and in a file without the key, a stay may require changing campsites between nights
+            StayAtOneCampsite = new BoolSettingField("stayAtOneCampsite", StayWording.OneCampsiteLabel, StayWording.OneCampsiteHint);
             Weekdays = new List<BoolSettingField>
             {
                 new BoolSettingField("showMonday", "Monday", "Show openings on Mondays."),
@@ -90,6 +92,7 @@ namespace CampertronLibrary.function.Forms
             Add(SearchValue);
             Add(SearchValueDates);
             Add(ConsecutiveDays);
+            Add(StayAtOneCampsite);
             foreach (BoolSettingField Day in Weekdays)
             {
                 Add(Day);
@@ -116,6 +119,7 @@ namespace CampertronLibrary.function.Forms
         public TextSettingField SearchValue { get; }
         public ListSettingField SearchValueDates { get; }
         public TextSettingField ConsecutiveDays { get; }
+        public BoolSettingField StayAtOneCampsite { get; }
         public List<BoolSettingField> Weekdays { get; }
         public ChoiceSettingField Matching { get; }
         public FilterSelectorField IncludeEquipment { get; }
@@ -219,6 +223,7 @@ namespace CampertronLibrary.function.Forms
             SearchValue.Fill(Session.Value("searchValue") is int Value ? Value.ToString(CultureInfo.InvariantCulture) : string.Empty);
             FillList(SearchValueDates);
             ConsecutiveDays.Fill(Session.Value("consecutiveDays") is int Nights ? Nights.ToString(CultureInfo.InvariantCulture) : string.Empty);
+            StayAtOneCampsite.Fill(Session.Value("stayAtOneCampsite") is true);
             foreach (BoolSettingField Day in Weekdays)
             {
                 Day.Fill(Session.Value(Day.Key) is true);

@@ -486,7 +486,8 @@ namespace CampertronLibrary.function.RecDotOrg.search
             {
                 SearchState NotRun = Entry.State == SearchPlanState.Skipped ? SearchState.Skipped : Entry.State == SearchPlanState.Ready ? SearchState.Canceled : SearchState.Invalid;
                 return new SearchResult(Entry.FileName, Entry.DisplayName, Entry.AutoRun, Entry.CampgroundId, null, null, Entry.ConsecutiveNights, NotRun, 0, 0,
-                    SearchLists.Empty<SearchMonthResult>(), SearchLists.Empty<SearchOpening>(), SearchLists.Empty<SearchSite>(), SearchLists.Of(Issues), Entry.Diagnostics);
+                    SearchLists.Empty<SearchMonthResult>(), SearchLists.Empty<SearchOpening>(), SearchLists.Empty<SearchSite>(), SearchLists.Of(Issues), Entry.Diagnostics)
+                { StayAtOneCampsite = Entry.Search?.StayAtOneCampsite ?? false };
             }
             if (Info != null && string.IsNullOrWhiteSpace(Info.CampsiteName))
             {
@@ -543,7 +544,8 @@ namespace CampertronLibrary.function.RecDotOrg.search
             }
             return new SearchResult(Entry.FileName, Entry.DisplayName, Entry.AutoRun, Entry.CampgroundId,
                 Header?.CampgroundName ?? Info?.CampsiteName, Header?.ParkName ?? Info?.ParkName, Entry.ConsecutiveNights, State,
-                Each.Urls.Count, Each.Urls.Count(Host.RequestDone), SearchLists.Of(Months), Openings, SitesOf(Openings), SearchLists.Of(Issues), Entry.Diagnostics);
+                Each.Urls.Count, Each.Urls.Count(Host.RequestDone), SearchLists.Of(Months), Openings, SitesOf(Openings), SearchLists.Of(Issues), Entry.Diagnostics)
+            { StayAtOneCampsite = Entry.Search!.StayAtOneCampsite };
         }
 
         // The openings of one search's output stream, from its typed metadata only (Kind and Metadata, never the text):
@@ -601,18 +603,7 @@ namespace CampertronLibrary.function.RecDotOrg.search
             {
                 SearchOpening First = Site.First();
                 List<DateTime> Nights = Site.Select(O => O.Night).Distinct().OrderBy(N => N).ToList();
-                var Stays = new List<SearchStay>();
-                foreach (DateTime Night in Nights)
-                {
-                    if (Stays.Count > 0 && Stays[^1].CheckoutDate == Night)
-                    {
-                        Stays[^1] = Stays[^1] with { Nights = Stays[^1].Nights + 1 };
-                    }
-                    else
-                    {
-                        Stays.Add(new SearchStay(Night, 1));
-                    }
-                }
+                List<SearchStay> Stays = SearchStays.Runs(Nights);
                 Sites.Add(new SearchSite(First.CampsiteId, First.CampsiteName, First.Loop, First.CampsiteType, First.Equipment, First.CheckinTime, First.CheckoutTime,
                     First.MinOccupancy, First.MaxOccupancy, First.BookingUrl, SearchLists.Of(Nights), SearchLists.Of(Stays)));
             }

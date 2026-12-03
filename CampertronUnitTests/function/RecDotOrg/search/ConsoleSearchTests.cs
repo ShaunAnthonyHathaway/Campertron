@@ -213,11 +213,13 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             Assert.That(Run.Out, Does.Contain(MonthName(MonthA) + " (* = open)"), "the markers hide nothing");
         }
 
-        // TD-65 is not corrected by this phase: consecutive nights are still found at one campsite only
-        [Test]
-        public void ConsecutiveNights_StillOneCampsite_AsBefore()
+        // TD-65 (D160): by default two nights in a row at two campsites are a consecutive stay; with stayAtOneCampsite: true
+        // they are none, as before. Either way the Search shows what the console's former search shows
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ConsecutiveNights_FollowStayAtOneCampsite_AsTheFormerSearch(bool OneCampsite)
         {
-            WriteSearch("Two.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(20), Consecutive: 2);
+            WriteSearch("Two.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(20), Consecutive: 2, Extra: OneCampsite ? "stayAtOneCampsite: true\n" : null);
             List<string> Sites = SearchFixture.SiteIds(SearchFixture.Watchman, 8);
             string Body = SearchTestBase.MonthJson(MonthA, Sites, (Id, Day) => Id == Sites[0] && Day == 10 || Id == Sites[1] && Day == 11);
             Gov.Script(Url(SearchFixture.Watchman, MonthA), (R, T) => new SearchResponse(200, Body));
@@ -228,7 +230,18 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             LegacyConsoleSearch.Run(Settings(OutputType.UnitTest));
             (string Reference, _) = Take();
 
-            Assert.That(Shared.Out, Does.Contain("Done: 1 search, no matching availability."), "the two nights at two campsites are no stay");
+            if (OneCampsite)
+            {
+                Assert.That(Shared.Out, Does.Contain("Done: 1 search, no matching availability."), "the two nights at two campsites are no stay at one campsite");
+                Assert.That(Shared.Out, Does.Not.Contain(StayWording.MayChangeFact));
+            }
+            else
+            {
+                Assert.That(Shared.Out, Does.Not.Contain("no matching availability"));
+                Assert.That(Shared.Out, Does.Contain("Consecutive stay: Arrive "), "the two nights at two campsites are a consecutive stay");
+                Assert.That(Shared.Out, Does.Contain("at least 2 consecutive nights | may require changing campsites between nights"));
+                Assert.That(Shared.Out, Does.Contain(StayWording.NoneEveryNight));
+            }
             Assert.That(Regex.Replace(Shared.Out, @" \(\d+\.\ds\)", ""), Is.EqualTo(Regex.Replace(Reference, @" \(\d+\.\ds\)", "")));
         }
 

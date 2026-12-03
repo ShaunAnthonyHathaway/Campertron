@@ -9,11 +9,16 @@ namespace CampertronUnitTests.function.RecDotOrg.search
     // Watchman's campsites. recreation.gov is never reached: every month comes from FakeGov or RunData.SiteData.
     //
     // Before TD-65 every search of consecutive nights kept only runs of nights at one campsite: a stay whose nights were
-    // open only at different campsites was never found (B02, B09). Each case names its expectation by the campsite index
+    // open only at different campsites was never found (B02, B10). Each case names its expectation by the campsite index
     // and the day of month A or B ("0 A10" is campsite 0, the tenth of month A).
-    public class ConsecutiveStayBaselineTests : SearchTestBase
+    //
+    // Since TD-65's correction (D160) the cases are this abstract class's: ConsecutiveStayAtOneCampsiteTests runs every case
+    // with stayAtOneCampsite: true, and each expectation of the characterization holds unchanged (the setting keeps the former
+    // search exactly); ConsecutiveStayTests runs the same cases without the key, the default, where the cases marked virtual
+    // find what they find across campsites.
+    public abstract class ConsecutiveStayBaselineTests : SearchTestBase
     {
-        private List<string> Sites = new();
+        protected List<string> Sites = new();
 
         [SetUp]
         public void Pick()
@@ -21,14 +26,15 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             Sites = SearchFixture.SiteIds(SearchFixture.Watchman, 4);
         }
 
-        // the search file of a case: StartEndDate from First to Last, every weekday unless Weekdays says otherwise
-        protected virtual string Extra => string.Empty;
+        // the search file of a case: StartEndDate from First to Last, every weekday unless Weekdays says otherwise, with the
+        // subclass's lines (Extra) at its end
+        protected abstract string Extra { get; }
 
-        private string File(int Nights, DateTime First, DateTime Last, string Weekdays = "MTWTFSS") =>
+        protected string File(int Nights, DateTime First, DateTime Last, string Weekdays = "MTWTFSS") =>
             WriteSearch("Stay.yaml", SearchFixture.Watchman, First, Last, Consecutive: Nights, Extra: Extra, Weekdays: Weekdays);
 
         // the months, each campsite open on the nights listed ("0 A10"); a month in Fail answers HTTP 500
-        private Dictionary<string, string> Answer(IEnumerable<string> Open, DateTime[] Months, IEnumerable<DateTime>? Fail = null, IEnumerable<string>? Repeat = null)
+        protected Dictionary<string, string> Answer(IEnumerable<string> Open, DateTime[] Months, IEnumerable<DateTime>? Fail = null, IEnumerable<string>? Repeat = null)
         {
             HashSet<(string, DateTime)> Nights = Open.Select(Parse).ToHashSet();
             var Bodies = new Dictionary<string, string>();
@@ -47,7 +53,7 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             return Bodies;
         }
 
-        private (string, DateTime) Parse(string Night)
+        protected (string, DateTime) Parse(string Night)
         {
             string[] Parts = Night.Split(' ');
             DateTime Month = Parts[1][0] == 'A' ? MonthA : MonthB;
@@ -55,22 +61,22 @@ namespace CampertronUnitTests.function.RecDotOrg.search
         }
 
         // a night as a case writes it, from an opening
-        private string Name(string CampsiteId, DateTime Night) =>
+        protected string Name(string CampsiteId, DateTime Night) =>
             Sites.IndexOf(CampsiteId).ToString(CultureInfo.InvariantCulture) + " " + (Night.Month == MonthA.Month && Night.Year == MonthA.Year ? "A" : "B") + Night.Day.ToString(CultureInfo.InvariantCulture);
 
-        private List<string> Names(IEnumerable<SearchOpening> Openings) =>
+        private protected List<string> Names(IEnumerable<SearchOpening> Openings) =>
             Openings.Select(O => Name(O.CampsiteId, O.Night)).ToList();
 
-        private SearchResult Run(string FileName) => RunOf(PlanOf(FileName)).Searches.Single();
+        private protected SearchResult Run(string FileName) => RunOf(PlanOf(FileName)).Searches.Single();
 
         // the console's and the monitoring's path: its ConsecutiveDate values as cases write them, sorted
-        private List<string> ConsolePath(string FileName, Dictionary<string, string> Months, OutputType Output = OutputType.HtmlFile) =>
+        protected List<string> ConsolePath(string FileName, Dictionary<string, string> Months, OutputType Output = OutputType.HtmlFile) =>
             ConsoleStream(FileName, Output, Months)
                 .Where(V => V.Kind == ConsoleConfig.OutputKind.ConsecutiveDate)
                 .Select(V => Name(V.Metadata!.CampsiteID!, V.Metadata.Date!.Value.Date))
                 .OrderBy(N => N, StringComparer.Ordinal).ToList();
 
-        private static List<string> Sorted(params string[] Names) => Names.OrderBy(N => N, StringComparer.Ordinal).ToList();
+        protected static List<string> Sorted(params string[] Names) => Names.OrderBy(N => N, StringComparer.Ordinal).ToList();
 
         [Test]
         public void B01_OneCampsiteEveryNight_IsFound()
@@ -233,7 +239,7 @@ namespace CampertronUnitTests.function.RecDotOrg.search
 
         // a month that could not be checked is never a month without availability
         [Test]
-        public void B13_AMonthNotChecked_LeavesTheStaysOfTheOtherMonth()
+        public virtual void B13_AMonthNotChecked_LeavesTheStaysOfTheOtherMonth()
         {
             int LastA = DateTime.DaysInMonth(MonthA.Year, MonthA.Month);
             string F = File(2, MonthA, MonthB.AddMonths(1).AddDays(-1));
@@ -284,5 +290,12 @@ namespace CampertronUnitTests.function.RecDotOrg.search
 
             Assert.That(ConsolePath(F, Months, OutputType.Email), Is.EqualTo(Names(Result.Openings).OrderBy(N => N, StringComparer.Ordinal).ToList()));
         }
+    }
+
+    // the characterization's cases with stayAtOneCampsite: true (on master 20d2863 every file stayed at one campsite, without
+    // the key): each expectation holds unchanged
+    public sealed class ConsecutiveStayAtOneCampsiteTests : ConsecutiveStayBaselineTests
+    {
+        protected override string Extra => "stayAtOneCampsite: true\n";
     }
 }

@@ -176,7 +176,7 @@ namespace CampertronUnitTests.function.Base
             XDocument Html = Document(Content.Html);
 
             Assert.That(Html.Descendants("h3").Select(p => p.Value), Is.EqualTo(new[] { "Site C010" }));
-            Assert.That(Html.Descendants("p").Select(p => p.Value), Does.Contain("Dates shown belong to runs of at least 2 consecutive available dates."));
+            Assert.That(Html.Descendants("p").Select(p => p.Value), Does.Contain("Dates shown belong to runs of at least 2 consecutive available dates at one campsite."));
             Assert.That(Html.Descendants("li").Select(p => p.Value), Is.EqualTo(new[] { "Friday, 11/27/2026", "Saturday, 11/28/2026" }));
             Assert.That(Html.Descendants("a").Select(p => (string)p.Attribute("href")!), Is.EqualTo(new[] { ResultsHtml.BookingUrlPrefix + "333" }));
             string[] Text = Content.Text.Split("\r\n");

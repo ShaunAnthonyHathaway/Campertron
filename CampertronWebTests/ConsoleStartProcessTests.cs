@@ -460,8 +460,9 @@ namespace CampertronWebTests
                 "showMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\nconsecutiveDays: 1\n";
             File.WriteAllText(Alpha, AlphaText);
             const string List = "Choose a number from 1 to 4: ";
-            const string Clean = "Choose a number from 1 to 13: ";
-            const string Edited = "Choose a number from 1 to 15: ";
+            //TD-65 (D160): Stay at one campsite without moving is the form's twelfth field, so Save is choice 13
+            const string Clean = "Choose a number from 1 to 14: ";
+            const string Edited = "Choose a number from 1 to 16: ";
 
             Console.StartOnTerminal(new[] { "--interactive" });
             Assert.That(Console.WaitFor(Choose), Is.True, Console.Out);
@@ -481,7 +482,7 @@ namespace CampertronWebTests
             Assert.That(Console.WaitFor("New value (optional, Enter leaves it empty): ", 2), Is.True, Console.Out);
             Console.Type("  Weekend trip  \r");
             Assert.That(Console.WaitFor(Edited), Is.True, Console.Out);
-            Console.Type("12\r");
+            Console.Type("13\r");
             Assert.That(Console.WaitFor("Save Alpha.yaml now? [y/N]: "), Is.True, Console.Out);
             Console.Type("y\r");
             Assert.That(Console.WaitFor("Info: Saved Alpha.yaml."), Is.True, Console.Out);

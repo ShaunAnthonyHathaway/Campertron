@@ -201,6 +201,16 @@ namespace CampertronLibrary.function.Base
                     case ResultsHtml.DateGroup Group:
                         AppendDateGroup(Html, Group, "h3", Model, Culture);
                         break;
+                    case ResultsHtml.StayBlock Stay:
+                        // a stay across campsites (TD-65): its dates, whether one campsite is open every night, its nights
+                        Html.Append("<h3 class=\"").Append(Accent).Append("\" style=\"margin:20px 0 8px;font-size:18px;line-height:1.3;color:#1d5c3a\">")
+                            .Append(ResultsHtml.StayHeading(Stay, Culture)).Append("</h3>\n");
+                        Html.Append("<p style=\"margin:4px 0\">").Append(E(EveryNightText(Stay))).Append("</p>\n");
+                        foreach (ResultsHtml.DateGroup Night in Stay.NightGroups)
+                        {
+                            AppendDateGroup(Html, Night, "h4", Model, Culture);
+                        }
+                        break;
                     case ResultsHtml.NoteBlock Note:
                         Html.Append("<p").Append(Muted("margin:4px 0;white-space:pre-wrap;font-size:14px;")).Append('>').Append(E(Note.Text)).Append("</p>\n");
                         break;
@@ -373,6 +383,15 @@ namespace CampertronLibrary.function.Base
                     case ResultsHtml.DateGroup Group:
                         AppendTextDateGroup(Text, Group, Model, Culture);
                         break;
+                    case ResultsHtml.StayBlock Stay:
+                        string Heading = StayWording.Stay(DateLine(Stay.FirstNight, Culture), DateLine(Stay.Checkout, Culture), Stay.Nights, Culture);
+                        Text.Append('\n').Append(Heading).Append('\n').Append(new string('=', Math.Max(3, Heading.Length))).Append('\n');
+                        Text.Append(T(EveryNightText(Stay))).Append('\n');
+                        foreach (ResultsHtml.DateGroup Night in Stay.NightGroups)
+                        {
+                            AppendTextDateGroup(Text, Night, Model, Culture);
+                        }
+                        break;
                     case ResultsHtml.NoteBlock Note:
                         Text.Append('\n').Append(T(Note.Text)).Append('\n');
                         break;
@@ -433,7 +452,9 @@ namespace CampertronLibrary.function.Base
             string.IsNullOrWhiteSpace(Header.CampgroundID) ? null : "Campground ID " + Header.CampgroundID);
 
         private static string ConsecutiveText(OutputMetadata Header, CultureInfo Culture) =>
-            "Dates shown belong to runs of at least " + Header.ConsecutiveDays.ToString(Culture) + " consecutive available dates.";
+            StayWording.ResultsNote(Header.ConsecutiveDays, Header.StayAtOneCampsite, Culture);
+
+        private static string EveryNightText(ResultsHtml.StayBlock Stay) => StayWording.EveryNight(Stay.EveryNight().Select(ResultsHtml.SiteName).ToList());
 
         private static string CountsText(ResultsHtml.SearchModel Model, CultureInfo Culture) =>
             ResultsHtml.Count(Model.Entries, "availability entry", "availability entries", Culture) + " for " +

@@ -169,6 +169,11 @@ public class CampertronConfig
     public List<String>? IncludeCampsiteType { get; set; }
     public List<String>? ExcludeCampsiteType { get; set; }
     public int ConsecutiveDays { get; set; }
+    //stayAtOneCampsite (TD-65, D160; business-rules §1, §4): with consecutiveDays above 1, true keeps only stays whose every
+    //night is open at one campsite ("Stay at one campsite without moving"); false, and a search file without the key (every
+    //file written before TD-65), finds a stay whose every night has at least one open campsite, which may require changing
+    //campsites between nights. Written as anything but a YAML boolean, the file can't be loaded, as any setting's wrong type
+    public bool StayAtOneCampsite { get; set; }
     public bool ShowThisDay(String DayToEvaluate)
     {
         bool ReturnBool = false;

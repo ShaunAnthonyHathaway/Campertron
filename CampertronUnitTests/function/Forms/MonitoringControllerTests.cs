@@ -3,6 +3,7 @@ using System.Net.Mail;
 using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.RecDotOrg.monitoring;
+using CampertronUnitTests.function.Base;
 using CampertronUnitTests.function.RecDotOrg.monitoring;
 
 namespace CampertronUnitTests.function.Forms
@@ -139,6 +140,35 @@ namespace CampertronUnitTests.function.Forms
 
         private string Snapshot() => string.Join("\n", Directory.GetFileSystemEntries(ConfigPath, "*", SearchOption.AllDirectories).OrderBy(P => P, StringComparer.Ordinal)
             .Select(P => Path.GetRelativePath(ConfigPath, P) + (File.Exists(P) ? " " + new FileInfo(P).Length : "")));
+
+        // TD-65 (D160): the last check's searches (the Monitoring tab's, the monitoring page's and the console's) are read with
+        // each search's own stayAtOneCampsite: consecutive stays that may require changing campsites, or stays at one campsite
+        [Test]
+        public void TheLastChecksSearches_AreReadWithTheirOwnStayAtOneCampsite()
+        {
+            MonitoringController Controller = NewController();
+            var Night = new DateTime(2027, 7, 10);
+            var Moving = new CampertronConfig { DisplayName = "Moving", CampgroundID = "232445", ConsecutiveDays = 2 };
+            var One = new CampertronConfig { DisplayName = "One", CampgroundID = "232445", ConsecutiveDays = 2, StayAtOneCampsite = true };
+            var MovingValues = OutputStreams.Header("Moving", ConsecutiveDays: 2, StayAtOneCampsite: false);
+            MovingValues.AddRange(OutputStreams.Stay(OutputStreams.Hit("101", "A001", Night), OutputStreams.Hit("102", "A002", Night.AddDays(1))));
+            var OneValues = OutputStreams.Header("One", ConsecutiveDays: 2);
+            OneValues.AddRange(OutputStreams.ConsecutiveSite(OutputStreams.Hit("103", "A003", Night), OutputStreams.Hit("103", "A003", Night.AddDays(1))));
+
+            MonitoringControlCheck Check = Controller.Snapshot(new MonitoringEvent(MonitoringEventKind.CheckReported)
+            {
+                Checked = new[] { new MonitoringCheckedSearch(One, OneValues), new MonitoringCheckedSearch(Moving, MovingValues) }
+            });
+
+            ResultSearchViewModel Across = Check.Searches.Single(S => S.Title == "Moving"), Fixed_ = Check.Searches.Single(S => S.Title == "One");
+            Assert.That(Across.AcrossCampsites, Is.True);
+            Assert.That(Across.Rows[0], Is.InstanceOf<ResultAcrossStayRow>());
+            Assert.That(((ResultAcrossStayRow)Across.Rows[0]).EveryNightText, Is.EqualTo(StayWording.NoneEveryNight));
+            Assert.That(Across.CountsText, Does.EndWith(StayWording.MayChange));
+            Assert.That(Fixed_.AcrossCampsites, Is.False);
+            Assert.That(Fixed_.Rows[0], Is.InstanceOf<ResultSiteRow>());
+            Assert.That(Fixed_.CountsText, Is.EqualTo("1 campsite with at least 2 nights in a row (2 nights in all)"));
+        }
 
         // ---- a start, its check, Stop ----
 

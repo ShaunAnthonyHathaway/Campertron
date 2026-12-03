@@ -95,6 +95,28 @@ namespace CampertronLibrary.function.Base
         {
             public string Text = string.Empty;
         }
+        // a stay of consecutive nights across campsites (TD-65, D160): its nights in date order, each with its campsites
+        internal sealed class StayBlock : Block
+        {
+            public DateTime FirstNight;
+            public int Nights;
+            public List<DateGroup> NightGroups = new List<DateGroup>();
+            public DateTime Checkout => FirstNight.AddDays(Nights);
+            // the campsites open every night of the stay, by campsite ID (ordinal), in the first night's order
+            public List<OutputMetadata> EveryNight()
+            {
+                if (NightGroups.Count == 0)
+                {
+                    return new List<OutputMetadata>();
+                }
+                HashSet<string> Common = new HashSet<string>(NightGroups[0].Hits.Select(p => p.CampsiteID ?? string.Empty), StringComparer.Ordinal);
+                foreach (DateGroup Night in NightGroups.Skip(1))
+                {
+                    Common.IntersectWith(Night.Hits.Select(p => p.CampsiteID ?? string.Empty));
+                }
+                return NightGroups[0].Hits.Where(p => Common.Contains(p.CampsiteID ?? string.Empty)).ToList();
+            }
+        }
         internal sealed class SearchModel
         {
             public string Id = string.Empty;
@@ -116,6 +138,7 @@ namespace CampertronLibrary.function.Base
             MonthBlock? CurrentMonth = null;
             DateGroup? CurrentGroup = null;
             SiteCard? CurrentCard = null;
+            StayBlock? CurrentStay = null;
             StringBuilder Pending = new StringBuilder();
             List<OutputMetadata> AllResults = new List<OutputMetadata>();
 
@@ -129,6 +152,7 @@ namespace CampertronLibrary.function.Base
                     CurrentMonth = null;
                     CurrentGroup = null;
                     CurrentCard = null;
+                    CurrentStay = null;
                 }
             }
 
@@ -162,6 +186,7 @@ namespace CampertronLibrary.function.Base
                         Model.Blocks.Add(CurrentMonth);
                         CurrentGroup = null;
                         CurrentCard = null;
+                        CurrentStay = null;
                         break;
                     case OutputKind.NoEntries:
                         DateTime EmptyMonth = Meta.Date ?? DateTime.MinValue;
@@ -174,6 +199,7 @@ namespace CampertronLibrary.function.Base
                         Model.HasEmptyMonth = true;
                         CurrentGroup = null;
                         CurrentCard = null;
+                        CurrentStay = null;
                         break;
                     case OutputKind.Availability:
                         DateTime? HitDate = Meta.Date?.Date;
@@ -192,11 +218,31 @@ namespace CampertronLibrary.function.Base
                         CurrentGroup.Hits.Add(Meta);
                         AllResults.Add(Meta);
                         CurrentCard = null;
+                        CurrentStay = null;
                         break;
                     case OutputKind.ConsecutiveSite:
                         CurrentCard = new SiteCard { Site = Meta };
                         Model.Blocks.Add(CurrentCard);
                         CurrentGroup = null;
+                        CurrentStay = null;
+                        break;
+                    case OutputKind.ConsecutiveStay:
+                        CurrentStay = new StayBlock { FirstNight = (Meta.Date ?? DateTime.MinValue).Date, Nights = Meta.Nights };
+                        Model.Blocks.Add(CurrentStay);
+                        CurrentGroup = null;
+                        CurrentCard = null;
+                        break;
+                    case OutputKind.ConsecutiveDate when CurrentStay != null:
+                        // a night of a stay across campsites: its campsites in stream order (by campsite ID)
+                        DateTime? Night = Meta.Date?.Date;
+                        DateGroup? NightGroup = CurrentStay.NightGroups.LastOrDefault();
+                        if (NightGroup == null || NightGroup.Date != Night)
+                        {
+                            NightGroup = new DateGroup { Date = Night };
+                            CurrentStay.NightGroups.Add(NightGroup);
+                        }
+                        NightGroup.Hits.Add(Meta);
+                        AllResults.Add(Meta);
                         break;
                     case OutputKind.ConsecutiveDate:
                         if (CurrentCard == null)
@@ -247,7 +293,7 @@ namespace CampertronLibrary.function.Base
                 }
                 if (Header.ConsecutiveDays > 1)
                 {
-                    Html.Append("<p class=\"muted\">").Append(E("Dates shown belong to runs of at least " + Header.ConsecutiveDays.ToString(Culture) + " consecutive available dates.")).Append("</p>\n");
+                    Html.Append("<p class=\"muted\">").Append(E(StayWording.ResultsNote(Header.ConsecutiveDays, Header.StayAtOneCampsite, Culture))).Append("</p>\n");
                 }
             }
 
@@ -305,6 +351,9 @@ namespace CampertronLibrary.function.Base
                     case DateGroup Group:
                         RenderDateGroup(Html, Group, "h3", Model, Culture);
                         break;
+                    case StayBlock Stay:
+                        RenderStay(Html, Stay, Model, Culture);
+                        break;
                     case NoteBlock Note:
                         Html.Append("<p class=\"note\">").Append(E(Note.Text)).Append("</p>\n");
                         break;
@@ -333,6 +382,23 @@ namespace CampertronLibrary.function.Base
             }
             Html.Append("</ul>\n");
         }
+
+        // a stay across campsites (TD-65): its dates and length, whether one campsite is open every night, then each night
+        // with its campsites, as single nights are shown
+        private static void RenderStay(StringBuilder Html, StayBlock Stay, SearchModel Model, CultureInfo Culture)
+        {
+            Html.Append("<div class=\"stay\">\n<h3 class=\"stay\">").Append(StayHeading(Stay, Culture)).Append("</h3>\n");
+            Html.Append("<p>").Append(E(StayWording.EveryNight(Stay.EveryNight().Select(SiteName).ToList()))).Append("</p>\n");
+            foreach (DateGroup Night in Stay.NightGroups)
+            {
+                RenderDateGroup(Html, Night, "h4", Model, Culture);
+            }
+            Html.Append("</div>\n");
+        }
+
+        // "Arrive <time>Friday, 6/5/2026</time>, leave <time>Monday, 6/8/2026</time> · 3 nights", every part encoded
+        internal static string StayHeading(StayBlock Stay, CultureInfo Culture) =>
+            E(StayWording.Stay("{arrive}", "{leave}", Stay.Nights, Culture)).Replace("{arrive}", DateElement(Stay.FirstNight, Culture)).Replace("{leave}", DateElement(Stay.Checkout, Culture));
 
         private static void RenderSiteCard(StringBuilder Html, SiteCard Card, SearchModel Model, CultureInfo Culture)
         {
@@ -484,6 +550,7 @@ li.site h3{margin:0 0 .25rem;color:var(--text)}
 .equipment{font-size:.875rem}
 .label{margin-top:.5rem;font-weight:600}
 ul.dates{margin:.125rem 0 .5rem;padding-left:1.25rem}
+div.stay{border-left:4px solid var(--border);padding-left:.75rem;margin:1rem 0}
 .empty{border-left:4px solid var(--empty-border);background:var(--empty-bg);padding:.625rem .875rem;border-radius:.25rem;margin:.5rem 0}
 .note{white-space:pre-wrap;color:var(--muted);font-size:.875rem}
 footer.page{padding-top:.5rem;padding-bottom:2rem;color:var(--muted);font-size:.875rem}

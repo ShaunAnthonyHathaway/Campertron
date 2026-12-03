@@ -78,7 +78,9 @@ namespace CampertronUnitTests.function.RecDotOrg.api
                 ShowMonday = true, ShowTuesday = true, ShowWednesday = true, ShowThursday = true, ShowFriday = true, ShowSaturday = true, ShowSunday = true,
                 IncludeEquipment = new(), ExcludeEquipment = new(), IncludeSites = new(), ExcludeSites = new(),
                 IncludeAttributes = new(), ExcludeAttributes = new(), IncludeCampsiteType = new(), ExcludeCampsiteType = new(),
-                ConsecutiveDays = ConsecutiveDays
+                ConsecutiveDays = ConsecutiveDays,
+                //this suite's runs of nights are each at one campsite, as every search's were before TD-65 (D160)
+                StayAtOneCampsite = true
             };
             Search.GenerateSearchData();
             return Search;

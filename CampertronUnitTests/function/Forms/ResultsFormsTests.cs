@@ -374,10 +374,10 @@ namespace CampertronUnitTests.function.Forms
             new SearchOpening(Id, Name, "Loop A", "STANDARD NONELECTRIC", new[] { "Tent", " ", "RV" }, Night, "2:00 PM", "12:00 PM", 1, 6, CampsiteSearch.BookingUrl(Id));
 
         private static SearchResult Result(SearchState State, IReadOnlyList<SearchOpening> Openings, IReadOnlyList<SearchSite>? Sites = null, int Consecutive = 1,
-            IReadOnlyList<SearchMonthResult>? Months = null) =>
+            IReadOnlyList<SearchMonthResult>? Months = null, bool OneCampsite = false) =>
             new SearchResult("Alpha.yaml", " First trip ", true, "232447", "UPPER PINES", "Yosemite National Park", Consecutive, State, 2, 2,
                 Months ?? new[] { new SearchMonthResult(new DateTime(2027, 7, 1), true, null) }, Openings, Sites ?? Array.Empty<SearchSite>(),
-                Array.Empty<SearchIssue>(), Array.Empty<ConfigDiagnostic>());
+                Array.Empty<SearchIssue>(), Array.Empty<ConfigDiagnostic>()) { StayAtOneCampsite = OneCampsite };
 
         [Test]
         public void SingleNights_AreRowsByDate_EachDatesCampsitesUnderIt()
@@ -418,7 +418,8 @@ namespace CampertronUnitTests.function.Forms
             DateTime First = new DateTime(2027, 7, 2);
             var Site = new SearchSite("101", "086", "Loop A", null, new[] { "Tent" }, null, null, null, 4, CampsiteSearch.BookingUrl("101"),
                 new[] { First, First.AddDays(1), First.AddDays(5), First.AddDays(6), First.AddDays(7) }, new[] { new SearchStay(First.AddDays(5), 3), new SearchStay(First, 2) });
-            var Shown = new ResultSearchViewModel(Result(SearchState.Complete, Enumerable.Range(0, 5).Select(i => Opening("101", First.AddDays(i))).ToList(), new[] { Site }, Consecutive: 2), false);
+            var Shown = new ResultSearchViewModel(Result(SearchState.Complete, Enumerable.Range(0, 5).Select(i => Opening("101", First.AddDays(i))).ToList(), new[] { Site }, Consecutive: 2,
+                OneCampsite: true), false);
 
             Assert.That(Shown.CountsText, Is.EqualTo("1 campsite with at least 2 nights in a row (5 nights in all)"));
             Assert.That(Shown.Rows.Select(R => R.GetType()), Is.EqualTo(new[] { typeof(ResultSiteRow), typeof(ResultStayRow), typeof(ResultStayRow) }));

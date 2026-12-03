@@ -210,7 +210,7 @@ namespace CampertronUnitTests.function.Base
                                               OutputStreams.Hit("4398", "114", new DateTime(2026, 11, 21), "Juniper Loop", "RV NONELECTRIC")));
             XElement Section = Parse(Render(Search)).Descendants("section").Single();
 
-            Assert.That(Section.Elements("p").Any(p => p.Value == "Dates shown belong to runs of at least 2 consecutive available dates."), Is.True);
+            Assert.That(Section.Elements("p").Any(p => p.Value == "Dates shown belong to runs of at least 2 consecutive available dates at one campsite."), Is.True);
             Assert.That(Section.Elements("p").Single(p => Attr(p, "class") == "summary").Value, Is.EqualTo("4 availability entries for 2 sites on 4 dates"));
             List<XElement> Cards = Section.Element("ul")!.Elements("li").ToList();
             Assert.That(Cards.Select(c => c.Element("h3")!.Value), Is.EqualTo(new[] { "Site 086", "Site 114" }));

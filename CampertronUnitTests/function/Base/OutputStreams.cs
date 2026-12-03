@@ -20,10 +20,13 @@ namespace CampertronUnitTests.function.Base
                 PermittedEquipmentList = Equipment.Length > 0 ? Equipment.ToList() : new List<string> { "Tent", "CAR" }
             };
 
-        public static List<ConsoleConfig.ConsoleConfigValue> Header(string SearchName, string Park = "Zion National Park", string Campground = "WATCHMAN CAMPGROUND", string CampgroundId = "232445", int ConsecutiveDays = 1)
+        // StayAtOneCampsite: the fixtures' consecutive nights are runs at one campsite (ConsecutiveSite), as every search's were
+        // before TD-65 (D160); a stream of stays across campsites (Stay) says false
+        public static List<ConsoleConfig.ConsoleConfigValue> Header(string SearchName, string Park = "Zion National Park", string Campground = "WATCHMAN CAMPGROUND", string CampgroundId = "232445", int ConsecutiveDays = 1,
+            bool StayAtOneCampsite = true)
         {
             var Values = new List<ConsoleConfig.ConsoleConfigValue>();
-            var Config = new CampertronConfig { DisplayName = SearchName, CampgroundID = CampgroundId, ConsecutiveDays = ConsecutiveDays };
+            var Config = new CampertronConfig { DisplayName = SearchName, CampgroundID = CampgroundId, ConsecutiveDays = ConsecutiveDays, StayAtOneCampsite = StayAtOneCampsite };
             Cache.WriteProgress(new ReturnParkCampground { ParkName = Park, CampsiteName = Campground }, ref Values, Config);
             return Values;
         }
@@ -48,6 +51,20 @@ namespace CampertronUnitTests.function.Base
 
         // consecutiveDays > 1, as FilterConsecutiveDays writes one campsite: the site part (values 4-9) of its first
         // entry, the date part (values 0-3) of every entry in the order given, then an empty line
+        // TD-65 (D160): a stay across campsites as FilterStaysAcrossCampsites writes it: its ConsecutiveStay value, then each
+        // opening's date part in the given order (by night, each night's campsites by campsite ID), then a blank line
+        public static List<ConsoleConfig.ConsoleConfigValue> Stay(params AvailabilityData[] Entries)
+        {
+            List<DateTime> Nights = Entries.Select(p => p.CampsiteAvailableDate!.Value.Date).Distinct().OrderBy(p => p).ToList();
+            var Values = AvailabilityApi.StayValues(Nights[0], Nights.Count);
+            foreach (AvailabilityData Entry in Entries)
+            {
+                Values.AddRange(AvailabilityApi.AvailabilityValues(Entry, "12:00 PM", "11:00 AM", true).Take(4));
+            }
+            Values.Add(CampsiteConfig.AddConsoleConfigItem(true));
+            return Values;
+        }
+
         public static List<ConsoleConfig.ConsoleConfigValue> ConsecutiveSite(params AvailabilityData[] Entries)
         {
             var PerEntry = Entries.Select(p => AvailabilityApi.AvailabilityValues(p, "12:00 PM", "11:00 AM", true)).ToList();

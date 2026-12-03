@@ -466,6 +466,47 @@ namespace CampertronGUITests
             Window.Close();
         }
 
+        // TD-65 (D160): Stay at one campsite without moving, a check box beside Consecutive nights: not checked for a file
+        // without the key, written by Save only when checked, the file's comments kept
+        [AvaloniaTest]
+        public void StayAtOneCampsite_IsACheckBox_SavedOnlyWhenChecked()
+        {
+            var (Window, _, Searches) = ShowSearches();
+            Searches.SelectedFile = Searches.Files.Single(F => F.FileName == "Alpha.yaml");
+            Settle(Window);
+            CheckBox Box = Find<CheckBox>(Window, "StayAtOneCampsiteCheckBox");
+            Assert.That(Box.IsChecked, Is.False);
+            Assert.That(AutomationProperties.GetName(Box), Is.EqualTo("Stay at one campsite without moving (stayAtOneCampsite)"));
+            Assert.That(AutomationProperties.GetHelpText(Box), Is.EqualTo(StayWording.OneCampsiteHint));
+            Assert.That(Box.IsEffectivelyEnabled, Is.True);
+            Control Editor = Find<SearchFileView>(Window, "SearchEditor");
+            Assert.That(Editor.GetVisualDescendants().OfType<TextBlock>().Any(T => T.Text == StayWording.OneCampsiteHint && T.IsEffectivelyVisible), Is.True,
+                "the explanation is shown under the check box, not only in a tooltip or to assistive technology");
+
+            // Revert gives the file's value back
+            Box.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(Searches.SelectedFile!.IsDirty, Is.True);
+            Click(In<Button>(Editor, "RevertButton"));
+            Assert.That(Box.IsChecked, Is.False);
+            Assert.That(File.ReadAllText(In("Alpha.yaml")), Does.Not.Contain("stayAtOneCampsite"), "Revert writes nothing");
+
+            Box.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            Click(In<Button>(Editor, "SaveButton"));
+            string Saved = File.ReadAllText(In("Alpha.yaml"));
+            Assert.That(Saved, Does.Contain("stayAtOneCampsite: true\n").And.Contain("  # the trip\n").And.Contain("# end\n"));
+            Assert.That(Yaml.LoadSettingsText<CampertronConfig>(Saved)!.StayAtOneCampsite, Is.True);
+
+            // Reload shows the file as saved, and a file changed on disk as it is now
+            Click(In<Button>(Editor, "ReloadButton"));
+            Assert.That(Find<CheckBox>(Window, "StayAtOneCampsiteCheckBox").IsChecked, Is.True, "reloaded: as saved");
+            File.WriteAllText(In("Alpha.yaml"), Saved.Replace("stayAtOneCampsite: true", "stayAtOneCampsite: false"));
+            Click(In<Button>(Editor, "ReloadButton"));
+            Assert.That(Find<CheckBox>(Window, "StayAtOneCampsiteCheckBox").IsChecked, Is.False, "reloaded: as the file says");
+            Window.Close();
+        }
+
         // 40, 41: Save As writes the edited search to a new file and opens it; the source keeps what is on disk
         [AvaloniaTest]
         public void SaveAs_WritesTheEditedSearchToANewFile()

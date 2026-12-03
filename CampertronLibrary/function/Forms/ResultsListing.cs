@@ -53,6 +53,11 @@ namespace CampertronLibrary.function.Forms
             bool HeadingHasRows = false;
             foreach (ResultRow Row in Search.Rows)
             {
+                if (Row is ResultAcrossStayRow)
+                {
+                    //TD-65: a stay across campsites is no unit of its own; its nights' headings carry it (ResultDateRow.Stay)
+                    continue;
+                }
                 if (Row is ResultDateRow || Row is ResultSiteRow)
                 {
                     if (Heading != null && !HeadingHasRows)
@@ -83,7 +88,9 @@ namespace CampertronLibrary.function.Forms
             {
                 if (Open == null || !ReferenceEquals(Open.Heading, UnitHeading))
                 {
-                    Open = new ResultsListingGroup(UnitHeading);
+                    //a night of a stay across campsites shows the stay above it when it is the stay's first on this page
+                    ResultAcrossStayRow? Stay = (UnitHeading as ResultDateRow)?.Stay;
+                    Open = new ResultsListingGroup(UnitHeading, Stay != null && !ReferenceEquals(Stay, (Open?.Heading as ResultDateRow)?.Stay));
                     Groups.Add(Open);
                 }
                 if (Row != null)
@@ -95,15 +102,17 @@ namespace CampertronLibrary.function.Forms
         }
     }
 
-    // A night (single nights) or a campsite (consecutive nights) and its rows on one page. A campsite's booking link is the
-    // group's; a night's campsites have one each.
+    // A night (single nights, or since TD-65 a night of a stay across campsites) or a campsite (consecutive nights at one
+    // campsite) and its rows on one page. A campsite's booking link is the group's; a night's campsites have one each.
     public sealed class ResultsListingGroup
     {
         private readonly List<ResultsListingItem> _Items = new List<ResultsListingItem>();
 
-        internal ResultsListingGroup(ResultRow Heading)
+        internal ResultsListingGroup(ResultRow Heading, bool StartsStay = false)
         {
             this.Heading = Heading;
+            Stay = (Heading as ResultDateRow)?.Stay;
+            this.StartsStay = StartsStay;
             Site = Heading as ResultSiteRow;
             HeadingText = Heading switch
             {
@@ -118,6 +127,10 @@ namespace CampertronLibrary.function.Forms
         public string HeadingText { get; }
         // the campsite of consecutive nights (its ID, its stays and nights, its details), or null for a night
         public ResultSiteRow? Site { get; }
+        // TD-65: the stay across campsites this night belongs to, or null; StartsStay: the stay's heading goes above this
+        // group (its first night on the page)
+        public ResultAcrossStayRow? Stay { get; }
+        public bool StartsStay { get; }
         public ResultsLink? Link { get; }
         public IReadOnlyList<ResultsListingItem> Items => _Items;
 

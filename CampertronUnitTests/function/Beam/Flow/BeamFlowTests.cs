@@ -275,6 +275,26 @@ namespace CampertronUnitTests.function.Beam.Flow
             Assert.That(TransferApply.Apply(FromBeam, FromBeam.Revision, TransferApplyTestBase.Idle).Outcome, Is.EqualTo(TransferApplyOutcome.Refused));
         }
 
+        // TD-65 (D160): a search's stayAtOneCampsite arrives as its file says it, and the apply writes it unchanged
+        [Test]
+        public async Task ABeamedSearch_KeepsStayAtOneCampsite_ByteForByte()
+        {
+            const string OneCampsite = "displayName: One\nautoRun: true\ncampgroundID: '232447'\nconsecutiveDays: 2\nstayAtOneCampsite: true\n";
+            File.WriteAllText(Path.Join(Sender, "One.yaml"), OneCampsite);
+            using var Rx = new BeamApplication();
+            using var Tx = new BeamApplication();
+            var Selection = new TransferExportSelection { Searches = new[] { "One.yaml", "Trip.yaml" } };
+            (BeamSendOutcome Sent, _, BeamReceivedPackage? Received) = await Beam(Rx, Tx, Selection);
+            Assert.That(Sent.Delivered, Is.True, Sent.ToString());
+            TransferPackage Package = Received!.Use()!;
+            Assert.That(Package.Entries.Single(E => E.Name == "One.yaml").Text, Is.EqualTo(OneCampsite));
+            TransferPreview Preview = TransferImport.Preview(Receiver, Package);
+            TransferApplyResult Applied = TransferApply.Apply(Preview, Preview.Revision, TransferApplyTestBase.Idle);
+            Assert.That(Applied.Applied, Is.True, Applied.ToString());
+            Assert.That(File.ReadAllText(Path.Join(Receiver, "One.yaml")), Is.EqualTo(OneCampsite));
+            Assert.That(File.ReadAllText(Path.Join(Receiver, "Trip.yaml")), Is.EqualTo(TransferApplyTestBase.PackageSearch), "a file without the key gets none");
+        }
+
         // ---- refusals: what the receiver says, and the one byte the sender learns ----
 
         [Test]

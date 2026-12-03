@@ -212,12 +212,13 @@ namespace CampertronGUITests
 
         // a SearchResult made by the test (the presentation of GS1's model, without a run)
         public static SearchResult Result(string FileName, SearchState State, IEnumerable<SearchOpening> Openings, int Consecutive = 1,
-            IEnumerable<SearchMonthResult>? Months = null, IEnumerable<SearchIssue>? Issues = null, string? Campground = "PROBE CAMPGROUND", string? Park = "Campertron Probe Park")
+            IEnumerable<SearchMonthResult>? Months = null, IEnumerable<SearchIssue>? Issues = null, string? Campground = "PROBE CAMPGROUND", string? Park = "Campertron Probe Park",
+            bool OneCampsite = false)
         {
             List<SearchOpening> All = Openings.ToList();
             return new SearchResult(FileName, Path.GetFileNameWithoutExtension(FileName), true, RunProbe.CampgroundId, Campground, Park, Consecutive, State, 1, 1,
                 SearchLists.Of(Months ?? new[] { new SearchMonthResult(new DateTime(2027, 7, 1), true, null) }), SearchLists.Of(All), CampsiteSearch.SitesOf(All),
-                SearchLists.Of(Issues ?? Array.Empty<SearchIssue>()), SearchLists.Empty<ConfigDiagnostic>());
+                SearchLists.Of(Issues ?? Array.Empty<SearchIssue>()), SearchLists.Empty<ConfigDiagnostic>()) { StayAtOneCampsite = OneCampsite };
         }
 
         public static SearchOpening Opening(string Id, DateTime Night, string? Name = "001", string? Loop = "A", string? Type = "STANDARD NONELECTRIC",

@@ -156,6 +156,13 @@
 							<DataTemplate DataType="forms:ResultStayRow">
 								<TextBlock Margin="12,0,0,0" Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text}" />
 							</DataTemplate>
+							<!-- TD-65: a consecutive stay across campsites, above its nights -->
+							<DataTemplate DataType="forms:ResultAcrossStayRow">
+								<StackPanel Margin="0,10,0,0">
+									<TextBlock Classes="sectionHeading" Margin="0" Text="{Binding Text}" TextWrapping="Wrap" />
+									<TextBlock Classes="secondary" Text="{Binding EveryNightText}" TextWrapping="Wrap" />
+								</StackPanel>
+							</DataTemplate>
 						</ListBox.DataTemplates>
 					</ListBox>
 					<StackPanel Name="CheckCampsiteActions" Spacing="4" IsVisible="{Binding HasSelectedRows}">

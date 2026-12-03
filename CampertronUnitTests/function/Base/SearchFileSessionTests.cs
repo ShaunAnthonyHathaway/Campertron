@@ -47,7 +47,7 @@ namespace CampertronUnitTests.function.Base
             "displayName", "autoRun", "campgroundID", "totalHumans", "searchBy", "searchValue", "searchValueDates",
             "showMonday", "showTuesday", "showWednesday", "showThursday", "showFriday", "showSaturday", "showSunday", "filterMatching",
             "includeEquipment", "excludeEquipment", "includeSites", "excludeSites", "includeAttributes", "excludeAttributes",
-            "includeCampsiteType", "excludeCampsiteType", "consecutiveDays"
+            "includeCampsiteType", "excludeCampsiteType", "consecutiveDays", "stayAtOneCampsite"
         };
 
         // the campground data the tests look campgrounds up in (exact FacilityID)
@@ -97,6 +97,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Session.Value("excludeSites"), Is.EqualTo(new[] { "A001", "B 002" }));
             Assert.That(Session.Value("excludeCampsiteType"), Is.Null, "a missing key");
             Assert.That(Session.Value("consecutiveDays"), Is.EqualTo(1));
+            Assert.That(Session.Value("stayAtOneCampsite"), Is.EqualTo(false), "a file without the key: stays may require changing campsites (TD-65, D160)");
+            Assert.That(Session.InFile("stayAtOneCampsite"), Is.False);
             Assert.That(SearchKeys.Where(Session.IsList), Is.EqualTo(new[] { "searchValueDates", "includeEquipment", "excludeEquipment", "includeSites", "excludeSites",
                 "includeAttributes", "excludeAttributes", "includeCampsiteType", "excludeCampsiteType" }));
             Assert.That(Session.Campground, Is.EqualTo(Campgrounds["232447"]));

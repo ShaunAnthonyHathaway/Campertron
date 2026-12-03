@@ -75,7 +75,7 @@ namespace CampertronUnitTests.function.Base
         internal const string GoldenRun =
             "== Mather weekends ==\n" +
             "MATHER CAMPGROUND, Grand Canyon National Park (ID 232490)\n" +
-            "at least 2 consecutive nights | 3 openings at 1 site on 3 dates | check-in 12:00 PM, check-out 11:00 AM\n" +
+            "at least 2 consecutive nights | one campsite for every night | 3 openings at 1 site on 3 dates | check-in 12:00 PM, check-out 11:00 AM\n" +
             "Equipment (all sites): Tent, CAR\n" +
             "\n" +
             "  086  Fir Loop (Sites 60-106), RV NONELECTRIC\n" +
@@ -142,9 +142,9 @@ namespace CampertronUnitTests.function.Base
         public void Run_At80Columns_WrapsOnlyTheListThatDoesNotFit()
         {
             string Expected = GoldenRun.Replace(
-                "at least 2 consecutive nights | 3 openings at 1 site on 3 dates | check-in 12:00 PM, check-out 11:00 AM\n",
-                "at least 2 consecutive nights | 3 openings at 1 site on 3 dates\n" +
-                "  check-in 12:00 PM, check-out 11:00 AM\n");
+                "at least 2 consecutive nights | one campsite for every night | 3 openings at 1 site on 3 dates | check-in 12:00 PM, check-out 11:00 AM\n",
+                "at least 2 consecutive nights | one campsite for every night\n" +
+                "  3 openings at 1 site on 3 dates | check-in 12:00 PM, check-out 11:00 AM\n");
 
             string Rendered = Render(80, true, Mather(), Nothing(), Zion());
 
@@ -159,6 +159,7 @@ namespace CampertronUnitTests.function.Base
 
             Assert.That(Rendered, Does.Contain(
                 "at least 2 consecutive nights\n" +
+                "  one campsite for every night\n" +
                 "  3 openings at 1 site on 3 dates\n" +
                 "  check-in 12:00 PM, check-out 11:00 AM\n"));
             Assert.That(Rendered, Does.Contain(
@@ -470,7 +471,7 @@ namespace CampertronUnitTests.function.Base
                 "\n" +
                 "  Mather weekends\n" +
                 "    MATHER CAMPGROUND, Grand Canyon National Park (ID 232490)\n" +
-                "    2 dates from 3/5/2027 to 3/12/2027 | Fri, Sat | at least 2 consecutive nights | 1 person\n" +
+                "    2 dates from 3/5/2027 to 3/12/2027 | Fri, Sat | at least 2 consecutive nights | may require changing campsites between nights | 1 person\n" +
                 "\n" +
                 "  Zion tents\n" +
                 "    WATCHMAN CAMPGROUND, Zion National Park (ID 232445)\n" +
@@ -489,7 +490,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Scope, Does.StartWith("Running 1 search:\n"));
             Assert.That(Scope, Does.EndWith(
                 "    2 dates from 3/5/2027 to 3/12/2027 | Fri, Sat\n" +
-                "      at least 2 consecutive nights | 2 people\n"));
+                "      at least 2 consecutive nights\n" +
+                "      may require changing campsites between nights\n" +
+                "      2 people\n"));
         }
 
         [Test]

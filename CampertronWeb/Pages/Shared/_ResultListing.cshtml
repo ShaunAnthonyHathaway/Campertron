@@ -9,7 +9,20 @@
 <div class="openings" role="group" aria-label="@ResultsWording.OpeningsName">
 @foreach (ResultsListingGroup G in L.Groups)
 {
+@if (G.StartsStay && G.Stay is ResultAcrossStayRow Stay)
+{
+@* TD-65: a consecutive stay across campsites, above its first night on the page *@
+<h4 class="stay">@Stay.Text</h4>
+<p class="hint">@Stay.EveryNightText</p>
+}
+@if (G.Stay != null)
+{
+<h5>@G.HeadingText</h5>
+}
+else
+{
 <h4>@G.HeadingText</h4>
+}
 @if (G.Site is ResultSiteRow Site)
 {
 <p class="hint">@Site.IdText · @Site.StaysText</p>
