@@ -71,8 +71,12 @@ Every later check starts with Load.RegenerateSearchDates, so relative dates foll
       │      → campsite-type include/exclude → FilterData (all other rules; Camp.History check for the monitoring only,
       │        not for consecutiveDays > 1, whose stays are checked whole: D104, TD-61) → own hits
       │        (the eight include/exclude lists: SearchFilters, OR semantics, the search's filterMatching, D51)
-      ├─ ConsecutiveDays > 1 → FilterConsecutiveDays (this search's own hits only, TD-04; the monitoring drops a stay only
-      │                         when every night of it has a Camp.History marker, D104)
+      ├─ ConsecutiveDays > 1 → since D160 (TD-65) FilterStaysAcrossCampsites by default: the longest runs of nights each with
+      │                         an open campsite, every campsite of each night kept (StayOrder: by night, then campsite ID),
+      │                         a ConsecutiveStay value per stay, no itinerary combined; the monitoring drops a stay only when
+      │                         every opening of it has a Camp.History marker
+      │                      → with stayAtOneCampsite: true, FilterConsecutiveDays (this search's own hits only, TD-04; the
+      │                         monitoring drops a stay only when every night of it has a Camp.History marker, D104)
       └─ its final hits → RunData.FilteredAvailableData (added, never replaced)
   MonitoringService.ReportCheck, written by MonitoringConsole (D90)  (Load.ReportResults: the same report, and a run's output by output type, for tests only)
     ├─ the monitoring's re-arm: NotificationHistory.Rearm (D104; removes the empty marker of each night the check saw
@@ -143,7 +147,8 @@ CampsiteSearch.Run(plan, IProgress<SearchProgress>?, CancellationToken, SearchHo
   CheckingAvailability: Parallel.ForEach search → AvailabilityApi.GetAvailabilitiesByCampground(search, RunData{Host}, own config)
       ProcessMonth → Host.GetMonth: fetch (≤ 3 requests, timeout, cancellable waits, block → no further request) or wait on the
                      month's signal → the console's parsing, filters (FilterData) and consecutive nights, with token checkpoints
-  BuildingResults: CampsiteSearch.OpeningsOf(the search's values: Kind/Metadata only) → SearchResult (months, openings, sites, issues)
+  BuildingResults: CampsiteSearch.OpeningsOf(the search's values: Kind/Metadata only) → SearchResult (months, openings, sites, issues;
+                   since D160 its StayAtOneCampsite and, across campsites, AcrossStays: SearchStays.Across, read from the openings)
   → SearchRunResult (status, times, request counts, results, issues; immutable)
 ```
 - [V] The run's configuration is its own: `OutputTo = HtmlFile` on the search path (no calendar values; `Load.UsesNotificationHistory` false, so `Camp.History` is never read; nothing writes it), `EmailConfig = null`; `Run` calls no `PostProcess`, `ReportResults` or `OutputResults`, so nothing is rendered, written, opened or sent, and it never reads `General.yaml` or `Email.yaml`. It never writes to the console (`ConsoleUi`) and never ends the process. The namespace is outside `…RecDotOrg.api`, which the GUI's tests forbid the GUI to reference; since GS2 (D46) the GUI's Results tab uses `CampsiteSearch` (§GUI data flow).
