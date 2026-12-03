@@ -92,7 +92,9 @@ namespace CampertronWebTests
             Assert.That(SettingsForm.Element(Alpha, "f-displayName")!.Attribute("value")?.Value, Is.EqualTo("First trip"));
             Assert.That(Alpha.Body, Does.Not.Contain(Host.Folder));
             foreach (string Other in new[] { "/searches/Alpha.yaml", "/searches/General.yaml", "/searches/Email.yaml", "/searches/Other.yml", "/searches/alpha.yaml.bak",
-                "/searches/Folder.yaml", "/searches/..%2FGeneral.yaml", "/searches/%2Fetc%2Fpasswd", "/searches/alpha.yaml/extra", "/searches/Missing.yaml" })
+                "/searches/Folder.yaml", "/searches/..%2FGeneral.yaml", "/searches/%2Fetc%2Fpasswd", "/searches/alpha.yaml/extra", "/searches/Missing.yaml",
+                // a path that ends in a listed file's name is no listed name (phase 23c, the control SX29)
+                "/searches/sub%2Falpha.yaml", "/searches/..%2Falpha.yaml", "/searches/.%2Falpha.yaml" })
             {
                 Assert.That((await Owner.Get(Other)).Status, Is.EqualTo(HttpStatusCode.NotFound), Other);
             }
