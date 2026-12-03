@@ -1310,8 +1310,9 @@ namespace CampertronLibrary.function.Base
         }
     }
 
-    // New search (CM6, decision D44): a search file the user names, created in the settings folder with the example
-    // search's settings, not enabled (Yaml.CreateSampleSearchFile), create-only. Nothing is searched or run.
+    // New search (CM6, decision D44): a search file the user names, created in the settings folder at once, create-only,
+    // since TD-66 (D161) as the blank search (Yaml.CreateBlankSearchFile), not enabled; every host's New search and guided
+    // setup comes here. Nothing is searched or run.
     internal static class SearchFiles
     {
         // Place names where the host's user runs a search on request (D138: the Results tab by default, the interactive
@@ -1330,7 +1331,7 @@ namespace CampertronLibrary.function.Base
             }
             try
             {
-                if (!Yaml.CreateSampleSearchFile(Path.Join(ConfigPath, Name), null))
+                if (!Yaml.CreateBlankSearchFile(Path.Join(ConfigPath, Name), null))
                 {
                     return new ConfigEditResult(false, $"{Name} was created by another program meanwhile; it was not written over.");
                 }
@@ -1340,7 +1341,7 @@ namespace CampertronLibrary.function.Base
                 return new ConfigEditResult(false, ex.Message);
             }
             FileName = Name;
-            return new ConfigEditResult(true, $"Created {Name} with the example search's settings. It is not enabled (autoRun: false): the {(Place ?? SearchPlace.Tab).Results} runs it when you select it, "
+            return new ConfigEditResult(true, $"Created {Name}, a blank search: choose its campground, dates and number of people. It is not enabled (autoRun: false): the {(Place ?? SearchPlace.Tab).Results} runs it when you select it, "
                 + "and the console's Search and email mode run it once you enable it and save.");
         }
     }

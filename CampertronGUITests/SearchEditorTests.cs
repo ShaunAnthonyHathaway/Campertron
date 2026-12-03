@@ -429,8 +429,8 @@ namespace CampertronGUITests
 
         // ---- new files ----
 
-        // 34, 35, 36, 38, 41, 59: New search creates a disabled search from the example, opens it, and refuses unsafe or
-        // used names without writing anything
+        // 34, 35, 36, 38, 41, 59: New search creates a disabled search (the blank search since TD-66, D161), opens it, and
+        // refuses unsafe or used names without writing anything
         [AvaloniaTest]
         public void NewSearch_CreatesADisabledSearch_AndRefusesUnsafeNames()
         {
@@ -459,7 +459,8 @@ namespace CampertronGUITests
             Assert.That(File.Exists(In("Weekend trip.yaml.bak")), Is.False);
             Assert.That(Searches.HasFolderNotice, Is.True, "a new search is not enabled");
 
-            // 53: enabling and saving it: a search runs, the warning goes
+            // 53: enabling and saving it: the folder's warning goes (it asks for an enabled search; the blank search's own warning
+            // says its campground is empty, so it is skipped until it has one)
             Find<CheckBox>(Window, "AutoRunCheckBox").IsChecked = true;
             Click(In<Button>(Find<SearchFileView>(Window, "SearchEditor"), "SaveButton"));
             Assert.That(Searches.HasFolderNotice, Is.False);

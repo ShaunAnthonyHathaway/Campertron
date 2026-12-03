@@ -6,7 +6,7 @@ using YamlDotNet.Serialization.NamingConventions;
 namespace CampertronUnitTests.function.Base
 {
     // The search files of the settings folder in the GUI (CM6, decision D44; business-rules §18): which files are search
-    // files and in which order, the names New search and Save As accept, creating a search (the example, not enabled) and
+    // files and in which order, the names New search and Save As accept, creating a search (the blank search, not enabled; D161) and
     // Save As (create-only, never over a file), the folder's "no usable enabled search" state, and that the console reads
     // the folder as before. Each test has its own temporary settings folder (ConfigEditTestBase).
     public class SearchFilesTests : ConfigEditTestBase
@@ -131,16 +131,16 @@ namespace CampertronUnitTests.function.Base
             }
         }
 
-        // 34: New search writes the example search (the console's serializer text), not enabled, create-only, no backup;
-        // its message says what that means (V011-3)
+        // 34: New search writes the blank search (the serializer's text; since TD-66, D161, never the example search's), not
+        // enabled, create-only, no backup; its message says what that means (V011-3)
         [Test]
-        public void NewSearch_CreatesTheExampleSearch_NotEnabled()
+        public void NewSearch_CreatesTheBlankSearch_NotEnabled()
         {
             ConfigEditResult Result = SearchFiles.Create(Folder, "Yosemite weekends", out string? Created);
 
             Assert.That(Result.Succeeded, Is.True, Result.Message);
-            Assert.That(Result.Message, Is.EqualTo("Created Yosemite weekends.yaml with the example search's settings. It is not enabled (autoRun: false): "
-                + "the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
+            Assert.That(Result.Message, Is.EqualTo("Created Yosemite weekends.yaml, a blank search: choose its campground, dates and number of people. "
+                + "It is not enabled (autoRun: false): the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
             Assert.That(Created, Is.EqualTo("Yosemite weekends.yaml"));
             //D138: the interactive console's place names its Results menu, only that word differing; the desktop GUI's and the web UI's
             //is the default
@@ -151,13 +151,13 @@ namespace CampertronUnitTests.function.Base
             File.Delete(In(MenuCreated!));
             File.Delete(In("Arches weekends.yaml"));
             Assert.That(Files(), Is.EqualTo(new[] { "Yosemite weekends.yaml" }), "no backup, no temporary file");
-            CampertronConfig Sample = Yaml.SearchSampleConfig();
-            Sample.AutoRun = false;
-            string Expected = new SerializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance).Build().Serialize(Sample);
-            Assert.That(Text(In("Yosemite weekends.yaml")), Is.EqualTo(Expected));
+            Assert.That(Text(In("Yosemite weekends.yaml")), Is.EqualTo(Yaml.BlankSearchText()));
+            string Values = new SerializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance).Build().Serialize(Yaml.BlankSearchConfig());
+            Assert.That(new SerializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance).Build()
+                .Serialize(Yaml.LoadSettingsText<CampertronConfig>(Text(In("Yosemite weekends.yaml")))), Is.EqualTo(Values), "the blank search's values exactly");
             CampertronConfig Loaded = Yaml.LoadSettingsText<CampertronConfig>(Text(In("Yosemite weekends.yaml")));
             Assert.That(Loaded.AutoRun, Is.False);
-            Assert.That(Loaded.CampgroundID, Is.EqualTo("232445"));
+            Assert.That(Loaded.CampgroundID, Is.Null, "no campground yet: null, never the example's");
             Assert.That(Yaml.SearchSampleConfig().AutoRun, Is.True, "the console's example is still enabled");
             Assert.That(OpenSearch("Yosemite weekends.yaml").State, Is.EqualTo(ConfigEditState.Editable));
         }

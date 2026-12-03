@@ -319,7 +319,7 @@ namespace CampertronUnitTests.function.Forms
         // ---- step 3 ----
 
         [Test]
-        public void NewSearch_CreatesTheExampleSearchNotEnabled_AndANameTheFormRefusesStays()
+        public void NewSearch_CreatesTheBlankSearchNotEnabled_AndANameTheFormRefusesStays()
         {
             SearchesViewModel Form = Searches();
             Form.Show();
@@ -333,7 +333,7 @@ namespace CampertronUnitTests.function.Forms
             GuidedSetupOutcome Created = GuidedSetupFlow.NewSearch(Form);
             Assert.That((Created.Next, Created.CreatedFile, Created.Attention), Is.EqualTo(((GuidedSetupStep?)GuidedSetupStep.Search, "Lake trip.yaml", GuidedSetupAttention.Notice)));
             Assert.That(Created.Notice, Is.EqualTo(Form.NewSearchMessage).And.StartWith("Created Lake trip.yaml"));
-            Assert.That(OnDisk("Lake trip.yaml"), Does.Contain("autoRun: false"), "the searches page's own New search: the example, not enabled");
+            Assert.That(OnDisk("Lake trip.yaml"), Is.EqualTo(Yaml.BlankSearchText()), "the searches page's own New search: the blank search, not enabled (TD-66, D161)");
 
             Form.NewSearchName = "Lake trip";
             Assert.That(GuidedSetupFlow.NewSearch(Form).CreatedFile, Is.Null, "never over a file that exists");

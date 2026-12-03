@@ -109,7 +109,8 @@ namespace CampertronGUITests
 
         // behaviors 9 and 10: with no search file the GUI creates none (the console's Search creates its example when it
         // is next chosen, email mode stops with an error since D65, and the notice says so); New search creates a search that is not enabled, which the Results tab lists
-        // unselected and can run when it is selected
+        // unselected and can run when it is selected; since TD-66 (D161) it is the blank search, which the Results tab can run
+        // once it has a campground
         [AvaloniaTest]
         public void WithNoSearchFile_TheGuiCreatesNone_AndANewSearchIsNotEnabled_ButCanBeSelected()
         {
@@ -132,8 +133,8 @@ namespace CampertronGUITests
             Searches.NewSearchName = "Trip";
             Searches.NewSearchCommand.Execute(null);
             Settle(Window);
-            Assert.That(Searches.NewSearchMessage, Is.EqualTo("Created Trip.yaml with the example search's settings. It is not enabled (autoRun: false): the Results tab "
-                + "runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
+            Assert.That(Searches.NewSearchMessage, Is.EqualTo("Created Trip.yaml, a blank search: choose its campground, dates and number of people. It is not enabled "
+                + "(autoRun: false): the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
             TextBlock Message = In<TextBlock>(Named<SearchesView>(Window, "SearchesContent"), "NewSearchMessage");
             Assert.That(AutomationProperties.GetLiveSetting(Message), Is.EqualTo(AutomationLiveSetting.Polite), "the result is announced");
             SearchFileViewModel Trip = Searches.SelectedFile!;
@@ -143,9 +144,23 @@ namespace CampertronGUITests
 
             Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
             Settle(Window);
+            ResultsSearchRow Blank = Row(ViewModel.Results!, "Trip.yaml");
+            Assert.That((Blank.IsEnabled, Blank.IsSelected, Blank.IsRunnable), Is.EqualTo((false, false, false)), "listed, not selected: no campground yet");
+            Assert.That(Blank.CheckBoxName, Is.EqualTo("Trip.yaml (Trip.yaml), Not enabled, can't be searched now"));
+            Assert.That(Blank.Reason, Is.EqualTo("Can't be searched: campgroundID is empty, so this search was skipped."));
+
+            Tabs(Window).SelectedIndex = MainWindow.SearchesTabIndex;
+            Settle(Window);
+            Trip.Campground.TypedId = GuiTestEnvironment.OrphanID;
+            Trip.Campground.UseTypedIdCommand.Execute(null);
+            Trip.SaveCommand.Execute(null);
+            Settle(Window);
+            Assert.That(Trip.IsDirty, Is.False, Trip.StatusText);
+            Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
+            Settle(Window);
             ResultsSearchRow Row_ = Row(ViewModel.Results!, "Trip.yaml");
             Assert.That((Row_.IsEnabled, Row_.IsSelected, Row_.IsRunnable), Is.EqualTo((false, false, true)), "listed, not selected, can run");
-            Assert.That(Row_.CheckBoxName, Is.EqualTo("Zion non-group tent friendly sites (Trip.yaml), Not enabled: runs when selected"));
+            Assert.That(Row_.CheckBoxName, Is.EqualTo("Trip.yaml (Trip.yaml), Not enabled: runs when selected"));
             Row_.IsSelected = true;
             Assert.That(ViewModel.Results!.CanStart, Is.True, "it can be run when it is selected");
             Window.Close();

@@ -427,7 +427,7 @@ namespace CampertronUnitTests.function.Interactive
         // ---- New search ----
 
         [Test]
-        public void NewSearch_CreatesTodaysExampleSearch_OnlyAfterAYes_ThroughTheSharedForm_AndOpensItsForm()
+        public void NewSearch_CreatesTheBlankSearch_OnlyAfterAYes_ThroughTheSharedForm_AndOpensItsForm()
         {
             WriteSettings();
             var Terminal = new MenuTerminal(P("Searches"), P("New search file"), L("Yosemite weekends"), Yes, P("Back to Searches"), P("Back to the main menu"), P("Exit"));
@@ -445,21 +445,22 @@ namespace CampertronUnitTests.function.Interactive
             string Created = In("Yosemite weekends.yaml");
             Assert.That(Text(Created), Is.EqualTo(Text(In("Yosemite weekends.yaml", Other))), "the bytes the desktop GUI's and the web UI's New search write");
             Assert.That(Terminal.Texts, Does.Contain("Info: " + Shared.NewSearchMessage), "the form's own result");
-            Assert.That(Terminal.Written, Does.Contain(("heading", "Zion non-group tent friendly sites (Yosemite weekends.yaml)")), "its form opens at once");
+            Assert.That(Terminal.Written, Does.Contain(("heading", "Yosemite weekends.yaml (Yosemite weekends.yaml)")), "its form opens at once, named by its file: no name yet");
             Assert.That(File.Exists(Created + ".bak"), Is.False, "a creation has no backup");
-            //today's New search, until D120's TD-66 corrects it for every host at once: the example search's values, not enabled
+            //since TD-66's correction (D161), as in every host: the blank search, not enabled, no value of the example's
+            Assert.That(Text(Created), Is.EqualTo(Yaml.BlankSearchText()));
             CampertronConfig Saved = Yaml.LoadSettingsFile<CampertronConfig>(Created);
-            Assert.That((Saved.DisplayName, Saved.AutoRun, Saved.CampgroundID, Saved.TotalHumans, Saved.SearchBy, Saved.SearchValue, Saved.ConsecutiveDays),
-                Is.EqualTo(("Zion non-group tent friendly sites", false, "232445", 2, SearchTypes.DaysOut, 7, 1)));
+            Assert.That((Saved.DisplayName, Saved.AutoRun, Saved.CampgroundID, Saved.TotalHumans, Saved.SearchBy, Saved.SearchValue, Saved.ConsecutiveDays, Saved.StayAtOneCampsite),
+                Is.EqualTo(((string?)null, false, (string?)null, (int?)null, SearchTypes.DaysOut, 0, 1, false)));
             Assert.That(new[] { Saved.ShowMonday, Saved.ShowTuesday, Saved.ShowWednesday, Saved.ShowThursday, Saved.ShowFriday, Saved.ShowSaturday, Saved.ShowSunday }, Has.All.True);
-            Assert.That(Saved.IncludeEquipment, Is.EqualTo(new[] { "Tent", "SMALL TENT", "LARGE TENT OVER 9X12`" }));
-            Assert.That(Saved.ExcludeCampsiteType, Is.EqualTo(new[] { "GROUP TENT ONLY AREA NONELECTRIC" }));
+            Assert.That(Saved.IncludeEquipment, Is.Empty);
+            Assert.That(Saved.ExcludeCampsiteType, Is.Empty);
             Assert.That(Terminal.Prompts, Does.Contain("New search file name (optional, Enter leaves it empty): "));
             Assert.That(Terminal.Prompts, Does.Contain("Create the search file now? [y/N]: "));
             Assert.That(Terminal.Texts, Does.Contain(SearchesWording.NewSearchHelp).And.Contain(SearchesWording.NewSearchNoteIn(SearchPlace.Menu)));
             //D138: New search's note and result name this console's Results menu; the desktop GUI's and the web UI's say the Results tab
-            Assert.That(Terminal.Texts, Does.Contain("Info: Created Yosemite weekends.yaml with the example search's settings. It is not enabled (autoRun: false): "
-                + "the Results menu runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
+            Assert.That(Terminal.Texts, Does.Contain("Info: Created Yosemite weekends.yaml, a blank search: choose its campground, dates and number of people. "
+                + "It is not enabled (autoRun: false): the Results menu runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
             Assert.That(SearchesWording.NewSearchNoteIn(SearchPlace.Menu), Is.EqualTo(SearchesWording.NewSearchNote.Replace("the Results tab runs it", "the Results menu runs it")));
             Assert.That(Terminal.Texts.Where(T => T.Contains("Results tab", StringComparison.Ordinal)), Is.Empty);
             AssertNoSecret(Terminal);
@@ -508,6 +509,24 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts.Count(T => T == InteractiveSearchesWording.NothingCreated), Is.EqualTo(3), "No, Esc at the question, Enter alone (No)");
             Assert.That(Terminal.Texts.Count(T => T == "Cancelled."), Is.EqualTo(2), "Esc and Ctrl+C at the name");
             Assert.That(Terminal.Texts.Last(), Is.EqualTo("The input ended, so the interactive console ended."));
+        }
+
+        // TD-66 (D161): a new search after another was filled in and saved is the blank search again
+        [Test]
+        public void NewSearch_AfterAnotherWasFilledInAndSaved_IsBlankAgain()
+        {
+            WriteSettings();
+            var Terminal = new MenuTerminal(P("Searches"), P("New search file"), L("First"), Yes,
+                P("Change Name (displayName)"), L("First trip"), P("Change People (totalHumans)"), L("5"), P("Save"), Yes,
+                P("Back to Searches"), P("New search file"), L("Second"), Yes, P("Back to Searches"), P("Back to the main menu"), P("Exit"));
+
+            Assert.That(Run(Terminal), Is.EqualTo(0));
+
+            Assert.That(Text(In("Second.yaml")), Is.EqualTo(Yaml.BlankSearchText()));
+            CampertronConfig First = Yaml.LoadSettingsFile<CampertronConfig>(In("First.yaml"));
+            Assert.That((First.DisplayName, First.TotalHumans, First.CampgroundID), Is.EqualTo(("First trip", (int?)5, (string?)null)), "its own values, nothing filled in for it");
+            Assert.That(Terminal.Written, Does.Contain(("heading", "Second.yaml (Second.yaml)")), "the second search's form, empty");
+            AssertNothingSentOrStarted();
         }
 
         [Test]

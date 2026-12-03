@@ -113,7 +113,7 @@ namespace CampertronWeb.Pages
             return Page();
         }
 
-        // New search: a file from the example search, not enabled, named by the user; then its page
+        // New search: a blank search file (TD-66, D161), not enabled, named by the user; then its page
         public async Task<IActionResult> OnPostCreateAsync()
         {
             WebSettingsWorkspaces.Workspace Space = await Open();

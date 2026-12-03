@@ -246,19 +246,40 @@ namespace CampertronLibrary.function.Base
                     throw new ArgumentException("Only General.yaml and Email.yaml have a sample the GUI creates.", nameof(Kind));
             }
         }
-        //Creates a new search file (the GUI's New search, CM6, decision D44): the example search's settings with autoRun:
-        //false (not enabled: the console's Search and email mode run it only once the user enables it; the GUI's Results
-        //tab runs it when it is chosen, V011-3), in the serializer's text the console writes for the example, at FilePath
-        //(a name SearchFileName accepted), create-only: returns false, writing nothing, if a file of that name exists, also
-        //one created meanwhile by another program. Mode as for CreateSampleSettingsFile
-        internal static bool CreateSampleSearchFile(string FilePath, UnixFileMode? Mode)
+        //Creates a new search file (New search, CM6, decision D44, in every host): since TD-66 (D161) the blank search
+        //(BlankSearchConfig, never the example's values), not enabled (the console's Search and email mode run it only once
+        //the user enables it; the Results tab runs it when it is chosen, V011-3), in the serializer's text, at FilePath (a
+        //name SearchFileName accepted), create-only: returns false, writing nothing, if a file of that name exists, also one
+        //created meanwhile by another program. Mode as for CreateSampleSettingsFile
+        internal static bool CreateBlankSearchFile(string FilePath, UnixFileMode? Mode)
         {
-            CampertronConfig Search = SearchSampleConfig();
-            Search.AutoRun = false;
+            return TryCreateSettingsFile<CampertronConfig>(FilePath, BlankSearchText(), Mode);
+        }
+        //the text of the blank search, as New search writes it: the serializer's, the same bytes every time, with an empty
+        //value written as the key and its colon alone ("campgroundID:", null when read): the serializer's space after the
+        //colon would stay behind the value an editor puts there (YamlDocument puts it right after the colon)
+        internal static string BlankSearchText()
+        {
             var Serializer = new SerializerBuilder()
                 .WithNamingConvention(CamelCaseNamingConvention.Instance)
                 .Build();
-            return TryCreateSettingsFile<CampertronConfig>(FilePath, Serializer.Serialize(Search), Mode);
+            string Text = Serializer.Serialize(BlankSearchConfig());
+            var Lines = new StringBuilder(Text.Length);
+            int Start = 0;
+            while (Start < Text.Length)
+            {
+                int Break = Text.IndexOf('\n', Start);
+                int End = Break < 0 ? Text.Length : Break;
+                int Content = End > Start && Text[End - 1] == '\r' ? End - 1 : End;
+                int Trimmed = Content;
+                while (Trimmed > Start && Text[Trimmed - 1] == ' ')
+                {
+                    Trimmed--;
+                }
+                Lines.Append(Text, Start, Trimmed - Start).Append(Text, Content, (Break < 0 ? End : Break + 1) - Content);
+                Start = Break < 0 ? Text.Length : Break + 1;
+            }
+            return Lines.ToString();
         }
         private static bool Loads<T>(string Text) where T : class
         {
@@ -598,8 +619,8 @@ namespace CampertronLibrary.function.Base
             CampertronConfigConvertToYaml(ZionConfig, "ZionConfig", ConfigPath);
             return ZionConfig;
         }
-        //the settings of the example search (the console writes them as ZionConfig.yaml when it searches without a search
-        //file; the GUI's New search writes them, not enabled, under the name the user gives, CM6)
+        //the settings of the example search: the console writes them as ZionConfig.yaml when it searches without a search
+        //file (ER-15), the explicit example. Since TD-66 (D161) New search never writes them: it writes BlankSearchConfig
         internal static CampertronConfig SearchSampleConfig()
         {
             CampertronConfig ZionConfig = new CampertronConfig();
@@ -630,6 +651,44 @@ namespace CampertronLibrary.function.Base
             ZionConfig.IncludeCampsiteType = new List<string>();
             ZionConfig.ExcludeCampsiteType = new List<string>() { "GROUP TENT ONLY AREA NONELECTRIC" };
             return ZionConfig;
+        }
+        //the blank search New search writes in every host (TD-66, D161; business-rules-gui §18): no value of the example's or
+        //of another search's, only the neutral values a search file needs: not enabled, every day of the week (D120),
+        //exact matching (D51), one night (consecutiveDays 1: below 1 shows no result), across campsites (stayAtOneCampsite
+        //false, D160), DaysOut 0 (no window yet: the validation's warning asks for one) and no name, campground or people.
+        //The campground is null, never '' (TD-59: an empty one is still requested by the console's Search and the
+        //monitoring; null is skipped). A new instance with its own new lists at every call: nothing is shared with the
+        //example, another search or an earlier new one
+        internal static CampertronConfig BlankSearchConfig()
+        {
+            return new CampertronConfig
+            {
+                DisplayName = null,
+                AutoRun = false,
+                CampgroundID = null,
+                TotalHumans = null,
+                SearchBy = SearchTypes.DaysOut,
+                SearchValue = 0,
+                SearchValueDates = new List<String>(),
+                ShowMonday = true,
+                ShowTuesday = true,
+                ShowWednesday = true,
+                ShowThursday = true,
+                ShowFriday = true,
+                ShowSaturday = true,
+                ShowSunday = true,
+                FilterMatching = FilterMatchMode.Exact,
+                IncludeEquipment = new List<String>(),
+                ExcludeEquipment = new List<String>(),
+                IncludeSites = new List<String>(),
+                ExcludeSites = new List<String>(),
+                IncludeAttributes = new List<String>(),
+                ExcludeAttributes = new List<String>(),
+                IncludeCampsiteType = new List<String>(),
+                ExcludeCampsiteType = new List<String>(),
+                ConsecutiveDays = 1,
+                StayAtOneCampsite = false
+            };
         }
         public static GeneralConfig GeneralConfigGenerateSampleConfig(String ConfigPath)
         {

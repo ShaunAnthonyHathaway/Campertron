@@ -57,7 +57,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
         // ---- step 3 ----
 
         public const string SearchHelp = "Campertron checks the searches that are Enabled (autoRun). Create a search, choose its campground, the dates and the number of people, turn Enabled (autoRun) on and save it. "
-            + "Its other settings (the days of the week and the filters) keep the example's values: change them in Searches, in the main menu.";
+            + "Its other settings start with every day of the week checked and no filter: change them in Searches, in the main menu.";
         public const string SearchPageHelp = "This step shows the search's main settings. The days of the week, the matching and the filters keep their values here; they are in Searches, in the main menu.";
         public const string OtherSettingsProblem = "A problem above is in a setting this step does not show: fix it in Searches, in the main menu.";
         public static string SetUp(string File) => GuidedSetupWording.SetUpThisSearch + ": " + File;

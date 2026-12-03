@@ -745,10 +745,10 @@ namespace CampertronUnitTests.function.Interactive
         // ---- step 3: a search ----
 
         [Test]
-        public void NewSearch_IsTheFlowsNewSearch_TheExampleNotEnabledAsToday_AndTheSameNameAgainCreatesNoSecondFile()
+        public void NewSearch_IsTheFlowsNewSearch_TheBlankSearchNotEnabled_AndTheSameNameAgainCreatesNoSecondFile()
         {
             File.WriteAllText(Email, EmailText());
-            //the oracle: the Searches menu's form's own New search in another folder (TD-66 not begun: the example, not enabled)
+            //the oracle: the Searches menu's form's own New search in another folder (since TD-66's correction, D161: the blank search)
             string Other = Path.Join(Secrets, "oracle");
             Directory.CreateDirectory(Other);
             var Oracle = new SearchesViewModel(Other, () => UtcNow.ToLocalTime(), Campgrounds, () => new FilterChoiceSource(Id => CampgroundFilterChoices.None(Id), () => "db", Job => Job(), Job => { Job(); return Task.CompletedTask; }));
@@ -763,7 +763,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Run(Terminal), Is.EqualTo(0));
 
             Assert.That(OnDisk("Lake trip.yaml"), Is.EqualTo(File.ReadAllText(In("Lake trip.yaml", Other))), "the shared New search's file, byte for byte");
-            Assert.That(OnDisk("Lake trip.yaml"), Does.Contain("autoRun: false"));
+            Assert.That(OnDisk("Lake trip.yaml"), Is.EqualTo(Yaml.BlankSearchText()), "the blank search, not enabled: nothing of the example's");
             Assert.That(Names().Count(N => N.StartsWith("Lake trip", StringComparison.Ordinal)), Is.EqualTo(1), "never a second file for the same name");
             Assert.That(Terminal.Texts, Has.Some.StartWith("Info: Created Lake trip.yaml"));
             Assert.That(Terminal.Texts, Has.Some.StartWith("Error: "), "the form refuses the same name, in its words");

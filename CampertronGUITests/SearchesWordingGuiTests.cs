@@ -114,14 +114,14 @@ namespace CampertronGUITests
             Control View = Named<SearchesView>(Window, "SearchesContent");
             List<string> Texts = View.GetVisualDescendants().OfType<TextBlock>().Select(T => T.Text ?? string.Empty).ToList();
 
-            Assert.That(Texts, Does.Contain("A new search starts from the example search and is not enabled: the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save. Search files are never deleted here."));
+            Assert.That(Texts, Does.Contain("A new search starts blank and is not enabled: the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save. Search files are never deleted here."));
             Assert.That(Searches.SelectedFile.AutoRun.Hint, Does.Contain(" The Results tab selects enabled searches by default "));
             Assert.That(Texts, Does.Contain(Searches.SelectedFile.AutoRun.Hint), "the editor shows the field's hint");
             Searches.NewSearchName = "Desktop weekends";
             Searches.NewSearch();
             Dispatcher.UIThread.RunJobs();
-            Assert.That(Searches.NewSearchMessage, Is.EqualTo("Created Desktop weekends.yaml with the example search's settings. It is not enabled (autoRun: false): "
-                + "the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
+            Assert.That(Searches.NewSearchMessage, Is.EqualTo("Created Desktop weekends.yaml, a blank search: choose its campground, dates and number of people. "
+                + "It is not enabled (autoRun: false): the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
             Window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
             Assert.That(View.GetVisualDescendants().OfType<TextBlock>().Select(T => T.Text ?? string.Empty).Where(T => T.Contains("Results menu", StringComparison.Ordinal)), Is.Empty);

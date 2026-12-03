@@ -185,7 +185,7 @@ namespace CampertronWebTests
             ["SaveAndContinueLabel"] = "Save and continue",
             ["Saved(Email.yaml)"] = "Info: Email.yaml was saved.",
             ["Saved(General.yaml)"] = "Info: General.yaml was saved.",
-            ["SearchHelp"] = "Campertron checks the searches that are Enabled (autoRun). Create a search, choose its campground, the dates and the number of people, check Enabled (autoRun) and save it. Its other settings (the days of the week and the filters) keep the example's values: change them on the searches page.",
+            ["SearchHelp"] = "Campertron checks the searches that are Enabled (autoRun). Create a search, choose its campground, the dates and the number of people, check Enabled (autoRun) and save it. Its other settings start with every day of the week checked and no filter: change them on the searches page.",
             ["SearchItem(false)"] = "A search to check: not ready.",
             ["SearchItem(true)"] = "A search to check: ready.",
             ["SearchNotReady"] = "Warning: to continue, at least one search must be Enabled (autoRun), have a campground and be saved without errors.",

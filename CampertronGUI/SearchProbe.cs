@@ -11,7 +11,8 @@ namespace Campertron
 {
     // The search editor's part of `CampertronGUI --smoke-test` (CM6, decision D44): on the platform the release runs on
     // (natively on Windows and macOS in the release dry runs), in a new temporary folder (never the settings folder), it
-    // creates a search with New search, edits a search file with a byte-order mark, CRLF line breaks and comments through
+    // creates a search with New search (since TD-66, D161, it checks that it is the blank search; its pass line unchanged),
+    // edits a search file with a byte-order mark, CRLF line breaks and comments through
     // the editing session (the enabled toggle alone, then list items and the name), saves it under another name, and
     // chooses its campground by exact FacilityID from the installed campground data. It never searches availability. The
     // result line names only what was checked.
@@ -50,6 +51,11 @@ namespace Campertron
                 if (!Created.Succeeded || NewName != "Probe new.yaml" || Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(Folder, NewName))).AutoRun)
                 {
                     return Fail("New search did not create a disabled search");
+                }
+                // since TD-66 (D161) the blank search, never the example's values
+                if (File.ReadAllText(Path.Join(Folder, NewName)) != Yaml.BlankSearchText())
+                {
+                    return Fail("New search did not create the blank search");
                 }
 
                 // a campground of the installed data, chosen by its exact ID: one whose ID without its last character is no

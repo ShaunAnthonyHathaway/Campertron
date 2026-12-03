@@ -150,8 +150,8 @@ namespace CampertronLibrary.function.Forms
                 : Form.HasConflict ? GuidedSetupAttention.Conflict : GuidedSetupAttention.Needs, Status);
         }
 
-        // Step 3's New search: the searches page's own command, with the name already in the form (the example search, not
-        // enabled, named by the user). A new file leads to its own page of the step, which says the form's message once;
+        // Step 3's New search: the searches page's own command, with the name already in the form (the blank search, not
+        // enabled, named by the user; TD-66, D161). A new file leads to its own page of the step, which says the form's message once;
         // a name the form refuses stays, with the form's message
         public static GuidedSetupOutcome NewSearch(SearchesViewModel Searches)
         {
