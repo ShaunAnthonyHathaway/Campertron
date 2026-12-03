@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.RecDotOrg.search;
 using static CampertronWebTests.ResultsPageTests;
@@ -53,11 +54,14 @@ namespace CampertronWebTests
             var Night = new DateTime(2026, 12, 1);
             var Many = Enumerable.Range(0, 5).SelectMany(n => Enumerable.Range(0, 70).Select(s => Opening((1000 + s).ToString(System.Globalization.CultureInfo.InvariantCulture), Night.AddDays(n)))).ToList();
             var Hostile = new[] { Opening("7", Night, Name: "<script>alert(1)</script>"), Opening("8", Night, Url: "javascript:alert(1)") };
-            SearchResult Stays = Result("Charlie.yaml", Many.Take(140), Name: "Third trip") with { ConsecutiveNights = 2 };
+            //TD-65 (D160): consecutive stays, which may require changing campsites between nights (the default), and stays at
+            //one campsite (stayAtOneCampsite: true)
+            SearchResult Stays = Result("Charlie.yaml", Many, Name: "Third trip") with { ConsecutiveNights = 2 };
+            SearchResult OneCampsite = Result("Echo.yaml", Many.Take(140), Name: "Fifth trip") with { ConsecutiveNights = 2, StayAtOneCampsite = true };
             await using (ResultsHost R = await ResultsHost.Start(Run: Returns(Result("Alpha.yaml", Many, Name: "First trip"), Result("Bravo.yaml", Array.Empty<SearchOpening>(), Name: "Second trip"),
-                Stays, Result("Delta.yaml", Hostile, Name: "\"><b>Fourth</b>"))))
+                Stays, Result("Delta.yaml", Hostile, Name: "\"><b>Fourth</b>"), OneCampsite)))
             {
-                foreach (string Name in new[] { "Alpha", "Bravo", "Charlie", "Delta" })
+                foreach (string Name in new[] { "Alpha", "Bravo", "Charlie", "Delta", "Echo" })
                 {
                     File.WriteAllText(R.In(Name + ".yaml"), Search(Name));
                 }
@@ -66,8 +70,10 @@ namespace CampertronWebTests
                 Found.Add(("many openings, a page of them", await Ended(Owner)));
                 Found.Add(("many openings, the second page", await Owner.Get("/results?run=1&search=0&part=2")));
                 Found.Add(("a search without openings", await Owner.Get("/results?run=1&search=1")));
-                Found.Add(("consecutive nights", await Owner.Get("/results?run=1&search=2")));
+                Found.Add(("consecutive stays", await Owner.Get("/results?run=1&search=2")));
+                Found.Add(("consecutive stays, the second page", await Owner.Get("/results?run=1&search=2&part=2")));
                 Found.Add(("hostile names and links", await Owner.Get("/results?run=1&search=3")));
+                Found.Add(("consecutive nights at one campsite", await Owner.Get("/results?run=1&search=4")));
             }
             await using (ResultsHost R = await ResultsHost.Start(Run: (Plan, Progress, Token, Options) => throw new InvalidOperationException("secret")))
             {
@@ -89,7 +95,7 @@ namespace CampertronWebTests
         public async Task EveryResultsPage_IsWellFormed_Labelled_KeyboardUsable_AndLinksOnlyWhereItSays()
         {
             List<(string What, WebPage Page)> All = await Pages();
-            Assert.That(All, Has.Count.EqualTo(16));
+            Assert.That(All, Has.Count.EqualTo(18));
             foreach ((string What, WebPage Page) in All)
             {
                 Assert.That(Page.Status, Is.EqualTo(HttpStatusCode.OK), What);
@@ -212,7 +218,9 @@ namespace CampertronWebTests
             Assert.That(Text("many openings, a page of them"), Does.Contain("Showing openings 1 to 200 of 350."));
             Assert.That(Text("many openings, the second page"), Does.Contain("Showing openings 201 to 350 of 350."));
             Assert.That(Text("a search without openings"), Does.Contain("No campsite matched this search in the months checked."));
-            Assert.That(Text("consecutive nights"), Does.Contain("Arrive "));
+            Assert.That(Text("consecutive stays"), Does.Contain("Arrive ").And.Contain(StayWording.MayChange).And.Contain("Showing openings 1 to 200 of 350."));
+            Assert.That(Text("consecutive stays, the second page"), Does.Contain("Arrive ").And.Contain("Showing openings 201 to 350 of 350."));
+            Assert.That(Text("consecutive nights at one campsite"), Does.Contain("Arrive ").And.Contain("nights in a row").And.Not.Contain(StayWording.MayChange));
             Assert.That(Text("hostile names and links"), Does.Contain("<script>alert(1)</script>").And.Contain(ResultsWording.NoBookingLink));
             Assert.That(Text("a failed run"), Does.Contain("Nothing could be searched.").And.Not.Contain("secret"));
             Assert.That(Text("a blocked run"), Does.Contain("Start is available again in 5:00."));

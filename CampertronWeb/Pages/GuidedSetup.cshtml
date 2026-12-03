@@ -158,9 +158,9 @@ else
         SearchFileViewModel F = Model.Search;
         string FullAddress = SearchesModel.Address(F.FileName);
         var Shown = new HashSet<string>(new[] { WebSettingsForm.Id(F.AutoRun), WebSettingsForm.Id(F.DisplayName), "f-campgroundID", WebSettingsForm.CampgroundTypedId,
-            WebSettingsForm.Id(F.SearchBy), WebSettingsForm.Id(F.SearchValue), WebSettingsForm.Id(F.SearchValueDates), WebSettingsForm.Id(F.ConsecutiveDays), WebSettingsForm.Id(F.TotalHumans), "notices" }, StringComparer.Ordinal);
+            WebSettingsForm.Id(F.SearchBy), WebSettingsForm.Id(F.SearchValue), WebSettingsForm.Id(F.SearchValueDates), WebSettingsForm.Id(F.ConsecutiveDays), WebSettingsForm.Id(F.StayAtOneCampsite), WebSettingsForm.Id(F.TotalHumans), "notices" }, StringComparer.Ordinal);
         string Href(string Id) => Shown.Contains(Id) || Id.StartsWith(WebSettingsForm.Id(F.SearchValueDates) + "-", StringComparison.Ordinal) ? "#" + Id : FullAddress + "#" + Id;
-        var Main = new HashSet<string>(new[] { F.AutoRun.Key, F.DisplayName.Key, F.Campground.Key, F.SearchBy.Key, F.SearchValue.Key, F.SearchValueDates.Key, F.ConsecutiveDays.Key, F.TotalHumans.Key }, StringComparer.Ordinal);
+        var Main = new HashSet<string>(new[] { F.AutoRun.Key, F.DisplayName.Key, F.Campground.Key, F.SearchBy.Key, F.SearchValue.Key, F.SearchValueDates.Key, F.ConsecutiveDays.Key, F.StayAtOneCampsite.Key, F.TotalHumans.Key }, StringComparer.Ordinal);
         bool OtherChanges = F.FieldList.Any(Field => !Main.Contains(Field.Key) && Field.IsChanged);
 <p>@WebGuidedSetupWording.SearchHelp</p>
 <h3>@F.Title (@F.FileName)</h3>
@@ -213,6 +213,7 @@ else
 @await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.SearchValue, Focus))
 @await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.SearchValueDates, Focus))
 @await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.ConsecutiveDays, Focus))
+@await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.StayAtOneCampsite, Focus))
 @await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.TotalHumans, Focus))
 </section>
 <p class="hint">@WebGuidedSetupWording.OtherSettingsHint <a href="@FullAddress">@WebGuidedSetupWording.OtherSettingsLink</a></p>

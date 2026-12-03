@@ -176,6 +176,15 @@ internal sealed record SearchStay(DateTime FirstNight, int Nights)
     internal DateTime CheckoutDate => FirstNight.AddDays(Nights);
 }
 
+// TD-65 (D160): a stay of consecutive nights across campsites (consecutiveDays above 1, stayAtOneCampsite false): arrive
+// on FirstNight, leave on CheckoutDate. Openings: its every opening, by night, each night's campsites by campsite ID;
+// EveryNight: the campsites open on every night of it (their first night's openings), none when staying every night
+// requires changing campsites between nights
+internal sealed record SearchAcrossStay(DateTime FirstNight, int Nights, IReadOnlyList<SearchOpening> Openings, IReadOnlyList<SearchOpening> EveryNight)
+{
+    internal DateTime CheckoutDate => FirstNight.AddDays(Nights);
+}
+
 // a campsite's openings together: its nights in date order and their runs of consecutive nights
 internal sealed record SearchSite(string CampsiteId, string? CampsiteName, string? Loop, string? CampsiteType, IReadOnlyList<string> Equipment,
     string? CheckinTime, string? CheckoutTime, int? MinOccupancy, int? MaxOccupancy, string BookingUrl,
@@ -189,6 +198,11 @@ internal sealed record SearchResult(string FileName, string? DisplayName, bool A
     IReadOnlyList<SearchMonthResult> Months, IReadOnlyList<SearchOpening> Openings, IReadOnlyList<SearchSite> Sites,
     IReadOnlyList<SearchIssue> Issues, IReadOnlyList<ConfigDiagnostic> Diagnostics)
 {
+    // the search's stayAtOneCampsite (TD-65, D160): with ConsecutiveNights above 1, true makes its openings runs at one
+    // campsite (Sites' stays), false stays across campsites (AcrossStays)
+    internal bool StayAtOneCampsite { get; init; }
+    // the stays across campsites its openings make: empty unless ConsecutiveNights is above 1 and StayAtOneCampsite false
+    internal IReadOnlyList<SearchAcrossStay> AcrossStays => ConsecutiveNights > 1 && !StayAtOneCampsite ? SearchStays.Across(Openings) : SearchLists.Empty<SearchAcrossStay>();
     // the search's tagged output stream (ConsoleConfigValue: text, write types, colors, Kind and Metadata, as
     // AvailabilityApi.GetAvailabilitiesByCampground wrote it for this manual search): null unless the run asked for it
     // (SearchHostOptions.KeepOutputValues, D131) and the search ran to its end; a month that was not checked added nothing
@@ -210,6 +224,59 @@ internal sealed record SearchProgress(long Sequence, SearchRunStage Stage, int C
     int RequestsPlanned, int RequestsCompleted, int RequestsFailed, int RequestsRetrying, IReadOnlyList<SearchProgressItem> Searches);
 
 internal sealed record SearchProgressItem(string FileName, SearchState State);
+
+// the runs of consecutive nights of a search's openings (TD-65, D160): the openings are the search's (the engine kept only
+// nights of qualifying stays, AvailabilityApi), so their runs are its stays
+internal static class SearchStays
+{
+    // the nights' runs of consecutive nights, in date order: (first night, number of nights)
+    internal static List<SearchStay> Runs(IEnumerable<DateTime> Nights)
+    {
+        var Stays = new List<SearchStay>();
+        foreach (DateTime Night in Nights.Select(N => N.Date).Distinct().OrderBy(N => N))
+        {
+            if (Stays.Count > 0 && Stays[^1].CheckoutDate == Night)
+            {
+                Stays[^1] = Stays[^1] with { Nights = Stays[^1].Nights + 1 };
+            }
+            else
+            {
+                Stays.Add(new SearchStay(Night, 1));
+            }
+        }
+        return Stays;
+    }
+
+    // the openings as stays across campsites, each night's openings in their given order (the typed results': by campsite
+    // ID), each stay with the campsites open every night of it. Each opening is read a fixed number of times, whatever the
+    // number of stays or nights: nothing is combined into itineraries
+    internal static IReadOnlyList<SearchAcrossStay> Across(IReadOnlyList<SearchOpening> Openings)
+    {
+        ILookup<DateTime, SearchOpening> ByNight = Openings.ToLookup(O => O.Night.Date);
+        var Result = new List<SearchAcrossStay>();
+        foreach (SearchStay Stay in Runs(Openings.Select(O => O.Night)))
+        {
+            var Its = new List<SearchOpening>();
+            HashSet<string>? Common = null;
+            for (DateTime Night = Stay.FirstNight; Night < Stay.CheckoutDate; Night = Night.AddDays(1))
+            {
+                IEnumerable<SearchOpening> Of = ByNight[Night];
+                Its.AddRange(Of);
+                if (Common == null)
+                {
+                    Common = new HashSet<string>(Of.Select(O => O.CampsiteId), StringComparer.Ordinal);
+                }
+                else
+                {
+                    Common.IntersectWith(Of.Select(O => O.CampsiteId));
+                }
+            }
+            Result.Add(new SearchAcrossStay(Stay.FirstNight, Stay.Nights, SearchLists.Of(Its),
+                SearchLists.Of(ByNight[Stay.FirstNight].Where(O => Common!.Contains(O.CampsiteId)))));
+        }
+        return SearchLists.Of(Result);
+    }
+}
 
 internal static class SearchLists
 {

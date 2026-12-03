@@ -514,6 +514,39 @@ namespace CampertronWebTests
             Assert.That(R.Gov.Requests, Is.Zero);
         }
 
+        // TD-65 (D160): a search's consecutive stays (consecutiveDays 2 or more, without stayAtOneCampsite): each stay a heading
+        // with its dates and nights and whether one campsite is open every night, then each night with its campsites under it; a
+        // page that starts inside a stay says the stay again first
+        [Test]
+        public async Task ConsecutiveStays_AreHeadings_WithEachNightsCampsitesUnderThem_AndAPageInsideAStayRepeatsIt()
+        {
+            var Night = new DateTime(2026, 12, 1);
+            var Many = Enumerable.Range(0, 5).SelectMany(n => Enumerable.Range(0, 60).Select(s => Opening((1000 + s + n % 2 * 60).ToString(CultureInfo.InvariantCulture), Night.AddDays(n)))).ToList();
+            SearchResult Moving = Result("Alpha.yaml", Many, Name: "First trip") with { ConsecutiveNights = 2 };
+            await using ResultsHost R = await ResultsHost.Start(Run: Returns(Moving));
+            File.WriteAllText(R.In("Alpha.yaml"), Search("First trip", Consecutive: 2));
+            using Browser Owner = await R.Host.SignedIn();
+            await Act(Owner, "/results?handler=start", Fields(await Owner.Get("/results")));
+            WebPage First = await Ended(Owner);
+            string Text = First.Text();
+            Assert.That(Text, Does.Contain("1 consecutive stay of at least 2 nights (300 openings at 120 campsites). " + StayWording.MayChange));
+            XElement Openings = First.Xml().Descendants("div").Single(D => (string?)D.Attribute("class") == "openings");
+            List<XElement> Stays = Openings.Elements("h4").Where(H => (string?)H.Attribute("class") == "stay").ToList();
+            Assert.That(Stays.Select(H => H.Value), Is.EqualTo(new[] { "Arrive " + ResultText.Night(Night) + ", leave " + ResultText.Night(Night.AddDays(5)) + " · 5 nights" }));
+            Assert.That(Stays[0].ElementsAfterSelf().First().Value, Is.EqualTo(StayWording.NoneEveryNight));
+            Assert.That(Openings.Elements("h5").Select(H => H.Value), Is.EqualTo(new[] { ResultText.Night(Night) + " · 60 campsites", ResultText.Night(Night.AddDays(1)) + " · 60 campsites",
+                ResultText.Night(Night.AddDays(2)) + " · 60 campsites", ResultText.Night(Night.AddDays(3)) + " · 60 campsites" }), "each night of the stay under it, 200 openings a page");
+            Assert.That(Openings.Elements("ul").Last().Elements("li").Count(), Is.EqualTo(20), "the fourth night's first 20 campsites");
+            Assert.That(Openings.Elements("h4").Count(), Is.EqualTo(1), "the nights are the stay's, not headings of their own");
+
+            WebPage Second = await Owner.Get("/results?run=1&search=0&part=2");
+            XElement Rest = Second.Xml().Descendants("div").Single(D => (string?)D.Attribute("class") == "openings");
+            Assert.That(Rest.Elements().First().Name.LocalName, Is.EqualTo("h4"), "the page starts with the stay it is inside");
+            Assert.That(Rest.Elements("h4").Single().Value, Is.EqualTo(Stays[0].Value));
+            Assert.That(Rest.Elements("h5").Select(H => H.Value), Is.EqualTo(new[] { ResultText.Night(Night.AddDays(3)) + " · 60 campsites", ResultText.Night(Night.AddDays(4)) + " · 60 campsites" }));
+            Assert.That(Rest.Elements("ul").First().Elements("li").Count(), Is.EqualTo(40), "the rest of the fourth night");
+        }
+
         [Test]
         public async Task ManyOpenings_AreShownAPageAtATime_AndThePageSaysWhichRowsItShows()
         {

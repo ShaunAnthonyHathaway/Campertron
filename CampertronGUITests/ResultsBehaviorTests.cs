@@ -4,6 +4,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Campertron;
 using Campertron.ViewModels;
+using CampertronLibrary.function.Base;
 using CampertronLibrary.function.RecDotOrg.search;
 using static CampertronGUITests.GuiTestHelpers;
 using static CampertronGUITests.ResultsTestHelpers;
@@ -591,7 +592,8 @@ namespace CampertronGUITests
             Assert.That(ViewModel.SelectedResult.CountsText, Is.EqualTo("4 openings at 3 campsites on 2 nights"));
         }
 
-        // 48, 49: consecutive nights by campsite (GS1's order), each with its stays in date order and their date range
+        // 48, 49: consecutive nights at one campsite (stayAtOneCampsite: true; TD-65, D160) by campsite (GS1's order), each with
+        // its stays in date order and their date range
         [AvaloniaTest]
         public void ConsecutiveNights_AreGroupedByCampsite_WithTheirStays()
         {
@@ -600,7 +602,7 @@ namespace CampertronGUITests
                 Opening("10", new DateTime(2027, 7, 1)), Opening("10", new DateTime(2027, 7, 2)), Opening("10", new DateTime(2027, 7, 3)),
                 Opening("7", new DateTime(2027, 7, 5)), Opening("7", new DateTime(2027, 7, 6)),
                 Opening("10", new DateTime(2027, 7, 9)), Opening("10", new DateTime(2027, 7, 10)),
-            }.OrderBy(O => O.Night), Consecutive: 2));
+            }.OrderBy(O => O.Night), Consecutive: 2, OneCampsite: true));
             IReadOnlyList<ResultRow> Rows = ViewModel.SelectedResult!.Rows;
             Assert.That(Rows.Select(R => R.GetType().Name + " " + R.CampsiteId), Is.EqualTo(new[]
             {
@@ -609,6 +611,28 @@ namespace CampertronGUITests
             Assert.That(((ResultStayRow)Rows[3]).Text, Is.EqualTo("Arrive " + ResultText.Night(new DateTime(2027, 7, 1)) + ", leave " + ResultText.Night(new DateTime(2027, 7, 4)) + " · 3 nights"));
             Assert.That(((ResultSiteRow)Rows[2]).StaysText, Is.EqualTo("2 stays · 5 nights"));
             Assert.That(ViewModel.SelectedResult.CountsText, Is.EqualTo("2 campsites with at least 2 nights in a row (7 nights in all)"));
+        }
+
+        // TD-65 (D160): by default the same nights are consecutive stays, each night with its campsites, which may require
+        // changing campsites between nights
+        [AvaloniaTest]
+        public void ConsecutiveNights_ByDefault_AreConsecutiveStays_EachNightWithItsCampsites()
+        {
+            ResultsViewModel ViewModel = Present(Result("Alpha.yaml", SearchState.Complete, new[]
+            {
+                Opening("10", new DateTime(2027, 7, 1)), Opening("10", new DateTime(2027, 7, 2)), Opening("10", new DateTime(2027, 7, 3)),
+                Opening("7", new DateTime(2027, 7, 4)), Opening("7", new DateTime(2027, 7, 5)),
+                Opening("10", new DateTime(2027, 7, 9)), Opening("10", new DateTime(2027, 7, 10)),
+            }.OrderBy(O => O.Night), Consecutive: 2));
+            IReadOnlyList<ResultRow> Rows = ViewModel.SelectedResult!.Rows;
+            Assert.That(Rows.OfType<ResultAcrossStayRow>().Select(S => S.Text), Is.EqualTo(new[]
+            {
+                "Arrive " + ResultText.Night(new DateTime(2027, 7, 1)) + ", leave " + ResultText.Night(new DateTime(2027, 7, 6)) + " · 5 nights",
+                "Arrive " + ResultText.Night(new DateTime(2027, 7, 9)) + ", leave " + ResultText.Night(new DateTime(2027, 7, 11)) + " · 2 nights",
+            }));
+            Assert.That(Rows.OfType<ResultAcrossStayRow>().Select(S => S.EveryNightText).First(), Is.EqualTo(StayWording.NoneEveryNight));
+            Assert.That(Rows.OfType<ResultOpeningRow>().Count(), Is.EqualTo(7));
+            Assert.That(ViewModel.SelectedResult.CountsText, Is.EqualTo("2 consecutive stays of at least 2 nights (7 openings at 2 campsites). " + StayWording.MayChange));
         }
 
         // 49: a real run's rows are GS1's openings in GS1's order, nothing added or dropped

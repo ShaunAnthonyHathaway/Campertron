@@ -789,7 +789,7 @@ namespace CampertronUnitTests.function.Interactive
             {
                 "Change Name (displayName)", "Change Enabled (autoRun)", "Change Campground (campgroundID)", "Change People (totalHumans)",
                 "Change Dates to search (searchBy)", "Change Days or months ahead (searchValue)", "Change Dates (searchValueDates)",
-                "Change Consecutive nights (consecutiveDays)", GW.SaveAndContinueLabel, "Reload from disk", GW.BackToSearches, GW.BackLabel, W.LeaveLabel
+                "Change Consecutive nights (consecutiveDays)", "Change Stay at one campsite without moving (stayAtOneCampsite)", GW.SaveAndContinueLabel, "Reload from disk", GW.BackToSearches, GW.BackLabel, W.LeaveLabel
             }), "the main settings, no days, filters or Save As");
             Assert.That(Page, Has.None.EqualTo("Change Days of the week").And.None.EqualTo("Change Campsite filters").And.None.EqualTo(SW.Plain(SW.SaveAsLabel)));
             Assert.That(Terminal.Texts, Does.Contain(GW.SearchNotReady), "not enabled yet: the flow's notice");

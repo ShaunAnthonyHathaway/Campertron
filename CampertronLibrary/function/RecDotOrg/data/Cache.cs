@@ -118,7 +118,8 @@ namespace CampertronLibrary.function.RecDotOrg.data
                 ParkName = CampInfo.ParkName,
                 CampgroundName = CampInfo.CampsiteName,
                 CampgroundID = CampgroundConfig.CampgroundID,
-                ConsecutiveDays = CampgroundConfig.ConsecutiveDays
+                ConsecutiveDays = CampgroundConfig.ConsecutiveDays,
+                StayAtOneCampsite = CampgroundConfig.StayAtOneCampsite
             };
             ResultHolder.Add(CampsiteConfig.AddConsoleConfigItem(true));
             ResultHolder.AddRange(Header);

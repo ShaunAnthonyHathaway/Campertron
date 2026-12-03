@@ -67,5 +67,44 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Read_("Here.yaml"), Is.EqualTo(PackageSearch), "a search of the same name is replaced");
             Assert.That(Result.RestartWords, Is.Not.Empty);
         }
+
+        // TD-65 (D160): a search's stayAtOneCampsite travels in a settings package as the rest of its file: Export reads the
+        // file's text, Import writes it, byte for byte, whether the key says true, false or is not there (Beam sends the Export's
+        // own package: BeamFlowTests)
+        private const string OneCampsite = "displayName: One\nautoRun: true\ncampgroundID: '232447'\nconsecutiveDays: 3\nstayAtOneCampsite: true\n";
+        private const string Moving = "displayName: Moving\nautoRun: true\ncampgroundID: '232447'\nconsecutiveDays: 3\nstayAtOneCampsite: false\n";
+        private const string Former = "displayName: Former\nautoRun: true\ncampgroundID: '232447'\nconsecutiveDays: 3\n";
+
+        [Test]
+        public void ExportAndImport_KeepStayAtOneCampsite_ByteForByte()
+        {
+            string Sender = Path.Join(Path.GetTempPath(), "CampertronTransferStay-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Sender);
+            try
+            {
+                File.WriteAllText(Path.Join(Sender, "One.yaml"), OneCampsite);
+                File.WriteAllText(Path.Join(Sender, "Moving.yaml"), Moving);
+                File.WriteAllText(Path.Join(Sender, "Former.yaml"), Former);
+                TransferExportResult Exported = TransferExport.Build(Sender, new TransferExportSelection { Searches = new[] { "Former.yaml", "Moving.yaml", "One.yaml" } }, null, ExportedBy);
+                Assert.That(Exported.Failure, Is.Null);
+                TransferPackage Package_ = Read(Exported.Package!).Package!;
+                Assert.That(Package_.Entries.Single(E => E.Name == "One.yaml").Text, Is.EqualTo(OneCampsite));
+
+                Receiver();
+                TransferPreview Preview = PreviewOf(Package_);
+                TransferApplyResult Result = Applied(Preview);
+                Assert.That(Result.Applied, Is.True, Result.Message);
+                Assert.That(Read_("One.yaml"), Is.EqualTo(OneCampsite));
+                Assert.That(Read_("Moving.yaml"), Is.EqualTo(Moving));
+                Assert.That(Read_("Former.yaml"), Is.EqualTo(Former), "a file without the key gets none");
+                Assert.That(Yaml.LoadSettingsText<CampertronConfig>(Read_("One.yaml"))!.StayAtOneCampsite, Is.True);
+                Assert.That(Yaml.LoadSettingsText<CampertronConfig>(Read_("Moving.yaml"))!.StayAtOneCampsite, Is.False);
+                Assert.That(Yaml.LoadSettingsText<CampertronConfig>(Read_("Former.yaml"))!.StayAtOneCampsite, Is.False);
+            }
+            finally
+            {
+                Directory.Delete(Sender, true);
+            }
+        }
     }
 }

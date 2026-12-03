@@ -1,5 +1,6 @@
 using System.Net;
 using System.Xml.Linq;
+using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.RecDotOrg.monitoring;
 using CampertronWeb.Pages;
@@ -476,6 +477,49 @@ namespace CampertronWebTests
             Assert.That(Host.Service<WebSettingsWorkspaces>().Count, Is.EqualTo(Before - 1), "the form ended with its session");
             using Browser Again = await Host.SignedIn();
             Assert.That((await Again.Get("/searches/Alpha.yaml")).Body, Does.Not.Contain("Unsaved in one"));
+        }
+
+        // TD-65 (D160): Stay at one campsite without moving, the shared form's check box: not checked for a file without the
+        // key, its label and hint the shared words, written by Save only when changed, read back checked
+        [Test]
+        public async Task StayAtOneCampsite_IsACheckBox_OfTheSharedForm_SavedOnlyWhenChanged()
+        {
+            await using WebTestHost Host = await Start();
+            File.WriteAllText(FileOf(Host, "General.yaml"), "outputTo: Console\n");
+            File.WriteAllText(FileOf(Host, "Alpha.yaml"), Search("First trip"));
+            using Browser Owner = await Host.SignedIn();
+            WebPage Page = await Owner.Get("/searches/Alpha.yaml");
+            XElement Box = SearchForm.Form(Page).Descendants("input").Single(I => (string?)I.Attribute("name") == "f.stayAtOneCampsite");
+            Assert.That((string?)Box.Attribute("type"), Is.EqualTo("checkbox"));
+            Assert.That(Box.Attribute("checked"), Is.Null, "a file without the key");
+            string Id = (string)Box.Attribute("id")!;
+            Assert.That(Page.Xml().Descendants("label").Single(L => (string?)L.Attribute("for") == Id).Value, Is.EqualTo("Stay at one campsite without moving (stayAtOneCampsite)"));
+            Assert.That(Page.Text(), Does.Contain(StayWording.OneCampsiteHint).And.Contain(StayWording.ConsecutiveNightsHint));
+            string? DescribedBy = (string?)Box.Attribute("aria-describedby");
+            Assert.That(DescribedBy, Is.Not.Null, "the check box is described by its explanation");
+            Assert.That(DescribedBy!.Split(' ').Select(D => Page.Xml().Descendants().Single(E => (string?)E.Attribute("id") == D).Value), Does.Contain(StayWording.OneCampsiteHint));
+
+            // checked and not saved: Changed, then Revert gives the file's value back and writes nothing
+            WebPage Checked = await Owner.Post("/searches/Alpha.yaml", SearchForm.Fields(Page, "check", ("f.stayAtOneCampsite", "true")).ToArray());
+            Assert.That(SearchForm.Form(Checked).Descendants("input").Single(I => (string?)I.Attribute("name") == "f.stayAtOneCampsite").Attribute("checked"), Is.Not.Null);
+            WebPage Reverted = await Owner.Post("/searches/Alpha.yaml", SearchForm.Fields(Checked, "revert").ToArray());
+            Assert.That(Reverted.Text(), Does.Contain("Your changes to Alpha.yaml were reverted."));
+            Assert.That(SearchForm.Form(Reverted).Descendants("input").Single(I => (string?)I.Attribute("name") == "f.stayAtOneCampsite").Attribute("checked"), Is.Null);
+            Assert.That(File.ReadAllText(FileOf(Host, "Alpha.yaml")), Does.Not.Contain("stayAtOneCampsite"), "Revert writes nothing");
+
+            WebPage Other = await Owner.Post("/searches/Alpha.yaml", SearchForm.Fields(Reverted, "save", ("f.totalHumans", "3")).ToArray());
+            Assert.That(Other.Text(), Does.Contain("Saved Alpha.yaml."));
+            Assert.That(File.ReadAllText(FileOf(Host, "Alpha.yaml")), Does.Not.Contain("stayAtOneCampsite"), "another edit never adds the key");
+
+            WebPage Saved = await Owner.Post("/searches/Alpha.yaml", SearchForm.Fields(Other, "save", ("f.stayAtOneCampsite", "true")).ToArray());
+            Assert.That(Saved.Text(), Does.Contain("Saved Alpha.yaml."));
+            Assert.That(File.ReadAllText(FileOf(Host, "Alpha.yaml")), Does.EndWith("stayAtOneCampsite: true\n"));
+            WebPage Again = await Owner.Get("/searches/Alpha.yaml");
+            Assert.That(SearchForm.Form(Again).Descendants("input").Single(I => (string?)I.Attribute("name") == "f.stayAtOneCampsite").Attribute("checked"), Is.Not.Null);
+
+            WebPage Unchecked = await Owner.Post("/searches/Alpha.yaml", SearchForm.Fields(Again, "save").Where(F => F.Item1 != "f.stayAtOneCampsite").ToArray());
+            Assert.That(Unchecked.Text(), Does.Contain("Saved Alpha.yaml."));
+            Assert.That(File.ReadAllText(FileOf(Host, "Alpha.yaml")), Does.EndWith("stayAtOneCampsite: false\n"));
         }
 
         // ---- what the searches pages never do ----

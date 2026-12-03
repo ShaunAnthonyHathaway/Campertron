@@ -283,13 +283,14 @@ namespace CampertronUnitTests.function.Base
 
         // ---- D40: the samples are created atomically, only where no file exists, byte for byte as before ----
 
-        // what the sample writers wrote before D40 (captured from master 1ce41ef); the bytes must not change
+        // what the sample writers wrote before D40 (captured from master 1ce41ef); the bytes must not change, but for the
+        // settings added since, each at its decision: TD-65's stayAtOneCampsite: false (D160)
         private const string EmailSample = "smtpServer: ''\nsmtpPort: 0\nsmtpUsername: ''\nsmtpPassword: ''\nsendToAddressList: []\nsendFromAddress: ''\n";
         private const string ZionSample =
             "displayName: Zion non-group tent friendly sites\nautoRun: true\ncampgroundID: 232445\ntotalHumans: 2\nsearchBy: DaysOut\nsearchValue: 7\n" +
             "searchValueDates: []\nshowMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\n" +
             "showSunday: true\nfilterMatching: Exact\nincludeEquipment:\n- Tent\n- SMALL TENT\n- LARGE TENT OVER 9X12`\nexcludeEquipment: []\nincludeSites: []\nexcludeSites: []\n" +
-            "includeAttributes:\n- Shade:Yes\n- Campfire Allowed:Yes\nexcludeAttributes: []\nincludeCampsiteType: []\nexcludeCampsiteType:\n- GROUP TENT ONLY AREA NONELECTRIC\nconsecutiveDays: 1\n";
+            "includeAttributes:\n- Shade:Yes\n- Campfire Allowed:Yes\nexcludeAttributes: []\nincludeCampsiteType: []\nexcludeCampsiteType:\n- GROUP TENT ONLY AREA NONELECTRIC\nconsecutiveDays: 1\nstayAtOneCampsite: false\n";
 
         // the line break of Campertron's serializer on this platform (the samples are its output)
         private static readonly string SerializerEol = new YamlDotNet.Serialization.SerializerBuilder().Build().Serialize(new GeneralConfig()).EndsWith("\r\n") ? "\r\n" : "\n";

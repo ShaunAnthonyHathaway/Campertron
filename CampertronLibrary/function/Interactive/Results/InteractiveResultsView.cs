@@ -169,6 +169,12 @@ namespace CampertronLibrary.function.Interactive.Results
                 if (Item.Opening is ResultOpeningRow Opening)
                 {
                     Prompts.Say("  " + InteractiveResults.Safe(Opening.AccessibleName), "    ");
+                    if (Opening.Stay is ResultAcrossStayRow AcrossStay)
+                    {
+                        //TD-65: the consecutive stay across campsites this night belongs to
+                        Prompts.Say("  " + W.StayLabel + ": " + InteractiveResults.Safe(AcrossStay.Text), "    ");
+                        Prompts.Say("  " + InteractiveResults.Safe(AcrossStay.EveryNightText), "    ");
+                    }
                 }
                 if (Item.Stay is ResultStayRow Stay)
                 {

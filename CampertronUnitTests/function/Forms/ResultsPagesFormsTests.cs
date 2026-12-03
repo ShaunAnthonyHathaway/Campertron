@@ -25,7 +25,7 @@ namespace CampertronUnitTests.function.Forms
         internal static SearchOpening Opening(string Site, DateTime Night, string? Name = null, string? Url = null) =>
             new SearchOpening(Site, Name ?? Site, "A", "STANDARD NONELECTRIC", new[] { "Tent" }, Night, "2:00 PM", "12:00 PM", 1, 6, Url ?? CampsiteSearch.BookingUrl(Site));
 
-        internal static SearchResult Result(string File, IEnumerable<SearchOpening> Openings, SearchState State = SearchState.Complete, int Consecutive = 1)
+        internal static SearchResult Result(string File, IEnumerable<SearchOpening> Openings, SearchState State = SearchState.Complete, int Consecutive = 1, bool OneCampsite = false)
         {
             List<SearchOpening> All = Openings.OrderBy(O => O.Night).ThenBy(O => O.CampsiteId.Length).ThenBy(O => O.CampsiteId, StringComparer.Ordinal).ToList();
             List<SearchSite> Sites = All.GroupBy(O => O.CampsiteId).OrderBy(G => G.Key.Length).ThenBy(G => G.Key, StringComparer.Ordinal).Select(G =>
@@ -36,7 +36,8 @@ namespace CampertronUnitTests.function.Forms
                     First.MinOccupancy, First.MaxOccupancy, First.BookingUrl, Nights, new[] { new SearchStay(Nights[0], Nights.Count) });
             }).ToList();
             return new SearchResult(File, File.Replace(".yaml", string.Empty), true, "232447", "UPPER PINES", "Yosemite", Consecutive, State, 1, 1,
-                new[] { new SearchMonthResult(new DateTime(2026, 12, 1), true, null) }, All, Sites, Array.Empty<SearchIssue>(), Array.Empty<ConfigDiagnostic>());
+                new[] { new SearchMonthResult(new DateTime(2026, 12, 1), true, null) }, All, Sites, Array.Empty<SearchIssue>(), Array.Empty<ConfigDiagnostic>())
+            { StayAtOneCampsite = OneCampsite };
         }
 
         internal static SearchRunResult Run(SearchRunStatus Status, params SearchResult[] Searches) =>
@@ -165,11 +166,11 @@ namespace CampertronUnitTests.function.Forms
             ResultsListing None = ResultsListing.Of(new ResultSearchViewModel(Result("A.yaml", Array.Empty<SearchOpening>()), false), 1);
             Assert.That((None.Groups.Count, None.Pages, None.Total, None.First), Is.EqualTo((0, 1, 0, 0)));
 
-            //consecutive nights: by campsite, the stays under it, the booking link the campsite's
-            ResultsListing Stays = ResultsListing.Of(new ResultSearchViewModel(Result("C.yaml", Nights(3, 2), Consecutive: 2), false), 1);
+            //consecutive nights at one campsite: by campsite, the stays under it, the booking link the campsite's
+            ResultsListing Stays = ResultsListing.Of(new ResultSearchViewModel(Result("C.yaml", Nights(3, 2), Consecutive: 2, OneCampsite: true), false), 1);
             Assert.That(Stays.Groups.Select(G => G.HeadingText), Is.EqualTo(new[] { "Site 100", "Site 101" }));
             Assert.That(Stays.Groups.All(G => G.Site != null && G.Link!.IsShown && G.Items.All(I => I.Stay != null)), Is.True);
-            Assert.That(ResultsListing.Of(new ResultSearchViewModel(Result("C.yaml", Nights(3, 300), Consecutive: 2), false), 2).RangeText, Is.EqualTo("Showing stays 201 to 300 of 300."));
+            Assert.That(ResultsListing.Of(new ResultSearchViewModel(Result("C.yaml", Nights(3, 300), Consecutive: 2, OneCampsite: true), false), 2).RangeText, Is.EqualTo("Showing stays 201 to 300 of 300."));
         }
 
         [Test]

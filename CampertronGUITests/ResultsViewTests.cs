@@ -17,6 +17,7 @@ using Campertron;
 using Campertron.ViewModels;
 using Campertron.Views;
 using CampertronLibrary.function.RecDotOrg.search;
+using CampertronLibrary.function.Base;
 using static CampertronGUITests.GuiTestHelpers;
 using static CampertronGUITests.ResultsTestHelpers;
 
@@ -112,6 +113,26 @@ namespace CampertronGUITests
             ResultOpeningRow Opening = (ResultOpeningRow)First.DataContext!;
             Assert.That(Name(First), Is.EqualTo(Opening.AccessibleName));
             Assert.That(Opening.AccessibleName, Does.StartWith(ResultText.Night(Results.LastResult!.Searches.Single().Openings[0].Night) + ": Site 001, ID 990000101"));
+            Window.Close();
+        }
+
+        // TD-65 (D160): a consecutive stay's row in the real list is read by its words: its dates, nights and campsites
+        [AvaloniaTest]
+        public void AConsecutiveStaysRow_IsReadByItsDatesAndCampsites()
+        {
+            Folders.Write("Alpha.yaml", ResultsFolders.Search("Alpha", true, Consecutive: 2));
+            var (Window, _, Results) = ShowAfterRun(Seams(new TestGov(), new ManualTimers()));
+            ListBox Rows = In<ListBox>(Window, "ResultRowsList");
+            ListBoxItem First = (ListBoxItem)Rows.ContainerFromIndex(0)!;
+            ResultAcrossStayRow Stay = (ResultAcrossStayRow)First.DataContext!;
+            Assert.That(Name(First), Is.EqualTo(Stay.AccessibleName));
+            Assert.That(Stay.AccessibleName, Does.StartWith("Consecutive stay: Arrive "));
+            Assert.That(Stay.OneCampsiteOpen, Is.True, "the fixture's two campsites are open every night");
+            List<string?> Shown = First.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+            Assert.That(Shown, Does.Contain(Stay.Text).And.Contain(Stay.EveryNightText));
+            ListBoxItem Night = (ListBoxItem)Rows.ContainerFromIndex(2)!;
+            Assert.That(Name(Night), Does.StartWith("In the stay arriving "));
+            Assert.That(Results.SelectedResult!.CountsText, Does.EndWith(StayWording.MayChange));
             Window.Close();
         }
 

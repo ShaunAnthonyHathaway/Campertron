@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
+using CampertronLibrary.function.Base;
 
 namespace CampertronLibrary.function.Forms
 {
@@ -226,7 +227,13 @@ namespace CampertronLibrary.function.Forms
                 Place.Add("ID " + Result.CampgroundId);
             }
             CampgroundText = Place.Count > 0 ? string.Join(" · ", Place) : "No campground";
-            CountsText = Result.ConsecutiveNights > 1
+            AcrossCampsites = Result.ConsecutiveNights > 1 && !Result.StayAtOneCampsite;
+            Stays = AcrossCampsites ? Result.AcrossStays.Count : 0;
+            CountsText = AcrossCampsites
+                //TD-65 (D160): stays across campsites
+                ? Count(Stays, "consecutive stay", "consecutive stays") + " of at least " + Result.ConsecutiveNights + " nights (" + Count(Openings, "opening", "openings")
+                  + " at " + Count(Campsites, "campsite", "campsites") + "). " + StayWording.MayChange
+                : Result.ConsecutiveNights > 1
                 ? Count(Campsites, "campsite", "campsites") + " with at least " + Result.ConsecutiveNights + " nights in a row (" + Count(Openings, "night", "nights") + " in all)"
                 : Count(Openings, "opening", "openings") + " at " + Count(Campsites, "campsite", "campsites") + " on " + Count(Nights, "night", "nights");
             List<SearchMonthResult> Checked = Result.Months.Where(M => M.Checked).ToList();
@@ -234,12 +241,14 @@ namespace CampertronLibrary.function.Forms
             MonthsText = Result.Months.Count == 0
                 ? "No month was searched."
                 : (Checked.Count > 0 ? "Months checked: " + string.Join(", ", Checked.Select(M => ResultText.Month(M.Month))) + "." : "No month was checked.")
-                  + (NotChecked.Count > 0 ? " Not checked: " + string.Join("; ", NotChecked.Select(M => ResultText.Month(M.Month) + " (" + ResultText.Reason(M.Reason) + ")")) + "." : string.Empty);
+                  + (NotChecked.Count > 0 ? " Not checked: " + string.Join("; ", NotChecked.Select(M => ResultText.Month(M.Month) + " (" + ResultText.Reason(M.Reason) + ")")) + "." : string.Empty)
+                  + (AcrossCampsites && NotChecked.Count > 0 ? " " + StayWording.NightsNotChecked : string.Empty);
             IssueLines = Result.Issues.Select(ResultText.Issue)
                 .Concat(Result.Diagnostics.Where(D => D.Severity != ConfigSeverity.Info).Select(ResultText.Diagnostic))
                 .Distinct(StringComparer.Ordinal).ToList();
             EmptyText = Kind switch
             {
+                ResultKind.NoAvailability when AcrossCampsites => StayWording.NoStay,
                 ResultKind.NoAvailability => "No campsite matched this search in the months checked.",
                 ResultKind.NotSearched => "This search was not run.",
                 ResultKind.Canceled when Openings == 0 => "The search was canceled before it found anything. Months not checked are not shown as without availability.",
@@ -260,6 +269,10 @@ namespace CampertronLibrary.function.Forms
         public int Openings { get; }
         public int Campsites { get; }
         public int Nights { get; }
+        // TD-65 (D160): consecutive nights whose stays may require changing campsites (stayAtOneCampsite false), and how many
+        // such stays the search found
+        public bool AcrossCampsites { get; }
+        public int Stays { get; }
         public string EmptyText { get; }
         public bool HasEmptyText => EmptyText.Length > 0;
         public bool IsComplete => Kind == ResultKind.Openings || Kind == ResultKind.NoAvailability;
@@ -267,12 +280,31 @@ namespace CampertronLibrary.function.Forms
         public override string ToString() => ChoiceLabel;
 
         // the rows of the result list, built once when the search is first shown: single nights by date (each date's
-        // campsites in GS1's order, by campsite ID), consecutive nights by campsite with each stay's dates
+        // campsites in GS1's order, by campsite ID), consecutive nights at one campsite by campsite with each stay's dates,
+        // and (TD-65) consecutive stays across campsites by stay, each stay's nights by date with their campsites
         public IReadOnlyList<ResultRow> Rows => _Rows ??= BuildRows();
 
         private IReadOnlyList<ResultRow> BuildRows()
         {
             var Rows = new List<ResultRow>(_Result.Openings.Count + 64);
+            if (AcrossCampsites)
+            {
+                foreach (SearchAcrossStay Stay in _Result.AcrossStays)
+                {
+                    var StayRow = new ResultAcrossStayRow(Stay);
+                    Rows.Add(StayRow);
+                    foreach (IGrouping<DateTime, SearchOpening> Night in Stay.Openings.GroupBy(O => O.Night.Date).OrderBy(G => G.Key))
+                    {
+                        List<SearchOpening> Sites = Night.ToList();
+                        Rows.Add(new ResultDateRow(Night.Key, Sites.Count, StayRow));
+                        foreach (SearchOpening Opening in Sites)
+                        {
+                            Rows.Add(new ResultOpeningRow(Opening, StayRow));
+                        }
+                    }
+                }
+                return Rows;
+            }
             if (_Result.ConsecutiveNights > 1)
             {
                 foreach (SearchSite Site in _Result.Sites)
@@ -311,25 +343,51 @@ namespace CampertronLibrary.function.Forms
         public bool HasCampsite => CampsiteId != null;
     }
 
-    // the heading of one night (single nights)
+    // the heading of one night (single nights, and since TD-65 a night of a stay across campsites: Stay)
     public sealed class ResultDateRow : ResultRow
     {
-        internal ResultDateRow(DateTime Night, int Campsites)
+        internal ResultDateRow(DateTime Night, int Campsites, ResultAcrossStayRow? Stay = null)
         {
             Text = ResultText.Night(Night) + " · " + ResultSearchViewModel.Count(Campsites, "campsite", "campsites");
+            this.Stay = Stay;
         }
         public string Text { get; }
+        // the stay across campsites this night belongs to, or null
+        public ResultAcrossStayRow? Stay { get; }
         public override string AccessibleName => Text;
     }
 
-    // one campsite available on one night
+    // TD-65 (D160): the heading of a consecutive stay across campsites (its nights and their campsites follow it): its dates,
+    // its nights and the campsites open every night of it, or that staying every night requires changing campsites
+    public sealed class ResultAcrossStayRow : ResultRow
+    {
+        internal ResultAcrossStayRow(SearchAcrossStay Stay)
+        {
+            Nights = Stay.Nights;
+            Text = StayWording.Stay(ResultText.Night(Stay.FirstNight), ResultText.Night(Stay.CheckoutDate), Stay.Nights, CultureInfo.CurrentCulture);
+            EveryNightText = StayWording.EveryNight(Stay.EveryNight.Select(O => ResultText.Campsite(O.CampsiteName, O.CampsiteId)).ToList());
+            OneCampsiteOpen = Stay.EveryNight.Count > 0;
+            Short = "stay arriving " + ResultText.Night(Stay.FirstNight) + " (" + ResultSearchViewModel.Count(Stay.Nights, "night", "nights") + ")";
+        }
+        public string Text { get; }
+        public string EveryNightText { get; }
+        public int Nights { get; }
+        // a campsite is open every night of the stay
+        public bool OneCampsiteOpen { get; }
+        // how an opening's name says which stay it belongs to
+        internal string Short { get; }
+        public override string AccessibleName => "Consecutive stay: " + Text + ". " + EveryNightText;
+    }
+
+    // one campsite available on one night (since TD-65 also on a night of a stay across campsites: Stay)
     public sealed class ResultOpeningRow : ResultRow
     {
         private readonly SearchOpening _Opening;
 
-        internal ResultOpeningRow(SearchOpening Opening)
+        internal ResultOpeningRow(SearchOpening Opening, ResultAcrossStayRow? Stay = null)
         {
             _Opening = Opening;
+            this.Stay = Stay;
             Title = ResultText.Campsite(Opening.CampsiteName, Opening.CampsiteId);
             IdText = "ID " + Opening.CampsiteId;
             Details = ResultText.Details(Opening.Loop, Opening.CampsiteType, Opening.Equipment, Opening.CheckinTime, Opening.CheckoutTime, Opening.MinOccupancy, Opening.MaxOccupancy);
@@ -341,7 +399,10 @@ namespace CampertronLibrary.function.Forms
         public override string? CampsiteId => _Opening.CampsiteId;
         public override string? BookingUrl => _Opening.BookingUrl;
         public override string? CampsiteTitle => Title;
-        public override string AccessibleName => ResultText.Night(_Opening.Night) + ": " + Title + ", " + IdText + (Details.Length > 0 ? ", " + Details : string.Empty);
+        // the stay across campsites this opening belongs to, or null
+        public ResultAcrossStayRow? Stay { get; }
+        public override string AccessibleName => (Stay != null ? "In the " + Stay.Short + ", " : string.Empty)
+            + ResultText.Night(_Opening.Night) + ": " + Title + ", " + IdText + (Details.Length > 0 ? ", " + Details : string.Empty);
     }
 
     // one campsite with consecutive nights (its stays follow it)

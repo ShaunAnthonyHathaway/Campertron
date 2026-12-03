@@ -85,6 +85,12 @@ namespace CampertronLibrary.function.Base
                     case ResultsHtml.SiteCard Card:
                         Card.Dates.ForEach(Add);
                         break;
+                    case ResultsHtml.StayBlock Stay:
+                        foreach (ResultsHtml.DateGroup Night in Stay.NightGroups)
+                        {
+                            Night.Hits.ForEach(Add);
+                        }
+                        break;
                 }
             }
 
@@ -97,7 +103,7 @@ namespace CampertronLibrary.function.Base
             string Summary = Count(Model.Entries, "opening", "openings") + " at " + Count(Model.Sites, "site", "sites") + " on " + Count(Model.Dates, "date", "dates");
             if (Header != null && Header.ConsecutiveDays > 1)
             {
-                Summary += ", in runs of at least " + Header.ConsecutiveDays.ToString(CultureInfo.InvariantCulture) + " nights";
+                Summary += ", " + StayWording.NightsRule(Header.ConsecutiveDays, Header.StayAtOneCampsite, CultureInfo.InvariantCulture);
             }
             Lines.Add(Summary + ".");
             Lines.Add(string.Empty);

@@ -949,13 +949,16 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.MenusOf(W.Choices).Single(), Is.EqualTo(new[] { W.ShowId, W.BackToRows }), "no link to copy");
         }
 
+        // site 011 open on days 1 and 2, site 012 on days 3 and 4, site 013 on days 2 and 4
+        private void AnswerTrip() => Answer = (Request, Token) => new SearchResponse(200, SearchTestBase.MonthJson(Request.Month, Sites,
+            (Site, Day) => Site == "9908011" ? Day <= 2 : Site == "9908012" ? Day == 3 || Day == 4 : Day == 2 || Day == 4));
+
         [Test]
-        public void ConsecutiveNights_AreStaysAtOneCampsiteEach_AsTheSharedResultBuildsThemToday()
+        public void ConsecutiveNights_StayAtOneCampsite_AreStaysAtOneCampsiteEach()
         {
-            //TD-65 unchanged: a stay is at one campsite; a run of nights across campsites is no stay
-            WriteSearch("Trip.yaml", "Trip", Consecutive: 2, LastDay: 6);
-            Answer = (Request, Token) => new SearchResponse(200, SearchTestBase.MonthJson(Request.Month, Sites,
-                (Site, Day) => Site == "9908011" ? Day <= 2 : Site == "9908012" ? Day == 3 || Day == 4 : Day == 2 || Day == 4));
+            //stayAtOneCampsite: true (TD-65, D160): a stay is at one campsite; a run of nights across campsites is no stay
+            WriteSearch("Trip.yaml", "Trip", Consecutive: 2, LastDay: 6, Extra: "stayAtOneCampsite: true\n");
+            AnswerTrip();
             var Terminal = new MenuTerminal(Script(Start, new object[] { L("1"), P(W.BackToRows) }, FromResultToExit));
 
             Assert.That(Run(Terminal), Is.EqualTo(0), Terminal.AllText);
@@ -966,7 +969,28 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.AllText, Does.Contain("Site 012, ID 9908012: Arrive " + MonthA.AddDays(2).ToString("D", CultureInfo.CurrentCulture)));
             Assert.That(Terminal.AllText, Does.Not.Contain("ID 9908013:"), "a campsite free on two nights that do not follow each other is no stay");
             Assert.That(Terminal.Texts, Does.Contain("  " + W.StaysLabel + ": 1 stay \u00b7 2 nights"));
-            Assert.That(Terminal.AllText, Does.Not.Contain("same campsite"), "no same-campsite option (TD-65 is phase 23a's)");
+            Assert.That(Terminal.AllText, Does.Not.Contain(StayWording.MayChange));
+        }
+
+        [Test]
+        public void ConsecutiveNights_ByDefault_AreConsecutiveStaysThatMayRequireChangingCampsites()
+        {
+            //TD-65 (D160): without stayAtOneCampsite the four nights in a row are one consecutive stay, each night with its campsites
+            WriteSearch("Trip.yaml", "Trip", Consecutive: 2, LastDay: 6);
+            AnswerTrip();
+            var Terminal = new MenuTerminal(Script(Start, new object[] { L("1"), P(W.BackToRows) }, FromResultToExit));
+
+            Assert.That(Run(Terminal), Is.EqualTo(0), Terminal.AllText);
+
+            Assert.That(Terminal.Texts, Does.Contain("  1 consecutive stay of at least 2 nights (6 openings at 3 campsites). " + StayWording.MayChange));
+            string First = MonthA.ToString("D", CultureInfo.CurrentCulture);
+            string Stay = "In the stay arriving " + First + " (4 nights), ";
+            Assert.That(Terminal.AllText, Does.Contain(Stay + First + ": Site 011, ID 9908011"), "each night's campsites, each with the stay it belongs to");
+            Assert.That(Terminal.AllText, Does.Contain(Stay + MonthA.AddDays(1).ToString("D", CultureInfo.CurrentCulture) + ": Site 013, ID 9908013"));
+            Assert.That(Terminal.AllText, Does.Contain(Stay + MonthA.AddDays(3).ToString("D", CultureInfo.CurrentCulture) + ": Site 012, ID 9908012"));
+            Assert.That(Terminal.Texts, Does.Contain("  " + W.StayLabel + ": Arrive " + First + ", leave " + MonthA.AddDays(4).ToString("D", CultureInfo.CurrentCulture) + " \u00b7 4 nights"),
+                "the campsite's screen says the stay");
+            Assert.That(Terminal.Texts, Does.Contain("  " + StayWording.NoneEveryNight));
         }
 
         [Test]

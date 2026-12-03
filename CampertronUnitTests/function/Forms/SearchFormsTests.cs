@@ -280,6 +280,83 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Form.Files.Single(F => F.FileName == "Alpha.yaml").IsDirty, Is.False);
         }
 
+        // TD-65 (D160): stayAtOneCampsite, a check box in every UI's form. A file without the key (every file written before
+        // it) is not checked, and saving another edit never adds the key; checking it writes the key, unchecking it again
+        // writes false only where the file says so, and Revert and Reload bring back what the file says
+        [Test]
+        public void StayAtOneCampsite_IsUncheckedWithoutTheKey_AndIsWrittenOnlyWhenChanged()
+        {
+            Write(In("Alpha.yaml"), Search("First trip", true));
+            SearchesViewModel Form = Searches();
+            Form.Show();
+            SearchFileViewModel File_ = Form.SelectedFile!;
+
+            Assert.That(File_.StayAtOneCampsite.Key, Is.EqualTo("stayAtOneCampsite"));
+            Assert.That(File_.StayAtOneCampsite.Label, Is.EqualTo(StayWording.OneCampsiteLabel));
+            Assert.That(File_.StayAtOneCampsite.Hint, Is.EqualTo(StayWording.OneCampsiteHint));
+            Assert.That(File_.ConsecutiveDays.Hint, Is.EqualTo(StayWording.ConsecutiveNightsHint));
+            Assert.That(File_.StayAtOneCampsite.IsChecked, Is.False, "a file without the key: stays may require changing campsites");
+            Assert.That(File_.IsDirty, Is.False);
+
+            File_.ConsecutiveDays.Text = "3";
+            File_.Save();
+            Assert.That(Text(In("Alpha.yaml")), Does.Not.Contain("stayAtOneCampsite"), "another edit never adds the key");
+
+            File_.StayAtOneCampsite.IsChecked = true;
+            Assert.That(File_.IsDirty, Is.True);
+            File_.Revert();
+            Assert.That(File_.StayAtOneCampsite.IsChecked, Is.False, "Revert brings back what the file says");
+            Assert.That(File_.IsDirty, Is.False);
+
+            File_.StayAtOneCampsite.IsChecked = true;
+            File_.Save();
+            Assert.That(File_.StatusIsError, Is.False, File_.StatusText);
+            Assert.That(Text(In("Alpha.yaml")), Is.EqualTo(Search("First trip", true).Replace("consecutiveDays: 1\n", "consecutiveDays: 3\n") + "stayAtOneCampsite: true\n"));
+            Assert.That(Yaml.LoadSettingsText<CampertronConfig>(Text(In("Alpha.yaml")))!.StayAtOneCampsite, Is.True);
+
+            SearchesViewModel Again = Searches();
+            Again.Show();
+            Assert.That(Again.SelectedFile!.StayAtOneCampsite.IsChecked, Is.True, "read back as saved");
+
+            Again.SelectedFile.StayAtOneCampsite.IsChecked = false;
+            Again.SelectedFile.Save();
+            Assert.That(Text(In("Alpha.yaml")), Does.EndWith("stayAtOneCampsite: false\n"), "the line the file has is changed in place");
+            Assert.That(Yaml.LoadSettingsText<CampertronConfig>(Text(In("Alpha.yaml")))!.StayAtOneCampsite, Is.False);
+
+            // a change made outside the form is what Reload shows
+            Write(In("Alpha.yaml"), Search("First trip", true) + "stayAtOneCampsite: true\n");
+            Again.SelectedFile.Reload();
+            Assert.That(Again.SelectedFile.StayAtOneCampsite.IsChecked, Is.True);
+        }
+
+        [Test]
+        public void StayAtOneCampsite_ThatIsNotTrueOrFalse_IsAFileThatCantBeLoaded()
+        {
+            string Wrong = Search("First trip", true) + "stayAtOneCampsite: sometimes\n";
+            Assert.That(() => Yaml.LoadSettingsText<CampertronConfig>(Wrong), Throws.Exception, "never read as either choice");
+            Write(In("Alpha.yaml"), Wrong);
+            SearchesViewModel Form = Searches();
+            Form.Show();
+            SearchFileViewModel File_ = Form.SelectedFile!;
+            Assert.That(File_.StayAtOneCampsite.IsChecked, Is.False);
+            Assert.That(File_.ListStatusIsError, Is.True, File_.ListStatus);
+            File_.Save();
+            Assert.That(Text(In("Alpha.yaml")), Is.EqualTo(Wrong), "nothing is written over it");
+        }
+
+        // a new search: blank of a stay's choice, as every other new file's switch (TD-66's New search is not changed here)
+        [Test]
+        public void NewSearch_DoesNotStayAtOneCampsite()
+        {
+            SearchesViewModel Form = Searches();
+            Form.Show();
+            Form.NewSearchName = "Weekend";
+            Form.NewSearch();
+            Assert.That(Form.NewSearchIsError, Is.False, Form.NewSearchMessage);
+            Assert.That(Form.SelectedFile!.StayAtOneCampsite.IsChecked, Is.False);
+            Assert.That(Yaml.LoadSettingsText<CampertronConfig>(Text(In("Weekend.yaml")))!.StayAtOneCampsite, Is.False);
+        }
+
         [Test]
         public void TheSelectorsValues_AreReadForTheFileShown_AndHandedBackThroughTheHost()
         {

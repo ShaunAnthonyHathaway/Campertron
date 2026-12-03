@@ -564,7 +564,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
         // the search's settings the step shows (the desktop GUI's and the web UI's guided search page show the same)
         private static HashSet<SettingField> MainSettings(SearchFileViewModel File) => new HashSet<SettingField>
         {
-            File.AutoRun, File.DisplayName, File.Campground, File.SearchBy, File.SearchValue, File.SearchValueDates, File.ConsecutiveDays, File.TotalHumans
+            File.AutoRun, File.DisplayName, File.Campground, File.SearchBy, File.SearchValue, File.SearchValueDates, File.ConsecutiveDays, File.StayAtOneCampsite, File.TotalHumans
         };
 
         // Save and continue of a search: the flow saves through the form's own Save (after a y when it would write) and goes

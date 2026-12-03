@@ -238,7 +238,7 @@ namespace CampertronUnitTests.function.Interactive
         {
             "Change Name (displayName)", "Change Enabled (autoRun)", "Change Campground (campgroundID)", "Change People (totalHumans)",
             "Change Dates to search (searchBy)", "Change Days or months ahead (searchValue)", "Change Dates (searchValueDates)",
-            "Change Consecutive nights (consecutiveDays)", "Change Days of the week", "Change Campsite filters"
+            "Change Consecutive nights (consecutiveDays)", "Change Stay at one campsite without moving (stayAtOneCampsite)", "Change Days of the week", "Change Campsite filters"
         };
 
         // ---- entering Searches and the list ----
@@ -535,7 +535,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Run(Terminal);
 
-            List<string> State = StateBefore(Terminal, "First trip", "Choose a number from 1 to 13: ").TakeWhile(L => L.Length > 0).ToList();
+            List<string> State = StateBefore(Terminal, "First trip", "Choose a number from 1 to 14: ").TakeWhile(L => L.Length > 0).ToList();
             Assert.That(State, Is.EqualTo(new[]
             {
                 "First trip",
@@ -547,6 +547,7 @@ namespace CampertronUnitTests.function.Interactive
                 "  Days or months ahead (searchValue): 7",
                 "  Dates (searchValueDates): No dates.",
                 "  Consecutive nights (consecutiveDays): 1",
+                "  Stay at one campsite without moving (stayAtOneCampsite): off",
                 "  Days of the week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday",
                 "  Campsite filters:",
                 "    Matching (filterMatching): Contains (not set in this file: a search file without filterMatching uses Contains)",
@@ -560,10 +561,45 @@ namespace CampertronUnitTests.function.Interactive
                 "    Exclude attributes (excludeAttributes): (empty)"
             }), string.Join("\n", State));
             Assert.That(Terminal.LastChoices, Is.EqualTo(FormChoices.Concat(new[] { "Reload from disk", "Save as a new search file", "Back to Searches" })),
-                "every field of the form; no delete, rename, run, results, monitoring or same-campsite option");
+                "every field of the form, Stay at one campsite without moving among them (TD-65, D160); no delete, rename, run, results or monitoring option");
             Assert.That(Terminal.Written, Does.Contain(("heading", "First trip (Alpha.yaml)")));
             Assert.That(Text(Alpha), Is.EqualTo(AlphaText));
             Assert.That(ChoiceReads, Is.EqualTo(1), "the file shown reads its campground's values once");
+        }
+
+        // TD-65 (D160): Stay at one campsite without moving is asked with the shared form's explanation, the form drawn again
+        // shows it on and changed, Revert gives the file's value back, Save writes the bytes both other UIs write, and the
+        // form opened again shows what was saved
+        [Test]
+        public void StayAtOneCampsite_IsAskedWithItsExplanation_RevertedSaved_AndShownAgainAsSaved()
+        {
+            WriteSettings();
+            Write(Alpha, AlphaText);
+            string Setting = "Change Stay at one campsite without moving (stayAtOneCampsite)";
+            string AfterRevert = string.Empty;
+            var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
+            {
+                P(Setting), Yes, P("Revert changes"), Yes,
+                new Action(() => AfterRevert = Text(Alpha)),
+                P(Setting), Yes, P("Save"), Yes,
+                P("Back to Searches"), P(Label("Alpha.yaml")), End
+            }));
+
+            Run(Terminal);
+
+            Assert.That(Terminal.Prompts, Does.Contain("Stay at one campsite without moving (stayAtOneCampsite)? [y/N]: "), "off until a yes");
+            Assert.That(string.Join(" ", Terminal.Texts.Select(T => T.Trim())), Does.Contain(StayWording.OneCampsiteHint), "the explanation of the choice, as both UIs show it");
+            Assert.That(Terminal.Texts, Does.Contain("  Stay at one campsite without moving (stayAtOneCampsite): on (changed)"), "the form drawn again keeps the answer");
+            Assert.That(Terminal.Texts, Does.Contain("Info: Your changes to Alpha.yaml were reverted."));
+            Assert.That(AfterRevert, Is.EqualTo(AlphaText), "Revert writes nothing");
+            string Other = Oracle("Alpha.yaml", F => F.StayAtOneCampsite.IsChecked = true, ("Alpha.yaml", AlphaText));
+            Assert.That(Text(Alpha), Is.EqualTo(Text(In("Alpha.yaml", Other))), "the bytes the desktop GUI's and the web UI's Save write");
+            Assert.That(Text(Alpha), Does.Contain("stayAtOneCampsite: true\n"));
+            Assert.That(Yaml.LoadSettingsFile<CampertronConfig>(Alpha).StayAtOneCampsite, Is.True);
+            Assert.That(StateBefore(Terminal, "First trip", "Choose a number from 1 to 14: ", Terminal.Written.FindLastIndex(W => W.Text == "First trip (Alpha.yaml)")),
+                Does.Contain("  Stay at one campsite without moving (stayAtOneCampsite): on"), "opened again: as saved");
+            AssertNoSecret(Terminal);
+            AssertNothingSentOrStarted();
         }
 
         [Test]
@@ -723,7 +759,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts, Does.Contain(InteractiveSettingsWordingKept));
             Assert.That(Text(Alpha), Is.EqualTo(AlphaText));
             Assert.That(Terminal.Written.Count(W => W.Kind == "heading" && W.Text == "First trip (Alpha.yaml)"), Is.EqualTo(2), "opened again: its name as saved");
-            Assert.That(StateBefore(Terminal, "First trip", "Choose a number from 1 to 13: ", Terminal.Written.FindLastIndex(W => W.Text == "First trip (Alpha.yaml)")),
+            Assert.That(StateBefore(Terminal, "First trip", "Choose a number from 1 to 14: ", Terminal.Written.FindLastIndex(W => W.Text == "First trip (Alpha.yaml)")),
                 Does.Contain("  Name (displayName): First trip"), "leaving kept nothing that was not saved");
         }
 

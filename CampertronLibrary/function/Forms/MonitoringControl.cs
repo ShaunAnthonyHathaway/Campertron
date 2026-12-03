@@ -637,7 +637,8 @@ namespace CampertronLibrary.function.Forms
                 string Name = string.IsNullOrWhiteSpace(Search.DisplayName) ? MonitoringWording.UnnamedSearch(Searches.Count + 1) : Search.DisplayName.Trim();
                 var Result = new SearchResult(Name, Search.DisplayName, Search.AutoRun, Search.CampgroundID, Header?.CampgroundName, Header?.ParkName,
                     Search.ConsecutiveDays, SearchState.Complete, 0, 0, Array.Empty<SearchMonthResult>(), Openings, CampsiteSearch.SitesOf(Openings),
-                    Array.Empty<SearchIssue>(), Array.Empty<ConfigDiagnostic>());
+                    Array.Empty<SearchIssue>(), Array.Empty<ConfigDiagnostic>())
+                { StayAtOneCampsite = Search.StayAtOneCampsite };
                 var View = new ResultSearchViewModel(Result, false);
                 //built once, here, on the monitoring's thread: a view only reads them afterwards
                 _ = View.Rows;

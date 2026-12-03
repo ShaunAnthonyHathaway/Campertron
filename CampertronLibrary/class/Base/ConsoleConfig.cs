@@ -32,7 +32,11 @@ public class ConsoleConfig
         ConsecutiveDate,
         // a value of the calendar that Calendar.GenerateCalendar writes into Console streams. The console draws its
         // own calendar from the results (ConsoleResults); HtmlFile and Email streams never contain one
-        Calendar
+        Calendar,
+        // a stay of consecutive nights across campsites (TD-65, D160: consecutiveDays above 1, stayAtOneCampsite false):
+        // its first night (Date) and its number of nights (Nights); the ConsecutiveDate values of its nights follow it,
+        // night by night, each night's campsites in campsite ID order
+        ConsecutiveStay
     }
     public class OutputMetadata
     {
@@ -42,6 +46,10 @@ public class ConsoleConfig
         public String? CampgroundName { get; set; }
         public String? CampgroundID { get; set; }
         public int ConsecutiveDays { get; set; }
+        // SearchHeader: the search's stayAtOneCampsite (TD-65, D160), which tells a renderer how its stays were built
+        public bool StayAtOneCampsite { get; set; }
+        // ConsecutiveStay: the stay's number of nights (its first night is Date)
+        public int Nights { get; set; }
         // MonthHeader / NoEntries: the first day of the month. Availability / ConsecutiveDate: the available date
         public DateTime? Date { get; set; }
         // Availability / ConsecutiveSite / ConsecutiveDate

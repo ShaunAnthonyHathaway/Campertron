@@ -99,7 +99,7 @@ namespace CampertronLibrary.function.Base
                 List<string> Facts = new List<string>();
                 if (Header != null && Header.ConsecutiveDays > 1)
                 {
-                    Facts.Add("at least " + Header.ConsecutiveDays.ToString(Culture) + " consecutive nights");
+                    Facts.AddRange(StayWording.NightsFacts(Header.ConsecutiveDays, Header.StayAtOneCampsite, Culture));
                 }
                 Facts.Add(Count(Model.Entries, "opening", "openings", Culture) + " at " + Count(Model.Sites, "site", "sites", Culture) +
                           " on " + Count(Model.Dates, "date", "dates", Culture));
@@ -156,6 +156,10 @@ namespace CampertronLibrary.function.Base
                         Blank(Lines);
                         RenderSiteCard(Lines, Card, Model, EquipmentShared, NameColumn, Culture, Width);
                         break;
+                    case ResultsHtml.StayBlock Stay:
+                        Blank(Lines);
+                        RenderStay(Lines, Stay, Model, EquipmentShared, NameColumn, Culture, Width);
+                        break;
                     case ResultsHtml.NoteBlock Note:
                         foreach (string NoteLine in Note.Text.Replace("\r\n", "\n").Split('\n'))
                         {
@@ -191,6 +195,24 @@ namespace CampertronLibrary.function.Base
                     Blank(Lines);
                     Lines.AddRange(Calendar.Lines(MonthStart.Year, MonthStart.Month, Dates.Where(p => p.HasValue).Select(p => p!.Value), Culture, "  ", DateColor));
                 }
+            }
+        }
+
+        // a stay across campsites (TD-65): its dates and length, whether one campsite is open every night, each night with its
+        // campsites as single nights are shown, and a calendar per month of the stay
+        private static void RenderStay(List<StyledLine> Lines, ResultsHtml.StayBlock Stay, ResultsHtml.SearchModel Model, bool EquipmentShared, int NameColumn, CultureInfo Culture, int Width)
+        {
+            Lines.Add(new StyledLine("Consecutive stay: ", null).Add(StayWording.Stay(DateText(Stay.FirstNight, Culture), DateText(Stay.Checkout, Culture), Stay.Nights, Culture), DateColor));
+            AddText(Lines, "  " + StayWording.EveryNight(Stay.EveryNight().Select(SiteName).ToList()), Width, "    ");
+            foreach (ResultsHtml.DateGroup Night in Stay.NightGroups)
+            {
+                RenderDateGroup(Lines, Night, Model, EquipmentShared, NameColumn, Culture, Width);
+            }
+            List<DateTime> Nights = Stay.NightGroups.Where(p => p.Date.HasValue).Select(p => p.Date!.Value).ToList();
+            foreach (DateTime MonthStart in Nights.Select(p => new DateTime(p.Year, p.Month, 1)).Distinct().OrderBy(p => p))
+            {
+                Blank(Lines);
+                Lines.AddRange(Calendar.Lines(MonthStart.Year, MonthStart.Month, Nights, Culture, "  ", DateColor));
             }
         }
 
@@ -288,7 +310,7 @@ namespace CampertronLibrary.function.Base
                 Facts.Add(WeekdaysText(Search, Culture));
                 if (Search.ConsecutiveDays > 1)
                 {
-                    Facts.Add("at least " + Search.ConsecutiveDays.ToString(Culture) + " consecutive nights");
+                    Facts.AddRange(StayWording.NightsFacts(Search.ConsecutiveDays, Search.StayAtOneCampsite, Culture));
                 }
                 else if (Search.ConsecutiveDays < 1)
                 {
@@ -363,6 +385,9 @@ namespace CampertronLibrary.function.Base
                         break;
                     case ResultsHtml.SiteCard Card:
                         Results.AddRange(Card.Dates.Count > 0 ? Card.Dates : new List<OutputMetadata> { Card.Site });
+                        break;
+                    case ResultsHtml.StayBlock Stay:
+                        Results.AddRange(Stay.NightGroups.SelectMany(p => p.Hits));
                         break;
                 }
             }

@@ -126,6 +126,7 @@ else
 @await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.SearchValue, Focus))
 @await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.SearchValueDates, Focus))
 @await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.ConsecutiveDays, Focus))
+@await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.StayAtOneCampsite, Focus))
 @await Html.PartialAsync("_SettingField", new SettingFieldView(F, F.TotalHumans, Focus))
 </section>
 <fieldset class="editor-group weekdays" id="weekdays" aria-describedby="@Described(F.HasWeekdaysMessage ? "weekdays-msg" : null, "weekdays-note")">

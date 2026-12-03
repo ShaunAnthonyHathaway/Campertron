@@ -194,10 +194,13 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     totalcounter++;
                 }
             }
-            //filter consecutive days
+            //filter consecutive days: at one campsite (stayAtOneCampsite, the only rule before TD-65), or across campsites
+            //(TD-65, D160: the default, also of a search file without the key)
             if (CampgroundConfig.ConsecutiveDays > 1)
             {
-                SearchHits = FilterConsecutiveDays(CampgroundConfig, config, SearchHits, ref ConsoleResultHolder, Host);
+                SearchHits = CampgroundConfig.StayAtOneCampsite
+                    ? FilterConsecutiveDays(CampgroundConfig, config, SearchHits, ref ConsoleResultHolder, Host)
+                    : FilterStaysAcrossCampsites(CampgroundConfig, config, SearchHits, ref ConsoleResultHolder, Host);
             }
             foreach (AvailableData Hit in SearchHits)
             {
@@ -433,6 +436,67 @@ namespace CampertronLibrary.function.RecDotOrg.api
                 HitCounter++;
                 SearchHits.Add(ThisAvailableData);
             }
+        }
+        //TD-65 (D160): the stays of ConsecutiveDays nights or more in a row whose every night has at least one of this search's
+        //campsites open (stayAtOneCampsite false, the default): the camper may change campsites between nights. A stay is a
+        //longest run of such nights (GetConsecutiveDays, as a campsite's run below), so every stay of exactly ConsecutiveDays
+        //nights that starts on one of its first (length - ConsecutiveDays + 1) nights qualifies, and no other stay does.
+        //Every campsite open on a night of a stay is kept, so the results show each night's campsites; nothing combines them
+        //into itineraries, so the output is never larger than the search's own hits (one per campsite and night: a campsite
+        //listed twice in a month is kept once). Output: per stay a ConsecutiveStay value, then the date part of each opening
+        //(its ConsecutiveDate value carries the campsite), by night, each night's campsites by campsite ID (shorter first,
+        //then ordinal). For the unattended monitoring a stay is kept whole when any of its openings has no Camp.History
+        //marker and dropped when every one has (TD-61's rule, over the stay's every campsite). It reads only SearchHits, this
+        //search's own hits (TD-04); a night of a month that was not checked has no hit, so it is never part of a stay and never
+        //taken for a night without availability either (the search's months say which were not checked)
+        private static ConcurrentBag<AvailableData> FilterStaysAcrossCampsites(
+            CampertronConfig CampgroundConfig,
+            CampertronInternalConfig config,
+            ConcurrentBag<AvailableData> SearchHits,
+            ref List<ConsoleConfig.ConsoleConfigValue> ConsoleResultHolder,
+            SearchHost? Host)
+        {
+            List<AvailableData> Hits = StayOrder(SearchHits);
+            //each night's openings once, in StayOrder: every hit is read once, whatever the number of stays
+            ILookup<DateTime, AvailableData> ByNight = Hits.ToLookup(p => p.HitDate.Date);
+            List<AvailableData> Kept = new List<AvailableData>();
+            foreach (List<DateTime> Stay in Hits.Select(p => p.HitDate.Date).Distinct().ToList().GetConsecutiveDays(CampgroundConfig.ConsecutiveDays))
+            {
+                Host?.ThrowIfCanceled();
+                List<AvailableData> Openings = Stay.SelectMany(Night => ByNight[Night]).ToList();
+                if (Load.UsesNotificationHistory(config) && Openings.All(p => Load.HasNotificationMarker(config, p.HitDate, p.CampsiteID)))
+                {
+                    continue;
+                }
+                ConsoleResultHolder.AddRange(StayValues(Stay[0], Stay.Count));
+                foreach (AvailableData Opening in Openings)
+                {
+                    ConsoleResultHolder.AddRange((Opening.ConsoleData ?? new List<ConsoleConfig.ConsoleConfigValue>()).Take(4));
+                }
+                ConsoleResultHolder.Add(CampsiteConfig.AddConsoleConfigItem(true));
+                Kept.AddRange(Openings);
+            }
+            return new ConcurrentBag<AvailableData>(Kept);
+        }
+        //this search's hits by night, each night's campsites by campsite ID (shorter first, then ordinal, as the typed results
+        //sort them), one per campsite and night (the first in the bag's order)
+        internal static List<AvailableData> StayOrder(IEnumerable<AvailableData> Hits)
+        {
+            HashSet<(string, DateTime)> Seen = new HashSet<(string, DateTime)>();
+            return Hits
+                .OrderBy(p => p.HitDate.Date)
+                .ThenBy(p => (p.CampsiteID ?? string.Empty).Length)
+                .ThenBy(p => p.CampsiteID ?? string.Empty, StringComparer.Ordinal)
+                .Where(p => Seen.Add((p.CampsiteID ?? string.Empty, p.HitDate.Date)))
+                .ToList();
+        }
+        //the header of a stay across campsites (TD-65): its first night and its number of nights, tagged ConsecutiveStay
+        public static List<ConsoleConfig.ConsoleConfigValue> StayValues(DateTime FirstNight, int Nights)
+        {
+            var Stay = CampsiteConfig.AddConsoleConfigItem($"\tStay:\t   {FirstNight.ToShortDateString()} to {FirstNight.AddDays(Nights).ToShortDateString()} ({Nights} nights)", ConsoleColor.Yellow);
+            Stay.Kind = ConsoleConfig.OutputKind.ConsecutiveStay;
+            Stay.Metadata = new ConsoleConfig.OutputMetadata { Date = FirstNight, Nights = Nights };
+            return new List<ConsoleConfig.ConsoleConfigValue> { CampsiteConfig.AddConsoleConfigItem(true), Stay };
         }
         //the hits of this search that belong to runs of ConsecutiveDays nights on one campsite, written to the output;
         //it reads only SearchHits, this search's own hits, never another search's (TD-04). For the unattended monitoring a
