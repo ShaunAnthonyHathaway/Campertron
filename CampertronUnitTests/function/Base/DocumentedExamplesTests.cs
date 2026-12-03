@@ -11,7 +11,8 @@ namespace CampertronUnitTests.function.Base
     // The documented settings examples (the v0.2.0 release readiness, D68): examples/notifications holds one settings folder
     // for each way to be notified (email with the SMTP password as plain text, in a file or in CAMPERTRON_EMAIL_PASSWORD;
     // ntfy without and with an access token; email and ntfy together) and a Docker Compose file with read-only secrets, and
-    // README.md shows Email.yaml, Ntfy.yaml and General.yaml. Each is read as Campertron reads it: the bounded loader, the
+    // the notifications guide (docs/notifications.md; until v0.4.0's phase 25, D164, README.md itself) shows Email.yaml,
+    // Ntfy.yaml and General.yaml. Each is read as Campertron reads it: the bounded loader, the
     // editor (YamlDocument) and the validation of the whole folder with the example search, as the console uses them.
     // The placeholder topic campertron-<random> is refused until it is replaced, which these tests pin, so an example copied
     // as it is never publishes to a topic everyone can read. The examples hold placeholders only (example.com, example.net,
@@ -161,11 +162,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Refused.Diagnostics.Select(D => D.Code), Is.EqualTo(new[] { ConfigCode.NtfyTopicInvalid }));
         }
 
-        // ---- README.md ----
+        // ---- README.md and the notifications guide ----
 
+        // the settings examples a reader copies: since phase 25 (D164) in docs/notifications.md, the README a front door
+        // without YAML; both are read, so an example in either is checked
         private static List<string> ReadmeYamlBlocks()
         {
-            string Readme = File.ReadAllText(Path.Join(RepositoryRoot(), "README.md")).Replace("\r\n", "\n");
+            string Readme = File.ReadAllText(Path.Join(RepositoryRoot(), "README.md")).Replace("\r\n", "\n") + "\n"
+                + File.ReadAllText(Path.Join(RepositoryRoot(), "docs", "notifications.md")).Replace("\r\n", "\n");
             return Regex.Matches(Readme, "^( *)```yaml\n(.*?)^\\1```$", RegexOptions.Multiline | RegexOptions.Singleline)
                 .Select(M => string.Join("\n", M.Groups[2].Value.Split('\n').Select(L => L.StartsWith(M.Groups[1].Value) ? L.Substring(M.Groups[1].Value.Length) : L)))
                 .ToList();
@@ -179,7 +183,7 @@ namespace CampertronUnitTests.function.Base
             List<string> Email = Blocks.Where(B => B.Contains("smtpServer:")).ToList();
             List<string> Ntfy = Blocks.Where(B => B.Contains("topic:")).ToList();
             List<string> General = Blocks.Where(B => B.Contains("outputTo:")).ToList();
-            Assert.That((Email.Count, Ntfy.Count, General.Count), Is.EqualTo((2, 1, 1)), "README.md's Email.yaml, Ntfy.yaml and General.yaml examples");
+            Assert.That((Email.Count, Ntfy.Count, General.Count), Is.EqualTo((2, 1, 1)), "README.md's and docs/notifications.md's Email.yaml, Ntfy.yaml and General.yaml examples");
             Assert.That(Email.Count(B => B.Contains("smtpPasswordFile:")), Is.EqualTo(1));
             foreach (string Block in Email)
             {
@@ -236,11 +240,15 @@ namespace CampertronUnitTests.function.Base
         {
             string Repository = RepositoryRoot();
             yield return Path.Join(Repository, "README.md");
-            yield return Path.Join(Repository, "examples", "0.1", "README.md");
-            foreach (string File_ in Directory.GetFiles(Examples(), "*", SearchOption.AllDirectories))
+            foreach (string Guide in Directory.GetFiles(Path.Join(Repository, "docs"), "*.md", SearchOption.TopDirectoryOnly))
+            {
+                yield return Guide;
+            }
+            foreach (string File_ in Directory.GetFiles(Path.Join(Repository, "examples"), "*", SearchOption.AllDirectories))
             {
                 yield return File_;
             }
+            yield return Path.Join(Repository, "docs", "ai-context", "v0.4.0-release-notes-draft.md");
             foreach (string Notes in Directory.GetFiles(Path.Join(Repository, ".github", "release-notes"), "v*.md"))
             {
                 yield return Notes;
