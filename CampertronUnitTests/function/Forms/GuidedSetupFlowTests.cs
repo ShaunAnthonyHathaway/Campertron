@@ -213,7 +213,7 @@ namespace CampertronUnitTests.function.Forms
             {
                 if (Name == "before-replace")
                 {
-                    throw new IOException("Email.yaml could not be replaced.");
+                    throw ConfigFileReplace.Own(new IOException("Email.yaml could not be replaced."));
                 }
             };
             GuidedSetupOutcome Failed = GuidedSetupFlow.ContinueNotifications(Form, GuidedSetupMethod.Email, Folder);
@@ -407,7 +407,7 @@ namespace CampertronUnitTests.function.Forms
             {
                 if (Name == "before-replace")
                 {
-                    throw new IOException("General.yaml could not be replaced.");
+                    throw ConfigFileReplace.Own(new IOException("General.yaml could not be replaced."));
                 }
             };
             GuidedSetupOutcome Failed = GuidedSetupFlow.TurnOn(General, GuidedSetupMethod.Ntfy, Status(), Folder, Host);

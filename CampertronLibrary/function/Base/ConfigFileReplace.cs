@@ -63,8 +63,22 @@ namespace CampertronLibrary.function.Base
         // the destination of a creation exists already (another process may have created it): nothing was written
         internal sealed class SettingsFileExistsException : IOException
         {
-            internal SettingsFileExistsException(string FileName) : base($"{FileName} already exists and was left as it is.") { }
+            internal SettingsFileExistsException(string FileName) : base($"{FileName} already exists and was left as it is.") { Own(this); }
         }
+
+        // Open question #65 (D162): the writer's own sentences name the file and the problem, never a path or a value,
+        // and each is marked here. An error the operating system raises while the writer works (no access, a full disk, a
+        // file in use) is not: its text is the runtime's own and names the file's whole path, a linked file's target
+        // outside the settings folder and the temporary file's name included. SettingsFileError tells the two apart.
+        private const string OwnWordsKey = "Campertron.SettingsFile.OwnWords";
+
+        internal static T Own<T>(T Error) where T : Exception
+        {
+            Error.Data[OwnWordsKey] = true;
+            return Error;
+        }
+
+        internal static bool IsOwnWords(Exception Error) => Error.Data.Contains(OwnWordsKey);
 
         // A settings file as Read found it: its decoded text (a leading U+FEFF stands for a UTF-8 byte-order mark) and what
         // Replace checks again before it renames: the link chain, the final target, its bytes, their hash, length, time
@@ -101,7 +115,7 @@ namespace CampertronLibrary.function.Base
             (long Length, DateTime Time, UnixFileMode? Mode, FileAttributes Attributes) After = Metadata(Target, Name);
             if (Before != After || Bytes.LongLength != Before.Length)
             {
-                throw new IOException($"{Name} changed while Campertron read it; it was left as it is.");
+                throw Own(new IOException($"{Name} changed while Campertron read it; it was left as it is."));
             }
             string? Rules = null;
             if (OperatingSystem.IsWindows())
@@ -130,11 +144,11 @@ namespace CampertronLibrary.function.Base
             if (Bytes.Length >= 2 && ((Bytes[0] == 0xFF && Bytes[1] == 0xFE) || (Bytes[0] == 0xFE && Bytes[1] == 0xFF)) ||
                 Bytes.Length >= 4 && Bytes[0] == 0 && Bytes[1] == 0 && Bytes[2] == 0xFE && Bytes[3] == 0xFF)
             {
-                throw new InvalidDataException($"{Name} is not UTF-8: it starts with a UTF-16 or UTF-32 byte-order mark. It was left as it is.");
+                throw Own(new InvalidDataException($"{Name} is not UTF-8: it starts with a UTF-16 or UTF-32 byte-order mark. It was left as it is."));
             }
             if (Array.IndexOf(Bytes, (byte)0) >= 0)
             {
-                throw new InvalidDataException($"{Name} is not UTF-8 text: it holds NUL bytes (as UTF-16 text does). It was left as it is.");
+                throw Own(new InvalidDataException($"{Name} is not UTF-8 text: it holds NUL bytes (as UTF-16 text does). It was left as it is."));
             }
             bool Bom = Bytes.AsSpan().StartsWith(Utf8Bom);
             try
@@ -144,7 +158,7 @@ namespace CampertronLibrary.function.Base
             }
             catch (DecoderFallbackException)
             {
-                throw new InvalidDataException($"{Name} is not valid UTF-8. It was left as it is.");
+                throw Own(new InvalidDataException($"{Name} is not valid UTF-8. It was left as it is."));
             }
         }
 
@@ -157,7 +171,7 @@ namespace CampertronLibrary.function.Base
             }
             catch (EncoderFallbackException)
             {
-                throw new InvalidDataException($"The new content of {Name} is not valid text; {Name} was left as it is.");
+                throw Own(new InvalidDataException($"The new content of {Name} is not valid text; {Name} was left as it is."));
             }
         }
 
@@ -176,7 +190,7 @@ namespace CampertronLibrary.function.Base
                 {
                     if (File.Exists(Current) && (File.GetAttributes(Current) & FileAttributes.ReparsePoint) != 0)
                     {
-                        throw new IOException($"{Name} is a symbolic link, junction or other reparse point, which Campertron does not update on Windows; it was left as it is.");
+                        throw Own(new IOException($"{Name} is a symbolic link, junction or other reparse point, which Campertron does not update on Windows; it was left as it is."));
                     }
                     break;
                 }
@@ -187,22 +201,22 @@ namespace CampertronLibrary.function.Base
                 }
                 if (Links.Count == MaxLinkHops || !Seen.Add(Current))
                 {
-                    throw new IOException($"{Name} is a symbolic link that leads into a cycle (or through more than {MaxLinkHops} links); it was left as it is.");
+                    throw Own(new IOException($"{Name} is a symbolic link that leads into a cycle (or through more than {MaxLinkHops} links); it was left as it is."));
                 }
                 Links.Add((Current, LinkTarget));
                 Current = System.IO.Path.GetFullPath(LinkTarget, System.IO.Path.GetDirectoryName(Current)!);
             }
             if (Directory.Exists(Current))
             {
-                throw new IOException($"{Name} is a directory{(Links.Count > 0 ? " (through a symbolic link)" : "")}, not a settings file; it was left as it is.");
+                throw Own(new IOException($"{Name} is a directory{(Links.Count > 0 ? " (through a symbolic link)" : "")}, not a settings file; it was left as it is."));
             }
             if (!File.Exists(Current))
             {
-                throw new FileNotFoundException(Links.Count > 0 ? $"{Name} is a symbolic link to a file that does not exist; it was left as it is." : $"{Name} does not exist.");
+                throw Own(new FileNotFoundException(Links.Count > 0 ? $"{Name} is a symbolic link to a file that does not exist; it was left as it is." : $"{Name} does not exist."));
             }
             if (new FileInfo(Current).Length == 0)
             {
-                throw new InvalidDataException($"{Name} is empty or is not a regular file; it was left as it is.");
+                throw Own(new InvalidDataException($"{Name} is empty or is not a regular file; it was left as it is."));
             }
             return (Current, Links);
         }
@@ -213,7 +227,7 @@ namespace CampertronLibrary.function.Base
             Info.Refresh();
             if (!Info.Exists)
             {
-                throw new IOException($"{Name} disappeared while Campertron read it; nothing was changed.");
+                throw Own(new IOException($"{Name} disappeared while Campertron read it; nothing was changed."));
             }
             UnixFileMode? Mode = OperatingSystem.IsWindows() ? null : File.GetUnixFileMode(Target);
             return (Info.Length, Info.LastWriteTimeUtc, Mode, Info.Attributes);
@@ -224,13 +238,13 @@ namespace CampertronLibrary.function.Base
             using var Stream = new FileStream(Target, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (Stream.Length > MaxBytes)
             {
-                throw new InvalidDataException($"{Name} is larger than the {MaxBytes} bytes Campertron edits; it was left as it is.");
+                throw Own(new InvalidDataException($"{Name} is larger than the {MaxBytes} bytes Campertron edits; it was left as it is."));
             }
             var Bytes = new byte[Stream.Length];
             Stream.ReadExactly(Bytes);
             if (Stream.ReadByte() != -1)
             {
-                throw new IOException($"{Name} grew while Campertron read it; it was left as it is.");
+                throw Own(new IOException($"{Name} grew while Campertron read it; it was left as it is."));
             }
             return Bytes;
         }
@@ -248,7 +262,7 @@ namespace CampertronLibrary.function.Base
             byte[] NewBytes = Encode(NewText, Name);
             if (Decode(NewBytes, Name) != NewText)
             {
-                throw new InvalidDataException($"The new content of {Name} does not survive UTF-8 encoding; {Name} was left as it is.");
+                throw Own(new InvalidDataException($"The new content of {Name} does not survive UTF-8 encoding; {Name} was left as it is."));
             }
             Check(Verify(NewText), Name);
             byte[] BackupBytes = Backup == null ? Original.Bytes : BackupBytesOf(Backup, Name);
@@ -282,7 +296,7 @@ namespace CampertronLibrary.function.Base
                 (Original.Mode != null && !OperatingSystem.IsWindows() && File.GetUnixFileMode(Original.TargetPath) != Original.Mode) ||
                 (OperatingSystem.IsWindows() && AccessRulesOf(Original.TargetPath) != Original.AccessRules))
             {
-                throw new IOException($"{Name} was replaced, but reading it back did not give what was written; the previous content{(Backup != null ? ", without " + Backup.LeftOut + "," : "")} is in {TargetName}{BackupSuffix}.");
+                throw Own(new IOException($"{Name} was replaced, but reading it back did not give what was written; the previous content{(Backup != null ? ", without " + Backup.LeftOut + "," : "")} is in {TargetName}{BackupSuffix}."));
             }
         }
 
@@ -305,7 +319,7 @@ namespace CampertronLibrary.function.Base
             }
             if (Bytes == null || Backup.Verify(Backup.Text) != null)
             {
-                throw new InvalidDataException($"Campertron could not make the backup of {Name} without {Backup.LeftOut}; {Name} was left as it is.");
+                throw Own(new InvalidDataException($"Campertron could not make the backup of {Name} without {Backup.LeftOut}; {Name} was left as it is."));
             }
             return Bytes;
         }
@@ -353,7 +367,7 @@ namespace CampertronLibrary.function.Base
         }
 
         private static IOException Changed(string Name) =>
-            new IOException($"{Name} was changed by another program while Campertron was updating it; it was left as it is and can be updated again.");
+            Own(new IOException($"{Name} was changed by another program while Campertron was updating it; it was left as it is and can be updated again."));
 
         // Windows: the replacement takes the access rules its folder gives new files, so a file with rules of its own, or
         // a read-only one, is not replaced (an ordinary file has only the rules it inherits from its folder)
@@ -365,12 +379,12 @@ namespace CampertronLibrary.function.Base
             }
             if ((Original.Attributes & FileAttributes.ReadOnly) != 0)
             {
-                throw new UnauthorizedAccessException($"{Original.Name} is read-only; it was left as it is.");
+                throw Own(new UnauthorizedAccessException($"{Original.Name} is read-only; it was left as it is."));
             }
             FileSecurity Security = new FileInfo(Original.TargetPath).GetAccessControl(AccessControlSections.Access);
             if (Security.AreAccessRulesProtected || Security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier)).Count > 0)
             {
-                throw new UnauthorizedAccessException($"{Original.Name} has access rules of its own, which a replacement would not keep; it was left as it is.");
+                throw Own(new UnauthorizedAccessException($"{Original.Name} has access rules of its own, which a replacement would not keep; it was left as it is."));
             }
         }
 
@@ -381,7 +395,7 @@ namespace CampertronLibrary.function.Base
         {
             if (OperatingSystem.IsWindows() && AccessRulesOf(Temporary) != Original.AccessRules)
             {
-                throw new UnauthorizedAccessException($"{Original.Name} has access rules that a new file in its folder would not get (was it moved there?); it was left as it is.");
+                throw Own(new UnauthorizedAccessException($"{Original.Name} has access rules that a new file in its folder would not get (was it moved there?); it was left as it is."));
             }
         }
 
@@ -432,11 +446,11 @@ namespace CampertronLibrary.function.Base
             }
             if (!File.ReadAllBytes(Full).AsSpan().SequenceEqual(Bytes))
             {
-                throw new IOException($"{Name} was created, but reading it back did not give what was written.");
+                throw Own(new IOException($"{Name} was created, but reading it back did not give what was written."));
             }
             if (Mode != null && !OperatingSystem.IsWindows() && File.GetUnixFileMode(Full) != Mode.Value)
             {
-                throw new IOException($"{Name} was created, but it does not have the permissions it was given.");
+                throw Own(new IOException($"{Name} was created, but it does not have the permissions it was given."));
             }
             return true;
         }
@@ -469,7 +483,7 @@ namespace CampertronLibrary.function.Base
                 File.SetUnixFileMode(Path_, Mode.Value);
                 if (File.GetUnixFileMode(Path_) != Mode.Value)
                 {
-                    throw new IOException($"{System.IO.Path.GetFileName(Path_)} could not be given the permissions of the file it replaces; nothing was replaced.");
+                    throw Own(new IOException($"{System.IO.Path.GetFileName(Path_)} could not be given the permissions of the file it replaces; nothing was replaced."));
                 }
             }
             if (Attributes != null && OperatingSystem.IsWindows())
@@ -488,7 +502,7 @@ namespace CampertronLibrary.function.Base
             byte[] Back = File.ReadAllBytes(Path_);
             if (!Back.AsSpan().SequenceEqual(Bytes))
             {
-                throw new IOException($"The temporary copy of {Name} did not read back as written; nothing was replaced.");
+                throw Own(new IOException($"The temporary copy of {Name} did not read back as written; nothing was replaced."));
             }
             if (Verify != null)
             {
@@ -500,7 +514,7 @@ namespace CampertronLibrary.function.Base
         {
             if (Problem != null)
             {
-                throw new InvalidDataException($"The new content of {Name} did not pass its check ({Problem}); {Name} was left as it is.");
+                throw Own(new InvalidDataException($"The new content of {Name} did not pass its check ({Problem}); {Name} was left as it is."));
             }
         }
 

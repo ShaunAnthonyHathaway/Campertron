@@ -766,5 +766,36 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(Called.Where(C => C.StartsWith("CampertronLibrary.function.Base.ConsoleUi::", StringComparison.Ordinal)),
                 Is.EquivalentTo(new[] { "CampertronLibrary.function.Base.ConsoleUi::DescribeFailure" }), "only the failure's words, which read and write nothing");
         }
+
+        // ---- a campgroundID that cannot be an ID (phase 23c, D162) ----
+
+        // The monitoring checks every enabled search at every check. One whose campgroundID is no ID (a search file a
+        // person received and imported can hold any text) was prepared and requested as it was: "../Escape" named cache
+        // files outside the cache folder and another address of recreation.gov, at every check. Since D162 an ID with a
+        // character other than an ASCII letter, digit or hyphen is neither prepared nor requested; the usable search
+        // beside it is checked as before
+        [TestCase("../Escape")]
+        [TestCase("232445/../232490")]
+        [TestCase("x?y=1#")]
+        public void ACampgroundIdThatCantBeAnId_IsNeitherPreparedNorRequested_BesideAUsableSearch(string Id)
+        {
+            WriteSearch("Trip.yaml", "Trip");
+            WriteSearch("Odd.yaml", "Odd", Id: Id);
+            List<string> Before = Directory.GetFiles(Root, "*", SearchOption.AllDirectories).Select(P => Path.GetRelativePath(Root, P)).ToList();
+            Recorder Run = NewService();
+
+            MonitoringStartResult Started = Run.Service.Start(Settings());
+
+            Assert.That((Started.Started, Started.Problem), Is.EqualTo((true, MonitoringStartProblem.None)));
+            Run.AwaitWaits(1);
+            MonitoringStatus Status = Run.Service.GetStatus();
+            Assert.That((Status.State, Status.Searches, Status.CheckNumber, Status.LastError), Is.EqualTo((MonitoringState.Waiting, 2, 1, (MonitoringFailure?)null)));
+            Assert.That(Requested, Is.Not.Empty.And.All.Contains("/campground/" + Campground + "/month"), "only the usable search's months were asked for");
+            Run.Service.Stop();
+            List<string> After = Directory.GetFiles(Root, "*", SearchOption.AllDirectories).Select(P => Path.GetRelativePath(Root, P)).ToList();
+            Assert.That(After.Except(Before), Is.EqualTo(new[] { Path.Join("config", MonitoringLock.FileName) }),
+                "no cache file inside or outside the cache folder, and the campground data was not opened for it");
+            AssertNothingOnTheConsole();
+        }
     }
 }

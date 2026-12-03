@@ -283,7 +283,7 @@ namespace CampertronUnitTests.function.Base
             {
                 if (Name == "before-replace")
                 {
-                    throw new IOException("General.yaml could not be replaced (injected).");
+                    throw ConfigFileReplace.Own(new IOException("General.yaml could not be replaced (injected)."));
                 }
             };
 
@@ -607,6 +607,230 @@ namespace CampertronUnitTests.function.Base
             Session.Set("autoRefresh", true);
             Assert.That(Session.Save().Succeeded, Is.True);
             Assert.That(File.ReadAllText(General), Is.EqualTo("outputTo: UnitTest\nautoRefresh: true\n"));
+        }
+
+        // ---- open question #65 (D162): an operating system's error is said in fixed words, never the runtime's text ----
+
+        private const string RuntimeText = "Access to the path '/home/host-user/secret-mount/Real.yaml.0123456789abcdef0123456789abcdef.tmp' is denied.";
+
+        private static readonly string[] NeverSaid = { "/home/host-user", "secret-mount", "Real.yaml", ".tmp", "Access to the path", "0123456789abcdef", "No space left", "'" };
+
+        // the kinds are few and decided by the exception's type and the system's error number, never by its message
+        [TestCase(typeof(UnauthorizedAccessException), 0, false, false, "AccessDenied")]
+        [TestCase(typeof(FileNotFoundException), 0, false, false, "NotFound")]
+        [TestCase(typeof(DirectoryNotFoundException), 0, false, false, "NotFound")]
+        [TestCase(typeof(DriveNotFoundException), 0, true, false, "NotFound")]
+        [TestCase(typeof(PathTooLongException), 0, false, false, "PathTooLong")]
+        [TestCase(typeof(IOException), 28, false, false, "NoSpace")]
+        [TestCase(typeof(IOException), 28, false, true, "NoSpace")]
+        [TestCase(typeof(IOException), 122, false, false, "NoSpace")]
+        [TestCase(typeof(IOException), 69, false, true, "NoSpace")]
+        [TestCase(typeof(IOException), 69, false, false, "Other")]
+        [TestCase(typeof(IOException), 122, false, true, "Other")]
+        [TestCase(typeof(IOException), 30, false, false, "Other")]
+        [TestCase(typeof(IOException), unchecked((int)0x80070070), true, false, "NoSpace")]
+        [TestCase(typeof(IOException), unchecked((int)0x80070027), true, false, "NoSpace")]
+        [TestCase(typeof(IOException), unchecked((int)0x8007050F), true, false, "NoSpace")]
+        [TestCase(typeof(IOException), unchecked((int)0x80070020), true, false, "InUse")]
+        [TestCase(typeof(IOException), unchecked((int)0x80070021), true, false, "InUse")]
+        [TestCase(typeof(IOException), unchecked((int)0x80070013), true, false, "Other")]
+        [TestCase(typeof(IOException), 28, true, false, "Other")]
+        [TestCase(typeof(IOException), unchecked((int)0x80070070), false, false, "Other")]
+        [TestCase(typeof(IOException), unchecked((int)0x80131620), true, false, "Other")]
+        [TestCase(typeof(InvalidDataException), 0, false, false, "Other")]
+        public void AnOperatingSystemsError_HasOneOfAFewKinds_FromItsTypeAndNumber(Type Error, int Number, bool Windows, bool MacOS, string Expected)
+        {
+            Exception Raised = Error == typeof(IOException) ? new IOException(RuntimeText, Number) : (Exception)Activator.CreateInstance(Error, RuntimeText)!;
+
+            Assert.That(SettingsFileError.Classify(Raised, Windows, MacOS).ToString(), Is.EqualTo(Expected));
+        }
+
+        [Test]
+        public void EveryKindsSentence_NamesTheFileOnly_AndTheKindsAreTheSix()
+        {
+            Assert.That(Enum.GetNames<SettingsFileError.Kind>(), Is.EqualTo(new[] { "AccessDenied", "NotFound", "PathTooLong", "NoSpace", "InUse", "Other" }));
+            var Sentences = Enum.GetValues<SettingsFileError.Kind>().ToDictionary(K => K, K => SettingsFileError.Words(K, "Zion.yaml"));
+
+            Assert.That(Sentences[SettingsFileError.Kind.AccessDenied],
+                Is.EqualTo("The operating system did not allow Campertron to read or write Zion.yaml. Check the permissions of the file and of its folder."));
+            Assert.That(Sentences[SettingsFileError.Kind.NotFound], Is.EqualTo("Zion.yaml or its folder could not be found."));
+            Assert.That(Sentences[SettingsFileError.Kind.PathTooLong], Is.EqualTo("The path of Zion.yaml is too long for the operating system."));
+            Assert.That(Sentences[SettingsFileError.Kind.NoSpace], Is.EqualTo("There is not enough free space, or the disk quota is used up, where Zion.yaml is kept."));
+            Assert.That(Sentences[SettingsFileError.Kind.InUse], Is.EqualTo("Zion.yaml is in use by another program. Try again when that program has finished."));
+            Assert.That(Sentences[SettingsFileError.Kind.Other],
+                Is.EqualTo("The operating system reported a problem while Campertron read or wrote Zion.yaml (for example a read-only or disconnected folder)."));
+            Assert.That(Sentences.Values.Distinct().Count(), Is.EqualTo(6));
+            foreach (string Sentence in Sentences.Values)
+            {
+                Assert.That(Sentence, Does.Contain("Zion.yaml").And.Not.Contain("/").And.Not.Contain("\\").And.Not.Contain("'"), Sentence);
+            }
+        }
+
+        // the writer's own sentence is passed on as it is; the same exception without the writer's mark is the system's
+        [Test]
+        public void TheWritersOwnSentence_IsPassedOn_AndAnUnmarkedErrorNeverIs()
+        {
+            var Own = ConfigFileReplace.Own(new IOException("General.yaml changed while Campertron read it; it was left as it is."));
+
+            Assert.That(ConfigFileReplace.IsOwnWords(Own), Is.True);
+            Assert.That(SettingsFileError.InWords(Own, "General.yaml"), Is.EqualTo("General.yaml changed while Campertron read it; it was left as it is."));
+            Assert.That(ConfigFileReplace.IsOwnWords(new ConfigFileReplace.SettingsFileExistsException("General.yaml")), Is.True);
+            foreach (Exception Raised in new Exception[] { new IOException(RuntimeText), new UnauthorizedAccessException(RuntimeText), new InvalidDataException(RuntimeText), new FileNotFoundException(RuntimeText) })
+            {
+                Assert.That(ConfigFileReplace.IsOwnWords(Raised), Is.False);
+                string Said = SettingsFileError.InWords(Raised, "General.yaml");
+                Assert.That(Said, Does.Contain("General.yaml"));
+                foreach (string Part in NeverSaid)
+                {
+                    Assert.That(Said, Does.Not.Contain(Part), Raised.GetType().Name);
+                }
+            }
+        }
+
+        // every sentence the writer throws by itself is marked: an unreadable text, a directory, an empty file
+        [Test]
+        public void TheWritersRefusals_KeepTheirOwnWords_InTheSessionsState()
+        {
+            File.WriteAllBytes(General, new byte[] { 0x6F, 0x75, 0xFF, 0xFE, 0x0A });
+            Assert.That(OpenGeneral().StateReason, Is.EqualTo("General.yaml is not valid UTF-8. It was left as it is."));
+            File.WriteAllBytes(General, Array.Empty<byte>());
+            Assert.That(OpenGeneral().StateReason, Is.EqualTo("General.yaml is empty or is not a regular file; it was left as it is."));
+            File.Delete(General);
+            Directory.CreateDirectory(General);
+            Assert.That(OpenGeneral().StateReason, Is.EqualTo("General.yaml is a directory, not a settings file; it was left as it is."));
+        }
+
+        // an error the system raises at any step of a save (a full disk here) is said by its kind; the file and the edits stay
+        [TestCase("temporary-writing")]
+        [TestCase("temporary-written")]
+        [TestCase("backup-written")]
+        [TestCase("before-replace")]
+        public void ASaveTheSystemRefuses_IsSaidByItsKind_WithoutTheRuntimesText(string At)
+        {
+            Write(General, GeneralText);
+            var Session = OpenGeneral();
+            Session.Set("autoRefresh", true);
+            int Full = OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28;
+            ConfigFileReplace.Step = (Name, Path_) =>
+            {
+                if (Name == At)
+                {
+                    throw new IOException("No space left on device : '" + Path_ + "'", Full);
+                }
+            };
+
+            ConfigEditResult Result = Session.Save();
+
+            Assert.That(Result.Succeeded, Is.False);
+            Assert.That(Result.Message, Is.EqualTo("There is not enough free space, or the disk quota is used up, where General.yaml is kept."));
+            Assert.That(Result.Message, Does.Not.Contain(Folder).And.Not.Contain(".tmp").And.Not.Contain("No space left"));
+            Assert.That(File.ReadAllText(General), Is.EqualTo(GeneralText));
+            Assert.That(Directory.GetFiles(Folder).Where(F => F.EndsWith(ConfigFileReplace.TemporarySuffix, StringComparison.Ordinal)), Is.Empty, "no temporary file stays");
+            Assert.That(Session.IsDirty, Is.True, "the edits are kept");
+            Assert.That(Out.ToString() + Err.ToString(), Does.Not.Contain("No space left").And.Not.Contain(Folder));
+        }
+
+        private const UnixFileMode ReadAndEnter = UnixFileMode.UserRead | UnixFileMode.UserExecute;
+        private const string Denied = "The operating system did not allow Campertron to read or write {0}. Check the permissions of the file and of its folder.";
+
+        // the real thing: a settings folder the system does not let Campertron write to. Save, New search and Save As say
+        // the kind and the file's name; the folder, the temporary file's name and the runtime's sentence are never said
+        [Test]
+        public void AFolderTheSystemProtects_RefusesSaveNewSearchAndSaveAs_InFixedWords_WithoutThePath()
+        {
+            if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+            {
+                Assert.Ignore("needs Unix permissions that bind the test's own user");
+                return;
+            }
+            Write(General, GeneralText);
+            Write(Path.Join(Folder, "A.yaml"), SearchFileSessionTests.SearchText);
+            var Session = OpenGeneral();
+            Session.Set("autoRefresh", true);
+            var Search = new ConfigEditSession<CampertronConfig>(Folder, "A.yaml", () => Now, null);
+            File.SetUnixFileMode(Folder, ReadAndEnter);
+            try
+            {
+                var Said = new List<string> { Session.Save().Message, SearchFiles.Create(Folder, "New.yaml", out _).Message };
+                Assert.That(Said[0], Is.EqualTo(string.Format(Denied, "General.yaml")));
+                Assert.That(Said[1], Is.EqualTo(string.Format(Denied, "New.yaml")));
+                Assert.That(Search.State, Is.EqualTo(ConfigEditState.Editable), Search.StateReason);
+                ConfigEditResult As = Search.SaveAs("B.yaml", out string? NewName);
+                Assert.That((As.Succeeded, NewName), Is.EqualTo((false, (string?)null)));
+                Assert.That(As.Message, Is.EqualTo(string.Format(Denied, "B.yaml")));
+                Said.Add(As.Message);
+                foreach (string Sentence in Said)
+                {
+                    Assert.That(Sentence, Does.Not.Contain(Folder).And.Not.Contain(".tmp").And.Not.Contain("Access to the path").And.Not.Contain(Path.DirectorySeparatorChar.ToString()));
+                }
+            }
+            finally
+            {
+                File.SetUnixFileMode(Folder, ReadAndEnter | UnixFileMode.UserWrite);
+            }
+            Assert.That(File.ReadAllText(General), Is.EqualTo(GeneralText));
+            Assert.That(Directory.GetFiles(Folder).Select(Path.GetFileName), Is.EquivalentTo(new[] { "General.yaml", "A.yaml" }), "nothing was created");
+            Assert.That(Session.IsDirty, Is.True);
+            Assert.That(Session.Save().Succeeded, Is.True, "once the folder allows it, the same edits are saved");
+        }
+
+        // a settings file that is a link to a file elsewhere: the system's error would name that other folder, which is
+        // outside the settings folder and which no form shows
+        [Test]
+        public void ALinkedFilesTargetFolder_IsNeverNamed_WhenTheSystemRefusesTheSave()
+        {
+            if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+            {
+                Assert.Ignore("needs Unix permissions that bind the test's own user");
+                return;
+            }
+            string Outside = Path.Join(Path.GetTempPath(), "CampertronLinkTarget-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Outside);
+            try
+            {
+                string Target = Path.Join(Outside, "RealGeneral.yaml");
+                Write(Target, GeneralText);
+                File.CreateSymbolicLink(General, Target);
+                var Session = OpenGeneral();
+                Session.Set("autoRefresh", true);
+                File.SetUnixFileMode(Outside, ReadAndEnter);
+
+                ConfigEditResult Result = Session.Save();
+
+                Assert.That(Result.Succeeded, Is.False);
+                Assert.That(Result.Message, Is.EqualTo(string.Format(Denied, "General.yaml")));
+                Assert.That(Result.Message, Does.Not.Contain(Outside).And.Not.Contain("RealGeneral").And.Not.Contain("CampertronLinkTarget"));
+                Assert.That(File.ReadAllText(Target), Is.EqualTo(GeneralText));
+            }
+            finally
+            {
+                File.SetUnixFileMode(Outside, ReadAndEnter | UnixFileMode.UserWrite);
+                Directory.Delete(Outside, true);
+            }
+        }
+
+        [Test]
+        public void AFileTheSystemDoesNotLetCampertronRead_IsUnreadable_InFixedWords_WithoutThePath()
+        {
+            if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+            {
+                Assert.Ignore("needs Unix permissions that bind the test's own user");
+                return;
+            }
+            Write(General, GeneralText);
+            File.SetUnixFileMode(General, UnixFileMode.None);
+            try
+            {
+                var Session = OpenGeneral();
+
+                Assert.That(Session.State, Is.EqualTo(ConfigEditState.Unreadable));
+                Assert.That(Session.StateReason, Is.EqualTo(string.Format(Denied, "General.yaml")));
+                Assert.That(Session.StateReason, Does.Not.Contain(Folder));
+            }
+            finally
+            {
+                File.SetUnixFileMode(General, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
         }
 
         // the members a type's methods (and their compiler-generated helpers) refer to, from their IL

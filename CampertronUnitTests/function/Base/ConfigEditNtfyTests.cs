@@ -109,6 +109,35 @@ namespace CampertronUnitTests.function.Base
             AssertNoTopic(Session, "permissions");
         }
 
+        // A file another program deleted while it was edited is created again with the edits (RecreateWithEdits): owner-only
+        // for a file that holds a secret, whatever mode the version that was read had. (Phase 23c: the control SX17, the
+        // earlier file's mode kept at the recreation, found no test of it.)
+        [Test]
+        public void ADeletedNtfyYaml_IsCreatedAgainOwnerOnly_WhateverModeTheVersionReadHad()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Ignore("Unix file modes");
+                return;
+            }
+            var First = OpenNtfy();
+            First.Set("topic", Topic);
+            Assert.That(First.Save().Succeeded, Is.True);
+            File.SetUnixFileMode(Ntfy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+
+            var Session = OpenNtfy();
+            Session.Set("server", "https://ntfy.example.invalid");
+            File.Delete(Ntfy);
+            Assert.That(Session.CheckForExternalChange(), Is.EqualTo(ConfigExternalChange.Conflict));
+            Assert.That(Session.Conflict!.Kind, Is.EqualTo(ConfigConflictKind.Deleted));
+            ConfigEditResult Recreated = Session.RecreateWithEdits();
+
+            Assert.That(Recreated.Succeeded, Is.True, Recreated.Message);
+            Assert.That(Text(Ntfy), Does.Contain("topic: " + Topic).And.Contain("ntfy.example.invalid"));
+            Assert.That(File.GetUnixFileMode(Ntfy), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite), "owner-only, not the broader mode of the file that was read");
+            AssertNoTopic(Session, "recreate");
+        }
+
         [SupportedOSPlatform("windows")]
         private static string Sddl(string Path_) =>
             new FileInfo(Path_).GetAccessControl(AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access);
@@ -335,7 +364,9 @@ namespace CampertronUnitTests.function.Base
                 }
             };
             ConfigEditResult Failed = Session.Save();
-            Assert.That((Failed.Succeeded, Failed.Message), Is.EqualTo((false, "Ntfy.yaml could not be written (injected).")));
+            //the operating system's error by its kind, never its own text (#65, D162)
+            Assert.That((Failed.Succeeded, Failed.Message), Is.EqualTo((false, SettingsFileError.Words(SettingsFileError.Kind.Other, "Ntfy.yaml"))));
+            Assert.That(Failed.Message, Does.Not.Contain("injected"));
             Assert.That(Files(), Is.Empty, "no file and no temporary file");
             Assert.That(Session.IsNew && Session.IsChanged("topic"), Is.True);
 

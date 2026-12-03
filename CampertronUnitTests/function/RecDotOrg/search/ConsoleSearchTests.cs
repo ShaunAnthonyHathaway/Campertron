@@ -397,6 +397,37 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             }
             return Found;
         }
+
+        // ---- control characters of a search file and of the campground data (phase 23c, D162) ----
+
+        // The no-argument console's Search shows a search's displayName and the campground's name of the campground data.
+        // Before D162 an escape or a bell in either was written to the terminal as it was (a displayName of "\e[2J"
+        // cleared the screen); the interactive console replaced them (business-rules §43), this console did not
+        [Test]
+        public void ControlCharactersOfASearchFileAndOfTheCampgroundData_NeverReachTheTerminal()
+        {
+            WriteSearch("Evil.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(5), DisplayName: "\"Evil\\e[2J name\\a\"");
+            int Patched = 0;
+            foreach (string CacheFile in Directory.GetFiles(CachePath, SearchFixture.Watchman + "-*.json"))
+            {
+                string Text = File.ReadAllText(CacheFile);
+                string Changed = Text.Replace("WATCHMAN CAMPGROUND", "WATCH\\u001b[31mMAN\\u0007 CAMPGROUND");
+                if (Changed != Text)
+                {
+                    File.WriteAllText(CacheFile, Changed);
+                    Patched++;
+                }
+            }
+            Assert.That(Patched, Is.GreaterThan(0), "the campground's cached name holds the escape and the bell");
+
+            ConsoleSearch.Show(Settings(OutputType.Console));
+
+            (string Written, string Errors) = Take();
+            Assert.That(Written, Does.Contain("Evil\uFFFD[2J name\uFFFD"), "the displayName is shown, its escape and bell replaced");
+            Assert.That(Written, Does.Contain("WATCH\uFFFD[31mMAN\uFFFD CAMPGROUND"), "and the campground's name");
+            Assert.That((Written + Errors).Where(C => char.IsControl(C) && C != '\n' && C != '\r'), Is.Empty, "no control character but line ends");
+            Assert.That((Written + Errors).Replace("\r\n", "\n"), Does.Not.Contain("\r"), "a carriage return only as a line end's part");
+        }
     }
 
     // the shared search's data option for the console (D131) and its plan of searches already loaded, at the service:

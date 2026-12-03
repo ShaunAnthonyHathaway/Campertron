@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using CampertronLibrary.function.Base;
 using CampertronLibrary.function.RecDotOrg.api;
+using CampertronLibrary.function.RecDotOrg.data;
 using CampertronLibrary.function.RecDotOrg.search;
 using static ConsoleConfig;
 
@@ -574,5 +575,79 @@ namespace CampertronUnitTests.function.RecDotOrg.search
 
         internal static string Describe(SearchRunResult Result) => string.Join("\n",
             Result.Issues.Select(I => I.Message).Concat(Result.Searches.SelectMany(S => S.Issues.Select(I => I.Message).Concat(S.Diagnostics.Select(D => D.Message)))));
+
+        // ---- a campgroundID that cannot be an ID (phase 23c, D162) ----
+
+        // A search file's campgroundID is any text; it was put as it was into the cache's file names and the request's
+        // address. "../Escape" built Escape-CampInfo.json, Escape-Campsites.json, Escape-CampsitesByPark.json and
+        // Escape-Cached.json beside the cache folder, and asked recreation.gov for another address. Since D162 an ID with
+        // a character other than an ASCII letter, digit or hyphen names no campground: the search finds nothing, as the
+        // validation's warning says, with no file and no request. (777001 is no campground of the fixture: a path of ".."
+        // parts is read as the place it leads to, where another test's campground would have its files.)
+        [TestCase("../Escape")]
+        [TestCase("x?y=1#")]
+        [TestCase("232445 232490")]
+        [TestCase("232445/../777001")]
+        [TestCase("%2e%2e%2fx")]
+        [TestCase("a.b")]
+        [TestCase("\uFF12\uFF13\uFF12\uFF14\uFF14\uFF15")]
+        public void ACampgroundIdThatCantBeAnId_NamesNoFileAndNoRequest_AndTheSearchFindsNothing(string Id)
+        {
+            WriteSearch("Odd.yaml", Id, MonthA, MonthA.AddDays(2));
+            WriteSearch("Trip.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(2));
+            Gov.Json(Url(SearchFixture.Watchman, MonthA), MonthJson(MonthA, SearchFixture.Sites[SearchFixture.Watchman].Take(2).Select(S => S.CampsiteID!), (Site, Day) => false));
+
+            SearchRunPlan Plan = PlanOf("Odd.yaml", "Trip.yaml");
+            Assert.That(Plan.Entries.Select(E => E.State), Is.All.EqualTo(SearchPlanState.Ready));
+            Assert.That(Plan.Entries[0].Diagnostics.Select(D => (D.Code, D.Severity)), Is.EqualTo(new[] { (ConfigCode.CampgroundIdNotNumeric, ConfigSeverity.Warning) }),
+                "the validation's warning stays with the search: \"… the search finds nothing.\"");
+            SearchRunResult Result = RunOf(Plan);
+
+            Assert.That(Gov.Requests.Select(R => R.Url), Is.EqualTo(new[] { Url(SearchFixture.Watchman, MonthA) }), "only the usable search's month was asked for");
+            SearchResult Odd = Result.Searches[0];
+            Assert.That((Odd.State, Odd.RequestsPlanned, Odd.RequestsCompleted, Odd.Months.Count, Odd.Openings.Count, Odd.Issues.Count), Is.EqualTo((SearchState.Complete, 0, 0, 0, 0, 0)),
+                "it finds nothing, and nothing of it failed");
+            Assert.That((Result.Status, Result.RequestsPlanned, Result.RequestsCompleted, Result.RequestsFailed), Is.EqualTo((SearchRunStatus.Completed, 1, 1, 0)));
+            Assert.That(Result.Searches[1].State, Is.EqualTo(SearchState.Complete));
+            foreach (string Suffix in new[] { "-CampInfo.json", "-Campsites.json", "-CampsitesByPark.json", "-Cached.json" })
+            {
+                Assert.That(File.Exists(Path.Join(SearchFixture.CachePath, Id + Suffix)), Is.False, "no cache file named by the ID: " + Suffix);
+            }
+        }
+
+        [Test]
+        public void TheCampgroundCache_IsNeverReadBuiltOrWritten_ForAnIdThatCantBeOne()
+        {
+            // the campground data is the installed database, so a build would find its tables: only the ID keeps it from one
+            string Deep = Path.Join(ConfigPath, "a", "b", "cache");
+            Directory.CreateDirectory(Path.Join(Deep, "sub"));
+            var Settings = new CampertronInternalConfig { ConfigPath = SearchFixture.InstalledConfigPath, CachePath = Deep, GeneralConfig = new GeneralConfig { OutputTo = OutputType.UnitTest } };
+            foreach (string Id in new[] { "../Escape", "../../Out", "sub/In", "232445/../../Up", "..", "a.b", "a\\b", "x?y=1#", "232 445", "2324\u00E945", "\uFF12\uFF13", "a\u0000b", "a\nb" })
+            {
+                Assert.That(Cache.CantBeAnId(Id), Is.True, Id);
+                Cache.PreCheckCache(Id, Deep, SearchFixture.InstalledConfigPath);
+                Cache.PrepareCampground(Id, Deep, SearchFixture.InstalledConfigPath, Text => Assert.Fail("no status for " + Id), CancellationToken.None);
+                var Header = new List<ConsoleConfig.ConsoleConfigValue>();
+                Assert.That(Cache.CheckCache(new CampertronConfig { CampgroundID = Id, DisplayName = "Odd" }, ref Header, Settings), Is.Empty, Id);
+                Assert.That(Header, Is.Empty, Id);
+                Assert.That(Cache.CacheExist(Id, Deep), Is.False, Id);
+                Assert.That(Cache.GetCampInfo(Id, Deep), Is.Null, Id);
+            }
+            Assert.That(Directory.GetFiles(ConfigPath, "*", SearchOption.AllDirectories), Is.Empty, "no file, inside the cache folder or outside it");
+
+            // a file that is there under such a name is not read either
+            File.WriteAllText(Path.Join(ConfigPath, "a", "b", "Escape-Cached.json"), "\"2026-12-03\"");
+            File.WriteAllText(Path.Join(ConfigPath, "a", "b", "Escape-CampInfo.json"), "{\"ParkName\":\"Planted Park\",\"CampsiteName\":\"PLANTED\"}");
+            Assert.That(Cache.CacheExist("../Escape", Deep), Is.False);
+            Assert.That(Cache.GetCampInfo("../Escape", Deep), Is.Null);
+            Assert.That(Cache.KnownCampgroundNames.ContainsKey("../Escape"), Is.False);
+
+            // an ID of ASCII letters, digits and hyphens is as it was: a campground's number, the campground data's other IDs
+            // and a name that is no campground's (the validation warns); a blank or no ID is not this rule's (TD-59)
+            foreach (string? Possible in new[] { "232445", " 232445 ", "0", "Zion", "F-1", "AP22488", "0377bfa0-e64c-11ea-b327-2e4b29211486", null, "", "   " })
+            {
+                Assert.That(Cache.CantBeAnId(Possible), Is.False, "\"" + Possible + "\"");
+            }
+        }
     }
 }

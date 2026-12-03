@@ -375,5 +375,58 @@ namespace CampertronUnitTests.function.Base
             Assert.That(ConsoleUi.Count(0, "search", "searches"), Is.EqualTo("0 searches"));
             Assert.That(ConsoleUi.Count(2, "search", "searches"), Is.EqualTo("2 searches"));
         }
+
+        // ---- control characters (phase 23c, D162) ----
+
+        // A value of a search file, of the campground data or of an error can hold any character. The console writes none
+        // of its control characters to a terminal, a pipe or a log: not an escape (a cursor move, a clear, a title), a
+        // bell, a carriage return or backspace (a line written over), a NUL or a C1 control (U+009B is an escape's start).
+        // A tab and a line break stay: Campertron's own texts have them, and they only indent or break a line
+        private const string Hostile = "Trip\u001b[2J\u0007\r\b\u009b31m\u0000\ttab name";
+        private const string HostileShown = "Trip\uFFFD[2J\uFFFD\uFFFD\uFFFD\uFFFD31m\uFFFD\ttab name";
+
+        [Test]
+        public void Printable_ReplacesEveryControlCharacterButALineBreakAndATab_AndReturnsATextWithoutOneAsItIs()
+        {
+            Assert.That(ConsoleUi.Printable(Hostile), Is.EqualTo(HostileShown));
+            Assert.That(ConsoleUi.Printable(Hostile).Where(char.IsControl), Is.EqualTo(new[] { '\t' }));
+            string Plain = "Watchman Campground, Zion National Park: 3 nights (ü, 日本, 🏕) [2J 31m";
+            Assert.That(ConsoleUi.Printable(Plain), Is.SameAs(Plain), "the same text, so the same bytes as before (ER-21)");
+            Assert.That(ConsoleUi.Printable(string.Empty), Is.SameAs(string.Empty));
+            // the console's own texts of several lines (the logo) are written as they always were, on Windows too
+            string Lines = "\n  first\n\tsecond\r\n  third\n";
+            Assert.That(ConsoleUi.Printable(Lines), Is.SameAs(Lines));
+            // a carriage return alone writes over a line: only the one directly before a line feed is a line break
+            Assert.That(ConsoleUi.Printable("shown\rhidden"), Is.EqualTo("shown\uFFFDhidden"));
+            Assert.That(ConsoleUi.Printable("a\r\r\nb\r"), Is.EqualTo("a\uFFFD\r\nb\uFFFD"));
+            foreach (char Control in Enumerable.Range(0, 0xA0).Select(N => (char)N).Where(C => char.IsControl(C) && C != '\n' && C != '\t'))
+            {
+                Assert.That(ConsoleUi.Printable("x" + Control + "y"), Is.EqualTo("x\uFFFDy"), "U+" + ((int)Control).ToString("X4"));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AControlCharacterOfAText_NeverReachesStandardOutputOrStandardError(bool OnATerminal)
+        {
+            ConsoleUi.Current = OnATerminal ? Terminal(Width: 200) : Plain;
+            // the color changes of a terminal are recorded as text by this fixture's seam, never written as escapes by the console
+            ConsoleUi.Now = () => new DateTime(2026, 12, 3, 9, 0, 0);
+            ConsoleUi.Line(Hostile);
+            ConsoleUi.Line(Hostile, ConsoleColor.Green);
+            ConsoleUi.Status(Hostile);
+            ConsoleUi.Notice(Hostile);
+            ConsoleUi.LoopLine(Hostile);
+            ConsoleUi.Write(new[] { new ConsoleUi.StyledLine("Name: ").Add(Hostile, ConsoleColor.Cyan).Add(" end") });
+            ConsoleUi.Warning(Hostile);
+            ConsoleUi.Error(Hostile, "File: " + Hostile, "first " + Hostile + "\nsecond " + Hostile);
+
+            string Written = Lf(Out.ToString());
+            string Errors = Lf(Err.ToString());
+            Assert.That((Written + Errors).Where(C => char.IsControl(C) && C != '\n' && C != '\t'), Is.Empty, "no control character but the line ends and the value's tab");
+            Assert.That(Written.Split('\n').Count(L => L.Contains(HostileShown)), Is.EqualTo(6), "each of the six lines, with the value's place kept");
+            Assert.That(Errors.Split('\n').Count(L => L.Contains(HostileShown)), Is.EqualTo(5), "the warning, the error and its three detail lines");
+            Assert.That(Errors, Does.Contain("  first " + HostileShown + "\n  second " + HostileShown + "\n"), "a detail's own line breaks still make lines");
+        }
     }
 }

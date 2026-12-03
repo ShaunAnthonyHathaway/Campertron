@@ -387,6 +387,16 @@ namespace CampertronWebTests
             WebPage Offered = await Owner.Post(Address + "?handler=choose&state=" + StateOf(Choices, "choose"), ("action", "continue"));
             Assert.That(Offered.Location, Is.EqualTo(Address));
             Assert.That(Notice(await Owner.Get(Address)), Does.Contain(WebTransferWording.Stale));
+            //nor does one whose token is not this step's: the step before's, or a made-up one. The page stays at the choices.
+            //(Phase 23c: with any token taken as the step's, the control SX24, no test of this page's own steps failed.)
+            foreach (string NotThisSteps in new[] { State, "x" })
+            {
+                WebPage Refused = await Owner.Post(Address + "?handler=choose", ("state", NotThisSteps), ("action", "continue"));
+                Assert.That(Refused.Location, Is.EqualTo(Address), NotThisSteps);
+                WebPage Shown = await Owner.Get(Address);
+                Assert.That(Notice(Shown), Does.Contain(WebTransferWording.Stale), NotThisSteps);
+                Assert.That(StateOf(Shown, "choose"), Does.Match("^[0-9a-f]{16}$").And.Not.EqualTo(NotThisSteps), "still at the choices, with their own token");
+            }
         }
 
         // ---- the upload's limits ----

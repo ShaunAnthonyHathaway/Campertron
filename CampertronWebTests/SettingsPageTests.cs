@@ -324,6 +324,87 @@ namespace CampertronWebTests
             }
         }
 
+        // open question #65 (D162): a save the operating system refuses is said in the form's fixed words. Before it the
+        // page showed the runtime's own sentence: for a linked file the whole path of the link's target, a folder outside
+        // the settings folder that no page shows, and the temporary file's name
+        [Test]
+        public async Task ASaveTheOperatingSystemRefuses_IsSaidInFixedWords_WithNoPathOfTheHost()
+        {
+            if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+            {
+                Assert.Ignore("needs Unix permissions that bind the test's own user");
+                return;
+            }
+            const string Denied = "Error: The operating system did not allow Campertron to read or write Email.yaml. Check the permissions of the file and of its folder.";
+            await using WebTestHost Host = await WebTestHost.Start(WithPassword: true);
+            string Outside = Path.Join(Path.GetTempPath(), "CampertronWebLinkTarget-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Outside);
+            const UnixFileMode ReadAndEnter = UnixFileMode.UserRead | UnixFileMode.UserExecute;
+            try
+            {
+                // an ordinary file in a settings folder that can't be written to
+                File.WriteAllText(FileOf(Host, "Email.yaml"), EmailText);
+                using Browser Owner = await Host.SignedIn();
+                List<(string, string)> Fields = SettingsForm.Fields(await Owner.Get("/settings/email"), "save", ("f.smtpServer", "changed.example.invalid"));
+                File.SetUnixFileMode(Host.Folder, ReadAndEnter);
+                WebPage Refused;
+                try
+                {
+                    Refused = await Owner.Post("/settings/email", Fields.ToArray());
+                }
+                finally
+                {
+                    File.SetUnixFileMode(Host.Folder, ReadAndEnter | UnixFileMode.UserWrite);
+                }
+                Assert.That(SettingsForm.Element(Refused, "status")!.Value, Is.EqualTo(Denied));
+                Assert.That(Refused.Body, Does.Not.Contain(Host.Folder).And.Not.Contain(".tmp").And.Not.Contain("Access to the path"));
+                Assert.That(File.ReadAllText(FileOf(Host, "Email.yaml")), Is.EqualTo(EmailText), "nothing changed");
+
+                // Email.yaml as a link to a file elsewhere, in a folder that can't be written to
+                string Target = Path.Join(Outside, "RealEmail.yaml");
+                File.WriteAllText(Target, EmailText);
+                File.Delete(FileOf(Host, "Email.yaml"));
+                File.CreateSymbolicLink(FileOf(Host, "Email.yaml"), Target);
+                Fields = SettingsForm.Fields(await Owner.Get("/settings/email"), "save", ("f.smtpServer", "changed.example.invalid"));
+                File.SetUnixFileMode(Outside, ReadAndEnter);
+                try
+                {
+                    Refused = await Owner.Post("/settings/email", Fields.ToArray());
+                }
+                finally
+                {
+                    File.SetUnixFileMode(Outside, ReadAndEnter | UnixFileMode.UserWrite);
+                }
+                Assert.That(SettingsForm.Element(Refused, "status")!.Value, Is.EqualTo(Denied));
+                Assert.That(Refused.Body, Does.Not.Contain(Outside).And.Not.Contain("CampertronWebLinkTarget").And.Not.Contain("RealEmail").And.Not.Contain(".tmp")
+                    .And.Not.Contain("Access to the path"), "the link's target folder is never shown");
+                Assert.That(File.ReadAllText(Target), Is.EqualTo(EmailText), "nothing changed");
+                Assert.That(Host.Lines, Has.None.Contain(Outside).And.None.Contain("Access to the path"), "nor on the web UI's console");
+            }
+            finally
+            {
+                Directory.Delete(Outside, true);
+            }
+        }
+
+        // A page's second layer (business-rules-settings §31): whatever text reaches a page has the settings folder's path
+        // taken out. Since D162 no form's own words hold a path; the layer stays, and this is its own test. (Phase 23c: the
+        // control SX38, the layer off, was noticed by no test once the forms' words held no path.)
+        [Test]
+        public void APagesText_HasTheSettingsFoldersPathTakenOut()
+        {
+            string Folder = Path.Join(Path.GetTempPath(), "CampertronSettings-" + Guid.NewGuid().ToString("N"));
+            string Inside = Path.Join(Folder, "General.yaml");
+
+            Assert.That(CampertronWeb.WebPageText.WithoutFolder(Folder, "Could not read " + Inside + "."),
+                Is.EqualTo("Could not read the settings folder" + Path.DirectorySeparatorChar + "General.yaml."));
+            Assert.That(CampertronWeb.WebPageText.WithoutFolder(Folder + Path.DirectorySeparatorChar, "In " + Folder), Is.EqualTo("In the settings folder"), "a folder given with its last separator");
+            Assert.That(CampertronWeb.WebPageText.WithoutFolder(Folder, Inside + " and " + Inside), Does.Not.Contain(Folder), "every occurrence");
+            Assert.That(CampertronWeb.WebPageText.WithoutFolder(Folder, "Saved General.yaml."), Is.EqualTo("Saved General.yaml."), "a text without it as it is");
+            Assert.That(CampertronWeb.WebPageText.WithoutFolder(Folder, null), Is.Empty);
+            Assert.That(CampertronWeb.WebPageText.WithoutFolder(Folder, string.Empty), Is.Empty);
+        }
+
         [Test]
         public async Task AHandlerNamedInTheFormsBody_IsNoTest_SoTheTestsLimitCantBeAvoided()
         {
