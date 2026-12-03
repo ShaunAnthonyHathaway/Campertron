@@ -204,7 +204,7 @@ namespace CampertronWebTests
                 + "and checks it there as an enabled search, so some warnings shown here are errors there."));
             Assert.That(List + Page, Does.Not.Contain("Results menu"));
             //D138: autoRun's hint and New search's note name the Results tab too (the interactive console's say its Results menu)
-            Assert.That(List, Does.Contain("A new search starts from the example search and is not enabled: the Results tab runs it when you select it, "));
+            Assert.That(List, Does.Contain("A new search starts blank and is not enabled: the Results tab runs it when you select it, "));
             Assert.That(Page, Does.Contain("The Results tab selects enabled searches by default and runs one that is not enabled when you select it."));
         }
 
@@ -236,7 +236,7 @@ namespace CampertronWebTests
         }
 
         [Test]
-        public async Task NewSearch_CreatesTheExampleSearchNotEnabled_UnderTheLibrarysNameRules_AndNeverWritesOverAFile()
+        public async Task NewSearch_CreatesTheBlankSearchNotEnabled_UnderTheLibrarysNameRules_AndNeverWritesOverAFile()
         {
             await using WebTestHost Host = await Start();
             File.WriteAllText(FileOf(Host, "General.yaml"), "outputTo: Console\n");
@@ -282,10 +282,10 @@ namespace CampertronWebTests
             WebPage Created = await Owner.Post("/searches?handler=create", SearchForm.Fields(Page, "create", ("new.name", "Weekend trips (2)")).ToArray());
             Assert.That(Created.Status, Is.EqualTo(HttpStatusCode.Redirect));
             Assert.That(Created.Location, Is.EqualTo("/searches/Weekend%20trips%20%282%29.yaml"));
-            Assert.That(File.ReadAllText(FileOf(Host, "Weekend trips (2).yaml")), Does.Contain("autoRun: false"), "the example search, not enabled");
+            Assert.That(File.ReadAllText(FileOf(Host, "Weekend trips (2).yaml")), Is.EqualTo(Yaml.BlankSearchText()), "the blank search, not enabled (TD-66, D161)");
             WebPage Opened = await Owner.Get(Created.Location!);
             XElement Said = SettingsForm.Element(Opened, "created")!;
-            Assert.That(Said.Value, Does.StartWith("Info: Created Weekend trips (2).yaml with the example search's settings. It is not enabled (autoRun: false)"));
+            Assert.That(Said.Value, Does.StartWith("Info: Created Weekend trips (2).yaml, a blank search: choose its campground, dates and number of people. It is not enabled (autoRun: false)"));
             Assert.That(Said.Attribute("autofocus")?.Value, Is.EqualTo("autofocus"));
             Assert.That(SettingsForm.Element(await Owner.Get(Created.Location!), "created"), Is.Null, "said once");
 

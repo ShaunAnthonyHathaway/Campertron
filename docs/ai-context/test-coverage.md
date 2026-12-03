@@ -109,16 +109,18 @@ PT3's HR-02-R1 and CI #474's containment test corrected (D159, §FC, Microsoft 3
 TD-65's correction (D160, §FD, Microsoft 365 Copilot's approval of 2026-12-03, the branch `v0.4.0/td65-consecutive-stays-across-campsites`) counted the same way, in Release: 3,854, 787 and 772 cases in 158, 46 and 60 classes; 49 new test methods (68 cases): the new abstract `ConsecutiveStayBaselineTests` 16 (the characterization; its cases run with the key in the new `ConsecutiveStayAtOneCampsiteTests`, which declares none, and without it in the new `ConsecutiveStayTests`; here 27 cases: its 16 and 11 not overridden), `ConsecutiveStayTests` 20 (five overrides and 15 of its own, 27 cases); `TransferApplyTests` 1, `SearchFormsTests` 3, `MonitoringControllerTests` 1, `BeamFlowTests` 1, `InteractiveResultsTests` 1, `InteractiveSearchesTests` 1, and one `ConsoleSearchTests` test made two cases;
 in `CampertronGUITests` `ResultsBehaviorTests`, `ResultsViewTests` and `SearchEditorTests` 1 each; in `CampertronWebTests` `ResultsPageTests` and `SearchesPageTests` 1 each. Tests that read a search's results or its file's bytes were adapted to the search's `StayAtOneCampsite` and the example's `stayAtOneCampsite: false` without changing their counts.
   Changed: `ContainmentScriptTests`' DNS test, one case (a lookup through the runner's resolver configuration) before, three now (a controlled query to each of the test's own addresses, judged exactly), 2 more cases; stricter: `ResultsSummaryLayoutTests`' region sweeps and keyboard test also require the focus rule (focusable, a Tab stop and the automation peer's keyboard focusability exactly while the summary scrolls).
-In §What each test checks a bare number after a class is its number of cases. The release-policy number is the number of `PASS` lines of `test-release-policy.sh`. When a change adds or removes tests, update the counts here in the same pull request. The validation records that added or changed tests are §K, §M, §N, §O, §P, §Q, §R, §T, §X, §Y, §Z, §AA, §AB, §AD to §AL, §AN to §AZ , §BB to §BD, §BJ to §BU, §CC, §CD, §CE, §CF, §CG, §CH, §CI, §CJ, §CK, §CL, §CM, §CN, §CO, §CQ, §CS, §CT, §CU, §CV, §CW, §CX, §CY, §DB, §DF, §DI, §DJ, §DK, §DL, §DM, §DN, §DO, §DP, §DQ, §DR, §DS, §DT, §DU, §DV, §DW, §DX, §DY, §DZ, §EA, §EB, §EE, §EF, §EG, §EH, §EI, §EJ, §EK, §EL, §EM, §EN, §EP, §EQ, §ER, §ES, §ET, §EU, §EV, §EX, §EY, §EZ, §FA, §FB, §FC (`history/README.md` §Validation record index).
+TD-66's correction (D161, §FE, Microsoft 365 Copilot's approval and decisions of 2026-12-03, the branch `v0.4.0/td66-blank-new-search`) counted the same way, in Release: 3,886, 789 and 774 cases in 159, 47 and 61 classes; 32 new test methods (36 cases): the new `NewSearchTests` 25 (29 cases; its first 8, NK01 to NK08 with 12 cases, the characterization committed and run on unchanged `45bb3b0`, written as K01 to K08 and renamed with the correction), `InteractiveSearchesTests` 1, `TransferApplyTests` 1, `BeamFlowTests` 1, the new `NewSearchGuiTests` 2 and `NewSearchWebTests` 2.
+  Changed, stricter or to the new words, without changing their counts: `NewSearchTests`' NK02 (the example's values as found, now the blank search), `SearchFilesTests`' New search test (the blank text), `InteractiveSearchesTests`' and `InteractiveGuidedSetupTests`' New search tests, `SearchesPagesFormsTests`, the GUI's `AutoRunWordingTests` and `SearchesWordingGuiTests`, the web UI's `SearchesPageTests`, `GuidedSetupPageTests`, `GuidedSetupFlowContractTests` and `GuidedSetupWordsContractTests` (the words that promised the example's values).
+In §What each test checks a bare number after a class is its number of cases. The release-policy number is the number of `PASS` lines of `test-release-policy.sh`. When a change adds or removes tests, update the counts here in the same pull request. The validation records that added or changed tests are §K, §M, §N, §O, §P, §Q, §R, §T, §X, §Y, §Z, §AA, §AB, §AD to §AL, §AN to §AZ , §BB to §BD, §BJ to §BU, §CC, §CD, §CE, §CF, §CG, §CH, §CI, §CJ, §CK, §CL, §CM, §CN, §CO, §CQ, §CS, §CT, §CU, §CV, §CW, §CX, §CY, §DB, §DF, §DI, §DJ, §DK, §DL, §DM, §DN, §DO, §DP, §DQ, §DR, §DS, §DT, §DU, §DV, §DW, §DX, §DY, §DZ, §EA, §EB, §EE, §EF, §EG, §EH, §EI, §EJ, §EK, §EL, §EM, §EN, §EP, §EQ, §ER, §ES, §ET, §EU, §EV, §EX, §EY, §EZ, §FA, §FB, §FC, §FD, §FE (`history/README.md` §Validation record index).
 The documentation-policy number is the number of `PASS` lines of `.github/docs-policy/test-check-docs.sh`, counted at `fbffad6` (2026-11-18 UTC: the 89 of `6df374c` and the nine tests of the `ci.yml` steps added with PR #91), under GNU awk and under mawk; where `unshare -rn` is not available, as on the CI runner, its network-namespace test prints `SKIP` instead and 97 pass. Since PR #120 (two tests of later decision logs) 100, and 99 where `unshare -rn` is not available; since §CP (two tests of the always-loaded limit) 102, and 101 there.
 
 ## Totals
 | Suite | Classes | Tests | Cases | On Linux | Runs in |
 |---|---|---|---|---|---|
-| `CampertronUnitTests` | 158 | 2,288 | 3,854 | 3,822 passed, 32 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
-| `CampertronGUITests` | 46 | 520 | 787 | 787 passed inside `.github/test-network/run-contained.sh` (CI's too); outside it 786 passed, 1 skipped (`ContainmentEnvironmentTests`) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (headless, Linux only) |
-| `CampertronWebTests` | 60 | 490 | 772 | 770 passed and 2 skipped inside the script (CI's too: `BeamPageTests`' two Local-network cases, which run only in an isolated namespace); outside it 766 passed, 6 skipped (those two, `ContainmentTests`, `ContainmentScriptTests`' three nested DNS probes) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
-| The three .NET test projects | 264 | 3,298 | 5,413 | 5,379 passed, 34 skipped (inside the script) | |
+| `CampertronUnitTests` | 159 | 2,316 | 3,886 | 3,854 passed, 32 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
+| `CampertronGUITests` | 47 | 522 | 789 | 789 passed inside `.github/test-network/run-contained.sh` (CI's too); outside it 788 passed, 1 skipped (`ContainmentEnvironmentTests`) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (headless, Linux only) |
+| `CampertronWebTests` | 61 | 492 | 774 | 772 passed and 2 skipped inside the script (CI's too: `BeamPageTests`' two Local-network cases, which run only in an isolated namespace); outside it 768 passed, 6 skipped (those two, `ContainmentTests`, `ContainmentScriptTests`' three nested DNS probes) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
+| The three .NET test projects | 267 | 3,330 | 5,449 | 5,415 passed, 34 skipped (inside the script) | |
 | Release policy (`.github/release-policy/test-release-policy.sh`) | — | 908 | — | 908 passed | `release.yml`'s `verify` job on every trigger (pull-request and manual dry runs too); not `ci.yml` |
 | Web mode's release smoke harness (`.github/release-policy/test-web-smoke.py`, Python, Linux only; one case of the release policy) | 6 | 76 | — | 76 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-web-smoke.py`; since D102 |
 | The Windows CI job's test summary (`.github/release-policy/test-windows-test-summary.py`, Python, any platform; one case of the release policy) | 1 | 24 | — | 24 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-windows-test-summary.py`; since D137 (17 until D149) |
@@ -270,7 +272,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `InteractiveScreenTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveScreenTests.cs` | 13 | 25 | — |
 | `InteractiveNotificationsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveNotificationsTests.cs` | 36 | 42 | — |
 | `InteractiveSettingsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveSettingsTests.cs` | 31 | 37 | — |
-| `InteractiveSearchesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveSearchesTests.Redraw.cs`, `CampertronUnitTests/function/Interactive/InteractiveSearchesTests.cs` | 40 | 56 | — |
+| `InteractiveSearchesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveSearchesTests.Redraw.cs`, `CampertronUnitTests/function/Interactive/InteractiveSearchesTests.cs` | 41 | 57 | — |
 | `InteractiveCampgroundsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveCampgroundsTests.cs` | 44 | 61 | — |
 | `InteractiveResultsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveResultsTests.Redraw.cs`, `CampertronUnitTests/function/Interactive/InteractiveResultsTests.cs` | 43 | 46 | — |
 | `InteractiveResultsMonitoringTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Interactive/InteractiveResultsMonitoringTests.cs` | 1 | 1 | — |
@@ -285,6 +287,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `SettingsPageTests` | `CampertronWebTests` | `CampertronWebTests/SettingsPageTests.cs` | 17 | 17 | — |
 | `SearchesAccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/SearchesAccessibilityTests.cs` | 1 | 1 | — |
 | `SearchesPageTests` | `CampertronWebTests` | `CampertronWebTests/SearchesPageTests.cs` | 18 | 18 | — |
+| `NewSearchWebTests` | `CampertronWebTests` | `CampertronWebTests/NewSearchWebTests.cs` | 2 | 2 | — |
 | `ResultsAccessibilityTests` | `CampertronWebTests` | `CampertronWebTests/ResultsAccessibilityTests.cs` | 1 | 1 | — |
 | `ResultsPageTests` | `CampertronWebTests` | `CampertronWebTests/ResultsPageTests.cs` | 16 | 16 | — |
 | `ResultsLiveTests` | `CampertronWebTests` | `CampertronWebTests/ResultsLiveTests.cs` | 10 | 13 | — |
@@ -346,6 +349,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `SettingsFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SettingsFormsTests.cs` | 15 | 15 | — |
 | `SettingsPagesFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SettingsPagesFormsTests.cs` | 13 | 13 | — |
 | `SearchesPagesFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SearchesPagesFormsTests.cs` | 5 | 5 | — |
+| `NewSearchTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/NewSearchTests.cs` | 25 | 29 | — |
 | `ResultsPagesFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/ResultsPagesFormsTests.cs` | 5 | 5 | — |
 | `SystemPagesFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/SystemPagesFormsTests.cs` | 5 | 5 | — |
 | `GuidedSetupFormsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Forms/GuidedSetupFormsTests.cs` | 12 | 12 | — |
@@ -376,7 +380,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `RidbDatabaseTests` | `CampertronUnitTests` | `CampertronUnitTests/function/RecDotOrg/sqlite/RidbDatabaseTests.cs` | 12 | 12 | — |
 | `RidbIndexesTests` | `CampertronUnitTests` | `CampertronUnitTests/function/RecDotOrg/sqlite/RidbIndexesTests.cs` | 7 | 7 | — |
 | `TransferApplyBoundaryTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferApplyBoundaryTests.cs` | 7 | 7 | — |
-| `TransferApplyTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferApplyTests.cs` | 4 | 4 | — |
+| `TransferApplyTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferApplyTests.cs` | 5 | 5 | — |
 | `TransferBackupAndPermissionTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferBackupAndPermissionTests.cs` | 13 | 13 | — |
 | `TransferBoundaryTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferBoundaryTests.cs` | 11 | 11 | — |
 | `TransferCandidateTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Transfer/TransferCandidateTests.cs` | 17 | 17 | — |
@@ -409,7 +413,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `BeamNetworkBoundaryTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamNetworkBoundaryTests.cs` | 7 | 64 | — |
 | `BeamLanNamespaceTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Network/BeamLanNamespaceTests.cs` | 1 | 1 | 1 |
 | `BeamSelfTestTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/BeamSelfTestTests.cs` | 11 | 27 | — |
-| `BeamFlowTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Flow/BeamFlowTests.cs` | 19 | 21 | — |
+| `BeamFlowTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Beam/Flow/BeamFlowTests.cs` | 20 | 22 | — |
 | `AttributeSelectorTests` | `CampertronGUITests` | `CampertronGUITests/AttributeSelectorTests.cs` | 7 | 7 | — |
 | `AutomaticRestartTests` | `CampertronGUITests` | `CampertronGUITests/AutomaticRestartTests.cs` | 43 | 93 | — |
 | `AutoRunWordingTests` | `CampertronGUITests` | `CampertronGUITests/AutoRunWordingTests.cs` | 6 | 7 | — |
@@ -439,6 +443,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `ContainmentEnvironmentTests` | `CampertronGUITests` | `CampertronGUITests/ContainmentEnvironmentTests.cs` | 1 | 1 | 1 |
 | `WebSettingsEditorTests` | `CampertronGUITests` | `CampertronGUITests/WebSettingsEditorTests.cs` | 2 | 2 | — |
 | `SearchesWordingGuiTests` | `CampertronGUITests` | `CampertronGUITests/SearchesWordingGuiTests.cs` | 2 | 2 | — |
+| `NewSearchGuiTests` | `CampertronGUITests` | `CampertronGUITests/NewSearchGuiTests.cs` | 2 | 2 | — |
 | `CampgroundsWordingGuiTests` | `CampertronGUITests` | `CampertronGUITests/CampgroundsWordingGuiTests.cs` | 1 | 1 | — |
 | `ResultsWordingGuiTests` | `CampertronGUITests` | `CampertronGUITests/ResultsWordingGuiTests.cs` | 1 | 1 | — |
 | `ReactiveViewModelTests` | `CampertronGUITests` | `CampertronGUITests/ReactiveViewModelTests.cs` | 6 | 6 | — |
@@ -646,6 +651,12 @@ Test names refer to `CampertronUnitTests/function/RecDotOrg/data/LoadUnitTests.c
 - [V] The results: `ConsoleSearchTests` (two cases), `InteractiveResultsTests` 1, `MonitoringControllerTests` 1, the GUI's `ResultsBehaviorTests` 1 and `ResultsViewTests` 1, the web UI's `ResultsPageTests` 1 (and `ResultsAccessibilityTests`' states with a stay).
 - [V] Export, Import and Beam: `TransferApplyTests` 1 (in the Windows job's list, so also run natively there) and `BeamFlowTests` 1, byte for byte.
 - [V] Negative controls TD65-NC01 to TD65-NC62 (§FD).
+
+### TD-66 corrected: New search writes the blank search (D161)
+- [V] `NewSearchTests` 25 (29 cases; `CampertronUnitTests/function/Forms/`): the characterization NK01 to NK08 (every entry point the shared creation's bytes, nothing written before a name is accepted, the immediate create-only write, Revert and Reload, Save As, the explicit example, a New search after other edits; 12 of 12 passed on unchanged `45bb3b0`, NK02 then pinning the example's values) and NB01 to NB17: the blank values, its fixed text with no trailing space and an editor's value written with none (NB17), every settable property inventoried, independent instances and lists, every entry point and after another search was filled in, two forms, the warnings and a save, a run's skip without a request, the monitoring's refusal (D64) and its `MonitoringNoSearch`, null and not `''`, the guided setup, a failed write, the words, Save As and the explicit example after New.
+- [V] The applications: `InteractiveSearchesTests` 1 and `InteractiveGuidedSetupTests` (the console's), the GUI's `NewSearchGuiTests` 2 (the Searches tab's and the guided setup's own controls, the editor empty, again after another search was saved), the web UI's `NewSearchWebTests` 2 (two sessions, the guided setup), `SearchesPageTests` and `GuidedSetupPageTests`; the GUI's smoke test checks the blank text (`SearchProbe`).
+- [V] Export, Import and Beam: `TransferApplyTests` 1 and `BeamFlowTests` 1, a new blank search byte for byte.
+- [V] Negative controls BL01 to BL41 (§FE).
 
 ### Settings file writes: the YAML document editor (D39) and the safe writers (D40)
 - **Tests [V]:** `YamlDocumentTests`, `YamlDocumentPreservationTests`, `YamlDocumentRefusalTests`, `ConfigFileReplaceTests`, since D111 `ConfigFileReplaceSecretBackupTests`, `GeneralYamlTimestampTests`, `SettingsBootstrapTests`, `AtomicRefreshTests` (below).

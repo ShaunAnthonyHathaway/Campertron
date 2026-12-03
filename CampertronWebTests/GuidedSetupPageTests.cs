@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Mail;
 using System.Xml.Linq;
+using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Forms;
 using CampertronWeb.Pages;
 
@@ -445,8 +446,8 @@ namespace CampertronWebTests
 
             WebPage Created = await Owner.Post(List + "?handler=create", GuidedForm.Fields(Refused, List, null, ("new.name", "Lake trip")).ToArray());
             Assert.That(Created.Location, Is.EqualTo("/guided-setup/email/search/Lake%20trip.yaml"));
-            string Example = File.ReadAllText(FileOf(Host, "Lake trip.yaml"));
-            Assert.That(Example, Does.Contain("autoRun: false"), "the example search, not enabled (the searches page's own New search)");
+            string Blank = File.ReadAllText(FileOf(Host, "Lake trip.yaml"));
+            Assert.That(Blank, Is.EqualTo(Yaml.BlankSearchText()), "the blank search, not enabled (the searches page's own New search; TD-66, D161)");
             string Address = Created.Location!;
             WebPage Editor = await Owner.Get(Address);
             Assert.That(SettingsForm.Element(Editor, "created")!.Value, Does.Contain("Created Lake trip.yaml"));
@@ -458,7 +459,7 @@ namespace CampertronWebTests
             //a campground by its exact ID, the people, enabled: saved and on to the last step
             WebPage Used = await Owner.Post(Address, GuidedForm.Fields(Editor, Address, "use-campground-id", ("campground.id", SearchesPageTests.Campground)).ToArray());
             Assert.That(SettingsForm.Element(Used, WebSettingsForm.CampgroundCurrentId)!.Value, Does.Contain("UPPER PINES"));
-            Assert.That(File.ReadAllText(FileOf(Host, "Lake trip.yaml")), Is.EqualTo(Example), "nothing written before Save");
+            Assert.That(File.ReadAllText(FileOf(Host, "Lake trip.yaml")), Is.EqualTo(Blank), "nothing written before Save");
             WebPage NotEnabled = await Owner.Post(Address, GuidedForm.Fields(Used, Address, "continue", ("f.totalHumans", "4")).ToArray());
             Assert.That(NotEnabled.Status, Is.EqualTo(HttpStatusCode.OK), "saved, but no search is enabled yet");
             Assert.That(SettingsForm.Element(NotEnabled, "notice")!.Value, Does.Contain("at least one search must be Enabled (autoRun)"));

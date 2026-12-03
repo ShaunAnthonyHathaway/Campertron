@@ -28,7 +28,7 @@ namespace Campertron
 
         // ---- step 3 ----
         public const string SearchHelp = "Campertron checks the searches that are Enabled (autoRun). Create a search, choose its campground, the dates and the number of people, check Enabled (autoRun) and save it. "
-            + "Its other settings (the days of the week and the filters) keep the example's values: change them in the Searches tab.";
+            + "Its other settings start with every day of the week checked and no filter: change them in the Searches tab.";
         public const string OtherSettingsLabel = "Show all settings of this search in the Searches tab";
         public const string OtherSettingsHint = "The days of the week, the matching and the filters are in the Searches tab; they keep their values here.";
         public const string HiddenChangesWarning = "Warning: this search also has unsaved changes in the Searches tab. Save and continue writes them too: check them there first.";

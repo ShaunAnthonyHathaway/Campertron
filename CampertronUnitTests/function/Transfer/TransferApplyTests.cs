@@ -106,5 +106,35 @@ namespace CampertronUnitTests.function.Transfer
                 Directory.Delete(Sender, true);
             }
         }
+
+        // TD-66 (D161): a new search, the blank search, travels as its file: Import writes it byte for byte, its campground
+        // still null (never '', TD-59) and nothing of the example's added
+        [Test]
+        public void ExportAndImport_KeepANewBlankSearch_ByteForByte()
+        {
+            string Sender = Path.Join(Path.GetTempPath(), "CampertronTransferBlank-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Sender);
+            try
+            {
+                Assert.That(SearchFiles.Create(Sender, "Blank", out _).Succeeded, Is.True);
+                string Blank = File.ReadAllText(Path.Join(Sender, "Blank.yaml"));
+                Assert.That(Blank, Is.EqualTo(Yaml.BlankSearchText()));
+                TransferExportResult Exported = TransferExport.Build(Sender, new TransferExportSelection { Searches = new[] { "Blank.yaml" } }, null, ExportedBy);
+                Assert.That(Exported.Failure, Is.Null);
+                TransferPackage Package_ = Read(Exported.Package!).Package!;
+                Assert.That(Package_.Entries.Single(E => E.Name == "Blank.yaml").Text, Is.EqualTo(Blank));
+
+                Receiver();
+                TransferApplyResult Result = Applied(PreviewOf(Package_));
+                Assert.That(Result.Applied, Is.True, Result.Message);
+                Assert.That(Read_("Blank.yaml"), Is.EqualTo(Blank));
+                CampertronConfig Loaded = Yaml.LoadSettingsText<CampertronConfig>(Read_("Blank.yaml"))!;
+                Assert.That((Loaded.CampgroundID, Loaded.AutoRun, Loaded.ConsecutiveDays, Loaded.StayAtOneCampsite), Is.EqualTo(((string?)null, false, 1, false)));
+            }
+            finally
+            {
+                Directory.Delete(Sender, true);
+            }
+        }
     }
 }

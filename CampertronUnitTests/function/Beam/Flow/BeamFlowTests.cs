@@ -1,4 +1,6 @@
 using System.Net;
+using SearchFiles = CampertronLibrary.function.Base.SearchFiles;
+using Yaml = CampertronLibrary.function.Base.Yaml;
 using System.Security.Cryptography;
 using CampertronLibrary.function.Transfer;
 using CampertronLibrary.function.Transfer.Apply;
@@ -293,6 +295,26 @@ namespace CampertronUnitTests.function.Beam.Flow
             Assert.That(Applied.Applied, Is.True, Applied.ToString());
             Assert.That(File.ReadAllText(Path.Join(Receiver, "One.yaml")), Is.EqualTo(OneCampsite));
             Assert.That(File.ReadAllText(Path.Join(Receiver, "Trip.yaml")), Is.EqualTo(TransferApplyTestBase.PackageSearch), "a file without the key gets none");
+        }
+
+        // TD-66 (D161): a new search, the blank search, arrives as its file says it, and the apply writes it unchanged
+        [Test]
+        public async Task ABeamedNewBlankSearch_ArrivesByteForByte()
+        {
+            Assert.That(SearchFiles.Create(Sender, "Blank", out _).Succeeded, Is.True);
+            string Blank = File.ReadAllText(Path.Join(Sender, "Blank.yaml"));
+            Assert.That(Blank, Is.EqualTo(Yaml.BlankSearchText()));
+            using var Rx = new BeamApplication();
+            using var Tx = new BeamApplication();
+            (BeamSendOutcome Sent, _, BeamReceivedPackage? Received) = await Beam(Rx, Tx, new TransferExportSelection { Searches = new[] { "Blank.yaml" } });
+            Assert.That(Sent.Delivered, Is.True, Sent.ToString());
+            TransferPackage Package = Received!.Use()!;
+            Assert.That(Package.Entries.Single(E => E.Name == "Blank.yaml").Text, Is.EqualTo(Blank));
+            TransferPreview Preview = TransferImport.Preview(Receiver, Package);
+            TransferApplyResult Applied = TransferApply.Apply(Preview, Preview.Revision, TransferApplyTestBase.Idle);
+            Assert.That(Applied.Applied, Is.True, Applied.ToString());
+            Assert.That(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")), Is.EqualTo(Blank));
+            Assert.That(Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")))!.CampgroundID, Is.Null);
         }
 
         // ---- refusals: what the receiver says, and the one byte the sender learns ----

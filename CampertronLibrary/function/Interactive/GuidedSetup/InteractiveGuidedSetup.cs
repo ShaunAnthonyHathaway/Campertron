@@ -515,7 +515,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
         }
 
         // New search: the console's own questions, then the flow's New search (the form's command, its name rules, the
-        // example search not enabled, create-only); the new file, or null when nothing was created (its words said)
+        // blank search not enabled, create-only); the new file, or null when nothing was created (its words said)
         private SearchFileViewModel? NewSearch(SearchesViewModel Searches, out bool Ended)
         {
             string? Name = InteractiveSearches.NewSearchName(Prompts, Searches, out Ended);

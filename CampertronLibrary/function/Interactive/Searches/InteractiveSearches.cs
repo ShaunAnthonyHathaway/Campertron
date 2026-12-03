@@ -13,8 +13,8 @@ namespace CampertronLibrary.function.Interactive.Searches
     // ER-37, ER-14): the list with each file's details and state and the folder's notice, New search, and each file's form
     // (InteractiveSearchForm) with every setting, the campground picker, the filters, Save, Save As, Revert, Reload and the
     // conflicts. The form is the authority for every rule and word: it lists the files (the console's own search files,
-    // never a backup or another settings file), names and creates a new file from the example search (create-only, not
-    // enabled: today's New search, which D120's TD-66 will correct for every host at once), writes only on Save, Save As or
+    // never a backup or another settings file), names and creates a new file as the blank search (create-only, not
+    // enabled: New search in every host since TD-66, D161), writes only on Save, Save As or
     // New search through its editing sessions (the safe writer, the backup, the external-change checks), and never deletes
     // or renames a file. Nothing here parses, validates, reads or writes a search file, runs a search, starts the
     // monitoring or touches Camp.History.
@@ -152,7 +152,7 @@ namespace CampertronLibrary.function.Interactive.Searches
             return ScreenEnd.Back;
         }
 
-        // New search (the form's: its words, its name rules, the example search not enabled, create-only), asked once, No by
+        // New search (the form's: its words, its name rules, the blank search not enabled, create-only), asked once, No by
         // default; the new file, or null when nothing was created (Ended: the input ended)
         private static SearchFileViewModel? NewSearch(InteractivePrompts Prompts, SearchesViewModel Searches, out bool Ended)
         {

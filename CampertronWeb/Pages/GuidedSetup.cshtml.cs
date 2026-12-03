@@ -259,7 +259,7 @@ namespace CampertronWeb.Pages
             return Shown(Space, Key, "test-result");
         }
 
-        // Step 3's New search: the example search, not enabled, named by the user (the searches page's own command); then
+        // Step 3's New search: the blank search (TD-66, D161), not enabled, named by the user (the searches page's own command); then
         // its guided page
         public async Task<IActionResult> OnPostCreateAsync(string? method, string? step, string? file)
         {

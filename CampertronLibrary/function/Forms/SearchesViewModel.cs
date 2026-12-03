@@ -11,7 +11,7 @@ namespace CampertronLibrary.function.Forms
     // The Searches tab (CM6, decision D44): the search files of the settings folder (every top-level *.yaml except
     // General.yaml and Email.yaml, exactly the files the console reads; never a backup or temporary file), each with its
     // name, display name, whether it is enabled (autoRun), its campground and its state, and an editor for the one chosen.
-    // New search creates a file from the example search (not enabled), Save As writes the chosen file under a new name;
+    // New search creates a blank search file (not enabled; TD-66, D161), Save As writes the chosen file under a new name;
     // both create only and never write over a file. Files are written only when the user saves; nothing here deletes a
     // file, runs a search or shows availability. Created after the startup succeeded; the files and the campground data
     // are read when the tab is first shown. Since v0.3.0's PR 6 (D96) the web UI's searches pages fill and read it too, one
