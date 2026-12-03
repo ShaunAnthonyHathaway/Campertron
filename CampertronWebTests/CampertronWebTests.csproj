@@ -36,6 +36,10 @@
     <!-- since PT3's corrections (F-03, F-04): the unit suite's raw attempts at a receiver (loopback TCP, protocol 1's frames), one file
          for the three suites, so that each receiver meets the same attempts -->
     <Compile Include="..\CampertronUnitTests\function\Beam\Network\BeamRawAttempts.cs" Link="BeamRawAttempts.cs" />
+    <!-- since v0.4.0's phase 24: the pairwise parity suite's scenarios and what each leaves, one copy for the three suites, so that the
+         interactive console, the desktop GUI and the web UI are each held to the same files -->
+    <Compile Include="..\CampertronUnitTests\function\Parity\ParityScenarios.cs" Link="ParityScenarios.cs" />
+    <Compile Include="..\CampertronUnitTests\function\Parity\ParityGolden.cs" Link="ParityGolden.cs" />
   </ItemGroup>
 
 </Project>
