@@ -151,6 +151,10 @@ namespace CampertronWebTests
                 //one thing at most takes the focus when the page opens; the keyboard's order is the page's
                 Assert.That(Elements.Count(E => Attr(E, "autofocus") != null), Is.LessThanOrEqualTo(1), What);
                 Assert.That(Elements.Where(E => Attr(E, "tabindex") is string Tab && Tab != "-1"), Is.Empty, What);
+                //and nothing a person uses is taken out of it: only the default button, hidden from assistive technology too, has -1
+                Assert.That(Elements.Where(E => (E.Name == "button" || E.Name == "select" || E.Name == "textarea" || E.Name == "a" || (E.Name == "input" && Attr(E, "type") != "hidden"))
+                    && Attr(E, "tabindex") == "-1" && Attr(E, "aria-hidden") != "true").Select(E => E.Name.LocalName + " " + (Attr(E, "value") ?? Attr(E, "id") ?? E.Value.Trim())),
+                    Is.Empty, What + ": every control a person uses is in the keyboard's order");
                 Assert.That(Html.Descendants("body").Single().Elements().First().Attribute("href")?.Value, Is.EqualTo("#main"), What + ": a way past the header");
                 foreach (XElement Nav in Html.Descendants("nav"))
                 {
