@@ -189,6 +189,24 @@ namespace CampertronUnitTests.function.Beam.Flow
             Assert.That(Looked.Expired, Is.True);
         }
 
+        // The sender's steps are words of progress only: each is written out here, and none says that the receiver applied,
+        // imported or saved anything. The last step of a delivery says no more than that the receiver has the settings; what
+        // happens to them there is the outcome's second sentence (phase 24: the control PX24 found no test of a step's words).
+        [Test]
+        public void TheSendersSteps_AreWrittenOut_AndNoneSaysThatTheReceiverAppliedAnything()
+        {
+            Assert.That(Enum.GetValues<BeamSendStep>().Select(BeamFlowWording.SendStep), Is.EqualTo(new[]
+            {
+                "Connecting to the receiver.", "Pairing with the receiver.", "Checking the pairing code with the receiver.",
+                "The receiver was verified: making the settings ready.", "Sending the settings.", "Waiting for the receiver's receipt.",
+                "The receiver has the settings.", "The receiver refused.", "The send failed.", "The send was stopped.", "The send ran out of time."
+            }));
+            foreach (BeamSendStep Step in Enum.GetValues<BeamSendStep>())
+            {
+                Assert.That(BeamFlowWording.SendStep(Step), Does.Not.Contain("appl").And.Not.Contain("import").And.Not.Contain("saved"), Step.ToString());
+            }
+        }
+
         // ---- a complete beam: the Export's package in, the import's package out, nothing applied ----
 
         [Test]
