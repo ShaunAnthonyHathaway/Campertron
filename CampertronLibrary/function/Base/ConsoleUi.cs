@@ -165,7 +165,7 @@ namespace CampertronLibrary.function.Base
                     ApplyColor(ThisSpan.Color);
                     try
                     {
-                        Writer.Write(ThisSpan.Text);
+                        Writer.Write(Printable(ThisSpan.Text));
                     }
                     finally
                     {
@@ -174,10 +174,47 @@ namespace CampertronLibrary.function.Base
                 }
                 else
                 {
-                    Writer.Write(ThisSpan.Text);
+                    Writer.Write(Printable(ThisSpan.Text));
                 }
             }
             Writer.WriteLine();
+        }
+
+        // A line's text as a terminal, a pipe or a log may get it (phase 23c, D162): every control character replaced (an
+        // escape, a bell, a lone carriage return, a backspace, the C1 controls), so a value of a search file, of the
+        // campground data or of an error can never move the cursor, clear the screen, hide a line or change the terminal.
+        // Kept: a line break (a line feed, and a carriage return directly before one) and a tab, which Campertron's own
+        // texts have (the logo's lines) and which only break or indent a line. A text without a replaced character is
+        // written as it is, the same bytes as before (ER-21). The console's own control sequences (the clear, the choice
+        // marker) are written by their own methods, never as a line's text.
+        internal static string Printable(string Text)
+        {
+            int At = 0;
+            while (At < Text.Length && !IsReplaced(Text, At))
+            {
+                At++;
+            }
+            if (At == Text.Length)
+            {
+                return Text;
+            }
+            var Out = new System.Text.StringBuilder(Text.Length);
+            Out.Append(Text, 0, At);
+            for (; At < Text.Length; At++)
+            {
+                Out.Append(IsReplaced(Text, At) ? '\uFFFD' : Text[At]);
+            }
+            return Out.ToString();
+        }
+
+        private static bool IsReplaced(string Text, int At)
+        {
+            char C = Text[At];
+            if (!char.IsControl(C) || C == '\n' || C == '\t')
+            {
+                return false;
+            }
+            return C != '\r' || At + 1 >= Text.Length || Text[At + 1] != '\n';
         }
 
         // ---- standard output: results, status, notices, prompts ----
@@ -272,7 +309,7 @@ namespace CampertronLibrary.function.Base
                 {
                     foreach (string DetailLine in Detail.Replace("\r\n", "\n").Split('\n'))
                     {
-                        Console.Error.WriteLine("  " + DetailLine);
+                        Console.Error.WriteLine("  " + Printable(DetailLine));
                     }
                 }
             }
