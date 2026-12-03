@@ -572,7 +572,13 @@ namespace CampertronWebTests
             async Task<string> Refused()
             {
                 string Was = Snapshot(M.Folder);
+                long Before = M.Monitoring.Controller.View().Generation;
                 WebPage Page = await Act(Owner, "start", await Owner.Get("/monitoring"));
+                //TD-67 (the readiness audit's sweep): the end of a start is the controller's own fact, waited for there, bounded and
+                //without a request. The page asked for every 20 ms through eight refused starts used up the web UI's 240 requests
+                //a minute once a start took longer, and the fixed page of that limit has no start's words
+                Assert.That(SpinWait.SpinUntil(() => M.Monitoring.Controller.View() is { Phase: not MonitoringControlPhase.Busy } Seen && Seen.Generation > Before, Long), Is.True,
+                    "the start this test asked for has ended");
                 Page = await Until(Owner, P => Element(P, "not-started") != null, "the start's words");
                 Assert.That(State(Page), Is.EqualTo("Not running: the last start did not start it."));
                 Assert.That(Enabled(Page, "start"), Is.True, "Start again, once it is fixed");

@@ -99,7 +99,7 @@ namespace CampertronGUITests
                     try
                     {
                         using HttpResponseMessage Health = Peer.Client.Send(new HttpRequestMessage(HttpMethod.Get, "/healthz"));
-                        if (Health.StatusCode == HttpStatusCode.OK)
+                        if (Health.StatusCode == HttpStatusCode.OK && Peer.MonitoringsOwnStartEnded())
                         {
                             return Peer;
                         }
@@ -110,6 +110,18 @@ namespace CampertronGUITests
                     Assert.That(Clock.Elapsed, Is.LessThan(TimeSpan.FromSeconds(60)), "the web UI answers: " + Peer.Said);
                     Thread.Sleep(50);
                 }
+            }
+
+            // TD-67 (the readiness audit's sweep): web mode's own start of the monitoring with the web UI is an action of the
+            // controller, and the web UI refuses an import while it is under way. The peer is ready once that start has ended:
+            // its monitoring page no longer says Starting; looked at with the health check, on that condition only, bounded as it is
+            private bool MonitoringsOwnStartEnded()
+            {
+                using HttpResponseMessage Answer = Client.Send(new HttpRequestMessage(HttpMethod.Get, "/monitoring"));
+                Assert.That(Answer.StatusCode, Is.EqualTo(HttpStatusCode.OK), "the web UI's monitoring page");
+                string Body = Answer.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                Assert.That(Body, Does.Contain("id=\"status\""), "the page says the monitoring's state");
+                return !Regex.IsMatch(Body, "id=\"status\"[^>]*>\\s*Starting", RegexOptions.CultureInvariant);
             }
 
             internal string Said

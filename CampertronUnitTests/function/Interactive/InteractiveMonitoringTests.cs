@@ -949,7 +949,14 @@ namespace CampertronUnitTests.function.Interactive
                 PollInterval = Seams_.PollInterval, ActionWait = Seams_.ActionWait, EndWait = Seams_.EndWait, WhenEnding = Seams_.WhenEnding
             };
             InteractiveSession Console_ = null!;
-            var Terminal = new MenuTerminal(Script(new object[] { P(W.Monitoring), P(MW.StartLabel), Yes, Do(() => Sending.Wait(Long)), P(W.ShowLatest), P(MW.StopLabel),
+            //TD-67 (the readiness audit's sweep): the check can be in its send a moment before the controller's own start task ends
+            //and clears its Starting, and the menu offers no Stop while it starts. The script goes on once the controller has left
+            //Starting: waited for, bounded and on that condition only, and asserted
+            var Terminal = new MenuTerminal(Script(new object[] { P(W.Monitoring), P(MW.StartLabel), Yes, Do(() =>
+                {
+                    Sending.Wait(Long);
+                    Assert.That(SpinWait.SpinUntil(() => ControllerOf(Console_).View().Busy != MonitoringControlBusy.Starting, Long), Is.True, "the controller left its Starting state");
+                }), P(W.ShowLatest), P(MW.StopLabel),
                 P(W.ShowLatest), Do(() => Release.Set()),
                 Do(() => SpinWait.SpinUntil(() => ControllerOf(Console_).View().Phase == MonitoringControlPhase.Idle, 20000)), P(W.ShowLatest) }, BackToExit));
             Console_ = Session(Terminal);

@@ -146,7 +146,7 @@ One line for each rule of `docs/ai-context/engineering-rules.md`. A line is a re
 
 ### Release safeguards
 - Only `.github/workflows/release.yml` publishes releases, and only for a SemVer tag on `master`; every other run is a dry run (`docs/ai-context/release-process.md` §Release workflow). The second publisher, `.github/workflows/pages.yml` (D78), publishes only the landing page, `site/` on `master`, to GitHub Pages: never a release, tag, package or image (`docs/ai-context/maintainer-procedures.md` §The landing page).
-- ER-25 Curated release notes are `.github/release-notes/v<VERSION>.md`, merged through their own pull request before the tag; never edit a published body except as approved recovery.
+- ER-25 Curated release notes are `.github/release-notes/v<VERSION>.md`, merged through their own pull request before the tag (`v0.4.0`'s by the readiness audit's, D165); never edit a published body except as approved recovery.
 - ER-26 Tags (ruleset 27004221) and immutable releases are final: never re-tag; release a new version instead.
 - ER-27 Every release output is .NET 11, built by one stable SDK 11 toolchain; keep every guard in CI and `release.yml`.
 - ER-28 Native smoke tests run only on standard GitHub-hosted runners of the architecture they claim; win-x86 is compatibility execution; never claim more than ran; since D102 web mode's smoke test runs the archives and both images on loopback only, isolated, never a source build, the setup code never shown. Since D135 the transfer self-test, since D149 Beam's, runs on every target's console archive and both images; linux-arm's only emulated (`emulated-smoke`: QEMU, pinned, unprivileged), named so, never native.

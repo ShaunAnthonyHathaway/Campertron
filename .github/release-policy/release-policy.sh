@@ -34,10 +34,11 @@ WEB_HTTP_STATEMENT="**It speaks plain HTTP only.** Campertron has no HTTPS serve
 CONTAINER_MOUNT_STATEMENT="Mount two folders: \`/config\` for your settings, searches, \`Camp.History\` and the campground list (back it up), and \`/cache\`, into which a refresh of the campground data downloads. The container refuses to start without them, and its user, ID 1654, must be able to write to both. Without \`--web\` it runs the monitoring headless, with \`outputTo: Email\` or \`outputTo: Ntfy\`. For the web UI, add \`--web\` and publish port 8790:"
 CONTAINER_WEB_STATEMENT="Then read the setup code with \`docker logs campertron\` and open \`http://<the computer's name or address>:8790/\`. To keep the web UI to the computer Docker runs on, publish \`127.0.0.1:8790:8790\` instead."
 
-# web_ui_guide_url REPOSITORY -> the web UI guide on master; readme_docker_url REPOSITORY -> the README's Docker section on
-# master (one of the README anchors the site links to, kept stable since §CZ)
+# web_ui_guide_url REPOSITORY -> the web UI guide on master; docker_guide_url REPOSITORY -> the Docker guide on master (until
+# D165 the README's Docker section, which since phase 25 only introduces the container and links that guide: the folders'
+# preparation, Docker Compose with its health check and the secrets are the guide's)
 web_ui_guide_url() { echo "https://github.com/$1/blob/master/docs/web-ui.md"; }
-readme_docker_url() { echo "https://github.com/$1/blob/master/README.md#run-it-with-docker"; }
+docker_guide_url() { echo "https://github.com/$1/blob/master/docs/docker.md"; }
 
 # docker_tag_args IMAGE VERSION PRERELEASE  -> "--tag IMAGE:VERSION [--tag IMAGE:MAJOR.MINOR --tag IMAGE:latest]"
 docker_tag_args() {
@@ -79,7 +80,7 @@ render_notes() {
   echo "$status"
   echo
   echo "## Downloads"
-  echo "Each platform has a **console** archive (search, notifications by email or ntfy, and the web UI) and a **GUI** archive (campground lookup, settings and search editing, and searches on request). Extract an archive and run \`CampertronConsole\` or \`CampertronGUI\`. No .NET installation is needed."
+  echo "Each platform has a **console** archive (search, notifications by email or ntfy, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run \`CampertronConsole\` or \`CampertronGUI\`. No .NET installation is needed."
   echo
   echo "| Platform | Console | GUI | Smoke test in CI |"
   echo "|---|---|---|---|"
@@ -119,7 +120,7 @@ render_notes() {
   echo "  $image:$version --web"
   echo '```'
   echo
-  echo "$CONTAINER_WEB_STATEMENT The [README]($(readme_docker_url "$repository")) shows how to prepare the folders, Docker Compose with a health check, and secrets."
+  echo "$CONTAINER_WEB_STATEMENT The [Docker guide]($(docker_guide_url "$repository")) shows how to prepare the folders, Docker Compose with a health check, and secrets."
   echo
   echo "## Verify your download"
   echo "- Checksums: \`sha256sum -c SHA256SUMS.txt --ignore-missing\`"
@@ -180,9 +181,9 @@ validate_notes() {
   text="$(cat -- "$notes")"
   block=$'```sh\ndocker run -d --name campertron \\\n  --volume ~/campertron/config:/config \\\n  --volume ~/campertron/cache:/cache \\\n  --publish 8790:8790 \\\n  '"$image:$version"$' --web\n```'
   [[ $'\n'"$text"$'\n' == *$'\n\n'"$block"$'\n\n'* ]] || { _vn_fail "Docker web UI example (docker run with /config, /cache, port 8790 and $image:$version --web) missing or changed"; return 1; }
-  { grep -qF "$CONTAINER_WEB_STATEMENT The [README](https://github.com/" "$notes" \
-    && grep -qE '^Then .* The \[README\]\(https://github\.com/[^/()]+/[^/()]+/blob/master/README\.md#run-it-with-docker\) shows ' "$notes"; } \
-    || { _vn_fail "Docker web UI statement (docker logs, 127.0.0.1:8790:8790) or the absolute link to the README's Docker section missing"; return 1; }
+  { grep -qF "$CONTAINER_WEB_STATEMENT The [Docker guide](https://github.com/" "$notes" \
+    && grep -qE '^Then .* The \[Docker guide\]\(https://github\.com/[^/()]+/[^/()]+/blob/master/docs/docker\.md\) shows ' "$notes"; } \
+    || { _vn_fail "Docker web UI statement (docker logs, 127.0.0.1:8790:8790) or the absolute link to the Docker guide missing"; return 1; }
   grep -qF "sha256sum -c SHA256SUMS.txt" "$notes" || { _vn_fail "checksum instructions missing"; return 1; }
   grep -qF "gh attestation verify <file> --repo " "$notes" || { _vn_fail "build provenance (attestation) instructions missing"; return 1; }
   return 0
