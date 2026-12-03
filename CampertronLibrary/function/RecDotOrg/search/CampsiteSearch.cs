@@ -415,6 +415,11 @@ namespace CampertronLibrary.function.RecDotOrg.search
         // opening a missing database file would create an empty one)
         private static SearchIssue? Prepare(SearchRunPlan Plan, string Campground, CancellationToken Token)
         {
+            //an ID that cannot be one names no campground (Cache.CantBeAnId, D162): nothing to prepare, with or without the database
+            if (Cache.CantBeAnId(Campground))
+            {
+                return null;
+            }
             if (!Cache.CacheExist(Campground, Plan.CachePath))
             {
                 if (!Load.DbExists(new CampertronInternalConfig { ConfigPath = Plan.ConfigPath }))
@@ -431,6 +436,12 @@ namespace CampertronLibrary.function.RecDotOrg.search
         internal static List<DateTime> PlannedMonths(CampertronConfig Search, DateTime Now)
         {
             var Months = new List<DateTime>();
+            //a campgroundID that cannot be an ID names no campground: no month is asked for (Cache.CantBeAnId, D162), so the
+            //search ends with nothing found, as the validation's warning beside it says
+            if (Cache.CantBeAnId(Search.CampgroundID))
+            {
+                return Months;
+            }
             int Counter = 0;
             while (Counter <= Search.GetMonthsToCheck())
             {

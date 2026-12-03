@@ -165,7 +165,8 @@ namespace CampertronLibrary.function.RecDotOrg.api
             //monitoring's check: it only adds cancellation checkpoints, a bounded fetch and the months' bookkeeping, so the
             //search itself and its output stay the same
             SearchHost? Host = RunData.Host;
-            if (CampgroundConfig.CampgroundID != null)
+            //a campgroundID that cannot be an ID names no campground (Cache.CantBeAnId, D162): no cache, no request
+            if (CampgroundConfig.CampgroundID != null && !Cache.CantBeAnId(CampgroundConfig.CampgroundID))
             {
                 //we cache campsite data in local json files to make faster
                 //a monitoring's check (D90) builds a missing cache as the console does, its status line through its service

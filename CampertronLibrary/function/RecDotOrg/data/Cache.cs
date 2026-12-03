@@ -132,6 +132,17 @@ namespace CampertronLibrary.function.RecDotOrg.data
             TW.Write(JsonSerializer.Serialize(SerialObj));
             TW.Close();
         }
+        // A campgroundID that cannot be an ID (phase 23c, D162). A search file's campgroundID is any text, and it becomes
+        // part of the cache's file names here and of the request's address (AvailabilityApi.MonthUrl): a text of path
+        // parts ("../../x") named files outside the cache folder, and one of "/", "?" or "#" another address of
+        // recreation.gov. An ID of the campground data is ASCII letters, digits and hyphens (a campground's is a number;
+        // the data's other facilities have letters or a GUID), so a text with any other character names no campground:
+        // nothing is read, built or written for it here and no request is made for it
+        // (AvailabilityApi.GetAvailabilitiesByCampground), so its search finds nothing. Spaces around an ID are not
+        // judged, as the validation does not judge them. An ID of those characters that is no campground's ("Zion") and
+        // an empty or blank ID (TD-59) are not this rule's: they stay as they were.
+        internal static bool CantBeAnId(string? CampgroundID) =>
+            !string.IsNullOrWhiteSpace(CampgroundID) && !CampgroundID.Trim().All(C => char.IsAsciiLetterOrDigit(C) || C == '-');
         public static List<CampsitesRecdata> CheckCache(CampertronConfig CampgroundConfig, ref List<ConsoleConfig.ConsoleConfigValue> ResultHolder, CampertronInternalConfig config)
         {
             return CheckCache(CampgroundConfig, ref ResultHolder, config, ConsoleUi.Status, CancellationToken.None, true);
@@ -145,6 +156,10 @@ namespace CampertronLibrary.function.RecDotOrg.data
         {
             string CampgroundID = CampgroundConfig.CampgroundID;
             List<CampsitesRecdata> ReturnSites = new List<CampsitesRecdata>();
+            if (CantBeAnId(CampgroundID))
+            {
+                return ReturnSites;
+            }
             if (CacheExist(CampgroundID, config.CachePath) == false)
             {
                 if (!MayBuild)
@@ -190,6 +205,10 @@ namespace CampertronLibrary.function.RecDotOrg.data
         internal static void PrepareCampground(string CampgroundID, string _cachepath, string _configpath, Action<string>? Status, CancellationToken Token)
         {
             List<CampsitesRecdata> ReturnSites = new List<CampsitesRecdata>();
+            if (CantBeAnId(CampgroundID))
+            {
+                return;
+            }
             if (CacheExist(CampgroundID, _cachepath) == false)
             {
                 Token.ThrowIfCancellationRequested();
@@ -218,7 +237,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
         //cannot be read. For display only: nothing depends on the result.
         public static ReturnParkCampground? GetCampInfo(string? CampgroundID, string? _cachepath)
         {
-            if (string.IsNullOrWhiteSpace(CampgroundID) || string.IsNullOrWhiteSpace(_cachepath))
+            if (string.IsNullOrWhiteSpace(CampgroundID) || string.IsNullOrWhiteSpace(_cachepath) || CantBeAnId(CampgroundID))
             {
                 return null;
             }
@@ -251,6 +270,10 @@ namespace CampertronLibrary.function.RecDotOrg.data
         public static bool CacheExist(string CampgroundID,string _cachepath)
         {
             bool CacheExists = false;
+            if (CantBeAnId(CampgroundID))
+            {
+                return false;
+            }
             string JsonFile = Path.Join(_cachepath, $"{CampgroundID}-Cached.json");
             if (File.Exists(JsonFile))
             {
