@@ -27,11 +27,11 @@ namespace CampertronLibrary.function.Interactive.Results
         public const string FolderMissing = "The settings folder does not exist yet, so there are no search files to search. Guided setup, in the main menu, offers to create it.";
         public const string ContainerFolderMissing = "The settings folder was not found, so there are no search files to search. In a container, mount the settings folder at /config.";
         // the cache folder holds the campsite details a search prepares (the console never creates it)
-        public const string CacheFolderMissing = "The cache folder does not exist yet, so nothing can be searched here. A start without arguments, or the desktop app, creates it.";
+        public const string CacheFolderMissing = "The cache folder does not exist yet, so nothing can be searched here. CampertronConsole --classic, or the desktop app, creates it.";
         public const string ContainerCacheFolderMissing = "The cache folder was not found, so nothing can be searched here. In a container, mount the cache folder at /cache.";
         // without the campground data a campground's campsite details can't be prepared (the console never prepares it)
         public const string DataMissing = "The campground data is not prepared yet, so a search can't prepare a campground's campsite details, and says so. "
-            + "A start without arguments, or the desktop app, prepares it; Campgrounds can install it.";
+            + "CampertronConsole --classic, or the desktop app, prepares it; Campgrounds can install it.";
 
         // ---- the choice of the search files ----
 

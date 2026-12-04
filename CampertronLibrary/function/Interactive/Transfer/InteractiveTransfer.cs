@@ -40,7 +40,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Prompts.Heading(W.Title);
                 Prompts.Say(W.Note);
                 Prompts.Say(W.BeamNote);
-                PromptResult<int> Picked = Prompts.Choose(W.Choices, Choices);
+                PromptResult<int> Picked = Prompts.Choose(W.Choices, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;
@@ -115,7 +115,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     Options.Add(W.PreviousPart);
                 }
                 Options.Add(W.Done);
-                PromptResult<int> Picked = Prompts.Choose(W.ChooseSearches, Options);
+                //the search files check and uncheck: nothing is marked (D166)
+                PromptResult<int> Picked = Prompts.Choose(W.ChooseSearches, Options, ChoiceStart.NothingMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return false;

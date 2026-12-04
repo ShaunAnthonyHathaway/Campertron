@@ -48,7 +48,7 @@ namespace CampertronLibrary.function.Interactive.Settings
                     Prompts.Say("  " + Label + ": " + Value, "    ");
                 }
                 Prompts.Say(Note);
-                PromptResult<int> Picked = Prompts.Choose(Words.Name, Choices);
+                PromptResult<int> Picked = Prompts.Choose(Words.Name, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;

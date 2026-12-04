@@ -93,7 +93,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
                     Choices.Add(W.WholeList);
                 }
                 Choices.Add(BackLabel);
-                PromptResult<int> Picked = Prompts.Choose(Choosable ? Title : W.ListChoices, Choices);
+                PromptResult<int> Picked = Prompts.Choose(Choosable ? Title : W.ListChoices, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return (ListEnd.EndOfInput, -1);

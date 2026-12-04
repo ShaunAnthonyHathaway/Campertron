@@ -82,7 +82,7 @@ namespace CampertronLibrary.function.Interactive.Searches
                 List<SearchFileViewModel> Files = Searches.Files.ToList();
                 List<string> Choices = Files.Select(File => InteractiveSettingsForm.Visible(W.File(File.FileName, File.ListDetails, File.ListStatus)))
                     .Append(SW.Plain(SW.NewSearchLabel)).Append(SW.LookForChanges).Append(InteractiveSettingsWording.BackToMainMenu).ToList();
-                PromptResult<int> Picked = Prompts.Choose(SW.FilesHeading, Choices);
+                PromptResult<int> Picked = Prompts.Choose(SW.FilesHeading, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;

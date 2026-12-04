@@ -41,7 +41,7 @@ namespace CampertronLibrary.function.Interactive.Monitoring
         public const string FolderMissing = "The settings folder does not exist yet, so there is nothing to monitor. Guided setup, in the main menu, offers to create it.";
         public const string ContainerFolderMissing = "The settings folder was not found, so there is nothing to monitor. In a container, mount the settings folder at /config.";
         // the cache folder holds the campsite details every check reads (the console never creates it)
-        public const string CacheFolderMissing = "The cache folder does not exist yet, so the monitoring can't start here. A start without arguments, or the desktop app, creates it.";
+        public const string CacheFolderMissing = "The cache folder does not exist yet, so the monitoring can't start here. CampertronConsole --classic, or the desktop app, creates it.";
         public const string ContainerCacheFolderMissing = "The cache folder was not found, so the monitoring can't start here. In a container, mount the cache folder at /cache.";
 
         // ---- an action ----
@@ -90,8 +90,8 @@ namespace CampertronLibrary.function.Interactive.Monitoring
         {
             EmailMissingFix = "Enter the SMTP server, its port, the sender and at least one recipient in Notifications > " + ConfigFiles.EmailFileName
                 + " and save it, then select Start.",
-            NoCacheFolderFix = "Start CampertronConsole without arguments once, or the desktop app, which creates it; in a container, mount the cache folder at /cache. Then select Start.",
-            NoCampgroundDataFix = "Install it with Campgrounds > Refresh or install campground data, or start CampertronConsole without arguments once; then select Start.",
+            NoCacheFolderFix = "Start CampertronConsole --classic once, or the desktop app, which creates it; in a container, mount the cache folder at /cache. Then select Start.",
+            NoCampgroundDataFix = "Install it with Campgrounds > Refresh or install campground data, or start CampertronConsole --classic once; then select Start.",
             RefusedFileFix = "Fix it in Settings, Notifications or Searches, then select Start.",
             InvalidYamlFix = "Fix it in Settings, Notifications or Searches, or in a text editor, then select Start.",
             UnreadableFileFix = "Check it in Settings, Notifications or Searches, then select Start.",

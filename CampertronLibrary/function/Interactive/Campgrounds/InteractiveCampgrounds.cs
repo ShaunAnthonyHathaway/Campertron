@@ -75,7 +75,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
                 }
                 First = false;
                 Prompts.Say(W.CampgroundsNote);
-                PromptResult<int> Picked = Prompts.Choose(W.CampgroundsChoices, Choices);
+                PromptResult<int> Picked = Prompts.Choose(W.CampgroundsChoices, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;
@@ -165,7 +165,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
             while (true)
             {
                 Here.Show();
-                PromptResult<int> Way = Prompts.Choose(W.LookUp, Ways);
+                PromptResult<int> Way = Prompts.Choose(W.LookUp, Ways, ChoiceStart.FirstMarked);
                 if (Way.End == PromptEnd.EndOfInput || Way.End == PromptEnd.Unavailable)
                 {
                     return ListEnd.EndOfInput;
@@ -443,7 +443,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
             string Title = InteractiveCampgroundList.Safe(D.Name);
             while (true)
             {
-                PromptResult<int> Picked = Prompts.Choose(Title, Choices);
+                PromptResult<int> Picked = Prompts.Choose(Title, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return ListEnd.EndOfInput;

@@ -231,7 +231,7 @@ namespace CampertronLibrary.function.Interactive
                         }
                         First = false;
                     }
-                    PromptResult<int> Choice = Prompts.Choose(InteractiveWording.MainMenu, Labels, null);
+                    PromptResult<int> Choice = Prompts.Choose(InteractiveWording.MainMenu, Labels, ChoiceStart.FirstMarked, null);
                     switch (Choice.End)
                     {
                         case PromptEnd.Answered:

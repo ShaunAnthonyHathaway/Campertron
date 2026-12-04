@@ -16,8 +16,11 @@ namespace CampertronLibrary.function.Interactive
     // has always had: InteractivePrompts.Choose writes the choices as before, and on a terminal that can show it (see Fits and
     // InteractiveTerminal.CanMarkChoices) this marker lets the Up and Down arrows mark one of them; Enter then answers with the
     // marked choice's number, written after the question as if it had been typed, so both ways end in the same answer, judged
-    // by the same rule (InteractivePrompts.TryNumber) and taken by the same action. Nothing is marked at first (Enter alone
-    // still asks for a number); Down marks the first choice, Up the last; the marker stops at the first and the last choice;
+    // by the same rule (InteractivePrompts.TryNumber) and taken by the same action. Since D166 a menu that starts on its first
+    // choice (ChoiceStart.FirstMarked) has it marked as soon as it is shown (MarkFirst: the same write as Down from nothing
+    // marked), so Enter alone takes it and Down moves to the second; elsewhere (ChoiceStart.NothingMarked) nothing is marked at
+    // first (Enter alone still asks for a number), Down marks the first choice and Up the last; the marker stops at the first
+    // and the last choice;
     // arrows mark only while nothing is typed (a typed number is the answer). The mark is the choice's own row with "> " in place
     // of its two leading spaces (the same width, so nothing wraps differently), in the heading color only where the terminal
     // shows color; never color alone. Only the rows that change are written again (the choice left, then the choice marked),
@@ -55,6 +58,16 @@ namespace CampertronLibrary.function.Interactive
         internal int RowCount => Rows;
 
         public string? Chosen => GivenUp || Marked < 0 ? null : (Marked + 1).ToString(CultureInfo.InvariantCulture);
+
+        // since D166: the first choice marked before any key, where nothing is marked yet (ChoiceStart.FirstMarked): exactly
+        // Down's move from nothing marked, so it writes, gives up and is judged as that move is
+        internal void MarkFirst()
+        {
+            if (Marked < 0)
+            {
+                Move(1);
+            }
+        }
 
         public void Move(int Delta)
         {

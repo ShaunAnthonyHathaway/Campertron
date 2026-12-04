@@ -200,7 +200,8 @@ namespace CampertronLibrary.function.Interactive.Results
                     Choices.Add(W.ShowResults);
                 }
                 Choices.Add(InteractiveSettingsWording.BackToMainMenu);
-                PromptResult<int> Picked = Prompts.Choose(RW.RunHeading, Choices);
+                //the search files check and uncheck, and Start search runs at once without a y: nothing is marked (D166)
+                PromptResult<int> Picked = Prompts.Choose(RW.RunHeading, Choices, ChoiceStart.NothingMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;

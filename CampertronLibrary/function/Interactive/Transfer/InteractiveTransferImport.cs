@@ -110,7 +110,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 }
                 Options.Add(W.ChangeChoices);
                 Options.Add(W.BackToExportAndImport);
-                PromptResult<int> Picked = Prompts.Choose(W.PreviewHeading, Options);
+                //Apply asks for a y ([y/N]) before anything is written: the first choice marked (D166)
+                PromptResult<int> Picked = Prompts.Choose(W.PreviewHeading, Options, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;
@@ -282,7 +283,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Actions.Add(() => Next.Continue);
                 Options.Add(W.BackToExportAndImport);
                 Actions.Add(() => Next.Back);
-                PromptResult<int> Picked = Prompts.Choose(W.ChooseWhatToImport, Options);
+                //the files and secrets check and uncheck: nothing is marked (D166)
+                PromptResult<int> Picked = Prompts.Choose(W.ChooseWhatToImport, Options, ChoiceStart.NothingMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return Next.EndOfInput;

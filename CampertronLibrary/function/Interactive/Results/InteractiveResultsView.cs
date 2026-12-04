@@ -56,7 +56,7 @@ namespace CampertronLibrary.function.Interactive.Results
                 {
                     Prompts.Say(W.ChooseSearch);
                 }
-                PromptResult<int> Picked = Prompts.Choose(RW.ResultsOfName, Choices);
+                PromptResult<int> Picked = Prompts.Choose(RW.ResultsOfName, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return ListEnd.EndOfInput;
@@ -128,7 +128,7 @@ namespace CampertronLibrary.function.Interactive.Results
                     Choices.Add(RW.PreviousRows);
                 }
                 Choices.Add(BackLabel);
-                PromptResult<int> Picked = Prompts.Choose(RW.OpeningsName, Choices);
+                PromptResult<int> Picked = Prompts.Choose(RW.OpeningsName, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return ListEnd.EndOfInput;
@@ -205,7 +205,7 @@ namespace CampertronLibrary.function.Interactive.Results
                 }
                 Choices.Add(W.ShowId);
                 Choices.Add(W.BackToRows);
-                PromptResult<int> Picked = Prompts.Choose(W.Choices, Choices);
+                PromptResult<int> Picked = Prompts.Choose(W.Choices, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return ListEnd.EndOfInput;

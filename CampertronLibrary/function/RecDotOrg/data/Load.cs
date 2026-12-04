@@ -86,6 +86,23 @@ namespace CampertronLibrary.function.RecDotOrg.data
         {
             return RunConsoleSearch(InternalConfig, CheckWait) ? 0 : 1;
         }
+        //--monitor (D166): the unattended monitoring alone, wherever it starts. outputTo: Email or Ntfy starts it exactly as the
+        //classic start does (MonitoringConsole, its checks, its words, its refusals and its exit code); any other outputTo is
+        //refused with one error and exit code 1, before anything is searched, and never opens the menu
+        public static int RunMonitoring(CampertronInternalConfig InternalConfig)
+        {
+            return RunMonitoring(InternalConfig, null);
+        }
+        //the same with the wait between two checks given (tests)
+        internal static int RunMonitoring(CampertronInternalConfig InternalConfig, Action<TimeSpan, CancellationToken>? CheckWait)
+        {
+            if (!Notifications.IsMonitoring(InternalConfig?.GeneralConfig?.OutputTo))
+            {
+                ConsoleUi.Error(CampertronLibrary.function.Interactive.ConsoleArguments.MonitorNeedsNotifications, CampertronLibrary.function.Interactive.ConsoleArguments.MonitorNeedsNotificationsFix);
+                return 1;
+            }
+            return MonitoringConsole.Run(InternalConfig!, CheckWait) ? 0 : 1;
+        }
         //true when the run ended by itself (outputTo: UnitTest); false when email or ntfy mode did not start its checks
         //(no search to check, D64; a secret that can't be used; another monitoring of the same settings folder). The menu
         //and the monitoring otherwise never return
@@ -435,7 +452,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
         //not exist yet instead of creating it. Throws as DesktopDataFolder does when this computer gives no such folder
         public static CampertronInternalConfig FolderLocations()
         {
-            if (Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != null || Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINERS") != null)
+            if (InContainer())
             {
                 return new CampertronInternalConfig { ConfigPath = "/config", CachePath = "/cache", ContainerMode = true };
             }
@@ -463,9 +480,13 @@ namespace CampertronLibrary.function.RecDotOrg.data
         }
         //GetConfig's first part, unchanged: where the folders are. LoadContainerSettings is GetConfig's own (a container's
         //General.yaml and Email.yaml are read here once, as they always were, before GetConfig reads them)
+        //whether this process runs in a container (.NET's images set DOTNET_RUNNING_IN_CONTAINER): the folders "/config" and
+        //"/cache", and since D166 the console's start without arguments starts the classic way there (ConsoleArguments.Route)
+        public static bool InContainer() =>
+            Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != null || Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINERS") != null;
         private static void ResolveFolders(CampertronInternalConfig ReturnConfig, bool LoadContainerSettings)
         {
-            if (Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != null || Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINERS") != null)
+            if (InContainer())
             {
                 ReturnConfig.ConfigPath = "/config";
                 ReturnConfig.CachePath = "/cache";

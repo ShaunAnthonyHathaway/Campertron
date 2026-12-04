@@ -228,7 +228,8 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
                 Actions.Add((GW.BackLabel, () => GoTo(Before)));
             }
             Actions.Add((W.LeaveLabel, Leave));
-            PromptResult<int> Picked = Prompts.Choose(Title, Actions.Select(A => A.Label).ToList());
+            //each step's choices open a form or another step, or act after a y: the first marked (D166)
+            PromptResult<int> Picked = Prompts.Choose(Title, Actions.Select(A => A.Label).ToList(), ChoiceStart.FirstMarked);
             if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
             {
                 return InteractiveStep.EndOfInput;
