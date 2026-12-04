@@ -32,21 +32,29 @@ class Program
         {
             return CampertronWeb.WebMode.Run(args);
         }
-        //the console's own arguments (v0.4.0's phase 6; D115, D121): --interactive opens the interactive console and --help
-        //says how to start it, each the whole command line (else refused, exit code 1, nothing read or created). Every other
-        //argument is still ignored, so every other start is unchanged, and a terminal alone never opens the interactive console
+        //the console's own arguments (v0.4.0's phase 6; D115, D121) and, since D166, the start's route: without arguments (or
+        //with arguments the console does not read, which it still ignores) a person at a terminal outside a container gets the
+        //interactive console; a start without one (a service, a pipe, cron, a container) starts the classic way, as it always
+        //did, and so does --classic everywhere. --monitor starts the unattended monitoring alone, --interactive opens the
+        //interactive console and --help says how to start it. Each of the four is the whole command line (else refused, exit
+        //code 1, nothing read or created)
         ConsoleArguments Arguments = ConsoleArguments.Parse(args);
         switch (Arguments.Command)
         {
             case ConsoleCommand.Help:
                 ConsoleArguments.WriteHelp();
                 return 0;
-            case ConsoleCommand.Interactive:
-                return InteractiveConsole.RunInTerminal(typeof(Program).Assembly);
             case ConsoleCommand.Refused:
                 ConsoleUi.Error(Arguments.Error!, ConsoleArguments.Usage);
                 return 1;
         }
+        ConsoleRoute Route = ConsoleArguments.Route(Arguments.Command, ConsoleUi.Current.Interactive, Load.InContainer());
+        if (Route == ConsoleRoute.Interactive)
+        {
+            return InteractiveConsole.RunInTerminal(typeof(Program).Assembly);
+        }
+        //the classic start: General.yaml's outputTo decides (the older menu, or the monitoring); --monitor: the same first
+        //start's preparation, then the monitoring alone (refused unless outputTo is Email or Ntfy)
         CampertronInternalConfig? Config = null;
         Load.FirstStartNotice = () => ConsoleUi.Line("Preparing campground data (first start)...");
         try
@@ -54,7 +62,7 @@ class Program
             Config = Load.GetConfig();
             //the menu and email mode run until the process ends; a run that ends by itself gives the exit code: 0, or 1
             //when email mode had no search to check and has said why (D64)
-            return Load.RunConsole(Config);
+            return Route == ConsoleRoute.Monitor ? Load.RunMonitoring(Config) : Load.RunConsole(Config);
         }
         catch (Exception ex)
         {

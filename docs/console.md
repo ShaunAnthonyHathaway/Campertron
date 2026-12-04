@@ -4,31 +4,34 @@
 
 | Command | What it does |
 |---|---|
-| `CampertronConsole` | Starts as it always has: `General.yaml`'s `outputTo` decides. `Console` or `HtmlFile` opens the menu; `Email` or `Ntfy` starts the Monitoring. |
-| `CampertronConsole --interactive` | Opens the interactive console in this terminal: numbered choices and questions for everything Campertron does. |
+| `CampertronConsole` | In a terminal, opens the interactive console: numbered choices and questions for everything Campertron does. Without a terminal (a service, a script, its input or output redirected) and in a container, it starts the classic way, as `--classic` does. |
 | `CampertronConsole --web` | Starts the [web UI](web-ui.md). |
 | `CampertronConsole --healthcheck` | Asks a running web UI whether it answers ([web UI guide](web-ui.md#health-check)). |
+| `CampertronConsole --monitor` | Starts the [Monitoring alone](#unattended-monitoring), without a menu: for a service, a scheduled task or a container. It needs `outputTo: Email` or `Ntfy`; with any other `outputTo` it stops with an error. |
+| `CampertronConsole --classic` | Starts the [classic console](#the-classic-console) of earlier versions: `General.yaml`'s `outputTo` decides. `Console` or `HtmlFile` opens its menu; `Email` or `Ntfy` starts the Monitoring. |
+| `CampertronConsole --interactive` | The same as `CampertronConsole` in a terminal; kept for scripts that use it. |
 | `CampertronConsole --version` | Shows the version and the .NET runtime. |
 | `CampertronConsole --help` | Shows these starts. |
 
-On Windows the program is `CampertronConsole.exe`. `--interactive`, `--version` and `--help` take no value and no other argument. A terminal alone never opens the interactive console: only `--interactive` does.
+On Windows the program is `CampertronConsole.exe`. `--monitor`, `--classic`, `--interactive`, `--version` and `--help` take no value and no other argument.
 
-**A mistyped argument is not an error.** A command line the console doesn't recognize starts it as without arguments: the menu, or the Monitoring when `outputTo` is `Email` or `Ntfy`. Web mode's own arguments are the exception: they are checked strictly, so a mistyped `--web` line opens no web UI. Check your spelling against `--help`.
+**A mistyped argument is not an error.** A command line the console doesn't recognize starts it as without arguments: the interactive console in a terminal; elsewhere the classic start (its menu, or the Monitoring when `outputTo` is `Email` or `Ntfy`). Web mode's own arguments are the exception: they are checked strictly, so a mistyped `--web` line opens no web UI. Check your spelling against `--help`.
 
 ## The interactive console
 
 ```sh
-./CampertronConsole --interactive
+./CampertronConsole
 ```
 
-The interactive console does everything the desktop app and the web UI do, in a terminal, with the same files, checks and words. It needs a terminal for both its input and its output; started with either redirected, it writes one error and exits with code 1.
+The interactive console does everything the desktop app and the web UI do, in a terminal, with the same files, checks and words. It opens where its input and its output are both a terminal's. Without one, `CampertronConsole` starts the [classic console](#the-classic-console) instead, and `CampertronConsole --interactive` writes one error and exits with code 1.
 
 <img src="ss17.png" width="560" alt="The interactive console in a terminal: the Campertron logo, a sentence on how to choose and cancel, a sentence on the Up and Down arrows, and the main menu's eleven numbered choices from Status to Exit, with choice 3, Settings, marked by a greater-than sign">
 
 ### Choosing and answering
 
 - **Numbers always work:** type the number of a choice and press Enter.
-- **Arrows work where the terminal can show them:** Up and Down mark a choice with `>` at its start, and Enter takes the marked choice as if you had typed its number. Nothing is marked at first, and the mark stops at the first and the last choice.
+- **Arrows work where the terminal can show them:** Up and Down mark a choice with `>` at its start, and Enter takes the marked choice as if you had typed its number. A menu opens with its first choice marked, so Enter alone takes it and Down moves to the second; the mark stops at the first and the last choice.
+- **Where Enter alone would change something at once, nothing is marked** until you press an arrow, and Enter alone asks for a number: a list whose choices you check and uncheck (the search files to run, Export's and Import's choices, a search's days and filter values), the value of a setting, a campground for a search, a row or a value to remove or move, the Monitoring's choices while **Stop** is the first, a settings form whose file changed on disk, `Web.yaml`'s save with the password off, and the network address Beam listens on.
 - **Where the arrows are not offered,** the numbers are the only way: a dumb terminal, one without `TERM`, a terminal whose size is not known, or a list taller than the screen.
 - **Questions:** type the answer and press Enter. Where a question has a default, its letter is a capital, as in `[y/N]`, and Enter alone chooses it.
 - **Esc or Ctrl+C cancels** the question you are answering and returns to the main menu. A running search or refresh is cancelled the same way; a save or an import that has started finishes first.
@@ -63,15 +66,25 @@ The console is line-oriented: it draws no full-screen interface. Each screen sta
 
 ### The Monitoring in the interactive console
 
-The Monitoring belongs to the console's session, not to a menu: it goes on while you use the other menus, and every end of the console stops it first. It never starts by itself, also not at the console's next start. A refresh of the campground data pauses it and starts it again afterwards. For monitoring that doesn't depend on an open terminal, use the console without arguments, the web UI or the container.
+The Monitoring belongs to the console's session, not to a menu: it goes on while you use the other menus, and every end of the console stops it first. It never starts by itself, also not at the console's next start. A refresh of the campground data pauses it and starts it again afterwards. For monitoring that doesn't depend on an open terminal, use the classic console with `outputTo: Email` or `Ntfy`, the web UI or the container.
 
-## The console without arguments
+## Unattended Monitoring
 
 ```sh
-./CampertronConsole
+./CampertronConsole --monitor
 ```
 
-This is the original console, kept as it was. What it does depends on `outputTo` in `General.yaml`:
+`--monitor` starts the Monitoring alone. It never opens a menu or the interactive console, in a terminal or without one, so use it for a service, a scheduled task, a container, or a `tmux` or `screen` session (a terminal, where `CampertronConsole` alone opens the interactive console). It needs `outputTo: Email` or `Ntfy` in `General.yaml`, which the Guided setup saves; with `Console` or `HtmlFile` it stops at once with an error and exit code 1. Like the classic console, its first start prepares the settings folder and the campground data. It writes one line for each check and notification and runs until you press Ctrl+C, stop its service, or a problem stops it (exit code 1, with one error that says what to fix).
+
+`--monitor` is new in 0.4.0. Earlier versions ignore it and start as without arguments, which with `outputTo: Email` or `Ntfy` is the same Monitoring. `CampertronConsole` without arguments still starts the Monitoring where there is no terminal and in a container, as before.
+
+## The classic console
+
+```sh
+./CampertronConsole --classic
+```
+
+This is the console of earlier versions, kept as it was. `CampertronConsole --classic` starts it everywhere; `CampertronConsole` without arguments starts it where there is no terminal (a service, a script, its input or output redirected) and in a container. What it does depends on `outputTo` in `General.yaml`:
 
 - **`Console` or `HtmlFile`:** a menu you move through with the Up and Down arrows and Enter:
   - **Search** runs every enabled search once and lists the open sites, each with its booking link, followed by a calendar. With `outputTo: HtmlFile` it opens the results as a web page instead. The first time it finds no search file at all, it creates the example search `ZionConfig.yaml`.
@@ -80,7 +93,7 @@ This is the original console, kept as it was. What it does depends on `outputTo`
   - **Exit.**
 - **`Email` or `Ntfy`:** it starts the Monitoring right away, without the menu, writes one line for each check and notification, and runs until you press Ctrl+C or a problem stops it (exit code 1, with one error that says what to fix).
 
-It edits no settings or search file and has no campground lookup, guided setup, Export, Import or Beam: use `--interactive`, the desktop app or the web UI for those. Its menu needs a terminal; for a service or a log file, use `outputTo: Email` or `Ntfy`, or the web UI.
+It edits no settings or search file and has no campground lookup, guided setup, Export, Import or Beam: use the interactive console, the desktop app or the web UI for those. Its menu needs a terminal; for a service or a log file, use [`--monitor`](#unattended-monitoring) with `outputTo: Email` or `Ntfy`, or the web UI.
 
 ## Output and exit codes
 

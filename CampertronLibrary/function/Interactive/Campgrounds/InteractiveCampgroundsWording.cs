@@ -33,7 +33,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
 
         // without the campground data nothing is listed and no database is opened (the console never prepares it)
         public const string DataMissing = "The campground data is not prepared yet, so there are no campgrounds to look up. Refresh or install campground data downloads it and installs it; "
-            + "a start without arguments, or the desktop app, prepares the campground list that came with Campertron.";
+            + "CampertronConsole --classic, or the desktop app, prepares the campground list that came with Campertron.";
         public const string FindChoice = "Find a campground by name, city, state, park or exact ID";
         public const string FindHow = "Type words of a campground's name, city, state or park, or its exact ID, and press Enter; Enter alone lists every campground. Esc goes back.";
         public const string FindQuestion = "Find";
@@ -83,7 +83,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
         public static string Readable(int Campgrounds) => "yes: " + N(Campgrounds) + (Campgrounds == 1 ? " reservable, enabled campground" : " reservable, enabled campgrounds");
         public const string NotReadable = "no: Campertron couldn't read it";
         public const string NotChecked = "not checked: the campground data is not prepared";
-        public const string NeedsInstall = "Refresh or install campground data downloads the latest campground data from Recreation.gov and installs it; a start without arguments, "
+        public const string NeedsInstall = "Refresh or install campground data downloads the latest campground data from Recreation.gov and installs it; CampertronConsole --classic, "
             + "or the desktop app, prepares the campground list that came with Campertron instead.";
         public const string NeedsNothing = "Nothing: Refresh or install campground data downloads the latest campground data from Recreation.gov whenever you want it.";
         public const string NeedsAttention = "Campgrounds can't be looked up or chosen while the campground data can't be read.";
@@ -100,7 +100,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
             + "A desktop app or web mode that is running keeps the campground data it has read until it is restarted, and a monitoring that runs in another Campertron program is not paused by this refresh.";
         public const string StartQuestion = "Start the refresh now?";
         public const string NotStarted = "Nothing was started.";
-        public const string CacheFolderMissing = "The cache folder does not exist yet, so the campground data can't be refreshed here. A start without arguments, or the desktop app, creates it.";
+        public const string CacheFolderMissing = "The cache folder does not exist yet, so the campground data can't be refreshed here. CampertronConsole --classic, or the desktop app, creates it.";
         public const string ContainerCacheFolderMissing = "The cache folder was not found, so the campground data can't be refreshed here. In a container, mount the cache folder at /cache.";
         public const string RunningHow = "Esc or Ctrl+C cancels the refresh until the new data is being installed.";
         public const string StillCanceling = "The refresh is already canceling: it stops at its next safe point and removes what it downloaded.";

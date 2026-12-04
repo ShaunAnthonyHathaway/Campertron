@@ -8,9 +8,10 @@ How Campertron starts for the first time, where it keeps its files, how the guid
 |---|---|---|
 | Desktop app | `CampertronGUI` (on Windows `CampertronGUI.exe`) | [The desktop app](desktop.md) |
 | Web UI | `CampertronConsole --web`, then a browser | [The web UI](web-ui.md) |
-| Interactive console | `CampertronConsole --interactive` | [The console](console.md#the-interactive-console) |
-| Console without arguments | `CampertronConsole` | [The console](console.md#the-console-without-arguments) |
-| Docker | the `campertronconsole` image, with or without `--web` | [Docker](docker.md) |
+| Interactive console | `CampertronConsole` in a terminal (or `CampertronConsole --interactive`) | [The console](console.md#the-interactive-console) |
+| Unattended Monitoring | `CampertronConsole --monitor` (a service, a scheduled task) | [The console](console.md#unattended-monitoring) |
+| Classic console | `CampertronConsole --classic` (or `CampertronConsole` without a terminal) | [The console](console.md#the-classic-console) |
+| Docker | the `campertronconsole` image, with `--monitor` or `--web` | [Docker](docker.md) |
 
 `CampertronConsole --help` lists these starts, and `CampertronConsole --version` shows the version. Neither reads or creates a file.
 
@@ -35,7 +36,7 @@ The settings folder holds:
 
 Keep the folder private: it can hold your email password and your ntfy topic ([Security and privacy](security.md)).
 
-The desktop app and the console without arguments create the folder and `General.yaml` at their first start and prepare the campground data that comes with Campertron. The interactive console creates nothing by itself: its **Guided setup** offers to create the folder. The web UI creates no settings or search file when it starts.
+The desktop app and the classic console create the folder and `General.yaml` at their first start and prepare the campground data that comes with Campertron. The interactive console creates nothing by itself: its **Guided setup** offers to create the folder. The web UI creates no settings or search file when it starts.
 
 ## Guided setup
 
@@ -54,13 +55,13 @@ The steps, checks and words are the same in every interface; how you move throug
 - **Web UI:** the **Start** page leads there once after you sign in while nothing is set up yet, and offers it again at any time. Web mode monitors by itself from its next start; **Start** on the **Monitoring** page starts it now.
 - **Interactive console:** **Guided setup** in the main menu, never by itself. It asks before each save and offers **Start the monitoring** at the end.
 
-The console without arguments has no guided setup.
+The classic console has no guided setup.
 
 ## What differs between the interfaces
 
 The desktop app, the web UI and the interactive console edit the same files with the same checks and words. What differs is deliberate:
 
-| | Desktop app | Web UI | Interactive console | Console without arguments |
+| | Desktop app | Web UI | Interactive console | Classic console |
 |---|---|---|---|---|
 | Edits settings and searches | yes | yes | yes | no |
 | Campgrounds lookup | yes | yes | yes | no |
@@ -77,7 +78,7 @@ The desktop app, the web UI and the interactive console edit the same files with
 | Theme | System, Light, Dark | System, Light, Dark (kept by each browser) | none | none |
 | Shows the computer's paths | yes | never | yes | yes |
 
-The console without arguments is the original console and is kept as it was: it searches every enabled search, refreshes the campground data, shows its configuration and, with `outputTo: Email` or `Ntfy`, monitors. Only it creates the example search, and only when it searches while no search file exists ([Searches](searches.md#the-example-search)).
+The classic console is the console of earlier versions and is kept as it was: it searches every enabled search, refreshes the campground data, shows its configuration and, with `outputTo: Email` or `Ntfy`, monitors. Only it creates the example search, and only when it searches while no search file exists ([Searches](searches.md#the-example-search)).
 
 ## Next
 

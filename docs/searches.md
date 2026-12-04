@@ -23,7 +23,7 @@ The interfaces never delete or rename a search file. Delete one in your file man
 
 ### The example search
 
-`ZionConfig.yaml` (tent sites at Watchman Campground in Zion National Park) is an **example**, not a template for new searches. Only the console without arguments creates it, and only when you choose **Search** there while no search file exists. It is enabled, so that first search shows something. [examples/0.1](../examples/0.1) has the same file to read or copy.
+`ZionConfig.yaml` (tent sites at Watchman Campground in Zion National Park) is an **example**, not a template for new searches. Only the classic console (`CampertronConsole --classic`) creates it, and only when you choose **Search** there while no search file exists. It is enabled, so that first search shows something. [examples/0.1](../examples/0.1) has the same file to read or copy.
 
 ### Enabled (`autoRun`) and Not enabled
 

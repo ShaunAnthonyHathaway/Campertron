@@ -32,6 +32,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [TestCase("--interactive")]
+        [TestCase("--classic")]
         [TestCase("--help")]
         [TestCase("-h")]
         [TestCase("/?")]
@@ -49,6 +50,8 @@ namespace CampertronUnitTests.function.Base
         [TestCase("--web", "--help")]
         [TestCase("--healthcheck", "--interactive")]
         [TestCase("--interactive", "--port", "8790")]
+        [TestCase("--web", "--classic")]
+        [TestCase("--classic", "--healthcheck")]
         public void AWebModeCommandLine_WithAnotherArgument_IsRefusedByWebModesOwnWords(params string[] Arguments)
         {
             WebArguments Parsed = WebArguments.Parse(Arguments);

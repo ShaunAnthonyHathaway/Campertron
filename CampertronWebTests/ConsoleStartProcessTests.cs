@@ -3,9 +3,10 @@ using CampertronLibrary.function.Interactive;
 
 namespace CampertronWebTests
 {
-    // CampertronConsole's start as a process (D115): without arguments, or with arguments it does not read, it starts as it
-    // always did, also on a terminal: General.yaml's outputTo decides, and the interactive console is never chosen because
-    // a terminal is attached. The interactive console (--interactive) and the help (--help) are v0.4.0's phase 6 (D121).
+    // CampertronConsole's start as a process: the interactive console (--interactive) and the help (--help) are v0.4.0's
+    // phase 6 (D121). Since D166 a start without arguments, or with arguments it does not read, opens the interactive console
+    // on a terminal outside a container, and elsewhere starts as it always did (General.yaml's outputTo decides); --classic is
+    // that classic start everywhere, and --monitor the unattended monitoring alone.
     // Each test has its own data, home and working folders in the temporary folder; nothing reaches the network.
     [Platform("Linux")]
     public class ConsoleStartProcessTests
@@ -34,7 +35,11 @@ namespace CampertronWebTests
         [TestCase("--beam-selftest extra")]
         [TestCase("--beam-selftest 127.0.0.1 8791")]
         [TestCase("--Beam-Selftest")]
-        public void WithoutArguments_OrWithArgumentsItDoesNotRead_TheConsoleStartsAsBefore(string Arguments)
+        [TestCase("--Classic")]
+        [TestCase("--classic")]
+        //without a terminal (every stream redirected: a script, a pipe, a service, a container without -t) a start without
+        //arguments is the classic start, as before D166; so is --classic everywhere
+        public void WithoutATerminal_WithoutArguments_OrWithArgumentsItDoesNotRead_OrClassic_TheConsoleStartsTheClassicWay(string Arguments)
         {
             using var Console = new ConsoleProcess();
             Directory.CreateDirectory(Console.Settings);
@@ -120,24 +125,257 @@ namespace CampertronWebTests
             Assert.That(Directory.GetFileSystemEntries(Console.Work), Is.Empty, "nothing in the working directory");
         }
 
+        // D166: --classic on a terminal is the classic start (General.yaml's outputTo decides), the start without arguments
+        // before D166: here it reads the broken General.yaml and says so
         [Test]
-        public void OnATerminal_WithoutArguments_TheConsoleStartsAsBefore()
+        public void D166_OnATerminal_Classic_StartsTheClassicWay()
         {
-            if (!ConsoleProcess.CanUseTerminal)
-            {
-                Assert.Ignore("no util-linux script(1) on this computer: the console is not run on a pseudo-terminal here");
-            }
-            using var Console = new ConsoleProcess();
+            using ConsoleProcess Console = OnTerminal();
             Directory.CreateDirectory(Console.Settings);
             File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), BrokenGeneral);
 
-            Console.StartOnTerminal(Array.Empty<string>());
+            Console.StartOnTerminal(new[] { "--classic" });
             int Code = Console.Exit();
 
             Assert.That(Code, Is.EqualTo(1));
             //on a terminal the error is wrapped at its width (80 columns: script's terminal reports none), as before
-            Assert.That(Unwrapped(Lines(Console.Out)), Is.EqualTo(Unwrapped(GeneralCantBeRead(Console))), "a terminal alone opens nothing new: the start read General.yaml");
+            Assert.That(Unwrapped(Lines(Console.Out)), Is.EqualTo(Unwrapped(GeneralCantBeRead(Console))), "the classic start read General.yaml");
             Assert.That(Lines(Console.Out)[0], Does.StartWith("Error: General.yaml could not be read: ").And.Length.LessThanOrEqualTo(80));
+        }
+
+        // ---- D166: --monitor, the unattended monitoring alone (the clarification of 2026-12-04) ----
+
+        private const string NoSearchToCheck = "Error: email mode has no search to check, so it stopped: the settings folder has no search file.";
+
+        // --monitor's first start prepares what the classic start prepares (the settings folder, the campground data), then,
+        // with outputTo: Console, refuses in its own words: never the classic menu, never the interactive console. With
+        // outputTo: Email it is email mode's own start (here its refusal without a search file, D64), without a terminal, on a
+        // terminal and on a terminal in a container's environment alike; nothing is locked or recorded
+        [Test]
+        public void D166_Monitor_IsTheMonitoringAlone_WithoutATerminal_OnATerminal_AndNeverTheMenu()
+        {
+            using var First = new ConsoleProcess();
+            First.Start(new[] { "--monitor" });
+            int FirstCode = First.Exit(120);
+
+            Assert.That(FirstCode, Is.EqualTo(1));
+            Assert.That(Lines(First.Out), Is.EqualTo(new[] { "Preparing campground data (first start)..." }));
+            Assert.That(Lines(First.Err), Is.EqualTo(new[] { "Error: " + ConsoleArguments.MonitorNeedsNotifications, "  " + ConsoleArguments.MonitorNeedsNotificationsFix }));
+            Assert.That(Directory.GetFileSystemEntries(First.Settings).Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal),
+                Is.EqualTo(new[] { "Email.yaml", "General.yaml", "RecreationDotOrg.db" }), "the classic start's preparation, nothing else: no lock");
+            Assert.That(Directory.GetFileSystemEntries(First.Work), Is.Empty);
+            string Database = Path.Join(First.Settings, "RecreationDotOrg.db");
+
+            void EmailMode(ConsoleProcess Console)
+            {
+                Directory.CreateDirectory(Console.Settings);
+                Directory.CreateDirectory(Console.Cache);
+                File.Copy(Database, Path.Join(Console.Settings, "RecreationDotOrg.db"));
+                File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), "outputTo: Email\nautoRefresh: false\n");
+                File.WriteAllText(Path.Join(Console.Settings, "Email.yaml"), "smtpServer: smtp.example.invalid\nsmtpPort: 587\nsmtpUsername: someone\nsmtpPassword: not-a-real-password\nsendFromAddress: from@example.invalid\nsendToAddressList:\n- to@example.invalid\n");
+            }
+
+            using (var Redirected = new ConsoleProcess())
+            {
+                EmailMode(Redirected);
+                Redirected.Start(new[] { "--monitor" });
+                Assert.That(Redirected.Exit(60), Is.EqualTo(1));
+                Assert.That(Redirected.Err, Does.Contain(NoSearchToCheck), "email mode's own start");
+                Assert.That(Redirected.Err + Redirected.Out, Does.Not.Contain("menu").And.Not.Contain("not-a-real-password"));
+                Assert.That(File.Exists(Path.Join(Redirected.Settings, "Campertron.monitoring.lock")), Is.False);
+            }
+            if (!ConsoleProcess.CanUseTerminal)
+            {
+                return;
+            }
+            foreach ((string Name, string? Value)[] Environment_ in new[] { new (string, string?)[] { ("NO_COLOR", "1") }, new (string, string?)[] { ("TERM", "xterm-256color"), ("NO_COLOR", "1") } })
+            {
+                using ConsoleProcess Terminal = OnTerminal();
+                EmailMode(Terminal);
+                Terminal.StartOnTerminal(new[] { "--monitor" }, Environment_);
+                Assert.That(Terminal.Exit(60), Is.EqualTo(1), Terminal.Out);
+                Assert.That(Unwrapped(Lines(Terminal.Out)), Does.Contain(NoSearchToCheck), "on a terminal: the same start, not a menu");
+                Assert.That(Terminal.Out, Does.Not.Contain(Choose).And.Not.Contain("Main menu").And.Not.Contain("Refresh Ridb Data"));
+            }
+            if (!Directory.Exists("/config"))
+            {
+                //in a container's environment the folders are /config and /cache: here there is none, so the start says so, as
+                //the container's classic start does (the release workflow's container smoke test), and never shows a menu
+                using ConsoleProcess Container = OnTerminal();
+                Container.StartOnTerminal(new[] { "--monitor" }, ("DOTNET_RUNNING_IN_CONTAINER", "true"));
+                Assert.That(Container.Exit(), Is.EqualTo(1), Container.Out);
+                Assert.That(Container.Out, Does.Contain("Config path does not exist"));
+                Assert.That(Container.Out, Does.Not.Contain(Choose).And.Not.Contain("Main menu"));
+                Assert.That(Directory.GetFileSystemEntries(Container.Data), Is.Empty, "nothing created");
+            }
+        }
+
+        // ---- D166: the start without arguments on a terminal is the interactive console ----
+
+        // Shaun's findings on candidate #204 (Release dry run #204): CampertronConsole started without arguments in a terminal
+        // opened the classic four-choice menu, and the interactive console showed no choice marked. Since D166 the same start
+        // opens the interactive console with Status marked at once, and Enter alone takes it
+        [Test]
+        public void D166_OnAnXterm_WithoutArguments_TheInteractiveConsoleOpens_WithStatusMarked_AndEnterTakesIt()
+        {
+            using ConsoleProcess Console = OnTerminal();
+            List<string> Before = ConsoleProcess.Snapshot(Console.Root);
+
+            Console.StartOnTerminal(Array.Empty<string>(), 100, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Assert.That(Console.WaitFor(Choose), Is.True, Console.Out);
+            Assert.That(Console.WaitFor("\r> 1. Status"), Is.True, "Status marked before any key: " + Console.Out);
+            Console.Type("\r");
+            Assert.That(Console.WaitFor("Status (read only"), Is.True, Console.Out);
+            Assert.That(Console.WaitFor(PressEnter), Is.True, Console.Out);
+            Console.Type("\r");
+            Assert.That(Console.WaitFor(Choose, 2), Is.True, Console.Out);
+            Console.Type("11\r");
+            int Code = Console.Exit();
+
+            Assert.That(Code, Is.Zero, Console.Out);
+            string Out = Console.Out;
+            string AfterQuestion = Out.Substring(Out.IndexOf(Choose, StringComparison.Ordinal) + Choose.Length);
+            Assert.That(AfterQuestion, Does.StartWith("\u001b[11A\r> 1. Status\u001b[11B\u001b[31G"), "the mark written right after the question, before a key");
+            string S = Shown(Out);
+            Assert.That(S, Does.Contain("  1. Status\n  2. Notifications\n  3. Settings\n  4. Searches\n  5. Campgrounds\n  6. Results\n  7. Monitoring\n  8. Guided setup\n  9. Export and Import\n  10. Help\n  11. Exit\n" + Choose + "1\n"),
+                "the eleven choices; Enter alone took Status, written back as if typed");
+            Assert.That(S, Does.Not.Contain("Refresh Ridb Data (slow)").And.Not.Contain("View Config"), "not the classic menu");
+            Assert.That(S, Does.Not.Contain("Preparing campground data"), "nothing prepared");
+            Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "nothing created, changed or deleted");
+        }
+
+        // D166: on a terminal the start without arguments opens the interactive console whatever outputTo says: never the
+        // classic menu, never the unattended monitoring (which --monitor, --classic or a start without a terminal give)
+        [TestCase("Console")]
+        [TestCase("HtmlFile")]
+        [TestCase("Email")]
+        [TestCase("Ntfy")]
+        public void D166_OnATerminal_WithoutArguments_EveryOutputTo_OpensTheInteractiveConsole_NeverTheMonitoring(string OutputTo)
+        {
+            using ConsoleProcess Console = OnTerminal();
+            Directory.CreateDirectory(Console.Settings);
+            Directory.CreateDirectory(Console.Cache);
+            File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), "outputTo: " + OutputTo + "\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Email.yaml"), "smtpServer: smtp.example.invalid\nsmtpPort: 587\nsmtpUsername: someone\nsendFromAddress: from@example.invalid\nsendToAddressList:\n- to@example.invalid\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Ntfy.yaml"), "enabled: true\nserver: https://ntfy.example.invalid\ntopic: d166-topic\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Trip.yaml"), "displayName: Trip\nautoRun: true\ncampgroundID: '232447'\n");
+            List<string> Before = ConsoleProcess.Snapshot(Console.Root);
+
+            Console.StartOnTerminal(Array.Empty<string>());
+            Assert.That(Console.WaitFor(Choose), Is.True, Console.Out);
+            Console.Type("11\r");
+            int Code = Console.Exit();
+
+            Assert.That(Code, Is.Zero, Console.Out);
+            string Out = Console.Out.Replace("\r\n", "\n");
+            Assert.That(Out, Does.Contain("Main menu\n  1. Status\n"));
+            Assert.That(Out, Does.EndWith(Choose + "11\n"));
+            Assert.That(Out, Does.Not.Contain("Refresh Ridb Data (slow)").And.Not.Contain("Preparing campground data"));
+            Assert.That(File.Exists(Path.Join(Console.Settings, "Campertron.monitoring.lock")), Is.False, "no monitoring");
+            Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "nothing created, changed or deleted: no lock, history or data");
+        }
+
+        // D166: where a person is at a terminal but the console's standard input or output is redirected by the shell, the
+        // start without arguments is the classic start (it reads the broken General.yaml and says so on standard error, which
+        // stays the terminal's), never a question it can't ask
+        [TestCase("< /dev/null")]
+        [TestCase("> OUTPUT")]
+        public void D166_OnATerminal_WithAStreamRedirected_WithoutArguments_StartsTheClassicWay(string Redirect)
+        {
+            using ConsoleProcess Console = OnTerminal();
+            Directory.CreateDirectory(Console.Settings);
+            File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), BrokenGeneral);
+            string Output = Path.Join(Console.Root, "redirected-output.txt");
+
+            Console.StartOnTerminalRedirected(Array.Empty<string>(), Redirect.Replace("OUTPUT", "'" + Output + "'"));
+            int Code = Console.Exit();
+
+            Assert.That(Code, Is.EqualTo(1), Console.Out);
+            Assert.That(Unwrapped(Lines(Console.Out)), Is.EqualTo(Unwrapped(GeneralCantBeRead(Console))), "the classic start read General.yaml");
+            Assert.That(Console.Out, Does.Not.Contain(Choose));
+            if (Redirect.StartsWith(">", StringComparison.Ordinal))
+            {
+                Assert.That(File.ReadAllText(Output), Is.Empty, "nothing on the redirected output");
+            }
+        }
+
+        // D166: in a container (.NET's images set DOTNET_RUNNING_IN_CONTAINER), even with a terminal (docker run -it), the start
+        // without arguments is the classic start, as before: here it finds no /config folder and says so, never a menu
+        [Test]
+        public void D166_InAContainer_OnATerminal_WithoutArguments_StartsTheClassicWay()
+        {
+            if (Directory.Exists("/config"))
+            {
+                Assert.Ignore("this computer has a /config folder: the classic start in a container would read it");
+            }
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(Array.Empty<string>(), ("DOTNET_RUNNING_IN_CONTAINER", "true"));
+            int Code = Console.Exit();
+
+            Assert.That(Code, Is.EqualTo(1), Console.Out);
+            Assert.That(Console.Out, Does.Contain("Error: "), "the classic start's failure: no /config folder");
+            Assert.That(Console.Out, Does.Not.Contain(Choose).And.Not.Contain("Main menu"));
+            Assert.That(Directory.GetFileSystemEntries(Console.Data), Is.Empty, "nothing created");
+        }
+
+        // D166 keeps open question #66's rule: an argument the console does not read is ignored, so on a terminal the start is the
+        // one without arguments, the interactive console; it does not read the broken General.yaml before a choice
+        [TestCase("anything")]
+        [TestCase("--Interactive")]
+        [TestCase("-h")]
+        public void D166_OnATerminal_WithArgumentsItDoesNotRead_TheInteractiveConsoleOpens(string Arguments)
+        {
+            using ConsoleProcess Console = OnTerminal();
+            Directory.CreateDirectory(Console.Settings);
+            File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), BrokenGeneral);
+            List<string> Before = ConsoleProcess.Snapshot(Console.Root);
+
+            Console.StartOnTerminal(Split(Arguments));
+            Assert.That(Console.WaitFor(Choose), Is.True, Console.Out);
+            Console.Type("11\r");
+            int Code = Console.Exit();
+
+            Assert.That(Code, Is.Zero, Console.Out);
+            Assert.That(Console.Out, Does.Not.Contain("Error: General.yaml could not be read"));
+            Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before));
+        }
+
+        // D166 on terminals that can't show a mark (TERM=dumb, no TERM): the interactive console all the same, nothing marked,
+        // Enter alone chooses nothing, the numbers work, not one escape sequence; on a forty-column xterm Status marked and no
+        // line wider than the terminal
+        [TestCase("dumb")]
+        [TestCase(null)]
+        public void D166_OnATerminalThatCantShowAMark_WithoutArguments_TheInteractiveConsoleOpens_TheNumbersWork(string? Term)
+        {
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(Array.Empty<string>(), 100, ("TERM", Term));
+            Reading(Console, Choose);
+            Console.Type("\r");
+            Assert.That(Console.WaitFor(InteractiveWording.NoChoice(11)), Is.True, "Enter alone chose nothing: " + Console.Out);
+            Reading(Console, Choose, 2);
+            Console.Type("11\r");
+
+            Assert.That(Console.Exit(), Is.Zero, Console.Out);
+            Assert.That(Console.Out.Contains('\u001b'), Is.False, "not one escape sequence (an ordinal check)");
+            Assert.That(Directory.GetFileSystemEntries(Console.Data), Is.Empty);
+        }
+
+        [Test]
+        public void D166_OnAFortyColumnXterm_WithoutArguments_StatusIsMarked_AndNoLineIsWiderThanTheTerminal()
+        {
+            using ConsoleProcess Console = OnTerminal();
+
+            Console.StartOnTerminal(Array.Empty<string>(), 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Reading(Console, Choose);
+            Assert.That(Console.WaitFor("\r> 1. Status"), Is.True, Console.Out);
+            Console.Type("11\r");
+
+            Assert.That(Console.Exit(), Is.Zero, Console.Out);
+            string S = Shown(Console.Out).Replace(Clear, string.Empty);
+            Assert.That(S.Contains('\u001b'), Is.False);
+            Assert.That(Lines(S).Where(L => L.Length > 40), Is.Empty, "no line wider than the terminal");
         }
 
         private static string Unwrapped(IEnumerable<string> Lines) => string.Join(" ", Lines.Select(L => L.Trim()));
@@ -167,7 +405,15 @@ namespace CampertronWebTests
         [TestCase("--help --interactive", "--interactive opens the interactive console and takes no value and no other argument.")]
         [TestCase("--help extra", "--help shows how to start CampertronConsole and takes no value and no other argument.")]
         [TestCase("--help=all", "--help shows how to start CampertronConsole and takes no value and no other argument.")]
-        public void AnInteractiveOrHelpCommandLineThatIsWrong_IsRefused_ExitCode1_AndNothingIsCreated(string Arguments, string Problem)
+        [TestCase("--classic extra", "--classic starts the classic console and takes no value and no other argument.")]
+        [TestCase("--classic=yes", "--classic starts the classic console and takes no value and no other argument.")]
+        [TestCase("--help --classic", "--classic starts the classic console and takes no value and no other argument.")]
+        [TestCase("--classic --interactive", "--interactive opens the interactive console and takes no value and no other argument.")]
+        [TestCase("--monitor extra", "--monitor starts the monitoring and takes no value and no other argument.")]
+        [TestCase("--monitor=yes", "--monitor starts the monitoring and takes no value and no other argument.")]
+        [TestCase("--help --monitor", "--monitor starts the monitoring and takes no value and no other argument.")]
+        [TestCase("--monitor --classic", "--classic starts the classic console and takes no value and no other argument.")]
+        public void AnInteractiveClassicOrHelpCommandLineThatIsWrong_IsRefused_ExitCode1_AndNothingIsCreated(string Arguments, string Problem)
         {
             using var Console = new ConsoleProcess();
             Directory.CreateDirectory(Console.Settings);
@@ -185,6 +431,8 @@ namespace CampertronWebTests
         [TestCase("--web --interactive")]
         [TestCase("--interactive --web")]
         [TestCase("--port 8790 --help")]
+        [TestCase("--web --monitor")]
+        [TestCase("--monitor --healthcheck")]
         public void AWebModeCommandLine_WithTheNewArguments_IsStillWebModesToRefuse(string Arguments)
         {
             using var Console = new ConsoleProcess();
@@ -780,12 +1028,14 @@ namespace CampertronWebTests
             Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "no settings, search, history, lock, database or cache file created or changed");
         }
 
-        [Test]
-        public void Interactive_OnATerminal_CtrlCAtTheMainMenu_StopsWith130()
+        //since D166 also the start without arguments
+        [TestCase("--interactive")]
+        [TestCase("")]
+        public void Interactive_OnATerminal_CtrlCAtTheMainMenu_StopsWith130(string Arguments)
         {
             using ConsoleProcess Console = OnTerminal();
 
-            Console.StartOnTerminal(new[] { "--interactive" });
+            Console.StartOnTerminal(Split(Arguments));
             Assert.That(Console.WaitFor(Choose), Is.True, Console.Out);
             //TD-68 (§EA): the prompt is written a moment before the console starts reading keys (and only then reads Ctrl+C as a
             //key), so a Ctrl+C typed at once can reach the terminal as the process's signal (CI #385: "...: Stopped." without
@@ -871,12 +1121,15 @@ namespace CampertronWebTests
                 switch (At)
                 {
                     case CtrlCAt.AMarkedChoice:
-                        Console.Type(Down);
+                        //since D166 the first choice is marked at once; Down moves the mark (the first written unmarked)
                         Assert.That(Console.WaitFor("\r> 1. General settings"), Is.True, Console.Out);
+                        Console.Type(Down);
+                        Assert.That(Console.WaitFor("\r  1. General settings"), Is.True, Console.Out);
                         break;
                     case CtrlCAt.AfterADigit:
                         Console.Type("2");
-                        Assert.That(Console.WaitFor(ThreeChoices + "2"), Is.True, Console.Out);
+                        //since D166 the first choice's mark is written between the question and the typed digit
+                        Assert.That(Console.WaitUntil(O => LastAnswer(O, ThreeChoices).StartsWith("2", StringComparison.Ordinal)), Is.True, Console.Out);
                         break;
                     case CtrlCAt.AfterAWrongNumber:
                         Console.Type("9\r");
@@ -924,12 +1177,14 @@ namespace CampertronWebTests
             Assert.That(ConsoleProcess.Snapshot(Console.Settings), Is.EqualTo(Before), "nothing written");
         }
 
-        [Test]
-        public void Interactive_OnATerminal_EscAtTheMainMenu_HasNothingToCancel_ThenCtrlDEndsItWith0()
+        //since D166 also the start without arguments
+        [TestCase("--interactive")]
+        [TestCase("")]
+        public void Interactive_OnATerminal_EscAtTheMainMenu_HasNothingToCancel_ThenCtrlDEndsItWith0(string Arguments)
         {
             using ConsoleProcess Console = OnTerminal();
 
-            Console.StartOnTerminal(new[] { "--interactive" });
+            Console.StartOnTerminal(Split(Arguments));
             Assert.That(Console.WaitFor(Choose), Is.True, Console.Out);
             Console.Type("\u001b");
             Assert.That(Console.WaitFor("There is nothing to cancel here. Choose Exit to leave."), Is.True, Console.Out);
@@ -1287,14 +1542,26 @@ namespace CampertronWebTests
         private const string Clear = "\u001b[H\u001b[2J";
 
         // the console reads keys now: a harmless key echoed back, then rubbed out (TD-68: a key typed before the read begins
-        // could reach the terminal's own handling)
+        // could reach the terminal's own handling). Since D166 a menu that starts on its first choice writes its mark right
+        // after the question, before the key's echo: the output is judged without the marks' writes
         private static void Reading(ConsoleProcess Console, string Question, int Times = 1)
         {
             Assert.That(Console.WaitFor(Question, Times), Is.True, Console.Out);
             Console.Type("x");
-            Assert.That(Console.WaitFor(Question + "x"), Is.True, "the console reads keys: " + Console.Out);
+            Assert.That(Console.WaitUntil(O => LastAnswer(O, Question).StartsWith("x", StringComparison.Ordinal)), Is.True, "the console reads keys: " + Console.Out);
             Console.Type("\u007f");
-            Assert.That(Console.WaitFor(Question + "x\b \b"), Is.True, Console.Out);
+            Assert.That(Console.WaitUntil(O => LastAnswer(O, Question).StartsWith("x\b \b", StringComparison.Ordinal)), Is.True, Console.Out);
+        }
+
+        // the output without each mark's write (D166: the first choice's mark comes between a question and its answer)
+        private static string Unmarked(string Out) => System.Text.RegularExpressions.Regex.Replace(Out, MarkWrite, string.Empty);
+
+        // what follows the question's last showing, the marks' writes taken out
+        private static string LastAnswer(string Out, string Question)
+        {
+            string U = Unmarked(Out);
+            int At = U.LastIndexOf(Question, StringComparison.Ordinal);
+            return At < 0 ? string.Empty : U.Substring(At + Question.Length);
         }
 
         // the same on a terminal that starts with its own echo on (StartOnTerminalThenSettings): a key typed in the moment between
@@ -1305,7 +1572,7 @@ namespace CampertronWebTests
         {
             Assert.That(Console.WaitFor(Question), Is.True, Console.Out);
             Console.Type("x");
-            Assert.That(Console.WaitFor(Question + "x"), Is.True, Console.Out);
+            Assert.That(Console.WaitUntil(O => Unmarked(O).Contains(Question + "x", StringComparison.Ordinal)), Is.True, Console.Out);
             Console.Type("\u007f");
             Assert.That(Console.WaitFor("x\b \b"), Is.True, Console.Out);
         }
@@ -1323,7 +1590,7 @@ namespace CampertronWebTests
 
             Console.StartOnTerminal(new[] { "--interactive" }, 100, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
             Reading(Console, Choose);
-            Console.Type(Down);
+            //since D166 the main menu shows Status marked at once; Down moves to Notifications
             Assert.That(Console.WaitFor("\r> 1. Status"), Is.True, Console.Out);
             Console.Type(Down);
             Assert.That(Console.WaitFor("\r> 2. Notifications"), Is.True, Console.Out);
@@ -1331,14 +1598,19 @@ namespace CampertronWebTests
             Assert.That(Console.WaitFor("Notifications (nothing is saved"), Is.True, Console.Out);
             Console.Type("\u001b");
             Reading(Console, Choose, 2);
-            Console.Type(Up);
+            //back at the main menu, Status marked again; Up there stays on it, and ten presses of Down reach Exit
+            Assert.That(Console.WaitFor("\r> 1. Status", 2), Is.True, Console.Out);
+            Console.Type(Up + string.Concat(Enumerable.Repeat(Down, 10)));
             Assert.That(Console.WaitFor("\r> 11. Exit"), Is.True, Console.Out);
             Console.Type("\r");
             int Code = Console.Exit();
 
             Assert.That(Code, Is.Zero, Console.Out);
             string Out = Console.Out;
-            Assert.That(Marked(Out), Is.EqualTo(new[] { "> 1. Status", "  1. Status", "> 2. Notifications", "> 11. Exit" }), "the rows marked and unmarked, in order");
+            List<string> Rows = Marked(Out);
+            Assert.That(Rows.Take(4), Is.EqualTo(new[] { "> 1. Status", "  1. Status", "> 2. Notifications", "> 1. Status" }), "the rows marked and unmarked, in order");
+            Assert.That(Rows.Count, Is.EqualTo(24), "Up at Status wrote nothing; each Down unmarked one row and marked the next");
+            Assert.That(Rows.Last(), Is.EqualTo("> 11. Exit"));
             string S = Shown(Out);
             Assert.That(S, Does.Contain(Choose + "2\n"), "the transcript reads as a typed 2");
             Assert.That(S, Does.Contain(Choose + "11\n"));
@@ -1354,14 +1626,16 @@ namespace CampertronWebTests
 
             Console.StartOnTerminal(new[] { "--interactive" }, 100, ("TERM", "xterm-256color"));
             Reading(Console, Choose);
-            Console.Type(Up + Up);
-            Assert.That(Console.WaitFor("> 10. Help"), Is.True, Console.Out);
-            Console.Type(Down + "\r");
+            Console.Type(Down);
+            Assert.That(Console.WaitFor("2. Notifications"), Is.True, Console.Out);
+            Console.Type(Up);
+            Assert.That(Console.WaitUntil(O => System.Text.RegularExpressions.Regex.Matches(O, MarkWrite).Count == 5), Is.True, Console.Out);
+            Console.Type("11\r");
             int Code = Console.Exit();
 
             Assert.That(Code, Is.Zero, Console.Out);
             var Rows = System.Text.RegularExpressions.Regex.Matches(Console.Out, MarkWrite).Select(M => M.Value).ToList();
-            Assert.That(Rows.Count, Is.EqualTo(5), "Exit marked, unmarked, Help marked, unmarked, Exit marked");
+            Assert.That(Rows.Count, Is.EqualTo(5), "Status marked at once (D166), unmarked, Notifications marked, unmarked, Status marked");
             Assert.That(Rows.Where(R => R.Contains("> ", StringComparison.Ordinal)).All(R => R.Contains("\u001b[3", StringComparison.Ordinal) || R.Contains("\u001b[9", StringComparison.Ordinal)), Is.True,
                 "each marked row in the heading color: " + string.Join(" | ", Rows));
             Assert.That(Rows.Where(R => R.Contains("\r  ", StringComparison.Ordinal)).Any(R => R.Contains("m", StringComparison.Ordinal) && R.Contains("\u001b[3", StringComparison.Ordinal)), Is.False, "an unmarked row without color");
@@ -1395,7 +1669,9 @@ namespace CampertronWebTests
 
             Console.StartOnTerminal(new[] { "--interactive" }, 80, ("TERM", Term), ("NO_COLOR", "1"));
             Reading(Console, Choose);
-            Console.Type(Down + "\r");
+            //since D166 Status is marked as soon as the menu shows: Enter alone takes it
+            Assert.That(Console.WaitFor("\r> 1. Status"), Is.True, Console.Out);
+            Console.Type("\r");
             Assert.That(Console.WaitFor("Status (read only"), Is.True, Console.Out);
             Assert.That(Console.WaitFor(PressEnter), Is.True, Console.Out);
             Console.Type("\r");
@@ -1413,11 +1689,12 @@ namespace CampertronWebTests
 
             Console.StartOnTerminal(new[] { "--interactive" }, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
             Reading(Console, Choose);
-            Console.Type(string.Concat(Enumerable.Repeat(Down, 9)));
+            //since D166 each menu starts on its first choice: eight presses of Down reach the ninth, four the fifth
+            Console.Type(string.Concat(Enumerable.Repeat(Down, 8)));
             Assert.That(Console.WaitFor("\r> 9. Export and Import"), Is.True, Console.Out);
             Console.Type("\r");
             Reading(Console, "Choose a number from 1 to 5: ");
-            Console.Type(Up);
+            Console.Type(string.Concat(Enumerable.Repeat(Down, 4)));
             Assert.That(Console.WaitFor("\r> 5. Back to the main menu"), Is.True, Console.Out);
             Console.Type("\r");
             Reading(Console, Choose, 2);
@@ -1441,7 +1718,7 @@ namespace CampertronWebTests
 
             Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
             ReadingOnAnEchoingTerminal(Console, Choose);
-            Console.Type(Down + Down);
+            Console.Type(Down);
             Assert.That(Console.WaitFor("\r> 2. Notifications"), Is.True, Console.Out);
             Console.Type(Key);
             Assert.That(Console.WaitFor("CONSOLE-EXIT=" + Expected), Is.True, Console.Out);
@@ -1482,19 +1759,26 @@ namespace CampertronWebTests
         // the signal (the shell sees 128 + its number, as before) and leaves the terminal's settings exactly as they were before the
         // console started (on a terminal that starts with its own echo on, as a person's). Before TD-72's correction the kernel
         // ended the process at once and the terminal stayed without line editing and echo. The signal is named, never a raw value
-        [TestCase("SIGTERM", false, 143)]
-        [TestCase("SIGTERM", true, 143)]
-        [TestCase("SIGHUP", false, 129)]
-        [TestCase("SIGHUP", true, 129)]
-        public void Interactive_ASignalThatEndsTheConsole_WhileItReadsAKey_LeavesTheTerminalExactlyAsItWas(string SignalName, bool Mark, int Expected)
+        //since D166 the console's start without arguments on a terminal is the interactive console: the same cases without
+        //arguments; Mark: the mark moved from the first choice (marked at once) to the second
+        [TestCase("--interactive", "SIGTERM", false, 143)]
+        [TestCase("--interactive", "SIGTERM", true, 143)]
+        [TestCase("--interactive", "SIGHUP", false, 129)]
+        [TestCase("--interactive", "SIGHUP", true, 129)]
+        [TestCase("", "SIGTERM", false, 143)]
+        [TestCase("", "SIGTERM", true, 143)]
+        [TestCase("", "SIGHUP", false, 129)]
+        [TestCase("", "SIGHUP", true, 129)]
+        public void Interactive_ASignalThatEndsTheConsole_WhileItReadsAKey_LeavesTheTerminalExactlyAsItWas(string Arguments, string SignalName, bool Mark, int Expected)
         {
             using ConsoleProcess Console = OnTerminal();
-            Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Console.StartOnTerminalThenSettings(Split(Arguments), 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
             ReadingOnAnEchoingTerminal(Console, Choose);
+            Assert.That(Console.WaitFor("\r> 1. Status"), Is.True, Console.Out);
             if (Mark)
             {
-                Console.Type(Up);
-                Assert.That(Console.WaitFor("\r> 11. Exit"), Is.True, Console.Out);
+                Console.Type(Down);
+                Assert.That(Console.WaitFor("\r> 2. Notifications"), Is.True, Console.Out);
             }
             Assert.That(Console.WaitUntilReadingAKey(), Is.True, "the console reads a key: " + Console.TerminalSettingsNow());
 
@@ -1513,12 +1797,14 @@ namespace CampertronWebTests
 
         // a signal before the console has read anything (its title written, its first read not yet begun or just begun): whatever
         // the moment, the terminal is never left otherwise than it was
-        [TestCase("SIGTERM", 143)]
-        [TestCase("SIGHUP", 129)]
-        public void Interactive_ASignalBeforeTheFirstRead_LeavesTheTerminalAsItWas(string SignalName, int Expected)
+        [TestCase("--interactive", "SIGTERM", 143)]
+        [TestCase("--interactive", "SIGHUP", 129)]
+        [TestCase("", "SIGTERM", 143)]
+        [TestCase("", "SIGHUP", 129)]
+        public void Interactive_ASignalBeforeTheFirstRead_LeavesTheTerminalAsItWas(string Arguments, string SignalName, int Expected)
         {
             using ConsoleProcess Console = OnTerminal();
-            Console.StartOnTerminalThenSettings(new[] { "--interactive" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Console.StartOnTerminalThenSettings(Split(Arguments), 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
             Assert.That(Console.WaitFor(InteractiveWording.Title), Is.True, Console.Out);
 
             Console.Signal(SignalName.Substring(3));
@@ -1531,16 +1817,17 @@ namespace CampertronWebTests
             Assert.That(Console.ConsolePid(), Is.Null, "no console left");
         }
 
-        // TD-72 (D142) in the start without arguments too: its menu (ER-21, unchanged) reads keys with the cursor hidden; SIGTERM and
-        // SIGHUP at it now leave the terminal's settings as they were and the cursor shown again (its last hide followed by a show),
-        // as the menu's own Exit always did. A first start in this test's own data folder (the data prepared there, outputTo
-        // Console); the menu's cursor-position queries answered as a terminal answers them
+        // TD-72 (D142) in the classic start too (without arguments until D166, --classic since): its menu (ER-21, unchanged) reads
+        // keys with the cursor hidden; SIGTERM and SIGHUP at it now leave the terminal's settings as they were and the cursor
+        // shown again (its last hide followed by a show), as the menu's own Exit always did. A first start in this test's own
+        // data folder (the data prepared there, outputTo Console); the menu's cursor-position queries answered as a terminal
+        // answers them
         [TestCase("SIGTERM", 143)]
         [TestCase("SIGHUP", 129)]
-        public void WithoutArguments_ASignalAtTheMenu_LeavesTheTerminalAsItWas_AndTheCursorShown(string SignalName, int Expected)
+        public void Classic_ASignalAtTheMenu_LeavesTheTerminalAsItWas_AndTheCursorShown(string SignalName, int Expected)
         {
             using ConsoleProcess Console = OnTerminal();
-            Console.StartOnTerminalThenSettings(Array.Empty<string>(), 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
+            Console.StartOnTerminalThenSettings(new[] { "--classic" }, 100, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
             const string Query = "\u001b[6n";
             int Answered = 0;
             var Watch = Stopwatch.StartNew();
@@ -1576,7 +1863,7 @@ namespace CampertronWebTests
             Console.StartOnTerminal(new[] { "--interactive" }, 100, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
             Reading(Console, Choose);
             Console.Type(Down);
-            Assert.That(Console.WaitFor("\r> 1. Status"), Is.True, Console.Out);
+            Assert.That(Console.WaitFor("\r> 2. Notifications"), Is.True, Console.Out);
             int? Pid = Console.ConsolePid();
             Assert.That(Pid, Is.Not.Null);
             //the terminal goes away: script, the terminal's other end, is killed

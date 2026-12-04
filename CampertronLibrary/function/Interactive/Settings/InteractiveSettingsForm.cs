@@ -145,7 +145,10 @@ namespace CampertronLibrary.function.Interactive.Settings
                 }
                 ShowState();
                 List<Choice> Choices = BuildChoices();
-                PromptResult<int> Picked = Prompts.Choose(Safe(Form.FileName), Choices.Select(C => C.Label).ToList());
+                //since D166: the first choice marked (a field to change, Create, Reload: each asks before it changes anything), but not
+                //while the file changed on disk: the first choice then resolves the conflict at once (Apply my changes, Use the version
+                //on disk), which a stray Enter must never do
+                PromptResult<int> Picked = Prompts.Choose(Safe(Form.FileName), Choices.Select(C => C.Label).ToList(), Form.HasConflict ? ChoiceStart.NothingMarked : ChoiceStart.FirstMarked);
                 Step Next = Picked.End switch
                 {
                     PromptEnd.Answered => Choices[Picked.Value].Run(),
@@ -588,7 +591,8 @@ namespace CampertronLibrary.function.Interactive.Settings
         {
             Prompts.Say(W.Now(Field.Selected == null ? W.Empty : Visible(Field.Selected.Label)));
             Prompts.Say(W.ChoiceHow);
-            PromptResult<int> Answer = Prompts.Choose(Field.AccessibleName, Field.Choices.Select(C => Visible(C.Label)).ToList());
+            //a setting's value: the first one is no default, and Enter alone would change the value at once, so nothing is marked (D166)
+            PromptResult<int> Answer = Prompts.Choose(Field.AccessibleName, Field.Choices.Select(C => Visible(C.Label)).ToList(), ChoiceStart.NothingMarked);
             if (!Answer.IsAnswered)
             {
                 return Unanswered(Answer);
@@ -616,16 +620,16 @@ namespace CampertronLibrary.function.Interactive.Settings
                 var Choices = new List<Choice> { new Choice(List.AddLabel, () => AddRow(List)) };
                 if (List.Rows.Count > 0)
                 {
-                    Choices.Add(new Choice(W.ChangeItem(List.ItemName), () => OnRow(List, Row => ChangeRow(List, Row))));
-                    Choices.Add(new Choice(W.RemoveItem(List.ItemName), () => OnRow(List, Row => Command(Row.RemoveCommand!))));
+                    Choices.Add(new Choice(W.ChangeItem(List.ItemName), () => OnRow(List, Row => ChangeRow(List, Row), ChoiceStart.FirstMarked)));
+                    Choices.Add(new Choice(W.RemoveItem(List.ItemName), () => OnRow(List, Row => Command(Row.RemoveCommand!), ChoiceStart.NothingMarked)));
                 }
                 if (List.Rows.Count > 1)
                 {
-                    Choices.Add(new Choice(W.MoveUp(List.ItemName), () => OnRow(List, Row => Command(Row.UpCommand!))));
-                    Choices.Add(new Choice(W.MoveDown(List.ItemName), () => OnRow(List, Row => Command(Row.DownCommand!))));
+                    Choices.Add(new Choice(W.MoveUp(List.ItemName), () => OnRow(List, Row => Command(Row.UpCommand!), ChoiceStart.NothingMarked)));
+                    Choices.Add(new Choice(W.MoveDown(List.ItemName), () => OnRow(List, Row => Command(Row.DownCommand!), ChoiceStart.NothingMarked)));
                 }
                 Choices.Add(new Choice(W.Done, () => Step.Back));
-                PromptResult<int> Picked = Prompts.Choose(List.AccessibleName, Choices.Select(C => C.Label).ToList());
+                PromptResult<int> Picked = Prompts.Choose(List.AccessibleName, Choices.Select(C => C.Label).ToList(), ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return Step.EndOfInput;
@@ -678,11 +682,12 @@ namespace CampertronLibrary.function.Interactive.Settings
             return Step.Stay;
         }
 
-        // which row: chosen by its number among the rows as they are shown
-        private Step OnRow(ListSettingField List, Func<ListRow, Step> Then)
+        // which row: chosen by its number among the rows as they are shown. Start (D166): the first row marked for a change (a
+        // question follows), nothing marked for a removal or a move, which Enter alone would make at once
+        private Step OnRow(ListSettingField List, Func<ListRow, Step> Then, ChoiceStart Start)
         {
             List<ListRow> Rows = List.Rows.ToList();
-            PromptResult<int> Picked = Prompts.Choose(W.WhichItem(List.ItemName), Rows.Select(R => R.AccessibleName + ": " + RowValue(R)).ToList());
+            PromptResult<int> Picked = Prompts.Choose(W.WhichItem(List.ItemName), Rows.Select(R => R.AccessibleName + ": " + RowValue(R)).ToList(), Start);
             if (!Picked.IsAnswered)
             {
                 return Unanswered(Picked);
@@ -759,7 +764,8 @@ namespace CampertronLibrary.function.Interactive.Settings
         {
             Prompts.Heading(Access.ConfirmationHeading);
             Prompts.Say(MessageSeverity.AccessibleText(Access.ConfirmationText, MessageSeverity.Warning));
-            PromptResult<int> Picked = Prompts.Choose(Form.FileName, new[] { Access.ConfirmLabel, Access.CancelConfirmationLabel });
+            //the first choice saves with the password off while the web UI listens on the network: never marked (D166)
+            PromptResult<int> Picked = Prompts.Choose(Form.FileName, new[] { Access.ConfirmLabel, Access.CancelConfirmationLabel }, ChoiceStart.NothingMarked);
             if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
             {
                 return Step.EndOfInput;

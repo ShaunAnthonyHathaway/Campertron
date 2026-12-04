@@ -259,9 +259,11 @@ namespace CampertronLibrary.function.Interactive.Searches
         }
 
         // a screen's choices asked; the end of the input ends the form, Esc or Ctrl+C goes back to the screen above it
-        private Step Screen(string Title, List<Choice> Choices)
+        // Start (D166): the first choice marked on a screen whose choices open a question or another screen; nothing marked on
+        // one whose choices check and uncheck (the days, a filter's values), where Enter alone would change the first at once
+        private Step Screen(string Title, List<Choice> Choices, ChoiceStart Start)
         {
-            PromptResult<int> Picked = Prompts.Choose(Title, Choices.Select(C => C.Label).ToList());
+            PromptResult<int> Picked = Prompts.Choose(Title, Choices.Select(C => C.Label).ToList(), Start);
             if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
             {
                 return Step.EndOfInput;
@@ -327,7 +329,7 @@ namespace CampertronLibrary.function.Interactive.Searches
                 }));
             }
             Choices.Add(new Choice(W.Done, () => Step.Back));
-            return Screen(SW.WeekdaysHeading, Choices);
+            return Screen(SW.WeekdaysHeading, Choices, ChoiceStart.NothingMarked);
         });
 
         // ---- the campground ----
@@ -353,7 +355,7 @@ namespace CampertronLibrary.function.Interactive.Searches
                 Choices.Add(new Choice(SW.Plain(SW.CampgroundIdLabel), () => TypeCampgroundId(Picker)));
             }
             Choices.Add(new Choice(W.Done, () => Step.Back));
-            return Screen(Picker.AccessibleName, Choices);
+            return Screen(Picker.AccessibleName, Choices, ChoiceStart.FirstMarked);
         });
 
         // the form's find (each word in a name, city, state or park, or an exact ID), its summary, its first matches by
@@ -376,7 +378,8 @@ namespace CampertronLibrary.function.Interactive.Searches
                 return Step.Stay;
             }
             Prompts.Say(W.ChooseCampgroundHow);
-            PromptResult<int> Picked = Prompts.Choose(SW.CampgroundsName, Listed.Select(Entry => Safe(Entry.AccessibleName)).ToList());
+            //the search's campground: Enter alone would set the first match at once, so nothing is marked (D166)
+            PromptResult<int> Picked = Prompts.Choose(SW.CampgroundsName, Listed.Select(Entry => Safe(Entry.AccessibleName)).ToList(), ChoiceStart.NothingMarked);
             if (!Picked.IsAnswered)
             {
                 return Unanswered(Picked);
@@ -436,7 +439,7 @@ namespace CampertronLibrary.function.Interactive.Searches
                 Choices.Add(new Choice(SW.RetryChoices, () => Command(Search.RetryChoicesCommand)));
             }
             Choices.Add(new Choice(W.Done, () => Step.Back));
-            return Screen(SW.FiltersHeading, Choices);
+            return Screen(SW.FiltersHeading, Choices, ChoiceStart.FirstMarked);
         });
 
         // one include or exclude list: its state, the values it holds, and the selector's own actions
@@ -490,7 +493,7 @@ namespace CampertronLibrary.function.Interactive.Searches
                 Choices.Add(new Choice(SW.RetryChoices, () => Command(Search.RetryChoicesCommand)));
             }
             Choices.Add(new Choice(W.Done, () => Step.Back));
-            return Screen(Selector.AccessibleName, Choices);
+            return Screen(Selector.AccessibleName, Choices, ChoiceStart.FirstMarked);
         });
 
         // the campground's values by number, each as the selector names it (checked, partly checked or not), with the find,
@@ -526,7 +529,7 @@ namespace CampertronLibrary.function.Interactive.Searches
                         Choices.Add(new Choice(SW.ClearShown, () => Command(Selector.ClearShownCommand)));
                     }
                     Choices.Add(new Choice(W.Done, () => Step.Back));
-                    return Screen(Selector.ListName, Choices);
+                    return Screen(Selector.ListName, Choices, ChoiceStart.NothingMarked);
                 });
             }
             finally
@@ -566,7 +569,8 @@ namespace CampertronLibrary.function.Interactive.Searches
         private Step RemoveValue(FilterSelectorField Selector)
         {
             List<FilterCustomRow> Others = Selector.OtherValues.Where(Other => Other.RemoveCommand.CanExecute(null)).ToList();
-            PromptResult<int> Picked = Prompts.Choose(W.WhichValue, Others.Select(Other => Safe(Other.AccessibleName)).ToList());
+            //a value to remove: Enter alone would remove the first at once, so nothing is marked (D166)
+            PromptResult<int> Picked = Prompts.Choose(W.WhichValue, Others.Select(Other => Safe(Other.AccessibleName)).ToList(), ChoiceStart.NothingMarked);
             if (!Picked.IsAnswered)
             {
                 return Unanswered(Picked);

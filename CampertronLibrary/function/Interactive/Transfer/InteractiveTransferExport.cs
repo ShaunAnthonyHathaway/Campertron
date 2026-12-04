@@ -206,7 +206,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Actions.Add(() => Next.Continue);
                 Options.Add(W.BackToExportAndImport);
                 Actions.Add(() => Next.Back);
-                PromptResult<int> Picked = Prompts.Choose(Title, Options);
+                //the files and secrets check and uncheck: nothing is marked (D166)
+                PromptResult<int> Picked = Prompts.Choose(Title, Options, ChoiceStart.NothingMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return Next.EndOfInput;

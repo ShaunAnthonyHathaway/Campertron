@@ -24,12 +24,21 @@ Searches of single nights (`consecutiveDays: 1`) are unchanged.
 
 ### A new search starts blank
 
-**New search** no longer copies the Zion example. It writes a search that is not enabled, without a name, a campground or a number of people; the form warns until you fill it in, and a search without a campground is skipped. The example search is still created by the console without arguments, and only when it searches while you have no search file at all.
+**New search** no longer copies the Zion example. It writes a search that is not enabled, without a name, a campground or a number of people; the form warns until you fill it in, and a search without a campground is skipped. The example search is still created by the classic console, and only when it searches while you have no search file at all.
+
+### `CampertronConsole` in a terminal opens the interactive console
+
+In 0.3.0, `CampertronConsole` without arguments started the classic console: `General.yaml`'s `outputTo` decided between its four-choice menu and the Monitoring. In 0.4.0 the same command in a terminal opens the interactive console, with its first choice, **Status**, marked: Enter takes it, the arrows move the mark, and a number always works. It starts nothing by itself, also with `outputTo: Email` or `Ntfy`.
+
+- **For the Monitoring in a terminal** (also in `tmux` or `screen`), start `CampertronConsole --monitor`: the Monitoring alone, as before with `outputTo: Email` or `Ntfy`.
+- **For the classic console in a terminal**, start `CampertronConsole --classic`: the same menu (**Search**, **Refresh Ridb Data (slow)**, **View Config**, **Exit**), or the Monitoring with `outputTo: Email` or `Ntfy`.
+- **Without a terminal nothing changes:** a service, a script, a scheduled task or a start with its input or output redirected still gets the classic start, so an unattended Monitoring with `outputTo: Email` or `Ntfy` starts as before. So does the container, with or without `-t`. To say it explicitly, start the service or the container with `--monitor`: 0.4.0 starts the Monitoring alone with it, and earlier versions ignore it.
+- **`CampertronConsole --interactive`** still opens the interactive console, as `CampertronConsole` now does in a terminal.
 
 ### Other things you may notice
 
 - **The desktop app has a fifth tab, Monitoring,** between Results and Settings, with the guided setup. The app still never monitors by itself.
-- **`CampertronConsole --interactive` and `--help` are new.** In 0.3.0 these arguments were ignored and started the console as without arguments. The start without arguments is unchanged.
+- **`CampertronConsole --interactive`, `--classic`, `--monitor` and `--help` are new.** In 0.3.0 these arguments were ignored and started the console as without arguments.
 - **The console's Search gives up on a month after three tries** and lists it as not checked, where 0.3.0 could keep trying a busy recreation.gov without limit. The Monitoring's own checks are unchanged.
 - **A save that the operating system refuses** now says what kind of problem it was and names the file, without the folder's path.
 - **A search whose `campgroundID` has a character other than a letter, a digit or a hyphen** is no longer sent to recreation.gov. Its warning says that the campground ID is not a number.

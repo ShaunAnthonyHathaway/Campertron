@@ -24,7 +24,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
             + "Choose Guided setup in the main menu to go on where the saved files say.";
         // the settings folder is needed before anything can be set up (the console never creates it)
         public const string NoFolder = "This computer gives Campertron no folder for its settings, so there is nothing to set up here.";
-        public const string FolderMissing = "The settings folder does not exist yet, so there is nothing to set up here. A start without arguments, or the desktop app, creates it.";
+        public const string FolderMissing = "The settings folder does not exist yet, so there is nothing to set up here. CampertronConsole --classic, or the desktop app, creates it.";
         // ---- a first setup (since D130, PT1): the settings folder offered, created only after a y ----
         public const string SetUpExplanation = "The settings folder does not exist yet. Guided setup can create it now, as Campertron's first start does: the settings folder and the cache folder, "
             + "General.yaml with its starting settings (outputTo: Console, no automatic refresh), Email.yaml with sample settings to fill in later, and the campground data that comes with Campertron. "
@@ -35,7 +35,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
         public const string SetUpDone = "The settings folder was created. Guided setup goes on with the saved files.";
         public const string FolderAppeared = "The settings folder exists now (another program created it), so nothing was created here. Guided setup goes on with the saved files.";
         public static string SetUpFailed(string Kind) => "The settings folder could not be created because of a problem (" + Kind + "). "
-            + "What was created stays; choose Guided setup again to go on, or start Campertron without arguments.";
+            + "What was created stays; choose Guided setup again to go on, or start CampertronConsole --classic.";
         public const string ContainerFolderMissing = "The settings folder was not found, so there is nothing to set up here. In a container, mount the settings folder at /config.";
 
         // a step in the list of steps: "Step N of 4", its name and its state in words (GuidedSetupWording.StepOf, StepState), never
@@ -62,7 +62,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
         public const string OtherSettingsProblem = "A problem above is in a setting this step does not show: fix it in Searches, in the main menu.";
         public static string SetUp(string File) => GuidedSetupWording.SetUpThisSearch + ": " + File;
         public const string DataMissing = "The campground data is not prepared yet, so campgrounds can't be listed, found or checked here. "
-            + "Refresh or install campground data downloads it from Recreation.gov (about 570 MB) and installs it, after a y; a start without arguments, or the desktop app, prepares the copy that comes with Campertron.";
+            + "Refresh or install campground data downloads it from Recreation.gov (about 570 MB) and installs it, after a y; CampertronConsole --classic, or the desktop app, prepares the copy that comes with Campertron.";
         public const string DataUnreadableHow = "Refresh or install campground data replaces it, after a y.";
         public const string RefreshLabel = "Refresh or install campground data";
 
@@ -72,7 +72,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
             + "it does not start the monitoring. This console monitors only after you choose Start the monitoring (the next step offers it, and so does Monitoring in the main menu) "
             + "and only while it is open; it then checks your enabled searches every minute and "
             + (Method == GuidedSetupMethod.Email ? "emails new openings (and sends them with ntfy too when Ntfy.yaml turns ntfy on)." : "sends new openings with ntfy.")
-            + " From then on CampertronConsole started without arguments monitors by itself instead of opening its menu, and so do web mode and the container's headless monitoring.";
+            + " From then on CampertronConsole --monitor (for a service or a container), CampertronConsole --classic and CampertronConsole started without a terminal monitor by themselves instead of opening a menu, and so do web mode and the container's headless monitoring.";
         public static string TurnOnQuestion(GuidedSetupMethod Method) => "Save outputTo: " + GuidedSetupStatus.OutputOf(Method) + " in General.yaml now?";
         public const string NothingSaved = "Nothing was saved.";
         public const string TurnOnUnavailable = "Turn the monitoring on is not offered yet: the monitoring would refuse the saved files. Fix the problems listed first.";
@@ -89,7 +89,7 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
             + "To start it now, choose Start the monitoring; Monitoring in the main menu then shows how it goes.";
         public const string MonitoringRunningChanged = "It runs with the settings and search files it read when it started: choose Restart in Monitoring, in the main menu, so that it reads your changes.";
         public const string DoneChoices = "What next";
-        public const string ElsewhereNote = "A monitoring that runs elsewhere (CampertronConsole started without arguments, web mode, the desktop app or a container) read the files when it started: restart it so that it uses them.";
+        public const string ElsewhereNote = "A monitoring that runs elsewhere (CampertronConsole --monitor, --classic or without a terminal, web mode, the desktop app or a container) read the files when it started: restart it so that it uses them.";
 
         // the console's sentence in the shared orchestration
         internal static readonly GuidedSetupHostWords Host = new GuidedSetupHostWords

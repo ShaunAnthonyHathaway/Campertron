@@ -124,10 +124,18 @@ namespace CampertronUnitTests.function.Base
         public void TheReadme_NamesEveryInterfaceAndFeatureArea_AndLinksEachGuide()
         {
             string Readme = Read("README.md");
-            foreach (string Word in new[] { "Campgrounds", "Searches", "Results", "Monitoring", "Guided setup", "Export", "Import", "Beam", "--interactive", "--web",
+            foreach (string Word in new[] { "Campgrounds", "Searches", "Results", "Monitoring", "Guided setup", "Export", "Import", "Beam", "--interactive", "--classic", "--monitor", "--web",
                 "desktop app", "web UI", "Docker", "ntfy", "Stay at one campsite without moving" })
             {
                 Assert.That(Readme, Does.Contain(Word), "README.md names " + Word);
+            }
+            //the table of interfaces gives each one's start in its own row (since D166 the start without arguments in a terminal,
+            //the unattended Monitoring's --monitor and the classic console's --classic among them), not just the word somewhere
+            foreach (string Row in new[] { "| **Desktop app** | `CampertronGUI` |", "| **Web UI** | `CampertronConsole --web` |",
+                "| **Interactive console** | `CampertronConsole` in a terminal |", "| **Unattended Monitoring** | `CampertronConsole --monitor` |",
+                "| **Classic console** | `CampertronConsole --classic` |" })
+            {
+                Assert.That(Readme, Does.Contain(Row), "README.md's table of interfaces has the row " + Row);
             }
             foreach (string GuideFile in Directory.GetFiles(Repo("docs"), "*.md", SearchOption.TopDirectoryOnly))
             {
@@ -156,7 +164,12 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Regex.IsMatch(Text, @"New search[^\n]{0,200}\bblank\b|\bblank\b[^\n]{0,200}New search", RegexOptions.IgnoreCase), Is.True,
                     "New search and blank in one passage");
             }
-            Assert.That(Guide("searches.md"), Does.Contain("ZionConfig.yaml").And.Contain("console without arguments"));
+            //since D166 the start without arguments in a terminal is the interactive console: the example comes from the classic one
+            Assert.That(Guide("searches.md"), Does.Contain("ZionConfig.yaml").And.Contain("classic console (`CampertronConsole --classic`)"));
+            //D166: the unattended Monitoring has its own documented start, in the console guide and in each container recipe
+            Assert.That(Guide("console.md"), Does.Contain("## Unattended Monitoring").And.Contain("| `CampertronConsole --monitor` |"));
+            Assert.That(Guide("docker.md"), Does.Contain("campertronconsole:<version> --monitor").And.Contain("command: [\"--monitor\"]"));
+            Assert.That(Read("examples", "notifications", "docker", "compose.yaml"), Does.Contain("command: [\"--monitor\"]"));
             Assert.That(Yaml.BlankSearchConfig().AutoRun, Is.False);
             Assert.That(Yaml.BlankSearchConfig().CampgroundID, Is.Null);
         }
@@ -686,7 +699,8 @@ namespace CampertronUnitTests.function.Base
         public void TheCandidateTestingPlan_IsAPlan_ThatRepeatsNoAutomatedCheckByHand()
         {
             string Plan = Read("docs", "ai-context", "v0.4.0-candidate-testing.md");
-            Assert.That(Plan, Does.Contain("Nothing in it has been run, no candidate exists, and nothing here is marked passed"));
+            //since D166: candidate #204 existed and was rejected before any CT was recorded; still no result, no candidate under test
+            Assert.That(Plan, Does.Contain("Nothing in it has been run to a result, no candidate is under test, and nothing here is marked passed"));
             string Tests = Regex.Match(Plan, "## The personal tests\n(.*?)\n### What the personal tests don't include", RegexOptions.Singleline).Groups[1].Value;
             Assert.That(Tests, Is.Not.Empty);
             int Rows = Regex.Matches(Tests, @"^\| CT\d{2} \|", RegexOptions.Multiline).Count;

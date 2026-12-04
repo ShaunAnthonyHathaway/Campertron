@@ -4,7 +4,8 @@ The console is published on the [GitHub Container Registry](https://github.com/S
 
 The container has two modes:
 
-- **Without arguments** it monitors, as the [console without arguments](console.md#the-console-without-arguments) does with `outputTo: Email` or `Ntfy`. With any other `outputTo` it stops with an error: the console's menu isn't available in a container.
+- **With `--monitor`** it monitors, as [`CampertronConsole --monitor`](console.md#unattended-monitoring) does with `outputTo: Email` or `Ntfy`, with or without `-t`. With any other `outputTo` it stops with an error. Images before 0.4.0 ignore `--monitor` and monitor the same way.
+- **Without arguments** it monitors too, as in earlier versions: the [classic console](console.md#the-classic-console)'s start, which with any other `outputTo` stops with an error, since the console's menu isn't available in a container.
 - **With `--web`** it runs the [web UI](web-ui.md), which also runs the Monitoring.
 
 ## The folders
@@ -64,10 +65,10 @@ Put `General.yaml` with `outputTo: Email` or `Ntfy`, `Email.yaml` or `Ntfy.yaml`
 docker run -d --name campertron \
   --volume ~/campertron/config:/config \
   --volume ~/campertron/cache:/cache \
-  ghcr.io/shaunanthonyhathaway/campertronconsole:<version>
+  ghcr.io/shaunanthonyhathaway/campertronconsole:<version> --monitor
 ```
 
-`docker logs -f campertron` shows one line for every check and notification. If the container stops right after it starts, `docker logs campertron` says why. This mode has no health check.
+With Docker Compose, give the same argument as `command: ["--monitor"]` ([an example with secrets](../examples/notifications/docker/compose.yaml)). `docker logs -f campertron` shows one line for every check and notification. If the container stops right after it starts, `docker logs campertron` says why. This mode has no health check.
 
 Don't run this container and a web UI container on the same `/config` at the same time: only one of them can monitor it.
 

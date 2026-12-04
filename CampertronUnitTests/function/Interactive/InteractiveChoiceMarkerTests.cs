@@ -89,8 +89,11 @@ namespace CampertronUnitTests.function.Interactive
 
         private static readonly string[] Five = { "Alpha", "Bravo", "Charlie", "Delta", "Echo" };
 
-        private PromptResult<int> Choose(ConsoleTerminal T, IReadOnlyList<string>? Options = null, int? Attempts = InteractivePrompts.DefaultAttempts) =>
-            new InteractivePrompts(T).Choose("Pick one", Options ?? Five, Attempts);
+        // Start: phase 19a's tests below are of a choice that starts with nothing marked (ChoiceStart.NothingMarked, D166's
+        // exceptions); D166's own tests of a menu that starts on its first choice pass ChoiceStart.FirstMarked
+        private PromptResult<int> Choose(ConsoleTerminal T, IReadOnlyList<string>? Options = null, int? Attempts = InteractivePrompts.DefaultAttempts,
+            ChoiceStart Start = ChoiceStart.NothingMarked) =>
+            new InteractivePrompts(T).Choose("Pick one", Options ?? Five, Start, Attempts);
 
         private string Written => Out.ToString();
         // what the terminal shows in the end, line by line: each mark's write (up, the row, down, back to the answer's column)
@@ -396,6 +399,254 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Written.Contains("sx", StringComparison.Ordinal), Is.False, "the secret is never written back");
         }
 
+        // ---- D166: a menu that starts on its first choice (ChoiceStart.FirstMarked) ----
+
+        private PromptResult<int> First(ConsoleTerminal T, IReadOnlyList<string>? Options = null) => Choose(T, Options, Start: ChoiceStart.FirstMarked);
+
+        [Test]
+        public void D166_FirstMarked_MarksTheFirstChoice_AsSoonAsTheMenuIsShown_BeforeAnyKey()
+        {
+            First(Terminal(Array.Empty<ConsoleKeyInfo>()));
+
+            string W = Written;
+            string Question = "Choose a number from 1 to 5: ";
+            string After = W.Substring(W.IndexOf(Question, StringComparison.Ordinal) + Question.Length);
+            //the first choice's row written again with its marker and the cursor back at the answer: exactly Down's first write
+            //from nothing marked (phase 19a's), before the first key; then the end of the input
+            Assert.That(After, Is.EqualTo(Esc + "[5A\r> 1. Alpha" + Esc + "[5B" + Esc + "[30G" + Environment.NewLine));
+            Assert.That(W.IndexOf("  1. Alpha", StringComparison.Ordinal), Is.LessThan(W.IndexOf(Question, StringComparison.Ordinal)), "the choices written as always, then marked");
+        }
+
+        [Test]
+        public void D166_FirstMarked_EnterAlone_TakesTheFirstChoice_WrittenBackAsIfTyped()
+        {
+            PromptResult<int> Result = First(Terminal(new[] { Enter }));
+
+            Assert.That((Result.End, Result.Value), Is.EqualTo((PromptEnd.Answered, 0)));
+            Assert.That(Transcript, Does.Contain("Choose a number from 1 to 5: 1" + Environment.NewLine));
+            Assert.That(Written, Does.Not.Contain(InteractiveWording.NoChoice(5)));
+        }
+
+        [TestCase(0, 1)]
+        [TestCase(1, 2)]
+        [TestCase(2, 3)]
+        [TestCase(4, 5)]
+        [TestCase(9, 5)]
+        public void D166_FirstMarked_DownMovesFromTheFirst_AndStopsAtTheLast(int Downs, int Expected)
+        {
+            PromptResult<int> Result = First(Terminal(Repeat(Down, Downs).Append(Enter)));
+
+            Assert.That(Result.Value, Is.EqualTo(Expected - 1));
+            Assert.That(Transcript, Does.Contain("Choose a number from 1 to 5: " + Expected + Environment.NewLine));
+        }
+
+        [Test]
+        public void D166_FirstMarked_DownToTheSecond_WritesTheFirstUnmarked_AndTheSecondMarked()
+        {
+            First(Terminal(new[] { Down, Enter }));
+
+            string W = Written;
+            string Question = "Choose a number from 1 to 5: ";
+            string After = W.Substring(W.IndexOf(Question, StringComparison.Ordinal) + Question.Length);
+            Assert.That(After, Is.EqualTo(
+                Esc + "[5A\r> 1. Alpha" + Esc + "[5B" + Esc + "[30G" +
+                Esc + "[5A\r  1. Alpha" + Esc + "[5B" + Esc + "[30G" +
+                Esc + "[4A\r> 2. Bravo" + Esc + "[4B" + Esc + "[30G" +
+                "2" + Environment.NewLine));
+        }
+
+        [TestCase(1)]
+        [TestCase(3)]
+        public void D166_FirstMarked_UpAtTheFirstChoice_StaysThere_NothingMoreWritten(int Ups)
+        {
+            PromptResult<int> Result = First(Terminal(Repeat(Up, Ups).Append(Enter)));
+
+            Assert.That(Result.Value, Is.EqualTo(0), "the mark stops at the first choice: it does not wrap to the last");
+            Assert.That(Regex.Matches(Written, MarkWrite).Count, Is.EqualTo(1), "only the first mark: Up at the first choice writes nothing");
+        }
+
+        [Test]
+        public void D166_FirstMarked_DownThenUp_ReturnsToTheFirst()
+        {
+            Assert.That(First(Terminal(new[] { Down, Down, Up, Up, Enter })).Value, Is.EqualTo(0));
+        }
+
+        [TestCase("1", 0)]
+        [TestCase("3", 2)]
+        [TestCase("5", 4)]
+        public void D166_FirstMarked_ATypedNumber_StillWins(string Number, int Expected)
+        {
+            Assert.That(First(Terminal(Typed(Number).Append(Enter))).Value, Is.EqualTo(Expected));
+            Out.GetStringBuilder().Clear();
+            Assert.That(First(Terminal(new[] { Down, Down }.Concat(Typed(Number)).Append(Enter))).Value, Is.EqualTo(Expected), "after arrows too");
+        }
+
+        [Test]
+        public void D166_FirstMarked_EveryNumberAndItsMark_GiveTheSameChoice()
+        {
+            for (int N = 1; N <= Five.Length; N++)
+            {
+                int Typed_ = First(Terminal(Typed(N.ToString()).Append(Enter))).Value;
+                int ByDown = First(Terminal(Repeat(Down, N - 1).Append(Enter))).Value;
+                Assert.That((Typed_, ByDown), Is.EqualTo((N - 1, N - 1)), "choice " + N);
+            }
+        }
+
+        [Test]
+        public void D166_FirstMarked_AnAnswerThatCantBeUsed_IsToldAsBefore_AndTheNextRoundStartsOnTheFirstChoiceAgain()
+        {
+            PromptResult<int> Result = First(Terminal(new[] { Down, Char('9'), Enter, Enter }));
+
+            Assert.That(Written, Does.Contain(InteractiveWording.NotAChoice(5)), "the typed 9 is the answer, not the mark");
+            Assert.That(Result.Value, Is.EqualTo(0), "the new round starts on the first choice: Enter alone takes it");
+            Assert.That(Regex.Matches(Written, Regex.Escape("\r> 1. Alpha")).Count, Is.EqualTo(2), "marked at the start of each round");
+        }
+
+        [TestCaseSource(nameof(NoMark))]
+        public void D166_FirstMarked_WhereTheTerminalCantShowAMark_NothingIsMarked_AndEnterAsksForANumber(ConsoleUi.Capabilities With)
+        {
+            PromptResult<int> Result = First(Terminal(new[] { Enter, Char('3'), Enter }, With));
+
+            Assert.That(Result.Value, Is.EqualTo(2));
+            Assert.That(Sequences(Written), Is.Zero, "no control sequence: the choices as they always were");
+            Assert.That(Written, Does.Contain(InteractiveWording.NoChoice(5)), "Enter alone chose nothing");
+        }
+
+        [Test]
+        public void D166_FirstMarked_AHeightNotReported_TooFewRows_OrAWidthNotCertain_MarksNothing()
+        {
+            First(Terminal(new[] { Enter, Char('1'), Enter }, Height: () => 0));
+            Assert.That(Sequences(Written), Is.Zero, "height not known");
+
+            Out.GetStringBuilder().Clear();
+            First(Terminal(new[] { Enter, Char('1'), Enter }, Height: () => 6), Five);
+            Assert.That(Sequences(Written), Is.Zero, "a list taller than the screen");
+
+            Out.GetStringBuilder().Clear();
+            First(Terminal(new[] { Enter, Char('1'), Enter }), new[] { "東京.yaml", "Plain" });
+            Assert.That(Sequences(Written), Is.Zero, "text whose width on the screen is not certain");
+
+            Out.GetStringBuilder().Clear();
+            First(Terminal(new[] { Enter, Char('1'), Enter }, Caps(Width: 29), Width: () => 29), Five);
+            Assert.That(Sequences(Written), Is.Zero, "a question ending exactly at the edge");
+        }
+
+        [Test]
+        public void D166_FirstMarked_ANarrowedWindow_MarksNothing_AndTheNumbersGoOn()
+        {
+            int Columns = 100;
+            ConsoleTerminal T = Terminal(new[] { Enter, Char('2'), Enter }, Width: () => Columns);
+            Columns = 19;
+            Assert.That(First(T).Value, Is.EqualTo(1));
+            Assert.That(Sequences(Written), Is.Zero);
+            Assert.That(Written, Does.Contain(InteractiveWording.NoChoice(5)));
+        }
+
+        [Test]
+        public void D166_FirstMarked_WithColor_TheMarkedRowIsInTheHeadingColor_WithoutColorTheMarkerAlone()
+        {
+            First(Terminal(new[] { Enter }, Caps(Color: true)));
+            Assert.That(Colors, Is.EqualTo(new[] { "Green", "reset", "Green", "reset" }), "the heading, then the first choice marked");
+
+            Out.GetStringBuilder().Clear();
+            Colors.Clear();
+            First(Terminal(new[] { Enter }, Caps(Color: false)));
+            Assert.That(Colors, Is.Empty, "NO_COLOR: no color at all");
+            Assert.That(Written, Does.Contain("\r> 1. Alpha"), "the marker shows the mark without color");
+        }
+
+        [Test]
+        public void D166_FirstMarked_Esc_CtrlC_AndTheEndOfTheInput_EndTheQuestionAsBefore()
+        {
+            Assert.That(First(Terminal(new[] { Escape })).End, Is.EqualTo(PromptEnd.Cancelled));
+            Assert.That(First(Terminal(new[] { CtrlC })).End, Is.EqualTo(PromptEnd.Interrupted));
+            Assert.That(First(Terminal(new[] { CtrlD })).End, Is.EqualTo(PromptEnd.EndOfInput));
+            Assert.That(First(Terminal(Array.Empty<ConsoleKeyInfo>())).End, Is.EqualTo(PromptEnd.EndOfInput));
+        }
+
+        [Test]
+        public void D166_FirstMarked_OnceTheInputHasEnded_NothingIsMarked()
+        {
+            var P = new InteractivePrompts(Terminal(Array.Empty<ConsoleKeyInfo>()));
+            P.Continue();
+            Out.GetStringBuilder().Clear();
+
+            Assert.That(P.Choose("Pick one", Five, ChoiceStart.FirstMarked).End, Is.EqualTo(PromptEnd.EndOfInput));
+            Assert.That(Regex.IsMatch(Written, MarkWrite), Is.False, "the input ended at a continuation: no mark is written");
+        }
+
+        [Test]
+        public void D166_NothingMarked_IsPhase19asChoice_Unchanged()
+        {
+            PromptResult<int> Result = Choose(Terminal(new[] { Enter, Down, Down, Enter }), Start: ChoiceStart.NothingMarked);
+
+            Assert.That(Written, Does.Contain(InteractiveWording.NoChoice(5)), "Enter alone chose nothing");
+            Assert.That(Result.Value, Is.EqualTo(1), "Down from nothing marked marks the first, then the second");
+            Out.GetStringBuilder().Clear();
+            Assert.That(Choose(Terminal(new[] { Up, Enter }), Start: ChoiceStart.NothingMarked).Value, Is.EqualTo(4), "Up from nothing marked: the last");
+        }
+
+        // Shaun's finding on candidate #204: the main menu opened with nothing marked. Since D166 it opens on Status, marked
+        [Test]
+        public void D166_TheMainMenu_OpensWithStatusMarked_AndEnterAloneOpensStatus()
+        {
+            int Code = InteractiveConsole.Run(Session(Terminal(new[] { Enter, Enter }.Concat(Typed("11\r")))));
+
+            Assert.That(Code, Is.EqualTo(0));
+            string W = Written;
+            int Menu = W.IndexOf("Choose a number from 1 to 11: ", StringComparison.Ordinal);
+            Assert.That(Menu, Is.GreaterThan(0));
+            Assert.That(W.Substring(Menu), Does.StartWith("Choose a number from 1 to 11: " + Esc + "[11A\r> 1. Status" + Esc + "[11B" + Esc + "[31G"),
+                "Status marked as soon as the menu is shown, before a key");
+            Assert.That(Transcript, Does.Contain("Choose a number from 1 to 11: 1" + Environment.NewLine), "Enter alone took Status, written back as if typed");
+            Assert.That(Words, Does.Contain("Status"));
+            Assert.That(Words, Does.Contain(InteractiveWording.ArrowsIntroduction));
+        }
+
+        // every numbered choice in the interactive console says how it starts; the ones that start with nothing marked are
+        // exactly D166's exceptions, each where Enter alone would change something at once or confirm a risk
+        [Test]
+        public void D166_EveryNumberedChoice_SaysHowItStarts_AndTheExceptionsAreExactlyTheListedOnes()
+        {
+            string Folder = Library();
+            var NothingMarked = new Dictionary<string, int>();
+            int Calls = 0;
+            foreach (string File_ in Directory.EnumerateFiles(Folder, "*.cs", SearchOption.AllDirectories))
+            {
+                //the code only: a comment that names a start is no call's start
+                string Text = Regex.Replace(File.ReadAllText(File_), @"//[^\n]*", "");
+                foreach (Match Call in Regex.Matches(Text, @"Prompts\.Choose\(([^;]*);"))
+                {
+                    Calls++;
+                    Assert.That(Call.Groups[1].Value, Does.Match(@"ChoiceStart\.(FirstMarked|NothingMarked)|, Start\)"), Path.GetFileName(File_) + ": " + Call.Value);
+                }
+                int Count = Regex.Matches(Text, @"ChoiceStart\.NothingMarked").Count;
+                if (Count > 0 && Path.GetFileName(File_) != "InteractivePrompts.cs")
+                {
+                    NothingMarked[Path.GetFileName(File_)] = Count;
+                }
+            }
+            Assert.That(Calls, Is.EqualTo(30), "the numbered choices of the interactive console");
+            Assert.That(NothingMarked, Is.EquivalentTo(new Dictionary<string, int>
+            {
+                //the form's choices while the file changed on disk (a conflict's resolution acts at once), a setting's value,
+                //a list's row to remove or move (three), Web.yaml's save with the password off
+                ["InteractiveSettingsForm.cs"] = 6,
+                //the days, a filter's values (both check and uncheck), the campground a search gets, a value to remove
+                ["InteractiveSearchForm.cs"] = 4,
+                //Results' search files to run (check and uncheck; Start search runs without a y)
+                ["InteractiveResults.cs"] = 1,
+                //Monitoring's actions while Stop is the first (it stops without a y)
+                ["InteractiveMonitoring.cs"] = 1,
+                //Export's search files, Export's and Import's files and secrets (check and uncheck)
+                ["InteractiveTransfer.cs"] = 1,
+                ["InteractiveTransferExport.cs"] = 1,
+                ["InteractiveTransferImport.cs"] = 1,
+                //the network address Beam listens on: none is a default
+                ["InteractiveBeam.cs"] = 1
+            }));
+        }
+
         // ---- the console itself: every main-menu choice, either way ----
 
         private InteractiveSession Session(InteractiveTerminal T) =>
@@ -412,7 +663,8 @@ namespace CampertronUnitTests.function.Interactive
                 {
                     var Ran = new List<string>();
                     var Items = Real.Select(Item => new InteractiveMenuItem(Item.Label, S => { Ran.Add(Item.Label); return InteractiveStep.Exit; })).ToList();
-                    IEnumerable<ConsoleKeyInfo> Keys = Arrows ? Repeat(Down, N).Append(Enter) : Typed(N + "\r");
+                    //since D166 the main menu starts on its first choice: N - 1 presses of Down reach the Nth
+                    IEnumerable<ConsoleKeyInfo> Keys = Arrows ? Repeat(Down, N - 1).Append(Enter) : Typed(N + "\r");
                     Out.GetStringBuilder().Clear();
                     Assert.That(InteractiveConsole.Run(Session(Terminal(Keys)), Items), Is.EqualTo(0));
                     Assert.That(Ran, Is.EqualTo(new[] { Real[N - 1].Label }), (Arrows ? "arrows to " : "the number ") + N);
@@ -441,8 +693,9 @@ namespace CampertronUnitTests.function.Interactive
         [Test]
         public void TheRealMenus_AreDrivenByArrows_ExportAndImport_BackAndExit()
         {
-            //Export and Import (9) by arrows, its Back to the main menu by Up (the last), Exit by Up (the last)
-            var Keys = Repeat(Down, 9).Append(Enter).Concat(new[] { Up, Enter }).Concat(new[] { Up, Enter });
+            //Export and Import (9) by arrows, its Back to the main menu (the fifth) and Exit (the eleventh) by Down; since D166
+            //each menu starts on its first choice (8 presses reach the ninth), and Up there stays on the first
+            var Keys = Repeat(Down, 8).Append(Enter).Concat(new[] { Up }).Concat(Repeat(Down, 4)).Append(Enter).Concat(Repeat(Down, 10)).Append(Enter);
             int Code = InteractiveConsole.Run(Session(Terminal(Keys)));
 
             Assert.That(Code, Is.EqualTo(0));

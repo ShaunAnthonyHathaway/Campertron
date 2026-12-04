@@ -281,11 +281,16 @@ namespace CampertronUnitTests.function.Interactive
                 Assert.That(Terminal.Texts, Does.Contain("  " + Line_));
             }
             string Help = string.Join(" ", InteractiveWording.HelpLines);
-            Assert.That(Help, Does.Contain("CampertronConsole --interactive"));
+            //D166: the console's own start, without arguments in a terminal; --interactive kept
+            Assert.That(Help, Does.Contain("CampertronConsole opens it in a terminal, and so does CampertronConsole --interactive."));
             Assert.That(Help, Does.Contain("type the number of a choice and press Enter"));
             Assert.That(Help, Does.Contain("Esc or Ctrl+C cancels the question"));
             Assert.That(Help, Does.Contain("Exit: choose Exit."));
-            Assert.That(Help, Does.Contain("Without --interactive, CampertronConsole starts as it always has"));
+            Assert.That(Help, Does.Contain("With --classic, and without a terminal (its input or output redirected) or in a container, CampertronConsole starts the classic way of earlier versions"));
+            //D166: the first choice marked where Enter alone changes nothing at once, nothing marked where it would
+            Assert.That(Help, Does.Contain("A menu starts with its first choice marked, so Enter alone takes it"));
+            Assert.That(Help, Does.Contain("there nothing is marked until you press an arrow"));
+            Assert.That(Help, Does.Not.Contain("nothing is marked at first"));
             Assert.That(Help, Does.Contain("Missing or incomplete settings can limit what Campertron can do."));
             Assert.That(Help, Does.Contain("Notifications: Email.yaml and Ntfy.yaml"), "phase 7's Notifications (D122)");
             Assert.That(Help, Does.Contain("Nothing is saved or sent until you choose it and answer y"));
@@ -308,6 +313,8 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Help, Does.Contain("It never starts the monitoring by itself: at the end it offers Start the monitoring."));
             Assert.That(Help, Does.Contain("Export and Import: Export writes the saved settings files and the search files you choose into one settings package file"), "phase 17's Export and Import (D136)");
             Assert.That(Help, Does.Contain("Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you include each one"));
+            //D166: --monitor, the unattended monitoring alone, is named as a start (not a capability the console offers)
+            Assert.That(Help, Does.Contain("CampertronConsole --monitor starts the unattended monitoring alone, without a menu, where nobody is at a terminal (a container, a scheduled start)."));
             //since phase 17 (D136) Export and Import are offered; Beam stays a later phase's
             foreach (string Later in new[] { "Beam", "Settings >", "monitoring now",
                 "search now", "Search now", "setup code", "same campsite", "service", "login" })
@@ -328,12 +335,12 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Facts.Select(F => F.Label), Is.EqualTo(new[] { "Version", "Settings folder", "General.yaml", "Email.yaml", "Ntfy.yaml", "Web.yaml", "Search files", "Campground data" }));
             Assert.That(Value(Facts, "Version"), Does.StartWith("CampertronLibrary "));
             Assert.That(Value(Facts, "Settings folder"), Is.EqualTo(Settings + " (not created yet: Guided setup, in the main menu, offers to create it)"));
-            Assert.That(Value(Facts, "General.yaml"), Is.EqualTo("not found: a start without arguments, or the desktop app, creates it (outputTo: Console)"));
+            Assert.That(Value(Facts, "General.yaml"), Is.EqualTo("not found: CampertronConsole --classic, or the desktop app, creates it (outputTo: Console)"));
             Assert.That(Value(Facts, "Email.yaml"), Is.EqualTo("not found"));
             Assert.That(Value(Facts, "Ntfy.yaml"), Is.EqualTo("not found"));
             Assert.That(Value(Facts, "Web.yaml"), Is.EqualTo("not found"));
             Assert.That(Value(Facts, "Search files"), Is.EqualTo("0"));
-            Assert.That(Value(Facts, "Campground data"), Is.EqualTo("not prepared yet: a start without arguments, or the desktop app, prepares it"));
+            Assert.That(Value(Facts, "Campground data"), Is.EqualTo("not prepared yet: CampertronConsole --classic, or the desktop app, prepares it"));
             Assert.That(Directory.GetFileSystemEntries(Root), Is.Empty, "no folder or file was created");
         }
 
@@ -623,7 +630,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Assert.That(Code, Is.EqualTo(InteractiveConsole.ExitCodeRefused));
             Assert.That(Out.ToString(), Is.Empty);
-            Assert.That(Err.ToString().Replace(Environment.NewLine, "\n"), Is.EqualTo("Error: the interactive console needs an interactive terminal. Start CampertronConsole --interactive in a terminal, without redirecting its input or output.\n"));
+            Assert.That(Err.ToString().Replace(Environment.NewLine, "\n"), Is.EqualTo("Error: the interactive console needs an interactive terminal. Start CampertronConsole in a terminal, without redirecting its input or output.\n"));
         }
 
         // ---- what the interactive console's code can reach ----

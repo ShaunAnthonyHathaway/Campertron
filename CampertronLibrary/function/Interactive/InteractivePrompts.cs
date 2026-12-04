@@ -17,6 +17,22 @@ namespace CampertronLibrary.function.Interactive
         Unavailable
     }
 
+    // How a numbered choice starts where the Up and Down arrows can mark it (D166, after candidate #204's personal test; the
+    // marker is phase 19a's, D141). Every caller of InteractivePrompts.Choose says which, so no menu gets a start by accident.
+    // Where the terminal can't mark a choice (redirected, dumb, without TERM, its size unknown, a list taller than the screen)
+    // both are the same: nothing is marked and the numbers are the only way, as always.
+    public enum ChoiceStart
+    {
+        // The first choice is marked as soon as the menu is shown, so Enter alone takes it and Down moves to the second: a
+        // menu whose first choice opens a screen or a list, asks a question, or acts only after a y
+        FirstMarked,
+        // Nothing is marked until an arrow is pressed, so Enter alone asks for a number, as before D166: a choice whose first
+        // option would change something at once (a toggle in a list, a setting's value, a removal), an action that asks no y
+        // (the monitoring's Stop, a conflict's resolution), or a risk to confirm (Web.yaml's save with the password off, the
+        // network address Beam listens on)
+        NothingMarked
+    }
+
     // the outcome of a question: its end and, when it was answered, the answer. ToString never shows the answer
     public sealed class PromptResult<T>
     {
@@ -228,8 +244,9 @@ namespace CampertronLibrary.function.Interactive
         }
 
         // a numbered choice: the heading, the options numbered from 1, and the question; the answer is the option's index
-        // (from 0). Attempts: null asks until there is an answer (the main menu, where every answer needs a key)
-        public PromptResult<int> Choose(string Title, IReadOnlyList<string> Options, int? Attempts = DefaultAttempts)
+        // (from 0). Start (D166): whether the first choice is marked when the choices are shown, where the terminal can mark
+        // one (ChoiceStart). Attempts: null asks until there is an answer (the main menu, where every answer needs a key)
+        public PromptResult<int> Choose(string Title, IReadOnlyList<string> Options, ChoiceStart Start, int? Attempts = DefaultAttempts)
         {
             if (Options == null || Options.Count == 0)
             {
@@ -256,6 +273,13 @@ namespace CampertronLibrary.function.Interactive
                 //takes it, answered with its number as if typed; the numbers work everywhere, and the answer is judged below
                 //either way. A terminal that can't (or choices it can't mark) reads the answer as before
                 InteractiveChoiceMarker? Marker = InteractiveChoiceMarker.Fits(Terminal, Written, Question);
+                //since D166: a menu that starts on its first choice marks it at once, with the question written and before a key
+                //is read, by the marker's own move (as Down from nothing marked), so the first choice shows "> " and Enter takes it;
+                //each round (an answer that could not be used included) starts the same way. Nothing once the input has ended
+                if (Marker != null && Start == ChoiceStart.FirstMarked && !InputEnded)
+                {
+                    Marker.MarkFirst();
+                }
                 TerminalInput Input = ReadAnswer(Marker != null ? () => Terminal.ReadChoice(Marker) : Terminal.ReadLine);
                 if (Input.Kind != TerminalInputKind.Line)
                 {

@@ -287,7 +287,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Here.Show();
                 Prompts.Heading(BF.ReceiveTitle);
                 Prompts.Say(BF.ReceiveExplanation);
-                PromptResult<int> Scope = Prompts.Choose(BF.ScopeQuestion, new[] { BF.ThisComputerOnly, BF.LocalNetwork, W.BackToExportAndImport });
+                PromptResult<int> Scope = Prompts.Choose(BF.ScopeQuestion, new[] { BF.ThisComputerOnly, BF.LocalNetwork, W.BackToExportAndImport }, ChoiceStart.FirstMarked);
                 if (Scope.End == PromptEnd.EndOfInput || Scope.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;
@@ -310,7 +310,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     Prompts.Say(BF.LocalNetworkNote);
                     var Options = Addresses.Select(A => InteractiveSettingsForm.Visible(BF.AddressChoice(A.Text, A.InterfaceName))).ToList();
                     Options.Add(W.BackToScope);
-                    PromptResult<int> Picked = Prompts.Choose(BF.AddressQuestion, Options);
+                    //the address Beam listens on is the user's own choice, none a default: nothing is marked (D166)
+                    PromptResult<int> Picked = Prompts.Choose(BF.AddressQuestion, Options, ChoiceStart.NothingMarked);
                     if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                     {
                         return InteractiveStep.EndOfInput;

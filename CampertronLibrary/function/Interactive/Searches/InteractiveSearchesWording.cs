@@ -19,11 +19,11 @@ namespace CampertronLibrary.function.Interactive.Searches
         // since D138 the search files' words name this console's own Results menu (SearchPlace.Menu), so the note no longer
         // explains another UI's Results tab
         public const string SearchesNote = "Nothing here runs a search, and no search file is deleted or renamed. "
-            + "Where the search files' words name the console's Search, they mean the menu of CampertronConsole started without arguments.";
+            + "Where the search files' words name the console's Search, they mean the menu of CampertronConsole --classic.";
         // the campground data is needed to list, find and check campgrounds and to offer a campground's values; the console reads
         // it only when it is prepared, and never prepares or refreshes it (Status says the same)
         public const string DataMissing = "The campground data is not prepared yet, so campgrounds can't be listed, found or checked here and the filters can't offer a campground's values; "
-            + "the values a search already has are kept. A start without arguments, or the desktop app, prepares it; this console does not.";
+            + "the values a search already has are kept. CampertronConsole --classic, or the desktop app, prepares it; Campgrounds can install it.";
         // the settings folder is needed before a search file in it can be listed, created or changed (the console never creates it)
         public const string NoFolder = "This computer gives Campertron no folder for its settings, so there are no search files to change.";
         public const string FolderMissing = "The settings folder does not exist yet, so there are no search files to change. Guided setup, in the main menu, offers to create it.";

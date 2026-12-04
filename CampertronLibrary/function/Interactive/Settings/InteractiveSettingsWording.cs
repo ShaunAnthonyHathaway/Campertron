@@ -42,7 +42,7 @@ namespace CampertronLibrary.function.Interactive.Settings
         public const string Web = "Web UI settings";
         public const string BackToSettings = "Back to Settings";
         // the summary's facts: whether each file exists and what it decides, never a secret (Web.yaml holds none)
-        public const string GeneralMissing = "not found: a start without arguments, or the desktop app, creates it (outputTo: Console); choose General settings to create it now";
+        public const string GeneralMissing = "not found: CampertronConsole --classic, or the desktop app, creates it (outputTo: Console); choose General settings to create it now";
         public static string GeneralFound(string Output) => "found; outputTo: " + Output;
         public static string MonitoringAccepts(string Output) => GeneralFound(Output) + "; the monitoring's start would accept the saved settings";
         public static string MonitoringRefuses(string Output) => GeneralFound(Output) + "; the monitoring's start would refuse the saved settings: choose General settings to see why";

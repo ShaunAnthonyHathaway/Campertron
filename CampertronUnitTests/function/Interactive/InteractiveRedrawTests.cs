@@ -202,8 +202,10 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Run(ByArrows), Is.Zero);
             string Arrows = Out.ToString();
 
-            Assert.That(Regex.IsMatch(Numbers, MarkWrite), Is.False, "no mark without an arrow");
-            Assert.That(Regex.IsMatch(Arrows, MarkWrite), Is.True, "the arrows marked the choice");
+            //since D166 a menu that starts on its first choice marks it at once, numbers typed or not: by numbers only those
+            //first choices are marked, and the arrows mark more
+            Assert.That(Regex.Matches(Numbers, MarkWrite).Select(M => M.Value), Has.All.Contains("\r> 1. "), "by numbers, only the first choices marked at once");
+            Assert.That(Regex.Matches(Arrows, MarkWrite).Count, Is.GreaterThan(Regex.Matches(Numbers, MarkWrite).Count), "the arrows marked the choice");
             Assert.That(Shown(Arrows), Is.EqualTo(Shown(Numbers)), "the same drawings, the same states and the same words, the answer written back as typed");
             Assert.That(SendDrawings(Arrows), Is.EqualTo(SendDrawings(Numbers)));
         }

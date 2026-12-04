@@ -347,12 +347,13 @@ namespace CampertronWebTests
             Receiver.StartOnTerminal(new[] { "--interactive" }, 40, ("TERM", "xterm-256color"), ("NO_COLOR", "1"));
             Assert.That(Receiver.WaitFor(Choose), Is.True, Receiver.Out);
             Receiver.Type("x\u007f");
-            Receiver.Type(string.Concat(Enumerable.Repeat(Down, 9)));
+            //since D166 each menu starts on its first choice: eight presses of Down reach the ninth, three the fourth
+            Receiver.Type(string.Concat(Enumerable.Repeat(Down, 8)));
             Assert.That(Receiver.WaitFor("\r> 9. Export and Import"), Is.True, Receiver.Out);
             Receiver.Type("\r");
             Assert.That(Receiver.WaitFor("Choose a number from 1 to 5: "), Is.True, Receiver.Out);
             Receiver.Type("x\u007f");
-            Receiver.Type(string.Concat(Enumerable.Repeat(Down, 4)));
+            Receiver.Type(string.Concat(Enumerable.Repeat(Down, 3)));
             Assert.That(Receiver.WaitFor("\r> 4. Receive settings by Beam"), Is.True, Receiver.Out);
             Receiver.Type("\r");
             Answer(Receiver, ref Pages, "Choose a number from 1 to 3: ", "1\r");

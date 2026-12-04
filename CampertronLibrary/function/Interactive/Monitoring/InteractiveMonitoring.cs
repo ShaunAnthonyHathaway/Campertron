@@ -92,7 +92,8 @@ namespace CampertronLibrary.function.Interactive.Monitoring
                     Actions.Add(() => ShowLastCheck(Prompts, Check, V) == ListEnd.EndOfInput ? InteractiveStep.EndOfInput : null);
                 }
                 Choices.Add(InteractiveSettingsWording.BackToMainMenu);
-                PromptResult<int> Picked = Prompts.Choose(MonitoringWording.ActionsHeading, Choices);
+                //the first action marked when it asks first (Start, Restart) or only shows; not Stop, which stops at once without a y (D166)
+                PromptResult<int> Picked = Prompts.Choose(MonitoringWording.ActionsHeading, Choices, Choices[0] == MonitoringWording.StopLabel ? ChoiceStart.NothingMarked : ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return InteractiveStep.EndOfInput;
@@ -311,7 +312,7 @@ namespace CampertronLibrary.function.Interactive.Monitoring
                 }
                 Prompts.Say(W.ChooseSearch);
                 var Choices = Check.Searches.Select(S => Safe(MonitoringWording.SearchLabel(S))).Append(W.BackToMonitoring).ToList();
-                PromptResult<int> Picked = Prompts.Choose(MonitoringWording.ResultsOfName, Choices);
+                PromptResult<int> Picked = Prompts.Choose(MonitoringWording.ResultsOfName, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
                     return ListEnd.EndOfInput;
@@ -360,7 +361,8 @@ namespace CampertronLibrary.function.Interactive.Monitoring
             InteractivePrompts Prompts = Session.Prompts;
             Prompts.Heading(W.ExitHeading);
             Prompts.Say(W.ExitText);
-            PromptResult<int> Picked = Prompts.Choose(W.ExitQuestion, new[] { W.KeepOpen, W.StopAndExit });
+            //Keep Campertron open, the default, marked (D166)
+            PromptResult<int> Picked = Prompts.Choose(W.ExitQuestion, new[] { W.KeepOpen, W.StopAndExit }, ChoiceStart.FirstMarked);
             if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
             {
                 return InteractiveStep.EndOfInput;
