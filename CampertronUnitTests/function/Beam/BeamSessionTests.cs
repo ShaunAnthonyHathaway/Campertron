@@ -442,39 +442,216 @@ namespace CampertronUnitTests.function.Beam
         // moves the time, the receiver expires and closes, and the reader, which had looked at the cancellation before it
         // was asked for, read the end of the stream at the gate: Failed. The link now looks at the cancellation at the gate
         // too, so a read that was cancelled before it could see the end ends as cancelled, whichever came first.
+        // TD-80 (Release dry run #206): this test's own setup woke the reader once, and that wake-up was spent when the reader
+        // was already past its look at the hook (on its way back to its wait, ReaderWaiting still true): the hook was never
+        // reached. The setup (BeamBetweenWaits) now wakes it again each time it waits again, bounded, until the hook is reached.
         [Test]
         public async Task ACancellation_ThatArrivesWhileTheReaderIsBetweenItsWaits_StillEndsAsCancelled()
         {
             using var Cancel = new CancellationTokenSource();
             Pair P = await HeldAt(0, SenderCancel: Cancel.Token);
-            using var Between = new ManualResetEventSlim(false);
-            using var GoOn = new ManualResetEventSlim(false);
-            P.Link.ToSender.BetweenCancelCheckAndGate = () =>
+            using var Setup = new BeamBetweenWaits(P, Cancel);
+            if (!await Setup.Reach())
             {
-                P.Link.ToSender.BetweenCancelCheckAndGate = null;
-                Between.Set();
-                GoOn.Wait(Guard);
-            };
-            // any change of the link wakes its readers, as the other side's own bookkeeping does
-            lock (P.Link.Gate)
-            {
-                P.Link.Pulse();
+                string Why = Setup.Describe();
+                Assert.Fail(Why + " " + await Setup.CleanUp());
             }
-            Assert.That(Between.Wait(Guard), Is.True, "the sender's reader is past its look at the cancellation and before the gate");
+            int Wakes = Setup.Wakes;
+            Assert.That(Setup.Reached, Is.True, "the sender's reader is past its look at the cancellation and before the gate");
+            Assert.That(Setup.WakesWhenReached, Is.EqualTo(Wakes), "no wake-up after the hook was reached");
+            Assert.That(Setup.CancelledWhenReached, Is.False, "the cancellation comes only after the hook");
             Assert.That(P.Link.ToSender.ReaderWaiting, Is.True, "and the link still says that it waits");
-
             Cancel.Cancel();
             Task<(BeamResult Sender, BeamReceived Receiver)> Finishing = P.Finish();
             // the stall moves the time: the receiver, which never got the Hello, expires and closes its end
             await P.ReceiverRun!.WaitAsync(Guard);
-            GoOn.Set();
+            Setup.LetGo();
             (BeamResult Sent, BeamReceived Got) = await Finishing;
-
             Assert.That(Got.Outcome, Is.EqualTo(BeamOutcome.Expired));
             Assert.That(Sent.Outcome, Is.EqualTo(BeamOutcome.Cancelled), "cancelled, not failed by the end of the stream it read afterwards");
             Assert.That(Sent.Problem, Is.EqualTo(BeamProblem.Cancelled));
             Assert.That(P.Sender!.State, Is.EqualTo(BeamSenderState.Cancelled));
+            Assert.That(Setup.Wakes, Is.EqualTo(Wakes), "no wake-up once the setup returned");
             AssertQuiet(P);
+        }
+
+        // TD-80's interleaving, forced: the sender's reader truly waits (it took its wait on the link's current change), a change
+        // wakes it, and it is held just past its look at the hook (empty then) and before it waits again, until Go's task ends:
+        // where Release dry run #206's reader was when the guard test's one wake-up came. Never a time: each step is a condition.
+        private static async Task HoldPastTheLook(Pair P, Func<Task> Go)
+        {
+            BeamPipe Pipe = P.Link.ToSender;
+            while (true)
+            {
+                var Took = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                lock (P.Link.Gate)
+                {
+                    if (Pipe.ReaderAwaitsTheNextChange)
+                    {
+                        Pipe.WaitTaken = null;
+                        break;
+                    }
+                    // on its way back to its wait: until it took it
+                    Pipe.WaitTaken = () => Took.TrySetResult();
+                }
+                await Took.Task.WaitAsync(Guard);
+            }
+            var Held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Pipe.AfterHookLook = () =>
+            {
+                Pipe.AfterHookLook = null;
+                Task Next = Go();
+                Held.TrySetResult();
+                Next.Wait(Guard);
+            };
+            lock (P.Link.Gate)
+            {
+                P.Link.Pulse();
+            }
+            await Held.Task.WaitAsync(Guard);
+            lock (P.Link.Gate)
+            {
+                Assert.That(Pipe.ReaderWaiting, Is.True, "ReaderWaiting still says that the reader waits");
+                Assert.That(P.Link.Stalled(P.SenderRun!.IsCompleted, P.ReceiverRun!.IsCompleted), Is.True, "so the link says that the pair is stalled, HeldAt's condition");
+                Assert.That(Pipe.ReaderAwaitsTheNextChange, Is.False, "while the reader is on its way back to its wait");
+            }
+        }
+
+        // TD-80 (Release dry run #206), the regression: in the forced interleaving the setup's first wake-up is spent on the reader
+        // held past its look at the hook, which then takes its wait again. One wake-up, the old setup's, leaves the hook unreached
+        // with nothing left to wake the reader (the old test then waited out its guard); the setup wakes it once more and reaches it.
+        // Either way the cancellation that follows ends the sender as Cancelled, the receiver expires and nothing is left.
+        [Test]
+        public async Task TheBetweenWaitsSetup_ReachesTheHook_WhenItsFirstWakeUpIsSpentOnAReaderPastItsLook_OneWakeUpNever([Values] bool OneWakeUpOnly)
+        {
+            using var Cancel = new CancellationTokenSource();
+            Pair P = await HeldAt(0, SenderCancel: Cancel.Token);
+            // held until the link's next change after its look: the setup's first wake-up
+            await HoldPastTheLook(P, () =>
+            {
+                lock (P.Link.Gate)
+                {
+                    return P.Link.Changed;
+                }
+            });
+            using var Setup = new BeamBetweenWaits(P, Cancel);
+            bool Reached = await Setup.Reach(MaxWakes: OneWakeUpOnly ? 1 : BeamBetweenWaits.WakeLimit);
+            int Wakes = Setup.Wakes;
+            Assert.That(Setup.Retakes, Is.EqualTo(1), "the first wake-up was spent: the reader took its wait again after it");
+            if (OneWakeUpOnly)
+            {
+                Assert.That(Reached, Is.False, "one wake-up never reaches the hook here");
+                Assert.That(Setup.Stopped, Is.EqualTo(BeamBetweenWaits.WakeLimitReached), Setup.Describe());
+                Assert.That(Wakes, Is.EqualTo(1));
+                lock (P.Link.Gate)
+                {
+                    Assert.That(P.Link.ToSender.ReaderAwaitsTheNextChange, Is.True, "the reader waits for a change that nothing makes");
+                    Assert.That(P.Link.Stalled(P.SenderRun!.IsCompleted, P.ReceiverRun!.IsCompleted), Is.True, "and the pair is stalled: no time moves, no side writes");
+                }
+                Assert.That(Setup.Reached, Is.False);
+                Cancel.Cancel();
+            }
+            else
+            {
+                Assert.That(Reached, Is.True, Setup.Describe());
+                Assert.That(Setup.Stopped, Is.EqualTo(BeamBetweenWaits.HookReached));
+                Assert.That(Wakes, Is.EqualTo(2), "one more wake-up, after the reader took its wait again");
+                Assert.That(Setup.WakesWhenReached, Is.EqualTo(Wakes), "no wake-up after the hook was reached");
+                Assert.That(Setup.CancelledWhenReached, Is.False, "the cancellation comes only after the hook");
+                Cancel.Cancel();
+            }
+            Task<(BeamResult Sender, BeamReceived Receiver)> Finishing = P.Finish();
+            await P.ReceiverRun!.WaitAsync(Guard);
+            Setup.LetGo();
+            (BeamResult Sent, BeamReceived Got) = await Finishing;
+            Assert.That(Got.Outcome, Is.EqualTo(BeamOutcome.Expired), "the receiver, which never got the Hello, expired");
+            Assert.That(Sent.Outcome, Is.EqualTo(BeamOutcome.Cancelled), "cancelled, not failed by the end of the stream");
+            Assert.That(Sent.Problem, Is.EqualTo(BeamProblem.Cancelled));
+            Assert.That(P.Sender!.State, Is.EqualTo(BeamSenderState.Cancelled));
+            Assert.That(Setup.Wakes, Is.EqualTo(Wakes), "no wake-up once the setup returned");
+            AssertQuiet(P);
+        }
+
+        // TD-80: where the hook cannot be reached (the reader held past its look until the test lets it go), the setup wakes once,
+        // stops at once when the cancellation comes, when the receiver ends or at its bound, never wakes again, says why with the
+        // state it saw, and its cleanup leaves the sender cancelled, the receiver expired and nothing running or waiting.
+        [TestCase("cancellation")]
+        [TestCase("receiver")]
+        [TestCase("bound")]
+        public async Task TheBetweenWaitsSetup_StopsWakingAtOnce_AndSaysWhy_WhenTheHookCannotBeReached(string Stop)
+        {
+            using var Cancel = new CancellationTokenSource();
+            Pair P = await HeldAt(0, SenderCancel: Cancel.Token);
+            var Go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await HoldPastTheLook(P, () => Go.Task);
+            using var Setup = new BeamBetweenWaits(P, Cancel);
+            // the stop comes during the setup's wait, after its first wake-up
+            Task During = Stop switch
+            {
+                "cancellation" => Task.Run(async () =>
+                {
+                    await P.Link.Until(() => Setup.Wakes >= 1);
+                    Cancel.Cancel();
+                }),
+                "receiver" => Task.Run(async () =>
+                {
+                    await P.Link.Until(() => Setup.Wakes >= 1);
+                    P.Time.Advance(BeamProtocol.HelloTimeout);
+                }),
+                _ => Task.CompletedTask
+            };
+            bool Reached = await Setup.Reach(TimeBound: Stop == "bound" ? TimeSpan.FromSeconds(1) : null);
+            await During.WaitAsync(Guard);
+            string Why = Setup.Describe();
+            Assert.That(Reached, Is.False);
+            Assert.That(Setup.Stopped, Is.EqualTo(Stop switch
+            {
+                "cancellation" => BeamBetweenWaits.CancellationCame,
+                "receiver" => BeamBetweenWaits.ReceiverEnded,
+                _ => BeamBetweenWaits.TimeBoundReached
+            }), Why);
+            Assert.That(Setup.Wakes, Is.EqualTo(1), "one wake-up, and none after the stop");
+            if (Stop == "bound")
+            {
+                Assert.That(Setup.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1)), Why);
+            }
+            // the cleanup, in the guard test's order: the sender cancelled, the stall moves the time and the receiver expires, then
+            // the reader let go finds the cancellation at the gate
+            Cancel.Cancel();
+            Task<string> Cleaning = Setup.CleanUp();
+            await P.ReceiverRun!.WaitAsync(Guard);
+            Go.TrySetResult();
+            string Cleanup = await Cleaning;
+            foreach (string Said in new[]
+            {
+                "the setup stopped because " + Setup.Stopped, "Hook reached: False", "The reader waiting: True", "awaiting the next change: False",
+                "took its wait again: 0 times", "Wake-ups: 1 of at most " + BeamBetweenWaits.WakeLimit, "Elapsed: ", "The sender: HelloSent, its run ",
+                "the receiver: " + (Stop == "receiver" ? "Expired, its run RanToCompletion" : "Starting, its run "), "The link stalled: ", "unread: ", "time limits running: "
+            })
+            {
+                Assert.That(Why, Does.Contain(Said));
+            }
+            Assert.That(Cleanup, Does.Contain("the pair ended: the sender Cancelled, the receiver Expired; time limits running: 0; anything left waiting: False."));
+            Assert.That(Setup.Wakes, Is.EqualTo(1), "and none during the cleanup");
+            Assert.That(P.Sender!.State, Is.EqualTo(BeamSenderState.Cancelled));
+            Assert.That(P.Receiver!.State, Is.EqualTo(BeamReceiverState.Expired));
+            AssertQuiet(P);
+        }
+
+        // TD-80: the setup of these tests and the link they use wait only for the link's conditions: no sleep, no delay, no spin
+        [TestCase("Thread.Sleep")]
+        [TestCase("Task.Delay")]
+        [TestCase("SpinWait")]
+        public void TheBetweenWaitsSetup_AndTheLink_NeverSleep_TheyWaitForConditions(string Word)
+        {
+            string Folder = Path.Join(RepositoryRoot(), "CampertronUnitTests", "function", "Beam");
+            foreach (string File in new[] { "BeamBetweenWaits.cs", "BeamTestSupport.cs", "BeamSessionTests.cs" })
+            {
+                string Text = System.IO.File.ReadAllText(Path.Join(Folder, File));
+                // this test's own cases name the words
+                Text = Text.Replace("[TestCase(\"" + Word + "\")]", "");
+                Assert.That(Text, Does.Not.Contain(Word), File);
+            }
         }
 
         [Test]
