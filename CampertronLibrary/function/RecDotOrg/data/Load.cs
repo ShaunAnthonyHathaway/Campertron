@@ -478,12 +478,12 @@ namespace CampertronLibrary.function.RecDotOrg.data
 
             return ReturnConfig;
         }
-        //GetConfig's first part, unchanged: where the folders are. LoadContainerSettings is GetConfig's own (a container's
-        //General.yaml and Email.yaml are read here once, as they always were, before GetConfig reads them)
         //whether this process runs in a container (.NET's images set DOTNET_RUNNING_IN_CONTAINER): the folders "/config" and
         //"/cache", and since D166 the console's start without arguments starts the classic way there (ConsoleArguments.Route)
         public static bool InContainer() =>
             Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != null || Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINERS") != null;
+        //GetConfig's first part, unchanged: where the folders are. LoadContainerSettings is GetConfig's own (a container's
+        //General.yaml and Email.yaml are read here once, as they always were, before GetConfig reads them)
         private static void ResolveFolders(CampertronInternalConfig ReturnConfig, bool LoadContainerSettings)
         {
             if (InContainer())
