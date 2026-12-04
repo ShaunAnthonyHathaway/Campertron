@@ -129,6 +129,14 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Readme, Does.Contain(Word), "README.md names " + Word);
             }
+            //the table of interfaces gives each one's start in its own row (since D166 the start without arguments in a terminal,
+            //the unattended Monitoring's --monitor and the classic console's --classic among them), not just the word somewhere
+            foreach (string Row in new[] { "| **Desktop app** | `CampertronGUI` |", "| **Web UI** | `CampertronConsole --web` |",
+                "| **Interactive console** | `CampertronConsole` in a terminal |", "| **Unattended Monitoring** | `CampertronConsole --monitor` |",
+                "| **Classic console** | `CampertronConsole --classic` |" })
+            {
+                Assert.That(Readme, Does.Contain(Row), "README.md's table of interfaces has the row " + Row);
+            }
             foreach (string GuideFile in Directory.GetFiles(Repo("docs"), "*.md", SearchOption.TopDirectoryOnly))
             {
                 string Guide_ = Path.GetFileName(GuideFile);
