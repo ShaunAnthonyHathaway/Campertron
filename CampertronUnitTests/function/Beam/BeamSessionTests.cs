@@ -472,6 +472,7 @@ namespace CampertronUnitTests.function.Beam
             Assert.That(Sent.Problem, Is.EqualTo(BeamProblem.Cancelled));
             Assert.That(P.Sender!.State, Is.EqualTo(BeamSenderState.Cancelled));
             Assert.That(Setup.Wakes, Is.EqualTo(Wakes), "no wake-up once the setup returned");
+            Assert.That(Setup.HeldToItsBound, Is.False, "the reader in the hook was let go by the test, not by the hook's own bound");
             AssertQuiet(P);
         }
 
@@ -569,6 +570,7 @@ namespace CampertronUnitTests.function.Beam
             Assert.That(Sent.Problem, Is.EqualTo(BeamProblem.Cancelled));
             Assert.That(P.Sender!.State, Is.EqualTo(BeamSenderState.Cancelled));
             Assert.That(Setup.Wakes, Is.EqualTo(Wakes), "no wake-up once the setup returned");
+            Assert.That(Setup.HeldToItsBound, Is.False, "the reader in the hook was let go by the test, not by the hook's own bound");
             AssertQuiet(P);
         }
 

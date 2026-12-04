@@ -44,6 +44,8 @@ namespace CampertronUnitTests.function.Beam
         internal bool CancelledWhenReached { get; private set; }
         internal string? Stopped { get; private set; }
         internal TimeSpan Elapsed { get; private set; }
+        // the reader in the hook was let go by its own bound (the guard's time), not by the test's LetGo
+        internal bool HeldToItsBound { get; private set; }
 
         // the hook in place on the sender's reader; the reader, once it is there, stays until LetGo
         internal BeamBetweenWaits(Pair P, CancellationTokenSource Cancel)
@@ -73,7 +75,13 @@ namespace CampertronUnitTests.function.Beam
                         CancelledWhenReached = Cancel.IsCancellationRequested;
                     }
                     Between.TrySetResult();
-                    GoOn.Task.Wait(Guard);
+                    if (!GoOn.Task.Wait(Guard))
+                    {
+                        lock (P.Link.Gate)
+                        {
+                            HeldToItsBound = true;
+                        }
+                    }
                 };
             }
         }
