@@ -257,7 +257,7 @@ namespace CampertronUnitTests.function.Interactive
                 Said.AddRange(Got.Select(F => F.Value));
                 return Got;
             }
-            Assert.That(Facts(2)[0].Value, Is.EqualTo("not found: a start without arguments, or the desktop app, creates it (outputTo: Console); choose General settings to create it now"));
+            Assert.That(Facts(2)[0].Value, Is.EqualTo("not found: CampertronConsole --classic, or the desktop app, creates it (outputTo: Console); choose General settings to create it now"));
             Assert.That(Facts(2)[1].Value, Is.EqualTo("not found; web mode uses the defaults shown in Web UI settings, and Save creates the file"));
 
             Write(General, GeneralText);

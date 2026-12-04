@@ -1,6 +1,7 @@
 using System.Net.Mail;
 using System.Text.RegularExpressions;
 using CampertronLibrary.function.Base;
+using CampertronLibrary.function.Interactive;
 using CampertronLibrary.function.RecDotOrg.api;
 using CampertronLibrary.function.RecDotOrg.data;
 using CampertronLibrary.function.RecDotOrg.monitoring;
@@ -81,6 +82,59 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             PassWaits = 0;
             Assert.Throws<StopTheLoop>(() => Load.RunConsoleSearch(Settings(Ntfy: true), CheckWait));
             Assert.That(Lines(Out).Last(), Does.Match(Stamp + @"Check 1: 1 search, nothing new\. Next check \d{2}:\d{2}:\d{2}\.$"));
+        }
+
+        // ---- --monitor (D166): the monitoring alone, the classic start's own for Email or Ntfy, refused for any other output ----
+
+        [TestCase(OutputType.Email, false, "Email")]
+        [TestCase(OutputType.Email, true, "Email and ntfy")]
+        [TestCase(OutputType.Ntfy, true, "Ntfy")]
+        public void Monitor_RunsTheClassicStartsMonitoring_ByteForByte(OutputType Output, bool Ntfy, string OutputText)
+        {
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+
+            Assert.Throws<StopTheLoop>(() => Load.RunMonitoring(Settings(Output, Ntfy), CheckWait), "the first wait stopped the loop");
+            string Monitor = Regex.Replace(Out.ToString(), @"\d{2}:\d{2}:\d{2}", "hh:mm:ss");
+            Assert.That(Err.ToString(), Is.Empty);
+            Assert.That(Lines(Out)[0], Does.Match(Stamp + @".* \| output " + OutputText + "$"));
+            Assert.That(Emails.Count + Published.Count, Is.EqualTo(Output == OutputType.Email && Ntfy ? 2 : 1), "the check sent its notifications");
+
+            // the classic start of the same settings, after the history of the first run is gone, writes the same lines
+            if (Directory.Exists(HistoryPath))
+            {
+                Directory.Delete(HistoryPath, true);
+            }
+            Out.GetStringBuilder().Clear();
+            Waits = 0;
+            Assert.Throws<StopTheLoop>(() => Load.RunConsoleSearch(Settings(Output, Ntfy), CheckWait));
+            Assert.That(Regex.Replace(Out.ToString(), @"\d{2}:\d{2}:\d{2}", "hh:mm:ss"), Is.EqualTo(Monitor));
+        }
+
+        [TestCase(OutputType.Console)]
+        [TestCase(OutputType.HtmlFile)]
+        [TestCase(OutputType.UnitTest)]
+        public void Monitor_WithAnOutputThatCannotNotify_IsRefused_WithOneErrorAndExitCode1_AndNothingSearchedOrCreated(OutputType Output)
+        {
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            string[] Before = Directory.GetFileSystemEntries(ConfigPath, "*", SearchOption.AllDirectories).OrderBy(P => P, StringComparer.Ordinal).ToArray();
+
+            Assert.That(Load.RunMonitoring(Settings(Output), CheckWait), Is.EqualTo(1));
+
+            Assert.That(Lines(Err), Is.EqualTo(new[] { "Error: " + ConsoleArguments.MonitorNeedsNotifications, "  " + ConsoleArguments.MonitorNeedsNotificationsFix }));
+            Assert.That(Out.ToString(), Is.Empty, "no start line, no menu, no search");
+            Assert.That((Requested.Count, Emails.Count, Published.Count, Waits, Markers().Count), Is.EqualTo((0, 0, 0, 0, 0)));
+            Assert.That(Directory.GetFileSystemEntries(ConfigPath, "*", SearchOption.AllDirectories).OrderBy(P => P, StringComparer.Ordinal), Is.EqualTo(Before), "no lock file, nothing written");
+            Assert.That(ConsoleArguments.MonitorNeedsNotifications + ConsoleArguments.MonitorNeedsNotificationsFix, Does.Not.Contain(Password).And.Not.Contain(Topic).And.Not.Contain(Root));
+        }
+
+        [Test]
+        public void Monitor_WithNoSearchToCheck_GivesTheClassicStartsRefusal()
+        {
+            Assert.That(Load.RunMonitoring(Settings(), CheckWait), Is.EqualTo(1));
+            Assert.That(Lines(Err)[0], Is.EqualTo("Error: email mode has no search to check, so it stopped: the settings folder has no search file."));
+            Assert.That(Directory.GetFileSystemEntries(ConfigPath), Is.Empty, "nothing created: no lock file, no example search");
         }
 
         // ---- a night notified again after a check saw it unavailable (D104), as the console says it ----

@@ -226,7 +226,7 @@ namespace CampertronUnitTests.function.Interactive
 
             bool Answered = Asked switch
             {
-                Kind.Choose => Prompts.Choose("Pick one", new[] { "One", "Two" }).End == PromptEnd.Answered,
+                Kind.Choose => Prompts.Choose("Pick one", new[] { "One", "Two" }, ChoiceStart.FirstMarked).End == PromptEnd.Answered,
                 Kind.Confirm => Prompts.Confirm("Go on", false).End == PromptEnd.Answered,
                 Kind.Secret => Prompts.Secret("The secret").End == PromptEnd.Answered,
                 Kind.Continue => true,

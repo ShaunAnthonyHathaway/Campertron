@@ -119,7 +119,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Guide, Does.Contain("- **Without arguments** it monitors").And.Contain("- **With `--web`** it runs the [web UI]"));
             Assert.That(Guide, Does.Contain("| " + Port + " | the web UI, with `--web` | no: you publish it (`--publish`) |"));
             Assert.That(Guide, Does.Contain("Campertron publishes no port by itself, and the image doesn't declare one for Beam."));
-            Assert.That(Read("README.md"), Does.Contain("Without arguments the container monitors; with `--web` it runs the web UI"));
+            //since D166 the guide and the README name --monitor first, the explicit unattended start; the start without arguments
+            //still monitors, as the description says
+            Assert.That(Guide, Does.Contain("- **With `--monitor`** it monitors"));
+            Assert.That(Read("README.md"), Does.Contain("With `--monitor` the container monitors (without an argument it does too, as in earlier versions); with `--web` it runs the web UI"));
         }
 
         // ---- RL09: the curated fragment ----

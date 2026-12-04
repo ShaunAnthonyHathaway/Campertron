@@ -133,6 +133,16 @@ namespace CampertronWebTests
 
         internal const string SettingsBeforeEnd = "SETTINGS-BEFORE-END";
 
+        // since D166: the console on a pseudo-terminal of 100 columns with one of its standard streams redirected by the shell
+        // (Redirect, for example "< /dev/null" or "> file"): a person at a terminal whose console's input or output is a file
+        internal ConsoleProcess StartOnTerminalRedirected(string[] Arguments, string Redirect, params (string Name, string? Value)[] Environment_)
+        {
+            string Command = "stty cols 100 rows 40; exec dotnet " + Quote(Dll) + string.Concat(Arguments.Select(A => " " + Quote(A))) + " " + Redirect;
+            var Environment = new List<(string, string?)> { ("SHELL", "/bin/sh"), ("TERM", "dumb") };
+            Environment.AddRange(Environment_);
+            return Begin(Info("/usr/bin/script", new[] { "-q", "-e", "-E", "never", "-c", Command, "/dev/null" }, Environment.ToArray()));
+        }
+
         // since TD-72 (D142): the console's own terminal (its standard input's pseudo-terminal, from /proc), or null once it ended
         internal string? ConsoleTerminalDevice()
         {
@@ -296,6 +306,26 @@ namespace CampertronWebTests
             };
             _ = Reading!.ContinueWith(_ => Sent.TrySetResult(false), TaskScheduler.Default);
             return Sent.Task;
+        }
+
+        // since D166: waits until Seen says yes to the output; false when the process ended first or the time is over
+        internal bool WaitUntil(Func<string, bool> Seen, int Seconds = 30)
+        {
+            Stopwatch Watch = Stopwatch.StartNew();
+            while (Watch.Elapsed < TimeSpan.FromSeconds(Seconds))
+            {
+                if (Seen(Out))
+                {
+                    return true;
+                }
+                if (Process.HasExited)
+                {
+                    Process.WaitForExit();
+                    return Seen(Out);
+                }
+                Thread.Sleep(25);
+            }
+            return false;
         }
 
         // waits until the output holds Text Times times (or more); false when the process ended first or the time is over

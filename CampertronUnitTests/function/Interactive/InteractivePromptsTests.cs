@@ -19,7 +19,7 @@ namespace CampertronUnitTests.function.Interactive
         public void Choose_TakesANumberFromTheList(string Typed, int Index)
         {
             var Terminal = new ScriptedTerminal(Line(Typed));
-            PromptResult<int> Result = new InteractivePrompts(Terminal).Choose("Main menu", Three);
+            PromptResult<int> Result = new InteractivePrompts(Terminal).Choose("Main menu", Three, ChoiceStart.FirstMarked);
 
             Assert.That(Result.End, Is.EqualTo(PromptEnd.Answered));
             Assert.That(Result.Value, Is.EqualTo(Index));
@@ -40,7 +40,7 @@ namespace CampertronUnitTests.function.Interactive
         public void Choose_SaysWhatIsWrong_ShowsTheChoicesAgain_AndAsksAgain(string Typed)
         {
             var Terminal = new ScriptedTerminal(Line(Typed), Line("2"));
-            PromptResult<int> Result = new InteractivePrompts(Terminal).Choose("Main menu", Three);
+            PromptResult<int> Result = new InteractivePrompts(Terminal).Choose("Main menu", Three, ChoiceStart.FirstMarked);
 
             Assert.That(Result.Value, Is.EqualTo(1));
             Assert.That(Terminal.Reads, Is.EqualTo(2));
@@ -53,7 +53,7 @@ namespace CampertronUnitTests.function.Interactive
         public void Choose_AnEmptyAnswer_SaysHowToChoose()
         {
             var Terminal = new ScriptedTerminal(Line(""), Line("   "), Line("1"));
-            PromptResult<int> Result = new InteractivePrompts(Terminal).Choose("Main menu", Three);
+            PromptResult<int> Result = new InteractivePrompts(Terminal).Choose("Main menu", Three, ChoiceStart.FirstMarked);
 
             Assert.That(Result.Value, Is.EqualTo(0));
             Assert.That(Terminal.Texts.Count(T => T == "Type the number of a choice, from 1 to 3, then press Enter."), Is.EqualTo(2));
@@ -63,13 +63,13 @@ namespace CampertronUnitTests.function.Interactive
         public void Choose_EndsAsCancelled_AfterItsAttempts_ButTheMainMenusChoiceAsksUntilAnAnswer()
         {
             var Bounded = new ScriptedTerminal(Enumerable.Repeat(Line("x"), 10).ToArray());
-            PromptResult<int> Result = new InteractivePrompts(Bounded).Choose("Which", Three);
+            PromptResult<int> Result = new InteractivePrompts(Bounded).Choose("Which", Three, ChoiceStart.FirstMarked);
             Assert.That(Result.End, Is.EqualTo(PromptEnd.Cancelled));
             Assert.That(Bounded.Reads, Is.EqualTo(InteractivePrompts.DefaultAttempts));
             Assert.That(Bounded.Texts, Does.Contain("No usable answer after several tries, so the question was cancelled."));
 
             var Unbounded = new ScriptedTerminal(Enumerable.Repeat(Line("x"), 50).Append(Line("3")).ToArray());
-            Assert.That(new InteractivePrompts(Unbounded).Choose("Main menu", Three, null).Value, Is.EqualTo(2));
+            Assert.That(new InteractivePrompts(Unbounded).Choose("Main menu", Three, ChoiceStart.FirstMarked, null).Value, Is.EqualTo(2));
             Assert.That(Unbounded.Reads, Is.EqualTo(51));
         }
 
@@ -85,7 +85,7 @@ namespace CampertronUnitTests.function.Interactive
                 try
                 {
                     var Terminal = new ScriptedTerminal(Enumerable.Repeat(Line("x"), Wrong).Append(Line("1")).ToArray());
-                    Result = new InteractivePrompts(Terminal).Choose("Main menu", Three, null);
+                    Result = new InteractivePrompts(Terminal).Choose("Main menu", Three, ChoiceStart.FirstMarked, null);
                 }
                 catch (Exception ex)
                 {
@@ -102,17 +102,17 @@ namespace CampertronUnitTests.function.Interactive
         public void Choose_EscCtrlCAndTheEndOfTheInput_EndIt_AndNothingIsReadAfterThem()
         {
             var Esc_ = new ScriptedTerminal(Esc, Line("1"));
-            Assert.That(new InteractivePrompts(Esc_).Choose("Main menu", Three).End, Is.EqualTo(PromptEnd.Cancelled));
+            Assert.That(new InteractivePrompts(Esc_).Choose("Main menu", Three, ChoiceStart.FirstMarked).End, Is.EqualTo(PromptEnd.Cancelled));
             Assert.That(Esc_.Left, Is.EqualTo(1));
 
             var Ctrl = new ScriptedTerminal(CtrlC, Line("1"));
-            PromptResult<int> Interrupted = new InteractivePrompts(Ctrl).Choose("Main menu", Three);
+            PromptResult<int> Interrupted = new InteractivePrompts(Ctrl).Choose("Main menu", Three, ChoiceStart.FirstMarked);
             Assert.That(Interrupted.End, Is.EqualTo(PromptEnd.Interrupted));
             Assert.That(Interrupted.IsCancelled, Is.True, "below the main menu Ctrl+C cancels as Esc does");
             Assert.That(Ctrl.Left, Is.EqualTo(1));
 
             var Ended = new ScriptedTerminal();
-            Assert.That(new InteractivePrompts(Ended).Choose("Main menu", Three, null).End, Is.EqualTo(PromptEnd.EndOfInput));
+            Assert.That(new InteractivePrompts(Ended).Choose("Main menu", Three, ChoiceStart.FirstMarked, null).End, Is.EqualTo(PromptEnd.EndOfInput));
             Assert.That(Ended.Reads, Is.EqualTo(1), "an input that ended is not asked again and again");
         }
 
@@ -120,7 +120,7 @@ namespace CampertronUnitTests.function.Interactive
         public void Choose_OnANarrowTerminal_WrapsAnOptionUnderItsText()
         {
             var Terminal = new ScriptedTerminal(Line("1")) { TerminalWidth = 24 };
-            new InteractivePrompts(Terminal).Choose("A heading that is long enough to wrap", new[] { "An option whose label is long enough to wrap" });
+            new InteractivePrompts(Terminal).Choose("A heading that is long enough to wrap", new[] { "An option whose label is long enough to wrap" }, ChoiceStart.FirstMarked);
 
             Assert.That(Terminal.Written.Where(W => W.Kind != ScriptedTerminal.PromptKind).Select(W => W.Text).Where(T => T.Length > 24), Is.Empty);
             List<string> Option = Terminal.OfKind(ScriptedTerminal.Out).Where(T => T.Length > 0).ToList();
