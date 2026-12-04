@@ -445,6 +445,8 @@ namespace CampertronLibrary.function.Forms
             Volatile.Write(ref _RunGeneration, Generation);
             Volatile.Write(ref _LastCheck, null);
             CampertronInternalConfig? Config = new CampertronInternalConfig { ConfigPath = _Options.SettingsFolder, CachePath = _Options.CachePath };
+            //the settings of a run that started: its watcher's, which drops their secrets when the run has ended
+            CampertronInternalConfig? Running = null;
             MonitoringControlStart Result;
             try
             {
@@ -460,8 +462,7 @@ namespace CampertronLibrary.function.Forms
                     {
                         Result = new MonitoringControlStart(Generation, true, MonitoringStartProblem.None, Array.Empty<string>(), _Now(), WithHost,
                             _Service.GetStatus().Searches, Notifications.OutputText(Config), AfterRefresh);
-                        Watch(Generation, Config);
-                        //the run's settings are the watcher's now: it drops their secrets when the run has ended
+                        Running = Config;
                         Config = null;
                     }
                     else
@@ -485,17 +486,29 @@ namespace CampertronLibrary.function.Forms
                     DropSecrets(Config);
                 }
             }
-            lock (_Lock)
+            //TD-81: a run's start is recorded and said before its watcher begins, so its end, which can come at once (a first
+            //check that fails), is recorded and said after it, never before; the watcher begins even when the host's line fails
+            try
             {
-                _LastStart = Result;
+                lock (_Lock)
+                {
+                    _LastStart = Result;
+                }
+                if (Result.Started)
+                {
+                    _Options.Line?.Invoke(MonitoringWording.StartedLine(Result.Output, Result.Searches));
+                }
+                else if (Result.Problem != MonitoringStartProblem.NotMonitoring)
+                {
+                    _Options.Line?.Invoke(MonitoringWording.NotStartedLine(Result.Lines[0]));
+                }
             }
-            if (Result.Started)
+            finally
             {
-                _Options.Line?.Invoke(MonitoringWording.StartedLine(Result.Output, Result.Searches));
-            }
-            else if (Result.Problem != MonitoringStartProblem.NotMonitoring)
-            {
-                _Options.Line?.Invoke(MonitoringWording.NotStartedLine(Result.Lines[0]));
+                if (Running != null)
+                {
+                    Watch(Generation, Running);
+                }
             }
         }
 
@@ -536,15 +549,22 @@ namespace CampertronLibrary.function.Forms
             }
         }
 
+        // Tests only, never set by a host (TD-81): called on the thread that starts a run, with its generation, as the run's
+        // watcher begins (once the run's start is recorded and said); what it returns the watcher calls when the run has
+        // ended, before it records the end. Null: nothing
+        internal Func<long, Action?>? Watching { get; set; }
+
         // the run's end, recorded once: its words, the hold after a block, the host's line; then the run's secrets are
         // dropped (nothing uses its settings any more)
         private void Watch(long Generation, CampertronInternalConfig Config)
         {
+            Action? AtTheEnd = Watching?.Invoke(Generation);
             lock (_Lock)
             {
                 _Watcher = Task.Factory.StartNew(() =>
                 {
                     MonitoringStatus Ended = _Service.WaitForEnd();
+                    AtTheEnd?.Invoke();
                     MonitoringControlEnd End;
                     if (Ended.LastError is MonitoringFailure Failure)
                     {
