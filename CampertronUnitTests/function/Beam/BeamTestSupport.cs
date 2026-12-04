@@ -39,6 +39,17 @@ namespace CampertronUnitTests.function.Beam
         // a test's stop of a read between its look at the cancellation and its turn at the gate (TD-67, phase 23c): a reader
         // the link's last change woke is there for a moment while ReaderWaiting still says that it waits
         internal Action? BetweenCancelCheckAndGate;
+        // TD-80 (Release dry run #206): a test's stop of a read just after its look at BetweenCancelCheckAndGate, to hold a reader
+        // that the link's last change woke where that look is already behind it while ReaderWaiting still says that it waits
+        internal Action? AfterHookLook;
+        // TD-80: called under the link's gate each time the reader takes its wait for the link's next change, so that a test sees
+        // a reader that took its wait again: a change made before that was spent, and only a change after it wakes the reader
+        internal Action? WaitTaken;
+        // TD-80: the wait the reader took last; while it is the link's current change the reader waits for the next one, and any
+        // change wakes it (ReaderWaiting alone does not say so: it stays true while a woken reader is on its way back to its wait)
+        private Task? ReaderTook;
+        // read under the link's gate
+        internal bool ReaderAwaitsTheNextChange => ReaderWaiting && ReaderTook == Link.Changed;
         // a reader waits for bytes that are not coming by themselves (read under the link's gate)
         internal bool Starved => ReaderWaiting && (Blocked || Readable == 0) && !(Ended && Data.Count == 0 && !Blocked);
         // the bytes a read may take now
@@ -87,6 +98,7 @@ namespace CampertronUnitTests.function.Beam
                     Cancel.ThrowIfCancellationRequested();
                 }
                 BetweenCancelCheckAndGate?.Invoke();
+                AfterHookLook?.Invoke();
                 Task Wait;
                 lock (Link.Gate)
                 {
@@ -124,6 +136,8 @@ namespace CampertronUnitTests.function.Beam
                         Link.Pulse();
                     }
                     Wait = Link.Changed;
+                    ReaderTook = Wait;
+                    WaitTaken?.Invoke();
                 }
                 try
                 {

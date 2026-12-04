@@ -13,6 +13,7 @@ using CampertronLibrary.function.RecDotOrg.data;
 using CampertronLibrary.function.RecDotOrg.monitoring;
 using CampertronLibrary.function.RecDotOrg.search;
 using CampertronUnitTests.function.Base;
+using CampertronUnitTests.function.Forms;
 using CampertronUnitTests.function.RecDotOrg.monitoring;
 using CW = CampertronLibrary.function.Interactive.Campgrounds.InteractiveCampgroundsWording;
 using MW = CampertronLibrary.function.Forms.MonitoringWording;
@@ -830,6 +831,50 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That((Emails.Count, ControllerOf(Console_).View().Generation, LockIsHeld()), Is.EqualTo((1, 1L, false)), "one send, nothing started again by itself");
             Assert.That(Terminal.AllText, Does.Not.Contain("someone@").And.Not.Contain("s3rver"));
             AssertSafe(Terminal);
+        }
+
+        // TD-81: the console's monitoring (its host's controller, D127) has its start recorded before its end, whatever the end:
+        // while a first send that failed at once is not recorded yet, the console shows the start's moment, never the failure
+        // and never "not running"; then the failure, the start still before it, and nothing starts it again
+        [Test]
+        public void TD81_AStartWhoseFirstSendFailsAtOnce_IsShownStartedBeforeItsFailure_NeverAfterIt()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3rver-answer " + Canary + " for someone@example.invalid");
+            var Host = new InteractiveMonitoringHost(ConfigPath, CachePath, new BlockHold(Clock), With(), Text => { });
+            using var Hold = new MonitoringWatcherHold(Host.Controller, G =>
+            {
+                MonitoringControlView At = Host.Controller.View();
+                return "start: " + (At.LastStart is MonitoringControlStart S && S.Generation == G && S.Started ? "started" : "none")
+                    + "; end: " + (At.LastEnd is MonitoringControlEnd E && E.Generation == G ? "recorded" : "none");
+            });
+            try
+            {
+                Assert.That(Host.Controller.Act(MonitoringControlAction.Start, Host.Controller.View().Token), Is.EqualTo(MonitoringControlOutcome.Accepted));
+                Assert.That(Hold.AwaitHeld(), Is.True, "the run ended and its watcher waits");
+                Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, "start: started; end: none") }), "the watcher began once the start was recorded");
+                MonitoringControlView Held = Host.Controller.View();
+                Assert.That((Held.ThisStart!.Generation, Held.ThisStart.Started, Held.ThisEnd, Held.ShowsFailure, Held.ShowsFacts),
+                    Is.EqualTo((1L, true, (MonitoringControlEnd?)null, false, true)));
+                Assert.That(W.StateText(Held), Does.StartWith("Stopping: "), "the end's moment, not yet the failure");
+
+                Hold.Release();
+                Assert.That(SpinWait.SpinUntil(() => Host.Controller.View() is { ThisEnd: not null, Busy: MonitoringControlBusy.None }, Long), Is.True, "the end is recorded");
+                MonitoringControlView Failed = Host.Controller.View();
+                Assert.That((Failed.Generation, Failed.ThisStart!.Generation, Failed.ThisEnd!.Generation, Failed.ThisEnd.Failed, Failed.ShowsFailure),
+                    Is.EqualTo((1L, 1L, 1L, true, true)));
+                Assert.That(W.StateText(Failed), Is.EqualTo("Not running: it stopped at " + When() + " because a check failed. It does not start again by itself."));
+                Assert.That(Failed.ThisEnd.Lines[0], Is.EqualTo("the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
+                Assert.That((Markers().Count, LockIsHeld(), Emails.Count, Host.Controller.View().Generation), Is.EqualTo((0, false, 1, 1L)), "nothing recorded, nothing started again");
+                Assert.That(Hold.HeldToItsBound, Is.False, "the test let the watcher go, not its bound");
+            }
+            finally
+            {
+                Hold.Release();
+                Host.End(null);
+            }
         }
 
         // PT1 (v0.4.0's phase 13): an ntfy server's error stops the console's monitoring as any failed send does (D76), and its

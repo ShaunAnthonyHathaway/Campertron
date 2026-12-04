@@ -84,7 +84,7 @@ namespace CampertronUnitTests.function.Forms
             }
         }
 
-        private MonitoringController NewController(string? Folder = null, string? Cache = "", Waits? Wait = null)
+        private MonitoringController NewController(string? Folder = null, string? Cache = "", Waits? Wait = null, Action<string>? Line = null)
         {
             var Controller = new MonitoringController(new MonitoringControllerOptions
             {
@@ -97,7 +97,7 @@ namespace CampertronUnitTests.function.Forms
                 },
                 CooldownText = () => Volatile.Read(ref Cooldown),
                 HoldAfterBlock = () => Interlocked.Increment(ref Holds),
-                Line = Text => Lines.Enqueue(Text),
+                Line = Line ?? (Text => Lines.Enqueue(Text)),
                 Words = Host,
                 Now = () => Fixed,
                 Wait = (Wait ?? Waited).Wait
@@ -598,6 +598,393 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Lines.Last(), Is.EqualTo("not started: " + Refused.ThisStart.Lines[0]));
             Assert.That(First.View().Phase, Is.EqualTo(MonitoringControlPhase.Running), "the first goes on");
             AssertNothingOnTheConsole();
+        }
+
+        // ---- TD-81: a run's start is recorded and said before its end, whatever the end and whenever it comes ----
+
+        private const string StartedLine = "started (Email; 1 search checked every minute).";
+        private const string SendFailedLine = "stopped because a check failed: the email could not be sent: the SMTP server refused an address of the email (SMTP 550).";
+        private const string BlockedLine = "stopped because a check failed: recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it.";
+        private const string PausedLine = "paused while the campground data is refreshed.";
+        private static readonly TimeSpan Guard = MonitoringWatcherHold.Guard;
+
+        // what was said and recorded of a generation as its watcher began
+        private string Look(MonitoringController Controller, long Generation)
+        {
+            MonitoringControlView V = Controller.View();
+            string Start = V.LastStart is MonitoringControlStart S && S.Generation == Generation ? (S.Started ? "started" : "refused") : "none";
+            string End = V.LastEnd is MonitoringControlEnd E && E.Generation == Generation ? (E.Failed ? "failed" : "stopped") : "none";
+            return "said: " + string.Join(" / ", Lines) + "; start: " + Start + "; end: " + End;
+        }
+
+        private static string Said(params string[] Said) => "said: " + string.Join(" / ", Said) + "; start: started; end: none";
+
+        // CI #491's failure, held still: the first check's send fails at once, so the run can end before its start is said.
+        // The watcher begins only once the start is recorded and said, and records and says the end only after it: the
+        // start's line first, the failure's line last, never a start after it, and nothing starts the monitoring again
+        [Test]
+        public void TD81_AFirstSendThatFailsAtOnce_IsSaidAfterTheStart_NeverBeforeIt_AndTheLastLineIsTheFailure()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer for someone@example.invalid");
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
+            Assert.That(Act(Controller, MonitoringControlAction.Start), Is.EqualTo(MonitoringControlOutcome.Accepted));
+
+            Assert.That(Hold.AwaitHeld(), Is.True, "the run ended and its watcher waits");
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }), "the watcher began once the start was recorded and said");
+            MonitoringControlView Held = Controller.View();
+            Assert.That((Held.Status.IsRunning, Held.Status.State, Held.Busy), Is.EqualTo((false, MonitoringState.Failed, MonitoringControlBusy.Ending)), "the run has ended; its end is not recorded yet");
+            Assert.That((Held.ThisStart?.Started, Held.ThisEnd, Held.ShowsFailure), Is.EqualTo(((bool?)true, (MonitoringControlEnd?)null, false)));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine }), "the start is said; its end not yet");
+
+            Hold.Release();
+            MonitoringControlView Failed = Ended(Controller);
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }), "the start, then the failure, and nothing after it");
+            Assert.That(Lines.Last(), Is.EqualTo(SendFailedLine));
+            Assert.That((Failed.Generation, Failed.ThisStart!.Generation, Failed.ThisEnd!.Generation, Failed.ThisEnd.Failed, Failed.ShowsFailure, Failed.Status.State),
+                Is.EqualTo((1L, 1L, 1L, true, true, MonitoringState.Failed)));
+            Assert.That(MonitoringWording.StateText(Failed, Host), Is.EqualTo("Not running: it stopped at 2026-11-26 09:30 because a check failed. It does not start again by itself."));
+            Assert.That((Markers().Count, LockIsHeld(), Emails.Count, Holds), Is.EqualTo((0, false, 1, 0)), "nothing undelivered recorded, the lock released, one send");
+            Assert.That(Hold.HeldToItsBound, Is.False, "the test let the watcher go, not its bound");
+            MonitoringControlView After = Controller.View();
+            Assert.That((After.Generation, After.Busy, After.Phase, Lines.Count, Hold.Began.Count), Is.EqualTo((1L, MonitoringControlBusy.None, MonitoringControlPhase.Idle, 2, 1)),
+                "nothing starts it again by itself: no action, watcher or line is left");
+            AssertNothingOnTheConsole();
+        }
+
+        // A first check that fails (recreation.gov blocked it): the same order; the hold after the block begins only as the end
+        // is recorded, after the start was said
+        [Test]
+        public void TD81_AFirstCheckThatFails_IsSaidAfterTheStart_AndItsHoldBeginsOnlyAsItsEndIsRecorded()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Url => "<html>Request blocked</html>";
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
+            Act(Controller, MonitoringControlAction.Start);
+
+            Assert.That(Hold.AwaitHeld(), Is.True, "the run ended and its watcher waits");
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine }));
+            Assert.That((Holds, Controller.View().ThisEnd), Is.EqualTo((0, (MonitoringControlEnd?)null)), "nothing of the end yet");
+
+            Hold.Release();
+            MonitoringControlView Blocked = Ended(Controller);
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, BlockedLine }));
+            Assert.That((Blocked.Generation, Blocked.ThisEnd!.Failed, Blocked.ThisEnd.Blocked, Holds), Is.EqualTo((1L, true, true, 1)));
+            Assert.That(Hold.HeldToItsBound, Is.False);
+            AssertNothingOnTheConsole();
+        }
+
+        // The run ends before its watcher even begins (its first send failed while its start was being recorded): the end is
+        // recorded at once, and said after the start
+        [Test]
+        public void TD81_ARunThatEndedBeforeItsWatcherBegan_IsSaidStartedThenStopped()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            MonitoringController Controller = NewController();
+            bool EndedFirst = false;
+            using var Hold = new MonitoringWatcherHold(Controller, G =>
+            {
+                //the run's end, waited for on the thread that starts the run, before its watcher begins
+                EndedFirst = SpinWait.SpinUntil(() => Controller.View().Status.State == MonitoringState.Failed, Guard);
+                return Look(Controller, G);
+            }, Holds: G => false);
+            Act(Controller, MonitoringControlAction.Start);
+
+            MonitoringControlView Failed = Ended(Controller);
+            Assert.That(EndedFirst, Is.True, "the run had ended before its watcher began");
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }));
+            Assert.That((Failed.Generation, Failed.ThisEnd!.Failed, Failed.ShowsFailure), Is.EqualTo((1L, true, true)));
+            AssertNothingOnTheConsole();
+        }
+
+        // A start that succeeds, then Stop as soon as it can be asked: the start said before the watcher began, the stop's line
+        // after it, no start said after the stop. During the start a Stop is refused (busy), never kept for later
+        [Test]
+        public void TD81_AStartThatSucceeds_AndAStopAsSoonAsItCanBeAsked_AreSaidInTheirOrder_AndAStopDuringTheStartIsRefused()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            var InThePreparation = new ManualResetEventSlim(false);
+            var LetItPrepare = new ManualResetEventSlim(false);
+            Prepare = () =>
+            {
+                InThePreparation.Set();
+                LetItPrepare.Wait(Guard);
+            };
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
+            try
+            {
+                Act(Controller, MonitoringControlAction.Start);
+                Assert.That(InThePreparation.Wait(Guard), Is.True, "the start prepares the campground data");
+                MonitoringControlView Starting = Controller.View();
+                Assert.That((Starting.Busy, Starting.Token), Is.EqualTo((MonitoringControlBusy.Starting, "1-busy")));
+                Assert.That(Controller.Act(MonitoringControlAction.Stop, Starting.Token), Is.EqualTo(MonitoringControlOutcome.Busy), "a stop during the start is refused");
+                Assert.That(Lines, Is.Empty, "nothing said before the run started");
+            }
+            finally
+            {
+                LetItPrepare.Set();
+            }
+            Waited.Await();
+            Until(Controller, V => V.Phase == MonitoringControlPhase.Running, "running");
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine }));
+
+            Assert.That(Act(Controller, MonitoringControlAction.Stop), Is.EqualTo(MonitoringControlOutcome.Accepted));
+            Assert.That(Hold.AwaitHeld(), Is.True, "the stop ended the run; its watcher waits");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine }));
+            Hold.Release();
+            MonitoringControlView Stopped = Ended(Controller);
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, "stopped." }), "the stop's line last: no start said after it");
+            Assert.That((Stopped.Generation, Stopped.ThisEnd!.Failed, Stopped.Phase, Stopped.Status.State), Is.EqualTo((1L, false, MonitoringControlPhase.Idle, MonitoringState.Stopped)));
+            Assert.That(Hold.HeldToItsBound, Is.False);
+            AssertNothingOnTheConsole();
+        }
+
+        // Restart: the old run's end is said before the new start, and each start before its own watcher begins
+        [Test]
+        public void TD81_ARestart_SaysTheStopBeforeTheNewStart_AndEachStartBeforeItsWatcherBegins()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G), Holds: G => false);
+            Act(Controller, MonitoringControlAction.Start);
+            Waited.Await();
+            Until(Controller, V => V.Phase == MonitoringControlPhase.Running && V.Generation == 1, "running");
+            Assert.That(Act(Controller, MonitoringControlAction.Restart), Is.EqualTo(MonitoringControlOutcome.Accepted));
+            Waited.Await();
+            MonitoringControlView Again = Until(Controller, V => V.Phase == MonitoringControlPhase.Running && V.Generation == 2, "running again");
+
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, "stopped.", StartedLine }));
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)), (2L, Said(StartedLine, "stopped.", StartedLine)) }));
+            Assert.That((Again.ThisStart!.Generation, Again.ThisEnd, Again.LastEnd!.Generation), Is.EqualTo((2L, (MonitoringControlEnd?)null, 1L)));
+            AssertNothingOnTheConsole();
+        }
+
+        // The host stops during the start (its token cancelled): the start, which the service still begins, is said first and
+        // its end after it, before the host's stop returns; no start is said after the end
+        [Test]
+        public void TD81_TheHostsStopDuringTheStart_SaysTheStartThenItsEnd_BeforeTheStopReturns()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            var InThePreparation = new ManualResetEventSlim(false);
+            var LetItPrepare = new ManualResetEventSlim(false);
+            Prepare = () =>
+            {
+                InThePreparation.Set();
+                LetItPrepare.Wait(Guard);
+            };
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
+            Task Stopping;
+            try
+            {
+                Act(Controller, MonitoringControlAction.Start);
+                Assert.That(InThePreparation.Wait(Guard), Is.True);
+                Stopping = Task.Run(Controller.Shutdown);
+                Until(Controller, V => V.ShuttingDown, "the host stops");
+            }
+            finally
+            {
+                LetItPrepare.Set();
+            }
+            Assert.That(Hold.AwaitHeld(), Is.True, "the host's token ended the run; its watcher waits");
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine }), "the start is said");
+            Assert.That(Stopping.IsCompleted, Is.False, "the stop waits for the end to be recorded");
+            Hold.Release();
+            Assert.That(Stopping.Wait(Guard), Is.True);
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, "stopped." }), "the end's line before the host's stop returned, and nothing after it");
+            MonitoringControlView Stopped = Controller.View();
+            Assert.That((Stopped.Generation, Stopped.ShuttingDown, Stopped.Status.IsRunning, Stopped.ThisEnd!.Failed), Is.EqualTo((1L, true, false, false)));
+            Assert.That(Hold.HeldToItsBound, Is.False);
+            AssertNothingOnTheConsole();
+        }
+
+        // The host stops while a failure's end is not recorded yet: its stop waits for it, and the failure is said last
+        [Test]
+        public void TD81_TheHostsStop_WhileAFailuresEndIsNotRecordedYet_WaitsForIt_AndTheFailureIsSaidLast()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
+            Act(Controller, MonitoringControlAction.Start);
+            Assert.That(Hold.AwaitHeld(), Is.True);
+            Task Stopping = Task.Run(Controller.Shutdown);
+            Until(Controller, V => V.ShuttingDown, "the host stops");
+            Assert.That(Stopping.IsCompleted, Is.False, "the stop waits for the end to be recorded");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine }));
+            Hold.Release();
+            Assert.That(Stopping.Wait(Guard), Is.True);
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }));
+            Assert.That((Controller.View().Generation, Controller.View().ThisEnd!.Failed), Is.EqualTo((1L, true)));
+            Assert.That(Hold.HeldToItsBound, Is.False);
+            AssertNothingOnTheConsole();
+        }
+
+        // The refresh's pause during the start: it waits for the start, which is said first; then it stops the run, whose end
+        // (the pause's line) is said before the pause returns; the start after the refresh is said after that
+        [Test]
+        public void TD81_ThePauseForARefreshDuringTheStart_SaysTheStartThePauseAndTheResumedStart_InThatOrder()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            var InThePreparation = new ManualResetEventSlim(false);
+            var LetItPrepare = new ManualResetEventSlim(false);
+            Prepare = () =>
+            {
+                InThePreparation.Set();
+                LetItPrepare.Wait(Guard);
+            };
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G), Holds: G => G == 1);
+            Task<bool> Pausing;
+            try
+            {
+                Act(Controller, MonitoringControlAction.Start);
+                Assert.That(InThePreparation.Wait(Guard), Is.True);
+                Pausing = Task.Run(Controller.PauseForRefresh);
+                Until(Controller, V => V.Paused, "the pause began");
+            }
+            finally
+            {
+                LetItPrepare.Set();
+            }
+            Assert.That(Hold.AwaitHeld(), Is.True, "the pause ended the run; its watcher waits");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine }));
+            Assert.That(Pausing.IsCompleted, Is.False, "the pause waits for the end to be recorded");
+            Hold.Release();
+            Assert.That(Pausing.Wait(Guard), Is.True);
+            Assert.That(Pausing.Result, Is.True, "the pause stopped a running monitoring");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, PausedLine }));
+
+            Prepare = () => { };
+            Controller.ResumeAfterRefresh(true);
+            Until(Controller, V => V.Generation == 2 && V.Phase == MonitoringControlPhase.Running, "started again");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, PausedLine, StartedLine }));
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)), (2L, Said(StartedLine, PausedLine, StartedLine)) }));
+            Assert.That(Hold.HeldToItsBound, Is.False);
+            AssertNothingOnTheConsole();
+        }
+
+        // The refresh's pause while a failure's end is not recorded yet: it waits for it, the failure is said, and nothing
+        // starts again after the refresh (the pause stopped nothing)
+        [Test]
+        public void TD81_ThePauseForARefresh_WaitsForAFailuresEnd_AndAfterTheRefreshNothingStarts()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
+            Act(Controller, MonitoringControlAction.Start);
+            Assert.That(Hold.AwaitHeld(), Is.True);
+            Task<bool> Pausing = Task.Run(Controller.PauseForRefresh);
+            Until(Controller, V => V.Paused, "the pause began");
+            Assert.That(Pausing.IsCompleted, Is.False, "the pause waits for the end to be recorded");
+            Hold.Release();
+            Assert.That(Pausing.Wait(Guard), Is.True);
+            Assert.That(Pausing.Result, Is.False, "the pause stopped nothing");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }));
+            Controller.ResumeAfterRefresh(Pausing.Result);
+            MonitoringControlView After = Controller.View();
+            Assert.That((After.Generation, After.Paused, After.Phase, After.ThisEnd!.Failed, Lines.Count), Is.EqualTo((1L, false, MonitoringControlPhase.Idle, true, 2)), "nothing started after the refresh");
+            Assert.That(Hold.HeldToItsBound, Is.False);
+            AssertNothingOnTheConsole();
+        }
+
+        // A new start while the last run's end is not recorded yet is refused (busy), so an older generation's end can never
+        // come after a newer start; the next start, once that end is said, is said after it and shows no end of its own
+        [Test]
+        public void TD81_AStartWhileTheLastRunsEndIsNotRecorded_IsRefused_AndTheNextStartIsSaidAfterThatEnd()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            MonitoringController Controller = NewController();
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G), Holds: G => G == 1);
+            Act(Controller, MonitoringControlAction.Start);
+            Assert.That(Hold.AwaitHeld(), Is.True);
+            MonitoringControlView Held = Controller.View();
+            Assert.That((Held.Token, Held.CanStart, Held.IsActive), Is.EqualTo(("1-busy", false, false)));
+            Assert.That(Controller.Act(MonitoringControlAction.Start, Held.Token), Is.EqualTo(MonitoringControlOutcome.Busy), "no start before the last end is recorded");
+            Assert.That(Controller.Act(MonitoringControlAction.Restart, Held.Token), Is.EqualTo(MonitoringControlOutcome.Busy));
+            Assert.That(Controller.Act(MonitoringControlAction.Start, "1-idle"), Is.EqualTo(MonitoringControlOutcome.Stale));
+            Assert.That(Controller.View().Generation, Is.EqualTo(1));
+            Hold.Release();
+            Ended(Controller);
+
+            Send = Name => { };
+            Assert.That(Act(Controller, MonitoringControlAction.Start), Is.EqualTo(MonitoringControlOutcome.Accepted));
+            Waited.Await();
+            MonitoringControlView Second = Until(Controller, V => V.Generation == 2 && V.Phase == MonitoringControlPhase.Running, "the next start runs");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine, StartedLine }));
+            Assert.That((Second.ThisStart!.Generation, Second.ThisEnd, Second.LastEnd!.Generation, Second.ShowsFailure),
+                Is.EqualTo((2L, (MonitoringControlEnd?)null, 1L, false)), "the older end is not this monitoring's");
+            Assert.That(MonitoringWording.StateText(Second, Host), Does.StartWith("Running"));
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)), (2L, Said(StartedLine, SendFailedLine, StartedLine)) }));
+            Assert.That(Hold.HeldToItsBound, Is.False);
+            AssertNothingOnTheConsole();
+        }
+
+        // The host's line of the start fails (its console is gone): the watcher still begins, so the end is still recorded and
+        // its line still written; the start is never lost behind the end
+        [Test]
+        public void TD81_WhenTheHostsStartLineFails_TheWatcherStillBegins_AndTheEndIsRecordedAndSaid()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            MonitoringController Controller = NewController(Line: Text =>
+            {
+                Lines.Enqueue(Text);
+                if (Text.StartsWith("started", StringComparison.Ordinal))
+                {
+                    throw new IOException("the host's console is gone");
+                }
+            });
+            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G), Holds: G => false);
+            Act(Controller, MonitoringControlAction.Start);
+            MonitoringControlView Failed = Ended(Controller);
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }), "the watcher began after the start's line, which failed");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }));
+            Assert.That((Failed.Generation, Failed.ThisStart!.Started, Failed.ThisEnd!.Failed, LockIsHeld()), Is.EqualTo((1L, true, true, false)));
+            AssertNothingOnTheConsole();
+        }
+
+        // The order is the code's, not a time's: the controller and the hold wait only for conditions (no sleep, delay, spin or
+        // timer of their own)
+        [TestCase("Thread.Sleep")]
+        [TestCase("Task.Delay")]
+        [TestCase("SpinWait")]
+        [TestCase("Timer")]
+        public void TD81_TheControllerAndTheHold_NeverSleep_TheyWaitForConditions(string Word)
+        {
+            string Root = DocumentationTests.RepositoryRoot();
+            foreach (string File in new[] { Path.Join(Root, "CampertronLibrary", "function", "Forms", "MonitoringControl.cs"),
+                Path.Join(Root, "CampertronUnitTests", "function", "Forms", "MonitoringWatcherHold.cs") })
+            {
+                Assert.That(System.IO.File.ReadAllText(File), Does.Not.Contain(Word), Path.GetFileName(File));
+            }
         }
     }
 }

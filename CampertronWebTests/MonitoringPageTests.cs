@@ -817,6 +817,64 @@ namespace CampertronWebTests
             Assert.That(M.Markers(), Is.Not.Empty);
         }
 
+        // TD-81 (CI #491): the web UI's monitoring lines say the start before the end, whatever the end. The watcher is held
+        // (the controller's Watching, which only tests set) once the run has ended, before it records the end: the start's
+        // line is written by then, the failure's comes after it and is the last, and the page shows the failure only then
+        [Test]
+        public async Task TD81_AStartWhoseFirstSendFailsAtOnce_WritesTheStartsLineBeforeTheFailures_AndTheFailureLast()
+        {
+            await using MonitoringHost M = await MonitoringHost.Start();
+            WriteSearch(M, "Alpha.yaml", "First trip");
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, ServerText);
+            MonitoringController Controller = M.Monitoring.Controller;
+            List<string> MonitoringLines()
+            {
+                lock (M.Host.Lines)
+                {
+                    return M.Host.Lines.Where(L => L.StartsWith(WebMonitoring.LinePrefix, StringComparison.Ordinal)).ToList();
+                }
+            }
+            string StartLine = WebMonitoring.LinePrefix + "started (Email; 1 search checked every minute).";
+            string FailedLine = WebMonitoring.LinePrefix + "stopped because a check failed: the email could not be sent: the SMTP server refused an address of the email (SMTP 550).";
+            TimeSpan Guard = TimeSpan.FromSeconds(60);
+            var Began = new ConcurrentQueue<string>();
+            var Held = new SemaphoreSlim(0);
+            var Go = new ManualResetEventSlim(false);
+            bool HeldToItsBound = false;
+            Controller.Watching = G =>
+            {
+                Began.Enqueue(G + ": " + string.Join(" / ", MonitoringLines()));
+                return () =>
+                {
+                    Held.Release();
+                    HeldToItsBound = !Go.Wait(Guard);
+                };
+            };
+            try
+            {
+                using Browser Owner = await M.Host.SignedIn();
+                await Act(Owner, "start", await Owner.Get("/monitoring"));
+                Assert.That(await Held.WaitAsync(Guard), Is.True, "the run ended and its watcher waits");
+                Assert.That(Began, Is.EqualTo(new[] { "1: " + StartLine }), "the watcher began once the start's line was written");
+                Assert.That(MonitoringLines(), Is.EqualTo(new[] { StartLine }), "the start is said; its end not yet");
+                WebPage Ending = await Owner.Get("/monitoring");
+                Assert.That(Element(Ending, "failure"), Is.Null, "no failure shown before it is recorded");
+                Assert.That(State(Ending), Does.StartWith("Stopping: "), "the end's moment");
+
+                Go.Set();
+                WebPage Page = await Until(Owner, P => Element(P, "failure") != null, "the failure");
+                Assert.That(State(Page), Does.StartWith("Not running: it stopped at ").And.EndWith(" because a check failed. It does not start again by itself."));
+                Assert.That(MonitoringLines(), Is.EqualTo(new[] { StartLine, FailedLine }), "the start, then the failure, and nothing after it");
+                Assert.That(M.Host.Lines.Last(), Is.EqualTo(FailedLine));
+                Assert.That((M.Monitoring.Controller.View().Generation, M.Markers().Count, M.LockIsHeld(), HeldToItsBound), Is.EqualTo((1L, 0, false, false)),
+                    "nothing recorded or started again; the test let the watcher go");
+            }
+            finally
+            {
+                Go.Set();
+            }
+        }
+
         [Test]
         public async Task ABlockedCheck_StopsTheMonitoring_AndHoldsStartHereAndOnTheResultsPageForFiveMinutes()
         {
