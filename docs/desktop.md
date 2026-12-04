@@ -40,7 +40,7 @@ The Monitoring starts only when you choose **Start** on **Monitoring** > **Statu
 - **A refresh of the campground data pauses the Monitoring.** The app restarts itself after a refresh and starts the Monitoring again if the refresh had paused it.
 - **Only one Campertron can monitor a settings folder.** If the web UI, a console or a container already monitors it, **Start** says so.
 
-For monitoring around the clock, use the web UI, the console without arguments or the container: the desktop app monitors only while its window is open.
+For monitoring around the clock, use the web UI, `CampertronConsole --monitor` or the container: the desktop app monitors only while its window is open.
 
 ## Export, Import and Beam
 

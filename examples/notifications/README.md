@@ -46,7 +46,7 @@ docker run -d --name campertron --restart on-failure:3 \
   --volume ~/campertron/cache:/cache \
   --volume ~/campertron-secrets/smtp_password:/run/secrets/smtp_password:ro \
   --volume ~/campertron-secrets/ntfy_token:/run/secrets/ntfy_token:ro \
-  ghcr.io/shaunanthonyhathaway/campertronconsole:<version>
+  ghcr.io/shaunanthonyhathaway/campertronconsole:<version> --monitor
 ```
 
 With Docker Compose, [docker/compose.yaml](docker/compose.yaml) does the same with Compose secrets; Docker Swarm is not needed. Start it with `docker compose -f compose.yaml up -d` and read its log with `docker compose -f compose.yaml logs -f`: if Campertron stops right after it starts, the log says which setting or file to fix.

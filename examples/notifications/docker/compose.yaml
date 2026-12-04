@@ -6,6 +6,8 @@
 services:
   campertron:
     image: ghcr.io/shaunanthonyhathaway/campertronconsole:<version>
+    # --monitor (0.4.0): the Monitoring alone; earlier versions ignore it and monitor the same way
+    command: ["--monitor"]
     restart: on-failure:3
     volumes:
       - ~/campertron/config:/config

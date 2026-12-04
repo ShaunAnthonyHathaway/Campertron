@@ -28,19 +28,19 @@ Campertron never saves `outputTo: Email` or `Ntfy` in a form before `Email.yaml`
 
 | Interface | It starts | It ends |
 |---|---|---|
-| Console without arguments, with `outputTo: Email` or `Ntfy` | at once, without the menu | when you press Ctrl+C or a problem stops it |
-| Docker, without `--web` | when the container starts | when the container stops or a problem stops it |
+| `CampertronConsole --monitor`, the classic console (`--classic`, or `CampertronConsole` without a terminal), with `outputTo: Email` or `Ntfy` | at once, without the menu | when you press Ctrl+C, its service stops, or a problem stops it |
+| Docker, with `--monitor` (or without an argument) | when the container starts | when the container stops or a problem stops it |
 | Web UI | by itself whenever web mode starts with `outputTo: Email` or `Ntfy`, and with **Start** on the **Monitoring** page | with **Stop**, or when web mode stops; it goes on when you sign out or close the page |
 | Desktop app | only when you choose **Start** on **Monitoring** > **Status** | with **Stop**, or when you close the app, which asks first |
 | Interactive console | only when you choose **Start** under **Monitoring** and answer `y` | with **Stop**, or when the console ends; **Exit** asks first |
 
-The desktop app and the interactive console never start the Monitoring by themselves, so for monitoring around the clock use the web UI, the console without arguments or the container.
+The desktop app and the interactive console never start the Monitoring by themselves, so for monitoring around the clock use the web UI, the classic console or the container.
 
 - **Each start reads the settings, the password or token and the search files once.** Restart the Monitoring after you change a search or a setting (**Restart** does both steps).
 - **It refuses to start**, with one error that says what to fix, when there is no enabled search with a campground, `Email.yaml` is incomplete, `Ntfy.yaml` can't be used, or a password or token source can't be read.
 - **Only one Campertron can monitor a settings folder at a time**, so you never get every notification twice: a second one on the same folder refuses to start its monitoring. Results isn't affected.
 - **If a notification can't be sent, the Monitoring stops** after that check with an error that says why, and the openings it couldn't deliver are reported again at the next start. The console exits with code 1, so a service or container set to restart on failure starts it again; the other interfaces show the error and wait for **Start**.
-- **When recreation.gov limits the requests**, the Monitoring stops, sends nothing for that check and says so; **Start** and **Restart** wait five minutes. The console without arguments waits five minutes and exits with code 1.
+- **When recreation.gov limits the requests**, the Monitoring stops, sends nothing for that check and says so; **Start** and **Restart** wait five minutes. The classic console waits five minutes and exits with code 1.
 
 Every interface shows the same status: whether it runs, why it stopped, the last and the next check, and the last check's new openings with their booking links.
 

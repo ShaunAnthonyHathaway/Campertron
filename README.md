@@ -32,11 +32,12 @@ Campertron has two downloads, `gui` and `console`, and a container image. They a
 |---|---|---|
 | **Desktop app** | `CampertronGUI` | Setting everything up and monitoring on a computer with a desktop, while its window is open. [Guide](docs/desktop.md) |
 | **Web UI** | `CampertronConsole --web` | A computer or server that stays on, managed from a browser on your home network. [Guide](docs/web-ui.md) |
-| **Interactive console** | `CampertronConsole --interactive` | Everything in a terminal, with numbered menus: for a computer without a desktop, or over SSH. [Guide](docs/console.md) |
-| **Console without arguments** | `CampertronConsole` | The original console: a small menu to search now, or unattended monitoring for a service. [Guide](docs/console.md#the-console-without-arguments) |
+| **Interactive console** | `CampertronConsole` in a terminal | Everything in a terminal, with numbered menus: for a computer without a desktop, or over SSH. [Guide](docs/console.md) |
+| **Unattended Monitoring** | `CampertronConsole --monitor` | The Monitoring alone, without a menu: for a service, a scheduled task or a container. It needs `outputTo: Email` or `Ntfy`. [Guide](docs/console.md#unattended-monitoring) |
+| **Classic console** | `CampertronConsole --classic` | The console of earlier versions: a small menu to search now, or with `outputTo: Email` or `Ntfy` the Monitoring (also `CampertronConsole` without a terminal). [Guide](docs/console.md#the-classic-console) |
 | **Docker** | the `campertronconsole` image | Unattended monitoring or the web UI on a server. [Guide](docs/docker.md) |
 
-Every interface can edit your settings and searches, show Results, run the Monitoring, run the Guided setup and Export, Import and Beam your settings, except the console without arguments, which only searches, refreshes the campground data, shows its configuration and monitors. [What differs between them](docs/getting-started.md#what-differs-between-the-interfaces) is listed in the getting-started guide.
+Every interface can edit your settings and searches, show Results, run the Monitoring, run the Guided setup and Export, Import and Beam your settings, except the classic console, which only searches, refreshes the campground data, shows its configuration and monitors. [What differs between them](docs/getting-started.md#what-differs-between-the-interfaces) is listed in the getting-started guide.
 
 <img src="docs/ss18.png" width="787" alt="The desktop app in the dark theme with its five tabs, Searches, Results, Monitoring, Settings and Campgrounds: three search files, each marked Enabled (autoRun) or Not enabled with its campground and No problems, the New search file box with the note that a new search starts blank and is not enabled, and the start of the selected search's settings">
 
@@ -47,7 +48,7 @@ Every interface can edit your settings and searches, show Results, run the Monit
 3. Start a program from that folder:
    - **Windows:** double-click `CampertronGUI.exe`, or run `.\CampertronConsole.exe` in a terminal.
    - **macOS and Linux:** in a terminal in that folder, run `./CampertronGUI` or `./CampertronConsole`. On macOS they are plain programs, not app bundles.
-   - Add `--interactive` or `--web` to the console for those interfaces; `CampertronConsole --help` lists every way to start it.
+   - In a terminal `CampertronConsole` opens the interactive console (`--interactive` does the same); add `--web` for the web UI. `CampertronConsole --help` lists every way to start it.
 
 ### Which file do I need?
 
@@ -99,7 +100,7 @@ A search is one `.yaml` file in the settings folder. Create and edit searches un
 
 - **Results** runs the searches you select when you choose **Start** and shows what is open right now. It sends no notification and changes nothing the Monitoring has recorded. A month recreation.gov didn't answer is listed as not checked, never as fully booked.
 - **Monitoring** checks the enabled searches every minute and notifies you of new openings, once each; an opening that was booked and is free again is notified again. It needs `outputTo: Email` or `outputTo: Ntfy` in `General.yaml`, which the Guided setup saves for you.
-- **Where it runs:** in the console without arguments and in the container it starts right away; in the web UI it starts with web mode; in the desktop app and the interactive console it runs only after you choose **Start**, and stops when you close them. Only one Campertron can monitor a settings folder at a time.
+- **Where it runs:** with `CampertronConsole --monitor` (for a service or a scheduled task), in the classic console (`--classic`, or the console started without a terminal) and in the container it starts right away; in the web UI it starts with web mode; in the desktop app and the interactive console it runs only after you choose **Start**, and stops when you close them. Only one Campertron can monitor a settings folder at a time.
 
 Email needs your provider's SMTP settings in `Email.yaml`; the password comes from a password file (recommended), the environment variable `CAMPERTRON_EMAIL_PASSWORD`, or `Email.yaml` itself. ntfy needs a server and a secret topic in `Ntfy.yaml`, and takes an access token from a file or `CAMPERTRON_NTFY_TOKEN`. **Send a test email** and **Send a test notification** check your saved settings in every interface. [Notifications and monitoring](docs/notifications.md) has the settings, the password sources and how repeat notifications work.
 
@@ -133,7 +134,7 @@ The web UI is made for a home network you trust:
 
 ## Run it with Docker
 
-The console is published as `ghcr.io/shaunanthonyhathaway/campertronconsole` for `linux/amd64` and `linux/arm64`. It needs two folders from your computer, `/config` (your settings) and `/cache`, writable for user ID 1654. Without arguments the container monitors; with `--web` it runs the web UI:
+The console is published as `ghcr.io/shaunanthonyhathaway/campertronconsole` for `linux/amd64` and `linux/arm64`. It needs two folders from your computer, `/config` (your settings) and `/cache`, writable for user ID 1654. With `--monitor` the container monitors (without an argument it does too, as in earlier versions); with `--web` it runs the web UI:
 
 ```sh
 docker run -d --name campertron \
@@ -165,7 +166,7 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - Campertron finds openings; it doesn't book them, and an opening can be gone before you book it.
 - It relies on recreation.gov's public data, which can change at any time, and on a copy of the campground list that gets older until you refresh it.
 - The web UI has one password and no HTTPS of its own.
-- The desktop app and the interactive console monitor only while they are open; for monitoring around the clock use the web UI, the console without arguments or the container.
+- The desktop app and the interactive console monitor only while they are open; for monitoring around the clock use the web UI, the classic console or the container.
 - Beam needs version 0.4.0 or newer on both sides and an IP address you type, and was not tested between two real computers or through a firewall, router, VPN or published container port.
 - Email and ntfy are the only notifications.
 - The programs aren't code-signed, the macOS programs aren't notarized, and there are no installers.

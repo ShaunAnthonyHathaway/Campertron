@@ -6,9 +6,13 @@ Campertron's own messages say what happened and what to check, in fixed words: t
 
 **The console or container stops right after it starts (exit code 1).** It writes one error that says what to fix: no enabled search with a campground, an incomplete `Email.yaml`, an `Ntfy.yaml` it can't use, a password or token source it can't read, another Campertron already monitoring the settings folder, or (in a container) an `outputTo` other than `Email` or `Ntfy`. A service or container set to always restart repeats the error until it is fixed. The web UI keeps running instead and shows the reason on its **Monitoring** page.
 
-**A mistyped argument starts the wrong thing.** The console starts as without arguments when it doesn't recognize its command line: `CampertronConsole --interactiv` opens the menu or starts the Monitoring, not an error. Compare with `CampertronConsole --help`. Web mode's arguments are checked strictly.
+**A mistyped argument starts the wrong thing.** The console starts as without arguments when it doesn't recognize its command line: `CampertronConsole --clasic` opens the interactive console in a terminal, and elsewhere the classic menu or the Monitoring, not an error. Compare with `CampertronConsole --help`. Web mode's arguments are checked strictly.
 
-**The interactive console says it needs a terminal.** Start `CampertronConsole --interactive` in a terminal without redirecting its input or output.
+**The interactive console says it needs a terminal.** Start `CampertronConsole` in a terminal without redirecting its input or output. Started without a terminal, `CampertronConsole` without arguments starts the classic console instead, and `--interactive` writes this error.
+
+**`CampertronConsole` opens the interactive console, but you wanted the classic menu or its Monitoring.** In a terminal that is the start without arguments since 0.4.0. For the Monitoring, start `CampertronConsole --monitor` ([Unattended Monitoring](console.md#unattended-monitoring)); for the classic menu, `CampertronConsole --classic` ([The classic console](console.md#the-classic-console)).
+
+**`--monitor` stops at once with "--monitor needs outputTo: Email or Ntfy".** `General.yaml`'s `outputTo` is `Console` or `HtmlFile`, so the Monitoring has nothing to send with. Set it with the Guided setup or **Settings** in any interface, then start `CampertronConsole --monitor` again.
 
 **The program stops with a message about missing instruction sets.** The processor is older than the downloads support ([System requirements](platforms.md#system-requirements)).
 
@@ -41,7 +45,7 @@ When the operating system refuses a save, the form names the file and one of six
 
 **A month is listed as "not checked".** recreation.gov didn't answer for that month. It doesn't mean the campground is full: search again later.
 
-**recreation.gov reports too many requests.** The search or check stops, and **Start** waits five minutes. The console without arguments waits five minutes and exits with code 1.
+**recreation.gov reports too many requests.** The search or check stops, and **Start** waits five minutes. The classic console waits five minutes and exits with code 1.
 
 **A stay says "May require changing campsites between nights."** No single campsite is necessarily open for the whole stay; each night's campsites are listed. Check **Stay at one campsite without moving** to see only stays at one campsite ([Consecutive stays](searches.md#consecutive-stays)).
 
