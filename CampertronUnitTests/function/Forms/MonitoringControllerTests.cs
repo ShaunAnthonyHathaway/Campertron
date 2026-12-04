@@ -970,5 +970,21 @@ namespace CampertronUnitTests.function.Forms
             Assert.That((Failed.Generation, Failed.ThisStart!.Started, Failed.ThisEnd!.Failed, LockIsHeld()), Is.EqualTo((1L, true, true, false)));
             AssertNothingOnTheConsole();
         }
+
+        // The order is the code's, not a time's: the controller and the hold wait only for conditions (no sleep, delay, spin or
+        // timer of their own)
+        [TestCase("Thread.Sleep")]
+        [TestCase("Task.Delay")]
+        [TestCase("SpinWait")]
+        [TestCase("Timer")]
+        public void TD81_TheControllerAndTheHold_NeverSleep_TheyWaitForConditions(string Word)
+        {
+            string Root = DocumentationTests.RepositoryRoot();
+            foreach (string File in new[] { Path.Join(Root, "CampertronLibrary", "function", "Forms", "MonitoringControl.cs"),
+                Path.Join(Root, "CampertronUnitTests", "function", "Forms", "MonitoringWatcherHold.cs") })
+            {
+                Assert.That(System.IO.File.ReadAllText(File), Does.Not.Contain(Word), Path.GetFileName(File));
+            }
+        }
     }
 }

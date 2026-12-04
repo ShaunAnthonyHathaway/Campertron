@@ -430,6 +430,61 @@ namespace CampertronGUITests
             Window.Close();
         }
 
+        // TD-81: the desktop GUI's monitoring (the application's controller, D118) has its start recorded before its end,
+        // whatever the end: while a first send that failed at once is not recorded yet, the tab shows the end's moment, the
+        // start already its own; then the failure, and nothing starts it again. The watcher is held (the controller's
+        // Watching, which only tests set) until the test lets it go
+        [AvaloniaTest]
+        public void TD81_AStartWhoseFirstSendFailsAtOnce_IsShownStartedBeforeItsFailure_NeverAfterIt()
+        {
+            WriteSearch();
+            Send = _ => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret server answer");
+            var (Window, ViewModel) = ShowWindow();
+            ShowMonitoringTab(Window);
+            MonitoringViewModel Tab = ViewModel.MonitoringTab!;
+            MonitoringController Controller = ViewModel.Monitoring!.Controller;
+            var Began = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            var Held = new SemaphoreSlim(0);
+            var Go = new ManualResetEventSlim(false);
+            bool HeldToItsBound = false;
+            Controller.Watching = G =>
+            {
+                MonitoringControlView At = Controller.View();
+                Began.Enqueue(G + " start: " + (At.LastStart is MonitoringControlStart S && S.Generation == G && S.Started ? "started" : "none")
+                    + "; end: " + (At.LastEnd is MonitoringControlEnd E && E.Generation == G ? "recorded" : "none"));
+                return () =>
+                {
+                    Held.Release();
+                    HeldToItsBound = !Go.Wait(Long);
+                };
+            };
+            try
+            {
+                Press(Tab.StartCommand);
+                Assert.That(Held.Wait(Long), Is.True, "the run ended and its watcher waits");
+                Assert.That(Began, Is.EqualTo(new[] { "1 start: started; end: none" }), "the watcher began once the start was recorded");
+                MonitoringControlView Ending = Controller.View();
+                Assert.That((Ending.ThisStart!.Started, Ending.ThisEnd, Ending.ShowsFailure, Ending.ShowsFacts), Is.EqualTo((true, (MonitoringControlEnd?)null, false, true)));
+                Tab.Update();
+                Settle(Window);
+                Assert.That(Tab.StateText, Does.StartWith("Stopping: "), "the end's moment, not yet the failure");
+                Assert.That(Tab.FailureText, Is.Null.Or.Empty, "no failure shown before it is recorded");
+            }
+            finally
+            {
+                Go.Set();
+            }
+            MonitoringControlView Failed = Until(ViewModel, V => V.ShowsFailure, "the failed send ended it");
+            Tab.Update();
+            Settle(Window);
+            Assert.That((Failed.Generation, Failed.ThisStart!.Generation, Failed.ThisEnd!.Generation, Failed.ThisEnd.Failed), Is.EqualTo((1L, 1L, 1L, true)));
+            Assert.That(Tab.StateText, Is.EqualTo("Not running: it stopped at 2026-11-26 09:30 because a check failed. It does not start again by itself."));
+            Assert.That(Tab.FailureText, Does.StartWith("the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
+            Assert.That((Tab.CanStart, LockIsHeld(), Markers().Count, Controller.View().Generation, HeldToItsBound), Is.EqualTo((true, false, 0, 1L, false)),
+                "nothing recorded or started again; the test let the watcher go");
+            Window.Close();
+        }
+
         // ---- a block: five minutes for the monitoring's Start and the Results tab's ----
 
         [AvaloniaTest]
