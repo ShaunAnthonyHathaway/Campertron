@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Transfer;
+using CampertronLibrary.function.Transfer.Beam;
 using CampertronLibrary.function.Transfer.Beam.Network;
 
 namespace CampertronUnitTests.function.Base
@@ -16,6 +17,10 @@ namespace CampertronUnitTests.function.Base
     // loads, a link or an image that leads nowhere, a screenshot with metadata or a wide empty border, and a published
     // release's notes changed. A claim is looked for sentence by sentence, and a sentence that denies it ("never", "no",
     // "doesn't") is not the claim. Read-only on the repository; nothing is run, fetched or written outside a temporary folder.
+    // Since D168 (record §FL) also: Beam's evidence between a Linux and a Windows computer and its limits, the receiving
+    // computer's firewall without a firewall turned off or a rule left behind, the connection troubleshooting, no private
+    // address, pairing code or internal name, no guidance for upgrading from or going back to an earlier version (the
+    // pre-1.0 documentation rule), and the historical records kept as they were.
     public class DocumentationTests
     {
         internal const string LinuxArmSentence = "The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. "
@@ -90,6 +95,10 @@ namespace CampertronUnitTests.function.Base
             ("Campertron serves HTTPS itself", @"\b(built-in HTTPS|HTTPS server of its own|serves HTTPS itself|supports HTTPS directly)\b"),
             ("the desktop app says whether the variables are set", @"\bdesktop app\b.*\b(shows?|says?|tells?)\b.*\bwhether\b.*\bCAMPERTRON_"),
             ("a stay at the same campsite where moving is allowed", @"\bsame campsite\b"),
+            ("Beam tested on macOS", @"\bBeam\b[^.]*\b(tested|used|works|worked|passed)\b[^.]*\bmacOS\b|\bmacOS\b[^.]*\bBeam\b[^.]*\b(tested|used|works|worked|passed)\b"),
+            ("Beam tested with a container", @"\bBeam\b[^.]*\b(tested|used|works|worked|passed)\b[^.]*\bcontainer\b|\bcontainer\b[^.]*\bBeam\b[^.]*\b(tested|works|worked|passed)\b"),
+            ("Beam on one computer only", @"\bBeam\b[^.]*\b(tested|used)\b[^.]*\bon one computer\b|\bBeam (on|over) a real network\b"),
+            ("a firewall to be turned off", @"\b(disable|turn (it |the firewall |a firewall )?off|switch (it )?off|stop|deactivate)\b[^.]*\bfirewall\b|\bfirewall\b[^.]*\b(disabled|turned off|switched off)\b|\bufw disable\b|\bstate off\b"),
         };
 
         [Test]
@@ -159,7 +168,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheGuides_SayThatNewSearchStartsBlank_AndWhereTheExampleComesFrom()
         {
-            foreach (string Text in new[] { Read("README.md"), Guide("searches.md"), Guide("upgrading.md"), NotesFragment() })
+            foreach (string Text in new[] { Read("README.md"), Guide("searches.md"), NotesFragment() })
             {
                 Assert.That(Regex.IsMatch(Text, @"New search[^\n]{0,200}\bblank\b|\bblank\b[^\n]{0,200}New search", RegexOptions.IgnoreCase), Is.True,
                     "New search and blank in one passage");
@@ -177,7 +186,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheGuides_SayAStayAcrossCampsitesInTheProductsWords()
         {
-            foreach (string Text in new[] { Read("README.md"), Guide("searches.md"), Guide("upgrading.md"), NotesFragment() })
+            foreach (string Text in new[] { Read("README.md"), Guide("searches.md"), NotesFragment() })
             {
                 Assert.That(Text, Does.Contain(StayWording.MayChange.TrimEnd('.')), "the sentence a stay across campsites carries");
                 Assert.That(Text, Does.Contain(StayWording.OneCampsite), "the option's name");
@@ -185,24 +194,62 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Guide("searches.md"), Does.Contain("`stayAtOneCampsite`").And.Contain("`consecutiveDays`"));
         }
 
-        // the compatibility behavior the upgrade guide describes is the one the product has: a file without the key searches
-        // across campsites, and the option keeps the earlier search
+        // the compatibility behavior the documents describe is the one the product has: a file without the key searches across
+        // campsites, and the option keeps the earlier search. Since D168 (the pre-1.0 documentation rule) there is no upgrade
+        // guide: the notes keep only the one file-format warning, that 0.3.0 can't read the new key
         [Test]
-        public void TheUpgradeGuide_DescribesTheCompatibilityBehaviorTheProductHas()
+        public void TheCompatibilityBehavior_IsTheProducts_AndOnlyTheFileFormatWarningIsKept()
         {
             string SouthRim = Read("examples", "0.1", "SouthRimConfig.yaml");
-            Assert.That(SouthRim, Does.Not.Contain("stayAtOneCampsite"), "the example of a file written before 0.4.0");
+            Assert.That(SouthRim, Does.Not.Contain("stayAtOneCampsite"), "the example of a file without the key");
             CampertronConfig Loaded = Yaml.LoadSettingsText<CampertronConfig>(SouthRim);
             Assert.That((Loaded.ConsecutiveDays > 1, Loaded.StayAtOneCampsite), Is.EqualTo((true, false)), "a file without the key searches across campsites");
-            foreach (string Text in new[] { Guide("upgrading.md"), NotesFragment() })
+            Assert.That(Guide("searches.md"), Does.Contain("**A search file without `stayAtOneCampsite`** is read as not checked"), "the guide says what the missing key means");
+            Assert.That(File.Exists(Repo("docs", "upgrading.md")), Is.False, "no upgrade guide before 1.0 (D168)");
+            foreach (string Text in new[] { Guide("searches.md"), NotesFragment() })
             {
-                Assert.That(Text, Does.Contain("`stayAtOneCampsite: true`"), "how to keep the earlier search");
+                Assert.That(Text, Does.Contain("`stayAtOneCampsite: true`"), "how to keep a search at one campsite");
                 Assert.That(Claims(Text, @"\b(existing|your) search(es| files?)?\b[^.]*\b(keeps?|still|continues?|remains?)\b[^.]*\b(one campsite|as before|unchanged)\b"), Is.Empty,
                     "no claim that existing consecutive searches stay at one campsite");
-                Assert.That(Regex.IsMatch(Text, @"every existing search file|Each of them now also shows stays that require changing campsites"), Is.True,
-                    "existing searches of consecutive nights change");
-                Assert.That(Regex.IsMatch(Text, @"Nothing rewrites your files|converts nothing", RegexOptions.IgnoreCase), Is.True, "no migration is claimed");
-                Assert.That(Regex.IsMatch(Text, @"0\.3\.0\b[^.\n]*(can't|cannot) read a search file that has it"), Is.True, "going back: 0.3.0 refuses the new key");
+            }
+            string Notes = NotesFragment();
+            Assert.That(Notes, Does.Contain("A search of two or more consecutive nights now also finds stays that require changing campsites"), "the change of existing searches");
+            Assert.That(Notes, Does.Contain("nothing rewrites them"), "no migration is claimed");
+            Assert.That(Regex.Matches(Notes, @"(can't|cannot) be read by 0\.3\.0").Count, Is.EqualTo(1), "the one file-format warning: 0.3.0 refuses the new key");
+        }
+
+        // ---- the pre-1.0 documentation rule (D168): the current product, no migration audience ----
+
+        private static readonly (string What, string Pattern)[] MigrationGuidance =
+        {
+            ("an upgrade guide or step", @"\bupgrad(e|es|ed|ing)\b"),
+            ("a way back", @"\bgoing back to\b|\bgo back to (version )?\d|\broll ?back\b|\bdowngrad\w*"),
+            ("an earlier version's behavior beside the current one", @"\b(of|in|as in|than in) earlier versions\b|\bearlier versions? (ignore|ignored|did|had|used|started)\b|\bimages before \d|\bsince (version )?0\.\d"),
+            ("a heading for upgrading or going back", @"^#+ [^\n]*(Upgrad|Going back|Roll ?back|Downgrad)"),
+        };
+
+        [Test]
+        public void TheCurrentDocuments_GiveNoUpgradeOrRollbackGuidance_ForAnAudienceBefore1_0()
+        {
+            var Texts = UserDocuments().Select(D => (Name: Relative(D), Text: File.ReadAllText(D).Replace("\r\n", "\n"))).ToList();
+            Texts.Add(("the curated notes' fragment", Read(".github", "release-notes", "v0.4.0.md")));
+            var Found = new List<string>();
+            foreach ((string Name, string Text) in Texts)
+            {
+                foreach ((string What, string Pattern) in MigrationGuidance)
+                {
+                    Found.AddRange(Regex.Matches(Text, Pattern, RegexOptions.IgnoreCase | RegexOptions.Multiline).Select(M => Name + ": " + What + ": " + M.Value));
+                }
+            }
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            // what the rule keeps: the published release's README for its readers, and a warning that prevents a real harm
+            Assert.That(Read("README.md"), Does.Contain("the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest) is 0.3.0"));
+            Assert.That(Guide("security.md"), Does.Contain("Backups made by versions before 0.3.0"), "the backup that can still hold a password");
+            // the patterns see what they must
+            foreach (string Sentence in new[] { "## Upgrading from 0.3.0", "Upgrade to the new version.", "Going back to 0.3.0 needs this.", "This is the console of earlier versions.",
+                "Images before 0.4.0 ignore it.", "It does too, as in earlier versions." })
+            {
+                Assert.That(MigrationGuidance.Any(G => Regex.IsMatch(Sentence, G.Pattern, RegexOptions.IgnoreCase | RegexOptions.Multiline)), Is.True, "seen: " + Sentence);
             }
         }
 
@@ -648,6 +695,186 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
         }
 
+        // ---- Beam between two computers (D168, record §FL): what was tested, and nothing more ----
+
+        private const string BeamPairs = "between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console";
+
+        [Test]
+        public void TheBeamEvidence_IsLinuxAndWindowsBothWays_AndMacOSAndTheContainerStayUntested()
+        {
+            foreach ((string Name, string Text) in new[] { ("README.md", Read("README.md")), ("docs/transfer.md", Guide("transfer.md")), ("docs/platforms.md", Guide("platforms.md")) })
+            {
+                Assert.That(Text, Does.Contain(BeamPairs), Name + ": both directions and every pairing");
+            }
+            Assert.That(NotesFragment(), Does.Contain("Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console."));
+            Assert.That(Read("README.md"), Does.Contain("It was not tested on macOS."));
+            Assert.That(Guide("transfer.md"), Does.Contain("Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving through a published port."));
+            Assert.That(Guide("platforms.md"), Does.Contain("Not tested: macOS with another computer"));
+            Assert.That(Guide("troubleshooting.md"), Does.Contain("Between two computers, Beam was tested only with Linux and Windows; not with macOS"));
+            Assert.That(NotesFragment(), Does.Contain("**Beam between two computers was tested only between Linux and Windows:** not on macOS"));
+            // the same-computer limitation is gone everywhere a user reads
+            var Stale = new List<string>();
+            foreach (string Document in UserDocuments())
+            {
+                string Text = File.ReadAllText(Document);
+                Stale.AddRange(Regex.Matches(Text, @"tested between Campertrons on one computer|not tested between two real computers|Beam (on|over) a real network|no second computer|no two real computers", RegexOptions.IgnoreCase)
+                    .Select(M => Relative(Document) + ": " + M.Value));
+            }
+            Stale.AddRange(Regex.Matches(NotesFragment(), @"on one computer only|untested:|no second computer", RegexOptions.IgnoreCase).Select(M => "the notes: " + M.Value));
+            Assert.That(Stale, Is.Empty, string.Join("\n", Stale));
+            // a claim beyond the evidence is seen
+            string Pattern = FalseClaims.Single(C => C.Claim == "Beam tested on macOS").Pattern;
+            Assert.That(Claims("Beam was tested between macOS and Windows.", Pattern), Has.Count.EqualTo(1));
+            Assert.That(Claims("Beam was not tested on macOS.", Pattern), Is.Empty);
+            Pattern = FalseClaims.Single(C => C.Claim == "Beam tested with a container").Pattern;
+            Assert.That(Claims("Beam was tested with a Windows-hosted container.", Pattern), Has.Count.EqualTo(1));
+        }
+
+        // the receiving computer's firewall: allowed narrowly, never turned off, every rule added with its removal
+        [Test]
+        public void TheFirewallGuidance_AllowsOnePortNarrowly_RemovesWhatItAdds_AndNeverTurnsAFirewallOff()
+        {
+            string Transfer = Guide("transfer.md");
+            string Firewalls = Regex.Match(Transfer, "### Firewalls\n(.*?)\n### ", RegexOptions.Singleline).Groups[1].Value;
+            Assert.That(Firewalls, Is.Not.Empty, "docs/transfer.md has its Firewalls section");
+            foreach (string Words in new[] { "inbound TCP connections on the port its receiver shows, normally " + BeamNetwork.RecommendedPort, "Allow Beam only on a trusted private network",
+                "Don't turn a firewall off", "Remove a rule you added for a transfer", "Campertron never changes a firewall",
+                "Windows may show its firewall question", "`CampertronGUI.exe` and `CampertronConsole.exe`", "The web UI runs inside `CampertronConsole.exe`", "**Private networks**",
+                "**Linux.**", "sudo ufw allow from SENDER_ADDRESS to any port RECEIVER_PORT proto tcp", "sudo ufw delete allow from SENDER_ADDRESS to any port RECEIVER_PORT proto tcp" })
+            {
+                Assert.That(Firewalls, Does.Contain(Words), "docs/transfer.md §Firewalls: " + Words);
+            }
+            Assert.That(BeamNetwork.RecommendedPort, Is.EqualTo(8791));
+            // each rule a command adds is removed by the same document, scoped to one sender and kept off the permanent set
+            foreach (Match Added in Regex.Matches(Firewalls, @"New-NetFirewallRule -DisplayName ""([^""]+)""[^\n]*"))
+            {
+                Assert.That(Added.Value, Does.Contain("-RemoteAddress SENDER_ADDRESS").And.Contain("-Profile Private").And.Contain("-LocalPort RECEIVER_PORT"));
+                Assert.That(Firewalls, Does.Contain("Remove-NetFirewallRule -DisplayName \"" + Added.Groups[1].Value + "\""));
+            }
+            foreach (Match Added in Regex.Matches(Firewalls, @"--add-rich-rule='([^']+)'"))
+            {
+                Assert.That(Added.Groups[1].Value, Does.Contain("source address=\"SENDER_ADDRESS\""));
+                Assert.That(Firewalls, Does.Contain("--remove-rich-rule='" + Added.Groups[1].Value + "'"));
+            }
+            Assert.That(Regex.Matches(Firewalls, @"New-NetFirewallRule|--add-rich-rule|ufw allow").Count, Is.EqualTo(3), "one rule for each firewall named");
+            // nothing anywhere a user reads turns a firewall off, opens a port to everyone or keeps a rule for good
+            var Found = new List<string>();
+            foreach (string Document in UserDocuments())
+            {
+                Found.AddRange(Regex.Matches(File.ReadAllText(Document),
+                        @"ufw disable|ufw allow \d|ufw allow [^\n]*from any|Set-NetFirewallProfile|netsh advfirewall set \w+ state off|systemctl (stop|disable|mask) (firewalld|ufw)|iptables -F|--permanent --add|--add[^\n]*--permanent|-RemoteAddress Any",
+                        RegexOptions.IgnoreCase)
+                    .Select(M => Relative(Document) + ": " + M.Value));
+            }
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            // the README says it briefly and points to the guide
+            Assert.That(Read("README.md"), Does.Contain("The receiving computer's firewall must allow inbound TCP connections on the port the receiver shows, normally 8791")
+                .And.Contain("Allow Beam only on a trusted private network").And.Contain("Windows may ask once for each program"));
+            string TurnOff = FalseClaims.Single(C => C.Claim == "a firewall to be turned off").Pattern;
+            Assert.That(Claims("Turn off the firewall for the transfer.", TurnOff), Has.Count.EqualTo(1));
+            Assert.That(Claims("Don't turn a firewall off for Beam.", TurnOff), Is.Empty);
+        }
+
+        // the connection troubleshooting: the receiver waiting, the commands with placeholders, the five cases told apart
+        [Test]
+        public void TheBeamTroubleshooting_TellsTheFiveCasesApart_WithPlaceholders_AndTheProductsSentence()
+        {
+            string Section = Regex.Match(Guide("transfer.md"), "### If Beam can't connect\n(.*?)\n### ", RegexOptions.Singleline).Groups[1].Value;
+            Assert.That(Section, Is.Not.Empty);
+            Assert.That(Section, Does.Contain("\"" + BeamWording.SenderWords(BeamOutcome.Failed, BeamProblem.CouldNotConnect) + "\""), "the sender's own sentence");
+            Assert.That(Section, Does.Contain("\"" + BeamWording.SenderWords(BeamOutcome.Refused, BeamProblem.NoCommonVersion) + "\""), "the versions' sentence");
+            foreach (string Words in new[] { "**Keep the receiver waiting**", "`Test-NetConnection RECEIVER_ADDRESS -Port RECEIVER_PORT`", "`TcpTestSucceeded : True`", "`ss -ltnp`",
+                "`Get-NetTCPConnection -State Listen -LocalPort RECEIVER_PORT`", "20 connections without a pairing", "5 wrong codes", "10 minutes" })
+            {
+                Assert.That(Section, Does.Contain(Words), "docs/transfer.md §If Beam can't connect: " + Words);
+            }
+            string[] Cases =
+            {
+                "| Nothing listens on the port |", "| It listens only on `127.0.0.1` and `::1`", "| It listens on its address, but the test fails |",
+                "| The test still fails with the port allowed |", "| The test succeeds, but Beam fails |",
+            };
+            foreach (string Case in Cases)
+            {
+                Assert.That(Section, Does.Contain(Case), "the case " + Case);
+            }
+            Assert.That(Guide("troubleshooting.md"), Does.Contain("(transfer.md#if-beam-cant-connect)").And.Contain("(transfer.md#firewalls)"));
+        }
+
+        // no private address of a real network, no pairing or setup code, no internal name where a user reads
+        private static readonly string[] ApprovedPrivateAddresses = { "172.18.0.0/16", "172.18.0.2" };
+
+        [Test]
+        public void TheUserDocuments_NameNoPrivateAddress_NoPairingCode_AndNoInternalName()
+        {
+            var Files = UserDocuments().Concat(Directory.GetFiles(Repo("examples"), "*", SearchOption.AllDirectories)).Distinct()
+                .Append(Repo(".github", "release-notes", "v0.4.0.md")).ToList();
+            var Found = new List<string>();
+            foreach (string File_ in Files)
+            {
+                string Text = File.ReadAllText(File_);
+                Found.AddRange(Regex.Matches(Text, @"\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}(/\d+)?|169\.254\.\d{1,3}\.\d{1,3})\b|\bf[cd][0-9a-f]{2}:[0-9a-f:]+|\bfe80:[0-9a-f:]*", RegexOptions.IgnoreCase)
+                    .Where(M => !ApprovedPrivateAddresses.Contains(M.Value))
+                    .Select(M => Relative(File_) + ": a private address: " + M.Value));
+                Found.AddRange(Regex.Matches(Text, @"\b[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}\b|\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{12}\b").Where(M => M.Value != "XXXX-XXXX-XXXX")
+                    .Select(M => Relative(File_) + ": what looks like a pairing code: " + M.Value));
+                if (!File_.EndsWith(".yaml", StringComparison.Ordinal))
+                {
+                    Found.AddRange(Regex.Matches(Text, @"\b(CT|EC)\d{2}\b|\b(MX|BW|RD|DC|CD|FW|PA|RL|PX|HG)\d{2}[a-z]?\b|\bSF-\d{2}\b|\bTD-\d+\b|\bD1\d{2}\b|§[A-Z]{1,2}\b|\bcandidate\b|\bdry run\b|\bOOM\b|\bscratch\b|/tmp/")
+                        .Select(M => Relative(File_) + ": an internal name: " + M.Value));
+                }
+            }
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+        }
+
+        // the historical records are kept as they are (D168 changes none): the closed files byte for byte, and the open ones up to
+        // the record this pull request adds
+        private static readonly (string File, string Sha256)[] ClosedHistory =
+        {
+            ("docs/ai-context/history/validation/a-w_2026-11-10_to_beta.10.md", "878b16850dbaa481d1507536b717809a43608c32f758bfa8620640b495daf2ec"),
+            ("docs/ai-context/history/validation/ad-ax_preview.2.md", "9cd97c0fd1cba204c7cf381197077ae8df9a6bf22621397024fb917bab753aa1"),
+            ("docs/ai-context/history/validation/ay-az_v0.1.0.md", "861d50a8b29c79544be783c9436d226a864ac19fa03fea54ad95e6894107bd64"),
+            ("docs/ai-context/history/validation/ba_v0.1.1.md", "b77e6e6475fd10fbae8dc7d6e3d1b9e52c9d6589fabc81cd43af3cb4740df995"),
+            ("docs/ai-context/history/validation/bv_v0.2.0.md", "f61bedb2391732f16f237399f994b0d45aae4954146c66e8969cb2c9de50b0dd"),
+            ("docs/ai-context/history/validation/co_v0.3.0.md", "3ef692855720de1694d823044591ed98eb9f3f4ca0cfeac69c6e94d09d48355b"),
+            ("docs/ai-context/history/validation/cz_v0.3.0.md", "9f0144018ec5c6c274006ccf8ae5264b46449630ebd4d45c407bc30570a51235"),
+            ("docs/ai-context/history/validation/dj_v0.4.0.md", "e812384e27b77feb8fb68da1bda80162b2fa1cd00cda52c8fb59da1ca097242f"),
+            ("docs/ai-context/history/validation/ds_v0.4.0.md", "f3740096da391c982992e9fe1a2e60afa5308457486e484725e95f17fd211794"),
+            ("docs/ai-context/history/validation/dz_v0.4.0.md", "887d14465ac3d0e745c9db9e2e62488e85bd9cb849c8e3694ae7d6e666baa1b6"),
+            ("docs/ai-context/history/validation/eh_v0.4.0.md", "a47c94a578f38966b7744f69145102c3630d9bc9806a96fc0ad6bde0d149ff25"),
+            ("docs/ai-context/history/validation/en_v0.4.0.md", "007c6ad1b60d335e18bcc5eeda862fcc9f320220ed34624f8c2223b3c9909708"),
+            ("docs/ai-context/history/validation/eu_v0.4.0.md", "212bd25d960931fbfbc3a255485b434e050c00735327f07d970ff37999b5683c"),
+            ("docs/ai-context/history/validation/ey_v0.4.0.md", "e591dcfe02f6fd30b95edd85f3eaf9c8825159cbabc5d284652339d84d1916f9"),
+            ("docs/ai-context/history/validation/ff_v0.4.0.md", "81cb2f3a13ba29835ad329b7a9fd78ca22bac5dcf3ac0a943c840aba5e99e8d3"),
+            ("docs/ai-context/history/validation/x-ac_preview.1.md", "72222f87a06aa0a27218d043737b5166d9fe13e2eb787ddee22282fe5f82d891"),
+            ("docs/ai-context/history/decision-log.md", "4ed65618d179d40feecb40700cc311e9fc6d2e6e4188435d5554191067abfd68"),
+            ("docs/ai-context/history/decision-log-d79.md", "4e08039817a0071bd4743815a3cade5b8192ccf32bdf03233a1688cb23343fe1"),
+        };
+
+        private static readonly (string File, string Before, string Sha256)[] OpenHistory =
+        {
+            ("docs/ai-context/history/validation/fk_v0.4.0.md", "\n### FL. ", "45276bcf676ba95ecffca55dba763c5bfc9cec2be027a62b70cd7f8c10026b74"),
+            ("docs/ai-context/history/decision-log-d132.md", "\n### D168\n", "81d17603108a3286cc2b6ca5cc436fc67edd8df0fe034733bb0ea2daf6fe7d45"),
+        };
+
+        [Test]
+        public void TheHistoricalRecords_AreNotRewritten()
+        {
+            foreach ((string File_, string Sha256) in ClosedHistory)
+            {
+                string Hash = System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Repo(File_.Split('/'))))).ToLowerInvariant();
+                Assert.That(Hash, Is.EqualTo(Sha256), File_ + " is a closed historical record and is never rewritten");
+            }
+            foreach ((string File_, string Before, string Sha256) in OpenHistory)
+            {
+                byte[] Bytes = File.ReadAllBytes(Repo(File_.Split('/')));
+                string Text = System.Text.Encoding.UTF8.GetString(Bytes);
+                int At = Text.IndexOf(Before, StringComparison.Ordinal);
+                Assert.That(At, Is.GreaterThan(0), File_ + " holds " + Before.Trim());
+                byte[] Kept = System.Text.Encoding.UTF8.GetBytes(Text.Substring(0, At));
+                Assert.That(System.Convert.ToHexString(SHA256.HashData(Kept)).ToLowerInvariant(), Is.EqualTo(Sha256), File_ + ": the records before " + Before.Trim() + " are unchanged");
+            }
+        }
+
         // ---- the release notes ----
 
         [Test]
@@ -656,12 +883,14 @@ namespace CampertronUnitTests.function.Base
             string Fragment = NotesFragment();
             string[] Lines = Fragment.Split('\n');
             Assert.That(Lines[0], Is.EqualTo("## What's new in 0.4.0"));
-            foreach (string Heading in new[] { "## Upgrading from 0.3.0", "## Going back to 0.3.0", "## Upgrading from an earlier version", "## How this version was checked",
+            foreach (string Heading in new[] { "## How this version was checked",
                 "## Known limitations", "## Questions and problems", "### Consecutive stays may now change campsites", "### A new search starts blank",
                 "### Export and Import", "### Beam", "### The interactive console", "### The desktop app" })
             {
                 Assert.That(Lines, Does.Contain(Heading), "the draft has " + Heading);
             }
+            //since D168 (the pre-1.0 documentation rule) no section for upgrading from, or going back to, an earlier version
+            Assert.That(Lines.Where(L => Regex.IsMatch(L, @"^#+ .*(Upgrading|Going back)")), Is.Empty, "no upgrade or way back");
             Assert.That(Lines.Where(L => L.StartsWith("# ", StringComparison.Ordinal) || new[] { "## Downloads", "## Docker", "## Verify your download",
                 "## Compatibility with older versions" }.Contains(L)), Is.Empty, "nothing the workflow generates");
             Assert.That(Regex.Matches(Fragment, @"\bD\d{2,3}\b|\bTD-\d+\b|\bPR ?#\d+|#\d{2,3}\b|\bphase \d+\w?\b|§[A-Z]{1,2}\b|\bER-\d+\b|\bPT[123]\b|\b(PA|SF|PX|SX)-?\d{2}\b")
@@ -699,8 +928,10 @@ namespace CampertronUnitTests.function.Base
         public void TheCandidateTestingPlan_IsAPlan_ThatRepeatsNoAutomatedCheckByHand()
         {
             string Plan = Read("docs", "ai-context", "v0.4.0-candidate-testing.md");
-            //since D166: candidate #204 existed and was rejected before any CT was recorded; still no result, no candidate under test
-            Assert.That(Plan, Does.Contain("Nothing in it has been run to a result, no candidate is under test, and nothing here is marked passed"));
+            //since D166: candidate #204 existed and was rejected before any CT was recorded; since D168 (record §FL) candidate #208's
+            //personal tests are accepted as passed, and that result is recorded in §FL and the readiness audit, not in the plan's tables
+            Assert.That(Plan, Does.Contain("The plan's own tables mark nothing passed"));
+            Assert.That(Plan, Does.Contain("candidate #208").And.Contain("§FL"));
             string Tests = Regex.Match(Plan, "## The personal tests\n(.*?)\n### What the personal tests don't include", RegexOptions.Singleline).Groups[1].Value;
             Assert.That(Tests, Is.Not.Empty);
             int Rows = Regex.Matches(Tests, @"^\| CT\d{2} \|", RegexOptions.Multiline).Count;
