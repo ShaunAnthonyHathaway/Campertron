@@ -139,10 +139,16 @@ namespace CampertronLibrary.function.RecDotOrg.data
         // the data's other facilities have letters or a GUID), so a text with any other character names no campground:
         // nothing is read, built or written for it here and no request is made for it
         // (AvailabilityApi.GetAvailabilitiesByCampground), so its search finds nothing. Spaces around an ID are not
-        // judged, as the validation does not judge them. An ID of those characters that is no campground's ("Zion") and
-        // an empty or blank ID (TD-59) are not this rule's: they stay as they were.
+        // judged, as the validation does not judge them. An ID of those characters that is no campground's ("Zion") is
+        // not this rule's: it stays as it was. Nor is a missing, empty or blank ID: that is no campground at all
+        // (HasNoId below; v0.5.0's PR 2, V050-D2, TD-59), skipped the same way.
         internal static bool CantBeAnId(string? CampgroundID) =>
             !string.IsNullOrWhiteSpace(CampgroundID) && !CampgroundID.Trim().All(C => char.IsAsciiLetterOrDigit(C) || C == '-');
+        // a search without a campgroundID: none at all, an empty one or a blank one alike (v0.5.0's PR 2, V050-D2; TD-59).
+        // It names no campground, so its search is skipped (AvailabilityApi.GetAvailabilitiesByCampground, as the manual
+        // search skips it) and nothing is read, built or written for it here: before, a start prepared a cache named by
+        // nothing ("-Cached.json") for it
+        internal static bool HasNoId(string? CampgroundID) => string.IsNullOrWhiteSpace(CampgroundID);
         public static List<CampsitesRecdata> CheckCache(CampertronConfig CampgroundConfig, ref List<ConsoleConfig.ConsoleConfigValue> ResultHolder, CampertronInternalConfig config)
         {
             return CheckCache(CampgroundConfig, ref ResultHolder, config, ConsoleUi.Status, CancellationToken.None, true);
@@ -156,7 +162,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
         {
             string CampgroundID = CampgroundConfig.CampgroundID;
             List<CampsitesRecdata> ReturnSites = new List<CampsitesRecdata>();
-            if (CantBeAnId(CampgroundID))
+            if (HasNoId(CampgroundID) || CantBeAnId(CampgroundID))
             {
                 return ReturnSites;
             }
@@ -205,7 +211,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
         internal static void PrepareCampground(string CampgroundID, string _cachepath, string _configpath, Action<string>? Status, CancellationToken Token)
         {
             List<CampsitesRecdata> ReturnSites = new List<CampsitesRecdata>();
-            if (CantBeAnId(CampgroundID))
+            if (HasNoId(CampgroundID) || CantBeAnId(CampgroundID))
             {
                 return;
             }

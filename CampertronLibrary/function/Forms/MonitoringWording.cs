@@ -198,7 +198,29 @@ namespace CampertronLibrary.function.Forms
 
         // the last check in a line: "Check 3 at 2026-11-23 14:05: 2 searches, 4 new openings; 1 of 1 email sent." ("… sent so
         // far." while its monitoring still runs and its deliveries have not all gone out)
+        // Since v0.5.0's PR 2 (V050-D1) a check can end with months it could not check; its line then says so after the
+        // rest: "… nothing new to notify. 2 months were not checked (recreation.gov could not be reached)."
         internal static string CheckSummary(MonitoringControlCheck Check, bool Ended)
+        {
+            string Summary = CheckedSummary(Check, Ended);
+            return NotCheckedText(Check) is string NotChecked ? Summary + " " + NotChecked : Summary;
+        }
+
+        // what a check could not check: how many months (a campground's month once, whichever of its searches needed it) and
+        // why, in the results' own words for a month that was not checked (ResultText.Reason), each reason once. Null when
+        // every month was checked. A month that was not checked is never said to be without availability
+        internal static string? NotCheckedText(MonitoringControlCheck Check)
+        {
+            if (Check.MonthsNotChecked <= 0)
+            {
+                return null;
+            }
+            List<string> Reasons = Check.NotCheckedReasons.Select(Code => ResultText.Reason(Code)).Distinct(StringComparer.Ordinal).ToList();
+            return ConsoleUi.Count(Check.MonthsNotChecked, "month was not checked", "months were not checked") +
+                (Reasons.Count > 0 ? " (" + string.Join("; ", Reasons) + ")" : string.Empty) + ".";
+        }
+
+        private static string CheckedSummary(MonitoringControlCheck Check, bool Ended)
         {
             string Head = "Check " + Check.Number.ToString(CultureInfo.InvariantCulture) + " at " + When(Check.At) + ": " + ConsoleUi.Count(Check.SearchCount, "search", "searches") + ", ";
             if (Check.NewOpenings <= 0)
@@ -218,9 +240,13 @@ namespace CampertronLibrary.function.Forms
             return Head + ConsoleUi.Count(Check.NewOpenings, "new opening", "new openings") + "; " + Sending;
         }
 
-        // a search of the last check, as a list of them names it
+        // a search of the last check, as a list of them names it; one whose months were not all checked says so (v0.5.0's
+        // PR 2), in the words of the results' status for such a search
         internal static string SearchLabel(ResultSearchViewModel Search) =>
-            Search.Title + " · " + (Search.Openings > 0 ? Search.CountsText : NoNewOpeningShort);
+            Search.Title + " · " + (Search.Openings > 0 ? Search.CountsText : NoNewOpeningShort) +
+            (Search.Kind == ResultKind.Incomplete ? " · " + SomeMonthsNotChecked : Search.Kind == ResultKind.Failed ? " · " + NoMonthChecked : string.Empty);
+        internal const string SomeMonthsNotChecked = "some months were not checked";
+        internal const string NoMonthChecked = "no month could be checked";
 
         internal static string UnnamedSearch(int Number) => "Search " + Number.ToString(CultureInfo.InvariantCulture);
 

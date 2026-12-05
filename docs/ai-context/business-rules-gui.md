@@ -115,7 +115,7 @@ Legend: **[V]** verified in source · **[I]** inference (usually standard .NET s
 - [V] **The per-run host** (`SearchHost`, carried by `RunningData.Host`; null for a monitoring's check, and for the console before D131) adds only what an interactive search needs: the run's `CancellationToken`, the transport, the bounds below, the signal of each shared month, the months each search checked, and the progress. `ProcessMonth` asks it for a month (`GetMonth`) instead of the console's fetch-or-poll; the day and campsite loops, the month loop and the consecutive filter check the token (`Host?.ThrowIfCanceled()`, a no-op for the console).
 - [V] **Requests of an interactive run**:
 
-| Answer or failure | Interactive run (since D131 also the console's Search) | Before D131 the console's Search; still a monitoring's check (§7) |
+| Answer or failure | Interactive run (since D131 also the console's Search; since D172 a monitoring's check through its own fetch, §7: a block there the monitoring's) | Before D131 the console's Search; until D172 a monitoring's check (§7) |
 |---|---|---|
 | A month: JSON with `campsites` (an empty object too) | the month is checked | the same |
 | Network failure (`HttpRequestException`, `IOException`, socket, TLS) | `NetworkFailure`, tried again | retried every 30 s without limit |

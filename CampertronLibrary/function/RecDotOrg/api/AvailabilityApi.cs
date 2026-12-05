@@ -36,31 +36,11 @@ namespace CampertronLibrary.function.RecDotOrg.api
             //exit code 1, a failure: a supervisor that restarts on failure starts Campertron again (TD-44)
             ExitProcess(1);
         }
-        //a warning and a wait of a monitoring's check (RunningData.Monitoring, D90): the monitoring's event and a wait that
-        //its stop ends; without a monitoring (the console's Search before v0.4.0's phase 14, D131) the console's warning and
-        //sleep
-        private static void Warn(MonitoringRun? Monitor, string Text)
-        {
-            if (Monitor != null)
-            {
-                Monitor.Warning(Text);
-            }
-            else
-            {
-                ConsoleUi.Warning(Text);
-            }
-        }
-        private static void Pause(MonitoringRun? Monitor, int Milliseconds)
-        {
-            if (Monitor != null)
-            {
-                Monitor.Pause(Milliseconds);
-            }
-            else
-            {
-                Thread.Sleep(Milliseconds);
-            }
-        }
+        //The console's request loop of before the shared search, without bounds: no production code reaches it any more.
+        //The console's Search requests through the shared search since v0.4.0's phase 14 (D131), and a monitoring's check
+        //through the same bounded fetch since v0.5.0's PR 2 (V050-D1: MonitoringRun.GetMonth; ProcessMonth never comes here
+        //for a monitoring). What is left runs a search that has neither (RunningData.Host and RunningData.Monitoring both
+        //null): the tests' reference for the console's Search as it was, and their searches of months given beforehand
         static public void GetWebApiData(
             String Url,
             ref AvailabilityEntries source,
@@ -70,28 +50,16 @@ namespace CampertronLibrary.function.RecDotOrg.api
         {
             bool CompletedTransaction = false;
             int Attempt = 0;
-            //a monitoring's check (D90): its warnings, its waits and a blocked request are its service's; a stop ends the
-            //check here instead of another attempt. Every production request here is a monitoring's since v0.4.0's phase 14
-            //(D131): the console's Search requests through the shared search (CampsiteSearch, SearchHost)
-            MonitoringRun? Monitor = RunData.Monitoring;
             while (!CompletedTransaction)
             {
                 try
                 {
-                    Monitor?.ThrowIfStopped();
                     Attempt++;
                     string json = ConsoleDownload(Url);
                     //too many requests in short time period generate blocked error
                     if (json != null && json.ToUpper().Contains("REQUEST BLOCKED"))
                     {
-                        if (Monitor != null)
-                        {
-                            Monitor.Blocked(DescribeRequest(Url));
-                        }
-                        else
-                        {
-                            ConsoleBlocked(DescribeRequest(Url));
-                        }
+                        ConsoleBlocked(DescribeRequest(Url));
                     }
                     else
                     {
@@ -104,27 +72,36 @@ namespace CampertronLibrary.function.RecDotOrg.api
                             }
                             else
                             {
-                                Warn(Monitor, "Heavy traffic at recreation.gov (" + DescribeRequest(Url) + "); retrying in 1 second.");
-                                Pause(Monitor, 1000);
+                                ConsoleUi.Warning("Heavy traffic at recreation.gov (" + DescribeRequest(Url) + "); retrying in 1 second.");
+                                Thread.Sleep(1000);
                                 GetWebApiData(Url, ref source, ref RunData, ref HeavyTraffic, ref ReceivedData);
                             }
                         }
                     }
                     CompletedTransaction = true;
                 }
-                catch (Exception ex) when (Monitor == null || !Monitor.EndsTheCheck(ex))
+                catch (Exception ex)
                 {
                     //the retry is unchanged (every 30 seconds, without limit); it is no longer silent
-                    Warn(Monitor, "the request to recreation.gov for " + DescribeRequest(Url) + " failed (attempt " + Attempt + ": " + ConsoleUi.Reason(ex) + "); retrying in 30 seconds.");
-                    Pause(Monitor, 30000);
+                    ConsoleUi.Warning("the request to recreation.gov for " + DescribeRequest(Url) + " failed (attempt " + Attempt + ": " + ConsoleUi.Reason(ex) + "); retrying in 30 seconds.");
+                    Thread.Sleep(30000);
                 }
             }
         }
-        //the monitoring's download of a month's availability (before v0.4.0's phase 14, D131, also the console's Search's):
-        //a new HttpClient per request and the body read whatever the status, as always. Replaceable so the tests run a
-        //monitoring's check without recreation.gov (TD-01); the shared search (CampsiteSearch, GS1), the console's Search
-        //included, has its own per-run transport and never calls it
-        internal static Func<string, string> ConsoleDownload { get; set; } = DownloadText;
+        //that loop's download of a month's availability: a new HttpClient per request and the body read whatever the
+        //status, as always. Replaceable so the tests answer without recreation.gov (TD-01). Production never replaces it
+        //and, since v0.5.0's PR 2, never calls it: a monitoring's check sends its requests through its own HttpClient
+        //(MonitoringService.CheckRequests, HttpSearchTransport), and the shared search has its own per-run transport
+        private static readonly Func<string, string> ProductionDownload = DownloadText;
+        internal static Func<string, string> ConsoleDownload { get; set; } = ProductionDownload;
+        //the tests' download when one replaced ConsoleDownload, else null: a monitoring's check then answers its requests
+        //from it in memory, as answers with status 200, instead of sending them (the suites' monitoring tests and their
+        //network guard answer through it)
+        internal static Func<string, string>? InMemoryDownload()
+        {
+            Func<string, string> Current = ConsoleDownload;
+            return ReferenceEquals(Current, ProductionDownload) ? null : Current;
+        }
         private static string DownloadText(string Url)
         {
             using (var httpClient = new HttpClient())
@@ -165,8 +142,10 @@ namespace CampertronLibrary.function.RecDotOrg.api
             //monitoring's check: it only adds cancellation checkpoints, a bounded fetch and the months' bookkeeping, so the
             //search itself and its output stay the same
             SearchHost? Host = RunData.Host;
-            //a campgroundID that cannot be an ID names no campground (Cache.CantBeAnId, D162): no cache, no request
-            if (CampgroundConfig.CampgroundID != null && !Cache.CantBeAnId(CampgroundConfig.CampgroundID))
+            //a search without a campgroundID is skipped: none at all, an empty one or a blank one alike (v0.5.0's PR 2,
+            //V050-D2; TD-59: the manual search's rule, CampsiteSearch's Skipped), so no cache is read or built and no
+            //request made for it. A campgroundID that cannot be an ID names no campground either (Cache.CantBeAnId, D162)
+            if (!string.IsNullOrWhiteSpace(CampgroundConfig.CampgroundID) && !Cache.CantBeAnId(CampgroundConfig.CampgroundID))
             {
                 //we cache campsite data in local json files to make faster
                 //a monitoring's check (D90) builds a missing cache as the console does, its status line through its service
@@ -239,6 +218,23 @@ namespace CampertronLibrary.function.RecDotOrg.api
                 }
                 source = Month;
             }
+            else if (RunData.Monitoring != null)
+            {
+                //a monitoring's check (v0.5.0's PR 2, V050-D1): the same bounded fetch, its own for the check, or the wait
+                //until whoever fetches the month is done. A month that could not be checked adds its note instead of a
+                //month to the output (the check's warning says the same), so it never reads as a month without
+                //availability, and nothing of it is found, recorded or re-armed
+                AvailabilityEntries? Month = RunData.Monitoring.GetMonth(Url, CampgroundConfig, CheckDt, RunData, out string? Note);
+                if (Month == null)
+                {
+                    if (Note != null)
+                    {
+                        ConsoleResultHolder.AddRange(MonthNotCheckedValues(Note));
+                    }
+                    return;
+                }
+                source = Month;
+            }
             else if (RunData.Urls.TryAdd(Url, false))
             {
                 GetData(Url, ref source, ref RunData);
@@ -256,8 +252,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     }
                     else
                     {
-                        //a stopped monitoring ends the wait: the search that fetches the month has stopped too
-                        Pause(RunData.Monitoring, 500);
+                        Thread.Sleep(500);
                     }
                 }
             }
@@ -620,6 +615,34 @@ namespace CampertronLibrary.function.RecDotOrg.api
             Message.Kind = ConsoleConfig.OutputKind.NoEntries;
             Message.Metadata = new ConsoleConfig.OutputMetadata { Date = new DateTime(Pdt.Year, Pdt.Month, 1) };
             return new List<ConsoleConfig.ConsoleConfigValue> { Message, CampsiteConfig.AddConsoleConfigItem(true) };
+        }
+        //What is said of one month that was not checked, after the search's name: the shared search's fixed message
+        //(CampsiteSearch.Message, never an answer's or an exception's text), then the campground and the month as a
+        //request's warning names them, the HTTP status when there was one and the requests made. The console's Search says
+        //it of a run's months (ConsoleSearch.UncheckedMonths) and, since v0.5.0's PR 2, a monitoring's check of its own
+        //(MonitoringRun.GetMonth)
+        internal static string MonthNotCheckedText(string? CampgroundId, DateTime Month, SearchIssueCode Reason, int? StatusCode, int Attempts)
+        {
+            var Facts = new List<string> { DescribeRequest(MonthUrl(CampgroundId, Month)) };
+            if (StatusCode != null)
+            {
+                Facts.Add("HTTP " + StatusCode.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            if (Attempts > 0)
+            {
+                Facts.Add(ConsoleUi.Count(Attempts, "request", "requests"));
+            }
+            return CampsiteSearch.Message(Reason) + " (" + string.Join(", ", Facts) + ")";
+        }
+        //a month a monitoring's check could not check (v0.5.0's PR 2): its note, an untyped line as a renderer shows any
+        //note (the results page and the email as a note, never as a month), so it is never a month without entries
+        internal static List<ConsoleConfig.ConsoleConfigValue> MonthNotCheckedValues(string Note)
+        {
+            return new List<ConsoleConfig.ConsoleConfigValue>
+            {
+                CampsiteConfig.AddConsoleConfigItem("\t" + Note, ConsoleColor.DarkYellow),
+                CampsiteConfig.AddConsoleConfigItem(true)
+            };
         }
         //the values of one hit. Single nights (Consecutive false): 10 values written in order, the first tagged
         //Availability. Consecutive: the AvailableData.ConsoleData layout FilterConsecutiveDays relies on: values 0-3

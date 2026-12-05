@@ -74,7 +74,8 @@ internal enum MonitoringEventKind
     Starting,
     // a status line (Text): a campground's details are being prepared
     Status,
-    // a warning (Text): a search's dates, a request that is tried again, a Camp.History marker that could not be removed
+    // a warning (Text): a search's dates, a request that is tried again, a month that was not checked (v0.5.0's PR 2), a
+    // Camp.History marker that could not be removed
     Warning,
     // the search files were read and their campgrounds prepared (Searches): what every check of this run checks
     SearchesLoaded,
@@ -113,7 +114,13 @@ internal sealed class MonitoringEvent
 }
 
 // one search of a check and what it found: its output stream as the console, the email and ntfy compose it from
-internal sealed record MonitoringCheckedSearch(CampertronConfig Search, IReadOnlyList<ConsoleConfig.ConsoleConfigValue> Values);
+internal sealed record MonitoringCheckedSearch(CampertronConfig Search, IReadOnlyList<ConsoleConfig.ConsoleConfigValue> Values)
+{
+    // the months the check needed for this search (their first days, in order), each checked or not checked and why
+    // (v0.5.0's PR 2, V050-D1: a check ends with a month not checked instead of asking for it without end). A month that
+    // was not checked is never a month without availability: it added no month to Values, only its note
+    internal IReadOnlyList<SearchMonthResult> Months { get; init; } = Array.Empty<SearchMonthResult>();
+}
 
 // a check that failed and ended the monitoring. Lines are ConsoleUi.DescribeFailure's words for it (every password the
 // run knows, ntfy's token and its topic removed); Error is the exception itself, which the console rethrows
@@ -170,10 +177,20 @@ internal sealed class MonitoringOptions
     // later check, and by a check's searches (RunningData.Now). The local system clock, read at each of those places as
     // before; apart from Now above, whose times a status and an email only show. Tests give another
     internal Func<DateTime> SearchNow { get; init; } = () => DateTime.Now;
-    // a check's own waits: 30 seconds before another attempt of a failed request, a second in heavy traffic, half a second
-    // for a month another search fetches. It returns after the delay, or sooner once the token is canceled (a stop). Null
-    // (the default): the wait on the token for the delay, as before. Tests replace it so that such a wait takes no time
+    // a check's own waits: 30 seconds before another attempt of a failed request, a second in heavy traffic (since
+    // v0.5.0's PR 2 the shared bounded fetch's, SearchHostOptions.Wait; a search no longer waits half a second at a time for
+    // a month another search fetches: it is released when that fetch ends). It returns after the delay, or sooner once the
+    // token is canceled (a stop). Null (the default): the wait on the token for the delay. Tests replace it so that such a
+    // wait takes no time
     internal Action<TimeSpan, CancellationToken>? CheckWait { get; init; }
+    // the bounds of a check's requests (v0.5.0's PR 2, V050-D1): null (the default) the manual search's own
+    // (SearchHostOptions' defaults: at most three requests for a month, a 30-second timeout, 30 seconds before another
+    // attempt, a second after heavy traffic, at most 32 MB an answer). Tests shorten the timeout or give a transport of
+    // their own; its Wait and Retrying are the service's (CheckWait above and the check's warning)
+    internal CampertronLibrary.function.RecDotOrg.search.SearchHostOptions? Requests { get; init; }
+    // the handler of a check's own HttpClient, made for each check and disposed with it (the client is the check's:
+    // HttpSearchTransport). Null (the default): HttpClient's own. Tests count them and answer in memory or on loopback
+    internal Func<HttpMessageHandler>? HttpHandler { get; init; }
     // the wait between two checks: it returns after the delay, or sooner once the token is canceled (a stop). The default
     // waits on the token for the delay. Tests replace it to end or to hold the loop
     internal Action<TimeSpan, CancellationToken>? Wait { get; init; }

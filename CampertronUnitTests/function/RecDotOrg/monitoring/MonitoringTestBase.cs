@@ -13,7 +13,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 {
     // What the monitoring service's tests share (v0.3.0, decisions D83 and D90). Each test has its own temporary settings
     // and cache folders; the campground's cache is written by hand as a search builds it (the completion marker last), so
-    // no database is opened; every month is answered through the console's download seam (no network); an email and an
+    // no database is opened; every month is answered through the console's download seam (no network; since v0.5.0's PR 2
+    // a check takes it as an answer with status 200, in place of its own HttpClient); an email and an
     // ntfy notification are recorded by their send seams (no SMTP server, no ntfy server); the SMTP password's and the
     // token's environment is the test's own; and the console is captured, because a service writes nothing to it.
     public abstract class MonitoringTestBase
@@ -264,9 +265,12 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
         // a service whose waits are the recorder's; DefaultWait leaves the service's own one-minute wait in place
         // SearchNow: the clock the searches read (v0.5.0's PR 1, D171), the system clock without one; CheckWait: a check's own
-        // waits (a retry's 30 seconds, another search's month), the service's own without one
+        // waits (a retry's 30 seconds, a second in heavy traffic), the service's own without one; Requests: the bounds of a
+        // check's requests, or a transport of the test's own (v0.5.0's PR 2), the manual search's without one; HttpHandler:
+        // the handler of each check's own HttpClient
         private protected Recorder NewService(int PassWaits = 0, bool DefaultWait = false, Action<string>? Blocked = null, Action<MonitoringEvent>? OnEvent = null,
-            Func<DateTime>? SearchNow = null, Action<TimeSpan, CancellationToken>? CheckWait = null)
+            Func<DateTime>? SearchNow = null, Action<TimeSpan, CancellationToken>? CheckWait = null,
+            CampertronLibrary.function.RecDotOrg.search.SearchHostOptions? Requests = null, Func<HttpMessageHandler>? HttpHandler = null)
         {
             var Recorded = new Recorder { PassWaits = PassWaits };
             Action<MonitoringEvent> Report = Event =>
@@ -276,8 +280,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             };
             Action<TimeSpan, CancellationToken>? Wait = DefaultWait ? null : Recorded.Wait;
             Recorded.Service = new MonitoringService(SearchNow == null
-                ? new MonitoringOptions { Report = Report, Wait = Wait, Blocked = Blocked, CheckWait = CheckWait }
-                : new MonitoringOptions { Report = Report, Wait = Wait, Blocked = Blocked, CheckWait = CheckWait, SearchNow = SearchNow });
+                ? new MonitoringOptions { Report = Report, Wait = Wait, Blocked = Blocked, CheckWait = CheckWait, Requests = Requests, HttpHandler = HttpHandler }
+                : new MonitoringOptions { Report = Report, Wait = Wait, Blocked = Blocked, CheckWait = CheckWait, Requests = Requests, HttpHandler = HttpHandler, SearchNow = SearchNow });
             Services.Add(Recorded.Service);
             return Recorded;
         }

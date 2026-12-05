@@ -1,3 +1,4 @@
+using CampertronLibrary.function.Base;
 using CampertronLibrary.function.RecDotOrg.api;
 using CampertronLibrary.function.RecDotOrg.monitoring;
 using CampertronLibrary.function.RecDotOrg.search;
@@ -5,15 +6,16 @@ using CampertronUnitTests.function.RecDotOrg.search;
 
 namespace CampertronUnitTests.function.RecDotOrg.monitoring
 {
-    // v0.5.0's PR 1 (D171): what a monitoring's check does today with two search inputs the audit named, written down
-    // before PR 2 and PR 3 change them: a campgroundID that is null, empty or blank (SA-03, TD-59) and a consecutiveDays
-    // below 1 (SA-06). The tests pin the current behavior; they do not say that it is wanted. Each runs whole checks of the
-    // service with a usable search beside the one in question, a fixed clock for the searches and synthetic answers.
+    // v0.5.0's PR 1 (D171) wrote down what a monitoring's check did with two search inputs the audit named: a campgroundID
+    // that is null, empty or blank (SA-03, TD-59) and a consecutiveDays below 1 (SA-06). PR 2 (V050-D2) corrected the
+    // first: its tests here are now regression tests of the corrected rule (the three are skipped alike, as the manual
+    // search skips them). The tests of consecutiveDays below 1 still pin the current behavior until PR 3 and do not say
+    // that it is wanted. Each runs whole checks of the service with a usable search beside the one in question, a fixed
+    // clock for the searches and synthetic answers.
     public class MonitoringSearchInputCharacterizationTests : MonitoringTestBase
     {
-        private static readonly DateTime Clock = MonitoringRequestCharacterizationTests.Clock;
-        private static readonly DateTime March = MonitoringRequestCharacterizationTests.March;
-        private static readonly TimeSpan RetryWait = TimeSpan.FromSeconds(30);
+        private static readonly DateTime Clock = MonitoringRequestBoundTests.Clock;
+        private static readonly DateTime March = MonitoringRequestBoundTests.March;
 
         private static string UrlOf(string Id) => AvailabilityApi.MonthUrl(Id, March);
 
@@ -26,52 +28,45 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 (ConsecutiveLine == null ? string.Empty : ConsecutiveLine + "\n"));
         }
 
-        // every retry's wait returns at once, recorded
-        private sealed class Retries
-        {
-            internal readonly System.Collections.Concurrent.ConcurrentQueue<TimeSpan> Delays = new();
-            internal readonly ManualResetEventSlim Holding = new(false);
-            internal int Pass = int.MaxValue;
-            private int Count;
-            internal void Wait(TimeSpan Delay, CancellationToken Token)
-            {
-                Delays.Enqueue(Delay);
-                if (Delay >= RetryWait && Interlocked.Increment(ref Count) > Pass)
-                {
-                    Holding.Set();
-                    Token.WaitHandle.WaitOne();
-                }
-            }
-        }
-
         private static List<ConsoleConfig.OutputKind> Kinds(MonitoringCheckedSearch Checked) => Checked.Values.Select(V => V.Kind).Distinct().OrderBy(K => K).ToList();
 
-        // ---- a campgroundID that is null, empty or blank (SA-03, TD-59) ----
+        // ---- a campgroundID that is missing, empty or blank (SA-03, TD-59): corrected by v0.5.0's PR 2 (V050-D2) ----
 
-        // No campgroundID at all (the key without a value, or no key): the check skips the search (no request, an empty
-        // stream) and reports the usable search beside it
+        // A search without a campgroundID is skipped by every check, whichever way the file has none: no key, the key
+        // without a value, an empty text or blanks. No request is made for it (any request but the usable search's month
+        // would end the monitoring here), nothing is read or built in the cache for it (no cache file is given beforehand:
+        // before PR 2 the start prepared one named by nothing, from the database), its stream is empty, and the usable
+        // search beside it is reported, sent and recorded. Its email is the skipped search's, as before for a search
+        // without the key: every search of a check with news gets one, and one without a header is "Search 1"
         [TestCase("campgroundID:")]
         [TestCase(null)]
-        public void ASearchWithoutACampgroundId_IsSkippedByTheCheck_AndTheOtherSearchIsReported(string? CampgroundLine)
+        [TestCase("campgroundID: ''")]
+        [TestCase("campgroundID: '   '")]
+        public void ASearchWithoutACampgroundId_MissingEmptyOrBlank_IsSkippedByEveryCheck_AndTheOtherSearchIsReported(string? CampgroundLine)
         {
-            CacheCampground(string.Empty, string.Empty);
             Search("Blank.yaml", "Blank", CampgroundLine);
             Search("Trip.yaml", "Trip", "campgroundID: '" + Campground + "'");
-            Answer = Openings;
-            var Seen = new List<(string? Name, string? Id, int Values)>();
+            Answer = Url => Url == UrlOf(Campground) ? Openings(Url) : throw new InvalidOperationException("a request for no campground: " + Url);
+            List<string> CacheBefore = CacheFiles();
+            var Seen = new List<(string? Name, int Values, int Months)>();
             Recorder Run = NewService(PassWaits: 1, SearchNow: () => Clock, OnEvent: Event =>
             {
                 if (Event.Kind == MonitoringEventKind.CheckReported && Event.CheckNumber == 1)
                 {
-                    Seen.AddRange(Event.Checked!.Select(C => (C.Search.DisplayName, C.Search.CampgroundID, C.Values.Count)));
+                    Seen.AddRange(Event.Checked!.Select(C => (C.Search.DisplayName, C.Values.Count, C.Months.Count)));
                 }
             });
             Assert.That(Run.Service.Start(Settings()).Started, Is.True, "one search to check is enough for the start");
-            Run.AwaitWaits(2);
+            //two checks, or (were a request made for no campground) the monitoring's end
+            Assert.That(SpinWait.SpinUntil(() => Run.Delays.Count >= 2 || !Run.Service.GetStatus().IsRunning, Long), Is.True, "two checks, or an end");
+            Assert.That(Run.Service.GetStatus().LastError?.Lines, Is.Null, "the monitoring goes on: no request was made for a campground without an ID");
 
             Assert.That(Requested, Is.EqualTo(new[] { UrlOf(Campground), UrlOf(Campground) }), "only the usable search's month, once a check");
-            Assert.That(Seen.Single(S => S.Name == "Blank"), Is.EqualTo(("Blank", (string?)null, 0)), "searched as nothing: not even a header");
+            Assert.That(Seen.Single(S => S.Name == "Blank"), Is.EqualTo(("Blank", 0, 0)), "searched as nothing: not even a header, and no month asked for");
             Assert.That(Seen.Single(S => S.Name == "Trip").Values, Is.GreaterThan(0));
+            Assert.That(CacheFiles(), Is.EqualTo(CacheBefore), "nothing was built in the cache for a campground without an ID");
+            Assert.That(CacheFiles(), Has.All.Matches<string>(Name => Name.StartsWith(Campground, StringComparison.Ordinal) || Name.StartsWith(OtherCampground, StringComparison.Ordinal)),
+                "and no file is named by an empty or blank ID");
             Assert.That(Run.Of(MonitoringEventKind.CheckReported).Select(E => (E.CheckNumber, E.SearchCount, E.NewOpenings)), Is.EqualTo(new[] { (1, 2, 7), (2, 2, 0) }));
             Assert.That(Emails, Is.EqualTo(new[] { "Search 1", "Trip" }),
                 "an email for each search of the check with news: the skipped one's has no header of its search, so its page calls it \"Search 1\", and no opening");
@@ -79,75 +74,44 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 "the event names it as its email does");
             Assert.That(Markers(), Has.Count.EqualTo(7));
             Assert.That(Run.Of(MonitoringEventKind.Warning), Is.Empty);
-            Assert.That(Run.Service.Stop().State, Is.EqualTo(MonitoringState.Stopped));
-            AssertNothingOnTheConsole();
-        }
-
-        // An empty or blank campgroundID is not skipped: every check asks recreation.gov for a month of the campground
-        // with that ID, the ID written into the address as it is. (The cache files such an ID has after a start are there,
-        // as EmailStartTests has them, so no database is opened.)
-        [TestCase("campgroundID: ''", "")]
-        [TestCase("campgroundID: '   '", "   ")]
-        public void ASearchWithAnEmptyOrBlankCampgroundId_IsAskedForAtEveryCheck_WithTheIdAsItIs(string CampgroundLine, string Id)
-        {
-            CacheCampground(Id, string.Empty);
-            Search("Blank.yaml", "Blank", CampgroundLine);
-            Search("Trip.yaml", "Trip", "campgroundID: '" + Campground + "'");
-            string BlankUrl = "https://www.recreation.gov/api/camps/availability/campground/" + Id + "/month?start_date=2027-03-01T00%3A00%3A00.000Z";
-            Assert.That(UrlOf(Id), Is.EqualTo(BlankUrl));
-            Answer = Url => Url == BlankUrl ? NoLiveNetwork.EmptyMonth : Openings(Url);
-            var Seen = new List<(string? Name, string? Id, List<ConsoleConfig.OutputKind> Kinds)>();
-            Recorder Run = NewService(PassWaits: 1, SearchNow: () => Clock, OnEvent: Event =>
-            {
-                if (Event.Kind == MonitoringEventKind.CheckReported && Event.CheckNumber == 1)
-                {
-                    Seen.AddRange(Event.Checked!.Select(C => (C.Search.DisplayName, C.Search.CampgroundID, Kinds(C))));
-                }
-            });
-            Assert.That(Run.Service.Start(Settings()).Started, Is.True);
-            Run.AwaitWaits(2);
-
-            Assert.That(Requested.Count(Url => Url == BlankUrl), Is.EqualTo(2), "the month of the campground without an ID, once a check");
-            Assert.That(Requested.Count(Url => Url == UrlOf(Campground)), Is.EqualTo(2));
-            Assert.That(Requested, Has.Count.EqualTo(4));
-            var Blank = Seen.Single(S => S.Name == "Blank");
-            Assert.That(Blank.Id, Is.EqualTo(Id), "the ID as the file has it");
-            Assert.That(Blank.Kinds, Does.Contain(ConsoleConfig.OutputKind.MonthHeader).And.Contain(ConsoleConfig.OutputKind.NoEntries), "searched as any campground: its month, without openings");
-            Assert.That(Run.Of(MonitoringEventKind.CheckReported).Select(E => (E.CheckNumber, E.SearchCount, E.NewOpenings)), Is.EqualTo(new[] { (1, 2, 7), (2, 2, 0) }));
-            Assert.That(Run.Service.Stop().State, Is.EqualTo(MonitoringState.Stopped));
-            AssertNothingOnTheConsole();
-        }
-
-        // When that request fails (as a request for no campground may), it is tried again every 30 seconds without limit,
-        // and the usable search beside it is never reported: the check waits for the search without a campground
-        [TestCase("campgroundID: ''", "")]
-        [TestCase("campgroundID: '   '", "   ")]
-        public void WhenTheRequestForAnEmptyOrBlankCampgroundIdKeepsFailing_TheUsableSearchIsNeverReported(string CampgroundLine, string Id)
-        {
-            CacheCampground(Id, string.Empty);
-            Search("Blank.yaml", "Blank", CampgroundLine);
-            Search("Trip.yaml", "Trip", "campgroundID: '" + Campground + "'");
-            string BlankUrl = UrlOf(Id);
-            Answer = Url => Url == BlankUrl ? "<html><body>404 Not Found</body></html>" : Openings(Url);
-            var Waits = new Retries { Pass = 5 };
-            Recorder Run = NewService(SearchNow: () => Clock, CheckWait: Waits.Wait);
-            Assert.That(Run.Service.Start(Settings()).Started, Is.True);
-            Assert.That(Waits.Holding.Wait(Long), Is.True, "the sixth wait before another attempt began");
-            Assert.That(SpinWait.SpinUntil(() => Requested.Contains(UrlOf(Campground)), Long), Is.True, "the usable search's month was answered");
-
-            Assert.That(Requested.Count(Url => Url == BlankUrl), Is.EqualTo(6));
-            Assert.That(Requested.Count(Url => Url == UrlOf(Campground)), Is.EqualTo(1));
-            List<string> Warned = Run.Of(MonitoringEventKind.Warning).Select(E => E.Text!).ToList();
-            Assert.That(Warned, Has.Count.EqualTo(6).And.All.StartsWith("the request to recreation.gov for campground " + Id + ", March 2027 failed (attempt ").And.All.EndsWith("); retrying in 30 seconds."));
-            Assert.That(Run.Of(MonitoringEventKind.CheckReported), Is.Empty, "the usable search's seven openings are not reported");
-            Assert.That((Emails.Count, Published.Count, Markers().Count), Is.EqualTo((0, 0, 0)));
             MonitoringStatus Stopped = Run.Service.Stop();
-            Assert.That((Stopped.State, Stopped.LastError, Stopped.CheckNumber), Is.EqualTo((MonitoringState.Stopped, (MonitoringFailure?)null, 0)));
+            Assert.That((Stopped.State, Stopped.LastError), Is.EqualTo((MonitoringState.Stopped, (MonitoringFailure?)null)));
             AssertNothingOnTheConsole();
         }
 
-        // The manual search differs: a search without a campgroundID, with an empty one or with a blank one is skipped
-        // (planned as Skipped, no request), whatever the monitoring does with it
+        // the cache's own files (a results email's page, which the email step writes beside them, is none of them)
+        private List<string> CacheFiles() => Directory.GetFiles(CachePath, "*.json").Select(P => Path.GetFileName(P)!).OrderBy(N => N, StringComparer.Ordinal).ToList();
+
+        // The engine's own rule, without a service: the search of a run that has neither a host nor a monitoring (the
+        // tests' reference path) skips the three alike too, and asks the download for nothing
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("\t")]
+        public void TheSearchItself_SkipsACampgroundIdThatIsMissingEmptyOrBlank_WithoutARequest(string? Id)
+        {
+            int Asked = 0;
+            AvailabilityApi.ConsoleDownload = Url =>
+            {
+                Interlocked.Increment(ref Asked);
+                return NoLiveNetwork.EmptyMonth;
+            };
+            Search("Blank.yaml", "Blank", "campgroundID: '" + Campground + "'");
+            CampertronConfig Blank = Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(ConfigPath, "Blank.yaml")))!;
+            Blank.CampgroundID = Id;
+            Blank.RegenerateSearchData(Clock);
+            RunningData RunData = SearchTestBase.EmptyRun();
+            RunData.Now = () => Clock;
+
+            List<ConsoleConfig.ConsoleConfigValue> Stream = AvailabilityApi.GetAvailabilitiesByCampground(Blank, ref RunData, Settings());
+
+            Assert.That(Stream, Is.Empty);
+            Assert.That((Volatile.Read(ref Asked), RunData.Urls.Count, RunData.SiteData.Count), Is.EqualTo((0, 0, 0)), "no request, and no month claimed");
+            Assert.That(CacheFiles(), Has.All.Matches<string>(Name => Name.StartsWith(Campground, StringComparison.Ordinal) || Name.StartsWith(OtherCampground, StringComparison.Ordinal)));
+        }
+
+        // The manual search's rule, which the monitoring now follows: a search without a campgroundID, with an empty one or
+        // with a blank one is skipped (planned as Skipped, no request)
         [TestCase("campgroundID:", "")]
         [TestCase(null, "")]
         [TestCase("campgroundID: ''", "")]

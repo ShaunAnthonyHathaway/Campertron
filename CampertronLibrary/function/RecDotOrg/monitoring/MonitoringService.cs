@@ -1,20 +1,25 @@
 using CampertronLibrary.function.Base;
 using CampertronLibrary.function.RecDotOrg.api;
 using CampertronLibrary.function.RecDotOrg.data;
+using CampertronLibrary.function.RecDotOrg.search;
 using static ConsoleConfig;
 
 namespace CampertronLibrary.function.RecDotOrg.monitoring
 {
     // What a check's searches use of the monitoring that runs them (RunningData.Monitoring; null for the console's Search
     // and for an interactive search, which has its own SearchHost): where a warning and a status line go, what a blocked
-    // request does, and the token that ends the searching. A check's waits (a retry, heavy traffic, another search's
-    // month) end as soon as the token is canceled; nothing here is read once a check sends its notifications.
+    // request does, the token that ends the searching and, since v0.5.0's PR 2 (V050-D1), the check's requests. Nothing
+    // here is read once a check sends its notifications.
+    //
+    // The requests of a check (Requests) are the shared bounded fetch, the manual search's own (SearchHost: at most three
+    // requests for a month, a 30-second timeout, a bounded answer, the HTTP status read, the block page and HTTP 429 a
+    // block and no request after one), made for each check and let go with it. A month that could not be checked ends
+    // here instead of being asked for without end: its search goes on to its next month, every search waiting for the
+    // same month is released with the same outcome, and the check reports what it checked.
     internal sealed class MonitoringRun
     {
-        internal MonitoringRun(CancellationToken Token, Action<string> Status, Action<string> Warning, Action<string> Blocked,
-            Action<TimeSpan, CancellationToken>? Wait = null)
+        internal MonitoringRun(CancellationToken Token, Action<string> Status, Action<string> Warning, Action<string> Blocked)
         {
-            this.Wait = Wait;
             this.Token = Token;
             this.Status = Status;
             this.Warning = Warning;
@@ -25,32 +30,73 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
         internal Action<string> Warning { get; }
         // given the request's description (AvailabilityApi.DescribeRequest)
         internal Action<string> Blocked { get; }
-        // null: the wait on the token (the default)
-        private Action<TimeSpan, CancellationToken>? Wait { get; }
         internal void ThrowIfStopped() => Token.ThrowIfCancellationRequested();
-        // waits as long as the console's search sleeps, or throws as soon as the monitoring is stopped
-        internal void Pause(int Milliseconds)
+
+        // the current check's requests: set by the service before the check's searches and taken away after them
+        private SearchHost? _Requests;
+        private int _BlockAnswered;
+        internal SearchHost? Requests
         {
-            if (Wait != null)
+            get => Volatile.Read(ref _Requests);
+            set
             {
-                //a host's wait (MonitoringOptions.CheckWait; the tests'): the same end, a stop throws
-                Wait(TimeSpan.FromMilliseconds(Milliseconds), Token);
-                if (Token.IsCancellationRequested)
-                {
-                    throw new OperationCanceledException(Token);
-                }
-                return;
-            }
-            if (Token.WaitHandle.WaitOne(Milliseconds))
-            {
-                throw new OperationCanceledException(Token);
+                Interlocked.Exchange(ref _BlockAnswered, 0);
+                Volatile.Write(ref _Requests, value);
             }
         }
-        // true for what ends a check instead of being tried again: the stop, and a blocked request without a host's own
-        // handling
-        internal bool EndsTheCheck(Exception Error)
+
+        // The month of Url for Search in the current check: fetched within the bounds if this search is the first of the
+        // check to need it, otherwise waited for until whoever fetches it is done. Null when it was not checked; Note is
+        // then what the search's stream and the check's warning say of it (CampsiteSearch's fixed words, never an answer's
+        // text), or null when the block's own answer or the check's failure says it. Throws OperationCanceledException
+        // once the monitoring is stopped, and what Blocked throws
+        internal AvailabilityEntries? GetMonth(string Url, CampertronConfig Search, DateTime Month, RunningData RunData, out string? Note)
         {
-            return Error is MonitoringBlockedException || (Error is OperationCanceledException && Token.IsCancellationRequested);
+            Note = null;
+            //never the request loop without bounds: a search of a monitoring outside a check is a defect
+            SearchHost Check = Requests ?? throw new InvalidOperationException("a monitoring's search asked for a month outside a check.");
+            AvailabilityEntries? Data = Check.GetMonth(Url, Search, Month, RunData);
+            if (Data != null)
+            {
+                return Data;
+            }
+            MonthMark? Mark = Check.MarkOf(Search, Month);
+            SearchIssueCode Reason = Mark?.Reason ?? SearchIssueCode.InternalError;
+            if (Reason == SearchIssueCode.RequestBlocked || Reason == SearchIssueCode.RateLimited)
+            {
+                //recreation.gov's block page, or HTTP 429: the monitoring's answer to a blocked request, as always, given
+                //once in a check by the search whose request was answered so. No further request is made in this check
+                //(the shared fetch's rule); a month it left out is the block's, not a warning of its own
+                if (Mark!.Attempts > 0 && Interlocked.Exchange(ref _BlockAnswered, 1) == 0)
+                {
+                    Blocked(AvailabilityApi.DescribeRequest(Url));
+                }
+                return null;
+            }
+            if (Reason == SearchIssueCode.InternalError)
+            {
+                //an unexpected problem of the fetch itself: the check ends with it after its searches (the service)
+                return null;
+            }
+            Note = AvailabilityApi.MonthNotCheckedText(Search.CampgroundID, Month, Reason, Mark!.StatusCode, Mark.Attempts);
+            Warning("\"" + Search.DisplayName + "\": " + Note);
+            return null;
+        }
+
+        // the warning before another attempt of a request, as the monitoring always wrote it; the reason is the shared
+        // search's fixed words for it (never an exception's or an answer's text), with the HTTP status when there was one
+        internal void Retrying(SearchRequest Request, MonthOutcome Outcome, TimeSpan Delay)
+        {
+            string In = ConsoleUi.Count((int)Math.Round(Delay.TotalSeconds), "second", "seconds");
+            string Described = AvailabilityApi.DescribeRequest(Request.Url);
+            if (Outcome.Code == SearchIssueCode.HeavyTraffic)
+            {
+                Warning("Heavy traffic at recreation.gov (" + Described + "); retrying in " + In + ".");
+                return;
+            }
+            string Reason = CampsiteSearch.MonthReason(Outcome.Code ?? SearchIssueCode.InternalError) +
+                (Outcome.StatusCode is int Status && Outcome.Code == SearchIssueCode.HttpStatus ? ", HTTP " + Status.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty);
+            Warning("the request to recreation.gov for " + Described + " failed (attempt " + Request.Attempt + ": " + Reason + "); retrying in " + In + ".");
         }
     }
 
@@ -64,6 +110,10 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
     //    is created only by a start that passed every check before it. Then the checks run on a thread of the service's own.
     //  - A check: the searches (in parallel, as before), then its report: nothing new, or its notifications through
     //    every enabled provider and Camp.History's markers (Notifications.Deliver, ER-03), then the one-minute wait.
+    //    Since v0.5.0's PR 2 (V050-D1) its requests are bounded as the manual search's are (MonitoringRun): a month that
+    //    could not be checked is a warning and a note in its search's stream, never a month without availability; it
+    //    re-arms nothing and records nothing, and the check reports what it checked. One HttpClient serves a check and
+    //    is disposed with it.
     //  - Stop asks the run to end and waits until it has: the wait between two checks ends at once; a check that is
     //    searching ends at its next checkpoint and nothing of it is sent or recorded (its openings come again); a check
     //    that is sending finishes every notification and its records first. Stopping saves nothing.
@@ -348,7 +398,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     Cache.GetCampInfo(CampgroundId, Config.CachePath);
                 }
                 New.Data.Now = _Options.SearchNow;
-                New.Data.Monitoring = new MonitoringRun(New.Cancel.Token, Status, Warning, Description => RequestBlocked(New, Description), _Options.CheckWait);
+                New.Data.Monitoring = new MonitoringRun(New.Cancel.Token, Status, Warning, Description => RequestBlocked(New, Description));
                 Report(new MonitoringEvent(MonitoringEventKind.SearchesLoaded) { Searches = Searches.AsReadOnly() });
                 New.Thread = new Thread(() => RunChecks(New)) { IsBackground = true, Name = "Campertron monitoring" };
             }
@@ -421,16 +471,37 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     SetState(MonitoringState.Checking);
                     //each search with what it found, for the check's event (its host's view of the check): by the search
                     var Found = new System.Collections.Concurrent.ConcurrentDictionary<CampertronConfig, ConsoleConfigItem>(ReferenceEqualityComparer.Instance);
-                    Parallel.ForEach(RunData.CampertronConfigFiles, ThisCampertronConfig =>
+                    //the check's requests (v0.5.0's PR 2, V050-D1): the shared bounded fetch for this check alone, and
+                    //the check's own HttpClient unless the requests are answered in memory; both let go when its
+                    //searches have ended, however they ended
+                    MonitoringRun Monitor = RunData.Monitoring!;
+                    SearchHost Requests;
+                    HttpSearchTransport? Owned = null;
+                    try
                     {
-                        ConsoleConfigItem NewConfigItem = new ConsoleConfigItem();
-                        NewConfigItem.Name = ThisCampertronConfig.DisplayName;
-                        NewConfigItem.Values = AvailabilityApi.GetAvailabilitiesByCampground(ThisCampertronConfig, ref RunData, Config);
-                        RunData.AllConsoleConfigItems.Add(NewConfigItem);
-                        Found[ThisCampertronConfig] = NewConfigItem;
-                    });
+                        Requests = CheckRequests(Monitor, Token, out Owned);
+                        Monitor.Requests = Requests;
+                        Parallel.ForEach(RunData.CampertronConfigFiles, ThisCampertronConfig =>
+                        {
+                            ConsoleConfigItem NewConfigItem = new ConsoleConfigItem();
+                            NewConfigItem.Name = ThisCampertronConfig.DisplayName;
+                            NewConfigItem.Values = AvailabilityApi.GetAvailabilitiesByCampground(ThisCampertronConfig, ref RunData, Config);
+                            RunData.AllConsoleConfigItems.Add(NewConfigItem);
+                            Found[ThisCampertronConfig] = NewConfigItem;
+                        });
+                    }
+                    finally
+                    {
+                        Monitor.Requests = null;
+                        Owned?.Dispose();
+                    }
                     //a stop that came while the check searched: nothing of it is sent or recorded
                     Token.ThrowIfCancellationRequested();
+                    //an unexpected problem of a request itself ends the monitoring as failed, as anything unexpected does
+                    if (Requests.Defects.Count > 0)
+                    {
+                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(Requests.Defects[0]);
+                    }
                     int Number;
                     lock (_Sync)
                     {
@@ -443,7 +514,10 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     {
                         if (Found.TryGetValue(Search, out ConsoleConfigItem? Item))
                         {
-                            Checked.Add(new MonitoringCheckedSearch(Search, (IReadOnlyList<ConsoleConfigValue>?)Item.Values ?? Array.Empty<ConsoleConfigValue>()));
+                            Checked.Add(new MonitoringCheckedSearch(Search, (IReadOnlyList<ConsoleConfigValue>?)Item.Values ?? Array.Empty<ConsoleConfigValue>())
+                            {
+                                Months = Requests.MonthsOf(Search).OrderBy(M => M.Key).Select(M => new SearchMonthResult(M.Key, M.Value.Checked, M.Value.Reason)).ToList().AsReadOnly()
+                            });
                         }
                     }
                     ReportCheck(Config, RunData, Number, _Options.Report, _Options.Now, () => SetState(MonitoringState.Sending), Checked.AsReadOnly());
@@ -477,6 +551,36 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             }
         }
 
+        // One check's requests: the shared bounded fetch with the manual search's bounds (MonitoringOptions.Requests'
+        // when a host gives them), the check's waits the host's (CheckWait) and each further attempt a warning. The
+        // transport is the one given, else the check's own HttpClient (Owned, which the caller disposes); the tests'
+        // in-memory download (AvailabilityApi.ConsoleDownload replaced) answers instead of it, as an answer with status 200
+        private SearchHost CheckRequests(MonitoringRun Monitor, CancellationToken Token, out HttpSearchTransport? Owned)
+        {
+            Owned = null;
+            SearchHostOptions Given = _Options.Requests ?? new SearchHostOptions();
+            SearchTransport? Transport = Given.Transport;
+            if (Transport == null && _Options.HttpHandler == null && AvailabilityApi.InMemoryDownload() is Func<string, string> Download)
+            {
+                Transport = (Request, RequestToken) => new SearchResponse(200, Download(Request.Url));
+            }
+            if (Transport == null)
+            {
+                Owned = new HttpSearchTransport(Given.MaxResponseBytes, _Options.HttpHandler?.Invoke());
+                Transport = Owned.Send;
+            }
+            var Bounds = new SearchHostOptions
+            {
+                RequestTimeout = Given.RequestTimeout,
+                RetryDelay = Given.RetryDelay,
+                HeavyTrafficDelay = Given.HeavyTrafficDelay,
+                MaxResponseBytes = Given.MaxResponseBytes,
+                Wait = _Options.CheckWait,
+                Retrying = Monitor.Retrying
+            };
+            return new SearchHost(Bounds, Transport, Token, null, Array.Empty<(string, SearchState)>());
+        }
+
         private void Wait(TimeSpan Delay, CancellationToken Token)
         {
             if (_Options.Wait != null)
@@ -491,7 +595,8 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
 
         // The report of one check, after its searches: the re-arm, the gate (an opening without a Camp.History marker), the
         // check's event and, when there is news, its notifications. First the markers of the nights this check saw
-        // unavailable are removed (D104: only from the months it fetched and read; a failure only warns), so that they are
+        // unavailable are removed (D104: only from the months it fetched and read, so never from a month that was not
+        // checked, whose answer RunData.SiteData never holds; a failure only warns), so that they are
         // notified again if they become available again; a later failure of the check undoes nothing of it. Camp.History
         // gets no marker before the notifications: each search's openings are recorded once a provider delivered them
         // (Notifications.Deliver), and the run's other hits after the last one, so a check whose notifications all went out
