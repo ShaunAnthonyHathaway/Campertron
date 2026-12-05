@@ -1,10 +1,21 @@
-# Later roadmap plans: the `v0.6` line's desktop-started web UI, `v0.7.0`'s update-check preference, `v1.1.0`'s calendar, `v1.2.0`'s updates
+# Later roadmap plans: `v0.6.0` Parity Sync, `v0.7.0`'s desktop-managed web interface, `v0.8.0`'s update-check preference, `v1.1.0`'s calendar, `v1.2.0`'s updates
 
-Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the `v0.7.0` installer's update-check preference, `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for the `v0.6` line's desktop-started web UI. `current-state.md` §Roadmap boundaries places them in the roadmap. Nothing of them is implemented or authorized: each version starts only with its own approval, and a plan here is not a decision about anything it leaves to its investigation.
+Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the installer's update-check preference (`v0.8.0`'s since D169, `v0.7.0`'s before), `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for a desktop-started web UI, which D169 (2026-12-05) places in `v0.7.0`, and since D169 the scope of `v0.6.0`, Parity Sync. `current-state.md` §Roadmap boundaries places them in the roadmap. Nothing of them is implemented or authorized: each version starts only with its own approval, and a plan here is not a decision about anything it leaves to its investigation.
 
-## The `v0.6` line: a desktop action that starts and manages the local web UI
+## `v0.6.0` Parity Sync
 
-The maintainer's roadmap item of 2026-11-29 (D144). A plan only: its release in the `v0.6` line has no number yet, nothing of it is implemented, and it starts only with its own approval and its own investigation.
+D169 (Microsoft 365 Copilot's instruction of 2026-12-05). A scope only: nothing of it is implemented, and it starts only with its own approval and its own investigation, after `v0.5.0`.
+- **What:** practical parity across the console, the desktop GUI, the web UI and the shared services: each capability reachable in every interface that offers it.
+- **The files' work:** create, edit, validate, save, reload and revert alike.
+- **Shared:** the same defaults and the same persistence.
+- **Consistent:** Search, Monitoring, Results, the notifications, Export, Import and Beam.
+- **Alike too:** lifecycle, cancellation, accessibility, responsive behavior, wording, security and tests.
+- **Practical, not visual:** parity of what a person can do, not a forced visual identity.
+- **Kept:** the traditional console without arguments stays distinct where it is approved so (`--classic`, D166).
+
+## `v0.7.0` Desktop-managed Web interface
+
+The maintainer's roadmap item of 2026-11-29 (D144), placed in `v0.7.0` by D169 (2026-12-05; before it in the `v0.6` line without a number). A plan only: nothing of it is implemented, and it starts only with its own approval and its own investigation.
 - **What:** an optional action of the desktop GUI that starts the local Campertron web UI and manages it.
 - **Where it listens:** on this computer only by default; listening on the network requires a deliberate configuration first.
 - **The browser:** the default browser is opened once the web UI is ready.
@@ -12,12 +23,12 @@ The maintainer's roadmap item of 2026-11-29 (D144). A plan only: its release in 
 - **One host:** it prevents duplicate hosts and port conflicts.
 - **The end:** its shutdown is coordinated with the desktop GUI's.
 - **Protection:** credentials, tokens, paths and secrets are protected.
-- **Kept:** web mode started by itself and the container work as they do.
+- **Kept:** web mode started by itself and the container work as they do; the explicit `--web` start keeps its behavior.
 - **Not Beam:** managing the web host is separate from managing a Beam receiver (`v0.4.0-beam.md` §Standalone and hosted behavior); neither is built on the other.
 
-## `v0.7.0` installer design: the update-check preference
+## `v0.8.0` installer design: the update-check preference
 
-Part of `v0.7.0`'s installers (D93, `current-state.md` §Roadmap boundaries); approved by the maintainer and recorded by D129. Not implemented.
+Part of `v0.8.0`'s installers, Installer and distribution foundations (D93; `v0.7.0`'s until D169; `current-state.md` §Roadmap boundaries); approved by the maintainer and recorded by D129. Not implemented.
 - **The option:** the installer includes "Automatically check for Campertron updates".
 - **The default:** on a genuinely fresh installation with no remembered preference, it is unchecked. Installing Campertron does not imply consent to background network checks.
 - **Three states, kept apart:** no preference recorded; explicitly disabled; explicitly enabled.
@@ -25,7 +36,7 @@ Part of `v0.7.0`'s installers (D93, `current-state.md` §Roadmap boundaries); ap
 - **Where it is kept:** outside the replaceable program files, so an upgrade or repair never loses it. It is kept after an uninstall unless the user explicitly removes Campertron's settings and data.
 - **Changed later:** the same setting can be changed inside Campertron.
 - **Separate choices:** automatic downloading and automatic installation are separate choices; enabling the check enables neither.
-- **The installer investigation** (`v0.7.0`'s read-only first step) evaluates what this means for: the updater framework, signing, packaging, the update feed, portable builds, package managers, Docker, Unraid, upgrades and rollback.
+- **The installer investigation** (`v0.8.0`'s read-only first step) evaluates what this means for: the updater framework, signing, packaging, the update feed, portable builds, package managers, Docker, Unraid, upgrades and rollback.
 - **Not now:** no updating is implemented by this plan; the updates themselves are `v1.2.0`'s (below).
 - **Also the installer design's** (D132, not part of the update-check preference): whether a background service's or an installer's account needs access to the secret files a settings transfer creates. `v0.4.0`'s design grants them to the current user alone (`v0.4.0-settings-transfer.md` §Binding Windows owner-only ACL rule); nothing more is granted before that design.
 
@@ -48,7 +59,7 @@ Tentative scope, approved by the maintainer and recorded by D129. Not implemente
 
 Tentative scope, approved by the maintainer and recorded by D129. Not implemented.
 - **Checking:** a manual Check for updates; optional automatic checking.
-- **Consent:** automatic checking is disabled unless the user explicitly enabled it or a remembered opt-in exists (the `v0.7.0` installer's preference, above). No background network check without consent.
+- **Consent:** automatic checking is disabled unless the user explicitly enabled it or a remembered opt-in exists (the `v0.8.0` installer's preference, above). No background network check without consent.
 - **What it shows:** release notes and the available version.
 - **Downloading:** with its progress.
 - **Installing:** only after the user approves the installation and the restart.
@@ -60,4 +71,4 @@ Tentative scope, approved by the maintainer and recorded by D129. Not implemente
 - **Distribution awareness:** installed and portable builds; package-manager-aware behavior on Linux.
 - **Containers:** Docker and Unraid get update guidance; the container never updates itself.
 - **Separate opt-ins:** automatic downloading and automatic installation stay separate explicit opt-ins, each offered only once it is supported.
-- **Depends on:** its final scope depends on the `v0.7.0` installer investigation and on `v0.9.0`'s upgrade and rollback validation (D103).
+- **Depends on:** its final scope depends on the `v0.8.0` installer investigation and on `v0.10.0`'s upgrade and rollback validation (D103; `v0.9.0`'s until D169).

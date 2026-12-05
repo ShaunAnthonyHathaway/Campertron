@@ -1,0 +1,278 @@
+using System.Text.RegularExpressions;
+
+namespace CampertronUnitTests.function.Base
+{
+    // v0.4.0's publication and the documents after it (D169, record §FM): the README names the published release with its
+    // stable links and the published image; nothing a user reads claims a signature, a notarization or a person's test on macOS;
+    // MX18b's deleted and reconstructed evidence stays internal history; the roadmap after v0.4.0 is D169's, in order, with the
+    // public announcement given no version; the current state, the release index, the release history and the record give one
+    // published identity; the site stays version-free and its update separately gated.
+    // Read-only on the repository; nothing is run, fetched or written.
+    public class PublicationTests
+    {
+        private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        private const string Repository = "https://github.com/ShaunAnthonyHathaway/Campertron";
+
+        // the published identity, as the hosted state gave it after Release run #210 (record §FM)
+        private const string TagObject = "e10f7a4ab0bfd51e704573657265748923567d48";
+        private const string Commit = "5b501fefc2034246df3c53c0d1c34416a358330f";
+        private const string Tree = "a945701cc865eec35c7de2540d62d6c700a06519";
+        private const string ReleaseId = "470360623";
+        private const string RunId = "47525616394";
+        private const string Body = "50dd7cdc17809bbb69ff8f650a6b5e451c5c88b70c83a43012791b7be6625000";
+        private const string Image = "sha256:265561475fba9bf6e3dd93a8e0ac29a75e52f3a3f718e8c5cfd5b813e356a397";
+
+        private static string Read(params string[] Parts) => DocumentationTests.Read(Parts);
+        private static string Current() => Read("docs", "ai-context", "current-state.md");
+
+        // the text of a second-level section of a document, without its heading
+        private static string Section(string Document, string Heading)
+        {
+            Match Found = Regex.Match(Document + "\n## ", "\n## " + Regex.Escape(Heading) + "\n(.*?)(?=\n## )", RegexOptions.Singleline);
+            Assert.That(Found.Success, Is.True, "the section \"" + Heading + "\" exists");
+            return Found.Groups[1].Value;
+        }
+
+        // the record of the publication: from its heading to the next record's, or to the end of its file
+        private static string Record()
+        {
+            string File_ = Read("docs", "ai-context", "history", "validation", "fk_v0.4.0.md");
+            Match Found = Regex.Match(File_, @"\n### FM\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            Assert.That(Found.Success, Is.True, "the record §FM exists");
+            return Found.Groups[1].Value;
+        }
+
+        // v0.4.0's entry in the release history (the entries before it are older records, not this change's)
+        private static string ReleaseEntry()
+        {
+            string History = Read("docs", "ai-context", "history", "releases.md");
+            Match Entry = Regex.Match(History, @"\n\*\*`v0\.4\.0`, published 2026-12-05 13:48:58 UTC\*\*[^\n]*\n(.*?)(?=\n\*\*`v|$)", RegexOptions.Singleline);
+            Assert.That(Entry.Success, Is.True, "the release history has v0.4.0's entry");
+            return Entry.Groups[1].Value;
+        }
+
+        // what a user reads: the README, the guides, the examples (every text file), the published notes' fragment
+        private static List<(string Name, string Text)> UserTexts()
+        {
+            string Root = DocumentationTests.RepositoryRoot();
+            var Files = new List<string> { DocumentationTests.Repo("README.md"), DocumentationTests.Repo(".github", "release-notes", "v0.4.0.md") };
+            Files.AddRange(Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly));
+            Files.AddRange(Directory.GetFiles(DocumentationTests.Repo("examples"), "*", SearchOption.AllDirectories).Where(F => !F.EndsWith(".png", StringComparison.Ordinal)));
+            return Files.OrderBy(F => F, StringComparer.Ordinal)
+                .Select(F => (Path.GetRelativePath(Root, F).Replace('\\', '/'), File.ReadAllText(F).Replace("\r\n", "\n"))).ToList();
+        }
+
+        // the site's text files, as they are on master (its deployment is separately gated, D87)
+        private static List<(string Name, string Text)> SiteTexts()
+        {
+            string Root = DocumentationTests.RepositoryRoot();
+            string[] Kinds = { ".html", ".css", ".js", ".md", ".txt", ".xml", ".json", ".svg", ".webmanifest" };
+            return Directory.GetFiles(DocumentationTests.Repo("site"), "*", SearchOption.AllDirectories)
+                .Where(F => Kinds.Contains(Path.GetExtension(F)) || Path.GetFileName(F) == "CNAME").OrderBy(F => F, StringComparer.Ordinal)
+                .Select(F => (Path.GetRelativePath(Root, F).Replace('\\', '/'), File.ReadAllText(F))).ToList();
+        }
+
+        private static List<string> Matches(IEnumerable<(string Name, string Text)> Texts, string Pattern, RegexOptions Options = Loose) =>
+            Texts.SelectMany(T => Regex.Matches(T.Text, Pattern, Options).Select(M => T.Name + ": " + M.Value)).ToList();
+
+        // ---- the README and the guides ----
+
+        [Test]
+        public void TheReadme_NamesThePublishedReleaseAsCurrent_WithStableLinks()
+        {
+            string Readme = Read("README.md");
+            Assert.That(Readme, Does.Contain("[Campertron 0.4.0](" + Repository + "/releases/tag/v0.4.0)"), "the current release, by its tag's release page");
+            Assert.That(Readme, Does.Contain("[latest release](" + Repository + "/releases/latest)"), "the download goes to the Releases page's latest release");
+            // the note of the time before the publication is gone, and no earlier version is named as current or as the latest
+            Assert.That(Regex.Matches(Readme, @"being prepared as version|Until 0\.4\.0 is released|\bis 0\.3\.0\b|/(blob|tree)/v0\.[0-3]\.\d|releases/tag/v0\.[0-3]\.\d|(?<![\d.])v?0\.[0-3]\.\d\b(?!\.\d)", Loose)
+                .Select(M => M.Value), Is.Empty, "the README names no earlier version");
+            Assert.That(Regex.IsMatch("the latest release is 0.3.0", @"(?<![\d.])v?0\.[0-3]\.\d\b(?!\.\d)"), Is.True);
+            Assert.That(Regex.IsMatch("http://127.0.0.1:8790", @"(?<![\d.])v?0\.[0-3]\.\d\b(?!\.\d)"), Is.False, "an address is no version");
+            // every link to a release is a stable one: the latest release or the published version's own page, never an asset's
+            // download address, a workflow run, an artifact or a dry run's version
+            List<string> Unstable = Matches(UserTexts(), @"releases/download/|/actions/runs/|/artifacts/\d|0\.0\.0-dryrun|\bdryrun\b");
+            Assert.That(Unstable, Is.Empty, string.Join("\n", Unstable));
+            List<string> Releases = Matches(UserTexts(), Regex.Escape(Repository) + @"/releases[^)\s`""]*");
+            Assert.That(Releases.Select(R => R.Substring(R.IndexOf(": ", StringComparison.Ordinal) + 2)).Distinct(),
+                Is.SubsetOf(new[] { Repository + "/releases/latest", Repository + "/releases/tag/v0.4.0" }), string.Join("\n", Releases));
+        }
+
+        [Test]
+        public void TheContainerReferences_AreThePublishedPackage_WithThePublishedTagOrThePlaceholder()
+        {
+            List<string> References = Matches(UserTexts(), @"ghcr\.io/[^\s`""')]+");
+            Assert.That(References, Is.Not.Empty);
+            List<string> Other = References.Where(R => !Regex.IsMatch(R, @": ghcr\.io/shaunanthonyhathaway/campertronconsole(:(0\.4\.0|<version>))?$")).ToList();
+            Assert.That(Other, Is.Empty, "only the supported package, with the published version or the placeholder:\n" + string.Join("\n", Other));
+            Assert.That(Read("README.md"), Does.Contain("ghcr.io/shaunanthonyhathaway/campertronconsole:0.4.0 --web"), "the README's command uses the published tag");
+            Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.4.0`"));
+        }
+
+        // claims of a signature, a notarization or a person's test on macOS; a sentence that denies one is no claim
+        private static readonly (string Claim, string Pattern)[] Unearned =
+        {
+            ("a program is signed", @"\b(is|are|was|were|been) (code-)?signed\b|\bsigned (by|with) (a|an|the|our)\b|\bAuthenticode\b"),
+            ("a program is notarized", @"\bnotari[sz]ed\b"),
+            ("a person tested on macOS", @"\bmacOS\b[^.]*\b(tested|tried|checked|used) (by (a person|hand|the maintainer|us)|personally|in person)\b|\b(personally|by hand|in person)\b[^.]*\bmacOS\b|\bmacOS\b[^.]*\bpersonal(ly)? test"),
+        };
+
+        [Test]
+        public void NothingAUserReads_ClaimsASignatureANotarizationOrAPersonsMacOSTest()
+        {
+            var Found = new List<string>();
+            foreach ((string Name, string Text) in UserTexts().Concat(SiteTexts()))
+            {
+                foreach ((string Claim, string Pattern) in Unearned)
+                {
+                    Found.AddRange(DocumentationTests.Claims(Text, Pattern).Select(S => Name + ": " + Claim + ": " + S));
+                }
+            }
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            // the limitation itself is said
+            Assert.That(Read("README.md"), Does.Contain("aren't code-signed").And.Contain("aren't notarized"));
+            // the checks see each claim when it is made
+            (string Sentence, int Claim)[] Tampered = { ("The programs are code-signed.", 0), ("The macOS programs are notarized.", 1), ("Beam was tested by hand on macOS.", 2) };
+            foreach ((string Sentence, int Claim) in Tampered)
+            {
+                Assert.That(DocumentationTests.Claims(Sentence, Unearned[Claim].Pattern), Is.Not.Empty, "seen: " + Sentence);
+            }
+        }
+
+        private const string InternalEvidenceHistory = @"\bMX\d{2}[a-z]?\b|\bdeleted in error\b|\breconstruct\w*|\braw evidence\b|\bevidence (was|were) (deleted|lost|removed)\b";
+
+        [Test]
+        public void TheInternalEvidenceHistory_StaysOutOfWhatUsersRead()
+        {
+            List<string> Found = Matches(UserTexts().Concat(SiteTexts()), InternalEvidenceHistory);
+            Found.AddRange(Matches(new[] { ("docs/ai-context/v0.4.0-documentation.md §Website", Section(Read("docs", "ai-context", "v0.4.0-documentation.md"), "Website")) }, InternalEvidenceHistory));
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            // the internal record keeps the accurate disclosure
+            Assert.That(Read("docs", "ai-context", "history", "validation", "fk_v0.4.0.md"), Does.Contain("MX18b"));
+            Assert.That(Regex.IsMatch("MX18b's raw evidence was deleted in error.", InternalEvidenceHistory, Loose), Is.True);
+        }
+
+        // ---- the roadmap after v0.4.0 (D169) ----
+
+        private static readonly string[] Roadmap =
+        {
+            "`v0.5.0` Search Correctness and Efficiency", "`v0.6.0` Parity Sync", "`v0.7.0` Desktop-managed Web interface",
+            "`v0.8.0` Installer and distribution foundations", "`v0.9.0` Operational resilience", "Unraid Community Applications",
+            "`v0.10.0` Stabilization and formal 1.0 readiness", "`v1.0.0` the stable milestone",
+        };
+
+        [Test]
+        public void TheRoadmapAfter0_4_0_IsD169s_InOrder_WithTheAnnouncementUnassigned()
+        {
+            string Boundaries = Section(Current(), "Roadmap boundaries");
+            int Last = -1;
+            foreach (string Item in Roadmap)
+            {
+                int At = Boundaries.IndexOf(Item, Last + 1, StringComparison.Ordinal);
+                Assert.That(At, Is.GreaterThan(Last), Item + " follows the item before it");
+                Last = At;
+            }
+            Assert.That(Boundaries, Does.Contain("`v0.4.0` application parity and settings mobility").And.Contain("**PUBLISHED**"));
+            // the versions the earlier roadmap gave these items are not kept beside the new ones
+            Assert.That(Regex.Matches(Boundaries, @"`v0\.6\.0` other notification providers|`v0\.7\.0` installers|`v0\.8\.0` operational resilience|`v0\.9\.0` stabilization|`v0\.6` line")
+                .Select(M => M.Value), Is.Empty);
+            // nothing dropped silently: the providers the earlier v0.6.0 held have no version, and the public announcement
+            // none either; each in its own sentence (a later sentence on the same line is not its)
+            foreach (string Subject in new[] { "other notification providers", "public announcement" })
+            {
+                List<string> Said = DocumentationTests.Sentences(Boundaries).Where(S => S.Contains(Subject, StringComparison.OrdinalIgnoreCase)).ToList();
+                Assert.That(Said.Any(S => Regex.IsMatch(S, @"\bno version assigned\b", Loose)), Is.True, Subject + ": its own sentence says it has no version:\n" + string.Join("\n", Said));
+            }
+            Assert.That(DocumentationTests.Sentences("Other notification providers (Gotify): `v0.6.0`. Later, with no version assigned: HTTPS.")
+                .Where(S => S.Contains("other notification providers", StringComparison.OrdinalIgnoreCase)).Any(S => Regex.IsMatch(S, @"\bno version assigned\b", Loose)), Is.False, "a later sentence is not the providers'");
+            // and the announcement is v1.0.0's by no sentence
+            string Announced = @"\bannouncement\b[^.]*\b(at|in|with|for) `?v1\.0\.0\b|`?v1\.0\.0`?[^.]*\b(with|and|includes?) the (public )?announcement\b";
+            foreach ((string Name, string Text) in new[] { ("current-state.md §Roadmap boundaries", Boundaries), ("roadmap-plans.md", Read("docs", "ai-context", "roadmap-plans.md")) })
+            {
+                Assert.That(DocumentationTests.Claims(Text, Announced), Is.Empty, Name + " gives the announcement to v1.0.0");
+            }
+            Assert.That(DocumentationTests.Claims("The public announcement is at `v1.0.0`.", Announced), Is.Not.Empty);
+            // the plans' file holds the two new versions' scopes
+            string Plans = Read("docs", "ai-context", "roadmap-plans.md");
+            foreach (string Heading in new[] { "## `v0.6.0` Parity Sync", "## `v0.7.0` Desktop-managed Web interface", "## `v0.8.0` installer design: the update-check preference" })
+            {
+                Assert.That(Plans, Does.Contain("\n" + Heading + "\n"), Heading);
+            }
+            Assert.That(Section(Plans, "`v0.7.0` Desktop-managed Web interface"), Does.Contain("`--web`"), "the explicit web start is kept");
+        }
+
+        // ---- the published identity, in every record ----
+
+        [Test]
+        public void ThePublishedIdentity_IsTheSameInTheCurrentStateTheIndexTheHistoryAndTheRecord()
+        {
+            string Latest = Section(Current(), "Latest release");
+            foreach (string Value in new[] { "`v0.4.0`, Latest and immutable", TagObject, Commit, Tree, "GitHub release " + ReleaseId, RunId, Body, Image })
+            {
+                Assert.That(Latest, Does.Contain(Value), "current-state.md §Latest release gives " + Value);
+            }
+            Assert.That(Current(), Does.Not.Contain("`v0.3.0`, Latest"), "v0.3.0 is no longer Latest");
+            string Index = Section(Read("docs", "ai-context", "history", "README.md"), "Release index");
+            Match Row = Regex.Match(Index, @"^\| `v0\.4\.0` \|[^\n]*$", RegexOptions.Multiline);
+            Assert.That(Row.Success, Is.True, "the release index has v0.4.0's row");
+            foreach (string Value in new[] { "2026-12-05 13:48:58", "`" + TagObject[..8] + "` → `" + Commit[..7] + "`", "| " + RunId + " |", "| " + ReleaseId + " |", "§FM" })
+            {
+                Assert.That(Row.Value, Does.Contain(Value), "the release index's row gives " + Value);
+            }
+            string Entry = ReleaseEntry();
+            string Record_ = Record();
+            foreach (string Value in new[] { TagObject, Commit, Tree, ReleaseId, RunId, Body, Image })
+            {
+                Assert.That(Entry, Does.Contain(Value), "the release history gives " + Value);
+                Assert.That(Record_, Does.Contain(Value), "§FM gives " + Value);
+            }
+            // the record says what did not happen
+            Assert.That(Record_, Does.Contain("no rerun").And.Contain("MX18b"));
+        }
+
+        // ---- the website ----
+
+        [Test]
+        public void TheSite_StaysVersionFree_AndItsUpdateIsSeparatelyGated()
+        {
+            List<string> Versions = Matches(SiteTexts(), @"\bv?0\.\d+\.\d+\b|\bversion 0\.\d", Loose);
+            Assert.That(Versions, Is.Empty, "the site names no version (D87):\n" + string.Join("\n", Versions));
+            string Position = Section(Current(), "Roadmap position");
+            Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*$", RegexOptions.Multiline);
+            Assert.That(Authorized.Success, Is.True);
+            List<string> SiteSentences = DocumentationTests.Sentences(Authorized.Value).Where(S => Regex.IsMatch(S, @"\b(site|website|Pages|deployment)\b", Loose)).ToList();
+            Assert.That(SiteSentences, Is.Not.Empty, "the authorization says where the site stands");
+            Assert.That(SiteSentences.Where(S => !Regex.IsMatch(S, @"\bnot (authorized|begun)\b", Loose)), Is.Empty, "the site's update is not authorized by this change");
+            Assert.That(Position, Does.Contain("the website update only"), "the next step is the website's own");
+            Assert.That(Regex.IsMatch(Position, @"the website update only[^\n]*\bits own approval\b|\bits own approval\b[^\n]*the website update only"), Is.True);
+        }
+
+        // ---- the records' links and what they name ----
+
+        [Test]
+        public void ThePublicationRecords_LinkOnlyToFilesThatExist_AndNameNoAddressSecretOrUserFolder()
+        {
+            string AiContext = DocumentationTests.Repo("docs", "ai-context");
+            var Texts = new List<(string Name, string Folder, string Text)>
+            {
+                ("current-state.md", AiContext, Current()),
+                ("roadmap-plans.md", AiContext, Read("docs", "ai-context", "roadmap-plans.md")),
+                ("history/releases.md (v0.4.0)", Path.Join(AiContext, "history"), ReleaseEntry()),
+                ("§FM", Path.Join(AiContext, "history", "validation"), Record()),
+            };
+            var Found = new List<string>();
+            foreach ((string Name, string Folder, string Text) in Texts)
+            {
+                foreach (Match Link in Regex.Matches(Text, @"\]\(([^)\s#]+)(#[^)\s]*)?\)"))
+                {
+                    string Target = Link.Groups[1].Value;
+                    if (Regex.IsMatch(Target, "^[a-z]+:", RegexOptions.IgnoreCase)) { continue; }
+                    if (!File.Exists(Path.GetFullPath(Path.Join(Folder, Target))) && !Directory.Exists(Path.GetFullPath(Path.Join(Folder, Target)))) { Found.Add(Name + ": a link to nothing: " + Target); }
+                }
+                Found.AddRange(Regex.Matches(Text, @"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b").Select(M => Name + ": an address: " + M.Value));
+                Found.AddRange(Regex.Matches(Text, @"\b(ghp|gho|ghs|github_pat)_[A-Za-z0-9_]{10,}|\bBearer [A-Za-z0-9._-]{10,}|-----BEGIN").Select(M => Name + ": a secret: " + M.Value));
+                Found.AddRange(Regex.Matches(Text, @"/home/[a-z]+/|[A-Z]:\\Users\\|\.local/share/Campertron|CampertronConfig/[A-Za-z]").Select(M => Name + ": a user's folder: " + M.Value));
+            }
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+        }
+    }
+}
