@@ -656,7 +656,7 @@ namespace CampertronLibrary.function.Base
         }
         //the blank search New search writes in every host (TD-66, D161; business-rules-gui §18): no value of the example's or
         //of another search's, only the neutral values a search file needs: not enabled, every day of the week (D120),
-        //exact matching (D51), one night (consecutiveDays 1: below 1 shows no result), across campsites (stayAtOneCampsite
+        //exact matching (D51), one night (consecutiveDays 1, which a value below 1 is read as too), across campsites (stayAtOneCampsite
         //false, D160), DaysOut 0 (no window yet: the validation's warning asks for one) and no name, campground or people.
         //The campground is null, never '' (TD-59: an empty one is still requested by the console's Search and the
         //monitoring; null is skipped). A new instance with its own new lists at every call: nothing is shared with the

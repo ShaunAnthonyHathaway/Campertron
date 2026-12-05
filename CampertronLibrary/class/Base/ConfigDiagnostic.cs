@@ -111,7 +111,6 @@ internal enum ConfigCode
     SearchDatesExtra,
     DateInvalid,
     DateNotIso,
-    DateCultureDependent,
     DatesEqual,
     DatesReversed,
     DateInPast,

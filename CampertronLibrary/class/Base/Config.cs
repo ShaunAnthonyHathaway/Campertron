@@ -169,6 +169,11 @@ public class CampertronConfig
     public List<String>? IncludeCampsiteType { get; set; }
     public List<String>? ExcludeCampsiteType { get; set; }
     public int ConsecutiveDays { get; set; }
+    //the nights in a row the search asks for (v0.5.0's PR 3, V050-D6; business-rules §4): the file's consecutiveDays, or 1
+    //when the file has none (a missing key reads as 0) or one below 1. Everything that searches, shows or notifies reads
+    //this; the file's own value stays as it was loaded, so the validation can say it and an editor shows what the file
+    //holds, and no file is rewritten for it
+    internal int EffectiveConsecutiveDays => ConsecutiveDays < 1 ? 1 : ConsecutiveDays;
     //stayAtOneCampsite (TD-65, D160; business-rules §1, §4): with consecutiveDays above 1, true keeps only stays whose every
     //night is open at one campsite ("Stay at one campsite without moving"); false, and a search file without the key (every
     //file written before TD-65), finds a stay whose every night has at least one open campsite, which may require changing
@@ -273,8 +278,10 @@ public class CampertronConfig
             case SearchTypes.StartEndDate:
                 if (SearchValueDates != null && SearchValueDates[0] != null && SearchValueDates[1] != null)
                 {
-                    DateTime StartDate = Convert.ToDateTime(SearchValueDates[0]);
-                    DateTime EndDate = Convert.ToDateTime(SearchValueDates[1]);
+                    //the written dates as days (SearchDateText, v0.5.0's PR 3: yyyy-MM-dd the same on every computer, no
+                    //time of day kept)
+                    DateTime StartDate = CampertronLibrary.function.Base.SearchDateText.Read(SearchValueDates[0]);
+                    DateTime EndDate = CampertronLibrary.function.Base.SearchDateText.Read(SearchValueDates[1]);
                     if (StartDate != EndDate)
                     {
                         while (StartDate < EndDate.AddDays(1))
@@ -305,7 +312,8 @@ public class CampertronConfig
                         {
                             try
                             {
-                                ReturnDates.Add(Convert.ToDateTime(ThisDateString));
+                                //the entry's day (SearchDateText): a time of day it holds is not kept, so it matches its night
+                                ReturnDates.Add(CampertronLibrary.function.Base.SearchDateText.Read(ThisDateString));
                                 SpecificHits++;
                             }
                             catch
@@ -326,7 +334,7 @@ public class CampertronConfig
             case SearchTypes.Until:
                 if (SearchValueDates != null && SearchValueDates[0] != null)
                 {
-                    DateTime EndDateUntil = Convert.ToDateTime(SearchValueDates[0]);
+                    DateTime EndDateUntil = CampertronLibrary.function.Base.SearchDateText.Read(SearchValueDates[0]);
                     if (Now < EndDateUntil)
                     {
                         bool HitEndUntil = false;

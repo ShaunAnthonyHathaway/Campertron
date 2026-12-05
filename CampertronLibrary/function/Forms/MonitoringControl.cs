@@ -677,7 +677,7 @@ namespace CampertronLibrary.function.Forms
                 }
                 SearchState State = Missed.Count == 0 ? SearchState.Complete : Missed.Count == Checked.Months.Count ? SearchState.Failed : SearchState.Incomplete;
                 var Result = new SearchResult(Name, Search.DisplayName, Search.AutoRun, Search.CampgroundID, Header?.CampgroundName, Header?.ParkName,
-                    Search.ConsecutiveDays, State, 0, 0, Missed.Count == 0 ? Array.Empty<SearchMonthResult>() : Checked.Months, Openings, CampsiteSearch.SitesOf(Openings),
+                    Search.EffectiveConsecutiveDays, State, 0, 0, Missed.Count == 0 ? Array.Empty<SearchMonthResult>() : Checked.Months, Openings, CampsiteSearch.SitesOf(Openings),
                     Array.Empty<SearchIssue>(), Array.Empty<ConfigDiagnostic>())
                 { StayAtOneCampsite = Search.StayAtOneCampsite };
                 var View = new ResultSearchViewModel(Result, false);

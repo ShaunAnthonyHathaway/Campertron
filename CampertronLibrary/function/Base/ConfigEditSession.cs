@@ -164,8 +164,8 @@ namespace CampertronLibrary.function.Base
         internal bool HasBlockingErrors => _EditRefused || _Notices.Any(N => N.Severity == ConfigSeverity.Error);
         internal bool CanSave => State == ConfigEditState.Editable && IsDirty && _Candidate != null && Conflict == null && !HasBlockingErrors;
 
-        // a search file only: General.yaml's outputTo (the validation's message about consecutiveDays mentions the Email
-        // output); null if unknown
+        // a search file only: General.yaml's outputTo, handed to the validation (until v0.5.0's PR 3 its message about
+        // consecutiveDays named the output; no message of a search depends on it now); null if unknown
         internal OutputType? SearchOutput
         {
             get => _SearchOutput;
