@@ -416,14 +416,16 @@ namespace CampertronUnitTests.function.Base
         public void TheAudit_ClaimsNoCandidate_NoRelease_NoSignature_AndNoSiteUpdate()
         {
             // the audit's own judgement of 88fa182; its section "After the audit" records what happened later (candidate #204's
-            // rejection, D166, and since D168 candidate #208's accepted personal tests) and is read below on its own
+            // rejection, D166, since D168 candidate #208's accepted personal tests and since record §FM the publication) and is read
+            // below on its own
             string Whole = Audit();
             Match After = Regex.Match(Whole, @"\n## After the audit[^\n]*\n(.*?)(?=\n## )", RegexOptions.Singleline);
             Assert.That(After.Success, Is.True, "the audit has its section after the audit");
             string Text = Whole.Remove(After.Index, After.Length);
             Assert.That(After.Groups[1].Value, Does.Contain("Candidate #208").And.Contain("§FL").And.Contain("accepted"), "the later section records candidate #208's personal tests");
-            Assert.That(DocumentationTests.Claims(After.Groups[1].Value, @"\b(v?0\.4\.0`?)[^.\n]*\b(is|was|has been) (now |already )?(published|released|tagged|Latest|the latest|available)\b"), Is.Empty,
-                "nothing after the audit is published");
+            //since record §FM the later section records the publication, by its run and its release, and the site's update still owed
+            Assert.That(After.Groups[1].Value, Does.Contain("Release run #210").And.Contain("470360623").And.Contain("§FM").And.Contain("RL12"),
+                "the later section records the publication");
             (string Claim, string Pattern)[] NotSo =
             {
                 ("0.4.0 is released or Latest", @"(v?0\.4\.0`?)[^.\n]*\b(is|was|has been) (now |already )?(published|released|tagged|Latest|the latest|available)\b|\bLatest (is|:) `?v?0\.4\.0"),
@@ -435,6 +437,11 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Claim, string Pattern) in NotSo)
             {
                 Assert.That(DocumentationTests.Claims(Text, Pattern), Is.Empty, "the audit claims: " + Claim);
+            }
+            // after the audit too: nothing is signed, and the site is not updated by the publication
+            foreach (int Claim in new[] { 2, 3 })
+            {
+                Assert.That(DocumentationTests.Claims(After.Groups[1].Value, NotSo[Claim].Pattern), Is.Empty, "the later section claims: " + NotSo[Claim].Claim);
             }
             string State = Part(Text, "The release state");
             Assert.That(State, Does.Contain("`v0.3.0` is the latest release").And.Contain("No `v0.4.0` tag, release, image or candidate exists."));
@@ -448,9 +455,9 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(DocumentationTests.Claims(Sentence, NotSo[Claim].Pattern), Is.Not.Empty, "seen: " + Sentence);
             }
-            // and the current state agrees
+            // and the current state agrees: since the publication (record §FM) v0.4.0 is Latest
             string Current = Read("docs", "ai-context", "current-state.md");
-            Assert.That(Current, Does.Contain("- **`v0.3.0`, Latest and immutable:**"));
+            Assert.That(Current, Does.Contain("- **`v0.4.0`, Latest and immutable:**"));
         }
 
         [Test]
