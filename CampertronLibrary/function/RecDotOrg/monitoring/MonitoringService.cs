@@ -11,8 +11,10 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
     // month) end as soon as the token is canceled; nothing here is read once a check sends its notifications.
     internal sealed class MonitoringRun
     {
-        internal MonitoringRun(CancellationToken Token, Action<string> Status, Action<string> Warning, Action<string> Blocked)
+        internal MonitoringRun(CancellationToken Token, Action<string> Status, Action<string> Warning, Action<string> Blocked,
+            Action<TimeSpan, CancellationToken>? Wait = null)
         {
+            this.Wait = Wait;
             this.Token = Token;
             this.Status = Status;
             this.Warning = Warning;
@@ -23,10 +25,22 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
         internal Action<string> Warning { get; }
         // given the request's description (AvailabilityApi.DescribeRequest)
         internal Action<string> Blocked { get; }
+        // null: the wait on the token (the default)
+        private Action<TimeSpan, CancellationToken>? Wait { get; }
         internal void ThrowIfStopped() => Token.ThrowIfCancellationRequested();
         // waits as long as the console's search sleeps, or throws as soon as the monitoring is stopped
         internal void Pause(int Milliseconds)
         {
+            if (Wait != null)
+            {
+                //a host's wait (MonitoringOptions.CheckWait; the tests'): the same end, a stop throws
+                Wait(TimeSpan.FromMilliseconds(Milliseconds), Token);
+                if (Token.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(Token);
+                }
+                return;
+            }
             if (Token.WaitHandle.WaitOne(Milliseconds))
             {
                 throw new OperationCanceledException(Token);
@@ -307,7 +321,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             //search is checked in the operator's name (D65)
             string ConfigPath = Config.ConfigPath!;
             List<string> SearchFiles = SearchFilesSnapshot(ConfigPath);
-            List<CampertronConfig> Searches = Load.LoadMonitoringSearches(ConfigPath, Warning, null, out int SearchFileCount, out Load.EmailStartProblem? Problem);
+            List<CampertronConfig> Searches = Load.LoadMonitoringSearches(ConfigPath, Warning, null, out int SearchFileCount, out Load.EmailStartProblem? Problem, null, _Options.SearchNow);
             if (Problem != null)
             {
                 return new MonitoringStartResult(MonitoringStartProblem.NoSearchToCheck,
@@ -333,7 +347,8 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                 {
                     Cache.GetCampInfo(CampgroundId, Config.CachePath);
                 }
-                New.Data.Monitoring = new MonitoringRun(New.Cancel.Token, Status, Warning, Description => RequestBlocked(New, Description));
+                New.Data.Now = _Options.SearchNow;
+                New.Data.Monitoring = new MonitoringRun(New.Cancel.Token, Status, Warning, Description => RequestBlocked(New, Description), _Options.CheckWait);
                 Report(new MonitoringEvent(MonitoringEventKind.SearchesLoaded) { Searches = Searches.AsReadOnly() });
                 New.Thread = new Thread(() => RunChecks(New)) { IsBackground = true, Name = "Campertron monitoring" };
             }
@@ -400,7 +415,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     Load.RequireSearchesToCheck(RunData.CampertronConfigFiles);
                     if (!FirstCheck)
                     {
-                        Load.RegenerateSearchDates(RunData.CampertronConfigFiles, DateTime.Now);
+                        Load.RegenerateSearchDates(RunData.CampertronConfigFiles, _Options.SearchNow());
                     }
                     FirstCheck = false;
                     SetState(MonitoringState.Checking);

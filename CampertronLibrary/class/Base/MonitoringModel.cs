@@ -166,6 +166,14 @@ internal sealed class MonitoringOptions
     internal Action<MonitoringEvent>? Report { get; init; }
     // the service's clock: the status's times and the time a results email carries
     internal Func<DateTime> Now { get; init; } = () => DateTime.Now;
+    // the clock the searches read (v0.5.0's PR 1, D171): for a search's dates when the start loads it and before every
+    // later check, and by a check's searches (RunningData.Now). The local system clock, read at each of those places as
+    // before; apart from Now above, whose times a status and an email only show. Tests give another
+    internal Func<DateTime> SearchNow { get; init; } = () => DateTime.Now;
+    // a check's own waits: 30 seconds before another attempt of a failed request, a second in heavy traffic, half a second
+    // for a month another search fetches. It returns after the delay, or sooner once the token is canceled (a stop). Null
+    // (the default): the wait on the token for the delay, as before. Tests replace it so that such a wait takes no time
+    internal Action<TimeSpan, CancellationToken>? CheckWait { get; init; }
     // the wait between two checks: it returns after the delay, or sooner once the token is canceled (a stop). The default
     // waits on the token for the delay. Tests replace it to end or to hold the loop
     internal Action<TimeSpan, CancellationToken>? Wait { get; init; }

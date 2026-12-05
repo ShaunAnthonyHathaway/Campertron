@@ -185,7 +185,8 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     //Dates that match criteria
                     List<DateTime> HitDates = new List<DateTime>();
                     int HitCounter = 0;
-                    DateTime Pdt = DateTime.Now.AddMonths(totalcounter);
+                    //the run's clock (RunningData.Now): the local system clock in production, read here as before
+                    DateTime Pdt = RunData.Now().AddMonths(totalcounter);
                     DateTime CheckDt = MonthStart(Pdt);
                     //verify we have any dates in this month, else skip
                     if (HasDatesDuringThisMonth(CampgroundConfig, Pdt.Month, Pdt.Year))
@@ -200,7 +201,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
             if (CampgroundConfig.ConsecutiveDays > 1)
             {
                 SearchHits = CampgroundConfig.StayAtOneCampsite
-                    ? FilterConsecutiveDays(CampgroundConfig, config, SearchHits, ref ConsoleResultHolder, Host)
+                    ? FilterConsecutiveDays(CampgroundConfig, config, SearchHits, ref ConsoleResultHolder, Host, RunData.Now)
                     : FilterStaysAcrossCampsites(CampgroundConfig, config, SearchHits, ref ConsoleResultHolder, Host);
             }
             foreach (AvailableData Hit in SearchHits)
@@ -307,7 +308,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
                         foreach (AvailabilityData ThisEntry in CampsiteAvailabilityEntries)
                         {
                             Host?.ThrowIfCanceled();
-                            FilterData(CampgroundConfig, config, ThisEntry, SearchHits, ref ConsoleResultHolder, ref HitCounter, ref HitDates);
+                            FilterData(CampgroundConfig, config, ThisEntry, SearchHits, ref ConsoleResultHolder, ref HitCounter, ref HitDates, RunData.Now);
                         }
                     }
                     counter++;
@@ -378,7 +379,8 @@ namespace CampertronLibrary.function.RecDotOrg.api
             ConcurrentBag<AvailableData> SearchHits,
             ref List<ConsoleConfig.ConsoleConfigValue> ConsoleResultHolder,
             ref int HitCounter,
-            ref List<DateTime> HitDates)
+            ref List<DateTime> HitDates,
+            Func<DateTime> Now)
         {
             //duplicate notification check
             var CampHistoryPath = Path.Join(InternalConfig.ConfigPath, "Camp.History");
@@ -391,7 +393,8 @@ namespace CampertronLibrary.function.RecDotOrg.api
             //total humans is mandatory
             if (CampgroundConfig.TotalHumans >= ThisEntry.Minppl &&
                 CampgroundConfig.TotalHumans <= ThisEntry.Maxppl &&
-                ThisEntry.CampsiteAvailableDate >= DateTime.Now &&
+                //the run's clock, read for each candidate as before (RunningData.Now)
+                ThisEntry.CampsiteAvailableDate >= Now() &&
                 CampgroundConfig.GetSearchDates().Contains((DateTime)ThisEntry.CampsiteAvailableDate) &&
                 //search days is mandatory
                 CampgroundConfig.ShowThisDay(ThisEntry.CampsiteAvailableDate?.DayOfWeek.ToString()) &&
@@ -510,7 +513,8 @@ namespace CampertronLibrary.function.RecDotOrg.api
             CampertronInternalConfig config,
             ConcurrentBag<AvailableData> SearchHits,
             ref List<ConsoleConfig.ConsoleConfigValue> ConsoleResultHolder,
-            SearchHost? Host)
+            SearchHost? Host,
+            Func<DateTime> Now)
         {
             //hold results for this campsite
             List<AvailableData> Filtered = new List<AvailableData>();
@@ -582,7 +586,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     int totalcounter = 0;
                     while (totalcounter <= CampgroundConfig.GetMonthsToCheck())
                     {
-                        DateTime Pdt = DateTime.Now.AddMonths(totalcounter);
+                        DateTime Pdt = Now().AddMonths(totalcounter);
                         if (HasDatesDuringThisMonth(HitDates, Pdt.Month, Pdt.Year))
                         {
                             if (config.GeneralConfig.OutputTo == OutputType.Console)

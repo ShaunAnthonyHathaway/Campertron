@@ -34,6 +34,9 @@ namespace CampertronLibrary.function.RecDotOrg.search
         // Search asks for it (D131), to render the results with its own renderers; every other host keeps none. Data only:
         // it changes neither the requests nor the typed results
         internal bool KeepOutputValues { get; init; }
+        // the run's clock (v0.5.0's PR 1, D171): read once for the months the run plans (CampsiteSearch.Execute) and then by
+        // its searches as they always read the system clock (RunningData.Now). The local system clock; tests give another
+        internal Func<DateTime> Now { get; init; } = () => DateTime.Now;
     }
 
     // what one month's request came to. Data: the month (Code null); otherwise Code says why it was not checked.
@@ -92,6 +95,9 @@ namespace CampertronLibrary.function.RecDotOrg.search
         }
 
         internal CancellationToken Token { get; }
+
+        // the run's clock (SearchHostOptions.Now)
+        internal Func<DateTime> Now => Options.Now;
 
         internal void ThrowIfCanceled() => Token.ThrowIfCancellationRequested();
 

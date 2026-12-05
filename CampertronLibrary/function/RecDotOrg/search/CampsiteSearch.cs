@@ -262,7 +262,7 @@ namespace CampertronLibrary.function.RecDotOrg.search
             try
             {
                 //Validating: the months each search needs and the cache folder (created as a start creates it)
-                DateTime Now = DateTime.Now;
+                DateTime Now = Host.Now();
                 foreach (SearchPlanEntry Entry in Runnable)
                 {
                     Work Each = new Work(Entry, PlannedMonths(Entry.Search!, Now));
@@ -477,7 +477,8 @@ namespace CampertronLibrary.function.RecDotOrg.search
             UniqueCampgroundIds = new List<string>(),
             CampertronConfigFiles = new List<CampertronConfig>(),
             FilteredAvailableData = new ConcurrentBag<AvailableData>(),
-            Host = Host
+            Host = Host,
+            Now = Host.Now
         };
 
         // a finished search's state from its months: all checked, some, or none
