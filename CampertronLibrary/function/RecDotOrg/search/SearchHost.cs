@@ -37,6 +37,13 @@ namespace CampertronLibrary.function.RecDotOrg.search
         // the run's clock (v0.5.0's PR 1, D171): read once for the months the run plans (CampsiteSearch.Execute) and then by
         // its searches as they always read the system clock (RunningData.Now). The local system clock; tests give another
         internal Func<DateTime> Now { get; init; } = () => DateTime.Now;
+        // the wait before another attempt (v0.5.0's PR 2): null (the default) waits on the run's token and its block for the
+        // delay, as always. A monitoring's check gives its host's (MonitoringOptions.CheckWait); it returns after the delay,
+        // or sooner once the token is canceled
+        internal Action<TimeSpan, CancellationToken>? Wait { get; init; }
+        // told before each such wait: the request that failed, what it came to and the wait that follows. Null (the
+        // default): nothing is told. A monitoring's check writes its warning from it
+        internal Action<SearchRequest, MonthOutcome, TimeSpan>? Retrying { get; init; }
     }
 
     // what one month's request came to. Data: the month (Code null); otherwise Code says why it was not checked.
@@ -55,6 +62,9 @@ namespace CampertronLibrary.function.RecDotOrg.search
     // three requests per month, cancellable waits, no request after a block), the signal every search waiting for a
     // shared month is released by (data, a final failure, a block or cancellation), the months each search checked, and
     // the progress. It never writes to the console, never ends the process and reads no settings file.
+    // Since v0.5.0's PR 2 (V050-D1) it is also the request scope of one check of a monitoring (MonitoringRun.Requests,
+    // made for the check and let go with it; never RunningData.Host): the same attempts, timeout, answer size and reading
+    // of an answer, so the bounds are written once, here.
     internal sealed class SearchHost
     {
         private readonly SearchHostOptions Options;
@@ -173,6 +183,11 @@ namespace CampertronLibrary.function.RecDotOrg.search
             return null;
         }
 
+        // how a month of a search ended, null while it has not: a monitoring's check reads it for a month GetMonth gave
+        // no data for (MonitoringRun.GetMonth)
+        internal MonthMark? MarkOf(CampertronConfig Search, DateTime Month) =>
+            Months.TryGetValue(Search, out var Marks) && Marks.TryGetValue(Month, out MonthMark? Mark) ? Mark : null;
+
         // the months a search marked (its first days), checked or not
         internal IReadOnlyDictionary<DateTime, MonthMark> MonthsOf(CampertronConfig Search) =>
             Months.TryGetValue(Search, out var Marks) ? new Dictionary<DateTime, MonthMark>(Marks) : new Dictionary<DateTime, MonthMark>();
@@ -204,10 +219,18 @@ namespace CampertronLibrary.function.RecDotOrg.search
                     return Last;
                 }
                 TimeSpan Delay = Last.Code == SearchIssueCode.HeavyTraffic ? Options.HeavyTrafficDelay : Options.RetryDelay;
+                Options.Retrying?.Invoke(new SearchRequest(Url, CampgroundId, Month, Attempt), Last, Delay);
                 RetryWait(+1);
                 try
                 {
-                    WaitHandle.WaitAny(new[] { Token.WaitHandle, BlockedSignal.WaitHandle }, Delay);
+                    if (Options.Wait != null)
+                    {
+                        Options.Wait(Delay, Token);
+                    }
+                    else
+                    {
+                        WaitHandle.WaitAny(new[] { Token.WaitHandle, BlockedSignal.WaitHandle }, Delay);
+                    }
                 }
                 finally
                 {

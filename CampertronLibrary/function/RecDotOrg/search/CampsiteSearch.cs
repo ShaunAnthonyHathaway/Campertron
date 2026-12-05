@@ -638,6 +638,20 @@ namespace CampertronLibrary.function.RecDotOrg.search
         private static SearchIssue Issue(SearchIssueCode Code, SearchIssueSeverity Severity, string? FileName = null) =>
             new SearchIssue(Code, Severity, Message(Code), FileName);
 
+        // why a month's request did not give the month, in the words Message ends with "so this month was not checked"
+        // (v0.5.0's PR 2: a monitoring's warning before another attempt says them too). Fixed text only
+        internal static string MonthReason(SearchIssueCode Code) => Code switch
+        {
+            SearchIssueCode.NetworkFailure => "recreation.gov could not be reached",
+            SearchIssueCode.Timeout => "recreation.gov did not answer in time",
+            SearchIssueCode.HttpStatus => "recreation.gov answered with an error",
+            SearchIssueCode.HeavyTraffic => "recreation.gov reported heavy traffic",
+            SearchIssueCode.MalformedResponse => "recreation.gov's answer could not be read",
+            SearchIssueCode.UnexpectedResponse => "recreation.gov's answer held no availability for the month",
+            SearchIssueCode.ResponseTooLarge => "recreation.gov's answer was larger than Campertron reads",
+            _ => "an unexpected problem in Campertron"
+        };
+
         // fixed text only: never a response body, an exception's message, a path or a value of a settings file
         internal static string Message(SearchIssueCode Code) => Code switch
         {
@@ -650,13 +664,8 @@ namespace CampertronLibrary.function.RecDotOrg.search
             SearchIssueCode.CampsiteDataMissing => "The campground data is missing, so the campsite details could not be prepared.",
             SearchIssueCode.CampsiteDetailsUnavailable => "The campsite details of this campground could not be prepared.",
             SearchIssueCode.CampgroundNotFound => "The campground ID is not a reservable campground in the campground data, so the search finds nothing.",
-            SearchIssueCode.NetworkFailure => "recreation.gov could not be reached, so this month was not checked.",
-            SearchIssueCode.Timeout => "recreation.gov did not answer in time, so this month was not checked.",
-            SearchIssueCode.HttpStatus => "recreation.gov answered with an error, so this month was not checked.",
-            SearchIssueCode.HeavyTraffic => "recreation.gov reported heavy traffic, so this month was not checked.",
-            SearchIssueCode.MalformedResponse => "recreation.gov's answer could not be read, so this month was not checked.",
-            SearchIssueCode.UnexpectedResponse => "recreation.gov's answer held no availability for the month, so this month was not checked.",
-            SearchIssueCode.ResponseTooLarge => "recreation.gov's answer was larger than Campertron reads, so this month was not checked.",
+            SearchIssueCode.NetworkFailure or SearchIssueCode.Timeout or SearchIssueCode.HttpStatus or SearchIssueCode.HeavyTraffic or SearchIssueCode.MalformedResponse
+                or SearchIssueCode.UnexpectedResponse or SearchIssueCode.ResponseTooLarge => MonthReason(Code) + ", so this month was not checked.",
             SearchIssueCode.RequestBlocked => "recreation.gov blocked the requests for exceeding its request limit, so no further request was made. Try again later.",
             SearchIssueCode.RateLimited => "recreation.gov asked for fewer requests (HTTP 429), so no further request was made. Try again later.",
             SearchIssueCode.Canceled => "The search was canceled.",

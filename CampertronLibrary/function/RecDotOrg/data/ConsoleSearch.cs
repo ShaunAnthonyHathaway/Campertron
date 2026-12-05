@@ -117,7 +117,8 @@ namespace CampertronLibrary.function.RecDotOrg.data
 
         // One warning per month a search needed and the run could not check (a block's months are its error's): the shared
         // search's fixed message, then what it was for, as the console's request warnings name it (the search, the
-        // campground and the month) and the facts the shared results add (the HTTP status, the requests made)
+        // campground and the month) and the facts the shared results add (the HTTP status, the requests made): the sentence
+        // is AvailabilityApi.MonthNotCheckedText, which a monitoring's check says of its months too since v0.5.0's PR 2
         internal static List<string> UncheckedMonths(SearchRunResult Result)
         {
             var Warnings = new List<string>();
@@ -126,16 +127,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
                 foreach (SearchMonthResult Month in Search.Months.Where(M => !M.Checked && M.Reason != null && !IsBlock(M.Reason) && M.Reason != SearchIssueCode.Canceled))
                 {
                     SearchIssue? Issue = Search.Issues.FirstOrDefault(I => I.Code == Month.Reason && I.Month == Month.Month);
-                    var Facts = new List<string> { AvailabilityApi.DescribeRequest(AvailabilityApi.MonthUrl(Search.CampgroundId, Month.Month)) };
-                    if (Issue?.StatusCode != null)
-                    {
-                        Facts.Add("HTTP " + Issue.StatusCode.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                    }
-                    if (Issue != null && Issue.Attempts > 0)
-                    {
-                        Facts.Add(ConsoleUi.Count(Issue.Attempts, "request", "requests"));
-                    }
-                    Warnings.Add("\"" + Search.DisplayName + "\": " + CampsiteSearch.Message(Month.Reason!.Value) + " (" + string.Join(", ", Facts) + ")");
+                    Warnings.Add("\"" + Search.DisplayName + "\": " + AvailabilityApi.MonthNotCheckedText(Search.CampgroundId, Month.Month, Month.Reason!.Value, Issue?.StatusCode, Issue?.Attempts ?? 0));
                 }
             }
             return Warnings;

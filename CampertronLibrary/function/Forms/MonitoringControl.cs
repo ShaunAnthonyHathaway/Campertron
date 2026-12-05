@@ -64,7 +64,13 @@ namespace CampertronLibrary.function.Forms
     // rows built once here and only read afterwards) and what it sent. Immutable: a new check, or a notification of this one
     // sent, makes a new one.
     internal sealed record MonitoringControlCheck(long Generation, int Number, DateTime At, int SearchCount, int NewOpenings, int Emails, int NtfyMessages,
-        int EmailsSent, int NtfySent, bool Delivered, IReadOnlyList<ResultSearchViewModel> Searches);
+        int EmailsSent, int NtfySent, bool Delivered, IReadOnlyList<ResultSearchViewModel> Searches)
+    {
+        // the months the check could not check (v0.5.0's PR 2, V050-D1): how many, a campground's month once whichever of
+        // its searches needed it, and why, each reason once in the order met. Never months without availability
+        internal int MonthsNotChecked { get; init; }
+        internal IReadOnlyList<SearchIssueCode> NotCheckedReasons { get; init; } = Array.Empty<SearchIssueCode>();
+    }
 
     // One moment of the monitoring as a host shows it: nothing in it changes afterwards, and nothing in it is a lock
     internal sealed class MonitoringControlView
@@ -649,14 +655,29 @@ namespace CampertronLibrary.function.Forms
         internal MonitoringControlCheck Snapshot(MonitoringEvent Event)
         {
             var Searches = new List<ResultSearchViewModel>();
+            //the months the check could not check: a campground's month once, the reasons in the order met
+            var NotChecked = new HashSet<(string? Campground, DateTime Month)>();
+            var Reasons = new List<SearchIssueCode>();
             //by name, the order the check's notifications go out in (MonitoringService.ReportCheck)
             foreach (MonitoringCheckedSearch Checked in (Event.Checked ?? Array.Empty<MonitoringCheckedSearch>()).OrderBy(C => C.Search.DisplayName))
             {
                 IReadOnlyList<SearchOpening> Openings = CampsiteSearch.OpeningsOf(Checked.Values, CancellationToken.None, out OutputMetadata? Header);
                 CampertronConfig Search = Checked.Search;
                 string Name = string.IsNullOrWhiteSpace(Search.DisplayName) ? MonitoringWording.UnnamedSearch(Searches.Count + 1) : Search.DisplayName.Trim();
+                //a search whose months were all checked is the result it always was (no month listed); one with a month
+                //that was not checked is the shared result model's incomplete search, or its failed one when none was
+                List<SearchMonthResult> Missed = Checked.Months.Where(M => !M.Checked).ToList();
+                foreach (SearchMonthResult Month in Missed)
+                {
+                    NotChecked.Add((Search.CampgroundID, Month.Month));
+                    if (Month.Reason is SearchIssueCode Reason && !Reasons.Contains(Reason))
+                    {
+                        Reasons.Add(Reason);
+                    }
+                }
+                SearchState State = Missed.Count == 0 ? SearchState.Complete : Missed.Count == Checked.Months.Count ? SearchState.Failed : SearchState.Incomplete;
                 var Result = new SearchResult(Name, Search.DisplayName, Search.AutoRun, Search.CampgroundID, Header?.CampgroundName, Header?.ParkName,
-                    Search.ConsecutiveDays, SearchState.Complete, 0, 0, Array.Empty<SearchMonthResult>(), Openings, CampsiteSearch.SitesOf(Openings),
+                    Search.ConsecutiveDays, State, 0, 0, Missed.Count == 0 ? Array.Empty<SearchMonthResult>() : Checked.Months, Openings, CampsiteSearch.SitesOf(Openings),
                     Array.Empty<SearchIssue>(), Array.Empty<ConfigDiagnostic>())
                 { StayAtOneCampsite = Search.StayAtOneCampsite };
                 var View = new ResultSearchViewModel(Result, false);
@@ -665,7 +686,8 @@ namespace CampertronLibrary.function.Forms
                 Searches.Add(View);
             }
             return new MonitoringControlCheck(Volatile.Read(ref _RunGeneration), Event.CheckNumber, _Now(), Event.SearchCount, Event.NewOpenings, Event.Emails,
-                Event.NtfyMessages, 0, 0, Event.NewOpenings <= 0, Searches.AsReadOnly());
+                Event.NtfyMessages, 0, 0, Event.NewOpenings <= 0, Searches.AsReadOnly())
+            { MonthsNotChecked = NotChecked.Count, NotCheckedReasons = Reasons.AsReadOnly() };
         }
     }
 }
