@@ -5,8 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111513" media="(prefers-color-scheme: dark)">
   <title>Campertron: get notified when a campsite opens up on Recreation.gov</title>
-  <meta name="description" content="Campertron watches Recreation.gov for campsites that open up at the campgrounds you choose and tells you by email or with ntfy. Free, open source and self-hosted: a desktop app, a console, a web UI and a Docker image for Windows, macOS and Linux.">
+  <meta name="description" content="Campertron watches Recreation.gov for campsites that open up at the campgrounds you choose and tells you by email or with ntfy. Free, open source and self-hosted: an interactive console, a desktop app, a web UI and a Docker image for Windows, macOS and Linux.">
+  <link rel="canonical" href="https://campertron.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Campertron">
+  <meta property="og:url" content="https://campertron.com/">
+  <meta property="og:title" content="Campertron: get notified when a campsite opens up on Recreation.gov">
+  <meta property="og:description" content="Free, open source and self-hosted: Campertron watches Recreation.gov for the campgrounds and dates you choose and tells you by email or with ntfy.">
+  <meta property="og:image" content="https://campertron.com/img/logo.jpg">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="Campertron's picture: a giant robot keeps watch over a camper sitting by a campfire in front of a tent in a forest, above the name Campertron.">
+  <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="favicon.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
@@ -19,12 +32,14 @@
       <p class="brand"><img src="img/icon.svg" alt="" width="40" height="40">Campertron</p>
       <nav class="site-nav" aria-label="On this page">
         <ul>
-          <li><a href="#how">How it works</a></li>
-          <li><a href="#ways">Ways to use it</a></li>
+          <li><a href="#interfaces">Interfaces</a></li>
           <li><a href="#features">Features</a></li>
           <li><a href="#screenshots">Screenshots</a></li>
+          <li><a href="#beam">Beam</a></li>
+          <li><a href="#security">Security</a></li>
           <li><a href="#download">Get started</a></li>
-          <li><a href="#help">Help</a></li>
+          <li><a href="#platforms">Platforms</a></li>
+          <li><a href="#docs">Docs</a></li>
         </ul>
       </nav>
     </div>
@@ -36,12 +51,13 @@
         <div>
           <h1>Campertron</h1>
           <p class="lead">Get notified when a campsite opens up on Recreation.gov.</p>
-          <p>Popular campgrounds are booked months ahead, but people cancel, and those openings are usually gone again within minutes. Campertron checks Recreation.gov for the campgrounds and dates you choose and tells you by email or with a push notification when a matching site is open.</p>
+          <p>Popular campgrounds are booked months ahead, but people cancel, and those openings are usually gone again within minutes. Campertron checks Recreation.gov for the campgrounds and dates you choose, shows you what is open right now, and tells you by email or with a push notification when a matching campsite opens up. You book it on Recreation.gov yourself.</p>
+          <p class="release">Current release: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.4.0">Campertron 0.4.0</a></p>
           <p class="actions">
-            <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest">Download Campertron</a>
+            <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.4.0">Download Campertron 0.4.0</a>
             <a class="button button-secondary" href="https://github.com/ShaunAnthonyHathaway/Campertron">See the source code on GitHub</a>
           </p>
-          <p class="note">Free, open source and self-hosted: it runs on your own computer or home server. For Windows, macOS and Linux, in your browser, or as a Docker container.</p>
+          <p class="note">Free, open source and self-hosted: it runs on your own computer or home server. For Windows, macOS and Linux, in a terminal, as a desktop app, in your browser or as a Docker container.</p>
         </div>
         <img class="hero-image" src="img/logo.jpg" width="512" height="512" alt="Campertron's picture: a giant robot keeps watch over a camper sitting by a campfire in front of a tent in a forest, above the name Campertron.">
       </div>
@@ -51,33 +67,37 @@
       <div class="wrap">
         <h2>How it works</h2>
         <ol class="steps">
-          <li><strong>Tell Campertron what you're looking for.</strong> Pick the campgrounds and the dates, and anything else that matters to you, such as your group size or a site for your tent.</li>
-          <li><strong>Campertron checks Recreation.gov</strong> for open sites that match: whenever you ask, or every minute while its monitoring runs.</li>
-          <li><strong>Hear about it, then book.</strong> Campertron shows you the open sites, or sends them to you by email or as a notification on your phone. Then you book the site on Recreation.gov yourself.</li>
+          <li><strong>Tell Campertron what you're looking for.</strong> Pick the campgrounds and the dates, how many nights in a row you want, and anything else that matters to you, such as your group size or a site for your tent.</li>
+          <li><strong>Campertron checks Recreation.gov</strong> for open campsites that match: whenever you ask, or every minute while its Monitoring runs.</li>
+          <li><strong>Hear about it, then book.</strong> Campertron shows you the open campsites, or sends them to you by email or as a notification on your phone. Then you book on Recreation.gov yourself.</li>
         </ol>
       </div>
     </section>
 
-    <section id="ways">
+    <section id="interfaces">
       <div class="wrap">
-        <h2>Ways to use it</h2>
-        <p>All of them use the same settings and searches, so you can mix them.</p>
+        <h2>Choose an interface</h2>
+        <p>All of them use the same settings folder, the same checks and the same words, so you can mix them.</p>
         <div class="cards cards-two">
           <div class="card">
-            <h3>The desktop app</h3>
-            <p>CampertronGUI, for Windows, macOS and Linux. Create and edit your searches and settings, run your searches and see the open sites, and look up campgrounds. It follows your system's light or dark theme, or the one you choose, and makes use of the room of a wide or maximized window. It searches only when you ask; for notifications, use the web UI, the console or Docker.</p>
+            <h3>Interactive console</h3>
+            <p><code>CampertronConsole</code> in a terminal: all of Campertron with numbered menus, for a computer without a desktop or over SSH. Type a choice's number, or mark it with the Up and Down arrows and press Enter. Settings, Searches, Results, Monitoring, Guided setup, Export and Import, and Beam are all there. With <code class="nowrap">--monitor</code> it runs the Monitoring alone, for a service or a scheduled task.</p>
+            <p class="more"><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/console.md">The console guide</a></p>
           </div>
           <div class="card">
-            <h3>The web UI</h3>
-            <p>Start <code>CampertronConsole</code> with <code class="nowrap">--web</code> on a computer that stays on, then use Campertron in a browser on your home network. A guided setup takes you through email or ntfy and a first search. Then manage your searches and settings, run searches, start and stop the monitoring, look up campgrounds and refresh their data. The results, monitoring and system pages update by themselves while a search, the monitoring or a refresh runs, and you can choose the system, light or dark theme.</p>
+            <h3>Desktop app</h3>
+            <p><code>CampertronGUI</code> for Windows, macOS and Linux: one window with Searches, Results, Monitoring, Settings and Campgrounds. Create and check your settings and searches, see what is open, follow the guided setup, run the Monitoring while the window is open, and export, import or beam your settings. It follows your system's light or dark theme, or the one you choose.</p>
+            <p class="more"><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/desktop.md">The desktop app guide</a></p>
           </div>
           <div class="card">
-            <h3>The console</h3>
-            <p>CampertronConsole, in any terminal. Search now and see the open sites with a calendar of the open days, refresh the campground list and view your configuration. Set it to email or ntfy and it keeps watching instead.</p>
+            <h3>Web UI</h3>
+            <p><code>CampertronConsole</code> with <code class="nowrap">--web</code> on a computer or server that stays on, used from a browser on your home network. You sign in with a password, then manage your settings and searches, see results, start and stop the Monitoring, look up campgrounds, follow the guided setup, and export, import or beam your settings. You decide where it listens and who can reach it.</p>
+            <p class="more"><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/web-ui.md">The web UI guide</a></p>
           </div>
           <div class="card">
             <h3>Docker</h3>
-            <p>The console as a container image for 64-bit Intel or AMD and ARM systems, for a home server or any machine that stays on. It keeps watching by default, or runs the web UI.</p>
+            <p>The console as a container image on the GitHub Container Registry, <code>ghcr.io/<wbr>shaunanthonyhathaway/<wbr>campertronconsole</code>, for 64-bit Intel or AMD and ARM systems. It monitors unattended, or runs the web UI with <code class="nowrap">--web</code>. Your settings stay in a folder you mount at <code>/config</code>, beside one for <code>/cache</code>, and only the ports you publish are reachable: no Beam port is published unless you publish it yourself.</p>
+            <p class="more"><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md">The Docker guide</a></p>
           </div>
         </div>
       </div>
@@ -88,28 +108,36 @@
         <h2>What it does</h2>
         <div class="cards">
           <div class="card">
-            <h3>Find the right site</h3>
-            <p>Search one campground or many at once. Narrow the results by dates, days of the week, group size, equipment such as a tent or a trailer, site features such as shade, site types, specific sites, and a minimum number of nights in a row.</p>
+            <h3>Searches</h3>
+            <p>Each search is a small settings file: one campground or many, the dates and days of the week, your group size, and filters such as equipment, site types, site features and specific campsites. Create and edit them in any of the three interfaces, with each value checked as you go, or by hand.</p>
           </div>
           <div class="card">
-            <h3>Search now</h3>
-            <p>Run your searches whenever you like and see every open site that matches right now, each with a link to book it on Recreation.gov.</p>
+            <h3>Consecutive stays</h3>
+            <p>Ask for two or more nights in a row, and Campertron finds a consecutive stay even when different campsites cover different nights. Such a stay is marked "May require changing campsites between nights", and its results show the campsites open on each night. Turn on <strong>Stay at one campsite without moving</strong> to see only stays where one campsite is open every night.</p>
           </div>
           <div class="card">
-            <h3>Keep watching</h3>
-            <p>The monitoring checks your enabled searches every minute and tells you about each new opening once. When a later check finds that night booked again and a check after that finds it open, you're told again. It sees only what its checks find: a site booked and freed between two checks looks as if it never closed.</p>
+            <h3>Results</h3>
+            <p>Run your searches whenever you like and see every open campsite that matches right now, each with a link to book it on Recreation.gov. A month Recreation.gov didn't answer is listed as not checked, never as fully booked.</p>
           </div>
           <div class="card">
-            <h3>Get notified by email or on your phone</h3>
-            <p>Get the open sites in an email, as a push notification with <a href="https://ntfy.sh">ntfy</a>, or both. The desktop app and the web UI send a test email or notification, and can pick a random ntfy topic for you.</p>
+            <h3>Monitoring</h3>
+            <p>The Monitoring checks your enabled searches every minute and tells you about each new opening once. When a later check finds that night booked again and a check after that finds it open, you're told again. It sees only what its checks find: a site booked and freed between two checks looks as if it never closed.</p>
           </div>
           <div class="card">
-            <h3>Look up campgrounds</h3>
-            <p>Find a campground's ID, phone number, description, directions and fees by park, city or state, and download the latest campground list from Recreation.gov when you want it.</p>
+            <h3>Email and ntfy notifications</h3>
+            <p>Get the open campsites in an email, as a push notification with <a href="https://ntfy.sh">ntfy</a>, or both. The interactive console, the desktop app and the web UI send a test email or test notification with your saved settings, and can pick a random ntfy topic for you.</p>
           </div>
           <div class="card">
-            <h3>Edit without the guesswork</h3>
-            <p>Create and edit your searches and settings in the desktop app or the web UI, with each value checked as you go. They're plain files in one settings folder, so you can still edit them by hand.</p>
+            <h3>Guided setup</h3>
+            <p>Four steps from nothing to a running Monitoring: choose email or ntfy and send a test, create a search, then review, turn the Monitoring on and start it. Each step saves the same files as the full Settings and Searches screens.</p>
+          </div>
+          <div class="card">
+            <h3>Campgrounds</h3>
+            <p>Look up a campground by park, city or state: its ID, contact details, description, directions and fees. Download the latest campground data from Recreation.gov when you want it.</p>
+          </div>
+          <div class="card">
+            <h3>Export and Import</h3>
+            <p>Export writes your saved settings and the searches you choose into one settings package file; Import shows a preview of what it would change and changes nothing until you confirm. Secrets are included only if you choose each one, and a package that holds one is encrypted with a passphrase you choose.</p>
           </div>
         </div>
       </div>
@@ -118,71 +146,125 @@
     <section id="screenshots">
       <div class="wrap">
         <h2>Screenshots</h2>
-        <p>The screenshots show the dark theme; the desktop app and the web UI also have a light one, or follow your system.</p>
+        <p>The screenshots show the dark theme and example data.</p>
         <div class="shots">
           <figure class="shot-wide">
-            <img src="img/ss11.png" width="1574" height="1424" loading="lazy" decoding="async" alt="The desktop app's Searches tab. It lists three search files, each marked Enabled (autoRun) or Not enabled, with its campground and No problems. Below the list are the box for creating another search file and the start of the selected search's settings, Zion non-group tent friendly sites, with its Enabled (autoRun) check box checked.">
-            <figcaption>The desktop app's Searches: create and edit your searches.</figcaption>
+            <img src="img/ss18.png" width="1574" height="1424" loading="lazy" decoding="async" alt="The desktop app in the dark theme with its five tabs, Searches, Results, Monitoring, Settings and Campgrounds: three search files, each marked Enabled (autoRun) or Not enabled with its campground and No problems, the New search file box with the note that a new search starts blank and is not enabled, and the start of the selected search's settings.">
+            <figcaption>The desktop app's Searches tab: your search files and the selected search's settings.</figcaption>
           </figure>
           <figure class="shot-wide">
-            <img src="img/ss6.png" width="1574" height="1424" loading="lazy" decoding="async" alt="The desktop app's Campgrounds tab, looking by park. Zion National Park and Watchman Campground in Springdale, Utah, are selected, and the details show the campground's ID 232445 with a Copy ID button, its phone number and email address, and the start of its description.">
-            <figcaption>Campgrounds: look up a campground's ID and details by park, city or state.</figcaption>
+            <img src="img/ss19.png" width="1574" height="1424" loading="lazy" decoding="async" alt="The desktop app's Results tab in the dark theme with example data: one consecutive stay of at least 3 nights at Watchman Campground, marked May require changing campsites between nights, with the campsites open on each of its three nights: Site A003 on Friday and Saturday, Site A005 on Saturday and Sunday.">
+            <figcaption>Results: a three-night stay that may require changing campsites between nights, night by night.</figcaption>
+          </figure>
+          <figure class="shot-wide">
+            <img src="img/ss17.png" width="860" height="632" loading="lazy" decoding="async" alt="The interactive console in a terminal: the Campertron logo, a sentence on how to choose and cancel, a sentence on the Up and Down arrows, and the main menu's eleven numbered choices from Status to Exit, with choice 3, Settings, marked by a greater-than sign.">
+            <figcaption>The interactive console's main menu: numbers always work, and the arrow keys mark a choice.</figcaption>
           </figure>
           <div class="shot-pair-web">
             <figure>
-              <img src="img/ss14.png" width="1280" height="1517" loading="lazy" decoding="async" alt="The web UI's guided setup, step 1 of 4: how do you want to be told about new openings, by email or with ntfy, with a Continue button and a link to skip guided setup.">
-              <figcaption>The web UI's guided setup: email or ntfy, a first search, then the monitoring.</figcaption>
+              <img src="img/ss14.png" width="1280" height="1517" loading="lazy" decoding="async" alt="The web UI's guided setup in the dark theme, step 1 of 4: how do you want to be told about new openings, by email or with ntfy, with a Continue button and a link to skip guided setup.">
+              <figcaption>The web UI's guided setup: email or ntfy, a first search, then the Monitoring.</figcaption>
             </figure>
             <figure>
-              <img src="img/ss15.png" width="1280" height="2010" loading="lazy" decoding="async" alt="The web UI's Monitoring page with example data: running, with email and ntfy notifications and one search checked every minute, the line saying the page updates by itself, the Start, Stop and Restart buttons, and the last check: 5 new openings, 1 of 1 email and 1 of 1 ntfy notification sent.">
-              <figcaption>The web UI's Monitoring page: its status as it goes, with Start, Stop and Restart.</figcaption>
+              <img src="img/ss21.png" width="1280" height="1490" loading="lazy" decoding="async" alt="The web UI's Export and Import page in the dark theme, before anything is started: Export settings, Import settings, Send settings by Beam and Receive settings by Beam, each with a sentence saying that nothing is made, written or sent until you confirm it.">
+              <figcaption>The web UI's Export and Import page, with Send and Receive by Beam.</figcaption>
             </figure>
           </div>
-          <figure class="shot-wide">
-            <img src="img/ss2.png" width="1115" height="987" loading="lazy" decoding="async" alt="Search results in a terminal window: the search with its dates and filters, four openings at two sites on three dates, each with check-in and check-out times and a booking link, then a calendar with the open days marked and a one-line summary.">
-            <figcaption>The console: the open sites in a terminal, with a calendar of the open days.</figcaption>
-          </figure>
         </div>
       </div>
     </section>
 
-    <section id="self-hosted" class="band">
+    <section id="beam" class="band">
+      <div class="wrap">
+        <h2>Beam: send your settings straight to another Campertron</h2>
+        <p>Beam is a direct, one-time transfer of your settings and searches from one Campertron to another, on this computer or on your local network. There's no cloud service, no account and no relay server: one Campertron connects straight to the other, at the address you type. It works between the interactive console, the desktop app and the web UI in any combination.</p>
+        <ul class="points">
+          <li><strong>The receiver listens only when you start it.</strong> It shows its address, its port and a short-lived, one-use pairing code, and stops listening after one transfer, after 10 minutes without a sender, after 5 wrong pairing codes, or when you stop it.</li>
+          <li><strong>The sender only delivers.</strong> You type the receiver's address, port and pairing code; the sender is told only that the receiver has the settings.</li>
+          <li><strong>Nothing changes until the receiver confirms.</strong> The person at the receiving Campertron sees a preview and chooses Apply there. A sender can't make another computer import.</li>
+          <li><strong>It does nothing behind your back.</strong> Beam never looks for other computers, never changes a firewall or router, isn't carried by a reverse proxy in front of the web UI, and publishes no container port by itself.</li>
+        </ul>
+        <h3>What was tested</h3>
+        <p>Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the interactive console, the desktop app and the web UI as sender and receiver. Not tested: Beam on macOS with another computer, Campertron in a container on Windows, a container receiving through a published port, a router between two networks, or a VPN. Export and Import always work as the fallback.</p>
+        <h3>The receiving computer's firewall</h3>
+        <ul class="points">
+          <li>The receiving computer must allow inbound TCP connections on the port its receiver shows, normally 8791. The sending computer needs nothing.</li>
+          <li>Windows may show its firewall question the first time a Campertron program receives, and it may ask separately for <code>CampertronGUI.exe</code> and <code>CampertronConsole.exe</code>. The web UI runs inside <code>CampertronConsole.exe</code>, so it generally uses the console's answer when it is the same file in the same folder.</li>
+          <li>On Linux, a firewall may need a temporary rule for inbound TCP on that port, ideally only from the sending computer. Remove it after the transfer.</li>
+          <li>Allow Beam only on a trusted private network, and don't turn a firewall off for it. Campertron never changes your firewall settings.</li>
+        </ul>
+        <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/transfer.md#firewalls">Firewalls</a> and <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/transfer.md#if-beam-cant-connect">if Beam can't connect</a> in the Export, Import and Beam guide explain each step.</p>
+      </div>
+    </section>
+
+    <section id="security">
       <div class="wrap">
         <h2>Self-hosted and private</h2>
         <p>Campertron runs on your own computer or server. There's no Campertron account or cloud service: it checks Recreation.gov from where you run it, sends your notifications through the email or ntfy server you choose, and keeps your settings in a folder on that computer.</p>
-        <p>The web UI is made for a home network you trust. It speaks plain HTTP, and its password doesn't encrypt the connection, so don't open it to the Internet or forward a port of your router to it. To reach it from elsewhere, put it behind an HTTPS reverse proxy that you run and set up yourself. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/web-ui.md#https-through-a-reverse-proxy">The web UI guide</a> explains how.</p>
+        <h3>The web UI on your network</h3>
+        <ul class="points">
+          <li><strong>It asks for a password by default.</strong> The first start writes a one-time setup code to its output; you enter it in the browser and choose the password.</li>
+          <li><strong>It listens on every network interface by default,</strong> so other devices on your network can open it. Start it with <code><span class="nowrap">--listen</span> 127.0.0.1</code> to keep it to this computer.</li>
+          <li><strong>It speaks plain HTTP,</strong> and its password doesn't encrypt the connection. Use it on a home network you trust; don't open it to the Internet or forward a port of your router to it.</li>
+          <li><strong>For HTTPS, put it behind a reverse proxy that you run and set up yourself.</strong> Campertron doesn't set up HTTPS, certificates, routers, firewalls or reverse proxies for you.</li>
+        </ul>
+        <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/web-ui.md#keep-it-safe-on-your-network">Keep it safe on your network</a> in the web UI guide and the <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/security.md">security and privacy guide</a> have the details.</p>
       </div>
     </section>
 
-    <section id="download">
+    <section id="download" class="band">
       <div class="wrap">
         <h2>Get started</h2>
-        <h3>Desktop app and console</h3>
-        <p>Open the latest release on GitHub, download the archive for your computer and extract it. Then start CampertronGUI, the desktop app, or CampertronConsole from that folder. You don't need to install anything else.</p>
-        <p>There are downloads for Windows, macOS and Linux, for Intel or AMD and for ARM processors. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#which-file-do-i-need">Which file do I need?</a></p>
-        <p>The programs aren't code-signed, so your computer may warn you the first time you start one. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#if-your-computer-blocks-the-program">If your computer blocks the program</a> explains what to do.</p>
-        <p class="actions"><a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest">Go to the latest release</a></p>
-        <h3>Web UI</h3>
-        <p>Run <code>CampertronConsole</code> with <code class="nowrap">--web</code> from the same folder and open the address it shows. The first time, it writes a one-time setup code: enter it, choose a password, and the guided setup takes you from there. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#the-web-ui">The web UI</a> section of the guide has the details.</p>
-        <h3>Docker</h3>
-        <p>The console is also a container image for servers and home labs:</p>
-        <pre><code>docker pull ghcr.io/<wbr>shaunanthonyhathaway/<wbr>campertronconsole:latest</code></pre>
-        <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#run-it-with-docker">Run it with Docker</a> shows how to set it up with your settings, with or without the web UI.</p>
-        <h3>Set up your searches</h3>
-        <p>The <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#set-up-your-searches">guide on GitHub</a> explains how to set up your searches, choose where the results go, and get email or ntfy notifications.</p>
+        <p>Open the <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.4.0">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class="nowrap">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>
+        <p>There are downloads for Windows, macOS and Linux, for Intel or AMD and for ARM processors: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#which-file-do-i-need">which file do I need?</a> Your computer may warn you the first time you start a program: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#if-your-computer-blocks-the-program">if your computer blocks the program</a> explains what to do.</p>
+        <p class="actions">
+          <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.4.0">Download Campertron 0.4.0</a>
+          <a class="button button-secondary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases">All releases</a>
+        </p>
+        <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/getting-started.md">Getting started</a> walks through the first start, the settings folder and the guided setup in each interface. For a server, <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md">the Docker guide</a> covers the folders, the ports and the web UI in a container.</p>
       </div>
     </section>
 
-    <section id="help" class="band">
+    <section id="platforms">
       <div class="wrap">
-        <h2>Help and source code</h2>
+        <h2>Platforms and limitations</h2>
+        <p>There are downloads for Windows (64-bit Intel or AMD, ARM and 32-bit), macOS (Apple silicon and Intel) and Linux (64-bit Intel or AMD, 64-bit ARM and 32-bit ARM), and container images for <code>linux/amd64</code> and <code>linux/arm64</code>. Before a release, its checks start the downloads and the images on machines of their own platforms, check their answers and stop them; they don't sign in, search or send notifications there. The exceptions: the 32-bit Windows downloads are started as 32-bit programs on 64-bit Windows, and the 32-bit ARM Linux desktop app is built but not started.</p>
+        <p>The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. This is compatibility evidence, not native-hardware testing.</p>
+        <p>Campertron's full automated tests run on Linux, and its settings, transfer and Beam tests also on Windows. On macOS only those release checks ran, and no screen reader was part of the tests. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/platforms.md">Platform support</a> says what was run on each platform and how to verify a download.</p>
+        <h3>Good to know</h3>
+        <ul class="points">
+          <li>Campertron finds openings; it doesn't book them, and an opening can be gone before you book it. It relies on Recreation.gov's public data, which can change at any time.</li>
+          <li>The desktop app and the interactive console monitor only while they are open. For monitoring around the clock, use the web UI, <code>CampertronConsole <span class="nowrap">--monitor</span></code> or the container.</li>
+          <li>Email and ntfy are the only notifications, and the web UI has one password and no HTTPS of its own.</li>
+          <li>The programs aren't code-signed, the macOS programs aren't notarized, there are no installers, and Campertron doesn't update itself.</li>
+        </ul>
+        <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/troubleshooting.md#known-limitations">Troubleshooting and known limitations</a> has the full list.</p>
+      </div>
+    </section>
+
+    <section id="docs" class="band">
+      <div class="wrap">
+        <h2>Documentation and help</h2>
+        <ul class="doc-list">
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md">The README</a>: Campertron in brief</li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/getting-started.md">Getting started</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/searches.md">Searches and consecutive stays</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/notifications.md">Notifications and monitoring</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/console.md">The console</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/desktop.md">The desktop app</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/web-ui.md">The web UI</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md">Docker</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/transfer.md">Export, Import and Beam</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/platforms.md">Platform support</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/security.md">Security and privacy</a></li>
+          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/troubleshooting.md">Troubleshooting and known limitations</a></li>
+        </ul>
         <ul class="link-list">
-          <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md">Read the guide</a>: how to install, set up and use Campertron.</li>
           <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/issues">Ask a question or report a problem</a> on GitHub.</li>
           <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron">See the source code</a> on GitHub.</li>
           <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/LICENSE">MIT License</a>: Campertron is free to use, change and share.</li>
         </ul>
-        <p>Please don't post your settings files, passwords, tokens, ntfy topics or setup codes when you ask for help. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#questions-and-problems">Questions and problems</a> lists the details that help.</p>
+        <p>Please don't post your settings files, passwords, tokens, ntfy topics, setup codes or pairing codes when you ask for help. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#questions-and-problems">Questions and problems</a> lists the details that help.</p>
       </div>
     </section>
   </main>
