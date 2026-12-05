@@ -349,6 +349,40 @@ code {
   margin-bottom: 0.5rem;
 }
 
+/* The current release, named once in the hero beside its download button. */
+.release {
+  margin: 1.25rem 0 0;
+  font-weight: 600;
+}
+
+/* Short lists of facts in a section (Beam, the web UI, the limitations). */
+.points {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.points li {
+  margin-bottom: 0.6rem;
+}
+
+/* A card's link to its guide, below its text. */
+.card .more {
+  margin-top: 0.75rem;
+}
+
+/* The guides: one column on a phone, more where they fit. */
+.doc-list {
+  margin: 0 0 1.5rem;
+  padding-left: 1.25rem;
+  columns: 16rem 3;
+  column-gap: 2.5rem;
+}
+
+.doc-list li {
+  margin-bottom: 0.5rem;
+  break-inside: avoid;
+}
+
 .site-footer {
   padding: 2rem 0;
   border-top: 1px solid var(--border);

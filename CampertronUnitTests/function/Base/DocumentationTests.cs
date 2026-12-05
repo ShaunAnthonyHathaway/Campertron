@@ -361,7 +361,7 @@ namespace CampertronUnitTests.function.Base
             return Regex.Replace(Text, @"[^\w\- ]", "").Replace(' ', '-');
         }
 
-        private static HashSet<string> Anchors(string File_) =>
+        internal static HashSet<string> Anchors(string File_) =>
             Regex.Matches(File.ReadAllText(File_).Replace("\r\n", "\n"), @"^#{1,6}\s+(.+)$", RegexOptions.Multiline).Select(M => Anchor(M.Groups[1].Value)).ToHashSet();
 
         private static IEnumerable<string> Targets(string Text) =>
@@ -858,8 +858,8 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            ("docs/ai-context/history/validation/fk_v0.4.0.md", "\n### FM. ", "f3d1c1cbd7fd1df7b383f1c1b5e0523cdfea25226f19e7eef614ac3ca33cbea6"),
-            ("docs/ai-context/history/decision-log-d132.md", "\n### D169\n", "bf0d578730f86e24ba96a0b04c2d7bbd3bcdbf01a6340345611e96da59ec00e6"),
+            ("docs/ai-context/history/validation/fk_v0.4.0.md", "\n### FN. ", "000fdd3130d7123587d41c244b7ee43b86aaa78baef4d9588c6d0391cce7298e"),
+            ("docs/ai-context/history/decision-log-d132.md", "\n### D170\n", "ac44dc9372533b8a08a70490c6a5177255c27fdbb60aa55b25b644920b667dae"),
         };
 
         [Test]

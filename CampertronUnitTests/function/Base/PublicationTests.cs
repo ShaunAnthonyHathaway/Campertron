@@ -62,7 +62,7 @@ namespace CampertronUnitTests.function.Base
                 .Select(F => (Path.GetRelativePath(Root, F).Replace('\\', '/'), File.ReadAllText(F).Replace("\r\n", "\n"))).ToList();
         }
 
-        // the site's text files, as they are on master (its deployment is separately gated, D87)
+        // the site's text files, as they are on master (its deployment is separately approved, D87, D170)
         private static List<(string Name, string Text)> SiteTexts()
         {
             string Root = DocumentationTests.RepositoryRoot();
@@ -109,7 +109,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         // claims of a signature, a notarization or a person's test on macOS; a sentence that denies one is no claim
-        private static readonly (string Claim, string Pattern)[] Unearned =
+        internal static readonly (string Claim, string Pattern)[] Unearned =
         {
             ("a program is signed", @"\b(is|are|was|were|been) (code-)?signed\b|\bsigned (by|with) (a|an|the|our)\b|\bAuthenticode\b"),
             ("a program is notarized", @"\bnotari[sz]ed\b"),
@@ -232,18 +232,23 @@ namespace CampertronUnitTests.function.Base
         // ---- the website ----
 
         [Test]
-        public void TheSite_StaysVersionFree_AndItsUpdateIsSeparatelyGated()
+        public void TheSite_NamesOnlyThePublishedRelease_AndOnlyItsOneNormalDeploymentIsAuthorized()
         {
-            List<string> Versions = Matches(SiteTexts(), @"\bv?0\.\d+\.\d+\b|\bversion 0\.\d", Loose);
-            Assert.That(Versions, Is.Empty, "the site names no version (D87):\n" + string.Join("\n", Versions));
+            // D170: the site names the current published release and no other version (an address such as 127.0.0.1 is none);
+            // WebsiteTests reads where it names it
+            List<string> Versions = Matches(SiteTexts().Select(T => (T.Name, Regex.Replace(T.Text, @"\b\d{1,3}(\.\d{1,3}){3}\b", " "))), @"\bv?\d+\.\d+\.\d+\b|\bversion \d", Loose);
+            Assert.That(Versions.Where(V => !V.EndsWith(": 0.4.0", StringComparison.Ordinal) && !V.EndsWith(": v0.4.0", StringComparison.Ordinal)), Is.Empty,
+                "the site names no version but 0.4.0 (D170):\n" + string.Join("\n", Versions));
+            Assert.That(Versions, Is.Not.Empty, "the site names the current release");
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*$", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            List<string> SiteSentences = DocumentationTests.Sentences(Authorized.Value).Where(S => Regex.IsMatch(S, @"\b(site|website|Pages|deployment)\b", Loose)).ToList();
-            Assert.That(SiteSentences, Is.Not.Empty, "the authorization says where the site stands");
-            Assert.That(SiteSentences.Where(S => !Regex.IsMatch(S, @"\bnot (authorized|begun)\b", Loose)), Is.Empty, "the site's update is not authorized by this change");
-            Assert.That(Position, Does.Contain("the website update only"), "the next step is the website's own");
-            Assert.That(Regex.IsMatch(Position, @"the website update only[^\n]*\bits own approval\b|\bits own approval\b[^\n]*the website update only"), Is.True);
+            Assert.That(Authorized.Value, Does.Contain("the site's update for the published `v0.4.0` in PR #213 (D170, §FN)").And.Contain("the one normal Pages deployment its merge starts"),
+                "the site's update and its one deployment are what is authorized");
+            // a dispatch, a rerun, a recovery, Cloudflare, DNS and an announcement are not
+            string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A manual dispatch", StringComparison.Ordinal));
+            Assert.That(Refused, Does.Contain("a rerun").And.Contain("a deployment's recovery").And.Contain("Cloudflare or DNS").And.Contain("an announcement").And.EndWith("are not authorized and not begun."));
+            Assert.That(Position, Does.Contain("Next: nothing for `v0.4.0` unless a site correction is needed, with its own approval; the public announcement stays deferred"));
         }
 
         // ---- the records' links and what they name ----
