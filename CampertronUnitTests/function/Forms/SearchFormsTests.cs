@@ -329,6 +329,102 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Again.SelectedFile.StayAtOneCampsite.IsChecked, Is.True);
         }
 
+        // v0.5.0's PR 3 (V050-D6, D173): the form shows the nights as the file reads (0 for a file without the key, as
+        // before; 0; a negative number), never 1 in their place, with the validation's warning that the search uses 1; it rewrites nothing by itself: another
+        // edit leaves the line as it is (or missing), the value is written only when the user changes it, Revert brings the
+        // file's value back, and Reload shows what the file has. The same form in every interface
+        [TestCase(null, "0")]
+        [TestCase("consecutiveDays: 0", "0")]
+        [TestCase("consecutiveDays: -2", "-2")]
+        public void ConsecutiveDays_MissingOrBelowOne_IsShownAsTheFileHasIt_WithItsWarning_AndIsWrittenOnlyWhenChanged(string? Line, string Shown)
+        {
+            const string Warning = "Warning: consecutiveDays is missing or below 1: the search uses 1 and shows single nights.";
+            string Original = Search("First trip", true).Replace("consecutiveDays: 1\n", Line == null ? string.Empty : Line + "\n");
+            Write(In("Alpha.yaml"), Original);
+            SearchesViewModel Form = Searches();
+            Form.Show();
+            SearchFileViewModel File_ = Form.SelectedFile!;
+
+            Assert.That(File_.ConsecutiveDays.Text, Is.EqualTo(Shown), "what the file reads as, never 1 in its place");
+            Assert.That(File_.ConsecutiveDays.MessageText, Is.EqualTo(Warning));
+            Assert.That(File_.ConsecutiveDays.Hint, Is.EqualTo(StayWording.ConsecutiveNightsHint));
+            Assert.That((File_.IsDirty, File_.CanSave), Is.EqualTo((false, false)), "opening the file changes nothing");
+            Assert.That(Text(In("Alpha.yaml")), Is.EqualTo(Original));
+
+            // another edit: the nights stay as the file has them
+            File_.TotalHumans.Text = "4";
+            Assert.That(File_.CanSave, Is.True, "a warning never blocks a save");
+            File_.Save();
+            Assert.That(File_.StatusIsError, Is.False, File_.StatusText);
+            string Edited = Original.Replace("totalHumans: 2\n", "totalHumans: 4\n");
+            Assert.That(Text(In("Alpha.yaml")), Is.EqualTo(Edited), "no consecutiveDays was added or changed");
+            Assert.That(File_.ConsecutiveDays.MessageText, Is.EqualTo(Warning));
+
+            // a change that is reverted
+            File_.ConsecutiveDays.Text = "3";
+            Assert.That(File_.IsDirty, Is.True);
+            Assert.That(File_.ConsecutiveDays.MessageText, Is.Not.EqualTo(Warning));
+            File_.Revert();
+            Assert.That((File_.ConsecutiveDays.Text, File_.IsDirty), Is.EqualTo((Shown, false)), "Revert brings back what the file has");
+            Assert.That(File_.ConsecutiveDays.MessageText, Is.EqualTo(Warning));
+
+            // the user's own change is written, and the warning is gone
+            File_.ConsecutiveDays.Text = "1";
+            File_.Save();
+            Assert.That(File_.StatusIsError, Is.False, File_.StatusText);
+            Assert.That(Text(In("Alpha.yaml")), Is.EqualTo(Line == null ? Edited + "consecutiveDays: 1\n" : Edited.Replace(Line + "\n", "consecutiveDays: 1\n")));
+            Assert.That(File_.ConsecutiveDays.MessageText, Is.Not.EqualTo(Warning));
+
+            // a value below 1 that the user types is a warning too, saved as typed
+            File_.ConsecutiveDays.Text = "-5";
+            Assert.That(File_.ConsecutiveDays.MessageText, Is.EqualTo(Warning));
+            Assert.That(File_.CanSave, Is.True);
+            File_.Save();
+            Assert.That(Text(In("Alpha.yaml")), Does.Contain("consecutiveDays: -5\n"));
+
+            // a change made outside the form is what Reload shows
+            Write(In("Alpha.yaml"), Original);
+            File_.Reload();
+            Assert.That((File_.ConsecutiveDays.Text, File_.ConsecutiveDays.MessageText), Is.EqualTo((Shown, Warning)));
+
+            // read again by a new form: the same
+            SearchesViewModel Again = Searches();
+            Again.Show();
+            Assert.That((Again.SelectedFile!.ConsecutiveDays.Text, Again.SelectedFile.ConsecutiveDays.MessageText), Is.EqualTo((Shown, Warning)));
+            Assert.That(Text(In("Alpha.yaml")), Is.EqualTo(Original));
+        }
+
+        // the written dates' warnings at the form's items are the shared validation's, and a date is saved as typed
+        [Test]
+        public void WrittenDates_ShowTheSharedWarnings_AtTheirItems_AndAreSavedAsTyped()
+        {
+            string Original = Search("First trip", true).Replace("searchBy: DaysOut\nsearchValue: 7\n",
+                "searchBy: SpecificDates\nsearchValue: 0\nsearchValueDates:\n- 2027-06-05\n- '2027-6-7'\n- 6/11/2027\n- 2027-02-30\n");
+            Write(In("Alpha.yaml"), Original);
+            System.Globalization.CultureInfo Before = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("en-US");
+                SearchesViewModel Form = Searches();
+                Form.Show();
+                SearchFileViewModel File_ = Form.SelectedFile!;
+
+                List<string> Messages = File_.Session.Notices.Where(N => N.Key == "searchValueDates").Select(N => N.Index + ": " + N.Message).ToList();
+                Assert.That(Messages, Is.EqualTo(new[]
+                {
+                    "1: searchValueDates item 2 is not written exactly as yyyy-MM-dd: it is read as year, month and day in that order, and a time of day in it is not used.",
+                    "2: searchValueDates item 3 is not written as yyyy-MM-dd: it is read with this computer's date format, which another computer may read differently.",
+                    "3: searchValueDates item 4 is not a date."
+                }));
+                Assert.That((File_.IsDirty, File_.CanSave), Is.EqualTo((false, false)));
+                Assert.That(Text(In("Alpha.yaml")), Is.EqualTo(Original), "no date is rewritten for being read");
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = Before;
+            }
+        }
+
         [Test]
         public void StayAtOneCampsite_ThatIsNotTrueOrFalse_IsAFileThatCantBeLoaded()
         {

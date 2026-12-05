@@ -638,8 +638,9 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             Notifications.Deliver(Config, Ordered, Search => Load.RecordNotificationHistory(Load.OpeningsOf(Search.Values), Config), new DeliveryOutput(Now,
                 (Name, Openings) => Report?.Invoke(new MonitoringEvent(MonitoringEventKind.EmailSent) { SearchName = Name, Openings = Openings }),
                 (Name, Openings) => Report?.Invoke(new MonitoringEvent(MonitoringEventKind.NtfySent) { SearchName = Name, Openings = Openings })));
-            //every notification of the check was sent: the run's other hits (those no notification shows, such as a search
-            //with consecutiveDays below 1) are recorded now, so the history of the check is complete
+            //every notification of the check was sent: the run's other hits (those no notification shows) are recorded now,
+            //so the history of the check is complete. A search with consecutiveDays below 1 has none since v0.5.0's PR 3
+            //(V050-D6): it is a search of single nights, whose openings its own notification shows
             Load.RecordNotificationHistory(Load.HitsOf(RunData.FilteredAvailableData), Config);
             Report?.Invoke(new MonitoringEvent(MonitoringEventKind.DeliveriesFinished));
         }

@@ -192,7 +192,8 @@ internal sealed record SearchSite(string CampsiteId, string? CampsiteName, strin
 
 // one chosen search file at the end of a run. Openings: one per campsite and night, ordered by night, then campsite ID
 // (shorter first, then ordinal); Sites: by campsite ID the same way. A search with consecutiveDays above 1 has only the
-// nights of its runs, as the console and the results page show it; one below 1 shows none (as there)
+// nights of its runs, as the console and the results page show it; one without consecutiveDays or with one below 1 is a
+// search of single nights (ConsecutiveNights 1: CampertronConfig.EffectiveConsecutiveDays, v0.5.0's PR 3)
 internal sealed record SearchResult(string FileName, string? DisplayName, bool AutoRun, string? CampgroundId, string? CampgroundName, string? ParkName,
     int ConsecutiveNights, SearchState State, int RequestsPlanned, int RequestsCompleted,
     IReadOnlyList<SearchMonthResult> Months, IReadOnlyList<SearchOpening> Openings, IReadOnlyList<SearchSite> Sites,

@@ -187,6 +187,45 @@ namespace CampertronWebTests
             Assert.That(SettingsForm.Element(Reverted, "f-totalHumans")!.Attribute("value")?.Value, Is.EqualTo("2"));
         }
 
+        // v0.5.0's PR 3 (V050-D6, V050-D7, D173): the web UI's search page is the shared form, so a search whose
+        // consecutiveDays is missing or below 1 shows the value the file reads as and the shared warning that the search
+        // uses 1, and written dates show the shared warnings of the one reader; a GET rewrites nothing, and only the
+        // user's own change is saved
+        [Test]
+        public async Task NightsThatAreMissingOrBelowOne_AndWrittenDates_ShowTheSharedFormsWarnings_AndOnlyTheUsersChangeIsSaved()
+        {
+            const string Warning = "Warning: consecutiveDays is missing or below 1: the search uses 1 and shows single nights.";
+            await using WebTestHost Host = await Start();
+            string Missing = Search("No nights").Replace("consecutiveDays: 1\n", string.Empty);
+            string Zero = Search("Zero nights").Replace("consecutiveDays: 1\n", "consecutiveDays: 0\n");
+            string Negative = Search("Negative nights").Replace("consecutiveDays: 1\n", "consecutiveDays: -2\n");
+            string Dates = Search("Dates").Replace("searchBy: DaysOut\nsearchValue: 7\n", "searchBy: SpecificDates\nsearchValue: 0\nsearchValueDates:\n- 2027-06-05\n- '2027-6-7'\n- 2027-02-30\n");
+            File.WriteAllText(FileOf(Host, "Missing.yaml"), Missing);
+            File.WriteAllText(FileOf(Host, "Zero.yaml"), Zero);
+            File.WriteAllText(FileOf(Host, "Negative.yaml"), Negative);
+            File.WriteAllText(FileOf(Host, "Dates.yaml"), Dates);
+            using Browser Owner = await Host.SignedIn();
+
+            foreach ((string Name, string Shown, string Text) in new[] { ("Missing.yaml", "0", Missing), ("Zero.yaml", "0", Zero), ("Negative.yaml", "-2", Negative) })
+            {
+                WebPage Page = await Owner.Get("/searches/" + Name);
+                Assert.That(SettingsForm.Element(Page, "f-consecutiveDays")!.Attribute("value")?.Value, Is.EqualTo(Shown), Name + ": the value the file reads as, never 1 in its place");
+                Assert.That(SettingsForm.Element(Page, "f-consecutiveDays-msg")!.Value, Is.EqualTo(Warning), Name);
+                Assert.That(File.ReadAllText(FileOf(Host, Name)), Is.EqualTo(Text), Name + ": a GET rewrites nothing");
+            }
+
+            string DatesPage = (await Owner.Get("/searches/Dates.yaml")).Text();
+            Assert.That(DatesPage, Does.Contain("searchValueDates item 2 is not written exactly as yyyy-MM-dd: it is read as year, month and day in that order, and a time of day in it is not used."));
+            Assert.That(DatesPage, Does.Contain("searchValueDates item 3 is not a date."));
+            Assert.That(DatesPage, Does.Not.Contain("searchValueDates item 1 "), "yyyy-MM-dd needs no word");
+            Assert.That(File.ReadAllText(FileOf(Host, "Dates.yaml")), Is.EqualTo(Dates));
+
+            WebPage Open = await Owner.Get("/searches/Zero.yaml");
+            WebPage Saved = await Owner.Post("/searches/Zero.yaml", SearchForm.Fields(Open, "save", ("f.consecutiveDays", "1")).ToArray());
+            Assert.That(File.ReadAllText(FileOf(Host, "Zero.yaml")), Is.EqualTo(Zero.Replace("consecutiveDays: 0\n", "consecutiveDays: 1\n")), Saved.Text());
+            Assert.That(Saved.Text(), Does.Not.Contain(Warning));
+        }
+
         // D137: the shared validation's words for where saved searches are run on request are the web UI's own: they name the
         // Results tab, as the desktop GUI's do (the page says once that it is this web UI's Results page), never the
         // interactive console's Results menu; the web UI composes its forms with the default place

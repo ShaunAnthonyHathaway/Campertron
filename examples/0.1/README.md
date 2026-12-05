@@ -67,14 +67,14 @@ The web UI's settings; web mode reads the file when it starts ([the web UI guide
 | `totalHumans` | whole number | How many people the campsite must allow. |
 | `searchBy` | `DaysOut`, `MonthsOut`, `SpecificDates`, `Until` or `StartEndDate` | Which dates the search looks at ([Searches](../../docs/searches.md#dates-and-people)). |
 | `searchValue` | whole number | For `DaysOut` and `MonthsOut`: how many days or months from today. |
-| `searchValueDates` | list of dates | For `SpecificDates`, `Until` and `StartEndDate`. Write each date as `yyyy-MM-dd`, for example `2026-11-20`. Campertron reads these dates with your computer's regional settings: in settings with the Gregorian calendar `yyyy-MM-dd` always means the same day, while `11/20/2026` or `11/5/2026` is read differently from country to country. |
+| `searchValueDates` | list of dates | For `SpecificDates`, `Until` and `StartEndDate`. Write each date as `yyyy-MM-dd`, for example `2026-11-20`: written that way a date is the same day on every computer. A date in another spelling, such as `11/20/2026` or `11/5/2026`, is read with your computer's regional settings and so differently from country to country. A time of day in a date is not used. |
 | `showMonday` to `showSunday` | `true` or `false` | Openings are shown only on the days set to `true`. |
 | `filterMatching` | `Exact` or `Contains` | How the include and exclude lists match. `Exact`: a value must equal the campsite's value. `Contains`: an equipment or attribute value matches when it contains the campsite's (so `RV/MOTORHOME` matches a campsite that permits `RV`), and a campsite type matches when it contains the value (so `GROUP` matches `GROUP STANDARD NONELECTRIC`). A search file without `filterMatching` uses `Contains`; a new search is written with `Exact`. |
 | `includeEquipment`, `excludeEquipment` | list of text | Equipment names as the campground data writes them, such as `Tent` or `RV`. |
 | `includeSites`, `excludeSites` | list of text | Campsite names, such as `A012`, always matched exactly. |
 | `includeAttributes`, `excludeAttributes` | list of text | Attributes written `Name:Value`, such as `Shade:Yes`. |
 | `includeCampsiteType`, `excludeCampsiteType` | list of text | Campsite types, such as `STANDARD NONELECTRIC`. |
-| `consecutiveDays` | whole number | Consecutive nights. `1` shows single nights; `2` or more shows only consecutive stays of at least that many nights ([Searches](../../docs/searches.md#consecutive-stays)). |
+| `consecutiveDays` | whole number | Consecutive nights. `1` shows single nights; `2` or more shows only consecutive stays of at least that many nights ([Searches](../../docs/searches.md#consecutive-stays)). A file without it, or with a number below `1`, is searched as `1`. |
 | `stayAtOneCampsite` (optional) | `true` or `false` | Stay at one campsite without moving. `true` shows only stays where one campsite is open every night. `false`, or a file without the key, shows stays that may require changing campsites between nights. It applies when `consecutiveDays` is 2 or more. |
 
 An include list keeps a campsite when any of its values matches; an exclude list leaves a campsite out when any of its values matches. An empty or missing list does not filter. Case, spaces and punctuation count.

@@ -308,13 +308,14 @@ namespace CampertronLibrary.function.Base
                     Facts.Add(Count(Dates.Count, "date", "dates", Culture) + " from " + Dates[0].ToString("d", Culture) + " to " + Dates[Dates.Count - 1].ToString("d", Culture));
                 }
                 Facts.Add(WeekdaysText(Search, Culture));
-                if (Search.ConsecutiveDays > 1)
+                if (Search.EffectiveConsecutiveDays > 1)
                 {
-                    Facts.AddRange(StayWording.NightsFacts(Search.ConsecutiveDays, Search.StayAtOneCampsite, Culture));
+                    Facts.AddRange(StayWording.NightsFacts(Search.EffectiveConsecutiveDays, Search.StayAtOneCampsite, Culture));
                 }
                 else if (Search.ConsecutiveDays < 1)
                 {
-                    Result.Warnings.Add(Quoted + ": consecutiveDays is " + Search.ConsecutiveDays.ToString(Culture) + ", so no result is shown. Use 1 for single nights.");
+                    //the file's own value, said with what the search does with it (v0.5.0's PR 3, V050-D6)
+                    Result.Warnings.Add(Quoted + ": consecutiveDays is " + Search.ConsecutiveDays.ToString(Culture) + ", so the search uses 1 and shows single nights.");
                 }
                 if (Search.TotalHumans == null)
                 {

@@ -1,7 +1,5 @@
-using System.Globalization;
 using System.Net.Mail;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
 
@@ -47,7 +45,8 @@ namespace CampertronLibrary.function.Base
         // the filter lists whose empty (null) item stops a search (FilterData calls Contains on it)
         private static readonly string[] ItemNullStops = { "includeEquipment", "excludeEquipment", "includeAttributes", "excludeAttributes", "includeCampsiteType", "excludeCampsiteType" };
 
-        private static readonly Regex IsoDate = new Regex(@"^\d{4}-\d{2}-\d{2}$", RegexOptions.CultureInvariant);
+        // what the validation says of a search whose consecutiveDays is missing or below 1, for every output
+        internal const string ConsecutiveDaysBelowOneMessage = "consecutiveDays is missing or below 1: the search uses 1 and shows single nights.";
 
         // a search's filterMatching (D51) and the names it may be written as (in any case, as every Campertron choice)
         internal const string FilterMatchingKey = "filterMatching";
@@ -1224,11 +1223,9 @@ namespace CampertronLibrary.function.Base
             }
             if (C.ConsecutiveDays < 1)
             {
-                Add(ConfigCode.ConsecutiveDaysBelowOne, ConfigSeverity.Warning, "consecutiveDays", null, Output == OutputType.Email
-                    ? "consecutiveDays is below 1: no result is shown, and with outputTo: Email the openings it finds are recorded as reported although no email shows them."
-                    : Output == OutputType.Ntfy
-                    ? "consecutiveDays is below 1: no result is shown, and with outputTo: Ntfy the openings it finds are recorded as reported although no notification shows them."
-                    : "consecutiveDays is below 1: no result is shown.");
+                //the search runs with 1 (CampertronConfig.EffectiveConsecutiveDays; v0.5.0's PR 3, V050-D6), whatever outputTo
+                //is: the file keeps its value, and this says what the search does with it
+                Add(ConfigCode.ConsecutiveDaysBelowOne, ConfigSeverity.Warning, "consecutiveDays", null, ConsecutiveDaysBelowOneMessage);
             }
             foreach ((string Key, List<string>? Items) in new (string, List<string>?)[]
             {
@@ -1400,8 +1397,9 @@ namespace CampertronLibrary.function.Base
             }
         }
 
-        // a date of searchValueDates as GenerateSearchDates reads it (Convert.ToDateTime with the current culture), with a
-        // warning when that reading depends on the culture
+        // a date of searchValueDates as GenerateSearchDates reads it (SearchDateText, the one reader of both; v0.5.0's PR 3,
+        // V050-D7): exactly yyyy-MM-dd says nothing, a text that only begins that way a warning that it is not written
+        // exactly so, and any other text the warning that its reading depends on the computer's culture
         private static DateTime? ReadDate(List<string> Dates, int Index, ConfigSeverity Unreadable, Action<ConfigCode, ConfigSeverity, string?, int?, string> Add)
         {
             string? Text = Dates[Index];
@@ -1411,24 +1409,25 @@ namespace CampertronLibrary.function.Base
                 return null;
             }
             DateTime Date;
+            SearchDateReading Reading;
             try
             {
-                Date = System.Convert.ToDateTime(Text);
+                Date = SearchDateText.Read(Text, out Reading);
             }
             catch (FormatException)
             {
                 Add(ConfigCode.DateInvalid, Unreadable, "searchValueDates", Index, $"searchValueDates item {Index + 1} is not a date.");
                 return null;
             }
-            if (!IsoDate.IsMatch(Text))
+            if (Reading == SearchDateReading.Culture)
             {
                 Add(ConfigCode.DateNotIso, ConfigSeverity.Warning, "searchValueDates", Index,
                     $"searchValueDates item {Index + 1} is not written as yyyy-MM-dd: it is read with this computer's date format, which another computer may read differently.");
             }
-            else if (!DateTime.TryParseExact(Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime Iso) || Iso != Date)
+            else if (Reading == SearchDateReading.YearFirst)
             {
-                Add(ConfigCode.DateCultureDependent, ConfigSeverity.Warning, "searchValueDates", Index,
-                    $"searchValueDates item {Index + 1} is read as a different day with this computer's calendar or date format than its yyyy-MM-dd text says.");
+                Add(ConfigCode.DateNotIso, ConfigSeverity.Warning, "searchValueDates", Index,
+                    $"searchValueDates item {Index + 1} is not written exactly as yyyy-MM-dd: it is read as year, month and day in that order, and a time of day in it is not used.");
             }
             return Date;
         }

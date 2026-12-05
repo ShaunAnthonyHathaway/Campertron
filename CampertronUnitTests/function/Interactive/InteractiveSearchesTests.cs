@@ -684,6 +684,32 @@ namespace CampertronUnitTests.function.Interactive
             AssertNothingSentOrStarted();
         }
 
+        // v0.5.0's PR 3 (V050-D6, D173): the console's form is the shared one, so a search whose consecutiveDays is missing
+        // or below 1 is shown with the value the file reads as and the shared warning that the search uses 1; opening it
+        // writes nothing, and the user's own change to 1 is what a save writes
+        [TestCase(null, "0")]
+        [TestCase("consecutiveDays: 0", "0")]
+        [TestCase("consecutiveDays: -2", "-2")]
+        public void ASearchWhoseNightsAreMissingOrBelowOne_IsShownAsTheFileHasIt_WithTheSharedWarning_AndOnlyTheUsersChangeIsSaved(string? Line, string Shown)
+        {
+            const string Warning = "Warning: consecutiveDays is missing or below 1: the search uses 1 and shows single nights.";
+            string Written = AlphaText.Replace("consecutiveDays: 1\n", Line == null ? string.Empty : Line + "\n");
+            Write(Alpha, Written);
+            string? AfterOpening = null;
+            var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
+            {
+                new Action(() => AfterOpening = Text(Alpha)), P("Change Consecutive nights (consecutiveDays)"), L("1"), P("Save"), Yes
+            }, BackToExit));
+
+            Run(Terminal);
+
+            Assert.That(Terminal.Texts, Does.Contain("  Consecutive nights (consecutiveDays): " + Shown));
+            Assert.That(Terminal.Texts.Count(T => T.Trim() == Warning), Is.GreaterThanOrEqualTo(1), "the shared form's warning, at the field");
+            Assert.That(AfterOpening, Is.EqualTo(Written), "opening the search writes nothing");
+            Assert.That(Text(Alpha), Is.EqualTo(Line == null ? Written + "consecutiveDays: 1\n" : Written.Replace(Line + "\n", "consecutiveDays: 1\n")), "only the user's change is written");
+            Assert.That(Terminal.Texts, Does.Contain("  Consecutive nights (consecutiveDays): 1"));
+        }
+
         [Test]
         public void ANumberThatIsNoWholeNumber_IsTheFormsError_SaveRefused_AndRevertGivesTheFilesValuesBack_NeverTheBackup()
         {

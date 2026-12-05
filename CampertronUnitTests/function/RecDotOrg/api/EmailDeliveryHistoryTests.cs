@@ -217,8 +217,10 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             }).ToList()
         };
 
-        // emailed in name order: A shows its three single nights, B the two-night run, C nothing (consecutiveDays 0: its
-        // hits are only in the run's set, which is recorded after the last email)
+        // emailed in name order: A shows its three single nights, B the two-night run, C its three single nights
+        // (consecutiveDays 0 is a search of single nights since v0.5.0's PR 3, V050-D6: until then C showed nothing, and
+        // its hits were only in the run's set, which was recorded after the last email). C's night at Mather's second
+        // campsite is no part of B's run: RemainderMarkers, recorded with C's delivery now
         private const string A = "A Watchman single nights", B = "B Mather two nights", C = "C Mather consecutiveDays 0";
 
         private string Marker(string Campground, int Site, int Day)
@@ -305,7 +307,8 @@ namespace CampertronUnitTests.function.RecDotOrg.api
                 Assert.That(Directory.GetFileSystemEntries(Path.Join(ConfigPath, Marker)), Is.Empty, Marker + " is empty");
             }
             Assert.That(Captured.ToString(), Does.Contain("Check ").And.Contain("8 new openings; sending 3 emails."), "every hit of the run's set is counted, as before");
-            Assert.That(Captured.ToString(), Does.Contain("Email sent: " + A + " (3 openings)").And.Contain("Email sent: " + B + " (2 openings)").And.Contain("Email sent: " + C + " (0 openings)"));
+            Assert.That(Captured.ToString(), Does.Contain("Email sent: " + A + " (3 openings)").And.Contain("Email sent: " + B + " (2 openings)").And.Contain("Email sent: " + C + " (3 openings)"),
+                "C's email shows its three single nights (none before v0.5.0's PR 3, although the check counted them)");
             Assert.That(Captured.ToString(), Does.Contain("Next check "));
         }
 

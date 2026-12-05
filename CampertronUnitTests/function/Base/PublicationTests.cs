@@ -243,17 +243,17 @@ namespace CampertronUnitTests.function.Base
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*$", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            // since D172 the one thing authorized is v0.5.0's PR 2 (§FP): PR 1 is complete, the site's update and its one
-            // deployment are done (§FO)
-            Assert.That(Authorized.Value, Does.Contain("`v0.5.0`'s PR 2 only, PR #215 (D172, §FP").And.Not.Contain("Pages deployment").And.Not.Contain("PR 1 only"),
-                "PR 2 only; no site work, no deployment");
+            // since D173 the one thing authorized is v0.5.0's PR 3 (§FQ): PR 1 and PR 2 are complete, the site's update and
+            // its one deployment are done (§FO)
+            Assert.That(Authorized.Value, Does.Contain("`v0.5.0`'s PR 3 only, PR #216 (D173, §FQ").And.Not.Contain("Pages deployment").And.Not.Contain("PR 1 only").And.Not.Contain("PR 2 only"),
+                "PR 3 only; no site work, no deployment");
             // a dispatch, a rerun, a recovery, Cloudflare, DNS, an announcement, a site change and the later pull requests are not
             string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A manual dispatch", StringComparison.Ordinal));
             Assert.That(Refused, Does.Contain("a rerun").And.Contain("a deployment's recovery").And.Contain("Cloudflare or DNS").And.Contain("an announcement")
-                .And.Contain("a site change").And.Contain("`v0.5.0`'s PR 3 to PR 5").And.Contain("the deferred V050-D3 to V050-D5").And.Contain("one time captured for a run (D171 (6))")
+                .And.Contain("a site change").And.Contain("`v0.5.0`'s PR 4 and PR 5").And.Contain("the deferred V050-D3 to V050-D5").And.Contain("one time captured for a run (D171 (6))")
                 .And.Contain("`v0.6.0`'s work").And.Contain("a candidate").And.Contain("another tag")
                 .And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("Next: `v0.5.0`'s PR 3 (configuration and date normalization), only after that review and with its own approval")
+            Assert.That(Position, Does.Contain("Next: `v0.5.0`'s PR 4 (local search-processing efficiency), only after that review and with its own approval")
                 .And.Contain("nothing for `v0.4.0` unless a site correction is needed, with its own approval; the public announcement stays deferred"));
         }
 
@@ -276,9 +276,10 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Cells(Findings, Id)[4], Does.StartWith("**Deferred.**"), Id + " stays deferred");
             }
-            foreach (string Id in new[] { "SA-06", "SA-08", "SA-09", "SA-10", "SA-11" })
+            // (SA-06 and SA-08 were PR 3's and are corrected since D173: the test below)
+            foreach (string Id in new[] { "SA-09", "SA-10", "SA-11" })
             {
-                Assert.That(Cells(Findings, Id)[4], Does.Match(@"^PR [345]\b").And.Not.Contain("Corrected"), Id + " is a later pull request's and not begun");
+                Assert.That(Cells(Findings, Id)[4], Does.Match(@"^PR [45]\b").And.Not.Contain("Corrected"), Id + " is a later pull request's and not begun");
             }
             string Points = Section(Plan, "Decision points");
             foreach (string Point in new[] { "V050-D1", "V050-D2" })
@@ -289,10 +290,8 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Cells(Points, Point)[2], Does.StartWith("**Deferred:**").And.Not.Contain("Implemented").And.Not.Contain("Approved"), Point + " stays deferred");
             }
-            foreach (string Point in new[] { "V050-D6", "V050-D7", "V050-D8" })
-            {
-                Assert.That(Cells(Points, Point)[2], Does.Match(@"^\*\*Approved\*\* for PR [35]\b").And.Not.Contain("Implemented"), Point + " is approved and not begun");
-            }
+            // (V050-D6 and V050-D7 are implemented since D173: the test below)
+            Assert.That(Cells(Points, "V050-D8")[2], Does.Match(@"^\*\*Approved\*\* for PR 5\b").And.Not.Contain("Implemented"), "V050-D8 is approved and not begun");
             // no time is captured for a run or a check: D171 (6) stays open, and PR 2 says so of itself
             Assert.That(Section(Plan, "The clock (PR 1)"), Does.Contain("**No time is captured once for a run.**"));
             Assert.That(Section(Plan, "Bounded monitoring requests (PR 2)"), Does.Contain("no time is captured for a check (D171 (6) stays open and not implemented)")
@@ -329,9 +328,79 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Lines.Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§FQ"));
             Assert.That(Stated, Does.Contain("No request went to recreation.gov").And.Contain("D171 (6)"));
 
-            // the current state: PR #214 complete with its commits, PR #215 this state's, its merge owed to the next record
+            // the current state: PR #214 and, since §FQ, PR #215 complete with their commits
             string Changes = Section(Current(), "Changes on `master` since `v0.4.0`");
-            Assert.That(Changes, Does.Contain("PR #214 (`e5b05b5`, merged as `855eae9`); §FO.").And.Contain("PR #215; §FP.").And.Contain("PR #214's in §FP; PR #215's is owed to the next record."));
+            Assert.That(Changes, Does.Contain("PR #214 (`e5b05b5`, merged as `855eae9`); §FO.").And.Contain("PR #215 (`1a56a84`, merged as `e15e1ba`); §FP."));
+        }
+
+        // ---- v0.5.0's PR 3, configuration and date normalization (D173, record §FQ) ----
+
+        [Test]
+        public void V050sPr3_IsRecordedAsWhatItCorrected_AndTheDeferredDecisionsStayDeferred()
+        {
+            string Plan = Read("docs", "ai-context", "v0.5.0-plan.md");
+            string Findings = Section(Plan, "Findings");
+            Assert.That(Cells(Findings, "SA-06")[4], Does.StartWith("**Corrected by PR 3** (D173, §FQ): a missing value or one below 1 is searched as 1"));
+            // of SA-08 only what V050-D7 approved: the culture's reading stays for the other spellings, and the record says so
+            Assert.That(Cells(Findings, "SA-08")[4], Does.StartWith("**Corrected by PR 3** (D173, §FQ), the approved part:").And.Contain("keeps the culture's reading (the compatibility fallback)"));
+            foreach (string Id in new[] { "SA-04", "SA-05", "SA-13" })
+            {
+                Assert.That(Cells(Findings, Id)[4], Does.StartWith("**Deferred.**"), Id + " stays deferred");
+            }
+            string Points = Section(Plan, "Decision points");
+            foreach (string Point in new[] { "V050-D6", "V050-D7" })
+            {
+                Assert.That(Cells(Points, Point)[2], Does.StartWith("**Approved** for PR 3").And.EndWith("**Implemented** (D173, §FQ)"), Point + " is implemented");
+            }
+            foreach (string Point in new[] { "V050-D3", "V050-D4", "V050-D5" })
+            {
+                Assert.That(Cells(Points, Point)[2], Does.StartWith("**Deferred:**").And.Not.Contain("Implemented").And.Not.Contain("Approved"), Point + " stays deferred");
+            }
+            // what PR 3 says of itself: no file rewritten, an ISO date never handed on, no time captured, nothing deferred taken
+            // up, the fallback not promised, TD-82 left alone
+            string Section3 = Section(Plan, "Configuration and date normalization (PR 3)");
+            Assert.That(Section3, Does.Contain("No file is rewritten, nothing is migrated and no other setting's default changed")
+                .And.Contain("is no date and is never handed to another reading")
+                .And.Contain("no time is captured for a run or a check (D171 (6) stays open and not implemented)")
+                .And.Contain("V050-D3, V050-D4 and V050-D5 stay deferred").And.Contain("none is promised").And.Contain("TD-82 is untouched"));
+            Assert.That(Section(Plan, "The clock (PR 1)"), Does.Contain("**No time is captured once for a run.**"));
+            // the validation's sentence is written once in the code, and the records quote it as it is
+            Assert.That(Section3, Does.Contain("\"" + CampertronLibrary.function.Base.ConfigValidation.ConsecutiveDaysBelowOneMessage + "\""));
+            Assert.That(Read("docs", "ai-context", "business-rules-settings.md"), Does.Contain("\"" + CampertronLibrary.function.Base.ConfigValidation.ConsecutiveDaysBelowOneMessage + "\"")
+                .And.Not.Contain("`DateNotIso`, `DateCultureDependent`"), "the settings rules say the sentence and list no code that no longer exists");
+
+            // the debt: nothing closed or opened by PR 3; what is left of the request loop stays an open item
+            string Debt = Read("docs", "ai-context", "technical-debt.md");
+            Assert.That((Cells(Debt, "TD-82")[3], Debt.Contains("\n### TD-82\n", StringComparison.Ordinal)), Is.EqualTo(("open", true)));
+            Assert.That(Cells(Debt, "TD-55")[3], Does.StartWith("open"));
+            Assert.That(Debt, Does.Not.Contain("| TD-83 |"), "PR 3 records no new item");
+
+            // the record: PR #215's completion with its full identities, and nothing of this pull request's own checks or merge
+            string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
+            Match Record_ = Regex.Match(Records, @"\n### FQ\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            Assert.That(Record_.Success, Is.True, "the record §FQ exists");
+            string[] Lines = Record_.Groups[1].Value.Split('\n');
+            string Completion = Lines.Single(L => L.StartsWith("**PR #215's completion** [V]", StringComparison.Ordinal));
+            Assert.That(Completion, Does.Contain("1a56a84fae19e398c01d5f029cf9f33f86d0ea18").And.Contain("08c72148176be737dffde7343549f71f98e49269")
+                .And.Contain("e15e1bab29b19b5f14d140830ea2b22a11b06590").And.Contain("c2d1f93e84a29bf5fd5be14bcbcdd4852749a691")
+                .And.Contain("CI #502 (47572877934").And.Contain("Release dry run #212 (47572877888").And.Contain("CI #503 (47574536130")
+                .And.Contain("attempt 1").And.Contain("nothing published"));
+            // (a row of the table of negative controls quotes a mutation and is no statement of the record)
+            string Stated = string.Join("\n", Lines.Where(L => !L.StartsWith("| ", StringComparison.Ordinal)));
+            Assert.That(Regex.IsMatch(Stated, @"PR #216\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§FQ cannot know its own pull request's checks or merge");
+            Assert.That(Lines.Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§FR"));
+            Assert.That(Stated, Does.Contain("No request went to recreation.gov").And.Contain("D171 (6)").And.Contain("no native Windows or macOS run"));
+
+            // the current state: PR #215 complete with its commits, PR #216 this state's, its merge owed to the next record
+            string Changes = Section(Current(), "Changes on `master` since `v0.4.0`");
+            Assert.That(Changes, Does.Contain("PR #215 (`1a56a84`, merged as `e15e1ba`); §FP.").And.Contain("PR #216; §FQ.").And.Contain("PR #215's in §FQ; PR #216's is owed to the next record."));
+
+            // the two user documents say the behavior in a user's words, name no unpublished version and no internal name
+            // (DocumentationTests reads every guide for those)
+            string Searches = Read("docs", "searches.md"), Examples = Read("examples", "0.1", "README.md");
+            Assert.That(Searches, Does.Contain("Written that way a date is the same day on every computer.").And.Contain("is searched as 1. A warning says so, and the file is not changed."));
+            Assert.That(Examples, Does.Contain("written that way a date is the same day on every computer").And.Contain("A file without it, or with a number below `1`, is searched as `1`.")
+                .And.Not.Contain("Campertron reads these dates with your computer's regional settings"), "the examples page no longer says every date follows the regional settings");
         }
 
         // ---- the records' links and what they name ----

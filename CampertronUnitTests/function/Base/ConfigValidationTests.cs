@@ -276,11 +276,21 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Check(NoDays), Is.EqualTo(new[] { (ConfigCode.NoWeekdays, ConfigSeverity.Warning, (string?)null) }));
             Assert.That(Check(With("consecutiveDays", "0")), Is.EqualTo(new[] { (ConfigCode.ConsecutiveDaysBelowOne, ConfigSeverity.Warning, (string?)"consecutiveDays") }));
-            Assert.That(ConfigValidation.ValidateSearch(With("consecutiveDays", "0"), "Trip.yaml", Now, OutputType.Email).Single().Message,
-                Does.Contain("recorded as reported although no email shows them"));
-            Assert.That(ConfigValidation.ValidateSearch(With("consecutiveDays", "0"), "Trip.yaml", Now, OutputType.Ntfy).Single().Message,
-                Is.EqualTo("consecutiveDays is below 1: no result is shown, and with outputTo: Ntfy the openings it finds are recorded as reported although no notification shows them."),
-                "a check that no provider failed records the run's other hits too (Load.ReportResults; NotificationDeliveryTests' remainder)");
+            // v0.5.0's PR 3 (V050-D6): the search uses 1, so the warning says that, the same for every output, and no longer
+            // that nothing is shown or that openings are recorded without being shown
+            foreach (OutputType? Output in new OutputType?[] { null, OutputType.Console, OutputType.HtmlFile, OutputType.Email, OutputType.Ntfy })
+            {
+                foreach (string Value in new[] { "0", "-1", "-2147483648" })
+                {
+                    Assert.That(ConfigValidation.ValidateSearch(With("consecutiveDays", Value), "Trip.yaml", Now, Output).Single().Message,
+                        Is.EqualTo("consecutiveDays is missing or below 1: the search uses 1 and shows single nights."), Value + " with " + Output);
+                }
+                ConfigDiagnostic Missing = ConfigValidation.ValidateSearch(Search.Replace("consecutiveDays: 1\n", string.Empty), "Trip.yaml", Now, Output).Single();
+                Assert.That((Missing.Code, Missing.Severity, Missing.Message), Is.EqualTo((ConfigCode.ConsecutiveDaysBelowOne, ConfigSeverity.Warning,
+                    "consecutiveDays is missing or below 1: the search uses 1 and shows single nights.")), "a file without the key, with " + Output);
+                Assert.That(ConfigValidation.ValidateSearch(With("consecutiveDays", "2"), "Trip.yaml", Now, Output), Is.Empty);
+                Assert.That(ConfigValidation.ValidateSearch(Search, "Trip.yaml", Now, Output), Is.Empty, "1 says nothing");
+            }
             Assert.That(Check(With("searchValue", "0")), Is.EqualTo(new[] { (ConfigCode.SearchValueZero, ConfigSeverity.Warning, (string?)"searchValue") }));
             Assert.That(Check(With("searchValue", "400")), Is.EqualTo(new[] { (ConfigCode.SearchBeyondTwelveMonths, ConfigSeverity.Warning, (string?)"searchValue") }));
             Write("Trip.yaml", With("searchValue", "0"));
@@ -355,9 +365,65 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Check(Specific("['11/20/2026']")), Is.EqualTo(new[] { (ConfigCode.DateNotIso, ConfigSeverity.Warning, (string?)"searchValueDates") }));
             CultureInfo.CurrentCulture = new CultureInfo("en-GB");
             Assert.That(Check(Specific("['11/20/2026']")), Is.EqualTo(new[] { (ConfigCode.DateInvalid, ConfigSeverity.Warning, (string?)"searchValueDates") }), "the same text is no date in en-GB");
-            CultureInfo.CurrentCulture = new CultureInfo("th-TH");
-            Assert.That(Check(Specific("[2026-12-20]")), Is.EqualTo(new[] { (ConfigCode.DateCultureDependent, ConfigSeverity.Warning, (string?)"searchValueDates") }),
-                "th-TH reads it with the Thai Buddhist calendar");
+            // v0.5.0's PR 3 (V050-D7): yyyy-MM-dd is the same day in every culture, so nothing is said of it any more
+            // (th-TH read it with the Thai Buddhist calendar, fa-IR with the Persian one)
+            foreach (string Name in new[] { "th-TH", "fa-IR", "de-DE", "" })
+            {
+                CultureInfo.CurrentCulture = Name == "" ? CultureInfo.InvariantCulture : new CultureInfo(Name);
+                Assert.That(Check(Specific("[2026-12-20]")), Is.Empty, Name);
+            }
+        }
+
+        // v0.5.0's PR 3 (V050-D7, D173): the validation reads a written date with the search's own reader (SearchDateText),
+        // so it says of a date what the search does with it, in every culture: nothing of yyyy-MM-dd; of a text that only
+        // begins year first that it is not written exactly so (it is read without the culture); of any other text that its
+        // reading depends on the computer; and of a date that does not exist that it is no date (th-TH and fa-IR read
+        // some as days of their own calendars before)
+        [TestCase("en-US")]
+        [TestCase("de-DE")]
+        [TestCase("th-TH")]
+        [TestCase("fa-IR")]
+        [TestCase("")]
+        public void AWrittenDate_IsJudgedAsTheSearchReadsIt_InEveryCulture(string CultureName)
+        {
+            CultureInfo.CurrentCulture = CultureName == "" ? CultureInfo.InvariantCulture : new CultureInfo(CultureName);
+            string Specific(string List) => With("searchBy", "SpecificDates").Replace("searchValueDates: []", "searchValueDates: " + List);
+            string Until(string List) => With("searchBy", "Until").Replace("searchValueDates: []", "searchValueDates: " + List);
+            string Range(string List) => With("searchBy", "StartEndDate").Replace("searchValueDates: []", "searchValueDates: " + List);
+
+            Assert.That(Check(Specific("[2026-12-20, 2028-02-29]")), Is.EqualTo(new[] { (ConfigCode.SearchBeyondTwelveMonths, ConfigSeverity.Warning, (string?)"searchValueDates") }),
+                "the leap day is a date (th-TH refused it), and it is 15 months ahead of the test's clock");
+            Assert.That(Check(Until("[2026-12-20]")), Is.Empty);
+            Assert.That(Check(Range("[2026-12-20, 2026-12-24]")), Is.Empty);
+
+            foreach (string Written in new[] { "'2026-12-5'", "'2026-12-05 14:30'", "' 2026-12-05'", "'2026-12-05T00:00:00Z'" })
+            {
+                ConfigDiagnostic NotExactly = ConfigValidation.ValidateSearch(Specific("[" + Written + "]"), "Trip.yaml", Now).Single();
+                Assert.That((NotExactly.Code, NotExactly.Severity, NotExactly.Key, NotExactly.Index), Is.EqualTo((ConfigCode.DateNotIso, ConfigSeverity.Warning, "searchValueDates", (int?)0)), Written);
+                Assert.That(NotExactly.Message, Is.EqualTo("searchValueDates item 1 is not written exactly as yyyy-MM-dd: it is read as year, month and day in that order, and a time of day in it is not used."), Written);
+            }
+
+            foreach (string Impossible in new[] { "2026-02-30", "2027-02-29", "2026-13-01", "'2026-2-30'", "'2027-02-29 10:00'" })
+            {
+                Assert.That(Check(Specific("[" + Impossible + "]")), Is.EqualTo(new[] { (ConfigCode.DateInvalid, ConfigSeverity.Warning, (string?)"searchValueDates") }), Impossible + ": ignored by the search");
+                Assert.That(Check(Until("[" + Impossible + "]")), Is.EqualTo(new[] { (ConfigCode.DateInvalid, ConfigSeverity.Error, (string?)"searchValueDates") }), Impossible + ": an Until search needs its date");
+            }
+
+            // the two ends compared as days: the same day at two times is the same date
+            Assert.That(Check(Range("['2026-12-20 08:00', '2026-12-20 20:00']")).Select(D => D.Item1), Is.EqualTo(new[] { ConfigCode.DateNotIso, ConfigCode.DateNotIso, ConfigCode.DatesEqual }));
+            Assert.That(Check(Range("['2026-12-20 20:00', '2026-12-21 08:00']")).Select(D => D.Item1), Is.EqualTo(new[] { ConfigCode.DateNotIso, ConfigCode.DateNotIso }));
+        }
+
+        // the compatibility reading keeps its warning and its words: it is the only reading that depends on the computer
+        [Test]
+        public void ADateInAnOlderSpelling_KeepsItsWarning_ThatItsReadingDependsOnTheComputer()
+        {
+            string Specific(string List) => With("searchBy", "SpecificDates").Replace("searchValueDates: []", "searchValueDates: " + List);
+            ConfigDiagnostic Older = ConfigValidation.ValidateSearch(Specific("['11/20/2026']"), "Trip.yaml", Now).Single();
+            Assert.That(Older.Message, Is.EqualTo("searchValueDates item 1 is not written as yyyy-MM-dd: it is read with this computer's date format, which another computer may read differently."));
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+            Assert.That(Check(Specific("['20.11.2026']")), Is.EqualTo(new[] { (ConfigCode.DateNotIso, ConfigSeverity.Warning, (string?)"searchValueDates") }));
+            Assert.That(Check(Specific("['11/20/2026']")), Is.EqualTo(new[] { (ConfigCode.DateInvalid, ConfigSeverity.Warning, (string?)"searchValueDates") }), "no date in de-DE, as before");
         }
 
         [Test]
@@ -423,7 +489,7 @@ namespace CampertronUnitTests.function.Base
                 "WebHostEmpty", "WebHostInvalid", "WebProxyEmpty", "WebProxyInvalid",
                 "SearchDisabled", "DisplayNameMissing", "CampgroundIdMissing", "CampgroundIdNotNumeric", "TotalHumansMissing", "SearchValueNegative", "SearchValueZero",
                 "SearchWindowOutOfRange", "SearchBeyondTwelveMonths", "SearchDatesMissing", "SearchDatesTooFew", "SearchDatesExtra", "DateInvalid", "DateNotIso",
-                "DateCultureDependent", "DatesEqual", "DatesReversed", "DateInPast", "NoWeekdays", "ConsecutiveDaysBelowOne", "ListItemNull", "ListItemEmpty",
+                "DatesEqual", "DatesReversed", "DateInPast", "NoWeekdays", "ConsecutiveDaysBelowOne", "ListItemNull", "ListItemEmpty",
                 "FilterMatchingInvalid", "NoSearchFiles", "NoEnabledSearch", "MonitoringNoSearch", "MonitoringSearchRefused"
             }));
             Assert.That(Enum.GetNames<ConfigSeverity>(), Is.EqualTo(new[] { "Info", "Warning", "Error" }));

@@ -299,6 +299,36 @@ namespace CampertronUnitTests.function.Interactive
             AssertNoCanary(Receiving, Sent);
         }
 
+        // v0.5.0's PR 3 (V050-D6, V050-D7, D173): Beam carries a search file as its text. A file without consecutiveDays
+        // (the other tests' Trip.yaml has none either), with one below 1, and with dates in older spellings arrives byte
+        // for byte: nothing normalizes it at the sender, on the way or at the receiver's import, the sender's file is as it
+        // was, and what arrived is the same search of single nights there
+        [TestCase("", 0)]
+        [TestCase("consecutiveDays: 0\n", 0)]
+        [TestCase("consecutiveDays: -2\n", -2)]
+        [TestCase("consecutiveDays: 1\n", 1)]
+        public async Task ConsoleToConsole_ASearchFile_IsCarriedAsItsText_WithTheNightsAndTheDatesItHas(string Nights, int Read)
+        {
+            string Text = "# a trip\ndisplayName: Trip\nautoRun: true\ncampgroundID: '232447'\ntotalHumans: 2\nsearchBy: SpecificDates\nsearchValue: 0\nsearchValueDates:\n" +
+                "- 2027-06-05\n- '2027-6-7'\n- 6/11/2027\n- 2027-02-30\n" + Nights;
+            File.WriteAllText(Path.Join(Sender, "Trip.yaml"), Text);
+            int Port = Free();
+            (MenuTerminal Receiving, Func<MenuTerminal> Sending, Func<Task<int>> SenderRun) = ConsoleToConsole(Port,
+                new object[] { P(W.ContinueSend) },
+                new object[] { P(W.ShowPreview), P(W.ApplyChoice), Yes });
+
+            Assert.That(await Console_(Receiving, Receiver).WaitAsync(BeamTesting.Guard), Is.Zero);
+            Assert.That(await SenderRun().WaitAsync(BeamTesting.Guard), Is.Zero);
+
+            Assert.That(Receiving.Texts, Does.Contain("Info: " + TransferImportWording.Applied));
+            Assert.That(File.ReadAllText(Path.Join(Receiver, "Trip.yaml")), Is.EqualTo(Text), "what arrived is the sender's text");
+            Assert.That(File.ReadAllText(Path.Join(Sender, "Trip.yaml")), Is.EqualTo(Text), "a send rewrites no search file");
+            CampertronConfig Arrived = Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(Receiver, "Trip.yaml")))!;
+            Assert.That((Arrived.ConsecutiveDays, Arrived.EffectiveConsecutiveDays), Is.EqualTo((Read, 1)));
+            Assert.That(Arrived.SearchValueDates, Is.EqualTo(new[] { "2027-06-05", "2027-6-7", "6/11/2027", "2027-02-30" }), "the dates as written");
+            AssertNoCanary(Receiving, Sending());
+        }
+
         [Test]
         public async Task ConsoleToConsole_APartialSelection_WithOneSecret_IsEncryptedForTheTransfer_AndTheSecretGoesIntoAProtectedFile()
         {

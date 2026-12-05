@@ -263,15 +263,25 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             Assert.That(Set(Run.RunData), Is.EqualTo(Day(Watchman, 0, 3, 4)));
         }
 
-        // business-rules §4, unchanged: with consecutiveDays 0 or below the hits are in the run's set but not in the output
+        // business-rules §4 since v0.5.0's PR 3 (V050-D6, SA-06): consecutiveDays 0 or below is 1. Until then its hits were
+        // in the run's set but not in the output (ConsecutiveDaysBelowOne_KeepsItsHitsInTheRunSet_ButNotInTheOutput): now
+        // the output is the output of the same search with 1, value for value, and the run's set is what it shows
         [TestCase(0)]
         [TestCase(-1)]
-        public void ConsecutiveDaysBelowOne_KeepsItsHitsInTheRunSet_ButNotInTheOutput(int ConsecutiveDays)
+        [TestCase(int.MinValue)]
+        public void ConsecutiveDaysBelowOne_IsOne_TheSameOutputAndTheSameRunSet(int ConsecutiveDays)
         {
-            var Months = this.Months(new[] { new[] { 3, 4 } }, Array.Empty<int[]>());
-            Outcome Run = InOrder(Months, Config(OutputType.Console), Search("no output", Watchman, ConsecutiveDays));
-            Assert.That(Hits(Run.Streams["no output"]), Is.Empty);
-            Assert.That(Set(Run.RunData), Is.EqualTo(Day(Watchman, 0, 3, 4)));
+            var Months = this.Months(new[] { new[] { 3, 4 }, new[] { 4, 10 } }, Array.Empty<int[]>());
+            foreach (OutputType Output in new[] { OutputType.Console, OutputType.HtmlFile, OutputType.UnitTest })
+            {
+                Outcome Run = InOrder(Months, Config(Output), Search("single nights", Watchman, ConsecutiveDays));
+                Outcome One = InOrder(Months, Config(Output), Search("single nights", Watchman, 1));
+                Assert.That(Text(Run.Streams["single nights"]), Is.EqualTo(Text(One.Streams["single nights"])), Output.ToString());
+                Assert.That(Hits(Run.Streams["single nights"]), Is.EqualTo(Day(Watchman, 0, 3, 4).Concat(Day(Watchman, 1, 4, 10)).OrderBy(p => p, StringComparer.Ordinal)), Output.ToString());
+                Assert.That(Set(Run.RunData), Is.EqualTo(Set(One.RunData)), Output.ToString());
+                Assert.That(Set(Run.RunData), Is.EqualTo(Hits(Run.Streams["single nights"])), "the run's set is what the output shows: no hidden hit");
+                Assert.That(Run.Streams["single nights"].Where(p => p.Kind == ConsoleConfig.OutputKind.SearchHeader).Select(p => p.Metadata!.ConsecutiveDays), Is.All.EqualTo(1));
+            }
         }
 
         // ---- every search gets what it gets alone, and the run's set is the union of the searches' own final hits ----

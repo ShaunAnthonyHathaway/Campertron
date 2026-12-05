@@ -267,7 +267,7 @@ namespace CampertronGUITests
             Assert.That(Alpha.ConsecutiveDays.MessageText, Is.EqualTo("Error: Enter a whole number of nights, such as 1."));
             Assert.That(Save.IsEffectivelyEnabled, Is.False);
             Type(Find<TextBox>(Window, "ConsecutiveDaysBox"), "0");
-            Assert.That(Alpha.ConsecutiveDays.MessageText, Does.StartWith("Warning: consecutiveDays is below 1"));
+            Assert.That(Alpha.ConsecutiveDays.MessageText, Is.EqualTo("Warning: consecutiveDays is missing or below 1: the search uses 1 and shows single nights."));
             Assert.That(Save.IsEffectivelyEnabled, Is.True, "a warning does not block");
 
             // searchBy Until reads its date (an unreadable SpecificDates date is only skipped): enabled, an error at the item

@@ -136,5 +136,74 @@ namespace CampertronUnitTests.function.Transfer
                 Directory.Delete(Sender, true);
             }
         }
+
+        // ---- v0.5.0's PR 3 (V050-D6, V050-D7, D173): an Export and an Import carry a search file as its text ----
+        // A file without consecutiveDays, with one below 1, or with dates in an older spelling leaves and arrives byte for
+        // byte: nothing normalizes it on the way, and at the receiver it is the same search, read by the same rules (1 night;
+        // the written dates by SearchDateText). Beam sends the Export's package and the receiver imports it the same way
+        // (ER-50; its own end-to-end test: InteractiveBeamTests). Temporary folders only.
+
+        private static readonly DateTime SearchTextNow = new DateTime(2026, 11, 15, 12, 0, 0, DateTimeKind.Local);
+
+        private const string SearchTextHead = "# a trip\r\ndisplayName: Trip   # kept\nautoRun: true\ncampgroundID: '232447'\ntotalHumans: 2\n" +
+            "showMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\n";
+
+        private static readonly (string Name, string Text, int Read)[] SearchTextFiles =
+        {
+            ("Missing.yaml", SearchTextHead + "searchBy: DaysOut\nsearchValue: 7\n", 0),
+            ("Zero.yaml", SearchTextHead + "searchBy: DaysOut\nsearchValue: 7\nconsecutiveDays: 0   # none\n", 0),
+            ("Negative.yaml", SearchTextHead + "searchBy: DaysOut\nsearchValue: 7\nconsecutiveDays: -2\n", -2),
+            ("Dates.yaml", SearchTextHead + "searchBy: SpecificDates\nsearchValue: 0\nsearchValueDates:\n- 2027-06-05\n- '2027-6-7'\n- 2027-06-09 14:30\n- 6/11/2027\n- 2027-02-30\nconsecutiveDays: 1\n", 1),
+        };
+
+        [Test]
+        public void AnExportAndAnImport_CarryASearchFileAsItsText_AndItIsTheSameSearchAtTheReceiver()
+        {
+            string Sender = Path.Join(Folder, "..", Path.GetFileName(Folder) + "-sender");
+            Directory.CreateDirectory(Sender);
+            try
+            {
+                foreach (var (Name, Text, _) in SearchTextFiles)
+                {
+                    File.WriteAllText(Path.Join(Sender, Name), Text);
+                }
+                TransferExportResult Exported = TransferExport.Build(Sender, new TransferExportSelection { Searches = SearchTextFiles.Select(F => F.Name).OrderBy(N => N, StringComparer.Ordinal).ToArray() }, null, ExportedBy);
+                Assert.That(Exported.Failure, Is.Null);
+                TransferReadResult Package_ = Read(Exported.Package!);
+                Assert.That(Package_.Failure, Is.Null);
+                foreach (var (Name, Text, _) in SearchTextFiles)
+                {
+                    Assert.That(Package_.Package!.Entries.Single(E => E.Name == Name).Text, Is.EqualTo(Text), Name + " in the package");
+                    Assert.That(File.ReadAllText(Path.Join(Sender, Name)), Is.EqualTo(Text), "an export rewrites no file of the sender");
+                }
+
+                Import(Package_.Package!);
+
+                foreach (var (Name, Text, Read) in SearchTextFiles)
+                {
+                    Assert.That(Read_(Name), Is.EqualTo(Text), Name + " at the receiver, byte for byte");
+                    CampertronConfig Arrived = Yaml.LoadSettingsText<CampertronConfig>(Read_(Name))!;
+                    Assert.That((Arrived.ConsecutiveDays, Arrived.EffectiveConsecutiveDays), Is.EqualTo((Read, 1)), Name);
+                    Assert.That(ConfigValidation.ValidateFile(In(Name), SearchTextNow).Any(D => D.Code == ConfigCode.ConsecutiveDaysBelowOne), Is.EqualTo(Read < 1), Name);
+                }
+                CampertronConfig Dates = Yaml.LoadSettingsText<CampertronConfig>(Read_("Dates.yaml"))!;
+                var Culture = System.Globalization.CultureInfo.CurrentCulture;
+                try
+                {
+                    System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("en-US");
+                    Dates.GenerateSearchData(SearchTextNow, (Action<string>?)null);
+                    Assert.That(Dates.GetSearchDates(), Is.EqualTo(new[] { new DateTime(2027, 6, 5), new DateTime(2027, 6, 7), new DateTime(2027, 6, 9), new DateTime(2027, 6, 11) }),
+                        "the written dates are read at the receiver as they are anywhere: each a day, the one that does not exist ignored");
+                }
+                finally
+                {
+                    System.Globalization.CultureInfo.CurrentCulture = Culture;
+                }
+            }
+            finally
+            {
+                Directory.Delete(Sender, true);
+            }
+        }
     }
 }

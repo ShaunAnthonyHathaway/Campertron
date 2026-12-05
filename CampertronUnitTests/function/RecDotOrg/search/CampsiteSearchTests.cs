@@ -364,18 +364,35 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             Assert.That(Keys(Search.Openings), Is.EquivalentTo(Keys(CampsiteSearch.OpeningsOf(ConsoleStream(File1, OutputType.Console, Months), CancellationToken.None, out _))));
         }
 
-        [Test]
-        public void ConsecutiveDaysBelowOne_ShowsNothing_AsTheConsole()
+        // v0.5.0's PR 3 (V050-D6, SA-06): a search file without consecutiveDays, or with one below 1, is a search of single
+        // nights. Until then it showed nothing (ConsecutiveDaysBelowOne_ShowsNothing_AsTheConsole). The manual search
+        // gives it exactly what it gives the same file with consecutiveDays 1: the same openings, campsites and state, 1
+        // as its nights; the validation's warning stays, and says what the search does
+        [TestCase(null)]
+        [TestCase(0)]
+        [TestCase(-1)]
+        [TestCase(-30)]
+        public void ConsecutiveDaysMissingOrBelowOne_IsASearchOfSingleNights_AsTheSameFileWithOne(int? Consecutive)
         {
-            string File1 = WriteSearch("Zero.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(9), Consecutive: 0);
-            AnswerMonths(SearchFixture.Watchman, Sites, (Id, Day) => true, MonthA);
+            string One = WriteSearch("One.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(9), Consecutive: 1, DisplayName: "Trip");
+            string Low = WriteSearch("Low.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(9), Consecutive: Consecutive, DisplayName: "Trip");
+            AnswerMonths(SearchFixture.Watchman, Sites, (Id, Day) => Id != Sites[1] && Day % 3 != 0, MonthA);
 
-            SearchRunPlan Plan = PlanOf(File1);
+            SearchRunPlan Plan = PlanOf(Low);
             SearchResult Search = RunOf(Plan).Searches.Single();
+            SearchResult Reference = RunOf(PlanOf(One)).Searches.Single();
 
-            Assert.That(Plan.Entries.Single().Diagnostics.Select(D => D.Code), Does.Contain(ConfigCode.ConsecutiveDaysBelowOne));
-            Assert.That(Search.Openings, Is.Empty);
+            ConfigDiagnostic Warning = Plan.Entries.Single().Diagnostics.Single(D => D.Code == ConfigCode.ConsecutiveDaysBelowOne);
+            Assert.That((Warning.Severity, Warning.Message), Is.EqualTo((ConfigSeverity.Warning, "consecutiveDays is missing or below 1: the search uses 1 and shows single nights.")));
+            Assert.That(Plan.Entries.Single().ConsecutiveNights, Is.EqualTo(1));
             Assert.That(Search.State, Is.EqualTo(SearchState.Complete));
+            Assert.That(Search.ConsecutiveNights, Is.EqualTo(1));
+            Assert.That(Reference.Openings, Is.Not.Empty, "the reference has openings to compare");
+            Assert.That(Keys(Search.Openings), Is.EqualTo(Keys(Reference.Openings)), "every opening, in the same order");
+            Assert.That(Search.Openings.Select(O => O.Night), Is.All.Matches<DateTime>(D => D >= MonthA && D <= MonthA.AddDays(9)));
+            Assert.That(Search.Sites.Select(S => (S.CampsiteId, S.Stays.Count)), Is.EqualTo(Reference.Sites.Select(S => (S.CampsiteId, S.Stays.Count))));
+            Assert.That(Search.AcrossStays, Is.Empty, "single nights: no stay is built");
+            Assert.That(File.ReadAllText(Path.Join(ConfigPath, Low)), Does.Not.Contain("consecutiveDays: 1"), "the file is as it was written");
         }
 
         [Test]

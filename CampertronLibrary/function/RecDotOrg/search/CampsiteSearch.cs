@@ -205,7 +205,7 @@ namespace CampertronLibrary.function.RecDotOrg.search
 
         private static SearchPlanEntry Entry(string FileName, SearchPlanState State, CampertronConfig? Loaded, SearchIssue? Problem,
             IEnumerable<ConfigDiagnostic>? Diagnostics = null, CampertronConfig? Snapshot = null) =>
-            new SearchPlanEntry(FileName, State, Loaded?.DisplayName, Loaded?.AutoRun ?? false, Loaded?.CampgroundID, Loaded?.ConsecutiveDays ?? 0,
+            new SearchPlanEntry(FileName, State, Loaded?.DisplayName, Loaded?.AutoRun ?? false, Loaded?.CampgroundID, Loaded?.EffectiveConsecutiveDays ?? 0,
                 SearchLists.Of(Diagnostics ?? Array.Empty<ConfigDiagnostic>()),
                 Problem == null ? SearchLists.Empty<SearchIssue>() : SearchLists.Of(new[] { Problem }), Snapshot);
 

@@ -176,8 +176,10 @@ namespace CampertronLibrary.function.RecDotOrg.api
                 }
             }
             //filter consecutive days: at one campsite (stayAtOneCampsite, the only rule before TD-65), or across campsites
-            //(TD-65, D160: the default, also of a search file without the key)
-            if (CampgroundConfig.ConsecutiveDays > 1)
+            //(TD-65, D160: the default, also of a search file without the key). The nights asked for are the search's
+            //effective ones everywhere here (v0.5.0's PR 3, V050-D6): a file without consecutiveDays, or with one below 1,
+            //is a search of single nights, shown, counted and recorded as any other
+            if (CampgroundConfig.EffectiveConsecutiveDays > 1)
             {
                 SearchHits = CampgroundConfig.StayAtOneCampsite
                     ? FilterConsecutiveDays(CampgroundConfig, config, SearchHits, ref ConsoleResultHolder, Host, RunData.Now)
@@ -258,7 +260,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
             }
             //the month's header follows the fetch (nothing is added to the output while a month is fetched, so the
             //console's output is the same as when it came first)
-            if (CampgroundConfig.ConsecutiveDays == 1)
+            if (CampgroundConfig.EffectiveConsecutiveDays == 1)
             {
                 ConsoleResultHolder.AddRange(MonthHeaderValues(Pdt));
             }
@@ -309,7 +311,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     counter++;
                 }
             }
-            if (CampgroundConfig.ConsecutiveDays == 1)
+            if (CampgroundConfig.EffectiveConsecutiveDays == 1)
             {
                 if (HitCounter == 0)
                 {
@@ -400,7 +402,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
                 //prevents duplicate notifications: the unattended monitoring only (Load.UsesNotificationHistory). A search of
                 //consecutive nights keeps its notified nights here: its stays are built from every night first, and a stay
                 //is dropped only when every night of it was notified (FilterConsecutiveDays, TD-61)
-                (CampgroundConfig.ConsecutiveDays > 1 || Load.UsesNotificationHistory(InternalConfig) == false || Directory.Exists(NotificationPath) == false))
+                (CampgroundConfig.EffectiveConsecutiveDays > 1 || Load.UsesNotificationHistory(InternalConfig) == false || Directory.Exists(NotificationPath) == false))
             {
                 //store the entry
                 AvailableData ThisAvailableData = new AvailableData();
@@ -411,7 +413,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
                 //get property values to show
                 string? Checkin = ThisEntry.CampsiteAttributeLists.AttValuePair.Where(p => p.AttributeName == "Checkin Time").Select(p => p.AttributeValue).FirstOrDefault() ?? "";
                 string? Checkout = ThisEntry.CampsiteAttributeLists.AttValuePair.Where(p => p.AttributeName == "Checkout Time").Select(p => p.AttributeValue).FirstOrDefault() ?? "";
-                if (CampgroundConfig.ConsecutiveDays != 1)
+                if (CampgroundConfig.EffectiveConsecutiveDays != 1)
                 {
                     ThisAvailableData.ConsoleData.AddRange(AvailabilityValues(ThisEntry, Checkin, Checkout, true));
                 }
@@ -459,7 +461,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
             //each night's openings once, in StayOrder: every hit is read once, whatever the number of stays
             ILookup<DateTime, AvailableData> ByNight = Hits.ToLookup(p => p.HitDate.Date);
             List<AvailableData> Kept = new List<AvailableData>();
-            foreach (List<DateTime> Stay in Hits.Select(p => p.HitDate.Date).Distinct().ToList().GetConsecutiveDays(CampgroundConfig.ConsecutiveDays))
+            foreach (List<DateTime> Stay in Hits.Select(p => p.HitDate.Date).Distinct().ToList().GetConsecutiveDays(CampgroundConfig.EffectiveConsecutiveDays))
             {
                 Host?.ThrowIfCanceled();
                 List<AvailableData> Openings = Stay.SelectMany(Night => ByNight[Night]).ToList();
@@ -514,12 +516,12 @@ namespace CampertronLibrary.function.RecDotOrg.api
             //hold results for this campsite
             List<AvailableData> Filtered = new List<AvailableData>();
             //initial filter
-            var EntriesWithEnoughValues = SearchHits.GroupBy(p => p.CampsiteID).Where(p => p.Count() >= CampgroundConfig.ConsecutiveDays);
+            var EntriesWithEnoughValues = SearchHits.GroupBy(p => p.CampsiteID).Where(p => p.Count() >= CampgroundConfig.EffectiveConsecutiveDays);
             foreach (var ThisCampsiteData in EntriesWithEnoughValues)
             {
                 Host?.ThrowIfCanceled();
                 List<DateTime> UniqueDates = new List<DateTime>();
-                var ThisCampsiteDates = ThisCampsiteData.Select(p => p.HitDate).Distinct().ToList().GetConsecutiveDays(CampgroundConfig.ConsecutiveDays);
+                var ThisCampsiteDates = ThisCampsiteData.Select(p => p.HitDate).Distinct().ToList().GetConsecutiveDays(CampgroundConfig.EffectiveConsecutiveDays);
                 foreach (var ThisDateGroup in ThisCampsiteDates)
                 {
                     if (Load.UsesNotificationHistory(config) && ThisDateGroup.All(Night => Load.HasNotificationMarker(config, Night, ThisCampsiteData.Key)))
