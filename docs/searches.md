@@ -67,7 +67,7 @@ Things to know:
 
 - **Each night's campsites are listed.** A stay shows, for each of its nights, every campsite open that night. Campertron doesn't plan an itinerary and doesn't book: you choose a campsite for each night and book each on recreation.gov. When no single campsite covers the whole stay, it says "No one campsite is open every night of this stay: staying every night requires changing campsites between nights."
 - **Days of the week apply to each night.** A night on a day you didn't check has no opening, so it ends a stay.
-- **A search file without `stayAtOneCampsite`** is read as not checked. A search you wrote for version 0.3.0 or older with `consecutiveDays` of 2 or more therefore also finds stays that require changing campsites; add `stayAtOneCampsite: true`, or check the box, to see only stays at one campsite as before ([Upgrading](upgrading.md)).
+- **A search file without `stayAtOneCampsite`** is read as not checked: with `consecutiveDays` of 2 or more it also finds stays that require changing campsites. Add `stayAtOneCampsite: true`, or check the box, to see only stays at one campsite.
 - **With single nights the setting does nothing.**
 
 ## Filters

@@ -158,4 +158,4 @@ The pages fit a phone's screen and work without JavaScript: every action is a fo
 
 ## What was tested
 
-The web UI's automated tests run on Linux, with headless Chrome for the pages that update by themselves. On Windows and macOS, and in both container images, the release checks start web mode, check its answers, its pages behind the password and its stop; they don't sign in and use it there. Firefox, Safari, a real reverse proxy and a screen reader were not part of the tests ([Platform support](platforms.md)).
+The web UI's automated tests run on Linux, with headless Chrome for the pages that update by themselves. On Windows and macOS, and in both container images, the release checks start web mode, check its answers, its pages behind the password and its stop; they don't sign in and use it there. On Windows a person used its Beam with a Linux computer, in both directions. Firefox, Safari, a real reverse proxy and a screen reader were not part of the tests ([Platform support](platforms.md)).

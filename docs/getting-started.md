@@ -78,7 +78,7 @@ The desktop app, the web UI and the interactive console edit the same files with
 | Theme | System, Light, Dark | System, Light, Dark (kept by each browser) | none | none |
 | Shows the computer's paths | yes | never | yes | yes |
 
-The classic console is the console of earlier versions and is kept as it was: it searches every enabled search, refreshes the campground data, shows its configuration and, with `outputTo: Email` or `Ntfy`, monitors. Only it creates the example search, and only when it searches while no search file exists ([Searches](searches.md#the-example-search)).
+The classic console does a few things only: it searches every enabled search, refreshes the campground data, shows its configuration and, with `outputTo: Email` or `Ntfy`, monitors. Only it creates the example search, and only when it searches while no search file exists ([Searches](searches.md#the-example-search)).
 
 ## Next
 

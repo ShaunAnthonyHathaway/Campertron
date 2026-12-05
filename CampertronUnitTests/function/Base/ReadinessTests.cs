@@ -120,9 +120,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Guide, Does.Contain("| " + Port + " | the web UI, with `--web` | no: you publish it (`--publish`) |"));
             Assert.That(Guide, Does.Contain("Campertron publishes no port by itself, and the image doesn't declare one for Beam."));
             //since D166 the guide and the README name --monitor first, the explicit unattended start; the start without arguments
-            //still monitors, as the description says
+            //still monitors, as the description says (since D168 without the aside on earlier versions)
             Assert.That(Guide, Does.Contain("- **With `--monitor`** it monitors"));
-            Assert.That(Read("README.md"), Does.Contain("With `--monitor` the container monitors (without an argument it does too, as in earlier versions); with `--web` it runs the web UI"));
+            Assert.That(Read("README.md"), Does.Contain("With `--monitor` the container monitors (without an argument it does too); with `--web` it runs the web UI"));
         }
 
         // ---- RL09: the curated fragment ----
@@ -141,7 +141,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheCuratedFragment_SaysTheChanges_TheUpgrade_AndTheLimitations()
+        public void TheCuratedFragment_SaysTheChanges_TheCompatibility_AndTheLimitations()
         {
             string Text = Fragment();
             (string Needed, string Why)[] Parts =
@@ -156,12 +156,12 @@ namespace CampertronUnitTests.function.Base
                 ("**A Monitoring tab.**", "the desktop app's Monitoring"),
                 ("### Export and Import", "Export and Import"),
                 ("### Beam", "Beam"),
-                ("## Upgrading from 0.3.0", "the upgrade notes"),
-                ("**Look at your searches of two or more consecutive nights.**", "the compatibility note of existing search files"),
-                ("## Going back to 0.3.0", "the way back"),
-                ("0.3.0 can't read a search file that has it", "what 0.3.0 cannot read"),
+                ("A search of two or more consecutive nights now also finds stays that require changing campsites", "the change of existing search files"),
+                ("A search file that has `stayAtOneCampsite` can't be read by 0.3.0.", "the one file-format warning (D168)"),
                 ("## Known limitations", "the limitations"),
-                ("**Beam on a real network is untested:**", "Beam's untested network"),
+                ("Beam was tested between a Linux computer and a Windows computer, in both directions", "Beam between two computers (D168)"),
+                ("**Beam between two computers was tested only between Linux and Windows:** not on macOS", "Beam's untested platforms and networks"),
+                ("The receiving computer's firewall must allow inbound connections on the port the receiver shows, normally 8791", "the receiving computer's firewall"),
                 ("the web UI speaks plain HTTP", "the web UI's plain HTTP"),
                 ("aren't code-signed", "the unsigned programs"),
                 ("There is no Unraid Community Applications template.", "no Unraid template"),
@@ -170,6 +170,11 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Needed, string Why) in Parts)
             {
                 Assert.That(Text, Does.Contain(Needed), "the fragment says " + Why);
+            }
+            // since D168 (the pre-1.0 documentation rule) no upgrade steps and no way back
+            foreach (string Gone in new[] { "## Upgrading from 0.3.0", "## Going back to 0.3.0", "## Upgrading from an earlier version", "Beam on a real network is untested", "on one computer only" })
+            {
+                Assert.That(Text, Does.Not.Contain(Gone), "the fragment no longer says " + Gone);
             }
         }
 
@@ -410,7 +415,15 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheAudit_ClaimsNoCandidate_NoRelease_NoSignature_AndNoSiteUpdate()
         {
-            string Text = Audit();
+            // the audit's own judgement of 88fa182; its section "After the audit" records what happened later (candidate #204's
+            // rejection, D166, and since D168 candidate #208's accepted personal tests) and is read below on its own
+            string Whole = Audit();
+            Match After = Regex.Match(Whole, @"\n## After the audit[^\n]*\n(.*?)(?=\n## )", RegexOptions.Singleline);
+            Assert.That(After.Success, Is.True, "the audit has its section after the audit");
+            string Text = Whole.Remove(After.Index, After.Length);
+            Assert.That(After.Groups[1].Value, Does.Contain("Candidate #208").And.Contain("§FL").And.Contain("accepted"), "the later section records candidate #208's personal tests");
+            Assert.That(DocumentationTests.Claims(After.Groups[1].Value, @"\b(v?0\.4\.0`?)[^.\n]*\b(is|was|has been) (now |already )?(published|released|tagged|Latest|the latest|available)\b"), Is.Empty,
+                "nothing after the audit is published");
             (string Claim, string Pattern)[] NotSo =
             {
                 ("0.4.0 is released or Latest", @"(v?0\.4\.0`?)[^.\n]*\b(is|was|has been) (now |already )?(published|released|tagged|Latest|the latest|available)\b|\bLatest (is|:) `?v?0\.4\.0"),
@@ -517,7 +530,7 @@ namespace CampertronUnitTests.function.Base
             }
             string[] Readers =
             {
-                Read("README.md"), Read("docs", "searches.md"), Read("docs", "upgrading.md"), Read("docs", "troubleshooting.md"), Fragment(), Read("examples", "searches", "README.md"),
+                Read("README.md"), Read("docs", "searches.md"), Read("docs", "troubleshooting.md"), Fragment(), Read("examples", "searches", "README.md"),
             };
             foreach (string Document in Readers)
             {

@@ -4,8 +4,8 @@ The console is published on the [GitHub Container Registry](https://github.com/S
 
 The container has two modes:
 
-- **With `--monitor`** it monitors, as [`CampertronConsole --monitor`](console.md#unattended-monitoring) does with `outputTo: Email` or `Ntfy`, with or without `-t`. With any other `outputTo` it stops with an error. Images before 0.4.0 ignore `--monitor` and monitor the same way.
-- **Without arguments** it monitors too, as in earlier versions: the [classic console](console.md#the-classic-console)'s start, which with any other `outputTo` stops with an error, since the console's menu isn't available in a container.
+- **With `--monitor`** it monitors, as [`CampertronConsole --monitor`](console.md#unattended-monitoring) does with `outputTo: Email` or `Ntfy`, with or without `-t`. With any other `outputTo` it stops with an error.
+- **Without arguments** it monitors too: the [classic console](console.md#the-classic-console)'s start, which with any other `outputTo` stops with an error, since the console's menu isn't available in a container.
 - **With `--web`** it runs the [web UI](web-ui.md), which also runs the Monitoring.
 
 ## The folders
@@ -98,11 +98,11 @@ Sending by Beam from a container needs no port. Receiving from another computer 
 
 Campertron publishes no port by itself, and the image doesn't declare one for Beam. A reverse proxy in front of the web UI doesn't carry Beam. Receiving through a published port was not part of the tests; if it doesn't work on your network, [export](transfer.md#export) a settings package and upload it in the web UI instead.
 
-## Stopping, restarting and upgrading
+## Stopping and restarting
 
 - `docker stop` ends the container in order: the Monitoring stops, a check that is sending finishes its notifications first, and an import that is applying finishes.
 - With `restart: on-failure`, a Monitoring that stopped because of a problem (exit code 1) is started again. A problem that needs your attention, such as no enabled search, repeats until it is fixed; `on-failure:3` stops trying after three times.
-- To upgrade, pull the new image and start the container again with the same folders. Every web session ends, and a web UI container starts its Monitoring again by itself.
+- When the container starts again, every web session ends, and a web UI container starts its Monitoring again by itself.
 
 ## Image tags
 

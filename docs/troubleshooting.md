@@ -10,7 +10,7 @@ Campertron's own messages say what happened and what to check, in fixed words: t
 
 **The interactive console says it needs a terminal.** Start `CampertronConsole` in a terminal without redirecting its input or output. Started without a terminal, `CampertronConsole` without arguments starts the classic console instead, and `--interactive` writes this error.
 
-**`CampertronConsole` opens the interactive console, but you wanted the classic menu or its Monitoring.** In a terminal that is the start without arguments since 0.4.0. For the Monitoring, start `CampertronConsole --monitor` ([Unattended Monitoring](console.md#unattended-monitoring)); for the classic menu, `CampertronConsole --classic` ([The classic console](console.md#the-classic-console)).
+**`CampertronConsole` opens the interactive console, but you wanted the classic menu or its Monitoring.** In a terminal, that is what `CampertronConsole` without arguments does. For the Monitoring, start `CampertronConsole --monitor` ([Unattended Monitoring](console.md#unattended-monitoring)); for the classic menu, `CampertronConsole --classic` ([The classic console](console.md#the-classic-console)).
 
 **`--monitor` stops at once with "--monitor needs outputTo: Email or Ntfy".** `General.yaml`'s `outputTo` is `Console` or `HtmlFile`, so the Monitoring has nothing to send with. Set it with the Guided setup or **Settings** in any interface, then start `CampertronConsole --monitor` again.
 
@@ -73,7 +73,7 @@ When the operating system refuses a save, the form names the file and one of six
 
 **"Manual recovery needed."** An import failed and could not put everything back. The message names the files. The folder `Campertron.transfer.backup` in the settings folder holds the earlier settings without their passwords and topic: restore the files you need from it and enter the passwords and the topic again.
 
-**Beam can't connect.** See [If Beam can't connect](transfer.md#if-beam-cant-connect). Export and Import always work as the fallback.
+**Beam can't connect.** Most often the receiver stopped waiting, listens on **This computer only**, or a firewall on the receiving computer blocks its port. [If Beam can't connect](transfer.md#if-beam-cant-connect) shows how to tell them apart, and [Firewalls](transfer.md#firewalls) how to allow the port narrowly. Export and Import always work as the fallback.
 
 ## The web UI
 
@@ -118,7 +118,8 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 **Transfers**
 
 - An import that is interrupted by a crash or a power cut leaves each file complete, old or new, but nothing repairs the set afterwards. The backup folder helps you put it right by hand.
-- Beam was not tested between two real computers or through a firewall, a router, a VPN, a reverse proxy or a container's published port.
+- Between two computers, Beam was tested only with Linux and Windows; not with macOS, two Linux or two Windows computers, a router between networks, a VPN or a container receiving through a published port.
+- The receiving computer's firewall must allow Beam's port; Campertron never changes a firewall.
 - Beam needs an IP address you type; it doesn't find receivers and doesn't use names.
 
 **The campground data**
