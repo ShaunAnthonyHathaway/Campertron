@@ -141,6 +141,9 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             }).ToList()
         };
 
+        // C: consecutiveDays 0 is a search of single nights since v0.5.0's PR 3 (V050-D6), so it shows its three nights at
+        // Mather and is notified of them like A; until then it showed nothing, no ntfy notification was sent for it, and
+        // its night that is no part of B's run (RemainderMarkers) was recorded only after a check without a failure
         private const string A = "A Watchman single nights", B = "B Mather two nights", C = "C Mather consecutiveDays 0";
 
         private string Marker(string Campground, int Site, int Day)
@@ -251,11 +254,12 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             var (Seen, Failure) = Check(OutputType.Ntfy, Ntfy: true);
             Assert.That(Failure, Is.Null);
             Assert.That((Seen.Searches, Seen.Emails.Count), Is.EqualTo((3, 0)), "searched once each; no email");
-            Assert.That(Seen.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B }), "C shows no opening, so it has no message");
-            Assert.That(Seen.Ntfy.Select(M => M.Openings), Is.EqualTo(new[] { 3, 2 }));
+            Assert.That(Seen.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B, C }), "C shows its single nights, so it has its message (none before v0.5.0's PR 3)");
+            Assert.That(Seen.Ntfy.Select(M => M.Openings), Is.EqualTo(new[] { 3, 2, 3 }));
             Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers()).Concat(RemainderMarkers())));
-            Assert.That(Captured.ToString(), Does.Contain("8 new openings; sending 2 ntfy notifications.")
-                .And.Contain("ntfy notification sent: " + A + " (3 openings)").And.Contain("ntfy notification sent: " + B + " (2 openings)"));
+            Assert.That(Captured.ToString(), Does.Contain("8 new openings; sending 3 ntfy notifications.")
+                .And.Contain("ntfy notification sent: " + A + " (3 openings)").And.Contain("ntfy notification sent: " + B + " (2 openings)")
+                .And.Contain("ntfy notification sent: " + C + " (3 openings)"));
             AssertNoTopic();
         }
 
@@ -266,8 +270,8 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             Assert.That(Failure, Is.Null);
             Assert.That(Seen.Searches, Is.EqualTo(3), "the searches ran once for both providers");
             Assert.That(Seen.Emails, Is.EqualTo(new[] { A, B, C }));
-            Assert.That(Seen.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B }));
-            Assert.That(Captured.ToString(), Does.Contain("8 new openings; sending 3 emails and 2 ntfy notifications."));
+            Assert.That(Seen.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B, C }));
+            Assert.That(Captured.ToString(), Does.Contain("8 new openings; sending 3 emails and 3 ntfy notifications."));
             Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers()).Concat(RemainderMarkers())));
             AssertNoTopic();
         }
@@ -292,14 +296,17 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             var (Seen, Failure) = Check(OutputType.Email, Ntfy: true, EmailOk: Name => false);
             Assert.That(Failure, Is.InstanceOf<SmtpException>(), "the email's own failure, reported as before");
             Assert.That(Seen.Emails, Is.EqualTo(new[] { A }), "email is not tried again in this check");
-            Assert.That(Seen.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B }), "ntfy goes on");
-            Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers())), "any delivery records; the check's remainder is not recorded after a failure");
-            Assert.That(Captured.ToString(), Does.Not.Contain("Email sent").And.Contain("ntfy notification sent: " + A));
+            Assert.That(Seen.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B, C }), "ntfy goes on");
+            Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers()).Concat(RemainderMarkers())),
+                "any delivery records: ntfy delivered every search's openings, C's too (before v0.5.0's PR 3 C's hidden night was left unrecorded here)");
+            Assert.That(Captured.ToString(), Does.Not.Contain("Email sent").And.Contain("ntfy notification sent: " + A).And.Contain("ntfy notification sent: " + C));
 
             var (Next, NextFailure) = Check(OutputType.Email, Ntfy: true);
             Assert.That(NextFailure, Is.Null);
             Assert.That(Next.Ntfy, Is.Empty, "no ntfy duplicate of what ntfy delivered");
-            Assert.That(Next.Emails, Is.EqualTo(new[] { A, B, C }), "the gate opens for the remainder; the email shows only openings not yet recorded");
+            Assert.That(Next.Emails, Is.Empty, "and no email: every opening was delivered by ntfy, so nothing is new "
+                + "(before v0.5.0's PR 3 C's hidden night opened the gate again, and three emails went out)");
+            Assert.That(Captured.ToString(), Does.Contain("nothing new"));
         }
 
         [Test]
@@ -309,7 +316,8 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             Assert.That(Failure, Is.InstanceOf<NtfyException>());
             Assert.That(Seen.Emails, Is.EqualTo(new[] { A, B, C }), "email goes on");
             Assert.That(Seen.Ntfy, Has.Count.EqualTo(1), "ntfy is not tried again in this check: no storm");
-            Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers())));
+            Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers()).Concat(RemainderMarkers())),
+                "each email's openings are recorded, C's too: its email shows them since v0.5.0's PR 3");
             List<string> Described = ConsoleUi.DescribeFailure(Failure!);
             Assert.That(Described[0], Is.EqualTo("the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
             AssertNoTopic();
@@ -329,7 +337,7 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             Assert.That(Described, Has.Some.StartsWith("Email: the email could not be sent: ").And.Some.StartsWith("ntfy: the ntfy notification could not be sent: "));
 
             var (Next, _) = Check(OutputType.Email, Ntfy: true);
-            Assert.That(Next.Ntfy.Select(M => M.Openings).Sum(), Is.EqualTo(5), "everything comes again (D36)");
+            Assert.That(Next.Ntfy.Select(M => M.Openings).Sum(), Is.EqualTo(8), "everything comes again (D36): A's three, B's two and C's three");
         }
 
         [Test]
@@ -341,7 +349,7 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             Assert.That(MarkerDirectories(), Is.Empty);
             var (Next, NextFailure) = Check(OutputType.Ntfy, Ntfy: true);
             Assert.That(NextFailure, Is.Null);
-            Assert.That(Next.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B }));
+            Assert.That(Next.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B, C }));
         }
 
         // ---- the one definition of the providers ----

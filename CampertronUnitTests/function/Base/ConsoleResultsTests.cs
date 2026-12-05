@@ -516,7 +516,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Scope.Warnings[1], Does.StartWith("search \"B unknown campground\": campground ID 999999999 is not in the campground list."));
             Assert.That(Scope.Warnings[2], Does.StartWith("search \"C disabled campground\": campground ID 0 is not in the campground list."));
             Assert.That(Scope.Warnings[3], Is.EqualTo("search \"D nobody\" has no totalHumans, so no campsite can match."));
-            Assert.That(Scope.Warnings[4], Does.StartWith("search \"E zero nights\": consecutiveDays is 0, so no result is shown."));
+            Assert.That(Scope.Warnings[4], Is.EqualTo("search \"E zero nights\": consecutiveDays is 0, so the search uses 1 and shows single nights."),
+                "v0.5.0's PR 3 (V050-D6): the file's value and what the search does with it");
             Assert.That(Scope.Warnings[5], Does.StartWith("search \"F no dates\" has no search dates"));
             Assert.That(Lines, Does.Contain("  A no campground\n    (no campground)\n"));
             Assert.That(Lines, Does.Contain("  B unknown campground\n    Campground ID 999999999 (not in the campground list)\n"));

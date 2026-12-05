@@ -192,7 +192,7 @@ namespace CampertronUnitTests.function.RecDotOrg.search
 
         // a search file written as a user would: StartEndDate from First to Last, every weekday unless Extra says
         // otherwise (Extra lines replace nothing; they are added at the end)
-        protected string WriteSearch(string FileName, string Campground, DateTime First, DateTime Last, int Consecutive = 1, bool AutoRun = true,
+        protected string WriteSearch(string FileName, string Campground, DateTime First, DateTime Last, int? Consecutive = 1, bool AutoRun = true,
             string? Extra = null, string? DisplayName = null, string Weekdays = "MTWTFSS")
         {
             string Day(int i) => Weekdays[i] == '-' ? "false" : "true";
@@ -207,7 +207,11 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             Text.Append("showMonday: ").Append(Day(0)).Append("\nshowTuesday: ").Append(Day(1)).Append("\nshowWednesday: ").Append(Day(2))
                 .Append("\nshowThursday: ").Append(Day(3)).Append("\nshowFriday: ").Append(Day(4)).Append("\nshowSaturday: ").Append(Day(5))
                 .Append("\nshowSunday: ").Append(Day(6)).Append('\n');
-            Text.Append("consecutiveDays: ").Append(Consecutive).Append('\n');
+            // null: a file without the key (it reads as 0, and the search uses 1: v0.5.0's PR 3)
+            if (Consecutive != null)
+            {
+                Text.Append("consecutiveDays: ").Append(Consecutive.Value.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            }
             Text.Append(Extra ?? string.Empty);
             File.WriteAllText(Path.Join(ConfigPath, FileName), Text.ToString());
             return FileName;

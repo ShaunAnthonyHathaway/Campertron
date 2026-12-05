@@ -222,6 +222,32 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Fixed_.CountsText, Is.EqualTo("1 campsite with at least 2 nights in a row (2 nights in all)"));
         }
 
+        // v0.5.0's PR 3 (V050-D6, D173): the last check's view of a search whose consecutiveDays is missing (it reads as 0)
+        // or below 1 is the view of a search of single nights: its openings as single nights, the same counts and rows as
+        // with 1, never a stay. Before PR 3 a check's stream of such a search held no opening to show
+        [TestCase(0)]
+        [TestCase(-2)]
+        public void TheLastChecksSearch_WhoseNightsAreMissingOrBelowOne_IsShownAsASearchOfSingleNights(int Written)
+        {
+            MonitoringController Controller = NewController();
+            var Night = new DateTime(2027, 7, 10);
+            ResultSearchViewModel ViewOf(int Nights)
+            {
+                var Search = new CampertronConfig { DisplayName = "Low", CampgroundID = "232445", ConsecutiveDays = Nights };
+                var Values = OutputStreams.Header("Low", ConsecutiveDays: Search.EffectiveConsecutiveDays);
+                Values.AddRange(OutputStreams.Month(new DateTime(2027, 7, 1), OutputStreams.Hit("101", "A001", Night), OutputStreams.Hit("102", "A002", Night.AddDays(1))));
+                return Controller.Snapshot(new MonitoringEvent(MonitoringEventKind.CheckReported) { Checked = new[] { new MonitoringCheckedSearch(Search, Values) } }).Searches.Single();
+            }
+
+            ResultSearchViewModel Low = ViewOf(Written), One = ViewOf(1);
+
+            Assert.That(Low.AcrossCampsites, Is.False);
+            Assert.That(Low.Rows, Has.Count.EqualTo(One.Rows.Count).And.Count.GreaterThan(0));
+            Assert.That(Low.Rows.Select(R => R.GetType()), Is.EqualTo(One.Rows.Select(R => R.GetType())));
+            Assert.That(Low.CountsText, Is.EqualTo(One.CountsText));
+            Assert.That(Low.CountsText, Does.Not.Contain("in a row").And.Not.Contain("consecutive"));
+        }
+
         // ---- a start, its check, Stop ----
 
         [Test]

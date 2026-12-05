@@ -9,9 +9,10 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
     // v0.5.0's PR 1 (D171) wrote down what a monitoring's check did with two search inputs the audit named: a campgroundID
     // that is null, empty or blank (SA-03, TD-59) and a consecutiveDays below 1 (SA-06). PR 2 (V050-D2) corrected the
     // first: its tests here are now regression tests of the corrected rule (the three are skipped alike, as the manual
-    // search skips them). The tests of consecutiveDays below 1 still pin the current behavior until PR 3 and do not say
-    // that it is wanted. Each runs whole checks of the service with a usable search beside the one in question, a fixed
-    // clock for the searches and synthetic answers.
+    // search skips them). PR 3 (V050-D6, D173) corrected the second: a search whose consecutiveDays is missing or below 1
+    // is a search of single nights, and its tests here are now regression tests of that, each also run with
+    // consecutiveDays 1, which must give the same. Each runs whole checks of the service with a usable search beside the
+    // one in question, a fixed clock for the searches and synthetic answers.
     public class MonitoringSearchInputCharacterizationTests : MonitoringTestBase
     {
         private static readonly DateTime Clock = MonitoringRequestBoundTests.Clock;
@@ -136,59 +137,68 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             AssertNothingOnTheConsole();
         }
 
-        // ---- consecutiveDays below 1 (SA-06) ----
+        // ---- consecutiveDays missing or below 1 (SA-06): corrected by v0.5.0's PR 3 (V050-D6) ----
 
-        // A search file without consecutiveDays reads as 0; 0 and a negative number load (the validation only warns). Such
-        // a search finds its openings and shows none of them: its stream holds no month, no opening and no "No entries".
-        // The check still counts them as new, so every search of the check gets its email, this one's without an opening;
-        // ntfy is told nothing of it; and once the check's notifications went out the openings are recorded in
-        // Camp.History as notified. The next check finds nothing new: nobody was told of those openings.
+        // A search file without consecutiveDays reads as 0; 0 and a negative number load (the validation only warns), and
+        // the loaded search keeps the file's value. Since PR 3 such a search is a search of single nights, exactly as with
+        // consecutiveDays 1 (the last case, the reference): its stream holds its months and its openings, the check counts
+        // what it shows, its email and its ntfy notification show them, and Camp.History gets them once they were
+        // delivered. Before PR 3 the stream held nothing of a month or an opening, the check counted the seven hidden
+        // openings as new, the search's email showed none, ntfy was told nothing of it, and the seven were recorded as
+        // notified although nobody was told of them.
         [TestCase(null, 0)]
         [TestCase("consecutiveDays: 0", 0)]
         [TestCase("consecutiveDays: -2", -2)]
-        public void ASearchWithConsecutiveDaysBelowOne_ShowsNoneOfItsOpenings_GetsAnEmailWithoutOne_AndTheyAreRecordedAsNotified(string? ConsecutiveLine, int Read)
+        [TestCase("consecutiveDays: 1", 1)]
+        public void ASearchWithConsecutiveDaysMissingOrBelowOne_IsShownSentAndRecorded_AsASearchOfSingleNights(string? ConsecutiveLine, int Read)
         {
             Search("Low.yaml", "Low", "campgroundID: '" + Campground + "'", ConsecutiveLine);
             Search("Trip.yaml", "Trip", "campgroundID: '" + OtherCampground + "'");
+            string Written = File.ReadAllText(Path.Join(ConfigPath, "Low.yaml"));
             Answer = Openings;
-            var Seen = new List<(string? Name, int Consecutive, List<ConsoleConfig.OutputKind> Kinds, int Openings)>();
+            var Seen = new List<(string? Name, int Consecutive, int Effective, List<ConsoleConfig.OutputKind> Kinds, int Openings, int? Header)>();
             Recorder Run = NewService(PassWaits: 1, SearchNow: () => Clock, OnEvent: Event =>
             {
                 if (Event.Kind == MonitoringEventKind.CheckReported && Event.CheckNumber == 1)
                 {
-                    Seen.AddRange(Event.Checked!.Select(C => (C.Search.DisplayName, C.Search.ConsecutiveDays, Kinds(C), CampsiteSearch.OpeningsOf(C.Values, CancellationToken.None, out _).Count)));
+                    Seen.AddRange(Event.Checked!.Select(C => (C.Search.DisplayName, C.Search.ConsecutiveDays, C.Search.EffectiveConsecutiveDays, Kinds(C),
+                        CampsiteSearch.OpeningsOf(C.Values, CancellationToken.None, out _).Count,
+                        C.Values.Where(V => V.Kind == ConsoleConfig.OutputKind.SearchHeader).Select(V => V.Metadata?.ConsecutiveDays).FirstOrDefault())));
                 }
             });
             Assert.That(Run.Service.Start(Settings(Ntfy: true)).Started, Is.True);
             Run.AwaitWaits(2);
 
             var Low = Seen.Single(S => S.Name == "Low");
-            Assert.That(Low.Consecutive, Is.EqualTo(Read));
-            Assert.That(Low.Kinds, Is.EqualTo(new[] { ConsoleConfig.OutputKind.Text, ConsoleConfig.OutputKind.Detail, ConsoleConfig.OutputKind.SearchHeader }),
-                "the search's header and nothing of a month or an opening: no MonthHeader, NoEntries, Availability or stay");
-            Assert.That(Low.Openings, Is.Zero);
-            Assert.That(Seen.Single(S => S.Name == "Trip").Openings, Is.EqualTo(7), "the search beside it is as always");
+            var Trip = Seen.Single(S => S.Name == "Trip");
+            Assert.That((Low.Consecutive, Low.Effective, Low.Header), Is.EqualTo((Read, 1, (int?)1)), "the file's value is kept; the search and its header use 1");
+            Assert.That(Low.Kinds, Is.EqualTo(Trip.Kinds), "the same kinds of values as the search with consecutiveDays 1 beside it");
+            Assert.That(Low.Kinds, Does.Contain(ConsoleConfig.OutputKind.MonthHeader).And.Contain(ConsoleConfig.OutputKind.Availability));
+            Assert.That((Low.Openings, Trip.Openings), Is.EqualTo((7, 7)), "its seven single nights are shown");
 
             List<MonitoringEvent> Checks = Run.Of(MonitoringEventKind.CheckReported);
-            Assert.That((Checks[0].SearchCount, Checks[0].NewOpenings, Checks[0].Emails, Checks[0].NtfyMessages), Is.EqualTo((2, 14, 2, 1)),
-                "fourteen new openings: seven of each search, the hidden seven counted");
-            Assert.That(Run.Of(MonitoringEventKind.EmailSent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 0), ("Trip", 7) }), "Low's email shows no opening");
-            Assert.That(Run.Of(MonitoringEventKind.NtfySent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Trip", 7) }), "ntfy is told of Trip only");
-            Assert.That((Emails.ToArray(), Published.ToArray()), Is.EqualTo((new[] { "Low", "Trip" }, new[] { "Trip" })));
-            Assert.That(Markers().Count(M => M.EndsWith("/" + Sites(Campground)[0], StringComparison.Ordinal)), Is.EqualTo(7), "Low's seven openings are recorded as notified");
+            Assert.That((Checks[0].SearchCount, Checks[0].NewOpenings, Checks[0].Emails, Checks[0].NtfyMessages), Is.EqualTo((2, 14, 2, 2)),
+                "fourteen new openings, every one of them shown; a notification of each kind for each search");
+            Assert.That(Run.Of(MonitoringEventKind.EmailSent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7), ("Trip", 7) }), "Low's email shows its openings");
+            Assert.That(Run.Of(MonitoringEventKind.NtfySent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7), ("Trip", 7) }), "and so does its ntfy notification");
+            Assert.That((Emails.ToArray(), Published.ToArray()), Is.EqualTo((new[] { "Low", "Trip" }, new[] { "Low", "Trip" })));
+            Assert.That(Markers().Count(M => M.EndsWith("/" + Sites(Campground)[0], StringComparison.Ordinal)), Is.EqualTo(7), "Low's seven openings are recorded: they were delivered");
             Assert.That(Markers(), Has.Count.EqualTo(14));
             Assert.That((Checks[1].CheckNumber, Checks[1].NewOpenings), Is.EqualTo((2, 0)), "and the next check has nothing new");
-            Assert.That(Emails, Has.Count.EqualTo(2), "nothing more is sent");
+            Assert.That((Emails.Count, Published.Count), Is.EqualTo((2, 2)), "nothing more is sent");
             Assert.That(Run.Service.Stop().State, Is.EqualTo(MonitoringState.Stopped));
+            Assert.That(File.ReadAllText(Path.Join(ConfigPath, "Low.yaml")), Is.EqualTo(Written), "the monitoring rewrites no search file");
             AssertNothingOnTheConsole();
         }
 
-        // When only that search has openings, the check still has news: each search gets an email, none of them with an
-        // opening, ntfy gets nothing, and the openings are recorded as notified
+        // When only that search has openings, its own notifications show them: its email and its ntfy notification, seven
+        // openings each. The search beside it gets its email without an opening, as every search of a check with news does
+        // (unchanged), and no ntfy notification. Before PR 3 neither email showed an opening and ntfy got nothing
         [TestCase(null)]
         [TestCase("consecutiveDays: 0")]
         [TestCase("consecutiveDays: -2")]
-        public void WhenOnlyASearchWithConsecutiveDaysBelowOneHasOpenings_EveryEmailOfTheCheckIsWithoutOne(string? ConsecutiveLine)
+        [TestCase("consecutiveDays: 1")]
+        public void WhenOnlyASearchWithConsecutiveDaysMissingOrBelowOneHasOpenings_ItsNotificationsShowThem(string? ConsecutiveLine)
         {
             Search("Low.yaml", "Low", "campgroundID: '" + Campground + "'", ConsecutiveLine);
             Search("Trip.yaml", "Trip", "campgroundID: '" + OtherCampground + "'");
@@ -198,14 +208,90 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Run.AwaitWaits(2);
 
             List<MonitoringEvent> Checks = Run.Of(MonitoringEventKind.CheckReported);
-            Assert.That((Checks[0].NewOpenings, Checks[0].Emails, Checks[0].NtfyMessages), Is.EqualTo((7, 2, 0)));
-            Assert.That(Run.Of(MonitoringEventKind.EmailSent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 0), ("Trip", 0) }), "two emails, neither with an opening");
-            Assert.That(Published, Is.Empty);
+            Assert.That((Checks[0].NewOpenings, Checks[0].Emails, Checks[0].NtfyMessages), Is.EqualTo((7, 2, 1)));
+            Assert.That(Run.Of(MonitoringEventKind.EmailSent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7), ("Trip", 0) }), "the search's own email shows its openings");
+            Assert.That(Run.Of(MonitoringEventKind.NtfySent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7) }));
+            Assert.That(Published, Is.EqualTo(new[] { "Low" }));
             Assert.That(Markers(), Has.Count.EqualTo(7).And.All.EndsWith("/" + Sites(Campground)[0]));
             Assert.That(Run.Kinds.Count(K => K == MonitoringEventKind.DeliveriesFinished), Is.EqualTo(1));
             Assert.That(Checks[1].NewOpenings, Is.Zero);
-            Assert.That(Emails, Has.Count.EqualTo(2));
+            Assert.That((Emails.Count, Published.Count), Is.EqualTo((2, 1)));
             Assert.That(Run.Service.Stop().State, Is.EqualTo(MonitoringState.Stopped));
+            AssertNothingOnTheConsole();
+        }
+
+        // The send-failure rule is the same for such a search (unchanged, the maintainer's approved behavior): a failed
+        // send ends the monitoring as failed and records none of its openings, so the next start sends them. Before PR 3
+        // nothing of the search could fail to be delivered, because nothing of it was shown
+        [TestCase(null)]
+        [TestCase("consecutiveDays: 0")]
+        [TestCase("consecutiveDays: -2")]
+        [TestCase("consecutiveDays: 1")]
+        public void AFailedSend_OfASearchWithConsecutiveDaysMissingOrBelowOne_RecordsNothing_AndTheNextStartSendsItsOpenings(string? ConsecutiveLine)
+        {
+            Search("Low.yaml", "Low", "campgroundID: '" + Campground + "'", ConsecutiveLine);
+            Answer = Openings;
+            Send = Name => throw new System.Net.Mail.SmtpException("the test refused the email");
+            Recorder Run = NewService(SearchNow: () => Clock);
+            Run.Service.Start(Settings());
+
+            MonitoringStatus Status = Ended(Run.Service);
+
+            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
+            Assert.That(Status.LastError!.Lines[0], Is.EqualTo("the email could not be sent: the test refused the email"));
+            Assert.That(Emails, Is.EqualTo(new[] { "Low" }), "one attempt");
+            Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded");
+            Assert.That(Directory.Exists(HistoryPath), Is.False);
+            Assert.That(Run.Of(MonitoringEventKind.EmailSent), Is.Empty);
+            Assert.That(Run.Kinds, Does.Not.Contain(MonitoringEventKind.DeliveriesFinished));
+            Assert.That(Run.Delays, Is.Empty, "no wait: the monitoring stopped");
+            Assert.That(LockIsHeld(), Is.False, "the lock is released");
+
+            Send = Name => { };
+            Assert.That(Run.Service.Start(Settings()).Started, Is.True);
+            Run.AwaitWaits(1);
+            Assert.That(Run.Of(MonitoringEventKind.EmailSent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7) }), "the next start sends the seven openings");
+            Assert.That(Markers(), Has.Count.EqualTo(7));
+            Run.Service.Stop();
+            AssertNothingOnTheConsole();
+        }
+
+        // D67's rule is the same too: what one provider delivered is recorded although the other failed, and the
+        // monitoring still ends as failed; when both fail nothing is recorded
+        [TestCase(null, false)]
+        [TestCase("consecutiveDays: 0", false)]
+        [TestCase("consecutiveDays: -2", false)]
+        [TestCase("consecutiveDays: 1", false)]
+        [TestCase(null, true)]
+        [TestCase("consecutiveDays: 0", true)]
+        [TestCase("consecutiveDays: -2", true)]
+        [TestCase("consecutiveDays: 1", true)]
+        public void WhenAProviderFails_ForASearchWithConsecutiveDaysMissingOrBelowOne_OnlyWhatWasDeliveredIsRecorded(string? ConsecutiveLine, bool BothFail)
+        {
+            Search("Low.yaml", "Low", "campgroundID: '" + Campground + "'", ConsecutiveLine);
+            Answer = Openings;
+            Send = Name => throw new System.Net.Mail.SmtpException("the test refused the email");
+            if (BothFail)
+            {
+                Publish = Name => throw new NtfyException(NtfyFailure.ServerError, 503);
+            }
+            Recorder Run = NewService(SearchNow: () => Clock);
+            Run.Service.Start(Settings(Ntfy: true));
+
+            MonitoringStatus Status = Ended(Run.Service);
+
+            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
+            Assert.That((Emails.Count, Published.Count), Is.EqualTo((1, 1)), "each provider was tried once");
+            if (BothFail)
+            {
+                Assert.That(Markers(), Is.Empty, "nothing was delivered, so nothing is recorded");
+                Assert.That(Run.Of(MonitoringEventKind.NtfySent), Is.Empty);
+            }
+            else
+            {
+                Assert.That(Run.Of(MonitoringEventKind.NtfySent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7) }), "ntfy went on after the email failed");
+                Assert.That(Markers(), Has.Count.EqualTo(7), "what ntfy delivered is recorded");
+            }
             AssertNothingOnTheConsole();
         }
     }

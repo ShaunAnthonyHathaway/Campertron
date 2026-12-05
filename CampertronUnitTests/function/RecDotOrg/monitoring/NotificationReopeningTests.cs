@@ -109,14 +109,15 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
         // ---- the searches ----
 
-        private string SearchYaml(string Name, int Consecutive, int Humans, string Id) =>
+        // Consecutive null: a file without consecutiveDays
+        private string SearchYaml(string Name, int? Consecutive, int Humans, string Id) =>
             "displayName: " + Name + "\nautoRun: true\ncampgroundID: '" + Id + "'\ntotalHumans: " + Humans.ToString(CultureInfo.InvariantCulture) +
             "\nsearchBy: StartEndDate\nsearchValue: 0\nsearchValueDates:\n- " + First.AddDays(WindowFirstDay - 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) +
             "\n- " + First.AddDays(WindowLastDay - 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) +
-            "\nshowMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\nconsecutiveDays: " +
-            Consecutive.ToString(CultureInfo.InvariantCulture) + "\n";
+            "\nshowMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\n" +
+            (Consecutive == null ? string.Empty : "consecutiveDays: " + Consecutive.Value.ToString(CultureInfo.InvariantCulture) + "\n");
 
-        private void Search(string FileName, string Name, int Consecutive = 1, int Humans = 2, string Id = Campground) =>
+        private void Search(string FileName, string Name, int? Consecutive = 1, int Humans = 2, string Id = Campground) =>
             File.WriteAllText(Path.Join(ConfigPath, FileName), SearchYaml(Name, Consecutive, Humans, Id));
 
         private CampertronInternalConfig Config(Providers Provider = Providers.Email) => Provider switch
@@ -790,16 +791,62 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             AssertQuiet(Checks[2]);
         }
 
+        // since v0.5.0's PR 3 (V050-D6) the night it is told of is shown: the email has the one new opening (before, the
+        // check counted it, the email showed none and the night was recorded all the same). A file without the key too
         [TestCase(0)]
         [TestCase(-1)]
-        public void ASearchWithConsecutiveDaysBelowOne_KeepsDroppingItsNotifiedNights(int Consecutive)
+        [TestCase(null)]
+        [TestCase(1)]
+        public void ASearchWithConsecutiveDaysBelowOne_KeepsDroppingItsNotifiedNights(int? Consecutive)
         {
             Search("Trip.yaml", "Trip", Consecutive: Consecutive);
             Mark(S1, 12);
             var (Checks, _) = Monitor(Config(), P().Open(S1, 12, 13), P().Open(S1, 12, 13));
 
             Assert.That(Checks[0].NewOpenings, Is.EqualTo(1), "only night 13: night 12 was notified");
+            Assert.That(Checks[0].Emails, Is.EqualTo(new[] { ("Trip", 1) }), "and the email shows it");
             Assert.That(Checks[0].Markers, Is.EquivalentTo(new[] { Marker(S1, 12), Marker(S1, 13) }));
+            AssertQuiet(Checks[1]);
+        }
+
+        // v0.5.0's PR 3 (V050-D6): the lifecycle of a night is the single-night search's for a search whose consecutiveDays
+        // is missing or below 1, check for check: notified once with the night shown, quiet while it stays open, re-armed
+        // by the check that sees it gone, notified again when it reopens, and recorded only once delivered
+        [Test]
+        public void ASearchWithConsecutiveDaysMissingOrBelowOne_HasTheSingleNightLifecycle_ShownNotifiedReArmedAndNotifiedAgain(
+            [Values(null, 0, -1, 1)] int? Consecutive, [Values] Providers Provider)
+        {
+            Search("Trip.yaml", "Trip", Consecutive: Consecutive);
+            var (Checks, End) = Monitor(Config(Provider), P().Open(S1, 12), P().Open(S1, 12), P().Set(S1, "Reserved", 12), P().Open(S1, 12, 14), P().Open(S1, 12, 14));
+
+            AssertNotified(Checks[0], Provider, 1);
+            Assert.That(Checks[0].Markers, Is.EqualTo(new[] { Marker(S1, 12) }), "recorded once delivered");
+            AssertQuiet(Checks[1]);
+            AssertQuiet(Checks[2]);
+            Assert.That(Checks[2].Markers, Is.Empty, "the check that saw it reserved re-armed it");
+            AssertNotified(Checks[3], Provider, 2);
+            Assert.That(Checks[3].Markers, Is.EquivalentTo(new[] { Marker(S1, 12), Marker(S1, 14) }));
+            AssertQuiet(Checks[4]);
+            Assert.That(End.State, Is.EqualTo(MonitoringState.Stopped));
+        }
+
+        // and a failed send records nothing of it: the next start notifies the night, shown (the send-failure rule, unchanged)
+        [TestCase(null)]
+        [TestCase(0)]
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void AFailedSend_OfASearchWithConsecutiveDaysMissingOrBelowOne_RecordsNothing_AndTheNextStartNotifiesTheNight(int? Consecutive)
+        {
+            Search("Trip.yaml", "Trip", Consecutive: Consecutive);
+            Send = Name => throw new SmtpException("the test's SMTP server refused it");
+            var (Failed, End) = Monitor(Config(), P().Open(S1, 12));
+            Assert.That(End.State, Is.EqualTo(MonitoringState.Failed));
+            Assert.That(Markers(), Is.Empty, "nothing delivered, nothing recorded");
+
+            Send = Name => { };
+            var (Checks, _) = Monitor(Config(), P().Open(S1, 12), P().Open(S1, 12));
+            AssertNotified(Checks[0], Providers.Email, 1);
+            Assert.That(Checks[0].Markers, Is.EqualTo(new[] { Marker(S1, 12) }));
             AssertQuiet(Checks[1]);
         }
 

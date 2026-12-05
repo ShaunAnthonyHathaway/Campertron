@@ -12,8 +12,10 @@ namespace CampertronUnitTests.function.Base
     // request URL followed the culture's calendar (fa-IR wrote 08 for November). They are now built from numbers.
     // These tests generate every search type at fixed times in each culture and compare with en-US, with the rules of
     // business-rules §2 and with the former parse in en-US, and run real searches over months held in memory.
-    // User-written searchValueDates are still parsed with the current culture, including its calendar (a documented
-    // contract, unchanged), so searches with written dates are compared only in cultures with the Gregorian calendar.
+    // User-written searchValueDates were parsed with the current culture, including its calendar, so until v0.5.0's PR 3
+    // searches with written dates were compared only in cultures with the Gregorian calendar. Since PR 3 (V050-D7, D173;
+    // SearchDateText) a date written yyyy-MM-dd is the same day in every culture, so they are compared in all of them,
+    // th-TH and fa-IR included, and the tests at the end are those of the written dates themselves.
     public class SearchDatesTests
     {
         // the cultures of TD-11, the invariant culture (""), and two whose default calendar is not Gregorian
@@ -70,7 +72,7 @@ namespace CampertronUnitTests.function.Base
             ConsecutiveDays = 1
         };
 
-        // every search type; the ones with written dates only where the culture reads them as Gregorian dates
+        // every search type; the ones with written dates (yyyy-MM-dd) in every culture since v0.5.0's PR 3
         private static List<(string Name, Func<CampertronConfig> Make)> Searches(bool WithWrittenDates)
         {
             var All = new List<(string, Func<CampertronConfig>)>
@@ -99,15 +101,13 @@ namespace CampertronUnitTests.function.Base
                 return (Config.GetSearchDates().ToList(), Config.GetMonthsToCheck());
             });
 
-        private static bool Gregorian(string Name) => Culture(Name).Calendar is GregorianCalendar;
-
         [TestCaseSource(nameof(Cultures))]
         public void SearchDates_AreTheSameAsInEnUs(string CultureName)
         {
             RequireCultureData();
             foreach (DateTime Now in Times)
             {
-                foreach (var (Name, Make) in Searches(Gregorian(CultureName)))
+                foreach (var (Name, Make) in Searches(true))
                 {
                     var Expected = Generate(Make, "en-US", Now);
                     var Actual = Generate(Make, CultureName, Now);
@@ -422,14 +422,139 @@ namespace CampertronUnitTests.function.Base
             DateTime Last = Target.AddMonths(1).AddDays(-1);
             var Expected = TargetDays.SelectMany((Days, i) => Days.Select(Day => $"{SiteIds[i]} {Target.AddDays(Day - 1):yyyy-MM-dd}")).OrderBy(p => p, StringComparer.Ordinal).ToList();
             var Searches = new List<(string, Func<CampertronConfig>)> { ("DaysOut 120", () => Search(SearchTypes.DaysOut, 120)) };
-            if (Gregorian(CultureName))
-            {
-                Searches.Add(("StartEndDate", () => Search(SearchTypes.StartEndDate, 0, Target.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))));
-            }
+            //written dates in every culture (v0.5.0's PR 3): th-TH and fa-IR read these as days of their own calendars before,
+            //and found nothing
+            string Iso(DateTime Day) => Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            Searches.Add(("StartEndDate", () => Search(SearchTypes.StartEndDate, 0, Iso(Target), Iso(Last))));
+            Searches.Add(("Until", () => Search(SearchTypes.Until, 0, Iso(Last))));
+            Searches.Add(("SpecificDates", () => Search(SearchTypes.SpecificDates, 0, Enumerable.Range(0, (Last - Target).Days + 1).Select(i => Iso(Target.AddDays(i))).ToArray())));
             foreach (var (Name, Make) in Searches)
             {
                 Assert.That(Hits(Make(), "en-US"), Is.EqualTo(Expected), Name + " in en-US");
                 Assert.That(Hits(Make(), CultureName), Is.EqualTo(Expected), Name);
+            }
+        }
+
+        // ---- v0.5.0's PR 3 (V050-D7): the written dates themselves ----
+
+        private static List<DateTime> Days(DateTime From, DateTime To) => Enumerable.Range(0, (To - From).Days + 1).Select(i => From.AddDays(i)).ToList();
+
+        // a date with a time of day is its day: before PR 3 a SpecificDates entry kept its time and matched no night, and
+        // the two ends of a StartEndDate range kept theirs
+        [TestCaseSource(nameof(Cultures))]
+        public void WrittenDates_AreDaysWithoutATimeOfDay_InEveryCulture(string CultureName)
+        {
+            RequireCultureData();
+            DateTime Now = Times[0];
+            var Specific = Generate(() => Search(SearchTypes.SpecificDates, 0, "2027-01-01T14:30:00", "2026-12-24 23:59", "2027-01-03"), CultureName, Now);
+            Assert.That(Specific.Dates, Is.EqualTo(new[] { new DateTime(2026, 12, 24), new DateTime(2027, 1, 1), new DateTime(2027, 1, 3) }));
+            var Range = Generate(() => Search(SearchTypes.StartEndDate, 0, "2026-12-30 18:00", "2027-01-02T06:00:00"), CultureName, Now);
+            Assert.That(Range.Dates, Is.EqualTo(Days(new DateTime(2026, 12, 30), new DateTime(2027, 1, 2))));
+            var Until = Generate(() => Search(SearchTypes.Until, 0, "2027-03-03 23:00"), CultureName, Now);
+            Assert.That(Until.Dates, Is.EqualTo(Generate(() => Search(SearchTypes.Until, 0, "2027-03-03"), CultureName, Now).Dates));
+            foreach (DateTime Date in Specific.Dates.Concat(Range.Dates).Concat(Until.Dates))
+            {
+                Assert.That((Date.TimeOfDay, Date.Kind), Is.EqualTo((TimeSpan.Zero, DateTimeKind.Unspecified)));
+            }
+        }
+
+        // the two ends are compared as days: the same day at two times is the same date (an error, as two equal dates
+        // always were)
+        [TestCaseSource(nameof(Cultures))]
+        public void StartAndEndOnTheSameDay_AreTheSameDate_WhateverTimeTheyHave(string CultureName)
+        {
+            RequireCultureData();
+            ArgumentException? Error = InCulture(CultureName, () => Assert.Throws<ArgumentException>(() =>
+                Search(SearchTypes.StartEndDate, 0, "2027-01-02 08:00", "2027-01-02 20:00").GenerateSearchData(Times[0])));
+            Assert.That(Error!.Message, Is.EqualTo("search \"dates\": Start date and End date cannot be the same."));
+        }
+
+        // unsorted and repeated dates are handled as before: sorted, none removed
+        [TestCaseSource(nameof(Cultures))]
+        public void UnsortedAndRepeatedSpecificDates_AreSorted_AndNoneIsRemoved_AsBefore(string CultureName)
+        {
+            RequireCultureData();
+            var Actual = Generate(() => Search(SearchTypes.SpecificDates, 0, "2027-01-05", "2026-12-24", "2027-01-05", "2027-01-01"), CultureName, Times[0]);
+            Assert.That(Actual.Dates, Is.EqualTo(new[] { new DateTime(2026, 12, 24), new DateTime(2027, 1, 1), new DateTime(2027, 1, 5), new DateTime(2027, 1, 5) }));
+            Assert.That(Actual.Months, Is.EqualTo(2));
+        }
+
+        // a date that does not exist is no date in every culture: a SpecificDates entry is ignored with its warning, and
+        // a range or an Until with one is an unusable search. th-TH read 2027-02-29 as 29 February 1484 before
+        [TestCaseSource(nameof(Cultures))]
+        public void AnIsoDateThatDoesNotExist_IsIgnoredOrRefused_InEveryCulture(string CultureName)
+        {
+            RequireCultureData();
+            DateTime Now = Times[0];
+            List<string> Warnings = new List<string>();
+            List<DateTime> Kept = WithCulture(CultureName, () =>
+            {
+                CampertronConfig Config = Search(SearchTypes.SpecificDates, 0, "2027-02-29", "2027-03-01", "2027-02-30");
+                Config.GenerateSearchData(Now, Warnings.Add);
+                return Config.GetSearchDates().ToList();
+            });
+            Assert.That(Kept, Is.EqualTo(new[] { new DateTime(2027, 3, 1) }));
+            Assert.That(Warnings, Is.EqualTo(new[]
+            {
+                "search \"dates\": \"2027-02-29\" in searchValueDates is not a date and is ignored.",
+                "search \"dates\": \"2027-02-30\" in searchValueDates is not a date and is ignored."
+            }));
+            foreach (CampertronConfig Unusable in new[] { Search(SearchTypes.StartEndDate, 0, "2027-02-27", "2027-02-30"), Search(SearchTypes.StartEndDate, 0, "2027-02-29", "2027-03-02"),
+                Search(SearchTypes.Until, 0, "2027-02-29") })
+            {
+                Assert.That(WithCulture(CultureName, () => Assert.Throws<FormatException>(() => Unusable.GenerateSearchData(Now, (Action<string>?)null))), Is.Not.Null, Unusable.SearchBy.ToString());
+            }
+        }
+
+        // the leap day is a date in every culture (th-TH refused 2028-02-29 before: 2028 of the Buddhist era is no leap year)
+        [TestCaseSource(nameof(Cultures))]
+        public void TheLeapDay_IsADate_InEveryCulture(string CultureName)
+        {
+            RequireCultureData();
+            var Actual = Generate(() => Search(SearchTypes.StartEndDate, 0, "2028-02-28", "2028-03-01"), CultureName, new DateTime(2028, 2, 1, 9, 0, 0));
+            Assert.That(Actual.Dates, Is.EqualTo(new[] { new DateTime(2028, 2, 28), new DateTime(2028, 2, 29), new DateTime(2028, 3, 1) }));
+        }
+
+        // a written date never moves the clock's part of a search: Until still starts today, and a past Until is today
+        [TestCaseSource(nameof(Cultures))]
+        public void Until_StillStartsAtTheClocksDay_InEveryCulture(string CultureName)
+        {
+            RequireCultureData();
+            foreach (DateTime Now in Times)
+            {
+                DateTime Today = new DateTime(Now.Year, Now.Month, Now.Day);
+                Assert.That(Generate(() => Search(SearchTypes.Until, 0, "2027-03-03"), CultureName, Now).Dates, Is.EqualTo(Days(Today, new DateTime(2027, 3, 3))), Now.ToString("s"));
+                Assert.That(Generate(() => Search(SearchTypes.Until, 0, "2026-11-01"), CultureName, Now).Dates, Is.EqualTo(new[] { Today }), Now.ToString("s"));
+            }
+        }
+
+        // the culture without the console's redirection of InCulture (for a test that collects the warnings itself)
+        private static T WithCulture<T>(string Name, Func<T> Action)
+        {
+            CultureInfo Original = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = Culture(Name);
+                return Action();
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = Original;
+            }
+        }
+
+        // a real search: a SpecificDates entry written with a time of day finds its night (it found nothing before), and a
+        // date that is not written yyyy-MM-dd but year first finds it in every culture
+        [TestCaseSource(nameof(Cultures))]
+        public void Search_FindsTheNightOfADateWrittenWithATime_OrYearFirst_InEveryCulture(string CultureName)
+        {
+            RequireCultureData();
+            DateTime Third = Target.AddDays(2);
+            string Iso = Third.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var Expected = new[] { 0, 1 }.Select(i => $"{SiteIds[i]} {Iso}").OrderBy(p => p, StringComparer.Ordinal).ToList();
+            foreach (string Written in new[] { Iso, Iso + "T15:00:00", Iso + " 23:59", Third.Year + "-" + Third.Month + "-" + Third.Day, Iso + "Z" })
+            {
+                Assert.That(Hits(Search(SearchTypes.SpecificDates, 0, Written), CultureName), Is.EqualTo(Expected), "[" + Written + "]");
             }
         }
     }
