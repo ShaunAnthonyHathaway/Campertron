@@ -250,7 +250,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(Stopped.State, Is.EqualTo(MonitoringState.Stopped));
             Assert.That(Clock.Elapsed, Is.LessThan(TimeSpan.FromSeconds(25)), "not the 30 seconds before the next attempt");
             Assert.That(Run.Of(MonitoringEventKind.Warning).First().Text, Does.StartWith("the request to recreation.gov for FIXTURE CAMPGROUND, ")
-                .And.Contain("failed (attempt 1: the test's recreation.gov is down); retrying in 30 seconds."), "the console's warning, as an event");
+                .And.Contain("failed (attempt 1: recreation.gov could not be reached); retrying in 30 seconds."),
+                "the console's warning, as an event; since v0.5.0's PR 2 its reason is the shared search's fixed words, never the failure's own text");
             Assert.That(Requested, Has.Count.EqualTo(1), "no further attempt");
             AssertNothingOnTheConsole();
         }
@@ -764,7 +765,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 .SelectMany(M => Base.YamlDocumentPreservationTests.ReferencedMembers(M)).Select(M => (M.DeclaringType?.FullName ?? "?") + "::" + M.Name).Distinct().ToList();
             Assert.That(Called.Where(C => C.StartsWith("System.Console::", StringComparison.Ordinal) || C.StartsWith("System.Environment::Exit", StringComparison.Ordinal)), Is.Empty);
             Assert.That(Called.Where(C => C.StartsWith("CampertronLibrary.function.Base.ConsoleUi::", StringComparison.Ordinal)),
-                Is.EquivalentTo(new[] { "CampertronLibrary.function.Base.ConsoleUi::DescribeFailure" }), "only the failure's words, which read and write nothing");
+                Is.EquivalentTo(new[] { "CampertronLibrary.function.Base.ConsoleUi::DescribeFailure", "CampertronLibrary.function.Base.ConsoleUi::Count" }),
+                "only the failure's words and a number with its noun (a retry warning's seconds, v0.5.0's PR 2), which read and write nothing");
         }
 
         // ---- a campgroundID that cannot be an ID (phase 23c, D162) ----

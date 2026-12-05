@@ -141,6 +141,58 @@ namespace CampertronUnitTests.function.Forms
         private string Snapshot() => string.Join("\n", Directory.GetFileSystemEntries(ConfigPath, "*", SearchOption.AllDirectories).OrderBy(P => P, StringComparer.Ordinal)
             .Select(P => Path.GetRelativePath(ConfigPath, P) + (File.Exists(P) ? " " + new FileInfo(P).Length : "")));
 
+        // v0.5.0's PR 2 (V050-D1): a check can end with months it could not check. The last check then counts them (a
+        // campground's month once, whichever of its searches needed it) with their reasons, and each search with one is the
+        // shared result model's incomplete search, or its failed one when none of its months was checked: its status, its
+        // months and its label say so in the results' own words, never as a search without availability. A search whose
+        // months were all checked is shown as before
+        [Test]
+        public void TheLastCheck_CountsTheMonthsThatWereNotChecked_AndItsSearchesSayWhichOfThemHadOne()
+        {
+            MonitoringController Controller = NewController();
+            DateTime March = new DateTime(2027, 3, 1), April = new DateTime(2027, 4, 1);
+            var Alpha = new CampertronConfig { DisplayName = "Alpha", CampgroundID = "232445", ConsecutiveDays = 1 };
+            var Bravo = new CampertronConfig { DisplayName = "Bravo", CampgroundID = "232445", ConsecutiveDays = 1 };
+            var Charlie = new CampertronConfig { DisplayName = "Charlie", CampgroundID = "232446", ConsecutiveDays = 1 };
+            var Delta = new CampertronConfig { DisplayName = "Delta", CampgroundID = "232447", ConsecutiveDays = 1 };
+            var Part = new[] { new SearchMonthResult(March, true, null), new SearchMonthResult(April, false, SearchIssueCode.NetworkFailure) };
+
+            MonitoringControlCheck Check = Controller.Snapshot(new MonitoringEvent(MonitoringEventKind.CheckReported)
+            {
+                CheckNumber = 3,
+                SearchCount = 4,
+                Checked = new[]
+                {
+                    new MonitoringCheckedSearch(Alpha, OutputStreams.Header("Alpha")) { Months = Part },
+                    new MonitoringCheckedSearch(Bravo, OutputStreams.Header("Bravo")) { Months = Part },
+                    new MonitoringCheckedSearch(Charlie, OutputStreams.Header("Charlie")) { Months = new[] { new SearchMonthResult(April, false, SearchIssueCode.Timeout) } },
+                    new MonitoringCheckedSearch(Delta, OutputStreams.Header("Delta")) { Months = new[] { new SearchMonthResult(March, true, null), new SearchMonthResult(April, true, null) } }
+                }
+            });
+
+            Assert.That(Check.MonthsNotChecked, Is.EqualTo(2), "April of the campground Alpha and Bravo share, once, and April of Charlie's");
+            Assert.That(Check.NotCheckedReasons, Is.EqualTo(new[] { SearchIssueCode.NetworkFailure, SearchIssueCode.Timeout }));
+            Assert.That(Check.Searches.Select(S => (S.Title, S.Kind)), Is.EqualTo(new[]
+            {
+                ("Alpha", ResultKind.Incomplete), ("Bravo", ResultKind.Incomplete), ("Charlie", ResultKind.Failed), ("Delta", ResultKind.NoAvailability)
+            }));
+            Assert.That(Check.Searches.Select(MonitoringWording.SearchLabel), Is.EqualTo(new[]
+            {
+                "Alpha · no new opening · some months were not checked", "Bravo · no new opening · some months were not checked",
+                "Charlie · no new opening · no month could be checked", "Delta · no new opening"
+            }));
+            ResultSearchViewModel Incomplete = Check.Searches[0], Failed = Check.Searches[2], Complete = Check.Searches[3];
+            Assert.That(Incomplete.StatusText, Is.EqualTo("Incomplete: some months were not checked"));
+            Assert.That(Incomplete.MonthsText, Is.EqualTo("Months checked: " + ResultText.Month(March) + ". Not checked: " + ResultText.Month(April) + " (recreation.gov could not be reached)."));
+            Assert.That(Failed.StatusText, Is.EqualTo("Failed: no month could be checked"));
+            Assert.That(Failed.MonthsText, Is.EqualTo("No month was checked. Not checked: " + ResultText.Month(April) + " (recreation.gov did not answer in time)."));
+            Assert.That(new[] { Incomplete.EmptyText, Failed.EmptyText }, Has.All.EqualTo("Nothing was found in the months checked. The months that were not checked are listed above; they are not without availability."));
+            Assert.That((Complete.StatusText, Complete.MonthsText), Is.EqualTo(("Complete: no matching availability in the months checked", "No month was searched.")),
+                "a search whose months were all checked is the result it was before: no month listed");
+            Assert.That(MonitoringWording.CheckSummary(Check, false),
+                Does.EndWith(": 4 searches, nothing new to notify. 2 months were not checked (recreation.gov could not be reached; recreation.gov did not answer in time)."));
+        }
+
         // TD-65 (D160): the last check's searches (the Monitoring tab's, the monitoring page's and the console's) are read with
         // each search's own stayAtOneCampsite: consecutive stays that may require changing campsites, or stays at one campsite
         [Test]

@@ -314,7 +314,8 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             foreach (string Needed in new[]
             {
                 "CampertronLibrary.function.RecDotOrg.search.CampsiteSearch::PlanLoaded", "CampertronLibrary.function.RecDotOrg.search.CampsiteSearch::Run",
-                "CampertronLibrary.function.RecDotOrg.search.CampsiteSearch::Message", "CampertronLibrary.function.Base.Yaml::CampertronConfigGetConfigs",
+                //the sentence of a month that was not checked, which a monitoring's check says too since v0.5.0's PR 2
+                "CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::MonthNotCheckedText", "CampertronLibrary.function.Base.Yaml::CampertronConfigGetConfigs",
                 "CampertronLibrary.function.RecDotOrg.data.Load::PrepareCampgrounds", "CampertronLibrary.function.RecDotOrg.data.Load::WriteScope",
                 "CampertronLibrary.function.RecDotOrg.data.Load::CheckedText", "CampertronLibrary.function.RecDotOrg.data.Load::OutputResults",
                 "CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::ConsoleBlocked", "CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::DescribeRequest",
@@ -347,7 +348,7 @@ namespace CampertronUnitTests.function.RecDotOrg.search
         }
 
         [Test]
-        public void TheSharedPolicy_IsOneBoundedPolicy_AndTheMonitoringKeepsItsOwnRequestPath()
+        public void TheSharedPolicy_IsOneBoundedPolicy_AndTheMonitoringsRequestsAreItsToo()
         {
             //no second policy in the shared search: no console request path, sleep or console output in its host or service
             List<string> Shared = Referenced(WithNested(typeof(CampsiteSearch)).Concat(WithNested(typeof(SearchHost))));
@@ -355,22 +356,40 @@ namespace CampertronUnitTests.function.RecDotOrg.search
                 || C.Contains("AvailabilityApi::ConsoleBlocked") || C.StartsWith("System.Threading.Thread::", StringComparison.Ordinal) || C.StartsWith("CampertronLibrary.function.Base.ConsoleUi", StringComparison.Ordinal)
                 || C.StartsWith("CampertronLibrary.function.Base.ConsoleResults", StringComparison.Ordinal)), Is.Empty);
 
-            //the monitoring's request path is GetWebApiData, as before: its download, its answer to a block, its waits
+            //the request loop without bounds (GetWebApiData: its download, the console's answer to a block, its 30-second
+            //and 1-second sleeps) is no monitoring's any more (v0.5.0's PR 2, V050-D1): nothing of a monitoring is in it
             MethodInfo Web = typeof(AvailabilityApi).GetMethod(nameof(AvailabilityApi.GetWebApiData))!;
             List<string> FromWeb = YamlDocumentPreservationTests.ReferencedMembers(Web).Select(M => (M.DeclaringType?.FullName ?? "?") + "::" + M.Name).ToList();
             Assert.That(FromWeb, Does.Contain("CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::get_ConsoleDownload")
-                .And.Contain("CampertronLibrary.function.RecDotOrg.monitoring.MonitoringRun::get_Blocked")
                 .And.Contain("CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::ConsoleBlocked"));
+            Assert.That(FromWeb.Where(C => C.Contains(".monitoring.") || C.Contains("::get_Monitoring")), Is.Empty, "no monitoring's warning, wait, block or stop in it");
             Assert.That(Int32Constants(Web), Does.Contain(30000).And.Contain(1000), "its 30-second and 1-second waits");
+            //a month is asked for through the search host of a manual search, through a monitoring's check, or (a run with
+            //neither: the tests' reference) through that loop
             MethodInfo Month = typeof(AvailabilityApi).GetMethod("ProcessMonth", BindingFlags.Static | BindingFlags.NonPublic)!;
-            Assert.That(YamlDocumentPreservationTests.ReferencedMembers(Month).Select(M => M.Name), Does.Contain(nameof(AvailabilityApi.GetData)), "a check without a search host requests through it");
+            List<string> FromMonth = YamlDocumentPreservationTests.ReferencedMembers(Month).Select(M => (M.DeclaringType?.FullName ?? "?") + "::" + M.Name).ToList();
+            Assert.That(FromMonth, Does.Contain("CampertronLibrary.function.RecDotOrg.search.SearchHost::GetMonth")
+                .And.Contain("CampertronLibrary.function.RecDotOrg.monitoring.MonitoringRun::GetMonth")
+                .And.Contain("CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::GetData"));
 
-            //the monitoring never requests through the shared search or the console's Search (it shapes a check's openings
-            //with the shared search's OpeningsOf and SitesOf since D98, as before)
+            //a monitoring's check requests through the shared bounded fetch (SearchHost, with the shared HTTP transport),
+            //never through the loop without bounds, its download or a sleep, and never through a manual search's run or the
+            //console's Search (it shapes a check's openings with the shared search's OpeningsOf and SitesOf since D98)
+            List<string> FromRun = Referenced(WithNested(typeof(CampertronLibrary.function.RecDotOrg.monitoring.MonitoringRun)));
+            Assert.That(FromRun, Does.Contain("CampertronLibrary.function.RecDotOrg.search.SearchHost::GetMonth").And.Contain("CampertronLibrary.function.RecDotOrg.search.SearchHost::MarkOf"));
             IEnumerable<Type> Monitoring = typeof(Load).Assembly.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.RecDotOrg.monitoring"
                 || T.Namespace == "CampertronLibrary.function.Forms" && T.Name.StartsWith("Monitoring", StringComparison.Ordinal));
-            string[] Requesting = { "search.CampsiteSearch::Run", "search.CampsiteSearch::Plan", "search.SearchHost", "search.HttpSearchTransport", "data.ConsoleSearch" };
-            Assert.That(Referenced(Monitoring).Where(C => Requesting.Any(C.Contains)), Is.Empty);
+            List<string> FromMonitoring = Referenced(Monitoring);
+            Assert.That(FromMonitoring, Does.Contain("CampertronLibrary.function.RecDotOrg.search.SearchHost::.ctor").And.Contain("CampertronLibrary.function.RecDotOrg.search.HttpSearchTransport::.ctor")
+                .And.Contain("CampertronLibrary.function.RecDotOrg.search.HttpSearchTransport::Dispose"), "a check's own fetch and HttpClient, made and disposed by the service");
+            string[] Requesting =
+            {
+                "AvailabilityApi::GetWebApiData", "AvailabilityApi::GetData", "AvailabilityApi::get_ConsoleDownload", "System.Threading.Thread::Sleep",
+                "System.Net.Http.HttpClient", "search.CampsiteSearch::Run", "search.CampsiteSearch::Plan", "data.ConsoleSearch"
+            };
+            Assert.That(FromMonitoring.Where(C => Requesting.Any(C.Contains)), Is.Empty);
+            //the console's answer to a block (its error, its five-minute wait and exit code 1) is its adapter's alone
+            Assert.That(Referenced(Monitoring.Where(T => !T.FullName!.Contains("MonitoringConsole", StringComparison.Ordinal))).Where(C => C.Contains("AvailabilityApi::ConsoleBlocked")), Is.Empty);
         }
 
         // the other hosts never reach the no-argument console's Search or its presentation

@@ -243,16 +243,95 @@ namespace CampertronUnitTests.function.Base
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*$", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            // since D171 the one thing authorized is v0.5.0's PR 1: the site's update and its one deployment are done (§FO)
-            Assert.That(Authorized.Value, Does.Contain("`v0.5.0`'s PR 1 only, PR #214 (D171, §FO").And.Not.Contain("Pages deployment"),
-                "PR 1 only; no site work, no deployment");
+            // since D172 the one thing authorized is v0.5.0's PR 2 (§FP): PR 1 is complete, the site's update and its one
+            // deployment are done (§FO)
+            Assert.That(Authorized.Value, Does.Contain("`v0.5.0`'s PR 2 only, PR #215 (D172, §FP").And.Not.Contain("Pages deployment").And.Not.Contain("PR 1 only"),
+                "PR 2 only; no site work, no deployment");
             // a dispatch, a rerun, a recovery, Cloudflare, DNS, an announcement, a site change and the later pull requests are not
             string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A manual dispatch", StringComparison.Ordinal));
             Assert.That(Refused, Does.Contain("a rerun").And.Contain("a deployment's recovery").And.Contain("Cloudflare or DNS").And.Contain("an announcement")
-                .And.Contain("a site change").And.Contain("`v0.5.0`'s PR 2 to PR 5").And.Contain("`v0.6.0`'s work").And.Contain("a candidate").And.Contain("another tag")
+                .And.Contain("a site change").And.Contain("`v0.5.0`'s PR 3 to PR 5").And.Contain("the deferred V050-D3 to V050-D5").And.Contain("one time captured for a run (D171 (6))")
+                .And.Contain("`v0.6.0`'s work").And.Contain("a candidate").And.Contain("another tag")
                 .And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("Next: `v0.5.0`'s PR 2 (bounded monitoring requests), only after that review and with its own approval")
+            Assert.That(Position, Does.Contain("Next: `v0.5.0`'s PR 3 (configuration and date normalization), only after that review and with its own approval")
                 .And.Contain("nothing for `v0.4.0` unless a site correction is needed, with its own approval; the public announcement stays deferred"));
+        }
+
+        // ---- v0.5.0's PR 2, bounded monitoring requests (D172, record §FP) ----
+
+        // the cells of the one table row that begins with First
+        private static string[] Cells(string Table, string First) =>
+            Table.Split('\n').Single(L => L.StartsWith("| " + First + " |", StringComparison.Ordinal)).Split('|').Skip(1).Select(C => C.Trim()).ToArray();
+
+        [Test]
+        public void V050sPr2_IsRecordedAsWhatItCorrected_AndTheDeferredDecisionsStayDeferred()
+        {
+            string Plan = Read("docs", "ai-context", "v0.5.0-plan.md");
+            string Findings = Section(Plan, "Findings");
+            foreach (string Id in new[] { "SA-01", "SA-02", "SA-03", "SA-12" })
+            {
+                Assert.That(Cells(Findings, Id)[4], Does.StartWith("**Corrected by PR 2** (D172, §FP"), Id + " is PR 2's and corrected");
+            }
+            foreach (string Id in new[] { "SA-04", "SA-05", "SA-13" })
+            {
+                Assert.That(Cells(Findings, Id)[4], Does.StartWith("**Deferred.**"), Id + " stays deferred");
+            }
+            foreach (string Id in new[] { "SA-06", "SA-08", "SA-09", "SA-10", "SA-11" })
+            {
+                Assert.That(Cells(Findings, Id)[4], Does.Match(@"^PR [345]\b").And.Not.Contain("Corrected"), Id + " is a later pull request's and not begun");
+            }
+            string Points = Section(Plan, "Decision points");
+            foreach (string Point in new[] { "V050-D1", "V050-D2" })
+            {
+                Assert.That(Cells(Points, Point)[2], Does.StartWith("**Approved** for PR 2").And.EndWith("**Implemented** (D172, §FP)"), Point + " is implemented");
+            }
+            foreach (string Point in new[] { "V050-D3", "V050-D4", "V050-D5" })
+            {
+                Assert.That(Cells(Points, Point)[2], Does.StartWith("**Deferred:**").And.Not.Contain("Implemented").And.Not.Contain("Approved"), Point + " stays deferred");
+            }
+            foreach (string Point in new[] { "V050-D6", "V050-D7", "V050-D8" })
+            {
+                Assert.That(Cells(Points, Point)[2], Does.Match(@"^\*\*Approved\*\* for PR [35]\b").And.Not.Contain("Implemented"), Point + " is approved and not begun");
+            }
+            // no time is captured for a run or a check: D171 (6) stays open, and PR 2 says so of itself
+            Assert.That(Section(Plan, "The clock (PR 1)"), Does.Contain("**No time is captured once for a run.**"));
+            Assert.That(Section(Plan, "Bounded monitoring requests (PR 2)"), Does.Contain("no time is captured for a check (D171 (6) stays open and not implemented)")
+                .And.Contain("V050-D3, V050-D4 and V050-D5 stay deferred").And.Contain("`Retry-After` is not read").And.Contain("none says what recreation.gov sends"));
+
+            // the debt: the loops' and the blank ID's items resolved, their records in the history; the parser's open; what
+            // is left of the loop a new, open item
+            string Debt = Read("docs", "ai-context", "technical-debt.md");
+            string DebtHistory = Read("docs", "ai-context", "history", "technical-debt.md");
+            foreach (string Item in new[] { "TD-09", "TD-59" })
+            {
+                string[] Row = Cells(Debt, Item);
+                Assert.That((Row[2].StartsWith("resolved (§FP, D172", StringComparison.Ordinal), Row[3], Row[8]),
+                    Is.EqualTo((true, "resolved", "[" + Item + "](history/technical-debt.md#" + Item.ToLowerInvariant() + ")")), Item + " is resolved in the index");
+                Assert.That(Debt, Does.Not.Contain("\n### " + Item + "\n"), Item + "'s record moved to the history");
+                Assert.That(Regex.Matches(DebtHistory, "\n### " + Item + "\n").Count, Is.EqualTo(1), Item + "'s record is in the history, once");
+            }
+            Assert.That(Cells(Debt, "TD-55")[3], Does.StartWith("open"), "the parser is unchanged");
+            Assert.That((Cells(Debt, "TD-82")[3], Debt.Contains("\n### TD-82\n", StringComparison.Ordinal)), Is.EqualTo(("open", true)));
+
+            // the record: PR #214's completion with its identities, and nothing of this pull request's own checks or merge
+            string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
+            Match Record_ = Regex.Match(Records, @"\n### FP\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            Assert.That(Record_.Success, Is.True, "the record §FP exists");
+            string[] Lines = Record_.Groups[1].Value.Split('\n');
+            string Completion = Lines.Single(L => L.StartsWith("**PR #214's completion** [V]", StringComparison.Ordinal));
+            Assert.That(Completion, Does.Contain("e5b05b504bd13a863c29ae72e6f560c46ab3371c").And.Contain("bf0f8fbac9301de29ddbf61bf4da19d6b19710a9")
+                .And.Contain("855eae9bf74f04534aa3188a0b837df2bcd614bc").And.Contain("c3a807bb74eee6600d4937de4dcf97d00096bdcf")
+                .And.Contain("CI #500 (47557225205").And.Contain("Release dry run #211 (47557225186").And.Contain("CI #501 (47559345241")
+                .And.Contain("attempt 1").And.Contain("nothing published"));
+            // (a row of the table of negative controls quotes a mutation and is no statement of the record)
+            string Stated = string.Join("\n", Lines.Where(L => !L.StartsWith("| ", StringComparison.Ordinal)));
+            Assert.That(Regex.IsMatch(Stated, @"PR #215\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§FP cannot know its own pull request's checks or merge");
+            Assert.That(Lines.Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§FQ"));
+            Assert.That(Stated, Does.Contain("No request went to recreation.gov").And.Contain("D171 (6)"));
+
+            // the current state: PR #214 complete with its commits, PR #215 this state's, its merge owed to the next record
+            string Changes = Section(Current(), "Changes on `master` since `v0.4.0`");
+            Assert.That(Changes, Does.Contain("PR #214 (`e5b05b5`, merged as `855eae9`); §FO.").And.Contain("PR #215; §FP.").And.Contain("PR #214's in §FP; PR #215's is owed to the next record."));
         }
 
         // ---- the records' links and what they name ----

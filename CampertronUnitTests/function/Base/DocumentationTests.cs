@@ -825,7 +825,7 @@ namespace CampertronUnitTests.function.Base
                     .Select(M => Relative(File_) + ": what looks like a pairing code: " + M.Value));
                 if (!File_.EndsWith(".yaml", StringComparison.Ordinal))
                 {
-                    Found.AddRange(Regex.Matches(Text, @"\b(CT|EC)\d{2}\b|\b(MX|BW|RD|DC|CD|FW|PA|RL|PX|HG|SV)\d{2}[a-z]?\b|\bS[AF]-\d{2}\b|\bV050\b|\bTD-\d+\b|\bD1\d{2}\b|§[A-Z]{1,2}\b|\bcandidate\b|\bdry run\b|\bOOM\b|\bscratch\b|/tmp/")
+                    Found.AddRange(Regex.Matches(Text, @"\b(CT|EC)\d{2}\b|\b(MX|BW|RD|DC|CD|FW|PA|RL|PX|HG|SV|MB)\d{2}[a-z]?\b|\bS[AF]-\d{2}\b|\bV050\b|\bTD-\d+\b|\bD1\d{2}\b|§[A-Z]{1,2}\b|\bcandidate\b|\bdry run\b|\bOOM\b|\bscratch\b|/tmp/")
                         .Select(M => Relative(File_) + ": an internal name: " + M.Value));
                 }
             }
@@ -851,6 +851,7 @@ namespace CampertronUnitTests.function.Base
             ("docs/ai-context/history/validation/eu_v0.4.0.md", "212bd25d960931fbfbc3a255485b434e050c00735327f07d970ff37999b5683c"),
             ("docs/ai-context/history/validation/ey_v0.4.0.md", "e591dcfe02f6fd30b95edd85f3eaf9c8825159cbabc5d284652339d84d1916f9"),
             ("docs/ai-context/history/validation/ff_v0.4.0.md", "81cb2f3a13ba29835ad329b7a9fd78ca22bac5dcf3ac0a943c840aba5e99e8d3"),
+            ("docs/ai-context/history/validation/fk_v0.4.0.md", "98889fce41fc6801705519f2f518e9b7657599366955cb3a0b9ce0e529960172"),
             ("docs/ai-context/history/validation/x-ac_preview.1.md", "72222f87a06aa0a27218d043737b5166d9fe13e2eb787ddee22282fe5f82d891"),
             ("docs/ai-context/history/decision-log.md", "4ed65618d179d40feecb40700cc311e9fc6d2e6e4188435d5554191067abfd68"),
             ("docs/ai-context/history/decision-log-d79.md", "4e08039817a0071bd4743815a3cade5b8192ccf32bdf03233a1688cb23343fe1"),
@@ -858,8 +859,8 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            ("docs/ai-context/history/validation/fk_v0.4.0.md", "\n### FO. ", "e67f64b284a584774c5016b12608dbbb5107e9d8b46a4f1c06dbfa4df72c673e"),
-            ("docs/ai-context/history/decision-log-d132.md", "\n### D171\n", "2a5b2d25a08b64bc4102288ebbbc6db0f2a2a8b59d1aac4acce0aaf00bb05782"),
+            ("docs/ai-context/history/validation/fp_v0.5.0.md", "\n### FP. ", "c44dcceccf4a87503d1c93f391526ee0a41e13b89dfd9b520dfe202d9f7bd6ed"),
+            ("docs/ai-context/history/decision-log-d132.md", "\n### D172\n", "76e752328fd546c6f28076114c65a955ce1790f480cf6b554e305e17caf51e09"),
         };
 
         [Test]
