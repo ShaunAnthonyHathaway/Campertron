@@ -88,4 +88,9 @@ public class RunningData
     // the monitoring that runs this run's checks (MonitoringService, D90): where the searches' warnings go, what a blocked
     // request does and the token that ends the searching. Null for the console's Search and for an interactive search
     internal CampertronLibrary.function.RecDotOrg.monitoring.MonitoringRun? Monitoring { get; set; }
+    // the clock this run's searches read (v0.5.0's PR 1, D171): for each month a search asks for, for each candidate night
+    // (is it still ahead) and for the calendars of a stay at one campsite. The local system clock, read at each of those
+    // places as before; a manual run takes SearchHostOptions.Now, a monitoring MonitoringOptions.SearchNow, and only tests
+    // give another, so that a day's, a month's or a year's end can be tested
+    internal Func<DateTime> Now { get; set; } = () => DateTime.Now;
 }

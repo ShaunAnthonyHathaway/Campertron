@@ -516,7 +516,7 @@ namespace CampertronLibrary.function.Base
         //candidate before anything is written), gives the search files the start would read and their texts instead of the
         //folder's (ConfigCandidate); a name it does not hold is read from the folder as before
         internal static List<CampertronConfig> CampertronConfigGetConfigs(string configpath, bool WarnIfNoneEnabled, bool CreateExampleIfNone, Action<string>? DateWarning,
-            Func<string, string?>? EditedText, out int SearchFilesRead, List<string>? LoadedFiles = null, ConfigCandidate? Candidate = null)
+            Func<string, string?>? EditedText, out int SearchFilesRead, List<string>? LoadedFiles = null, ConfigCandidate? Candidate = null, Func<DateTime>? Now = null)
         {
             List<CampertronConfig> ReturnConfigLst = new List<CampertronConfig>();
             bool FoundValidConfig = false;
@@ -537,7 +537,9 @@ namespace CampertronLibrary.function.Base
                         //values that would take the search into a dangerous path are refused before its dates (D41), and
                         //so is a filterMatching that is not written Exact or Contains (D51)
                         ThrowIfSearchRefused(ThisConfigFile, Text, Path.GetFileName(ConfigFile));
-                        ThisConfigFile.GenerateSearchData(DateTime.Now, DateWarning);
+                        //Now: the monitoring's clock for its searches (MonitoringOptions.SearchNow), read for each file as the
+                        //system clock is without one
+                        ThisConfigFile.GenerateSearchData(Now != null ? Now() : DateTime.Now, DateWarning);
                         ReturnConfigLst.Add(ThisConfigFile);
                         LoadedFiles?.Add(Path.GetFileName(ConfigFile));
                     }

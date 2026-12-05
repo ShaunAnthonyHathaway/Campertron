@@ -44,6 +44,10 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         private Action<TimeSpan> OriginalBlockedWait = null!;
         private Action<int> OriginalExit = null!;
 
+        // the download as the suite found it: the network guard's (NoLiveNetwork), which gives a loopback address to the
+        // production download and answers every other address itself
+        protected Func<string, string> GuardedDownload => OriginalDownload;
+
         // what recreation.gov answers for a month's URL: by default every campsite of the campground is reserved
         protected Func<string, string> Answer = null!;
         protected readonly ConcurrentQueue<string> Requested = new();
@@ -259,19 +263,21 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         }
 
         // a service whose waits are the recorder's; DefaultWait leaves the service's own one-minute wait in place
-        private protected Recorder NewService(int PassWaits = 0, bool DefaultWait = false, Action<string>? Blocked = null, Action<MonitoringEvent>? OnEvent = null)
+        // SearchNow: the clock the searches read (v0.5.0's PR 1, D171), the system clock without one; CheckWait: a check's own
+        // waits (a retry's 30 seconds, another search's month), the service's own without one
+        private protected Recorder NewService(int PassWaits = 0, bool DefaultWait = false, Action<string>? Blocked = null, Action<MonitoringEvent>? OnEvent = null,
+            Func<DateTime>? SearchNow = null, Action<TimeSpan, CancellationToken>? CheckWait = null)
         {
             var Recorded = new Recorder { PassWaits = PassWaits };
-            Recorded.Service = new MonitoringService(new MonitoringOptions
+            Action<MonitoringEvent> Report = Event =>
             {
-                Report = Event =>
-                {
-                    Recorded.Events.Enqueue(Event);
-                    OnEvent?.Invoke(Event);
-                },
-                Wait = DefaultWait ? null : Recorded.Wait,
-                Blocked = Blocked
-            });
+                Recorded.Events.Enqueue(Event);
+                OnEvent?.Invoke(Event);
+            };
+            Action<TimeSpan, CancellationToken>? Wait = DefaultWait ? null : Recorded.Wait;
+            Recorded.Service = new MonitoringService(SearchNow == null
+                ? new MonitoringOptions { Report = Report, Wait = Wait, Blocked = Blocked, CheckWait = CheckWait }
+                : new MonitoringOptions { Report = Report, Wait = Wait, Blocked = Blocked, CheckWait = CheckWait, SearchNow = SearchNow });
             Services.Add(Recorded.Service);
             return Recorded;
         }

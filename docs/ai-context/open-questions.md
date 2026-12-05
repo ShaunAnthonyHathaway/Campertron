@@ -142,6 +142,7 @@ Closed or answered questions of this group: #12 (`history/open-questions.md`).
 
 ### #13
 Is the assumption in `CampsitesDataEntry.CalculateAvailableDates` (formerly `GenerateDates`), that `availabilities` covers the last N days of the month, guaranteed by the recreation.gov API?
+**D171 (2026-12-05, `v0.5.0`'s PR 1, §FO):** still open. The audit's SA-04 and its decision point V050-D3 are deferred: no change of the positional reading and no reading of the date keys without separately reviewed authentic recreation.gov response-format evidence (`v0.5.0-plan.md`). `AvailabilityPositionCharacterizationTests` pins today's reading for synthetic shapes (first days only, a gap, out of order) and says nothing of what recreation.gov sends.
 
 ### #14
 The recreation.gov availability endpoint is undocumented in the repo. Are there rate limits beyond the "REQUEST BLOCKED" handling, or terms-of-use constraints?

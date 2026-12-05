@@ -11,8 +11,8 @@ namespace CampertronUnitTests.function.Base
     // tested, the receiving computer's firewall without a firewall turned off, the web UI's network facts, no signature,
     // notarization, Unraid availability, announcement, automatic update, installer, upgrade or rollback claim, the README's current
     // screenshots byte for byte, links that lead somewhere approved, no private address, pairing code, person's folder, secret or
-    // internal name, the page's own rules (D87), the Pages workflow as approved (D78), and no record that calls the deployment done
-    // before it ran. A claim is looked for sentence by sentence, and a sentence that denies it is not the claim
+    // internal name, the page's own rules (D87), the Pages workflow as approved (D78), and the site's deployment said only by
+    // the record that holds it. A claim is looked for sentence by sentence, and a sentence that denies it is not the claim
     // (DocumentationTests.Claims). Read-only on the repository; nothing is run, fetched or written.
     public class WebsiteTests
     {
@@ -454,7 +454,7 @@ namespace CampertronUnitTests.function.Base
                     string Readable_ = Readable(Text);
                     Found.AddRange(Regex.Matches(Readable_, @"\b[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}\b|\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{12}\b")
                         .Select(M => Name + ": what looks like a pairing or setup code: " + M.Value));
-                    Found.AddRange(Regex.Matches(Readable_, @"\bD\d{2,3}\b|\bTD-\d+\b|\bPR ?#\d+|§|\bphase \d+|\bER-\d+\b|\b(CI|Pages|Release) (run )?#\d+|\b(RL|PA|SF|PX|DC|PB|WS|RD|CT|MX|PT|EC|HG)-?\d{1,2}[a-z]?\b|\bai-context\b|\bvalidation record\b|\bdry run\b|\bcandidate\b|\bevidence folder\b|\bstash\b", RegexOptions.IgnoreCase)
+                    Found.AddRange(Regex.Matches(Readable_, @"\bD\d{2,3}\b|\bTD-\d+\b|\bPR ?#\d+|§|\bphase \d+|\bER-\d+\b|\b(CI|Pages|Release) (run )?#\d+|\b(RL|PA|SF|PX|DC|PB|WS|RD|CT|MX|PT|EC|HG|SA|SV)-?\d{1,2}[a-z]?\b|\bV050\b|\bai-context\b|\bvalidation record\b|\bdry run\b|\bcandidate\b|\bevidence folder\b|\bstash\b", RegexOptions.IgnoreCase)
                         .Select(M => Name + ": an internal name: " + M.Value));
                 }
             }
@@ -523,12 +523,13 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheRecords_CallTheSitesDeploymentDoneOnlyAfterItRan()
+        public void TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded()
         {
-            // the pull request that changes the site cannot know its own deployment: its merge starts it, and the record after
-            // §FN says how it went (this test changes with that record)
+            // the pull request that changed the site could not know its own deployment: its merge started it. §FN therefore calls
+            // nothing done and says it is owed; the record after it, §FO, says how it went, and the current state names that record
             string Current = Read("docs", "ai-context", "current-state.md");
-            Match Record = Regex.Match(Read("docs", "ai-context", "history", "validation", "fk_v0.4.0.md"), @"\n### FN\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            string Records = Read("docs", "ai-context", "history", "validation", "fk_v0.4.0.md");
+            Match Record = Regex.Match(Records, @"\n### FN\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
             Assert.That(Record.Success, Is.True, "the record §FN exists");
             (string Claim, string Pattern)[] Done =
             {
@@ -537,15 +538,31 @@ namespace CampertronUnitTests.function.Base
                 ("the site deployed or verified", @"\b(site|website|campertron\.com|live site)\b[^.\n]*\b(was|is|has been) (deployed|redeployed|verified|checked live)\b"),
                 ("the live site serves the update", @"\b(live site|campertron\.com)\b[^.\n]*\b(serves|shows|describes|names)\b[^.\n]*(0\.4\.0|D170|the update)\b"),
             };
-            foreach ((string Name, string Text) in new[] { ("current-state.md", Current), ("§FN", Record.Groups[1].Value) })
-            {
-                List<string> Found = ClaimsOf(Text, Done);
-                Assert.That(Found, Is.Empty, Name + " calls the deployment done before it ran:\n" + string.Join("\n", Found));
-            }
-            // and they say that it is owed
-            Assert.That(Regex.IsMatch(Current, @"deploy[^.\n]*\bnext record\b|\bnext record\b[^.\n]*deploy"), Is.True, "current-state.md: the deployment is recorded by the next record");
+            List<string> Found = ClaimsOf(Record.Groups[1].Value, Done);
+            Assert.That(Found, Is.Empty, "§FN calls the deployment done before it ran:\n" + string.Join("\n", Found));
             Assert.That(Regex.IsMatch(Record.Groups[1].Value, @"deploy[^.\n]*\bnext record\b|\bnext record\b[^.\n]*deploy"), Is.True, "§FN: the deployment is owed to the next record");
             Assert.That(ClaimsOf("The site was deployed by Pages run #3, and the live site was verified.", Done), Is.Not.Empty, "the check sees the claim");
+
+            // §FO: the one run, at its first attempt, its deployment, the commit it deployed, the live site against the merged tree
+            Match After = Regex.Match(Records, @"\n### FO\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            Assert.That(After.Success, Is.True, "the record §FO exists");
+            string Deployment = After.Groups[1].Value.Split('\n').Single(L => L.StartsWith("**The Pages deployment** [V]:", StringComparison.Ordinal));
+            Assert.That(Deployment, Does.Contain("Pages run #3 (47541072197, `push` on `331df33`, attempt 1, never rerun)").And.Contain("Deployment 8312051600")
+                .And.Contain("331df3322a860a7c0e5e3c5d4e60eab8a25b1c73").And.Contain("reached `success`").And.Contain("no manual dispatch, rerun, redeployment, revert or recovery"));
+            string Live = After.Groups[1].Value.Split('\n').Single(L => L.StartsWith("**The live site** [V]:", StringComparison.Ordinal));
+            Assert.That(Live, Does.Contain("byte for byte").And.Contain("933bc45194066fc5179389c24e8b425bed2d5dfc"));
+            string Unchanged = After.Groups[1].Value.Split('\n').Single(L => L.StartsWith("**Unchanged and not done** [V]:", StringComparison.Ordinal));
+            Assert.That(Unchanged, Does.Contain("the release 470360623").And.Contain("GHCR").And.Contain("Cloudflare and DNS").And.Contain("no announcement"));
+
+            // the current state: recorded in §FO, no longer owed, and no later run or redeployment
+            string Changes = Regex.Match(Current, @"\n## Changes on `master` since `v0\.4\.0`\n(.*?)(?=\n## )", RegexOptions.Singleline).Groups[1].Value;
+            Assert.That(Changes, Does.Contain("Its merge deployed the site through `pages.yml` (Pages run #3) and the live site was checked against the merged tree: §FO."));
+            Assert.That(Regex.IsMatch(Current, @"PR #213's[^.;\n]*\bowed\b"), Is.False, "PR #213's deployment is no longer owed");
+            // (a row of §FO's table of negative controls quotes a mutation and is no statement of the record)
+            string Stated = string.Join("\n", After.Groups[1].Value.Split('\n').Where(L => !L.StartsWith("| ", StringComparison.Ordinal)));
+            Assert.That(Regex.Matches(Current + Stated, @"\bPages (run )?#(\d+)\b").Select(M => M.Groups[2].Value).Distinct(), Is.EquivalentTo(new[] { "3" }),
+                "one Pages run for the site's update, and no other");
+            Assert.That(Regex.IsMatch(Current, @"\bredeploy|\bsecond deployment\b", RegexOptions.IgnoreCase), Is.False);
         }
     }
 }

@@ -232,7 +232,7 @@ namespace CampertronUnitTests.function.Base
         // ---- the website ----
 
         [Test]
-        public void TheSite_NamesOnlyThePublishedRelease_AndOnlyItsOneNormalDeploymentIsAuthorized()
+        public void TheSite_NamesOnlyThePublishedRelease_AndNoSiteWorkIsAuthorizedNow()
         {
             // D170: the site names the current published release and no other version (an address such as 127.0.0.1 is none);
             // WebsiteTests reads where it names it
@@ -243,12 +243,16 @@ namespace CampertronUnitTests.function.Base
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*$", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            Assert.That(Authorized.Value, Does.Contain("the site's update for the published `v0.4.0` in PR #213 (D170, §FN)").And.Contain("the one normal Pages deployment its merge starts"),
-                "the site's update and its one deployment are what is authorized");
-            // a dispatch, a rerun, a recovery, Cloudflare, DNS and an announcement are not
+            // since D171 the one thing authorized is v0.5.0's PR 1: the site's update and its one deployment are done (§FO)
+            Assert.That(Authorized.Value, Does.Contain("`v0.5.0`'s PR 1 only, PR #214 (D171, §FO").And.Not.Contain("Pages deployment"),
+                "PR 1 only; no site work, no deployment");
+            // a dispatch, a rerun, a recovery, Cloudflare, DNS, an announcement, a site change and the later pull requests are not
             string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A manual dispatch", StringComparison.Ordinal));
-            Assert.That(Refused, Does.Contain("a rerun").And.Contain("a deployment's recovery").And.Contain("Cloudflare or DNS").And.Contain("an announcement").And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("Next: nothing for `v0.4.0` unless a site correction is needed, with its own approval; the public announcement stays deferred"));
+            Assert.That(Refused, Does.Contain("a rerun").And.Contain("a deployment's recovery").And.Contain("Cloudflare or DNS").And.Contain("an announcement")
+                .And.Contain("a site change").And.Contain("`v0.5.0`'s PR 2 to PR 5").And.Contain("`v0.6.0`'s work").And.Contain("a candidate").And.Contain("another tag")
+                .And.EndWith("are not authorized and not begun."));
+            Assert.That(Position, Does.Contain("Next: `v0.5.0`'s PR 2 (bounded monitoring requests), only after that review and with its own approval")
+                .And.Contain("nothing for `v0.4.0` unless a site correction is needed, with its own approval; the public announcement stays deferred"));
         }
 
         // ---- the records' links and what they name ----

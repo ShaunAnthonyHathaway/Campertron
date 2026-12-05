@@ -231,9 +231,9 @@ namespace CampertronLibrary.function.RecDotOrg.data
         //what the start throws for a search file it refuses (it stops with that file's error); Problem is null when there is
         //a search to check; since D134 a Candidate (the settings transfer's, judged before anything is written) gives the files and texts
         internal static List<CampertronConfig> LoadMonitoringSearches(string ConfigPath, Action<string>? DateWarning, Func<string, string?>? EditedText, out int SearchFiles,
-            out EmailStartProblem? Problem, ConfigCandidate? Candidate = null)
+            out EmailStartProblem? Problem, ConfigCandidate? Candidate = null, Func<DateTime>? Now = null)
         {
-            List<CampertronConfig> Searches = Yaml.CampertronConfigGetConfigs(ConfigPath, false, false, DateWarning, EditedText, out SearchFiles, null, Candidate);
+            List<CampertronConfig> Searches = Yaml.CampertronConfigGetConfigs(ConfigPath, false, false, DateWarning, EditedText, out SearchFiles, null, Candidate, Now);
             Problem = CheckSearchesToCheck(SearchFiles, Searches);
             return Searches;
         }
