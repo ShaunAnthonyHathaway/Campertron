@@ -1,6 +1,6 @@
 # The desktop app
 
-`CampertronGUI` is one window with five tabs. It edits the same settings folder as the console and the web UI, with the same checks and words, and since version 0.4.0 it can also run the Monitoring, the Guided setup and Export, Import and Beam.
+`CampertronGUI` is one window with five tabs. It edits the same settings folder as the console and the web UI, with the same checks and words, and runs the Monitoring, the Guided setup and Export, Import and Beam.
 
 <img src="ss18.png" width="787" alt="The desktop app in the dark theme with its five tabs, Searches, Results, Monitoring, Settings and Campgrounds: three search files, each marked Enabled (autoRun) or Not enabled with its campground and No problems, the New search file box with the note that a new search starts blank and is not enabled, and the start of the selected search's settings">
 
@@ -52,4 +52,4 @@ For monitoring around the clock, use the web UI, `CampertronConsole --monitor` o
 
 ## What was tested
 
-The desktop app's automated tests run on Linux without a real window. The release checks start the real app on Windows (x64, ARM64 and, as a 32-bit program, x86), macOS (Intel and Apple silicon) and Linux (x64 and ARM64), open its window, look at its data and close it. Its appearance and its workflows were not checked by a person or a screen reader on Windows or macOS for this version ([Platform support](platforms.md)).
+The desktop app's automated tests run on Linux without a real window. The release checks start the real app on Windows (x64, ARM64 and, as a 32-bit program, x86), macOS (Intel and Apple silicon) and Linux (x64 and ARM64), open its window, look at its data and close it. On Windows a person used its Beam to send settings to and receive them from a Linux computer; no person used it on macOS, and no screen reader was part of the tests ([Platform support](platforms.md)).

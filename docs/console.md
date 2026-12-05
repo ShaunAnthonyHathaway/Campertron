@@ -8,7 +8,7 @@
 | `CampertronConsole --web` | Starts the [web UI](web-ui.md). |
 | `CampertronConsole --healthcheck` | Asks a running web UI whether it answers ([web UI guide](web-ui.md#health-check)). |
 | `CampertronConsole --monitor` | Starts the [Monitoring alone](#unattended-monitoring), without a menu: for a service, a scheduled task or a container. It needs `outputTo: Email` or `Ntfy`; with any other `outputTo` it stops with an error. |
-| `CampertronConsole --classic` | Starts the [classic console](#the-classic-console) of earlier versions: `General.yaml`'s `outputTo` decides. `Console` or `HtmlFile` opens its menu; `Email` or `Ntfy` starts the Monitoring. |
+| `CampertronConsole --classic` | Starts the [classic console](#the-classic-console): `General.yaml`'s `outputTo` decides. `Console` or `HtmlFile` opens its menu; `Email` or `Ntfy` starts the Monitoring. |
 | `CampertronConsole --interactive` | The same as `CampertronConsole` in a terminal; kept for scripts that use it. |
 | `CampertronConsole --version` | Shows the version and the .NET runtime. |
 | `CampertronConsole --help` | Shows these starts. |
@@ -76,7 +76,7 @@ The Monitoring belongs to the console's session, not to a menu: it goes on while
 
 `--monitor` starts the Monitoring alone. It never opens a menu or the interactive console, in a terminal or without one, so use it for a service, a scheduled task, a container, or a `tmux` or `screen` session (a terminal, where `CampertronConsole` alone opens the interactive console). It needs `outputTo: Email` or `Ntfy` in `General.yaml`, which the Guided setup saves; with `Console` or `HtmlFile` it stops at once with an error and exit code 1. Like the classic console, its first start prepares the settings folder and the campground data. It writes one line for each check and notification and runs until you press Ctrl+C, stop its service, or a problem stops it (exit code 1, with one error that says what to fix).
 
-`--monitor` is new in 0.4.0. Earlier versions ignore it and start as without arguments, which with `outputTo: Email` or `Ntfy` is the same Monitoring. `CampertronConsole` without arguments still starts the Monitoring where there is no terminal and in a container, as before.
+`CampertronConsole` without arguments starts the same Monitoring where there is no terminal and in a container, when `outputTo` is `Email` or `Ntfy`.
 
 ## The classic console
 
@@ -84,7 +84,7 @@ The Monitoring belongs to the console's session, not to a menu: it goes on while
 ./CampertronConsole --classic
 ```
 
-This is the console of earlier versions, kept as it was. `CampertronConsole --classic` starts it everywhere; `CampertronConsole` without arguments starts it where there is no terminal (a service, a script, its input or output redirected) and in a container. What it does depends on `outputTo` in `General.yaml`:
+The classic console is a small menu, or the Monitoring. `CampertronConsole --classic` starts it everywhere; `CampertronConsole` without arguments starts it where there is no terminal (a service, a script, its input or output redirected) and in a container. What it does depends on `outputTo` in `General.yaml`:
 
 - **`Console` or `HtmlFile`:** a menu you move through with the Up and Down arrows and Enter:
   - **Search** runs every enabled search once and lists the open sites, each with its booking link, followed by a calendar. With `outputTo: HtmlFile` it opens the results as a web page instead. The first time it finds no search file at all, it creates the example search `ZionConfig.yaml`.

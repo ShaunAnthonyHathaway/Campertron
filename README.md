@@ -12,7 +12,7 @@ Popular campgrounds are booked months ahead, but people cancel, and those openin
 
 It runs on Windows, macOS and Linux as a desktop app, in a terminal, in your web browser or as a Docker container. Campertron is free and open source (MIT license). It is not affiliated with Recreation.gov, and it doesn't book anything: you book on recreation.gov.
 
-> **Versions:** this README describes the main branch, which is being prepared as version 0.4.0. Until 0.4.0 is released, the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest) is 0.3.0, which has no interactive console, no monitoring or guided setup in the desktop app, no Export, Import or Beam, and finds stays of several nights only at one campsite ([Upgrading](docs/upgrading.md) lists every change). 0.3.0's own README is [at its tag](https://github.com/ShaunAnthonyHathaway/Campertron/blob/v0.3.0/README.md).
+> **Versions:** this README describes the main branch, which is being prepared as version 0.4.0. Until 0.4.0 is released, the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest) is 0.3.0, and its own README is [at its tag](https://github.com/ShaunAnthonyHathaway/Campertron/blob/v0.3.0/README.md).
 
 ## What it does
 
@@ -34,7 +34,7 @@ Campertron has two downloads, `gui` and `console`, and a container image. They a
 | **Web UI** | `CampertronConsole --web` | A computer or server that stays on, managed from a browser on your home network. [Guide](docs/web-ui.md) |
 | **Interactive console** | `CampertronConsole` in a terminal | Everything in a terminal, with numbered menus: for a computer without a desktop, or over SSH. [Guide](docs/console.md) |
 | **Unattended Monitoring** | `CampertronConsole --monitor` | The Monitoring alone, without a menu: for a service, a scheduled task or a container. It needs `outputTo: Email` or `Ntfy`. [Guide](docs/console.md#unattended-monitoring) |
-| **Classic console** | `CampertronConsole --classic` | The console of earlier versions: a small menu to search now, or with `outputTo: Email` or `Ntfy` the Monitoring (also `CampertronConsole` without a terminal). [Guide](docs/console.md#the-classic-console) |
+| **Classic console** | `CampertronConsole --classic` | A small menu to search now, or with `outputTo: Email` or `Ntfy` the Monitoring (also `CampertronConsole` without a terminal). [Guide](docs/console.md#the-classic-console) |
 | **Docker** | the `campertronconsole` image | Unattended monitoring or the web UI on a server. [Guide](docs/docker.md) |
 
 Every interface can edit your settings and searches, show Results, run the Monitoring, run the Guided setup and Export, Import and Beam your settings, except the classic console, which only searches, refreshes the campground data, shows its configuration and monitors. [What differs between them](docs/getting-started.md#what-differs-between-the-interfaces) is listed in the getting-started guide.
@@ -112,7 +112,9 @@ Under **Settings** > **System** in the desktop app, **Settings** > **System** > 
 - **Import** reads a settings package, shows a preview of what it would change on this computer, and changes nothing until you confirm. It keeps a backup of every file it replaces and deletes nothing.
 - **Beam** sends the same settings straight to another Campertron that is receiving, on this computer or on your local network. You type the receiver's address, port and one-use pairing code; what arrives is imported only after the person at the receiver sees its preview and confirms it there.
 
-Secrets (the SMTP password, the ntfy access token and the ntfy topic) are left out unless you choose each one, and a package that holds one is encrypted with a passphrase you choose. A receiver listens on this computer only unless you choose a local network address; Campertron changes no firewall and never looks for other computers by itself. [Export, Import and Beam](docs/transfer.md) explains each step, what is never transferred and how to recover.
+Secrets (the SMTP password, the ntfy access token and the ntfy topic) are left out unless you choose each one, and a package that holds one is encrypted with a passphrase you choose. A receiver listens on this computer only unless you choose a local network address; Campertron changes no firewall and never looks for other computers by itself.
+
+**Beam between two computers** was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console. It was not tested on macOS. The receiving computer's firewall must allow inbound TCP connections on the port the receiver shows, normally 8791: Windows may ask once for each program, and Linux may need a rule. Allow Beam only on a trusted private network, and remove a rule you added just for a transfer. [Export, Import and Beam](docs/transfer.md) explains each step, the firewall, what to check when Beam can't connect, what is never transferred and how to recover.
 
 ## The web UI
 
@@ -134,7 +136,7 @@ The web UI is made for a home network you trust:
 
 ## Run it with Docker
 
-The console is published as `ghcr.io/shaunanthonyhathaway/campertronconsole` for `linux/amd64` and `linux/arm64`. It needs two folders from your computer, `/config` (your settings) and `/cache`, writable for user ID 1654. With `--monitor` the container monitors (without an argument it does too, as in earlier versions); with `--web` it runs the web UI:
+The console is published as `ghcr.io/shaunanthonyhathaway/campertronconsole` for `linux/amd64` and `linux/arm64`. It needs two folders from your computer, `/config` (your settings) and `/cache`, writable for user ID 1654. With `--monitor` the container monitors (without an argument it does too); with `--web` it runs the web UI:
 
 ```sh
 docker run -d --name campertron \
@@ -167,7 +169,7 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - It relies on recreation.gov's public data, which can change at any time, and on a copy of the campground list that gets older until you refresh it.
 - The web UI has one password and no HTTPS of its own.
 - The desktop app and the interactive console monitor only while they are open; for monitoring around the clock use the web UI, the classic console or the container.
-- Beam needs version 0.4.0 or newer on both sides and an IP address you type, and was not tested between two real computers or through a firewall, router, VPN or published container port.
+- Beam needs an IP address you type and a firewall that lets the receiver accept its port. Between two computers it was tested only with Linux and Windows: not with macOS, across a router or VPN, or with a container.
 - Email and ntfy are the only notifications.
 - The programs aren't code-signed, the macOS programs aren't notarized, and there are no installers.
 
@@ -189,7 +191,7 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - [The console](docs/console.md), [the desktop app](docs/desktop.md), [the web UI](docs/web-ui.md), [Docker](docs/docker.md)
 - [Export, Import and Beam](docs/transfer.md)
 - [Security and privacy](docs/security.md)
-- [Platform support](docs/platforms.md), [Troubleshooting and known limitations](docs/troubleshooting.md), [Upgrading](docs/upgrading.md)
+- [Platform support](docs/platforms.md), [Troubleshooting and known limitations](docs/troubleshooting.md)
 
 ## Quality and release process
 

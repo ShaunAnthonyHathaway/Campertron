@@ -82,16 +82,69 @@ What arrived is shown as an import: the same choices, the same preview, the same
 
 - **It doesn't look for other computers.** Nothing is announced on your network, and you always type the receiver's address.
 - **It uses no service in between.** There is no account and no relay server: one Campertron connects straight to the other, at the address you type.
-- **It changes no firewall, router or container.** A firewall on the receiving computer may have to allow the port; you decide that.
+- **It changes no firewall, router or container.** A firewall on the receiving computer may have to allow the port; you decide that ([Firewalls](#firewalls)).
 - **It can't make another computer import.** A sender only delivers.
 - **It is separate from the web UI's port.** A reverse proxy in front of the web UI never forwards Beam, and where a receiver listens has nothing to do with the web UI's `--listen`, `allowedHosts` or `trustedProxies`.
 - **In a container, This computer only is the container itself.** To receive from another computer, publish the port deliberately when you start the container, choose the container's address under **Local network**, and give the sender the address of the computer that runs the container ([Docker](docker.md#beam-in-a-container)).
 
+### Firewalls
+
+The receiving computer must accept inbound TCP connections on the port its receiver shows, normally 8791. The sending computer needs nothing: a send is an outgoing connection. Campertron never changes a firewall, so the choice is yours:
+
+- **Allow Beam only on a trusted private network,** such as your home network; never on a public or guest network.
+- **Don't turn a firewall off** for Beam. Allow the one port, ideally only from the sending computer's address, and only while you need it.
+- **Remove a rule you added for a transfer** as soon as the transfer is done.
+
+**Windows.** The first time a Campertron program receives by Beam on a network address, Windows may show its firewall question and wait for your answer. Allow it on **Private networks** only.
+The question is about the program file, so Windows may ask separately for `CampertronGUI.exe` and `CampertronConsole.exe`. The web UI runs inside `CampertronConsole.exe`, so it generally uses the console's answer when it is the same file in the same folder; a copy in another folder is another program to the firewall.
+If the question was answered with **Cancel**, or the network is set to **Public**, Windows can block the program without asking again: look under **Windows Security** > **Firewall & network protection** > **Allow an app through firewall**. A temporary rule for the one port and the one sender, in PowerShell as administrator:
+
+```powershell
+New-NetFirewallRule -DisplayName "Campertron Beam (temporary)" -Direction Inbound -Protocol TCP -LocalPort RECEIVER_PORT -RemoteAddress SENDER_ADDRESS -Profile Private -Action Allow
+# after the transfer:
+Remove-NetFirewallRule -DisplayName "Campertron Beam (temporary)"
+```
+
+**Linux.** A firewall that blocks inbound connections doesn't ask: add a rule for the port from the sender's address, and remove it after the transfer. With UFW:
+
+```sh
+sudo ufw allow from SENDER_ADDRESS to any port RECEIVER_PORT proto tcp
+# after the transfer:
+sudo ufw delete allow from SENDER_ADDRESS to any port RECEIVER_PORT proto tcp
+```
+
+With firewalld, a rule added without `--permanent` lasts only until the firewall is reloaded or the computer restarts:
+
+```sh
+sudo firewall-cmd --add-rich-rule='rule family="ipv4" source address="SENDER_ADDRESS" port port="RECEIVER_PORT" protocol="tcp" accept'
+# after the transfer:
+sudo firewall-cmd --remove-rich-rule='rule family="ipv4" source address="SENDER_ADDRESS" port port="RECEIVER_PORT" protocol="tcp" accept'
+```
+
+In these commands, `SENDER_ADDRESS` is the sending computer's IP address and `RECEIVER_PORT` the port the receiver shows.
+
 ### If Beam can't connect
 
-- Check the address, the port and the code; the code works once, so start the receiver again after a failed transfer.
-- A receiver on **This computer only** can't be reached from another computer: choose **Local network**.
-- A firewall, a guest Wi-Fi network or a VPN can keep two computers from reaching each other. Campertron can't see or change that.
-- "This Campertron and the receiver's can't beam to each other. Use Export and Import instead." means the two versions don't speak the same Beam. A settings package works between them.
+Whatever stops the connection, the sender says the same: "Could not connect to the receiver. Check the address and the port, that the receiver is on, and that a firewall on the receiver's computer allows the port." To find out which it is:
 
-Beam was tested between Campertrons on one computer. It was not tested between two real computers, through a firewall, a router, a VPN or a container's published port. **Export and Import always work as the fallback.**
+1. **Keep the receiver waiting** while you check: it must still show its address, port and code. It stops after one transfer, after 10 minutes without a sender, after 5 wrong codes and after 20 connections without a pairing; start it again if it stopped.
+2. **Compare the address and the port** the sender typed with what the receiver shows. The receiver must be on **Local network**, with its address on the network the sender is on: a computer with Wi-Fi and Ethernet has an address on each.
+3. **Look for the listener** on the receiving computer. Linux: `ss -ltnp` lists what listens, each with its address and port, such as `RECEIVER_ADDRESS:RECEIVER_PORT`. Windows, in PowerShell: `Get-NetTCPConnection -State Listen -LocalPort RECEIVER_PORT`.
+4. **Test the connection** from the sending computer. Windows, in PowerShell: `Test-NetConnection RECEIVER_ADDRESS -Port RECEIVER_PORT`, where `TcpTestSucceeded : True` means a connection reached the receiver. Linux or macOS, where `nc` is installed: `nc -vz RECEIVER_ADDRESS RECEIVER_PORT`.
+   A test is one connection the receiver counts toward its 20, though not a wrong code: test once or twice, not in a loop.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| Nothing listens on the port | No receiver is waiting: it stopped or never started | Start the receiver again and keep it waiting |
+| It listens only on `127.0.0.1` and `::1` (`[::1]` in `ss`) | The receiver is on **This computer only** | Start it again on **Local network**, with its address on the sender's network |
+| It listens on its address, but the test fails | A firewall on the receiving computer blocks the port | Allow the port as [Firewalls](#firewalls) says, then test again |
+| The test still fails with the port allowed | The computers can't reach each other: different networks, a guest network that keeps devices apart, a VPN, or the address of another adapter | Put both computers on the same trusted network and use the receiver's address on it |
+| The test succeeds, but Beam fails | The network is fine, and Beam itself said no | Read both sides' words: a code that was not accepted, a receiver that stopped, or "This Campertron and the receiver's can't beam to each other. Use Export and Import instead." |
+
+A ping proves little either way: many firewalls don't answer one, and a firewall that answers it can still block the port. After a transfer that failed once it had paired, start the receiver again for a new code.
+
+### What was tested
+
+Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console as sender and receiver, on a local network. Each time the settings arrived, the receiver showed the preview, and the settings were applied only after the confirmation there. The sender was told only that they were delivered, and the receiver stopped listening afterwards.
+
+Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving through a published port. **Export and Import always work as the fallback.**

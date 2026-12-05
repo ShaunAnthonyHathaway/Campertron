@@ -29,10 +29,10 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 
 ## What that leaves untested
 
-- **A person's use on Windows and macOS.** No workflow of the desktop app, the web UI or the interactive console was run there by a person or by automation for this version: only the starts above. Appearance, the terminal's keys, the automatic restart after a refresh and the window's icon are not shown by them.
+- **macOS beyond the starts.** No workflow of the desktop app, the web UI or the interactive console was run on macOS by a person or by automation for this version: only the starts above, which don't show appearance, the terminal's keys, the automatic restart after a refresh or the window's icon. On Windows, a person used Beam in all three (next point).
 - **A screen reader**, on any platform.
 - **Browsers other than Chrome.** The web UI's pages are plain forms that also work without JavaScript, but Firefox and Safari were not part of the tests.
-- **Beam over a real network.** Beam was tested between Campertrons on one computer, and its self-test runs on every platform above; no two real computers, firewall, router, VPN, reverse proxy or published container port took part.
+- **Beam beyond Linux and Windows.** Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console, and its self-test runs on every platform above. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving through a published port ([What was tested](transfer.md#what-was-tested)).
 - **Real email, ntfy and recreation.gov servers.** The automated tests use local stand-ins and never reach the network.
 - **32-bit systems.** `win-x86` was not run on 32-bit Windows, and `linux-arm` was not run on 32-bit ARM hardware. Avalonia, the desktop app's UI framework, supports 32-bit Windows commercially only and doesn't list 32-bit ARM Linux desktops.
 
