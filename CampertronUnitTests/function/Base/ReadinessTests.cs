@@ -423,7 +423,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(After.Success, Is.True, "the audit has its section after the audit");
             string Text = Whole.Remove(After.Index, After.Length);
             Assert.That(After.Groups[1].Value, Does.Contain("Candidate #208").And.Contain("§FL").And.Contain("accepted"), "the later section records candidate #208's personal tests");
-            //since record §FM the later section records the publication, by its run and its release, and the site's update still owed
+            // since record §FM the later section records the publication, by its run and its release, and RL12's disposition (since §FN D170's)
             Assert.That(After.Groups[1].Value, Does.Contain("Release run #210").And.Contain("470360623").And.Contain("§FM").And.Contain("RL12"),
                 "the later section records the publication");
             (string Claim, string Pattern)[] NotSo =

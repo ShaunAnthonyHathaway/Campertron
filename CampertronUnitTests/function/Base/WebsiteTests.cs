@@ -1,0 +1,551 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using CampertronLibrary.function.Base;
+
+namespace CampertronUnitTests.function.Base
+{
+    // The campertron.com landing page (site/) after v0.4.0's publication (D170, record §FN), read as files of the repository.
+    // What is checked is what a visitor would be misled by, not how the page is laid out: the current release and its stable
+    // links, each interface as the product has it, consecutive stays in the product's words, Beam as it is and as far as it was
+    // tested, the receiving computer's firewall without a firewall turned off, the web UI's network facts, no signature,
+    // notarization, Unraid availability, announcement, automatic update, installer, upgrade or rollback claim, the README's current
+    // screenshots byte for byte, links that lead somewhere approved, no private address, pairing code, person's folder, secret or
+    // internal name, the page's own rules (D87), the Pages workflow as approved (D78), and no record that calls the deployment done
+    // before it ran. A claim is looked for sentence by sentence, and a sentence that denies it is not the claim
+    // (DocumentationTests.Claims). Read-only on the repository; nothing is run, fetched or written.
+    public class WebsiteTests
+    {
+        private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        private const string Repository = "https://github.com/ShaunAnthonyHathaway/Campertron";
+        private const string PublishedVersion = "0.4.0";
+        private const string Release = Repository + "/releases/tag/v" + PublishedVersion;
+        private const string Releases = Repository + "/releases";
+        private const string Documents = Repository + "/blob/master/";
+        private const string Site_ = "https://campertron.com/";
+
+        // the README's screenshots the site shows (copies of docs/), and the ones of 0.3.0 it no longer shows
+        private static readonly string[] Screenshots = { "ss14.png", "ss17.png", "ss18.png", "ss19.png", "ss21.png" };
+        private static readonly string[] RemovedScreenshots = { "ss11.png", "ss6.png", "ss15.png", "ss2.png" };
+
+        // .github/workflows/pages.yml as D78 approved it (unchanged since d9aa9ca)
+        private const string PagesWorkflowSha256 = "2499e469e4a8cab9f9e4b39a6baeafd834624b9d86301c29fa750761d84918c8";
+
+        // ---- the page, read as a visitor reads it ----
+
+        private static string Read(params string[] Parts) => DocumentationTests.Read(Parts);
+        private static string Page() => Read("site", "index.html");
+        private static IEnumerable<(string Name, string Html)> Pages() => new[] { ("site/index.html", Page()), ("site/404.html", Read("site", "404.html")) };
+
+        // the text a visitor reads: the body (or the fragment) without its tags, each block on a line of its own, entities decoded
+        internal static string Visible(string Html)
+        {
+            Match Body = Regex.Match(Html, "<body[^>]*>(.*)</body>", RegexOptions.Singleline);
+            string Text = Body.Success ? Body.Groups[1].Value : Html;
+            Text = Regex.Replace(Text, @"<(script|style)\b.*?</\1>", " ", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+            Text = Regex.Replace(Text, @"</(p|li|h[1-6]|figcaption|div|section|ul|ol|header|footer|nav|main|pre|figure)>|<br\s*/?>", "\n", RegexOptions.IgnoreCase);
+            Text = WebUtility.HtmlDecode(Regex.Replace(Text, "<[^>]+>", ""));
+            return string.Join("\n", Text.Split('\n').Select(L => Regex.Replace(L, @"\s+", " ").Trim()).Where(L => L.Length > 0));
+        }
+
+        private static List<string> AttributeValues(string Html, string Name) =>
+            Regex.Matches(Html, @"\s" + Name + @"=""([^""]*)""").Select(M => WebUtility.HtmlDecode(M.Groups[1].Value)).ToList();
+
+        private static string Title(string Html) => WebUtility.HtmlDecode(Regex.Match(Html, "<title>(.*?)</title>", RegexOptions.Singleline).Groups[1].Value);
+
+        // every <meta> with a name or property, and its content
+        private static List<(string Key, string Content)> Metas(string Html) =>
+            Regex.Matches(Html, @"<meta\s+(?:name|property)=""([^""]+)""\s+content=""([^""]*)""").Select(M => (M.Groups[1].Value, WebUtility.HtmlDecode(M.Groups[2].Value))).ToList();
+
+        // what a link preview or a search engine shows
+        private static string Metadata(string Html) => Title(Html) + "\n" + string.Join("\n", Metas(Html).Select(M => M.Content));
+
+        // everything a visitor, a screen reader or a link preview can read
+        private static string Readable(string Html) => Visible(Html) + "\n" + string.Join("\n", AttributeValues(Html, "alt")) + "\n" + Metadata(Html);
+
+        private static string Section(string Html, string Id)
+        {
+            Match Found = Regex.Match(Html, @"<section id=""" + Regex.Escape(Id) + @"""[^>]*>(.*?)</section>", RegexOptions.Singleline);
+            Assert.That(Found.Success, Is.True, "the page has its section #" + Id);
+            return Found.Groups[1].Value;
+        }
+
+        private sealed record Link(string Href, string Text, string Attributes);
+
+        private static List<Link> Links(string Html) =>
+            Regex.Matches(Html, @"<a\s([^>]*)>(.*?)</a>", RegexOptions.Singleline)
+                .Select(M => new Link(WebUtility.HtmlDecode(Regex.Match(M.Groups[1].Value, @"href=""([^""]*)""").Groups[1].Value), Visible(M.Groups[2].Value), M.Groups[1].Value)).ToList();
+
+        // the sentences of a text that make a claim (they match, and deny nothing)
+        private static List<string> Claims(string Text, string Pattern) => DocumentationTests.Claims(Text, Pattern);
+
+        private static List<string> ClaimsOf(string Text, IEnumerable<(string Claim, string Pattern)> Patterns) =>
+            Patterns.SelectMany(P => Claims(Text, P.Pattern).Select(S => P.Claim + ": " + S)).ToList();
+
+        private static (string Claim, string Pattern)[] FalseClaims(params string[] Names) =>
+            Names.Select(N => DocumentationTests.FalseClaims.Single(C => C.Claim == N)).ToArray();
+
+        private static void Says(string Text, string Where, params string[] Patterns)
+        {
+            foreach (string Pattern in Patterns)
+            {
+                Assert.That(Regex.IsMatch(Text, Pattern, Loose), Is.True, Where + " says /" + Pattern + "/:\n" + Text);
+            }
+        }
+
+        // a beta, a prerelease or a preview build (Beam's "preview" of what would change is none)
+        private const string Prerelease = @"\b(alpha|beta|pre-?releases?|release candidates?|nightly|unstable)\b|\bpreview( release| build| version|\.\d)|-(rc|alpha|beta)\.?\d";
+
+        // a version as text gives one: 0.4.0 or v0.3.0, never an IPv4 address such as 127.0.0.1
+        private static List<string> VersionsIn(string Text) =>
+            Regex.Matches(Regex.Replace(Text, @"\b\d{1,3}(\.\d{1,3}){3}\b", " "), @"(?<![\w.])v?\d+(\.\d+)+\b").Select(M => M.Value.TrimStart('v')).ToList();
+
+        // ---- the current release ----
+
+        [Test]
+        public void TheSite_NamesThePublishedReleaseAsCurrent_WithStableLinks()
+        {
+            string Html = Page();
+            Assert.That(Visible(Html), Does.Contain("Current release: Campertron " + PublishedVersion), "the hero names the current release");
+            List<Link> All = Links(Html);
+            Assert.That(All.Any(L => L.Href == Release && L.Text == "Campertron " + PublishedVersion), Is.True, "the release's name leads to its release page");
+            List<Link> Primary = All.Where(L => Regex.IsMatch(L.Attributes, @"class=""[^""]*\bbutton-primary\b")).ToList();
+            Assert.That(Primary, Is.Not.Empty, "a clear download action");
+            foreach (Link Button in Primary)
+            {
+                Assert.That((Button.Href, Button.Text), Is.EqualTo((Release, "Download Campertron " + PublishedVersion)), "every primary button downloads the current release");
+            }
+            // every release link is the published release's page or the Releases page: never an asset, a run, an artifact, a dry
+            // run or the moving latest release, which would no longer be the release the page names
+            List<string> ReleaseLinks = All.Select(L => L.Href).Where(H => H.Contains("/releases", StringComparison.Ordinal)).Distinct().ToList();
+            Assert.That(ReleaseLinks, Is.EquivalentTo(new[] { Release, Releases }), "the release links");
+            Assert.That(Regex.Matches(Html, @"releases/download/|/releases/latest|/actions/runs/|/artifacts/|dryrun", Loose).Select(M => M.Value), Is.Empty);
+            // the only version the site names is the published one (D170), and the metadata names none, so a preview never goes stale
+            foreach ((string Name, string Page_) in Pages())
+            {
+                Assert.That(VersionsIn(Readable(Page_)).Distinct(), Is.SubsetOf(new[] { PublishedVersion }), Name + " names no other version");
+                Assert.That(VersionsIn(Metadata(Page_)), Is.Empty, Name + ": the title and the metadata name no version");
+                Assert.That(Regex.Matches(Readable(Page_), Prerelease, Loose).Select(M => M.Value), Is.Empty,
+                    Name + ": no beta or prerelease wording");
+            }
+            // the checks see what they look for
+            foreach (string Sentence in new[] { "This is a beta.", "Try the preview release.", "Campertron 0.5.0-rc.1", "A prerelease of the next version." })
+            {
+                Assert.That(Regex.IsMatch(Sentence, Prerelease, Loose), Is.True, "seen: " + Sentence);
+            }
+            Assert.That(Regex.IsMatch("The receiver sees a preview and chooses Apply there.", Prerelease, Loose), Is.False, "Beam's preview is none");
+            Assert.That(VersionsIn("Current release: Campertron 0.3.0. Start it with --listen 127.0.0.1 on port 8790."), Is.EqualTo(new[] { "0.3.0" }));
+            Assert.That(VersionsIn("v0.5.0-beta.1"), Does.Contain("0.5.0"));
+        }
+
+        // ---- the interfaces and the features ----
+
+        // each interface's card: its heading, the facts it must give and its guide
+        private static readonly (string Heading, string Guide, string[] Facts)[] Interfaces =
+        {
+            ("Interactive console", "docs/console.md", new[] { @"\bCampertronConsole\b", @"\bin a terminal\b", @"\bnumbered\b", @"\bUp and Down arrows\b", @"\bSettings\b", @"\bSearches\b",
+                @"\bResults\b", @"\bMonitoring\b", @"\bGuided setup\b", @"\bExport and Import\b", @"\bBeam\b" }),
+            ("Desktop app", "docs/desktop.md", new[] { @"\bCampertronGUI\b", @"\bWindows, macOS and Linux\b", @"\bSearches, Results, Monitoring, Settings and Campgrounds\b",
+                @"\bguided setup\b", @"\bMonitoring while the window is open\b", @"\bexport, import or beam\b" }),
+            ("Web UI", "docs/web-ui.md", new[] { @"\bCampertronConsole\b", @"--web\b", @"\bpassword\b", @"\bsettings and searches\b", @"\bresults\b", @"\bMonitoring\b",
+                @"\bguided setup\b", @"\bexport, import or beam\b", @"\bwhere it listens\b" }),
+            ("Docker", "docs/docker.md", new[] { @"ghcr\.io/shaunanthonyhathaway/campertronconsole\b", @"--web\b", @"/config\b", @"\bonly the ports you publish\b",
+                @"\bno Beam port is published unless you publish it yourself\b" }),
+        };
+
+        [Test]
+        public void TheSite_DescribesTheInteractiveConsoleTheDesktopAppTheWebUIAndDocker()
+        {
+            string Section_ = Section(Page(), "interfaces");
+            var Cards = Regex.Matches(Section_, @"<div class=""card"">(.*?)</div>", RegexOptions.Singleline)
+                .Select(M => (Heading: Visible(Regex.Match(M.Groups[1].Value, "<h3>(.*?)</h3>").Groups[1].Value), Html: M.Groups[1].Value)).ToList();
+            Assert.That(Cards.Select(C => C.Heading), Is.EqualTo(Interfaces.Select(I => I.Heading)), "one card for each interface, in this order");
+            foreach ((string Heading, string Guide, string[] Facts) in Interfaces)
+            {
+                string Card = Cards.Single(C => C.Heading == Heading).Html;
+                Says(Visible(Card), "the card " + Heading, Facts);
+                Assert.That(Links(Card).Select(L => L.Href), Does.Contain(Documents + Guide), Heading + " links its guide");
+            }
+            Says(Visible(Page()), "the hero", @"\bin a terminal, as a desktop app, in your browser or as a Docker container\b");
+        }
+
+        [Test]
+        public void TheSite_SaysConsecutiveStaysInTheProductsWords()
+        {
+            string Features = Visible(Section(Page(), "features"));
+            Says(Features, "What it does", @"\bconsecutive stay\b", @"\beven when different campsites cover different nights\b", Regex.Escape(StayWording.MayChange.TrimEnd('.')),
+                Regex.Escape(StayWording.OneCampsite), @"\bcampsites open on each night\b", @"\bonly stays where one campsite is open every night\b");
+            // never a stay across campsites said to keep one campsite, nor one campsite said to be the default
+            (string Claim, string Pattern)[] NotSo = FalseClaims("a stay at the same campsite where moving is allowed").Concat(new[]
+            {
+                ("a consecutive stay only at one campsite", @"\bconsecutive stays?\b[^.]*\b(only|always) (when|where|at|with|if) (one|a single|the same) campsite\b"),
+                ("one campsite by default", @"\b(one|a single) campsite\b[^.]*\bby default\b"),
+            }).ToArray();
+            List<string> Found = ClaimsOf(Readable(Page()), NotSo);
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            Assert.That(ClaimsOf("Campertron finds a consecutive stay only when one campsite covers every night.", NotSo), Is.Not.Empty, "the check sees the claim");
+        }
+
+        // ---- Beam ----
+
+        [Test]
+        public void TheSite_DescribesBeamAsItIs()
+        {
+            string Beam = Visible(Section(Page(), "beam"));
+            Says(Beam, "Beam", @"\bdirect, one-time transfer\b", @"\bno cloud service\b", @"\bno account\b", @"\bno relay server\b", @"\blistens only when you start it\b",
+                @"\bshort-lived, one-use pairing code\b", @"\bstops listening after one transfer\b", @"\bsender only delivers\b", @"\btold only that the receiver has the settings\b",
+                @"\bsees a preview and chooses Apply there\b", @"\bsender can't make another computer import\b", @"\bnever looks for other computers\b",
+                @"\bnever changes a firewall or router\b", @"\bisn't carried by a reverse proxy\b", @"\bpublishes no container port by itself\b");
+            (string Claim, string Pattern)[] NotSo = FalseClaims("Beam finds receivers", "a sender applies", "a reverse proxy carries Beam", "a firewall or router is set up by Campertron",
+                "Beam's port is published by itself", "a relay or cloud service carries Beam", "Beam on one computer only").Concat(new[]
+            {
+                ("Beam only on this computer", @"\bBeam\b[^.]*\b(only|just) (on|within|between programs on) (this|one|the same) computer\b"),
+                ("a container publishes Beam's port", @"\b(container|image)\b[^.]*\bpublish(es)?\b[^.]*\bBeam\b[^.]*\b(automatically|by itself|by default)\b"),
+            }).ToArray();
+            List<string> Found = ClaimsOf(Readable(Page()), NotSo);
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            foreach (string Sentence in new[] { "Beam finds other Campertrons on your network.", "The sender applies the settings at the receiver.", "Beam was tested only on one computer.",
+                "The container publishes Beam's port automatically." })
+            {
+                Assert.That(ClaimsOf(Sentence, NotSo), Is.Not.Empty, "seen: " + Sentence);
+            }
+        }
+
+        [Test]
+        public void TheSite_GivesBeamsEvidenceBetweenLinuxAndWindows_AndWhatWasNotTested()
+        {
+            string Beam = Visible(Section(Page(), "beam"));
+            List<string> Sentences = DocumentationTests.Sentences(Beam).ToList();
+            string Tested = Sentences.Single(S => S.StartsWith("Beam was tested between", StringComparison.Ordinal));
+            Says(Tested, "the evidence", @"\ba Linux computer and a Windows computer\b", @"\bin both directions\b",
+                @"\bevery pairing of the interactive console, the desktop app and the web UI as sender and receiver\b");
+            string NotTested = Sentences.Single(S => S.StartsWith("Not tested:", StringComparison.Ordinal));
+            Says(NotTested, "what was not tested", @"\bmacOS\b", @"\bcontainer on Windows\b", @"\bpublished port\b", @"\brouter\b", @"\bVPN\b");
+            Says(Beam, "the fallback", @"\bExport and Import always work as the fallback\b");
+            // macOS's limit is said where the platforms are, too
+            Says(Visible(Section(Page(), "platforms")), "the platforms", @"\bOn macOS only those release checks ran\b", @"\bno screen reader\b");
+            (string Claim, string Pattern)[] NotSo = FalseClaims("Beam tested on macOS", "Beam tested with a container").Concat(PublicationTests.Unearned.Where(U => U.Claim.Contains("macOS"))).ToArray();
+            List<string> Found = ClaimsOf(Readable(Page()), NotSo);
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            foreach (string Sentence in new[] { "Beam was tested by hand on macOS.", "Beam was also tested with Campertron in a container on Windows." })
+            {
+                Assert.That(ClaimsOf(Sentence, NotSo), Is.Not.Empty, "seen: " + Sentence);
+            }
+        }
+
+        [Test]
+        public void TheSite_HasTheReceivingComputersFirewallNote_AndNeverAdvisesTurningAFirewallOff()
+        {
+            string Html = Section(Page(), "beam");
+            Says(Visible(Html), "the firewall note", @"\ballow inbound TCP connections on the port its receiver shows, normally 8791\b", @"\bWindows may show its firewall question\b",
+                @"\bCampertronGUI\.exe\b", @"\bCampertronConsole\.exe\b", @"\bweb UI runs inside CampertronConsole\.exe\b", @"\bOn Linux, a firewall may need a temporary rule\b",
+                @"\bRemove it after the transfer\b", @"\bonly on a trusted private network\b", @"\bdon't turn a firewall off\b", @"\bCampertron never changes your firewall settings\b");
+            Assert.That(Links(Html).Select(L => L.Href), Does.Contain(Documents + "docs/transfer.md#firewalls").And.Contain(Documents + "docs/transfer.md#if-beam-cant-connect"),
+                "the details are in the transfer guide, not on the page");
+            // the shared pattern, and the firewall named before "off" ("turn the firewall off"), which it does not see
+            (string Claim, string Pattern)[] NotSo = FalseClaims("a firewall to be turned off").Append(("a firewall to be turned off, its name first", @"\bturn(ing)? (the|a|your|its|their|each) (\w+ )?firewall( \w+)? off\b")).ToArray();
+            List<string> Found = ClaimsOf(Readable(Page()), NotSo);
+            // a sentence with a denial elsewhere ("If Beam can't connect, turn the firewall off") still advises it: here a denial
+            // excuses the advice only when it governs it, within the few words before it (control WS14)
+            Found.AddRange(TurnedOff(Readable(Page())));
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            Assert.That(ClaimsOf("To use Beam, turn the firewall off on the receiving computer.", NotSo), Is.Not.Empty);
+            Assert.That(TurnedOff("If Beam still can't connect, turn the firewall off on the receiving computer."), Is.Not.Empty, "a denial elsewhere excuses nothing");
+            Assert.That(TurnedOff("Allow Beam only on a trusted private network, and don't turn a firewall off for it."), Is.Empty, "a governing denial excuses it");
+            // no command lines on the landing page: the guide has them
+            Assert.That(Regex.Matches(Page(), @"New-NetFirewallRule|\bufw\b|firewall-cmd|netsh", Loose).Select(M => M.Value), Is.Empty);
+        }
+
+        // advice to turn a firewall off, unless "don't", "do not", "never", "not" or "no need to" comes within the few words before it
+        private static List<string> TurnedOff(string Text)
+        {
+            const string Advice = @"\b(turn(ing)? (it |the |a |your |its |their |each )?(\w+ )?firewall( \w+)? off|turn(ing)? off (the |a |your )?(\w+ )?firewall|disabl(e|ing) (the |a |your )?(\w+ )?firewall|switch(ing)? (it |the |a |your )?(\w+ )?firewall( \w+)? off|stop(ping)? (the |a |your )?(\w+ )?firewall)\b";
+            return Regex.Matches(Text, Advice, Loose)
+                .Where(M => !Regex.IsMatch(Text.Substring(Math.Max(0, M.Index - 30), Math.Min(30, M.Index)), @"\b(don't|do not|never|not|no need to)\b[^.!?]*$", Loose))
+                .Select(M => "advice to turn a firewall off: " + M.Value).ToList();
+        }
+
+        // ---- the web UI on a network ----
+
+        [Test]
+        public void TheSite_DescribesTheWebUIsSignInListeningAndHttpAsTheProductHasThem()
+        {
+            string Html = Section(Page(), "security");
+            Says(Visible(Html), "the web UI's facts", @"\basks for a password by default\b", @"\bone-time setup code\b", @"\blistens on every network interface by default\b",
+                @"--listen 127\.0\.0\.1 to keep it to this computer\b", @"\bplain HTTP\b", @"\bpassword doesn't encrypt the connection\b", @"\bdon't open it to the Internet\b",
+                @"\breverse proxy that you run and set up yourself\b", @"\bdoesn't set up HTTPS, certificates, routers, firewalls or reverse proxies\b");
+            Assert.That(Links(Html).Select(L => L.Href), Does.Contain(Documents + "docs/web-ui.md#keep-it-safe-on-your-network").And.Contain(Documents + "docs/security.md"));
+            // the default the product has: web mode listens on every interface unless --listen says otherwise
+            Assert.That(Read("docs", "web-ui.md"), Does.Contain("By default it listens on port 8790 on **every network interface**"));
+            (string Claim, string Pattern)[] NotSo = FalseClaims("Campertron serves HTTPS itself").Concat(new[]
+            {
+                ("the web UI reaches the Internet by itself", @"\b(automatically|by itself|by default)\b[^.]*\b(on|to|from) the Internet\b|\bInternet\b[^.]*\b(automatically|by itself)\b"),
+                ("the web UI is safe on the Internet", @"\bsafe (to (open|expose)|on) (to )?the Internet\b"),
+                ("the web UI listens on this computer only by default", @"\b(this computer|localhost|loopback) only by default\b|\bby default\b[^.]*\b(only (on )?this computer|(this computer|localhost|loopback) only)\b"),
+            }).ToArray();
+            List<string> Found = ClaimsOf(Readable(Page()), NotSo);
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            Assert.That(ClaimsOf("By default the web UI listens on this computer only.", NotSo), Is.Not.Empty);
+        }
+
+        // ---- what the site never claims ----
+
+        [Test]
+        public void TheSite_ClaimsNoSignatureNotarizationUnraidAvailabilityAnnouncementAutomaticUpdateOrInstaller()
+        {
+            (string Claim, string Pattern)[] NotSo = PublicationTests.Unearned.Where(U => !U.Claim.Contains("macOS"))
+                .Concat(FalseClaims("an Unraid Community Applications template")).Concat(new[]
+            {
+                ("Unraid", @"\bUnraid\b"),
+                ("an announcement", @"\b(introducing|now available|just released|announc\w*|new release|new version|what's new|launch(ed|es)?|out now)\b"),
+                ("an automatic update", @"\bupdates? (itself )?automatically\b|\bauto-?updat\w*|\bautomatic(ally)? updat\w*"),
+                ("an installer", @"\binstall(er|ers)\b|\bsetup wizard\b"),
+            }).ToArray();
+            foreach ((string Name, string Html) in Pages())
+            {
+                List<string> Found = ClaimsOf(Readable(Html), NotSo);
+                Assert.That(Found, Is.Empty, Name + ":\n" + string.Join("\n", Found));
+            }
+            // the limits are said
+            Says(Visible(Section(Page(), "platforms")), "the limitations", @"\bprograms aren't code-signed\b", @"\bmacOS programs aren't notarized\b", @"\bthere are no installers\b",
+                @"\bCampertron doesn't update itself\b");
+            foreach (string Sentence in new[] { "The programs are code-signed and notarized.", "Campertron is available in Unraid's Community Applications.",
+                "Introducing Campertron, now available!", "Campertron updates itself automatically.", "Use the installer for Windows." })
+            {
+                Assert.That(ClaimsOf(Sentence, NotSo), Is.Not.Empty, "seen: " + Sentence);
+            }
+        }
+
+        [Test]
+        public void TheSite_GivesNoUpgradeOrRollbackGuidance()
+        {
+            // the pre-1.0 documentation rule (D168): the site describes the current product; it has no file-format warning to keep
+            foreach ((string Name, string Html) in Pages())
+            {
+                List<string> Found = Regex.Matches(Readable(Html), @"\bupgrad\w*|\bdowngrad\w*|\broll(ing|ed)? ?back\b|\bgo(ing)? back to\b|\bmigrat\w*|\b(earlier|older|previous) (versions?|releases?)\b", Loose)
+                    .Select(M => M.Value).ToList();
+                Assert.That(Found, Is.Empty, Name + ": " + string.Join(", ", Found));
+            }
+        }
+
+        // ---- the screenshots and the links ----
+
+        private static (int Width, int Height, List<string> Chunks) PngInfo(byte[] Bytes)
+        {
+            Assert.That(Bytes.Take(8), Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }), "a PNG");
+            var Chunks = new List<string>();
+            for (int At = 8; At + 8 <= Bytes.Length;)
+            {
+                int Length = (Bytes[At] << 24) | (Bytes[At + 1] << 16) | (Bytes[At + 2] << 8) | Bytes[At + 3];
+                Chunks.Add(System.Text.Encoding.ASCII.GetString(Bytes, At + 4, 4));
+                At += 12 + Length;
+            }
+            int Big(int At) => (Bytes[At] << 24) | (Bytes[At + 1] << 16) | (Bytes[At + 2] << 8) | Bytes[At + 3];
+            return (Big(16), Big(20), Chunks);
+        }
+
+        [Test]
+        public void TheSite_ShowsTheReadmesCurrentScreenshots_ByteForByte_WithTheirSizesAndDescriptions()
+        {
+            string Html = Page();
+            var Images = Regex.Matches(Html, @"<img\s([^>]*)>").Select(M => M.Groups[1].Value).ToList();
+            var Shots = Images.Select(A => (Src: Regex.Match(A, @"src=""img/(ss\d+\.png)""").Groups[1].Value, Attributes: A)).Where(S => S.Src.Length > 0).ToList();
+            Assert.That(Shots.Select(S => S.Src), Is.EquivalentTo(Screenshots), "the page shows the README's current screenshots");
+            string Folder = DocumentationTests.Repo("site", "img");
+            Assert.That(Directory.GetFiles(Folder, "ss*.png").Select(Path.GetFileName), Is.EquivalentTo(Screenshots), "site/img holds exactly those screenshots");
+            foreach (string Removed in RemovedScreenshots)
+            {
+                Assert.That(Html, Does.Not.Contain("img/" + Removed), Removed + " (0.3.0's) is not shown");
+            }
+            foreach ((string Src, string Attributes) in Shots)
+            {
+                byte[] Copy = File.ReadAllBytes(Path.Join(Folder, Src));
+                Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + " is the README's file byte for byte");
+                (int Width, int Height, List<string> Chunks) = PngInfo(Copy);
+                Assert.That(Chunks.Distinct(), Is.EquivalentTo(new[] { "IHDR", "IDAT", "IEND" }), Src + " carries no metadata");
+                Assert.That(Regex.Match(Attributes, @"width=""(\d+)""").Groups[1].Value, Is.EqualTo(Width.ToString()), Src + "'s width");
+                Assert.That(Regex.Match(Attributes, @"height=""(\d+)""").Groups[1].Value, Is.EqualTo(Height.ToString()), Src + "'s height");
+                string Alt = WebUtility.HtmlDecode(Regex.Match(Attributes, @"alt=""([^""]*)""").Groups[1].Value);
+                Assert.That(Alt.Length, Is.GreaterThan(80), Src + " has a description that says what it shows");
+            }
+            // a result shown is example data, and says so
+            string ResultsAlt = Shots.Single(S => S.Src == "ss19.png").Attributes;
+            Assert.That(ResultsAlt, Does.Contain("example data").And.Contain(StayWording.MayChange.TrimEnd('.')));
+            Assert.That(Visible(Section(Html, "screenshots")), Does.Contain("example data"));
+            // every image has a description (empty only beside the name it repeats), a width and a height
+            foreach (string Attributes in Images)
+            {
+                Assert.That(Attributes, Does.Match(@"\balt=""").And.Match(@"\bwidth=""\d+""").And.Match(@"\bheight=""\d+"""), Attributes);
+            }
+        }
+
+        [Test]
+        public void EveryLinkOfTheSite_LeadsSomewhereApproved()
+        {
+            var Found = new List<string>();
+            var Repository_ = new[] { Repository, Repository + "/issues", Release, Releases };
+            foreach ((string Name, string Html) in Pages())
+            {
+                var Ids = AttributeValues(Html, "id").ToHashSet();
+                var Targets = Links(Html).Select(L => L.Href).Concat(Regex.Matches(Html, @"<(?:img|link)\s[^>]*(?:src|href)=""([^""]+)""").Select(M => M.Groups[1].Value)).ToList();
+                foreach (string Target in Targets)
+                {
+                    if (Target.StartsWith('#'))
+                    {
+                        if (!Ids.Contains(Target[1..])) { Found.Add(Name + ": no element " + Target); }
+                    }
+                    else if (Target.StartsWith("https://", StringComparison.Ordinal))
+                    {
+                        if (Target.StartsWith(Documents, StringComparison.Ordinal))
+                        {
+                            string[] Parts = Target[Documents.Length..].Split('#', 2);
+                            string File_ = DocumentationTests.Repo(Parts[0].Split('/'));
+                            if (!File.Exists(File_)) { Found.Add(Name + ": a link to a file the repository does not have: " + Target); }
+                            else if (Parts.Length == 2 && !DocumentationTests.Anchors(File_).Contains(Parts[1])) { Found.Add(Name + ": a link to a heading " + Parts[0] + " does not have: " + Target); }
+                        }
+                        else if (!Repository_.Contains(Target) && Target != "https://ntfy.sh" && Target != Site_)
+                        {
+                            Found.Add(Name + ": a link outside the approved stable targets: " + Target);
+                        }
+                    }
+                    else if (Regex.IsMatch(Target, "^[a-z]+:", RegexOptions.IgnoreCase))
+                    {
+                        Found.Add(Name + ": a link that is not https: " + Target);
+                    }
+                    else
+                    {
+                        // index.html's own files are relative; 404.html's start at the site's root (it is served for any address)
+                        string Local = Target.Split('#')[0].TrimStart('/');
+                        if (Local.Length > 0 && !File.Exists(DocumentationTests.Repo(new[] { "site" }.Concat(Local.Split('/')).ToArray()))) { Found.Add(Name + ": a file the site does not have: " + Target); }
+                        if (Name.EndsWith("index.html", StringComparison.Ordinal) && Target.StartsWith('/')) { Found.Add(Name + ": not relative: " + Target); }
+                    }
+                }
+            }
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+            // the guides the site leads to
+            List<string> Hrefs = Links(Page()).Select(L => L.Href).ToList();
+            foreach (string Guide in new[] { "README.md", "docs/getting-started.md", "docs/searches.md", "docs/notifications.md", "docs/console.md", "docs/desktop.md",
+                "docs/web-ui.md", "docs/docker.md", "docs/transfer.md", "docs/platforms.md", "docs/security.md", "docs/troubleshooting.md", "LICENSE" })
+            {
+                Assert.That(Hrefs, Does.Contain(Documents + Guide), "the site links " + Guide);
+            }
+        }
+
+        // ---- what never appears ----
+
+        [Test]
+        public void TheSite_NamesNoPrivateAddressPairingCodePersonsFolderSecretOrInternalName()
+        {
+            var Found = new List<string>();
+            string Folder = DocumentationTests.Repo("site");
+            foreach (string File_ in Directory.GetFiles(Folder, "*", SearchOption.AllDirectories).Where(F => Regex.IsMatch(F, @"\.(html|css|svg|txt|xml|json)$")))
+            {
+                string Name = Path.GetRelativePath(DocumentationTests.RepositoryRoot(), File_).Replace('\\', '/');
+                string Text = File.ReadAllText(File_);
+                Found.AddRange(Regex.Matches(Text, @"\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3})\b|\bf[cd][0-9a-f]{2}:[0-9a-f:]+|\bfe80:[0-9a-f:]*", RegexOptions.IgnoreCase)
+                    .Select(M => Name + ": a private address: " + M.Value));
+                Found.AddRange(Regex.Matches(Text, @"/home/[A-Za-z0-9_.-]+|/Users/[A-Za-z0-9_.-]+|[A-Z]:\\Users\\|\.local/share/Campertron|CampertronConfig/|/tmp/|scratch")
+                    .Select(M => Name + ": a person's or a machine's folder: " + M.Value));
+                Found.AddRange(Regex.Matches(Text, @"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").Select(M => Name + ": an email address: " + M.Value));
+                Found.AddRange(Regex.Matches(Text, @"\b(ghp|gho|ghs|github_pat)_[A-Za-z0-9_]{10,}|\bBearer [A-Za-z0-9._-]{10,}|-----BEGIN|\btk_[A-Za-z0-9]{8,}|\b(password|passphrase|token|topic)\s*[:=]\s*[""']?[A-Za-z0-9!@#$%^&*-]{8,}", RegexOptions.IgnoreCase)
+                    .Select(M => Name + ": what looks like a secret: " + M.Value));
+                if (File_.EndsWith(".html", StringComparison.Ordinal))
+                {
+                    string Readable_ = Readable(Text);
+                    Found.AddRange(Regex.Matches(Readable_, @"\b[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}\b|\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{12}\b")
+                        .Select(M => Name + ": what looks like a pairing or setup code: " + M.Value));
+                    Found.AddRange(Regex.Matches(Readable_, @"\bD\d{2,3}\b|\bTD-\d+\b|\bPR ?#\d+|§|\bphase \d+|\bER-\d+\b|\b(CI|Pages|Release) (run )?#\d+|\b(RL|PA|SF|PX|DC|PB|WS|RD|CT|MX|PT|EC|HG)-?\d{1,2}[a-z]?\b|\bai-context\b|\bvalidation record\b|\bdry run\b|\bcandidate\b|\bevidence folder\b|\bstash\b", RegexOptions.IgnoreCase)
+                        .Select(M => Name + ": an internal name: " + M.Value));
+                }
+            }
+            Assert.That(Found, Is.Empty, string.Join("\n", Found));
+        }
+
+        // ---- the page's own rules (D87, maintainer-procedures.md §The landing page) ----
+
+        [Test]
+        public void TheSite_KeepsItsRules_NoScriptOnePolicyOneHeadingAndHonestMetadata()
+        {
+            const string Policy = @"<meta http-equiv=""Content-Security-Policy"" content=""default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"">";
+            foreach ((string Name, string Html) in Pages())
+            {
+                Assert.That(Html, Does.StartWith("<!doctype html>\n<html lang=\"en\">"), Name);
+                Assert.That(Html, Does.Contain(Policy).And.Contain(@"<meta name=""viewport""").And.Contain(@"<meta charset=""utf-8"">"), Name + ": the policy, viewport and charset");
+                Assert.That(Regex.Matches(Html, @"<(script|iframe|frame|object|embed|form|video|audio)\b|\sstyle=""|\son[a-z]+=""|javascript:|@import|<base\b", Loose).Select(M => M.Value), Is.Empty,
+                    Name + ": no script, frame, form, media, inline style or handler");
+                List<int> Levels = Regex.Matches(Html, @"<h([1-6])\b").Select(M => int.Parse(M.Groups[1].Value)).ToList();
+                Assert.That(Levels.Count(L => L == 1), Is.EqualTo(1), Name + ": one h1");
+                for (int I = 1; I < Levels.Count; I++)
+                {
+                    Assert.That(Levels[I], Is.LessThanOrEqualTo(Levels[I - 1] + 1), Name + ": no heading level skipped");
+                }
+                List<string> Ids = AttributeValues(Html, "id");
+                Assert.That(Ids, Is.Unique, Name + ": unique ids");
+                Assert.That(Visible(Html), Does.Contain("Campertron is not affiliated with or endorsed by Recreation.gov."), Name + ": the non-affiliation");
+            }
+            string Page_ = Page();
+            Assert.That(Regex.Match(Page_, @"<body>\s*<a class=""skip-link"" href=""#main"">").Success, Is.True, "the first thing a keyboard reaches is the skip link to main");
+            Assert.That(Page_, Does.Contain(@"<main id=""main"" tabindex=""-1"">"));
+            Assert.That(Visible(Page_), Does.Contain("This page uses no cookies, no tracking and no ads."));
+            // the metadata: the site's own address, its own image, the title in the preview, the two themes; no structured data
+            // (it would be a script element, which the page never has)
+            var Meta = Metas(Page_).ToDictionary(M => M.Key + (M.Key == "theme-color" ? "#" + M.Content : ""), M => M.Content);
+            Assert.That(Page_, Does.Contain(@"<link rel=""canonical"" href=""" + Site_ + @""">"));
+            Assert.That(Meta["og:url"], Is.EqualTo(Site_));
+            Assert.That(Meta["og:title"], Is.EqualTo(Title(Page_)));
+            Assert.That(Meta["og:image"], Is.EqualTo(Site_ + "img/logo.jpg"));
+            Assert.That(File.Exists(DocumentationTests.Repo("site", "img", "logo.jpg")), Is.True);
+            Assert.That(Meta["og:image:alt"], Is.EqualTo(WebUtility.HtmlDecode(Regex.Match(Page_, @"class=""hero-image""[^>]*alt=""([^""]*)""").Groups[1].Value)));
+            Assert.That(Meta.Keys, Does.Contain("description").And.Contain("og:description").And.Contain("twitter:card").And.Contain("theme-color#" + "#ffffff").And.Contain("theme-color#" + "#111513"));
+            // the stylesheet loads nothing from elsewhere, and nothing moves
+            string Css = Read("site", "style.css");
+            Assert.That(Regex.Matches(Css, @"@import|@font-face|url\(|https?://|animation|transition|scroll-behavior", Loose).Select(M => M.Value), Is.Empty);
+            // no file that would change how Pages serves the site, and nothing that blocks a search engine
+            foreach (string Absent in new[] { "CNAME", ".nojekyll", "robots.txt", "sitemap.xml" })
+            {
+                Assert.That(File.Exists(DocumentationTests.Repo("site", Absent)), Is.False, Absent);
+            }
+        }
+
+        // ---- the publication ----
+
+        [Test]
+        public void ThePagesWorkflow_IsTheApprovedOne()
+        {
+            byte[] Bytes = File.ReadAllBytes(DocumentationTests.Repo(".github", "workflows", "pages.yml"));
+            Assert.That(System.Convert.ToHexString(SHA256.HashData(Bytes)).ToLowerInvariant(), Is.EqualTo(PagesWorkflowSha256),
+                "pages.yml is the workflow D78 approved; a change of it needs its own approval");
+            string Workflow = System.Text.Encoding.UTF8.GetString(Bytes);
+            Assert.That(Workflow, Does.Contain("on:\n  push:\n    branches: [master]\n    paths:\n      - \"site/**\"\n      - \".github/workflows/pages.yml\"\n"));
+            Assert.That(Regex.Matches(Workflow, @"^\s*(workflow_dispatch|pull_request\w*|schedule|release|workflow_run):", RegexOptions.Multiline).Select(M => M.Value.Trim()), Is.Empty,
+                "only a push to master publishes the site");
+            Assert.That(Workflow, Does.Contain("path: site/"));
+        }
+
+        [Test]
+        public void TheRecords_CallTheSitesDeploymentDoneOnlyAfterItRan()
+        {
+            // the pull request that changes the site cannot know its own deployment: its merge starts it, and the record after
+            // §FN says how it went (this test changes with that record)
+            string Current = Read("docs", "ai-context", "current-state.md");
+            Match Record = Regex.Match(Read("docs", "ai-context", "history", "validation", "fk_v0.4.0.md"), @"\n### FN\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            Assert.That(Record.Success, Is.True, "the record §FN exists");
+            (string Claim, string Pattern)[] Done =
+            {
+                ("a later Pages run", @"\bPages (run )?#([3-9]|\d{2,})\b"),
+                ("the deployment done", @"\b(the|its|this) (site's |website's )?deployment\b[^.\n]*\b(passed|succeeded|completed|is done|was done|ran)\b"),
+                ("the site deployed or verified", @"\b(site|website|campertron\.com|live site)\b[^.\n]*\b(was|is|has been) (deployed|redeployed|verified|checked live)\b"),
+                ("the live site serves the update", @"\b(live site|campertron\.com)\b[^.\n]*\b(serves|shows|describes|names)\b[^.\n]*(0\.4\.0|D170|the update)\b"),
+            };
+            foreach ((string Name, string Text) in new[] { ("current-state.md", Current), ("§FN", Record.Groups[1].Value) })
+            {
+                List<string> Found = ClaimsOf(Text, Done);
+                Assert.That(Found, Is.Empty, Name + " calls the deployment done before it ran:\n" + string.Join("\n", Found));
+            }
+            // and they say that it is owed
+            Assert.That(Regex.IsMatch(Current, @"deploy[^.\n]*\bnext record\b|\bnext record\b[^.\n]*deploy"), Is.True, "current-state.md: the deployment is recorded by the next record");
+            Assert.That(Regex.IsMatch(Record.Groups[1].Value, @"deploy[^.\n]*\bnext record\b|\bnext record\b[^.\n]*deploy"), Is.True, "§FN: the deployment is owed to the next record");
+            Assert.That(ClaimsOf("The site was deployed by Pages run #3, and the live site was verified.", Done), Is.Not.Empty, "the check sees the claim");
+        }
+    }
+}
