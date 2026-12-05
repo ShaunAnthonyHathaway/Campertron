@@ -38,7 +38,7 @@ The Monitoring reads the search files when it starts: restart it after you chang
 |---|---|
 | **Dates to search (`searchBy`)** | `DaysOut`: from today, a number of days ahead. `MonthsOut`: from today, a number of months ahead. `SpecificDates`: the dates listed. `Until`: from today until the first date listed. `StartEndDate`: from the first date listed to the second. |
 | **Days or months ahead (`searchValue`)** | The number for `DaysOut` and `MonthsOut`. |
-| **Dates (`searchValueDates`)** | The dates for `SpecificDates`, `Until` and `StartEndDate`, written `yyyy-MM-dd`, such as `2026-07-04`. |
+| **Dates (`searchValueDates`)** | The dates for `SpecificDates`, `Until` and `StartEndDate`, written `yyyy-MM-dd`, such as `2026-07-04`. Written that way a date is the same day on every computer. A date in another spelling, such as `7/4/2026`, is read with your computer's regional date format, and a warning says so. |
 | **People (`totalHumans`)** | How many people the campsite must allow. |
 | **Days of the week** | Openings are shown only on the days checked (`showMonday` to `showSunday`). |
 
@@ -48,6 +48,7 @@ The Monitoring reads the search files when it starts: restart it after you chang
 
 - **1** shows single nights: every open campsite on every night of your dates.
 - **2 or more** shows only consecutive stays of at least that many nights. A stay may start on any night of your dates; you don't choose an arrival day.
+- **A search file without `consecutiveDays`, or with a number below 1,** is searched as 1. A warning says so, and the file is not changed.
 
 What counts as a stay depends on **Stay at one campsite without moving (`stayAtOneCampsite`)**:
 
