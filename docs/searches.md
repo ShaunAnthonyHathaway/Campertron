@@ -13,7 +13,7 @@ Under **Searches** in the desktop app, the web UI or the interactive console:
 
 ### A new search starts blank
 
-A new search is a blank search to fill in. It is **Not enabled** (`autoRun: false`), has no name and no campground, is for 1 person (`totalHumans: 1`: change it to the number in your group), looks 0 days ahead, shows every day of the week, has no filter and asks for single nights. Nothing is copied from the example or from another search.
+A new search is a blank search to fill in. It is **Not enabled** (`autoRun: false`), has no name and no campground, is for 1 person (`totalHumans: 1`: change it to the number in your group), looks 1 day ahead (`searchValue: 1`: change it to how many days ahead to look), shows every day of the week, has no filter and asks for single nights. Nothing is copied from the example or from another search.
 
 - **You may save a blank or unfinished search.** Campertron warns about what is missing, for example that the search has no campground, and saves the file anyway.
 - **A search without a campground doesn't run.** Results lists it as one that can't be searched, and its warning says that it is skipped. Enabling it is not enough: choose a campground first.

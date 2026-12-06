@@ -1,11 +1,11 @@
 # The blank search that New search writes, to fill in: not enabled, no name, no campground, 1 person,
-# 0 days ahead, every day of the week, no filter, single nights. A search without a campground is skipped.
+# 1 day ahead, every day of the week, no filter, single nights. A search without a campground is skipped.
 displayName:
 autoRun: false
 campgroundID:
 totalHumans: 1
 searchBy: DaysOut
-searchValue: 0
+searchValue: 1
 searchValueDates: []
 showMonday: true
 showTuesday: true
