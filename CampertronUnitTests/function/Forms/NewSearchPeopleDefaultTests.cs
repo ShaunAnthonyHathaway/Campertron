@@ -202,22 +202,22 @@ namespace CampertronUnitTests.function.Forms
             }
         }
 
-        // NP08: the blank search's other neutral values are D161's, unchanged
+        // NP08: the blank search's other neutral values are D161's, unchanged but its window (D178: DaysOut 1, TD-85)
         [Test]
         public void TheBlankSearchsOtherValues_AreUnchanged()
         {
             CampertronConfig C = Yaml.LoadSettingsText<CampertronConfig>(Yaml.BlankSearchText())!;
             Assert.That((C.DisplayName, C.AutoRun, C.CampgroundID, C.SearchBy, C.SearchValue, C.ConsecutiveDays, C.StayAtOneCampsite, C.FilterMatching),
-                Is.EqualTo(((string?)null, false, (string?)null, SearchTypes.DaysOut, 0, 1, false, (FilterMatchMode?)FilterMatchMode.Exact)));
+                Is.EqualTo(((string?)null, false, (string?)null, SearchTypes.DaysOut, 1, 1, false, (FilterMatchMode?)FilterMatchMode.Exact)));
             Assert.That(new[] { C.ShowMonday, C.ShowTuesday, C.ShowWednesday, C.ShowThursday, C.ShowFriday, C.ShowSaturday, C.ShowSunday }, Has.All.True);
             foreach (List<string>? List in new[] { C.SearchValueDates, C.IncludeEquipment, C.ExcludeEquipment, C.IncludeSites, C.ExcludeSites, C.IncludeAttributes,
                 C.ExcludeAttributes, C.IncludeCampsiteType, C.ExcludeCampsiteType })
             {
                 Assert.That(List, Is.Not.Null.And.Empty);
             }
-            //its warnings: what is still missing (a name, a campground, a window); no longer the people
+            //its warnings: what is still missing (a name, a campground); no longer the people, nor since D178 a window
             Assert.That(ConfigValidation.ValidateSearch(Yaml.BlankSearchText(), "Trip.yaml", Now).Where(D => D.Severity == ConfigSeverity.Warning).Select(D => D.Code),
-                Is.EquivalentTo(new[] { ConfigCode.DisplayNameMissing, ConfigCode.CampgroundIdMissing, ConfigCode.SearchValueZero }));
+                Is.EquivalentTo(new[] { ConfigCode.DisplayNameMissing, ConfigCode.CampgroundIdMissing }));
         }
 
         // NP09: a file's own totalHumans, written by a user or an older Campertron, is shown and read as written: missing or

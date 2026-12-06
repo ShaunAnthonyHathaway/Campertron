@@ -334,6 +334,9 @@ namespace CampertronUnitTests.function.Beam.Flow
             Assert.That(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")), Is.EqualTo(Blank));
             Assert.That(Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")))!.CampgroundID, Is.Null);
             Assert.That(Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")))!.TotalHumans, Is.EqualTo(1), "its one person (D177)");
+            CampertronConfig Arrived = Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")))!;
+            Assert.That((Arrived.SearchBy, Arrived.SearchValue), Is.EqualTo((SearchTypes.DaysOut, 1)), "its one day ahead (D178)");
+            Assert.That(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")).Replace("\r\n", "\n"), Does.Contain("\nsearchBy: DaysOut\nsearchValue: 1\n"));
         }
 
         // ---- refusals: what the receiver says, and the one byte the sender learns ----

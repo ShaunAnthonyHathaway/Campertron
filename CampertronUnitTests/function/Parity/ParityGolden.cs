@@ -28,18 +28,20 @@ namespace CampertronParity
         internal const string NtfyReplaceTopicBackup =
             "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring (see \"Notifications with ntfy\" in the README).\nenabled: true\n" +
             "server: https://ntfy.example.invalid\ntopic: ''\npriority: High\ntimeoutSeconds: 45\ntags: [tent]\n";
+        //the three search steps start from New search's blank search (ParityScenarios.Blank), so they keep its searchValue,
+        //1 since D178 (TD-85; before, 0), which their SpecificDates do not use
         internal const string SearchFill =
-            "displayName: Parity trip\nautoRun: false\ncampgroundID: " + ParityScenarios.CampgroundId + "\ntotalHumans: 4\nsearchBy: SpecificDates\nsearchValue: 0\nsearchValueDates: ['2099-07-04']\n" +
+            "displayName: Parity trip\nautoRun: false\ncampgroundID: " + ParityScenarios.CampgroundId + "\ntotalHumans: 4\nsearchBy: SpecificDates\nsearchValue: 1\nsearchValueDates: ['2099-07-04']\n" +
             "showMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\nfilterMatching: Exact\n" +
             "includeEquipment: []\nexcludeEquipment: []\nincludeSites: []\nexcludeSites: []\nincludeAttributes: []\nexcludeAttributes: []\nincludeCampsiteType: []\n" +
             "excludeCampsiteType: []\nconsecutiveDays: 2\nstayAtOneCampsite: false\n";
         internal const string SearchFixedStay =
-            "displayName: Parity trip\nautoRun: true\ncampgroundID: " + ParityScenarios.CampgroundId + "\ntotalHumans: 4\nsearchBy: SpecificDates\nsearchValue: 0\nsearchValueDates: ['2099-07-04']\n" +
+            "displayName: Parity trip\nautoRun: true\ncampgroundID: " + ParityScenarios.CampgroundId + "\ntotalHumans: 4\nsearchBy: SpecificDates\nsearchValue: 1\nsearchValueDates: ['2099-07-04']\n" +
             "showMonday: false\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\nfilterMatching: Exact\n" +
             "includeEquipment: []\nexcludeEquipment: []\nincludeSites: []\nexcludeSites: []\nincludeAttributes: []\nexcludeAttributes: []\nincludeCampsiteType: []\n" +
             "excludeCampsiteType: []\nconsecutiveDays: 2\nstayAtOneCampsite: true\n";
         internal const string SearchMovingStay =
-            "displayName: Parity trip\nautoRun: true\ncampgroundID: " + ParityScenarios.CampgroundId + "\ntotalHumans: 4\nsearchBy: SpecificDates\nsearchValue: 0\nsearchValueDates: ['2099-07-04']\n" +
+            "displayName: Parity trip\nautoRun: true\ncampgroundID: " + ParityScenarios.CampgroundId + "\ntotalHumans: 4\nsearchBy: SpecificDates\nsearchValue: 1\nsearchValueDates: ['2099-07-04']\n" +
             "showMonday: false\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\nfilterMatching: Exact\n" +
             "includeEquipment: []\nexcludeEquipment: []\nincludeSites: []\nexcludeSites: []\nincludeAttributes: []\nexcludeAttributes: []\nincludeCampsiteType: []\n" +
             "excludeCampsiteType: []\nconsecutiveDays: 2\nstayAtOneCampsite: false\n";

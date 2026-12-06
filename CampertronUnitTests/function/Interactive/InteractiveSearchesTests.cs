@@ -451,7 +451,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Text(Created), Is.EqualTo(Yaml.BlankSearchText()));
             CampertronConfig Saved = Yaml.LoadSettingsFile<CampertronConfig>(Created);
             Assert.That((Saved.DisplayName, Saved.AutoRun, Saved.CampgroundID, Saved.TotalHumans, Saved.SearchBy, Saved.SearchValue, Saved.ConsecutiveDays, Saved.StayAtOneCampsite),
-                Is.EqualTo(((string?)null, false, (string?)null, (int?)1, SearchTypes.DaysOut, 0, 1, false)), "one person since D177 (TD-84)");
+                Is.EqualTo(((string?)null, false, (string?)null, (int?)1, SearchTypes.DaysOut, 1, 1, false)), "one person since D177 (TD-84), DaysOut 1 since D178 (TD-85)");
             Assert.That(new[] { Saved.ShowMonday, Saved.ShowTuesday, Saved.ShowWednesday, Saved.ShowThursday, Saved.ShowFriday, Saved.ShowSaturday, Saved.ShowSunday }, Has.All.True);
             Assert.That(Saved.IncludeEquipment, Is.Empty);
             Assert.That(Saved.ExcludeCampsiteType, Is.Empty);
@@ -560,6 +560,50 @@ namespace CampertronUnitTests.function.Interactive
             var Again = new MenuTerminal(Script(Into("Lake trip.yaml"), new object[] { End }));
             Run(Again);
             Assert.That(StateBefore(Again, "Lake trip", "Choose a number from 1 to 14: "), Does.Contain(People + "1"));
+            Assert.That(Text(In("Lake trip.yaml")), Is.EqualTo(Saved), "opening writes nothing");
+            AssertNoSecret(Terminal);
+            AssertNothingSentOrStarted();
+        }
+
+        // TD-85 (D178): the console's New search shows DaysOut and 1 before any edit, without the "searchValue is 0" warning;
+        // a save that leaves the window alone writes searchValue: 1, the bytes the shared form writes; a change to 0 (then
+        // warned, as any file's 0) reverted, Reload and the form opened again show 1; People and nights stay 1 (D177)
+        [Test]
+        public void NewSearch_ShowsDaysOutOne_SavesItUntouched_AndRevertReloadAndReopeningKeepIt()
+        {
+            WriteSettings();
+            const string Window = "  Days or months ahead (searchValue): ";
+            const string Warned = "searchValue is 0: the search looks at today only, and today is never matched.";
+            var Terminal = new MenuTerminal(P("Searches"), P("New search file"), L("Lake trip"), Yes,
+                P("Change Name (displayName)"), L("Lake trip"), P("Save"), Yes,
+                P("Change Days or months ahead (searchValue)"), L("0"), P("Revert changes"), Yes,
+                P("Reload from disk"), P("Back to Searches"), P("Back to the main menu"), P("Exit"));
+
+            Assert.That(Run(Terminal), Is.EqualTo(0));
+
+            List<string> Texts = Terminal.Texts.ToList();
+            List<string> Shown = Texts.Where(T => T.StartsWith(Window, StringComparison.Ordinal)).Select(T => T.Substring(Window.Length)).ToList();
+            Assert.That(Shown.First(), Is.EqualTo("1"), "the new search's form, before any edit");
+            Assert.That(Shown, Does.Contain("0 (changed)"));
+            Assert.That(Shown.Last(), Is.EqualTo("1"), "after Revert and Reload");
+            Assert.That(Shown.Where(S => S != "1" && S != "0 (changed)"), Is.Empty, string.Join(" | ", Shown));
+            int Changed = Texts.IndexOf(Window + "0 (changed)");
+            Assert.That(Texts.Take(Changed).Where(T => T.Contains(Warned, StringComparison.Ordinal)), Is.Empty, "no today-only warning before the user's own 0");
+            Assert.That(Texts.Skip(Changed).Any(T => T.Contains(Warned, StringComparison.Ordinal)), Is.True, "a user's own 0 is warned, as before");
+            Assert.That(Texts.First(T => T.StartsWith("  Dates to search (searchBy): ", StringComparison.Ordinal)),
+                Is.EqualTo("  Dates to search (searchBy): DaysOut: from today, a number of days ahead"));
+            Assert.That(Texts.First(T => T.StartsWith("  People (totalHumans): ", StringComparison.Ordinal)), Is.EqualTo("  People (totalHumans): 1"), "D177's one person kept");
+            string Saved = Text(In("Lake trip.yaml"));
+            Assert.That(Saved, Is.EqualTo(Yaml.BlankSearchText().Replace("displayName:\n", "displayName: Lake trip\n")), "only the name changed; searchValue: 1 as created");
+            Assert.That(Saved.Replace("\r\n", "\n"), Does.Contain("\ntotalHumans: 1\nsearchBy: DaysOut\nsearchValue: 1\n").And.Contain("\nconsecutiveDays: 1\n"));
+            Assert.That(Yaml.LoadSettingsFile<CampertronConfig>(In("Lake trip.yaml")).SearchValue, Is.EqualTo(1));
+            string Other = Oracle("Lake trip.yaml", F => F.DisplayName.Text = "Lake trip", ("Lake trip.yaml", Yaml.BlankSearchText()));
+            Assert.That(Saved, Is.EqualTo(Text(In("Lake trip.yaml", Other))), "the bytes the desktop GUI's and the web UI's Save write");
+
+            //opened again in a new console
+            var Again = new MenuTerminal(Script(Into("Lake trip.yaml"), new object[] { End }));
+            Run(Again);
+            Assert.That(StateBefore(Again, "Lake trip", "Choose a number from 1 to 14: "), Does.Contain(Window + "1"));
             Assert.That(Text(In("Lake trip.yaml")), Is.EqualTo(Saved), "opening writes nothing");
             AssertNoSecret(Terminal);
             AssertNothingSentOrStarted();

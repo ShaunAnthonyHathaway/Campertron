@@ -131,6 +131,8 @@ namespace CampertronUnitTests.function.Transfer
                 CampertronConfig Loaded = Yaml.LoadSettingsText<CampertronConfig>(Read_("Blank.yaml"))!;
                 Assert.That((Loaded.CampgroundID, Loaded.AutoRun, Loaded.ConsecutiveDays, Loaded.StayAtOneCampsite), Is.EqualTo(((string?)null, false, 1, false)));
                 Assert.That((Loaded.TotalHumans, Read_("Blank.yaml").Replace("\r\n", "\n").Contains("\ntotalHumans: 1\n", StringComparison.Ordinal)), Is.EqualTo(((int?)1, true)), "its one person (D177)");
+                Assert.That((Loaded.SearchBy, Loaded.SearchValue, Read_("Blank.yaml").Replace("\r\n", "\n").Contains("\nsearchBy: DaysOut\nsearchValue: 1\n", StringComparison.Ordinal)),
+                    Is.EqualTo((SearchTypes.DaysOut, 1, true)), "its one day ahead (D178)");
             }
             finally
             {

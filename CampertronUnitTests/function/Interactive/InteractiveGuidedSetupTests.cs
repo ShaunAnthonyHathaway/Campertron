@@ -771,6 +771,35 @@ namespace CampertronUnitTests.function.Interactive
             AssertSafe(Terminal);
         }
 
+        // TD-85 (D178): the guided setup's New search shows DaysOut and 1 day ahead (and D177's one person) before any edit,
+        // without the today-only warning; its step given only a campground and Enabled (autoRun) saves searchValue: 1 and goes
+        // on: the window, People and nights never touched
+        [Test]
+        public void TheGuidedNewSearch_ShowsDaysOutOne_AndItsStepSavesItUntouched()
+        {
+            File.WriteAllText(Email, EmailText());
+            var Terminal = new MenuTerminal(Script(new object[]
+            {
+                P(Guided), P(SW.Plain(SW.NewSearchLabel)), L("Lake trip"), Yes,
+                P("Change Campground (campgroundID)"), P("Find a campground"), L("upper"), P(UpperPines.AccessibleName), P("Done"),
+                P("Change Enabled (autoRun)"), Yes, P(GW.SaveAndContinueLabel), Yes
+            }, LeaveToExit));
+            Assert.That(Run(Terminal), Is.EqualTo(0));
+
+            List<string> Texts = Terminal.Texts.ToList();
+            const string Window = "  Days or months ahead (searchValue): ";
+            Assert.That(Texts.First(T => T.StartsWith(Window, StringComparison.Ordinal)), Is.EqualTo(Window + "1"), "before any edit");
+            Assert.That(Texts.First(T => T.StartsWith("  Dates to search (searchBy): ", StringComparison.Ordinal)),
+                Is.EqualTo("  Dates to search (searchBy): DaysOut: from today, a number of days ahead"));
+            Assert.That(Texts.First(T => T.StartsWith("  People (totalHumans): ", StringComparison.Ordinal)), Is.EqualTo("  People (totalHumans): 1"));
+            Assert.That(Terminal.AllText, Does.Not.Contain("today is never matched"), "no today-only warning");
+            string Saved = OnDisk("Lake trip.yaml")!.Replace("\r\n", "\n");
+            Assert.That(Saved, Does.Contain("\nautoRun: true\ncampgroundID: 232447\ntotalHumans: 1\nsearchBy: DaysOut\nsearchValue: 1\n").And.Contain("\nconsecutiveDays: 1\n"));
+            Assert.That(Headings(Terminal), Does.Contain(Heading(GuidedSetupStep.TurnOn, GuidedSetupMethod.Email)), "ready: on to the last step");
+            AssertNothingSentOrStarted();
+            AssertSafe(Terminal);
+        }
+
         [Test]
         public void ASearchsPage_ShowsItsMainSettingsOnly_AndSaveAndContinue_GoesOnOnceItIsEnabled_KeepingTheOtherSettings()
         {

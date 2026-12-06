@@ -249,7 +249,7 @@ namespace CampertronUnitTests.function.Forms
         private static void IsBlank(CampertronConfig C, string Where)
         {
             Assert.That((C.DisplayName, C.AutoRun, C.CampgroundID, C.TotalHumans, C.SearchBy, C.SearchValue, C.ConsecutiveDays, C.FilterMatching, C.StayAtOneCampsite),
-                Is.EqualTo(((string?)null, false, (string?)null, (int?)1, SearchTypes.DaysOut, 0, 1, (FilterMatchMode?)FilterMatchMode.Exact, false)), Where);
+                Is.EqualTo(((string?)null, false, (string?)null, (int?)1, SearchTypes.DaysOut, 1, 1, (FilterMatchMode?)FilterMatchMode.Exact, false)), Where);
             Assert.That(new[] { C.ShowMonday, C.ShowTuesday, C.ShowWednesday, C.ShowThursday, C.ShowFriday, C.ShowSaturday, C.ShowSunday }, Has.All.True, Where + ": every day of the week");
             foreach (List<string>? List in new[] { C.SearchValueDates, C.IncludeEquipment, C.ExcludeEquipment, C.IncludeSites, C.ExcludeSites, C.IncludeAttributes,
                 C.ExcludeAttributes, C.IncludeCampsiteType, C.ExcludeCampsiteType })
@@ -272,7 +272,7 @@ namespace CampertronUnitTests.function.Forms
         [Test]
         public void TheBlankSearchsText_IsFixed_AndItsCampgroundIsNull()
         {
-            const string Expected = "displayName:\nautoRun: false\ncampgroundID:\ntotalHumans: 1\nsearchBy: DaysOut\nsearchValue: 0\nsearchValueDates: []\n" +
+            const string Expected = "displayName:\nautoRun: false\ncampgroundID:\ntotalHumans: 1\nsearchBy: DaysOut\nsearchValue: 1\nsearchValueDates: []\n" +
                 "showMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\n" +
                 "filterMatching: Exact\nincludeEquipment: []\nexcludeEquipment: []\nincludeSites: []\nexcludeSites: []\nincludeAttributes: []\n" +
                 "excludeAttributes: []\nincludeCampsiteType: []\nexcludeCampsiteType: []\nconsecutiveDays: 1\nstayAtOneCampsite: false\n";
@@ -390,8 +390,8 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Two.SelectedFile!.DisplayName.Text, Is.Empty);
         }
 
-        // NB08: the blank search's warnings say what is missing (since D177 no longer the people: one person); nothing of it is
-        // an error, so it saves as it is and once filled in
+        // NB08: the blank search's warnings say what is missing (since D177 no longer the people: one person; since D178 no
+        // longer a window: DaysOut 1, TD-85); nothing of it is an error, so it saves as it is and once filled in
         [Test]
         public void TheBlankSearchsWarnings_SayWhatIsMissing_AndNothingStopsItsSave()
         {
@@ -399,7 +399,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Found.Where(D => D.Severity == ConfigSeverity.Error), Is.Empty);
             Assert.That(Found.Where(D => D.Severity == ConfigSeverity.Warning).Select(D => D.Code), Is.EquivalentTo(new[]
             {
-                ConfigCode.DisplayNameMissing, ConfigCode.CampgroundIdMissing, ConfigCode.SearchValueZero
+                ConfigCode.DisplayNameMissing, ConfigCode.CampgroundIdMissing
             }));
             Assert.That(Found.Select(D => D.Code), Does.Contain(ConfigCode.SearchDisabled).And.Not.Contain(ConfigCode.NoWeekdays).And.Not.Contain(ConfigCode.ConsecutiveDaysBelowOne));
 
@@ -479,7 +479,7 @@ namespace CampertronUnitTests.function.Forms
             CampertronConfig Saved = Yaml.LoadSettingsFile<CampertronConfig>(In("Guided.yaml"));
             Assert.That((Saved.CampgroundID, Saved.SearchValue, Saved.TotalHumans, Saved.AutoRun), Is.EqualTo((Campground, 14, (int?)3, true)));
             Saved.CampgroundID = null;
-            Saved.SearchValue = 0;
+            Saved.SearchValue = 1;
             Saved.TotalHumans = 1;
             Saved.AutoRun = false;
             IsBlank(Saved, "the settings the step did not show");

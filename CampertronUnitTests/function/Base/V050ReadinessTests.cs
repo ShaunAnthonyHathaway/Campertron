@@ -65,6 +65,13 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Only that test was performed and recorded; no item of CV01 to CV18 is claimed passed").And.Contain("is never to be tagged or published as `v0.5.0`")
                 .And.Contain("**TD-84 is corrected by PR #221**").And.Contain("**A replacement candidate** is created after PR #221's merge"));
             Assert.That(After.IndexOf("Added by D177's pull request", StringComparison.Ordinal), Is.LessThan(After.IndexOf("Added by D176's pull request", StringComparison.Ordinal)));
+            // since D178 (§FV): #219, the replacement, failed its personal test and is rejected, its automated validation passed,
+            // only that test is recorded, TD-85 is corrected by PR #222 and another replacement follows its merge; D177's
+            // paragraph stays below it as it was written
+            Assert.That(After, Does.Contain("Added by D178's pull request (record §FV)").And.Contain("**Candidate #219 failed its personal testing and is rejected for publication** (D178)")
+                .And.Contain("Its automated validation passed: of its 30 jobs 28 succeeded").And.Contain("Only that test was performed and recorded; no item of CV01 to CV21 is claimed passed")
+                .And.Contain("**TD-85 is corrected by PR #222**").And.Contain("**Another replacement candidate** is created after PR #222's merge"));
+            Assert.That(After.IndexOf("Added by D178's pull request", StringComparison.Ordinal), Is.LessThan(After.IndexOf("Added by D177's pull request", StringComparison.Ordinal)));
             Assert.That(Regex.Matches(After, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.5\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
                 "no personal test is claimed and nothing is published");
             Assert.That(After, Does.Contain("No tag, release, GHCR tag, site change, Pages deployment or announcement of `v0.5.0` exists"));
@@ -81,7 +88,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Kinds.Single(Row => Row[0] == "Candidate artifact validation")[1], Does.StartWith("not started: no candidate exists (at the review;")
                 .And.Contain("candidate #217's passed after it"));
             Assert.That(Kinds.Single(Row => Row[0] == "The maintainer's personal candidate testing")[1], Does.StartWith("not started:").And.Contain("pending since candidate #217")
-                .And.Contain("#217 is rejected, D177").And.Contain("CV19 to CV21"));
+                .And.Contain("#217 is rejected, D177").And.Contain("CV19 to CV21").And.Contain("#219 is rejected, D178").And.Contain("CV22 to CV24"));
             foreach (string Kind in new[] { "Tag authorization", "Publication authorization" })
             {
                 Assert.That(Kinds.Single(Row => Row[0] == Kind)[1], Is.EqualTo("not given"), Kind + ": still not given");
@@ -151,7 +158,7 @@ namespace CampertronUnitTests.function.Base
         public void TheNotesDraft_IsAFragment_ThatSaysWhatChanged_AndClaimsNothingItCannot()
         {
             string Draft_ = Draft();
-            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.5.0` is not released; its candidate, Release dry run #217 (D176), failed the maintainer's personal test and is rejected (D177)"));
+            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.5.0` is not released; its candidate, Release dry run #217 (D176), failed the maintainer's personal test and is rejected (D177), and so did its replacement, Release dry run #219 (D178)"));
             string Fragment_ = Fragment();
             string[] Lines = Fragment_.Split('\n');
             Assert.That(Lines[0], Is.EqualTo("## What's new in 0.5.0"));
@@ -168,8 +175,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("is the same day on every computer")
                 .And.Contain("once, and only for the campsites it needs")
                 .And.Contain("could not be matched").Or.Contain("doesn't have"));
-            // D177: a new search is for 1 person, and a file a user has keeps its own value
-            Assert.That(Fragment_, Does.Contain("**A new search is for 1 person** (**People**, `totalHumans: 1`)").And.Contain("A search file you already have keeps its own value."));
+            // D177 and D178: a new search is for 1 person and looks 1 day ahead, and a file a user has keeps its own values
+            Assert.That(Fragment_, Does.Contain("**A new search is for 1 person and looks 1 day ahead** (**People**, `totalHumans: 1`; **Days or months ahead**, `searchValue: 1` with `DaysOut`)")
+                .And.Contain("A search file you already have keeps its own values."));
             Assert.That(Fragment_, Does.Contain("campsites that Campertron's copy of the campground list doesn't have").And.Contain("refreshing the campground data may add them"));
             // what it must not: a fragment's rules, an internal name, a measured speed, anything observed from recreation.gov,
             // a narrative for upgrading, an incident, a publication
@@ -192,8 +200,8 @@ namespace CampertronUnitTests.function.Base
 
             // every statement of the fragment has its row in the review
             List<string[]> Claims = Rows(Part(Review(), "The release notes' claims"), "[A-Z`][^|]*").Where(Row => Row[0] != "The draft says").ToList();
-            Assert.That(Claims.Count, Is.EqualTo(11));
-            Assert.That(Claims.Select(Row => Row[1]), Has.All.Match(@"^D17[2-57]; "), "each claim names the decision and the tests that hold it");
+            Assert.That(Claims.Count, Is.EqualTo(12));
+            Assert.That(Claims.Select(Row => Row[1]), Has.All.Match(@"^D17[2-578]; "), "each claim names the decision and the tests that hold it");
         }
 
         // ---- the candidate plan ----
@@ -214,6 +222,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Candidate, Does.Contain("**Candidate #217 is rejected for publication.**").And.Contain("Only that test was performed; no item below is passed or failed for #217.")
                 .And.Contain("It is never to be tagged or published as `v0.5.0`").And.Contain("**The replacement candidate** is created after TD-84's correction (PR #221)")
                 .And.Contain("It begins with CV19 to CV21"));
+            // since D178 (§FV): #219 rejected, only its one test recorded; another replacement created after TD-85's correction,
+            // its tests beginning with a new search's window, People and nights in each interface (CV22 to CV24)
+            Assert.That(Candidate, Does.Contain("**Candidate #219 is rejected for publication.**").And.Contain("Release dry run #219 (run 47660654293")
+                .And.Contain("Only that test was performed; no item below is passed or failed for #219.").And.Contain("**The replacement candidate** is created after TD-85's correction (PR #222)")
+                .And.Contain("It begins with CV22 to CV24"));
+            Assert.That(Candidate.IndexOf("Since D178 (record §FV):", StringComparison.Ordinal), Is.LessThan(Candidate.IndexOf("Since D177 (record §FU", StringComparison.Ordinal)));
             foreach (string Archive in new[] { "campertron-console-0.0.0-dryrun.217-linux-x64.tar.gz", "campertron-gui-0.0.0-dryrun.217-linux-x64.tar.gz",
                 "campertron-console-0.0.0-dryrun.217-win-x64.zip", "campertron-gui-0.0.0-dryrun.217-win-x64.zip" })
             {
@@ -223,7 +237,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Candidate, @"\b(passed|accepted) (by|in) (the maintainer|a person)|personal tests? (passed|accepted)", Loose).Select(M => M.Value), Is.Empty,
                 "no personal test is claimed");
             List<string[]> Items = Rows(Plan_, @"CV\d{2}");
-            Assert.That(Items.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 21).Select(N => "CV" + N.ToString("00"))));
+            Assert.That(Items.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 24).Select(N => "CV" + N.ToString("00"))));
             Assert.That(Items.Select(Row => Row.Length).Distinct(), Is.EqualTo(new[] { 3 }), "each item is what to do and what to look for: no column for a result yet");
             // D177: in each interface a new search's People read before any change, saved untouched, read again and run
             foreach ((string Item, string Interface) in new[] { ("CV19", "**desktop app**"), ("CV20", "**interactive console**"), ("CV21", "**web UI**") })
@@ -233,6 +247,15 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Row[2], Does.Contain("People"), Item);
             }
             Assert.That(Items.Single(Row => Row[0] == "CV19")[2], Does.Contain("People shows 1 before any edit").And.Contain("`totalHumans: 1`"));
+            // D178: in each interface a new search's window, People and nights read before any change, saved untouched, read
+            // again, the file read and the search run
+            foreach ((string Item, string Interface) in new[] { ("CV22", "**desktop app**"), ("CV23", "**interactive console**"), ("CV24", "**web UI**") })
+            {
+                string[] Row = Items.Single(R => R[0] == Item);
+                Assert.That(Row[1], Does.Contain(Interface).And.Contain("Days or months ahead").And.Contain("before changing anything").And.Contain("only").And.Contain("Run it"), Item);
+            }
+            Assert.That(Items.Single(Row => Row[0] == "CV22")[2], Does.Contain("Before any edit: DaysOut, 1, 1, 1").And.Contain("no warning")
+                .And.Contain("`searchValue: 1`, `totalHumans: 1` and `consecutiveDays: 1`"));
             Assert.That(Regex.Matches(Plan_, @"\|\s*(passed|pass|ok|done|✓|yes)\s*\|", Loose).Select(M => M.Value), Is.Empty, "nothing is marked passed");
             // its rules: the candidate's own downloads, an empty settings folder, recreation.gov only as a user asks it, no
             // real notification without its own approval, no macOS claim without a Mac
