@@ -16,7 +16,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
                     ReturnAvailabilityEntries.campsites = new List<CampsitesDataEntry>();
                     if (Root.Value.ToString().Contains("We are currently experiencing heavy traffic on our site") == true)
                     {
-                        //AvailabilityApi.GetWebApiData reports it (it knows which request) and retries
+                        //the shared fetch reports it (SearchHost.Classify: it knows which request) and tries again, within its bounds
                         HeavyTraffic = true;
                     }
                     else

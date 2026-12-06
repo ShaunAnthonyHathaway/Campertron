@@ -111,6 +111,11 @@ internal sealed class MonitoringEvent
     // run lets go of them after the check, so a host copies what it keeps during the event and changes nothing. Null for a check
     // reported alone (MonitoringConsole.ReportCheck); the console's adapter never reads it
     internal IReadOnlyList<MonitoringCheckedSearch>? Checked { get; init; }
+    // CheckReported: the sentence about the campsites this check's answers named that the campground data does not have
+    // (v0.5.0's PR 5, V050-D8; UnmatchedCampsiteWording.Text: a count and campground names, fixed words), or null when
+    // every campsite was matched. A host shows it with the check; the service also says it as a Warning when a run first
+    // sees it or it changes. It changes nothing of what the check found, sends or records
+    internal string? CampsitesNotMatched { get; init; }
 }
 
 // one search of a check and what it found: its output stream as the console, the email and ntfy compose it from

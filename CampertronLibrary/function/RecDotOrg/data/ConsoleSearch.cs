@@ -96,6 +96,12 @@ namespace CampertronLibrary.function.RecDotOrg.data
             {
                 ConsoleUi.Warning(Warning);
             }
+            //campsites of the answers that the campground data does not have (v0.5.0's PR 5, V050-D8): one warning for the
+            //run, in the shared words
+            if (UnmatchedCampsiteWording.Text(Result.UnmatchedCampsites) is string NotMatched)
+            {
+                ConsoleUi.Warning(NotMatched);
+            }
             if (Result.Status == SearchRunStatus.Blocked)
             {
                 AvailabilityApi.ConsoleBlocked(BlockedRequest(Result));

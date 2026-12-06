@@ -13,12 +13,6 @@ namespace CampertronLibrary.function.RecDotOrg.api
 {
     static public class AvailabilityApi
     {
-        static public void GetData(String Url, ref AvailabilityEntries source, ref RunningData RunData)
-        {
-            bool HeavyTraffic = false;
-            bool ReceivedData = false;
-            GetWebApiData(Url, ref source, ref RunData, ref HeavyTraffic, ref ReceivedData);
-        }
         //after a blocked request Campertron waits BlockedWaitTime (5 minutes) and ends with exit code 1. Replaceable so
         //tests can see the wait and the exit code without waiting or ending the test run (production: Thread.Sleep and
         //Environment.Exit, unchanged)
@@ -27,8 +21,8 @@ namespace CampertronLibrary.function.RecDotOrg.api
         internal static Action<int> ExitProcess { get; set; } = Environment.Exit;
         //the console's answer to a blocked request, given the request's description: one error, the wait and exit code 1.
         //The console's monitoring takes it as its service's Blocked (MonitoringConsole); since v0.4.0's phase 14 (D131) the
-        //console's Search gives it once, after its shared run (ConsoleSearch), and GetWebApiData below only for a request of
-        //no monitoring, which no production code makes any more
+        //console's Search gives it once, after its shared run (ConsoleSearch). Nothing else gives it: the console's request
+        //loop of before the shared search, which gave it for each blocked request, is gone (v0.5.0's PR 5, TD-82)
         internal static void ConsoleBlocked(string Request)
         {
             ConsoleUi.Error("Blocked by API for exceeding request limit, try again later (" + Request + "). Campertron waits 5 minutes and then exits.");
@@ -36,85 +30,21 @@ namespace CampertronLibrary.function.RecDotOrg.api
             //exit code 1, a failure: a supervisor that restarts on failure starts Campertron again (TD-44)
             ExitProcess(1);
         }
-        //The console's request loop of before the shared search, without bounds: no production code reaches it any more.
-        //The console's Search requests through the shared search since v0.4.0's phase 14 (D131), and a monitoring's check
-        //through the same bounded fetch since v0.5.0's PR 2 (V050-D1: MonitoringRun.GetMonth; ProcessMonth never comes here
-        //for a monitoring). What is left runs a search that has neither (RunningData.Host and RunningData.Monitoring both
-        //null): the tests' reference for the console's Search as it was, and their searches of months given beforehand
-        static public void GetWebApiData(
-            String Url,
-            ref AvailabilityEntries source,
-            ref RunningData RunData,
-            ref bool HeavyTraffic,
-            ref bool ReceivedData)
-        {
-            bool CompletedTransaction = false;
-            int Attempt = 0;
-            while (!CompletedTransaction)
-            {
-                try
-                {
-                    Attempt++;
-                    string json = ConsoleDownload(Url);
-                    //too many requests in short time period generate blocked error
-                    if (json != null && json.ToUpper().Contains("REQUEST BLOCKED"))
-                    {
-                        ConsoleBlocked(DescribeRequest(Url));
-                    }
-                    else
-                    {
-                        while (ReceivedData == false)
-                        {
-                            source = Data.DynamicDeserialize(json, ref HeavyTraffic, ref ReceivedData);
-                            if (HeavyTraffic == false)
-                            {
-                                RunData.SiteData.TryAdd(Url, source);
-                            }
-                            else
-                            {
-                                ConsoleUi.Warning("Heavy traffic at recreation.gov (" + DescribeRequest(Url) + "); retrying in 1 second.");
-                                Thread.Sleep(1000);
-                                GetWebApiData(Url, ref source, ref RunData, ref HeavyTraffic, ref ReceivedData);
-                            }
-                        }
-                    }
-                    CompletedTransaction = true;
-                }
-                catch (Exception ex)
-                {
-                    //the retry is unchanged (every 30 seconds, without limit); it is no longer silent
-                    ConsoleUi.Warning("the request to recreation.gov for " + DescribeRequest(Url) + " failed (attempt " + Attempt + ": " + ConsoleUi.Reason(ex) + "); retrying in 30 seconds.");
-                    Thread.Sleep(30000);
-                }
-            }
-        }
-        //that loop's download of a month's availability: a new HttpClient per request and the body read whatever the
-        //status, as always. Replaceable so the tests answer without recreation.gov (TD-01). Production never replaces it
-        //and, since v0.5.0's PR 2, never calls it: a monitoring's check sends its requests through its own HttpClient
-        //(MonitoringService.CheckRequests, HttpSearchTransport), and the shared search has its own per-run transport
-        private static readonly Func<string, string> ProductionDownload = DownloadText;
-        internal static Func<string, string> ConsoleDownload { get; set; } = ProductionDownload;
+        //The tests' in-memory answers for a monitoring's check. Until v0.5.0's PR 5 this was the download of the console's
+        //request loop of before the shared search (GetData, GetWebApiData: no bound on its attempts, its own HttpClient,
+        //its sleeps). No production code reached that loop since v0.5.0's PR 2, and it is gone with its download (TD-82):
+        //a month is requested only through the shared bounded fetch (SearchHost: a manual run's, or one check's of a
+        //monitoring). Production never replaces this, and nothing calls it but a monitoring's check of a test that did
+        //(InMemoryDownload); unreplaced, it requests nothing and says so
+        private static readonly Func<string, string> NoDownload = Url => throw new InvalidOperationException("Campertron requests a month only through the shared bounded fetch.");
+        internal static Func<string, string> ConsoleDownload { get; set; } = NoDownload;
         //the tests' download when one replaced ConsoleDownload, else null: a monitoring's check then answers its requests
         //from it in memory, as answers with status 200, instead of sending them (the suites' monitoring tests and their
         //network guard answer through it)
         internal static Func<string, string>? InMemoryDownload()
         {
             Func<string, string> Current = ConsoleDownload;
-            return ReferenceEquals(Current, ProductionDownload) ? null : Current;
-        }
-        private static string DownloadText(string Url)
-        {
-            using (var httpClient = new HttpClient())
-            {
-                using (var response = httpClient.GetAsync(Url))
-                {
-                    var apiResponse = response.Result.Content.ReadAsStream();
-                    using (StreamReader r = new StreamReader(apiResponse))
-                    {
-                        return r.ReadToEnd();
-                    }
-                }
-            }
+            return ReferenceEquals(Current, NoDownload) ? null : Current;
         }
         //"WATCHMAN CAMPGROUND, November 2026" (or "campground 232445, November 2026") for a monthly availability URL
         public static string DescribeRequest(string Url)
@@ -241,26 +171,17 @@ namespace CampertronLibrary.function.RecDotOrg.api
                 }
                 source = Month;
             }
-            else if (RunData.Urls.TryAdd(Url, false))
-            {
-                GetData(Url, ref source, ref RunData);
-            }
             else
             {
-                //loop until thread is finished retrieving data
-                bool DataReady = false;
-                while (!DataReady)
+                //a run with neither: no production code makes one, and nothing is requested for it (the console's request
+                //loop of before the shared search, which ran here without bounds, is gone: v0.5.0's PR 5, TD-82). It
+                //searches a month it was given beforehand (RunningData.SiteData: the tests' own runs); a month it was not
+                //given is a defect, said at once, never waited for
+                if (!RunData.SiteData.TryGetValue(Url, out AvailabilityEntries? Given) || Given == null)
                 {
-                    source = RunData.SiteData.Where(p => p.Key == Url).FirstOrDefault().Value;
-                    if (source != null)
-                    {
-                        DataReady = true;
-                    }
-                    else
-                    {
-                        Thread.Sleep(500);
-                    }
+                    throw new InvalidOperationException("A search without a search host or a monitoring's check was not given the month it needs, and requests none.");
                 }
+                source = Given;
             }
             //the month's header follows the fetch (nothing is added to the output while a month is fetched, so the
             //console's output is the same as when it came first)
@@ -270,6 +191,10 @@ namespace CampertronLibrary.function.RecDotOrg.api
             }
             if (source?.campsites != null)
             {
+                //the month's campsites that the campground's own list does not have are no candidates below (the join):
+                //they are counted for the run, a campsite once and a month once whichever search reads it first, so the
+                //run can say that their availability is not shown (v0.5.0's PR 5, SA-09, V050-D8). Nothing else changes
+                RunData.UnmatchedCampsites.Note(Url, CampgroundConfig.CampgroundID, source, Sites);
                 int DaysInCurrentMonth = DateTime.DaysInMonth(CheckDt.Year, CheckDt.Month);
                 //source is shared with every other search of this campground and month: read it, never write it (TD-40)
                 List<CampsiteAvailableDates> SearchDates = AvailableDatesBySite(source, CheckDt, DaysInCurrentMonth);

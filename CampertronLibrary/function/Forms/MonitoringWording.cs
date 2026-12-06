@@ -200,10 +200,13 @@ namespace CampertronLibrary.function.Forms
         // far." while its monitoring still runs and its deliveries have not all gone out)
         // Since v0.5.0's PR 2 (V050-D1) a check can end with months it could not check; its line then says so after the
         // rest: "… nothing new to notify. 2 months were not checked (recreation.gov could not be reached)."
+        // Since v0.5.0's PR 5 (V050-D8) a check whose answers named campsites the campground data does not have says so
+        // last, in the check's own sentence: "… nothing new to notify. 3 campsites in recreation.gov's answers for …"
         internal static string CheckSummary(MonitoringControlCheck Check, bool Ended)
         {
             string Summary = CheckedSummary(Check, Ended);
-            return NotCheckedText(Check) is string NotChecked ? Summary + " " + NotChecked : Summary;
+            Summary = NotCheckedText(Check) is string NotChecked ? Summary + " " + NotChecked : Summary;
+            return string.IsNullOrEmpty(Check.CampsitesNotMatched) ? Summary : Summary + " " + Check.CampsitesNotMatched;
         }
 
         // what a check could not check: how many months (a campground's month once, whichever of its searches needed it) and

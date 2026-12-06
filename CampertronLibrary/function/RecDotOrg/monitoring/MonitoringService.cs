@@ -163,6 +163,9 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             // a blocked request without a host's own handling: what the run failed with
             internal Exception? Blocked;
             internal bool StopRequested;
+            // the sentence about campsites the campground data does not have, as the run's last check said it (null: it
+            // had none): a later check says it as a warning again only when it differs (v0.5.0's PR 5, V050-D8)
+            internal string? CampsitesNotMatched;
         }
 
         // ---- control ----
@@ -477,12 +480,16 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     MonitoringRun Monitor = RunData.Monitoring!;
                     SearchHost Requests;
                     HttpSearchTransport? Owned = null;
+                    IReadOnlyList<UnmatchedCampground> NotMatched;
                     try
                     {
                         //the campsite details this check reads from the search cache are the check's own (v0.5.0's
                         //PR 4, SA-10): a new set for each check, let go with the check, so nothing is kept between
                         //two checks and a check never reads what an earlier one read
                         RunData.CampsiteDetails = new CampsiteDetailSet();
+                        //and so is its count of the campsites its answers name that the campground data does not have
+                        //(v0.5.0's PR 5, V050-D8)
+                        RunData.UnmatchedCampsites = new UnmatchedCampsiteSet();
                         Requests = CheckRequests(Monitor, Token, out Owned);
                         Monitor.Requests = Requests;
                         Parallel.ForEach(RunData.CampertronConfigFiles, ThisCampertronConfig =>
@@ -493,12 +500,14 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                             RunData.AllConsoleConfigItems.Add(NewConfigItem);
                             Found[ThisCampertronConfig] = NewConfigItem;
                         });
+                        NotMatched = RunData.UnmatchedCampsites.Counts();
                     }
                     finally
                     {
                         Monitor.Requests = null;
                         Owned?.Dispose();
                         RunData.CampsiteDetails = new CampsiteDetailSet();
+                        RunData.UnmatchedCampsites = new UnmatchedCampsiteSet();
                     }
                     //a stop that came while the check searched: nothing of it is sent or recorded
                     Token.ThrowIfCancellationRequested();
@@ -525,7 +534,16 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                             });
                         }
                     }
-                    ReportCheck(Config, RunData, Number, _Options.Report, _Options.Now, () => SetState(MonitoringState.Sending), Checked.AsReadOnly());
+                    //campsites of this check's answers that the campground data does not have (v0.5.0's PR 5, V050-D8):
+                    //one sentence with their count. Every check's report carries it while it lasts; as a warning it is
+                    //said when a run's check first has it and again only when it differs, never at every check
+                    string? NotMatchedText = UnmatchedCampsiteWording.Text(NotMatched);
+                    if (NotMatchedText != null && !string.Equals(NotMatchedText, Current.CampsitesNotMatched, StringComparison.Ordinal))
+                    {
+                        Warning(NotMatchedText);
+                    }
+                    Current.CampsitesNotMatched = NotMatchedText;
+                    ReportCheck(Config, RunData, Number, _Options.Report, _Options.Now, () => SetState(MonitoringState.Sending), Checked.AsReadOnly(), NotMatchedText);
                     //clear data for next run
                     RunData.Urls.Clear();
                     RunData.AllConsoleConfigItems.Clear();
@@ -609,7 +627,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
         // Throws what a failed delivery throws, after the check's other deliveries. Sending is called once, before the
         // first notification. Reached only by a check whose searches all completed
         internal static void ReportCheck(CampertronInternalConfig Config, RunningData RunData, int Number, Action<MonitoringEvent>? Report, Func<DateTime> Now,
-            Action? Sending = null, IReadOnlyList<MonitoringCheckedSearch>? Checked = null)
+            Action? Sending = null, IReadOnlyList<MonitoringCheckedSearch>? Checked = null, string? CampsitesNotMatched = null)
         {
             //a night this check saw unavailable can be notified again (its months only: RunData.SiteData holds a month once
             //its answer was read)
@@ -629,7 +647,8 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                 NewOpenings = Sends ? RunData.FilteredAvailableData.Count() : 0,
                 Emails = Emails,
                 NtfyMessages = NtfyMessages,
-                Checked = Checked
+                Checked = Checked,
+                CampsitesNotMatched = CampsitesNotMatched
             });
             if (!Sends)
             {

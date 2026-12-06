@@ -257,6 +257,8 @@ namespace CampertronLibrary.function.RecDotOrg.search
             var Prepared = new ConcurrentDictionary<string, SearchIssue?>(StringComparer.Ordinal);
             var Infos = new ConcurrentDictionary<string, ReturnParkCampground?>(StringComparer.Ordinal);
             var RunIssues = new List<SearchIssue>(Plan.Issues);
+            //the run's count of the campsites its answers name that the campground data does not have (V050-D8)
+            var Unmatched = new UnmatchedCampsiteSet();
             bool Canceled = false;
             Host.ReportNow();
             try
@@ -317,7 +319,7 @@ namespace CampertronLibrary.function.RecDotOrg.search
 
                 //CheckingAvailability: the console's own search for each, in parallel as the console runs them
                 Host.SetStage(SearchRunStage.CheckingAvailability);
-                RunningData RunData = NewRun(Host);
+                RunningData RunData = NewRun(Host, Unmatched);
                 CampertronInternalConfig Config = InteractiveConfig(Plan);
                 List<Work> ToSearch = Works.Values.Where(W => W.Failure == null).ToList();
                 foreach (Work Each in Works.Values.Where(W => W.Failure != null))
@@ -396,6 +398,11 @@ namespace CampertronLibrary.function.RecDotOrg.search
             {
                 RunIssues.Add(Issue(SearchIssueCode.Canceled, SearchIssueSeverity.Warning));
             }
+            //the campsites the run's answers named that the campground data does not have (v0.5.0's PR 5, V050-D8): their
+            //count by campground, whatever the searches, months and nights that met them, for the one warning each host
+            //says. It changes no search's state or results, not the run's problems and not its status: what was found
+            //is as complete as before. A canceled run shows nothing, so it says nothing of them either
+            IReadOnlyList<UnmatchedCampground> NotMatched = Canceled ? SearchLists.Empty<UnmatchedCampground>() : Unmatched.Counts();
             Host.SetStage(Status switch
             {
                 SearchRunStatus.Completed => SearchRunStage.Completed,
@@ -407,7 +414,8 @@ namespace CampertronLibrary.function.RecDotOrg.search
             (int Planned, int Completed, int Failed) = Host.RequestCounts();
             return new SearchRunResult(Status, Started, Clock.Elapsed, Planned, Completed, Failed, SearchLists.Of(Results), SearchLists.Of(RunIssues))
             {
-                Defects = Host.Defects
+                Defects = Host.Defects,
+                UnmatchedCampsites = NotMatched
             };
         }
 
@@ -469,7 +477,7 @@ namespace CampertronLibrary.function.RecDotOrg.search
             CachePath = Plan.CachePath
         };
 
-        private static RunningData NewRun(SearchHost Host) => new RunningData
+        private static RunningData NewRun(SearchHost Host, UnmatchedCampsiteSet Unmatched) => new RunningData
         {
             AllConsoleConfigItems = new ConcurrentBag<ConsoleConfigItem>(),
             SiteData = new ConcurrentDictionary<string, AvailabilityEntries>(),
@@ -478,7 +486,8 @@ namespace CampertronLibrary.function.RecDotOrg.search
             CampertronConfigFiles = new List<CampertronConfig>(),
             FilteredAvailableData = new ConcurrentBag<AvailableData>(),
             Host = Host,
-            Now = Host.Now
+            Now = Host.Now,
+            UnmatchedCampsites = Unmatched
         };
 
         // a finished search's state from its months: all checked, some, or none

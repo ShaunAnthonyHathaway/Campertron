@@ -87,7 +87,9 @@ namespace CampertronLibrary.function.Forms
             Searches = Result.Searches.Select(S => new ResultSearchViewModel(S, Blocked)).ToList().AsReadOnly();
             Openings = Searches.Sum(S => S.Openings);
             Summary = ResultsWording.Summary(Result.Status, Openings, Searches.Count);
-            IssueLines = Result.Issues.Select(ResultText.Issue).Distinct(StringComparer.Ordinal).ToList().AsReadOnly();
+            //the run's problems, then its one warning about campsites the campground data does not have (v0.5.0's PR 5,
+            //V050-D8), in the words every host says
+            IssueLines = Result.Issues.Select(ResultText.Issue).Concat(ResultText.NotMatched(Result.UnmatchedCampsites)).Distinct(StringComparer.Ordinal).ToList().AsReadOnly();
             Shown = Searches.FirstOrDefault(S => S.Openings > 0) ?? Searches.FirstOrDefault();
         }
 
