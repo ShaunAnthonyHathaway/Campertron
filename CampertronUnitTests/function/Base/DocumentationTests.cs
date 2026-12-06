@@ -233,6 +233,8 @@ namespace CampertronUnitTests.function.Base
         {
             var Texts = UserDocuments().Select(D => (Name: Relative(D), Text: File.ReadAllText(D).Replace("\r\n", "\n"))).ToList();
             Texts.Add(("the curated notes' fragment", Read(".github", "release-notes", "v0.4.0.md")));
+            //(since D179, §FX, v0.5.0's fragment too)
+            Texts.Add(("v0.5.0's curated notes' fragment", Read(".github", "release-notes", "v0.5.0.md")));
             var Found = new List<string>();
             foreach ((string Name, string Text) in Texts)
             {
@@ -813,7 +815,7 @@ namespace CampertronUnitTests.function.Base
         public void TheUserDocuments_NameNoPrivateAddress_NoPairingCode_AndNoInternalName()
         {
             var Files = UserDocuments().Concat(Directory.GetFiles(Repo("examples"), "*", SearchOption.AllDirectories)).Distinct()
-                .Append(Repo(".github", "release-notes", "v0.4.0.md")).ToList();
+                .Append(Repo(".github", "release-notes", "v0.4.0.md")).Append(Repo(".github", "release-notes", "v0.5.0.md")).ToList();
             var Found = new List<string>();
             foreach (string File_ in Files)
             {
@@ -860,8 +862,8 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            ("docs/ai-context/history/validation/fv_v0.5.0.md", "\n### FW. ", "0ff0f682b0b0b78ab21f971c1d4dff653e28cabf72715d9ac534c082510f1525"),
-            ("docs/ai-context/history/decision-log-d132.md", "\n### D178\n", "2a099dd98ab1d38d164628515f39a142542e3a8b53111d28b497706f4421eef4"),
+            ("docs/ai-context/history/validation/fv_v0.5.0.md", "\n### FX. ", "d6ae0a12cd8e5ca701faff0aab44ce25460cdedcb4ad2e53fee4fd4224b1ddf6"),
+            ("docs/ai-context/history/decision-log-d132.md", "\n### D179\n", "d1a6fb2af56e174e6514285c8a5b0887664cd695225527dcbff697292dd10754"),
         };
 
         [Test]

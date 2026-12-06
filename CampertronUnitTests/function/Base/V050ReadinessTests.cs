@@ -8,8 +8,9 @@ namespace CampertronUnitTests.function.Base
     // observed from recreation.gov and no publication; the candidate plan is a plan in which nothing is passed; no fragment,
     // tag or version of v0.5.0 exists in the repository; the user documents say the new sentences and name no version but the
     // published one. Since D176 (record §FT) the candidate exists, Release dry run #217: the review, the draft and the plan say
-    // so, and that the maintainer's personal tests are pending, without claiming any of them. Read-only; nothing is run,
-    // fetched or written.
+    // so, and that the maintainer's personal tests are pending, without claiming any of them. Since D179 (record §FX) candidate
+    // #223 is accepted without the personal tests, a one-time waiver, and the curated fragment exists: it is the draft's text,
+    // and nothing says a person tested the candidate. Read-only; nothing is run, fetched or written.
     public class V050ReadinessTests
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
@@ -78,6 +79,14 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("It was not rerun and no second dispatch was made").And.Contain("**TD-86 is corrected by PR #223**")
                 .And.Contain("by one manual dispatch on the corrected `master` after PR #223's merge"));
             Assert.That(After.IndexOf("Added by TD-86's pull request", StringComparison.Ordinal), Is.LessThan(After.IndexOf("Added by D178's pull request", StringComparison.Ordinal)));
+            // since D179 (§FX): candidate #223 accepted for release preparation without the personal tests, none of them run or
+            // claimed; TD-86 resolved; the fragment written with no person's test; TD-86's paragraph stays below it as written
+            Assert.That(After, Does.Contain("Added by D179's pull request (record §FX)").And.Contain("**Candidate #223 is accepted for release preparation without the personal tests** (D179, a one-time waiver for this candidate only)")
+                .And.Contain("Release dry run #223 (run 47684581687, attempt 1").And.Contain("818b4d482b2caddb2d0de5e6ad8b30b02aa0f6b6").And.Contain("`0.0.0-dryrun.223`")
+                .And.Contain("**The maintainer's personal tests were not run.**").And.Contain("no item of CV01 to CV24 is passed, failed or run for #223, and none is claimed")
+                .And.Contain("**TD-86 is resolved** (§FX)").And.Contain("the curated fragment exists (`.github/release-notes/v0.5.0.md`, the draft's text)")
+                .And.Contain("Not authorized by D179: the pre-tag dry run, the tag, the release"));
+            Assert.That(After.IndexOf("Added by D179's pull request", StringComparison.Ordinal), Is.LessThan(After.IndexOf("Added by TD-86's pull request", StringComparison.Ordinal)));
             Assert.That(Regex.Matches(After, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.5\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
                 "no personal test is claimed and nothing is published");
             Assert.That(After, Does.Contain("No tag, release, GHCR tag, site change, Pages deployment or announcement of `v0.5.0` exists"));
@@ -94,7 +103,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Kinds.Single(Row => Row[0] == "Candidate artifact validation")[1], Does.StartWith("not started: no candidate exists (at the review;")
                 .And.Contain("candidate #217's passed after it"));
             Assert.That(Kinds.Single(Row => Row[0] == "The maintainer's personal candidate testing")[1], Does.StartWith("not started:").And.Contain("pending since candidate #217")
-                .And.Contain("#217 is rejected, D177").And.Contain("CV19 to CV21").And.Contain("#219 is rejected, D178").And.Contain("CV22 to CV24"));
+                .And.Contain("#217 is rejected, D177").And.Contain("CV19 to CV21").And.Contain("#219 is rejected, D178").And.Contain("CV22 to CV24")
+                .And.Contain("candidate #223's not run").And.Contain("waived them once, D179"));
+            Assert.That(Kinds.Single(Row => Row[0] == "The curated notes fragment")[1], Does.StartWith("not written; drafted").And.Contain("written after it by D179's records pull request"));
             foreach (string Kind in new[] { "Tag authorization", "Publication authorization" })
             {
                 Assert.That(Kinds.Single(Row => Row[0] == Kind)[1], Is.EqualTo("not given"), Kind + ": still not given");
@@ -168,7 +179,7 @@ namespace CampertronUnitTests.function.Base
             string Fragment_ = Fragment();
             string[] Lines = Fragment_.Split('\n');
             Assert.That(Lines[0], Is.EqualTo("## What's new in 0.5.0"));
-            foreach (string Heading in new[] { "### The Monitoring's requests always end", "### Search-file values that mean what they say", "### Less repeated work",
+            foreach (string Heading in new[] { "### The Monitoring's requests always end", "### Search-file values that mean what they say", "### A new search that can find campsites", "### Less repeated work",
                 "### A warning when the campground data is behind", "## How this version was checked", "## Known limitations", "## Questions and problems" })
             {
                 Assert.That(Lines, Does.Contain(Heading), "the draft has " + Heading);
@@ -176,15 +187,17 @@ namespace CampertronUnitTests.function.Base
             // what it must say: the seven statements
             Assert.That(Fragment_, Does.Contain("at most three times").And.Contain("tried again every 30 seconds without end")
                 .And.Contain("one failing month no longer holds back your other searches")
-                .And.Contain("whose `campgroundID` is empty is skipped by the Monitoring")
+                .And.Contain("whose `campgroundID` is missing, empty or only spaces is skipped by the Monitoring")
                 .And.Contain("missing from a search file, or below 1, is searched as 1")
-                .And.Contain("is the same day on every computer")
+                .And.Contain("is the same day on every computer").And.Contain("it is read as a date of the Gregorian calendar, also where the computer uses another calendar")
                 .And.Contain("once, and only for the campsites it needs")
                 .And.Contain("could not be matched").Or.Contain("doesn't have"));
             // D177 and D178: a new search is for 1 person and looks 1 day ahead, and a file a user has keeps its own values
             Assert.That(Fragment_, Does.Contain("**A new search is for 1 person and looks 1 day ahead** (**People**, `totalHumans: 1`; **Days or months ahead**, `searchValue: 1` with `DaysOut`)")
-                .And.Contain("A search file you already have keeps its own values."));
-            Assert.That(Fragment_, Does.Contain("campsites that Campertron's copy of the campground list doesn't have").And.Contain("refreshing the campground data may add them"));
+                .And.Contain("A search file you already have keeps its own values.")
+                .And.Contain("It also asks for single nights (`consecutiveDays: 1`), with **Stay at one campsite without moving** off, and is **Not enabled** (`autoRun: false`) until you enable it."));
+            Assert.That(Fragment_, Does.Contain("campsites that Campertron's copy of the campground list doesn't have").And.Contain("refreshing the campground data may add them")
+                .And.Contain("Everything found at the campground's other campsites is shown as usual.").And.Contain("Everything found at the campground's other campsites is notified as usual."));
             // what it must not: a fragment's rules, an internal name, a measured speed, anything observed from recreation.gov,
             // a narrative for upgrading, an incident, a publication
             Assert.That(Lines.Where(L => L.StartsWith("# ", StringComparison.Ordinal) || new[] { "## Downloads", "## Docker", "## Verify your download",
@@ -200,7 +213,13 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Fragment_, @"Campertron(Console|GUI)-\S+\.(zip|tar\.gz)|\*\*(Pre-release version|Stable release)\.\*\*").Select(M => M.Value), Is.Empty);
             string Checked = Part(Fragment_, "How this version was checked");
             Assert.That(Checked, Does.Contain("only as local stand-ins").And.Contain("was invented for the test: none was observed from recreation.gov").And.Contain("No supported size and no speed is promised"));
-            Assert.That(Regex.Matches(Checked, @"\b(a person|the maintainer|by hand|personally)\b", Loose).Select(M => M.Value), Is.Empty, "no person's test is claimed before one happened");
+            Assert.That(Regex.Matches(Checked, @"\b(a person|the maintainer|by hand|personally)\b", Loose).Select(M => M.Value), Is.Empty, "no person's test is claimed: none happened (D179)");
+            // since D179 (§FX) what the candidate's own checks showed, said without its name or number
+            Assert.That(Checked, Does.Contain("These checks show that the programs start, answer and stop.")
+                .And.Contain("a new search given only a campground showed 1 day ahead, 1 person and 1 night, kept them when saved and opened again, and found the next day's openings at a local stand-in for recreation.gov"));
+            // and the draft says where its text went
+            Assert.That(Draft_, Does.Contain("Since D179 (record §FX) the fragment exists: `.github/release-notes/v0.5.0.md` holds exactly the lines between the two marker lines below, each with its line end.")
+                .And.Contain("No person tested the candidate (D179), so that section has no sentence about a person's test."));
             Assert.That(Regex.IsMatch(Fragment_, "[^\n]\n$"), Is.True, "the fragment ends with one newline");
             Assert.That(Fragment_, Does.EndWith("Campertron is not affiliated with or endorsed by Recreation.gov. It finds openings; you book them on recreation.gov.\n"));
 
@@ -238,6 +257,18 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Candidate, Does.Contain("**Release dry run #221 is no candidate.**").And.Contain("nothing of it is to be tested")
                 .And.Contain("**The replacement candidate** is created after PR #223 is merged and checked"));
             Assert.That(Candidate.IndexOf("Since TD-86's correction (record §FW):", StringComparison.Ordinal), Is.LessThan(Candidate.IndexOf("Since D178 (record §FV):", StringComparison.Ordinal)));
+            // since D179 (§FX): candidate #223 is named with its archives; this plan was not run on it and nothing of it is passed;
+            // the waiver is for #223 only
+            Assert.That(Candidate, Does.Contain("**Candidate #223** is Release dry run #223 (run 47684581687").And.Contain("`0.0.0-dryrun.223`").And.Contain("818b4d482b2caddb2d0de5e6ad8b30b02aa0f6b6")
+                .And.Contain("**This plan was not run on candidate #223.**").And.Contain("no item below is passed, failed or run for #223, and none is claimed")
+                .And.Contain("a one-time waiver for this candidate only (D179)").And.Contain("A later candidate is tested as this plan says unless the maintainer waives it again"));
+            Assert.That(Candidate.IndexOf("Since D179 (record §FX):", StringComparison.Ordinal), Is.LessThan(Candidate.IndexOf("Since TD-86's correction (record §FW):", StringComparison.Ordinal)));
+            foreach (string Archive in new[] { "campertron-console-0.0.0-dryrun.223-linux-x64.tar.gz", "campertron-gui-0.0.0-dryrun.223-linux-x64.tar.gz",
+                "campertron-console-0.0.0-dryrun.223-win-x64.zip", "campertron-gui-0.0.0-dryrun.223-win-x64.zip" })
+            {
+                Assert.That(Regex.IsMatch(Candidate, @"`" + Regex.Escape(Archive) + @"`[^\n]*`[0-9a-f]{64}`"), Is.True, Archive + " is named with its SHA-256");
+            }
+            Assert.That(Part(Plan_, "After the tests"), Does.Contain("Candidate #223 had no session: its record (§FX) says so and claims no item."));
             foreach (string Archive in new[] { "campertron-console-0.0.0-dryrun.217-linux-x64.tar.gz", "campertron-gui-0.0.0-dryrun.217-linux-x64.tar.gz",
                 "campertron-console-0.0.0-dryrun.217-win-x64.zip", "campertron-gui-0.0.0-dryrun.217-win-x64.zip" })
             {
@@ -285,10 +316,23 @@ namespace CampertronUnitTests.function.Base
         // ---- the repository: nothing of v0.5.0 is published, tagged or versioned ----
 
         [Test]
-        public void NoFragment_NoVersion_AndNoUserDocument_PresentsV050AsPublished()
+        public void TheCuratedFragment_IsTheDraftsText()
         {
+            // since D179 (§FX) the fragment exists, added by D179's records pull request (ER-25's exception): exactly the text
+            // between the draft's two marker lines, LF only, one final line end, and the only fragment of a 0.5 version
             string Notes = DocumentationTests.Repo(".github", "release-notes");
-            Assert.That(Directory.GetFiles(Notes).Select(Path.GetFileName), Has.None.Contains("0.5"), "no curated fragment for v0.5.0 yet: its own pull request, last before the tag");
+            Assert.That(Directory.GetFiles(Notes).Select(Path.GetFileName).Where(N => N!.Contains("0.5")), Is.EqualTo(new[] { "v0.5.0.md" }));
+            byte[] Bytes = File.ReadAllBytes(Path.Combine(Notes, "v0.5.0.md"));
+            Assert.That(Bytes.Take(3), Is.Not.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }), "no byte-order mark");
+            string Text = System.Text.Encoding.UTF8.GetString(Bytes);
+            Assert.That(Text, Does.Not.Contain("\r"), "LF line ends only");
+            Assert.That(Text, Is.EqualTo(Fragment()), "the fragment is the draft's text, byte for byte");
+            Assert.That(Text, Does.StartWith("## What's new in 0.5.0\n").And.EndWith(".\n").And.Not.EndWith("\n\n"));
+        }
+
+        [Test]
+        public void NoVersion_AndNoUserDocument_PresentsV050AsPublished()
+        {
             // the version comes only from the tag: no project file or workflow names 0.5.0
             var Named = new List<string>();
             foreach (string Pattern in new[] { "*.csproj", "*.props", "*.targets", "*.yml", "Dockerfile", "global.json" })
