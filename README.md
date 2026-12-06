@@ -12,7 +12,7 @@ Popular campgrounds are booked months ahead, but people cancel, and those openin
 
 It runs on Windows, macOS and Linux as a desktop app, in a terminal, in your web browser or as a Docker container. Campertron is free and open source (MIT license). It is not affiliated with Recreation.gov, and it doesn't book anything: you book on recreation.gov.
 
-> **Current release:** [Campertron 0.4.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.4.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
+> **Current release:** [Campertron 0.5.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
 
 ## What it does
 
@@ -143,7 +143,7 @@ docker run -d --name campertron \
   --volume ~/campertron/config:/config \
   --volume ~/campertron/cache:/cache \
   --publish 8790:8790 \
-  ghcr.io/shaunanthonyhathaway/campertronconsole:0.4.0 --web
+  ghcr.io/shaunanthonyhathaway/campertronconsole:0.5.0 --web
 ```
 
 Read the setup code with `docker logs campertron`. [The Docker guide](docs/docker.md) covers the folders and their permissions, Docker Compose, secrets, the health check, image tags, a Beam port (never published unless you publish it) and Unraid.
