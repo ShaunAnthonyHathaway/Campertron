@@ -243,17 +243,18 @@ namespace CampertronUnitTests.function.Base
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*$", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            // since D175 the one thing authorized is v0.5.0's PR 5 (§FS), the last: PR 1 to PR 4 are complete, the site's
-            // update and its one deployment are done (§FO)
-            Assert.That(Authorized.Value, Does.Contain("`v0.5.0`'s PR 5 only, PR #219 (D175, §FS").And.Not.Contain("Pages deployment").And.Not.Contain("PR 1 only").And.Not.Contain("PR 2 only")
-                .And.Not.Contain("PR 3 only").And.Not.Contain("PR 4 only"), "PR 5 only; no site work, no deployment");
-            // a candidate, a dispatch, a rerun, a tag, a release, a deployment, a site change, an announcement and what is deferred are not
-            string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A candidate, a manual dispatch", StringComparison.Ordinal));
-            Assert.That(Refused, Does.Contain("a rerun").And.Contain("a tag, a release, a publication").And.Contain("a deployment or its recovery").And.Contain("Pages, Cloudflare or DNS")
-                .And.Contain("an announcement").And.Contain("a site change").And.Contain("the deferred V050-D3 to V050-D5").And.Contain("one time captured for a run (D171 (6))")
-                .And.Contain("a cache recovery").And.Contain("`v0.6.0`'s work")
+            // since D176 the one thing authorized is v0.5.0's candidate (§FT): its one dispatch, Release dry run #217, is done;
+            // PR 1 to PR 5 are complete, the site's update and its one deployment are done (§FO)
+            Assert.That(Authorized.Value, Does.Contain("`v0.5.0`'s candidate only (D176, §FT)").And.Contain("one Release dry run by manual dispatch on `master` (#217, done)")
+                .And.Not.Contain("Pages deployment").And.Not.Contain("PR 5 only"), "the candidate only; no site work, no deployment");
+            // a final tag, a final release, a publication, GHCR's tags, Latest, a rerun, a deployment, a site change, an announcement
+            // and what is deferred are not
+            string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A final tag, a final release", StringComparison.Ordinal));
+            Assert.That(Refused, Does.Contain("a publication or its recovery").And.Contain("GHCR's `0.5.0`, `0.5` or `latest`").And.Contain("a change of Latest").And.Contain("a rerun")
+                .And.Contain("a deployment").And.Contain("Pages, Cloudflare or DNS").And.Contain("an announcement").And.Contain("a site change")
+                .And.Contain("the deferred V050-D3 to V050-D5").And.Contain("one time captured for a run (D171 (6))").And.Contain("a cache recovery").And.Contain("`v0.6.0`'s work")
                 .And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("Next: Microsoft 365 Copilot's and the maintainer's review of `v0.5.0-readiness.md`. Then, each only with its own approval: a candidate")
+            Assert.That(Position, Does.Contain("Next: Microsoft 365 Copilot's review of candidate #217's report and the maintainer's personal tests of it")
                 .And.Contain("Nothing for `v0.4.0` unless a site correction is needed; the public announcement stays deferred"));
         }
 
@@ -570,9 +571,27 @@ namespace CampertronUnitTests.function.Base
 
             // the current state: PR #217 complete with its commits, PR #219 this state's, its merge owed to the next record
             string Changes = Section(Current(), "Changes on `master` since `v0.4.0`");
-            Assert.That(Changes, Does.Contain("PR #217 (`28775b5`, merged as `31d6fe4`); §FR.").And.Contain("PR #219; §FS.").And.Contain("PR #217's in §FS; PR #219's is owed to the next record."));
+            // (since D176 PR #219 is complete with its commits, recorded in §FT, and PR #220's merge is owed to the next record)
+            Assert.That(Changes, Does.Contain("PR #217 (`28775b5`, merged as `31d6fe4`); §FR.").And.Contain("PR #219 (`a6e1223`, merged as `85c9be4`); §FS.")
+                .And.Contain("PR #219's in §FT; PR #220's is owed to the next record."));
             Assert.That(Section(Current(), "Open risks"), Does.Contain("**The campground-data warning (D175, §FS):**").And.Contain("still not shown (TD-50, #15 open)")
                 .And.Contain("TD-82 is resolved (D175): the former loop is removed."));
+
+            // since D176 the next record, §FT: PR #219's completion with its full identities, and the candidate, Release dry run
+            // #217, created once and validated, its personal tests pending, nothing tagged, released or published
+            Match Next = Regex.Match(Records, @"\n### FT\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            Assert.That(Next.Success, Is.True, "the record §FT exists");
+            string[] NextLines = Next.Groups[1].Value.Split('\n');
+            string Pr219 = NextLines.Single(L => L.StartsWith("**PR #219's completion** [V]", StringComparison.Ordinal));
+            Assert.That(Pr219, Does.Contain("a6e1223f274c4e93b0eee457d49e20fcf7d4a998").And.Contain("55731c269f7cba8e80b90e5c116a9409fc16cfbd")
+                .And.Contain("85c9be4fc7dd82b29e6612a411ac86be29b5bee9").And.Contain("1c96a023e3d391257ca3b0c0c7216b1283f68b5f")
+                .And.Contain("CI #511 (47640573509").And.Contain("Release dry run #216 (47640573572").And.Contain("CI #512 (47641991320")
+                .And.Contain("attempt 1").And.Contain("nothing published").And.Contain("no Pages run"));
+            string NextStated = string.Join("\n", NextLines.Where(L => !L.StartsWith("| ", StringComparison.Ordinal)));
+            Assert.That(NextStated, Does.Contain("Release dry run #217").And.Contain("47643867595").And.Contain("`0.0.0-dryrun.217`")
+                .And.Contain("The maintainer's personal tests are pending").And.Contain("No final tag, release or publication of `v0.5.0` exists"));
+            Assert.That(Regex.IsMatch(NextStated, @"PR #220\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§FT cannot know its own pull request's checks or merge");
+            Assert.That(NextLines.Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§FU"));
         }
 
         // ---- the records' links and what they name ----

@@ -859,8 +859,8 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            ("docs/ai-context/history/validation/fp_v0.5.0.md", "\n### FS. ", "d2899e66f5f8fb1a9aa2a3ed645e39c6cf14cf3f42381008f8c07f02a85f5445"),
-            ("docs/ai-context/history/decision-log-d132.md", "\n### D175\n", "1f0c34175d8d37ed6069bdfdc1621423599c218f6664fe786cf5c6af08c0de02"),
+            ("docs/ai-context/history/validation/fp_v0.5.0.md", "\n### FT. ", "14f1aa75c047563eb6ec04d3d5ee9ca9cdd8349a095099567a45f64b010bb963"),
+            ("docs/ai-context/history/decision-log-d132.md", "\n### D176\n", "133f64ccf981aaf0b55f32211eb8ea78f40e95bda3f058373b8578f9609a6afc"),
         };
 
         [Test]

@@ -5,9 +5,11 @@ namespace CampertronUnitTests.function.Base
     // v0.5.0's release-readiness review (PR 5, D175, record §FS), read as files of the repository: the review says what it
     // established and claims nothing it could not know; every finding has one of the five classes and none is a candidate
     // blocker; the notes' draft is a fragment that says what v0.5.0 changes, with no internal name, no measured speed, nothing
-    // observed from recreation.gov and no publication; the candidate plan is a plan in which nothing is passed; no candidate,
-    // fragment, tag or version of v0.5.0 exists in the repository; the user documents say the new sentences and name no
-    // version but the published one. Read-only; nothing is run, fetched or written.
+    // observed from recreation.gov and no publication; the candidate plan is a plan in which nothing is passed; no fragment,
+    // tag or version of v0.5.0 exists in the repository; the user documents say the new sentences and name no version but the
+    // published one. Since D176 (record §FT) the candidate exists, Release dry run #217: the review, the draft and the plan say
+    // so, and that the maintainer's personal tests are pending, without claiming any of them. Read-only; nothing is run,
+    // fetched or written.
     public class V050ReadinessTests
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
@@ -48,7 +50,18 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Outcome, Does.Contain("**The repository is ready for the review that precedes a candidate's creation.**").And.Contain("No candidate blocker was found")
                 .And.Contain("a candidate needs its own approval"));
             Assert.That(Outcome, Does.Contain("this review cannot state them"), "the review cannot know its own pull request's checks");
-            Assert.That(Regex.IsMatch(Review_, @"PR #219\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False);
+            // the review's own text (all but what was added after it) cannot know PR #219's checks or merge
+            string After = Part(Review_, "After the review: candidate #217");
+            Assert.That(Regex.IsMatch(Review_.Replace(After, string.Empty), @"PR #219\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False);
+
+            // after the review (D176, §FT): the candidate exists, its automated validation is said, the personal tests are
+            // pending and nothing later is claimed
+            Assert.That(After, Does.Contain("Added by D176's pull request (record §FT)").And.Contain("the review's own text below is unchanged")
+                .And.Contain("Release dry run #217").And.Contain("`0.0.0-dryrun.217`").And.Contain("85c9be4fc7dd82b29e6612a411ac86be29b5bee9")
+                .And.Contain("**The maintainer's personal tests are pending**").And.Contain("RF04 is resolved"));
+            Assert.That(Regex.Matches(After, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.5\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
+                "no personal test is claimed and nothing is published");
+            Assert.That(After, Does.Contain("No tag, release, GHCR tag, site change, Pages deployment or announcement of `v0.5.0` exists"));
 
             List<string[]> Kinds = Rows(Part(Review_, "What this review establishes"), "[A-Z][^|]*");
             Assert.That(Kinds.Select(Row => Row[0]), Is.EquivalentTo(new[] { "Kind of readiness", "Repository readiness", "Candidate creation authorization",
@@ -57,7 +70,15 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Kinds.Single(Row => Row[0] == Kind)[1], Does.StartWith("not given"), Kind);
             }
-            Assert.That(Kinds.Single(Row => Row[0] == "Candidate artifact validation")[1], Is.EqualTo("not started: no candidate exists"));
+            // the table keeps what the review found, and says what changed after it (D176)
+            Assert.That(Kinds.Single(Row => Row[0] == "Candidate creation authorization")[1], Does.Contain("given after it by D176"));
+            Assert.That(Kinds.Single(Row => Row[0] == "Candidate artifact validation")[1], Does.StartWith("not started: no candidate exists (at the review;")
+                .And.Contain("candidate #217's passed after it"));
+            Assert.That(Kinds.Single(Row => Row[0] == "The maintainer's personal candidate testing")[1], Does.StartWith("not started:").And.Contain("pending since candidate #217"));
+            foreach (string Kind in new[] { "Tag authorization", "Publication authorization" })
+            {
+                Assert.That(Kinds.Single(Row => Row[0] == Kind)[1], Is.EqualTo("not given"), Kind + ": still not given");
+            }
 
             // the checklist: eighteen items, none failed
             List<string[]> Items = Rows(Part(Review_, "The checklist: RV01 to RV18"), @"RV\d{2}");
@@ -123,7 +144,7 @@ namespace CampertronUnitTests.function.Base
         public void TheNotesDraft_IsAFragment_ThatSaysWhatChanged_AndClaimsNothingItCannot()
         {
             string Draft_ = Draft();
-            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.5.0` is not released, no candidate exists"));
+            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.5.0` is not released; its candidate, Release dry run #217 (D176), waits for the maintainer's personal tests"));
             string Fragment_ = Fragment();
             string[] Lines = Fragment_.Split('\n');
             Assert.That(Lines[0], Is.EqualTo("## What's new in 0.5.0"));
@@ -172,8 +193,21 @@ namespace CampertronUnitTests.function.Base
         public void TheCandidatePlan_IsAPlan_InWhichNothingIsPassed()
         {
             string Plan_ = Plan();
-            Assert.That(Plan_, Does.Contain("Authority: current, a **plan**.").And.Contain("Nothing in it has been run, no candidate exists, and the plan authorizes none")
+            Assert.That(Plan_, Does.Contain("Authority: current, a **plan**.").And.Contain("No person has run anything in it yet, and the plan authorizes nothing")
                 .And.Contain("The tables below mark nothing passed."));
+            // since D176 the candidate the plan is for: its run, version, commit and the two archives of each platform the
+            // maintainer has, each with its SHA-256; the personal tests pending; what the instruction leaves out
+            string Candidate = Part(Plan_, "The candidate");
+            Assert.That(Candidate, Does.Contain("Release dry run #217").And.Contain("47643867595").And.Contain("`0.0.0-dryrun.217`").And.Contain("85c9be4fc7dd82b29e6612a411ac86be29b5bee9")
+                .And.Contain("**Personal testing is pending.**"));
+            foreach (string Archive in new[] { "campertron-console-0.0.0-dryrun.217-linux-x64.tar.gz", "campertron-gui-0.0.0-dryrun.217-linux-x64.tar.gz",
+                "campertron-console-0.0.0-dryrun.217-win-x64.zip", "campertron-gui-0.0.0-dryrun.217-win-x64.zip" })
+            {
+                Assert.That(Regex.IsMatch(Candidate, @"`" + Regex.Escape(Archive) + @"`[^\n]*`[0-9a-f]{64}`"), Is.True, Archive + " is named with its SHA-256");
+            }
+            Assert.That(Candidate, Does.Contain("Not asked without its own approval").And.Contain("CV14").And.Contain("CV18"));
+            Assert.That(Regex.Matches(Candidate, @"\b(passed|accepted) (by|in) (the maintainer|a person)|personal tests? (passed|accepted)", Loose).Select(M => M.Value), Is.Empty,
+                "no personal test is claimed");
             List<string[]> Items = Rows(Plan_, @"CV\d{2}");
             Assert.That(Items.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 18).Select(N => "CV" + N.ToString("00"))));
             Assert.That(Items.Select(Row => Row.Length).Distinct(), Is.EqualTo(new[] { 3 }), "each item is what to do and what to look for: no column for a result yet");
