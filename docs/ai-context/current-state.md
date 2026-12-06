@@ -2,7 +2,7 @@
 
 Authority: **the only current authority** for the repository and release state, the changes since the latest release, the roadmap position, the work authorized now, the deferred `v0.1.1` requirements, release blockers, open risks and roadmap boundaries. Where another document disagrees on one of these, this file applies and the other document is stale.
 
-Last verified: 2026-12-06 UTC (after PR #216's completion and `v0.5.0`'s PR 4, D174, §FR; earlier ones: §FQ back to §DE; former text: §FR). Update this file in the same pull request as any change it describes.
+Last verified: 2026-12-06 UTC (after PR #216's and PR #218's completions and `v0.5.0`'s PR 4, D174, §FR; earlier ones: §FQ back to §DE; former text: §FR). Update this file in the same pull request as any change it describes.
 
 ## Repository
 
@@ -104,7 +104,7 @@ Released in `v0.1.1` (§BI): implemented by Phase C (D63, §BE) and Phase D (§B
 - **Seen on Linux only** (the full text: §FL; earlier accounts: §EM, §EN, §EO, §ER, §FK): the desktop GUI's and the interactive console's own workflows (no macOS window or terminal, no screen reader), the re-arming, the no-argument Search, D166's start and D167's order; on Windows a person used only Beam, in all three interfaces.
 - **Beam (D143 to D154; §EO to §EW):** the core, listener, sender and flow all three applications use ran on Linux x64, natively on Windows x64 and as the self-test on every release target; between two computers a person used it only with Linux and Windows (§FL); the rest: `v0.4.0-beam.md` §Residual risks. Its former text: §FF, then §FL.
 - **CI #461's hang (D155, §EX):** a web test once made no progress for ten minutes; no cause proven, none claimed; watchdogs now keep evidence. This line's former text: §FL.
-- **TD-83 (CI #506):** a web test judged a Chrome it had stopped before the browser's NetLog held an event; corrected, tests only (PR #218), on Linux x64 with Chrome 158 only. The runner's own timing was not measured; the wait's 30-second bound fails a browser that writes no event, it never passes one. Open until that pull request's required checks have passed.
+- **TD-83 (CI #506; resolved, §FR):** a web test judged a Chrome it had stopped before the browser's NetLog held an event; corrected, tests only (PR #218). Seen and run on Linux x64 with Chrome 158 only; the runner's own timing was not measured. Former text: §FR.
 - **D160, D161 and phases 23c to 25 (§FD to §FH):** Linux x64 only; no person has read a stay's words, the six save-error sentences or the new guides yet; TD-77 and TD-78 open; the site's update is D170's (§FN; deployed, §FO). The full text: §FK; this line's former text: §FO.
 - **`v0.5.0`'s findings until their pull requests (D171, `v0.5.0-plan.md`):** a run that crosses midnight judges by the clock at each moment (SA-07; no time is captured, D171 (6) open). PR 2 (D172, §FP) corrected SA-01 to SA-03 and SA-12, PR 3 (D173, §FQ) SA-06 and the approved part of SA-08, PR 4 (D174, §FR) SA-10 and SA-11; SA-09's warning is PR 5's. Former text: §FR.
 - **The search's local work (D174, §FR):** measured with synthetic campgrounds of at most 360 campsites, in a Debug build on one Linux x64 machine; no supported size is stated and no timing promised. A campsite file of the search cache that is missing or unreadable now fails only a search that needs that campsite (before, every search of its campground). A stop still does not interrupt a monitoring's local work on a month; TD-54 (the cache's cross-process race) and TD-82 stay open.
