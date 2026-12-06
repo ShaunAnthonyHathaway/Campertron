@@ -20,7 +20,10 @@ this script picks. Nothing contacts another computer: no search, refresh or moni
 one-time setup code is never used, kept or shown: it is removed from every diagnostic). The program is stopped as a user's
 service manager stops it (SIGTERM on Linux and macOS, CTRL_BREAK to its own process group on Windows; docker stop), and it
 must end with exit code 0 and "Web UI: stopped.". Then its port must be closed, no process of it may remain and the
-temporary folders are removed. A program that does not stop is stopped by force, and the smoke test fails.
+temporary folders are removed. A program that does not stop is stopped by force, and the smoke test fails. On Windows (TD-86)
+its job object is asked at once and passes at once when it is empty; a process still in it is named and gets at most
+JOB_SETTLE_TIMEOUT seconds to end by itself (the job asked every JOB_SETTLE_POLL seconds, by the monotonic clock): only an
+empty job passes, and a process still there at the deadline is named again, fails the smoke test and is stopped by force.
 
 Python 3.9 or later, the standard library only. Exit code 0 when every check passed, 1 when one failed (or the cleanup
 failed), 2 when the command line was refused. The output names each check; a failure adds a GitHub error annotation and the
@@ -30,6 +33,7 @@ program's last lines with the setup code and the temporary folders' paths remove
 import argparse
 import http.client
 import json
+import math
 import os
 import re
 import secrets
@@ -77,6 +81,13 @@ STACK_TRACE = re.compile(r"^\s+at \S|Exception\b|^Unhandled ")
 START_TIMEOUT_DEFAULT, STOP_TIMEOUT_DEFAULT, REQUEST_TIMEOUT = 90.0, 30.0, 10.0
 TIMEOUT_LIMIT = 600.0
 POLL = 0.1
+# Windows (TD-86): after the web UI ended, how long a process of its job object that is still ending may take to end by
+# itself, and how often the job is asked meanwhile. Only an empty job passes, never the time: the wait ends at once when
+# the job is empty, and a process still there at the deadline fails. A process's own end takes milliseconds; 2 seconds is
+# far more than that and far less than the step's 5 minutes and the stop's 30 seconds.
+JOB_SETTLE_TIMEOUT, JOB_SETTLE_POLL = 2.0, 0.05
+# the job's process IDs read at most, the processes one description names at most, and the length of each line
+JOB_ID_SLOTS, JOB_DESCRIBE_LIMIT, JOB_LINE_LIMIT, JOB_COMMAND_LIMIT = 64, 16, 400, 200
 MAX_BODY = 1024 * 1024
 # web mode writes about 500 bytes when it starts; far more is a logger that was turned on
 OUTPUT_LIMIT = 256 * 1024
@@ -196,7 +207,29 @@ class WindowsJob:
         kernel32.TerminateJobObject.restype = wintypes.BOOL
         kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
         kernel32.CloseHandle.restype = wintypes.BOOL
-        self.kernel32 = kernel32
+        # what names a process of the job (TD-86's diagnostics): read only, never a change of a process
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+        kernel32.GetProcessTimes.restype = wintypes.BOOL
+        kernel32.GetSystemTimeAsFileTime.argtypes = [ctypes.POINTER(wintypes.FILETIME)]
+        kernel32.GetSystemTimeAsFileTime.restype = None
+        kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        kernel32.Process32FirstW.restype = wintypes.BOOL
+        kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        kernel32.Process32NextW.restype = wintypes.BOOL
+        ntdll = ctypes.WinDLL("ntdll")
+        ntdll.NtQueryInformationProcess.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG, ctypes.POINTER(wintypes.ULONG)]
+        ntdll.NtQueryInformationProcess.restype = ctypes.c_long
+        self.kernel32, self.ntdll, self.wintypes = kernel32, ntdll, wintypes
 
         class Basic(ctypes.Structure):
             _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
@@ -219,7 +252,20 @@ class WindowsJob:
                         ("TotalPageFaultCount", wintypes.DWORD), ("TotalProcesses", wintypes.DWORD),
                         ("ActiveProcesses", wintypes.DWORD), ("TotalTerminatedProcesses", wintypes.DWORD)]
 
-        self.Accounting = Accounting
+        class IdList(ctypes.Structure):
+            _fields_ = [("NumberOfAssignedProcesses", wintypes.DWORD), ("NumberOfProcessIdsInList", wintypes.DWORD),
+                        ("ProcessIdList", ctypes.c_size_t * JOB_ID_SLOTS)]
+
+        class Entry(ctypes.Structure):
+            _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                        ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                        ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD),
+                        ("szExeFile", ctypes.c_wchar * 260)]
+
+        class UnicodeString(ctypes.Structure):
+            _fields_ = [("Length", wintypes.USHORT), ("MaximumLength", wintypes.USHORT), ("Buffer", ctypes.c_void_p)]
+
+        self.Accounting, self.IdList, self.Entry, self.UnicodeString = Accounting, IdList, Entry, UnicodeString
         self.handle = kernel32.CreateJobObjectW(None, None)
         if not self.handle:
             raise Failed("the smoke test can't create a job object for the web UI's process (error %d)" % ctypes.get_last_error())
@@ -230,19 +276,197 @@ class WindowsJob:
         if not kernel32.AssignProcessToJobObject(self.handle, int(process._handle)):
             raise Failed("the smoke test can't put the web UI's process in its job object (error %d)" % ctypes.get_last_error())
 
-    def active(self):
+    def accounting(self):
         info = self.Accounting()
         if not self.kernel32.QueryInformationJobObject(self.handle, 1, self.ctypes.byref(info), self.ctypes.sizeof(info), None):
             raise Failed("the smoke test can't read its job object (error %d)" % self.ctypes.get_last_error())
-        return int(info.ActiveProcesses)
+        return info
+
+    def active(self):
+        return int(self.accounting().ActiveProcesses)
+
+    def totals(self):
+        """(the processes the job has held in all, those still running in it)"""
+        info = self.accounting()
+        return int(info.TotalProcesses), int(info.ActiveProcesses)
+
+    def process_ids(self):
+        """(the IDs of the job's processes, at most JOB_ID_SLOTS of them; how many it holds)"""
+        ids = self.IdList()
+        if not self.kernel32.QueryInformationJobObject(self.handle, 3, self.ctypes.byref(ids), self.ctypes.sizeof(ids), None):
+            error = self.ctypes.get_last_error()
+            if error != 234:  # ERROR_MORE_DATA: more processes than slots; the first ones are listed
+                raise Failed("the smoke test can't list its job object's processes (error %d)" % error)
+        listed = min(int(ids.NumberOfProcessIdsInList), JOB_ID_SLOTS)
+        return [int(ids.ProcessIdList[i]) for i in range(listed)], int(ids.NumberOfAssignedProcesses)
+
+    def snapshot(self):
+        """This computer's processes as Windows lists them: {ID: (executable's name, parent's ID)}; {} if unreadable."""
+        ctypes, k, names = self.ctypes, self.kernel32, {}
+        handle = k.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
+        if not handle or handle == ctypes.c_void_p(-1).value:
+            return names
+        try:
+            entry = self.Entry()
+            entry.dwSize = ctypes.sizeof(entry)
+            more = k.Process32FirstW(handle, ctypes.byref(entry))
+            while more and len(names) < 65536:
+                names[int(entry.th32ProcessID)] = (entry.szExeFile, int(entry.th32ParentProcessID))
+                more = k.Process32NextW(handle, ctypes.byref(entry))
+        finally:
+            k.CloseHandle(handle)
+        return names
+
+    def facts(self, pid):
+        """What Windows says of one process, read only: its image, whether it still runs (else its exit code), how long
+        ago it started and its command line; what can't be read is left out."""
+        ctypes, k, w = self.ctypes, self.kernel32, self.wintypes
+        handle = k.OpenProcess(0x1000 | 0x100000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE
+        if not handle:
+            return {"error": "can't be opened (error %d)" % ctypes.get_last_error()}
+        facts = {}
+        try:
+            size = w.DWORD(1024)
+            image = ctypes.create_unicode_buffer(1024)
+            if k.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)):
+                facts["image"] = image.value
+            if k.WaitForSingleObject(handle, 0) == 0:  # WAIT_OBJECT_0: it has ended
+                code = w.DWORD()
+                facts["state"] = "ended with exit code %d" % code.value if k.GetExitCodeProcess(handle, ctypes.byref(code)) else "ended"
+            else:
+                facts["state"] = "running"
+            times = [w.FILETIME() for _ in range(4)]
+            if k.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+                now = w.FILETIME()
+                k.GetSystemTimeAsFileTime(ctypes.byref(now))
+                ticks = lambda t: (t.dwHighDateTime << 32) | t.dwLowDateTime
+                facts["age"] = (ticks(now) - ticks(times[0])) / 1e7
+            facts["command"] = self.command_line(handle)
+        finally:
+            k.CloseHandle(handle)
+        return facts
+
+    def command_line(self, handle):
+        ctypes = self.ctypes
+        buffer = ctypes.create_string_buffer(8192)
+        length = self.wintypes.ULONG(0)
+        if self.ntdll.NtQueryInformationProcess(handle, 60, buffer, ctypes.sizeof(buffer), ctypes.byref(length)) != 0:
+            return None  # ProcessCommandLineInformation could not be read
+        text = self.UnicodeString.from_buffer(buffer)
+        start, end = ctypes.addressof(buffer), ctypes.addressof(buffer) + ctypes.sizeof(buffer)
+        if not text.Buffer or text.Length == 0:
+            return ""
+        if not (start <= text.Buffer and text.Buffer + text.Length <= end):
+            return None  # never read memory outside the buffer
+        return ctypes.wstring_at(text.Buffer, text.Length // 2)
+
+    def describe(self, paths=()):
+        try:
+            pids, assigned = self.process_ids()
+        except Failed:
+            raise
+        except Exception as error:  # a job that can't be listed fails as one that can't be read
+            raise Failed("the smoke test can't list its job object's processes (%s)" % type(error).__name__)
+        try:
+            names = self.snapshot()
+        except Exception:  # the names are evidence only: without them the processes are named by their IDs
+            names = {}
+        return describe_processes(pids, assigned, self.facts, names, paths)
 
     def terminate(self):
-        self.kernel32.TerminateJobObject(self.handle, 1)
+        if not self.kernel32.TerminateJobObject(self.handle, 1):
+            say("the job object's processes could not be ended (error %d)" % self.ctypes.get_last_error())
 
     def close(self):
         if self.handle:
             self.kernel32.CloseHandle(self.handle)
             self.handle = None
+
+
+def wait_until_empty(count, timeout=JOB_SETTLE_TIMEOUT, poll=JOB_SETTLE_POLL, clock=None, sleep=None):
+    """Asks count() (how many processes still run) until it says 0 or the deadline, timeout seconds after the first
+    question by the monotonic clock, has passed: (its last answer, the seconds waited, the questions asked). The first
+    question is asked at once, and nothing waits when it says 0; then one at least every poll seconds and one at the
+    deadline, never more than timeout / poll + 2 in all (a sleep that returns early ends it sooner, never later). Only a 0
+    ends it before the deadline, and only a 0 passes. A question that fails raises (Failed)."""
+    clock = clock or time.monotonic
+    sleep = sleep or time.sleep
+    start = clock()
+    deadline = start + timeout
+    limit = int(math.ceil(timeout / poll)) + 2
+    left, asked = count(), 1
+    while left > 0 and asked < limit:
+        now = clock()
+        if now >= deadline:
+            break
+        sleep(min(poll, deadline - now))
+        left, asked = count(), asked + 1
+    return left, clock() - start, asked
+
+
+def describe_processes(pids, assigned, facts, names, paths=()):
+    """The lines that name a job object's processes: each one's ID, image, parent (its ID and name), whether it still
+    runs or how it ended, how long ago it started and its command line, from facts(pid) (a dict; what can't be read is
+    left out) and names ({ID: (executable's name, parent's ID)}, this computer's processes). At most JOB_DESCRIBE_LIMIT
+    lines of at most JOB_LINE_LIMIT characters, then how many more there are; no setup code or smoke folder in them."""
+    lines = []
+    for pid in pids[:JOB_DESCRIBE_LIMIT]:
+        try:
+            known = facts(pid)
+        except Exception as error:  # a description never fails the cleanup
+            known = {"error": "not readable (%s)" % type(error).__name__}
+        name, parent = names.get(pid, (None, None))
+        parts = ["process %d" % pid, known.get("image") or name or "image unknown"]
+        if parent is None:
+            parts.append("parent unknown")
+        else:
+            parent_name = names.get(parent, (None, None))[0]
+            parts.append("parent %d%s" % (parent, " (%s)" % parent_name if parent_name else ""))
+        parts.append(known.get("state") or "state unknown")
+        if known.get("age") is not None:
+            parts.append("started %.3f s ago" % known["age"])
+        if known.get("error"):
+            parts.append(known["error"])
+        command = known.get("command")  # redacted before it is cut: a cut never leaves part of a code or a folder
+        parts.append("command line: " + ("unknown" if command is None else redact(command, paths)[:JOB_COMMAND_LIMIT]))
+        lines.append(redact(", ".join(parts), paths)[:JOB_LINE_LIMIT])
+    more = max(len(pids), assigned) - len(lines)
+    if more > 0:
+        lines.append("and %d more not named" % more)
+    return lines
+
+
+def processes(count):
+    return "%d process%s" % (count, "" if count == 1 else "es")
+
+
+def report_job(job, paths, moment):
+    """Windows: what the web UI's job object holds at a moment, its processes named (evidence only, TD-86)."""
+    total, active = job.totals()
+    say("job object %s: %s running, %s in all" % (moment, processes(active), processes(total)))
+    for line in job.describe(paths):
+        say("  " + line)
+
+
+def settle_job(job, paths, moment, timeout=JOB_SETTLE_TIMEOUT, poll=JOB_SETTLE_POLL):
+    """Windows (TD-86): how many processes of the web UI's job object still run `moment`. Empty, 0 at once, without a
+    wait. Else they are named, the job is asked until it is empty or the deadline has passed (wait_until_empty), and those
+    still running then are named again. Only 0 passes; a failed question raises (Failed)."""
+    total, active = job.totals()
+    if active == 0:
+        say("job object %s: empty (%s in all)" % (moment, processes(total)))
+        return 0
+    say("job object %s: %s of %s still running; it may take up to %.1f s to end by itself:" % (moment, active, processes(total), timeout))
+    for line in job.describe(paths):
+        say("  " + line)
+    left, waited, asked = wait_until_empty(job.active, timeout, poll)
+    if left == 0:
+        say("job object %s: empty after %.3f s (%d questions)" % (moment, waited, asked))
+        return 0
+    say("job object %s: %s still running after %.3f s (%d questions):" % (moment, processes(left), waited, asked))
+    for line in job.describe(paths):
+        say("  " + line)
+    return left
 
 
 def linux_parent_death_signal():
@@ -260,6 +484,7 @@ class Program:
         self.out_path = os.path.join(folder, "stdout.txt")
         self.err_path = os.path.join(folder, "stderr.txt")
         self.job = None
+        self.settled = None
         with open(self.out_path, "wb") as out, open(self.err_path, "wb") as err:
             options = dict(stdin=subprocess.DEVNULL, stdout=out, stderr=err, env=env, close_fds=True)
             if WINDOWS:
@@ -309,6 +534,24 @@ class Program:
             return False
         except PermissionError:
             return True
+
+    def remaining_after_stop(self, paths=()):
+        """After the web UI ended: whether a process of it still runs. Unix: remaining(), its process group asked once,
+        as before. Windows (TD-86): its job object, through settle_job once; later questions ask at once, and a job that
+        did not become empty in time stays a failure."""
+        if not WINDOWS or self.job is None:
+            return self.remaining()
+        if self.settled is None:
+            self.settled = settle_job(self.job, paths, "after the web UI ended") == 0
+            return not self.settled
+        return not self.settled or self.remaining()
+
+    def remaining_after_force(self, paths=()):
+        """After a stop by force: whether a process of it still runs. Unix: remaining(), as before. Windows: its job
+        object through settle_job (a process that was ended by force can take a moment to go), naming what stays."""
+        if not WINDOWS or self.job is None:
+            return self.remaining()
+        return settle_job(self.job, paths, "after the stop by force") > 0
 
     def force(self):
         """The last resort: every process of it, at once."""
@@ -677,6 +920,8 @@ def native(args):
         out, err = program.output()
         started, setup_code = check_lines(out, err, args.version, isolation.settings, listening)
         say("start: ok (web mode's four lines only, on %s port %d, this computer only)" % (args.listen, port))
+        if program.job is not None:
+            report_job(program.job, paths, "after the start")
 
         code, out, err = run_briefly([args.app, "--healthcheck", "--listen", args.listen, "--port", str(port)], env)
         expect(code == 0 and out.strip() == HEALTHY_LINE and err == "", "--healthcheck against the running web UI did not succeed")
@@ -690,7 +935,7 @@ def native(args):
         expect(code == 0, "the web UI stopped with exit code %s, not 0" % code)
         out, err = program.output()
         check_stopped(out, err, started)
-        expect(not program.remaining(), "a process of the web UI remained after it stopped")
+        expect(not program.remaining_after_stop(paths), "a process of the web UI remained after it stopped")
         expect(not port_open(args.listen, port), "port %d still listens after the web UI stopped" % port)
         code, out, err = run_briefly([args.app, "--healthcheck", "--listen", args.listen, "--port", str(port)], env)
         expect(code == 1 and out.strip() == UNHEALTHY_LINE, "--healthcheck still succeeds after the web UI stopped")
@@ -728,18 +973,26 @@ def finish_native(program, work, isolation, paths, failure, stop_timeout=10.0):
     problems = []
     if program is not None:
         try:
+            forced = False
             if program.running():
                 program.stop_gracefully()
                 if program.wait(min(10.0, stop_timeout)) is None:
                     problems.append("the web UI was stopped by force")
                     program.force()
-            if program.remaining():
+                    forced = True
+            if program.remaining_after_stop(paths):
                 problems.append("a process of the web UI remained; it was stopped by force")
                 program.force()
-            if program.running() or program.remaining():
+                forced = True
+            if program.running() or (program.remaining_after_force(paths) if forced else program.remaining()):
                 problems.append("a process of the web UI could not be stopped")
         except Exception as error:  # the cleanup goes on
-            problems.append("stopping the web UI failed (%s)" % type(error).__name__)
+            problems.append("stopping the web UI failed (%s)" % (error if isinstance(error, Failed) else type(error).__name__))
+            if WINDOWS and program.job is not None:
+                try:  # what the job holds is ended by force too (closing the job ends it as well)
+                    program.force()
+                except Exception as again:
+                    problems.append("stopping it by force failed (%s)" % type(again).__name__)
         if failure is not None or problems:
             out, err = program.output()
             print("web-smoke: the web UI's standard output (setup code and folders removed):\n" + tail(out, paths), flush=True)
