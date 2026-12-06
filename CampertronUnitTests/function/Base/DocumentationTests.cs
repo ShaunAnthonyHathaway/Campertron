@@ -825,7 +825,7 @@ namespace CampertronUnitTests.function.Base
                     .Select(M => Relative(File_) + ": what looks like a pairing code: " + M.Value));
                 if (!File_.EndsWith(".yaml", StringComparison.Ordinal))
                 {
-                    Found.AddRange(Regex.Matches(Text, @"\b(CT|EC)\d{2}\b|\b(MX|BW|RD|DC|CD|FW|PA|RL|PX|HG|SV|MB|CN)\d{2}[a-z]?\b|\bS[AF]-\d{2}\b|\bV050\b|\bTD-\d+\b|\bD1\d{2}\b|§[A-Z]{1,2}\b|\bcandidate\b|\bdry run\b|\bOOM\b|\bscratch\b|/tmp/")
+                    Found.AddRange(Regex.Matches(Text, @"\b(CT|EC)\d{2}\b|\b(MX|BW|RD|DC|CD|FW|PA|RL|PX|HG|SV|MB|CN|LE)\d{2}[a-z]?\b|\bS[AF]-\d{2}\b|\bV050\b|\bTD-\d+\b|\bD1\d{2}\b|§[A-Z]{1,2}\b|\bcandidate\b|\bdry run\b|\bOOM\b|\bscratch\b|/tmp/")
                         .Select(M => Relative(File_) + ": an internal name: " + M.Value));
                 }
             }
@@ -859,8 +859,8 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            ("docs/ai-context/history/validation/fp_v0.5.0.md", "\n### FQ. ", "c38a8d018a9acea8d709479c583d84a6f695fc27dbe8811faf5d40a1f237edea"),
-            ("docs/ai-context/history/decision-log-d132.md", "\n### D173\n", "dc595f4b29eaa25ce531fbb287411cdb3246ed0defa445581f8ac27f0252d578"),
+            ("docs/ai-context/history/validation/fp_v0.5.0.md", "\n### FR. ", "e06d7f5a48d552d3cf2fe01257d31be0bee7d581a08619631e0ff9eb6bd94818"),
+            ("docs/ai-context/history/decision-log-d132.md", "\n### D174\n", "f00c97203c2a61b4d960a4938c1c687bb98592679b5f504a970400b8b066a500"),
         };
 
         [Test]

@@ -38,6 +38,14 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             ("shared-campground-and-month", "de-DE", 276268, "c48522b576be36fab21e67948f4472e4a9c381c98cd0e1d25a640a5209a1c77e"),
             ("duplicate-and-unsorted-dates", "en-US", 213436, "e5226013e4adb020e99e78e93707252f8235c09995c2fa6e0f7473a0e1f51cc7"),
             ("duplicate-and-unsorted-dates", "de-DE", 214092, "becf810782af9ad7281fc985dfc060d6d00b5346d149da4a79333a00def0fa04"),
+            //v0.5.0's PR 4: three scenarios more; their lines are the search's output before that pull request changed how
+            //it works, and the eighteen lines above are as they were
+            ("nobody-fits", "en-US", 18298, "daf32a6e93e4f344d9dae120730f87d97778e4f828f088c214d738245e00d117"),
+            ("nobody-fits", "de-DE", 18298, "210f6fb0d07676221b9959833faccfc9b70795639beaef0f81787814e2b5e62a"),
+            ("nights-missing-zero-negative-one-and-more", "en-US", 545139, "996ecc2dd5e608a740157acf02a8bfa65968cfe12214eefad77a1fdebd0eae52"),
+            ("nights-missing-zero-negative-one-and-more", "de-DE", 546211, "54a7722b1d8a95a723a3f0026b1a8efc66e517d610b4af94d0b4658ac9e31257"),
+            ("written-dates", "en-US", 108748, "7a0cf998e8accc1812ea8907a0479b4de21dac667673ee1099136a6a0d6728fa"),
+            ("written-dates", "de-DE", 108916, "97a7e751220a2f52f4f173b21a7ae579eca1c2a770039648b3b31f9eed451f82"),
         };
 
         private static string CachePath => Path.Join(SearchFixture.Root, "equivalence-cache");

@@ -479,6 +479,10 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     HttpSearchTransport? Owned = null;
                     try
                     {
+                        //the campsite details this check reads from the search cache are the check's own (v0.5.0's
+                        //PR 4, SA-10): a new set for each check, let go with the check, so nothing is kept between
+                        //two checks and a check never reads what an earlier one read
+                        RunData.CampsiteDetails = new CampsiteDetailSet();
                         Requests = CheckRequests(Monitor, Token, out Owned);
                         Monitor.Requests = Requests;
                         Parallel.ForEach(RunData.CampertronConfigFiles, ThisCampertronConfig =>
@@ -494,6 +498,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     {
                         Monitor.Requests = null;
                         Owned?.Dispose();
+                        RunData.CampsiteDetails = new CampsiteDetailSet();
                     }
                     //a stop that came while the check searched: nothing of it is sent or recorded
                     Token.ThrowIfCancellationRequested();

@@ -24,7 +24,10 @@ namespace CampertronUnitTests.function.RecDotOrg.search
     // campsites and months are invented, and their shape is the one the existing tests use.
     internal sealed record EquivalenceSite(string Id, string Name, string Loop, string Type, int Min, int Max, string[] Equipment, (string Name, string Value)[] Attributes);
 
-    internal sealed record EquivalenceSearch(string File, string Campground, string Dates, int Consecutive = 1, bool OneCampsite = false, string Weekdays = "MTWTFSS", string Extra = "");
+    // Humans: the search's totalHumans; OmitNights: a file without consecutiveDays (v0.5.0's PR 4 added both, for its three
+    // scenarios; a search without them is written exactly as before)
+    internal sealed record EquivalenceSearch(string File, string Campground, string Dates, int Consecutive = 1, bool OneCampsite = false, string Weekdays = "MTWTFSS", string Extra = "",
+        int Humans = 2, bool OmitNights = false);
 
     internal sealed record EquivalenceScenario(string Name, EquivalenceSearch[] Searches, Func<string, string, DateTime, bool> Open)
     {
@@ -195,7 +198,40 @@ namespace CampertronUnitTests.function.RecDotOrg.search
                     new EquivalenceSearch("Moving.yaml", Alpha, Specific(D(6, 22), D(6, 19), D(6, 22), D(7, 2), D(6, 20), D(6, 19), D(7, 1)), 2),
                     new EquivalenceSearch("Staying.yaml", Alpha, Specific(D(7, 2), D(6, 20), D(6, 19), D(7, 1), D(6, 19)), 2, OneCampsite: true)
                 },
-                WithNeverMatching((Campground, Site, Night) => Site != "9110" && Site != "8002"))
+                WithNeverMatching((Campground, Site, Night) => Site != "9110" && Site != "8002")),
+            //v0.5.0's PR 4: three scenarios more, their reference lines taken from the search as it was before that pull
+            //request changed how it works (the lines of the nine above were not touched).
+            //Campsites are open and nobody fits: forty people at campsites for at most thirty
+            new("nobody-fits", new[]
+                {
+                    new EquivalenceSearch("Nights.yaml", Alpha, Range(D(6, 12), D(7, 10)), Humans: 40),
+                    new EquivalenceSearch("Moving.yaml", Alpha, Range(D(6, 12), D(7, 10)), 2, Humans: 40),
+                    new EquivalenceSearch("Staying.yaml", Alpha, Range(D(6, 12), D(7, 10)), 2, OneCampsite: true, Humans: 40)
+                },
+                WithNeverMatching(Pattern)),
+            //consecutiveDays missing, 0, negative, 1 and above 1 beside each other (the first three are searches of single
+            //nights since v0.5.0's PR 3)
+            new("nights-missing-zero-negative-one-and-more", new[]
+                {
+                    new EquivalenceSearch("Missing.yaml", Alpha, Range(D(6, 14), D(6, 24)), OmitNights: true),
+                    new EquivalenceSearch("Zero.yaml", Alpha, Range(D(6, 14), D(6, 24)), 0),
+                    new EquivalenceSearch("Negative.yaml", Alpha, Range(D(6, 14), D(6, 24)), -2),
+                    new EquivalenceSearch("One.yaml", Alpha, Range(D(6, 14), D(6, 24)), 1),
+                    new EquivalenceSearch("Two.yaml", Alpha, Range(D(6, 14), D(6, 24)), 2),
+                    new EquivalenceSearch("TwoStaying.yaml", Alpha, Range(D(6, 14), D(6, 24)), 2, OneCampsite: true)
+                },
+                WithNeverMatching((Campground, Site, Night) => Pattern(Campground, Site, Night) || (Site == "9020" && Night >= D(6, 16) && Night <= D(6, 18)))),
+            //dates written exactly as yyyy-MM-dd, year first in other spellings (with a time of day, with a Z), in a
+            //spelling left to the culture's reading that en-US and de-DE read alike (the compatibility reading; the
+            //spellings they read differently are SearchDateTextTests' and SearchDatesTests'), and a date that does not exist
+            new("written-dates", new[]
+                {
+                    new EquivalenceSearch("Iso.yaml", Alpha, "searchBy: SpecificDates\nsearchValue: 0\nsearchValueDates:\n- 2027-06-19\n- 2027-06-22\n- 2027-07-02\n"),
+                    new EquivalenceSearch("Older.yaml", Alpha, "searchBy: SpecificDates\nsearchValue: 0\nsearchValueDates:\n- '2027-6-19'\n- 2027-06-22 14:30\n- 2027-07-02T08:00:00Z\n" +
+                        "- 2027/06/25\n- 2027-02-30\n"),
+                    new EquivalenceSearch("Range.yaml", Alpha, "searchBy: StartEndDate\nsearchValue: 0\nsearchValueDates:\n- '2027-6-19'\n- 2027-06-22 14:30\n")
+                },
+                WithNeverMatching(Pattern))
         };
 
         internal static EquivalenceScenario Scenario(string Name) => Scenarios.Single(S => S.Name == Name);
@@ -203,9 +239,10 @@ namespace CampertronUnitTests.function.RecDotOrg.search
         private static string SearchText(EquivalenceSearch Search)
         {
             string Day(int Index) => Search.Weekdays[Index] == '-' ? "false" : "true";
-            return "displayName: " + Path.GetFileNameWithoutExtension(Search.File) + " search\nautoRun: true\ncampgroundID: '" + Search.Campground + "'\ntotalHumans: 2\n" + Search.Dates +
+            return "displayName: " + Path.GetFileNameWithoutExtension(Search.File) + " search\nautoRun: true\ncampgroundID: '" + Search.Campground + "'\ntotalHumans: " +
+                Search.Humans.ToString(CultureInfo.InvariantCulture) + "\n" + Search.Dates +
                 "showMonday: " + Day(0) + "\nshowTuesday: " + Day(1) + "\nshowWednesday: " + Day(2) + "\nshowThursday: " + Day(3) + "\nshowFriday: " + Day(4) +
-                "\nshowSaturday: " + Day(5) + "\nshowSunday: " + Day(6) + "\nconsecutiveDays: " + Search.Consecutive.ToString(CultureInfo.InvariantCulture) +
+                "\nshowSaturday: " + Day(5) + "\nshowSunday: " + Day(6) + (Search.OmitNights ? string.Empty : "\nconsecutiveDays: " + Search.Consecutive.ToString(CultureInfo.InvariantCulture)) +
                 "\nstayAtOneCampsite: " + (Search.OneCampsite ? "true" : "false") + "\n" + Search.Extra;
         }
 

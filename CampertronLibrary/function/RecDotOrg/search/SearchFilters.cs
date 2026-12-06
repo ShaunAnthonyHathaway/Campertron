@@ -1,3 +1,5 @@
+using CampertronLibrary.function.RecDotOrg.data;
+
 namespace CampertronLibrary.function.RecDotOrg.search
 {
     // what an include or exclude list of a search is matched against
@@ -84,19 +86,41 @@ namespace CampertronLibrary.function.RecDotOrg.search
                 && Includes(Search.IncludeCampsiteType, FilterField.CampsiteType, Mode, Type);
         }
 
-        // the equipment, campsite-name and attribute lists (FilterData)
-        internal static bool KeepsCampsite(CampertronConfig Search, AvailabilityData Entry)
+        // the equipment, campsite-name and attribute lists, for an entry that carries its equipment and attributes
+        internal static bool KeepsCampsite(CampertronConfig Search, AvailabilityData Entry) => KeepsCampsite(Search, Entry, null);
+
+        // the equipment, campsite-name and attribute lists (FilterData). The six lists are one AND of conditions without
+        // side effects, so their order decides nothing but what is read: the name lists first, which need no file; then
+        // the equipment lists and the attribute lists, whose values are read from the cache (Details, v0.5.0's PR 4,
+        // SA-10) only for a search that has such a list, an empty or missing list being no filter (Includes, Excludes).
+        // Without Details the entry's own lists are matched
+        internal static bool KeepsCampsite(CampertronConfig Search, AvailabilityData Entry, SearchCampsiteDetails? Details)
         {
             FilterMatchMode Mode = Search.EffectiveFilterMatching;
             string?[] Name = { Entry.CampsiteName };
-            List<string>? Equipment = Entry.PermittedEquipmentList;
-            List<string>? Attributes = Entry.CampsiteAttributeLists?.AttValuePairStr;
-            return Includes(Search.IncludeEquipment, FilterField.Equipment, Mode, Equipment)
-                && !Excludes(Search.ExcludeEquipment, FilterField.Equipment, Mode, Equipment)
-                && Includes(Search.IncludeSites, FilterField.Sites, Mode, Name)
-                && !Excludes(Search.ExcludeSites, FilterField.Sites, Mode, Name)
-                && Includes(Search.IncludeAttributes, FilterField.Attributes, Mode, Attributes)
-                && !Excludes(Search.ExcludeAttributes, FilterField.Attributes, Mode, Attributes);
+            if (!Includes(Search.IncludeSites, FilterField.Sites, Mode, Name) || Excludes(Search.ExcludeSites, FilterField.Sites, Mode, Name))
+            {
+                return false;
+            }
+            if (HasValues(Search.IncludeEquipment) || HasValues(Search.ExcludeEquipment))
+            {
+                List<string>? Equipment = Details == null ? Entry.PermittedEquipmentList : Details.Equipment(Entry);
+                if (!Includes(Search.IncludeEquipment, FilterField.Equipment, Mode, Equipment) || Excludes(Search.ExcludeEquipment, FilterField.Equipment, Mode, Equipment))
+                {
+                    return false;
+                }
+            }
+            if (HasValues(Search.IncludeAttributes) || HasValues(Search.ExcludeAttributes))
+            {
+                List<string>? Attributes = Details == null ? Entry.CampsiteAttributeLists?.AttValuePairStr : Details.Attributes(Entry).AttValuePairStr;
+                if (!Includes(Search.IncludeAttributes, FilterField.Attributes, Mode, Attributes) || Excludes(Search.ExcludeAttributes, FilterField.Attributes, Mode, Attributes))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
+
+        private static bool HasValues(IReadOnlyList<string>? List) => List != null && List.Count > 0;
     }
 }
