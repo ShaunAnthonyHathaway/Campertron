@@ -6,10 +6,15 @@ namespace CampertronLibrary.function.RecDotOrg.data
 {
     public static class Cache
     {
+        //the tests' observer of each file the search reads from the cache (the file's path, on the thread that reads it):
+        //null in production, where nothing is observed and nothing is counted. The tests count a search's reads with it
+        //(v0.5.0's PR 4, SA-10); it changes no read
+        internal static Action<string>? FileRead { get; set; }
         public static List<string> GetPermittedEquipmentByCampsite(string CampsiteID, string _cachepath)
         {
             var ReturnList = new List<string>();
             string JsonFile = Path.Join(_cachepath, $"{CampsiteID}-Equipment.json");
+            FileRead?.Invoke(JsonFile);
             using (StreamReader r = new StreamReader(JsonFile))
             {
                 string json = r.ReadToEnd();
@@ -30,6 +35,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
         {
             var ReturnList = new List<AttributeValuePair>();
             string JsonFile = Path.Join(_cachepath, $"{CampsiteID}-Attributes.json");
+            FileRead?.Invoke(JsonFile);
             using (StreamReader r = new StreamReader(JsonFile))
             {
                 string json = r.ReadToEnd();
@@ -185,6 +191,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
             else
             {
                 string JsonFile = Path.Join(config.CachePath, $"{CampgroundID}-CampInfo.json");
+                FileRead?.Invoke(JsonFile);
                 using (StreamReader r = new StreamReader(JsonFile))
                 {
                     string json = r.ReadToEnd();
@@ -192,6 +199,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
                     WriteProgress(CampInfo, ref ResultHolder, CampgroundConfig);
                 }
                 JsonFile = Path.Join(config.CachePath, $"{CampgroundID}-Campsites.json");
+                FileRead?.Invoke(JsonFile);
                 using (StreamReader r = new StreamReader(JsonFile))
                 {
                     string json = r.ReadToEnd();
@@ -254,6 +262,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
                 {
                     return null;
                 }
+                FileRead?.Invoke(JsonFile);
                 ReturnParkCampground? CampInfo = JsonSerializer.Deserialize<ReturnParkCampground>(File.ReadAllText(JsonFile));
                 if (!string.IsNullOrWhiteSpace(CampInfo?.CampsiteName))
                 {

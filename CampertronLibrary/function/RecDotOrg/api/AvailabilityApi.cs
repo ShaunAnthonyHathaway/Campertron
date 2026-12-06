@@ -155,6 +155,9 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     : Monitor != null
                         ? Cache.CheckCache(CampgroundConfig, ref ConsoleResultHolder, config, Monitor.Status, Monitor.Token, true)
                         : Cache.CheckCache(CampgroundConfig, ref ConsoleResultHolder, config);
+                //this search's campsite details (v0.5.0's PR 4, SA-10): its own copies, from what the run read; a
+                //campsite's files are read when a candidate night of it needs them, at most once for the run
+                SearchCampsiteDetails Details = RunData.CampsiteDetails.ForSearch(config.CachePath);
                 int totalcounter = 0;
                 //api is by month so get total months of data we need to receive
                 while (totalcounter <= CampgroundConfig.GetMonthsToCheck())
@@ -170,7 +173,7 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     //verify we have any dates in this month, else skip
                     if (HasDatesDuringThisMonth(CampgroundConfig, Pdt.Month, Pdt.Year))
                     {
-                        ProcessMonth(CampgroundConfig, config, Pdt, CheckDt, HitCounter, ref ConsoleResultHolder, ref RunData, ref Sites, ref HitDates, SearchHits);
+                        ProcessMonth(CampgroundConfig, config, Pdt, CheckDt, HitCounter, ref ConsoleResultHolder, ref RunData, ref Sites, ref HitDates, SearchHits, Details);
                     }
                     totalcounter++;
                 }
@@ -201,7 +204,8 @@ namespace CampertronLibrary.function.RecDotOrg.api
             ref RunningData RunData,
             ref List<CampsitesRecdata> Sites,
             ref List<DateTime> HitDates,
-            ConcurrentBag<AvailableData> SearchHits)
+            ConcurrentBag<AvailableData> SearchHits,
+            SearchCampsiteDetails Details)
         {
             SearchHost? Host = RunData.Host;
             //we only retrieve unique urls per search session, overlaping config files use the same data that's only retrieved once
@@ -275,6 +279,9 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     Host?.ThrowIfCanceled();
                     //find matches
                     DateTime Checker = CheckDt.AddDays(counter);
+                    //the day's candidates carry no equipment and no attributes yet: FilterData reads a campsite's
+                    //files when a candidate needs them (v0.5.0's PR 4, SA-10; before, both files were read here for
+                    //every open campsite-night, and twice, the query being enumerated twice)
                     var CampsiteAvailabilityEntries = from SiteDates in SearchDates
                                                       let CampsitesTable = SiteDates.Entry
                                                       join SitesTable in Sites on CampsitesTable.campsite_id equals SitesTable.CampsiteID
@@ -287,8 +294,6 @@ namespace CampertronLibrary.function.RecDotOrg.api
                                                           CampsiteName = SitesTable.CampsiteName,
                                                           CampsiteLoop = SitesTable.Loop,
                                                           CampsiteAvailableDate = Checker,
-                                                          PermittedEquipmentList = Cache.GetPermittedEquipmentByCampsite(CampsitesTable.campsite_id, config.CachePath),
-                                                          CampsiteAttributeLists = Cache.GetCampsiteAttributeList(CampsitesTable.campsite_id, config.CachePath),
                                                           Maxppl = CampsitesTable.max_num_people,
                                                           Minppl = CampsitesTable.min_num_people
                                                       };
@@ -299,14 +304,12 @@ namespace CampertronLibrary.function.RecDotOrg.api
                     {
                         CampsiteAvailabilityEntries = CampsiteAvailabilityEntries.Where(x => SearchFilters.KeepsCampsiteType(CampgroundConfig, x.CampsiteType));
                     }
-                    //if matches
-                    if (CampsiteAvailabilityEntries != null && CampsiteAvailabilityEntries.Count() > 0)
+                    //if matches: the day's candidates, enumerated once, in the query's order
+                    List<AvailabilityData> Candidates = CampsiteAvailabilityEntries.ToList();
+                    foreach (AvailabilityData ThisEntry in Candidates)
                     {
-                        foreach (AvailabilityData ThisEntry in CampsiteAvailabilityEntries)
-                        {
-                            Host?.ThrowIfCanceled();
-                            FilterData(CampgroundConfig, config, ThisEntry, SearchHits, ref ConsoleResultHolder, ref HitCounter, ref HitDates, RunData.Now);
-                        }
+                        Host?.ThrowIfCanceled();
+                        FilterData(CampgroundConfig, config, ThisEntry, SearchHits, ref ConsoleResultHolder, ref HitCounter, ref HitDates, RunData.Now, Details);
                     }
                     counter++;
                 }
@@ -377,7 +380,8 @@ namespace CampertronLibrary.function.RecDotOrg.api
             ref List<ConsoleConfig.ConsoleConfigValue> ConsoleResultHolder,
             ref int HitCounter,
             ref List<DateTime> HitDates,
-            Func<DateTime> Now)
+            Func<DateTime> Now,
+            SearchCampsiteDetails Details)
         {
             //duplicate notification check
             var CampHistoryPath = Path.Join(InternalConfig.ConfigPath, "Camp.History");
@@ -396,8 +400,9 @@ namespace CampertronLibrary.function.RecDotOrg.api
                 //search days is mandatory
                 CampgroundConfig.ShowThisDay(ThisEntry.CampsiteAvailableDate?.DayOfWeek.ToString()) &&
                 //the equipment, campsite-name and attribute lists, each with OR semantics, matched by the search's
-                //filterMatching (SearchFilters, D51)
-                SearchFilters.KeepsCampsite(CampgroundConfig, ThisEntry) &&
+                //filterMatching (SearchFilters, D51). The campsite's equipment and attributes are read from the cache
+                //here, and only for a search with a list of them (v0.5.0's PR 4, SA-10)
+                SearchFilters.KeepsCampsite(CampgroundConfig, ThisEntry, Details) &&
                 
                 //prevents duplicate notifications: the unattended monitoring only (Load.UsesNotificationHistory). A search of
                 //consecutive nights keeps its notified nights here: its stays are built from every night first, and a stay
@@ -410,6 +415,10 @@ namespace CampertronLibrary.function.RecDotOrg.api
                 ThisAvailableData.HitDate = (DateTime)ThisEntry.CampsiteAvailableDate;
                 ThisAvailableData.AvailablityObj = ThisEntry;
                 ThisAvailableData.ConsoleData = new List<ConsoleConfig.ConsoleConfigValue>();
+                //an opening the search shows carries its campsite's equipment and attributes, as every candidate did
+                //before: this search's own copies, read once for the run (SearchCampsiteDetails)
+                Details.Equipment(ThisEntry);
+                Details.Attributes(ThisEntry);
                 //get property values to show
                 string? Checkin = ThisEntry.CampsiteAttributeLists.AttValuePair.Where(p => p.AttributeName == "Checkin Time").Select(p => p.AttributeValue).FirstOrDefault() ?? "";
                 string? Checkout = ThisEntry.CampsiteAttributeLists.AttValuePair.Where(p => p.AttributeName == "Checkout Time").Select(p => p.AttributeValue).FirstOrDefault() ?? "";
@@ -536,10 +545,13 @@ namespace CampertronLibrary.function.RecDotOrg.api
                         }
                     }
                 }
-                var CampsitesFiltered = SearchHits.Where(p => p.CampsiteID == ThisCampsiteData.Key);
+                //the campsite's hits by night, indexed once from the campsite's own group, which holds them in the
+                //hits' order (v0.5.0's PR 4, SA-11; before, every hit of the search was enumerated again for each
+                //campsite and night)
+                ILookup<DateTime, AvailableData> HitsByNight = ThisCampsiteData.ToLookup(p => p.HitDate);
                 foreach (var ThisDate in UniqueDates)
                 {
-                    Filtered.AddRange(CampsitesFiltered.Where(p => p.HitDate == ThisDate));
+                    Filtered.AddRange(HitsByNight[ThisDate]);
                 }
             }
             ConcurrentBag<AvailableData> FinalHits = new ConcurrentBag<AvailableData>(Filtered);

@@ -93,4 +93,9 @@ public class RunningData
     // places as before; a manual run takes SearchHostOptions.Now, a monitoring MonitoringOptions.SearchNow, and only tests
     // give another, so that a day's, a month's or a year's end can be tested
     internal Func<DateTime> Now { get; set; } = () => DateTime.Now;
+    // the campsite details this run's searches read from the search cache (v0.5.0's PR 4, SA-10): each campsite's files
+    // at most once, and only when a search needs them. As long-lived as its owner makes it and no longer: a manual run's
+    // own; a monitoring gives each check a new one and drops it when the check ends (MonitoringService), so nothing is
+    // kept from one check to the next
+    internal CampertronLibrary.function.RecDotOrg.data.CampsiteDetailSet CampsiteDetails { get; set; } = new CampertronLibrary.function.RecDotOrg.data.CampsiteDetailSet();
 }
