@@ -163,5 +163,60 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             });
             AssertNothingOnTheConsole();
         }
+
+        // a check begins with a set of its own whatever the monitoring's data held before it: what was read into the
+        // monitoring's set outside a check (here, by the test, after the first check was reported) is not used by the
+        // next check, which reads the campsite's file itself
+        [Test]
+        public void WhatWasReadOutsideACheck_IsNotUsedByTheNextCheck()
+        {
+            Write("Tents.yaml", SearchScale.SearchText("Tents", Three, SearchScale.OneDate(Night), Extra: "includeEquipment:\n- Tent\n"));
+            string Planted = Path.Join(CachePath, SearchScale.SiteId(Three, 0) + "-Equipment.json");
+            var Read = new ConcurrentQueue<(int Check, string Path)>();
+            var AtACheckStart = new ConcurrentQueue<(int Check, int Details)>();
+            int Planting = 0;
+            int HeldAfterPlanting = -1;
+            Recorder Run = null!;
+            Func<string, string> Month = Answer;
+            Answer = Url =>
+            {
+                AtACheckStart.Enqueue((Requested.Count, DataOf(Run.Service).CampsiteDetails.Count));
+                return Month(Url);
+            };
+            using var Reads = new CacheReads(CachePath, Path =>
+            {
+                if (Volatile.Read(ref Planting) == 0)
+                {
+                    Read.Enqueue((Requested.Count, Path));
+                }
+            });
+            Run = NewService(PassWaits: 1, SearchNow: () => SearchScale.Clock, OnEvent: Event =>
+            {
+                if (Event.Kind == MonitoringEventKind.CheckReported && Event.CheckNumber == 1)
+                {
+                    //the first check's searches have ended and its set is gone: something reads into the monitoring's set now
+                    Volatile.Write(ref Planting, 1);
+                    CampsiteDetailSet Set = DataOf(Run.Service).CampsiteDetails;
+                    Set.Equipment(SearchScale.SiteId(Three, 0), CachePath);
+                    HeldAfterPlanting = Set.Count;
+                    Volatile.Write(ref Planting, 0);
+                }
+            });
+
+            Assert.That(Run.Service.Start(Settings()).Started, Is.True);
+            Run.AwaitWaits(2);
+            MonitoringStatus Stopped = Run.Service.Stop();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That((Stopped.State, Stopped.LastError, Stopped.CheckNumber), Is.EqualTo((MonitoringState.Stopped, (MonitoringFailure?)null, 2)));
+                Assert.That(HeldAfterPlanting, Is.EqualTo(1), "the test read one campsite's equipment into the monitoring's set between the checks");
+                Assert.That(AtACheckStart, Is.EqualTo(new[] { (1, 0), (2, 0) }), "the second check began with a set of its own, without it");
+                Assert.That(Read.Count(R => R.Check == 2 && R.Path == Planted), Is.EqualTo(1), "and read that campsite's equipment itself");
+                Assert.That(Read.Count(R => R.Check == 2 && R.Path.EndsWith("-Equipment.json", StringComparison.Ordinal)), Is.EqualTo(Three.Sites));
+                Assert.That(LockIsHeld(), Is.False);
+            });
+            AssertNothingOnTheConsole();
+        }
     }
 }
