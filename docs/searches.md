@@ -88,6 +88,7 @@ Campsite names always match exactly, and letter case, spaces and punctuation alw
 
 - **Single nights** are listed by date, each campsite with its booking link.
 - **Consecutive stays** are listed by stay: "Arrive …, leave … · 3 nights", then each night with its campsites. When a campsite is open every night of a stay, the stay names it: "Open every night of this stay: …".
+- **Campsites that could not be matched.** When recreation.gov's answers name campsites that Campertron's campground data doesn't have, one warning gives their number and the campground. Their availability is not shown; refreshing the campground data may add them ([Troubleshooting](troubleshooting.md#results)).
 - **A month that was not checked** (recreation.gov didn't answer) is listed as not checked. Campertron never reports a night it didn't check as having no availability, and says so when a stay could not be judged: "Some nights were not checked: a consecutive stay that includes them can't be shown."
 - **Results sends nothing and records nothing.** It shows everything that matches right now, including openings the Monitoring already told you about, and works while the Monitoring runs. The last run's results stay in memory until the next run or until you close the interface.
 

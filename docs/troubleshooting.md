@@ -47,6 +47,8 @@ When the operating system refuses a save, the form names the file and one of six
 
 **recreation.gov reports too many requests.** The search or check stops, and **Start** waits five minutes. The classic console waits five minutes and exits with code 1.
 
+**A warning says that campsites "could not be matched to Campertron's campground data".** recreation.gov's answers named campsites that Campertron's copy of the campground list doesn't have, usually because the copy is older than the campground's current list. Their availability is not shown, notified or recorded; everything found at the campground's other campsites is. The warning gives the number of campsites and names the campground. Refresh the campground data (**Settings** > **System** in the desktop app and the web UI, **Campgrounds** in the interactive console) and search again. If the warning stays after a refresh, the campsites are not in the data recreation.gov offers for download yet.
+
 **A stay says "May require changing campsites between nights."** No single campsite is necessarily open for the whole stay; each night's campsites are listed. Check **Stay at one campsite without moving** to see only stays at one campsite ([Consecutive stays](searches.md#consecutive-stays)).
 
 **A search I expected results from is listed as one that can't be searched.** It has no campground, or its file has an error; the row says which.
@@ -56,6 +58,8 @@ When the operating system refuses a save, the form names the file and one of six
 **The Monitoring won't start.** The message names the reason: nothing enabled to check, `outputTo` not `Email` or `Ntfy`, incomplete settings, a secret source that can't be used, or another Campertron monitoring this settings folder. Only one can; stop the other first.
 
 **The Monitoring stopped.** A notification couldn't be sent, or recreation.gov limited the requests. The status says which. Fix the problem and choose **Start**; a console or container set to restart on failure starts again by itself.
+
+**A check says that months were not checked.** The Monitoring asks recreation.gov for a campground's month at most three times in a check. A month that still has no usable answer is left out of that check: nothing of it is notified or recorded, and it is not taken for a month without openings. The check reports what it did check, the Monitoring keeps running, and the month is asked for again at the next check. While recreation.gov doesn't answer, a check can take a few minutes.
 
 **No notification arrives.** Use **Send a test email** or **Send a test notification** where the Monitoring runs. The test says whether the server accepted the message; it can't see whether the message reached your inbox or phone. For ntfy, check that the app is subscribed to exactly the saved topic.
 
@@ -104,7 +108,8 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 - The desktop app and the interactive console monitor only while they are open, and stop the Monitoring when they end.
 - If the desktop app is closed while a check is still sending, that check can be cut off, and you may be notified about its openings again.
 - An opening booked and freed again between two checks isn't notified again.
-- An enabled search whose `campgroundID` is empty is skipped by Results, but the Monitoring still asks recreation.gov for it at every check, without result. The same goes for a `campgroundID` of letters that is no campground. Choose a campground or disable the search.
+- An enabled search whose `campgroundID` is empty is skipped by Results and by the Monitoring. A `campgroundID` of letters or digits that is no campground is still asked for at every check, without result. Choose a campground or disable the search.
+- Campertron shows availability only for campsites in its copy of the campground list. When recreation.gov's answers name other campsites, a warning gives their number; refreshing the campground data is the way to add them.
 - With `outputTo: Console`, an enabled search without a campground hides the notice that no usable search is enabled; the search's own warning still says that it is skipped.
 - The desktop app doesn't say whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set; the web UI and the interactive console do.
 
