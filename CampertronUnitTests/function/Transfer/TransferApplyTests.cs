@@ -130,6 +130,7 @@ namespace CampertronUnitTests.function.Transfer
                 Assert.That(Read_("Blank.yaml"), Is.EqualTo(Blank));
                 CampertronConfig Loaded = Yaml.LoadSettingsText<CampertronConfig>(Read_("Blank.yaml"))!;
                 Assert.That((Loaded.CampgroundID, Loaded.AutoRun, Loaded.ConsecutiveDays, Loaded.StayAtOneCampsite), Is.EqualTo(((string?)null, false, 1, false)));
+                Assert.That((Loaded.TotalHumans, Read_("Blank.yaml").Replace("\r\n", "\n").Contains("\ntotalHumans: 1\n", StringComparison.Ordinal)), Is.EqualTo(((int?)1, true)), "its one person (D177)");
             }
             finally
             {

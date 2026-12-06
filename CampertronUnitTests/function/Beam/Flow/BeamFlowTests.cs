@@ -333,6 +333,7 @@ namespace CampertronUnitTests.function.Beam.Flow
             Assert.That(Applied.Applied, Is.True, Applied.ToString());
             Assert.That(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")), Is.EqualTo(Blank));
             Assert.That(Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")))!.CampgroundID, Is.Null);
+            Assert.That(Yaml.LoadSettingsText<CampertronConfig>(File.ReadAllText(Path.Join(Receiver, "Blank.yaml")))!.TotalHumans, Is.EqualTo(1), "its one person (D177)");
         }
 
         // ---- refusals: what the receiver says, and the one byte the sender learns ----

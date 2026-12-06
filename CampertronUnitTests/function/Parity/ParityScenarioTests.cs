@@ -135,7 +135,7 @@ namespace CampertronUnitTests.function.Parity
             Assert.That((Old.TotalHumans, Old.StayAtOneCampsite, Old.IncludeSites), Is.EqualTo(((int?)3, false, (List<string>?)null)), "an older file: across campsites, its missing lists not written");
             Assert.That(ParityGolden.OldSearchEdit, Does.Not.Contain("stayAtOneCampsite").And.Not.Contain("filterMatching").And.Not.Contain("includeSites"), "no newer setting was added to it");
             CampertronConfig Blank = Yaml.LoadSettingsText<CampertronConfig>(ParityScenarios.Blank);
-            Assert.That((Blank.DisplayName, Blank.AutoRun, Blank.CampgroundID, Blank.TotalHumans, Blank.StayAtOneCampsite), Is.EqualTo(((string?)null, false, (string?)null, (int?)null, false)), "the blank search (D161)");
+            Assert.That((Blank.DisplayName, Blank.AutoRun, Blank.CampgroundID, Blank.TotalHumans, Blank.StayAtOneCampsite), Is.EqualTo(((string?)null, false, (string?)null, (int?)1, false)), "the blank search (D161), one person (D177)");
         }
 
         // a file with a setting this version does not know: the form does not edit it, says why, and leaves it as it is

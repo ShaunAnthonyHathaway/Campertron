@@ -451,7 +451,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Text(Created), Is.EqualTo(Yaml.BlankSearchText()));
             CampertronConfig Saved = Yaml.LoadSettingsFile<CampertronConfig>(Created);
             Assert.That((Saved.DisplayName, Saved.AutoRun, Saved.CampgroundID, Saved.TotalHumans, Saved.SearchBy, Saved.SearchValue, Saved.ConsecutiveDays, Saved.StayAtOneCampsite),
-                Is.EqualTo(((string?)null, false, (string?)null, (int?)null, SearchTypes.DaysOut, 0, 1, false)));
+                Is.EqualTo(((string?)null, false, (string?)null, (int?)1, SearchTypes.DaysOut, 0, 1, false)), "one person since D177 (TD-84)");
             Assert.That(new[] { Saved.ShowMonday, Saved.ShowTuesday, Saved.ShowWednesday, Saved.ShowThursday, Saved.ShowFriday, Saved.ShowSaturday, Saved.ShowSunday }, Has.All.True);
             Assert.That(Saved.IncludeEquipment, Is.Empty);
             Assert.That(Saved.ExcludeCampsiteType, Is.Empty);
@@ -526,6 +526,42 @@ namespace CampertronUnitTests.function.Interactive
             CampertronConfig First = Yaml.LoadSettingsFile<CampertronConfig>(In("First.yaml"));
             Assert.That((First.DisplayName, First.TotalHumans, First.CampgroundID), Is.EqualTo(("First trip", (int?)5, (string?)null)), "its own values, nothing filled in for it");
             Assert.That(Terminal.Written, Does.Contain(("heading", "Second.yaml (Second.yaml)")), "the second search's form, empty");
+            AssertNothingSentOrStarted();
+        }
+
+        // TD-84 (D177): the console's New search shows People 1 before any edit; a save that leaves People alone writes
+        // totalHumans: 1, the bytes the shared form writes; a change reverted, Reload and the form opened again show 1
+        [Test]
+        public void NewSearch_ShowsOnePerson_SavesItUntouched_AndRevertReloadAndReopeningKeepIt()
+        {
+            WriteSettings();
+            const string People = "  People (totalHumans): ";
+            var Terminal = new MenuTerminal(P("Searches"), P("New search file"), L("Lake trip"), Yes,
+                P("Change Name (displayName)"), L("Lake trip"), P("Save"), Yes,
+                P("Change People (totalHumans)"), L("6"), P("Revert changes"), Yes,
+                P("Reload from disk"), P("Back to Searches"), P("Back to the main menu"), P("Exit"));
+
+            Assert.That(Run(Terminal), Is.EqualTo(0));
+
+            List<string> Shown = Terminal.Texts.Where(T => T.StartsWith(People, StringComparison.Ordinal)).Select(T => T.Substring(People.Length)).ToList();
+            Assert.That(Shown.First(), Is.EqualTo("1"), "the new search's form, before any edit");
+            Assert.That(Shown, Does.Contain("6 (changed)"));
+            Assert.That(Shown.Last(), Is.EqualTo("1"), "after Revert and Reload");
+            Assert.That(Shown.Where(S => S != "1" && S != "6 (changed)"), Is.Empty, string.Join(" | ", Shown));
+            Assert.That(Terminal.Texts, Does.Contain("Info: Your changes to Lake trip.yaml were reverted."));
+            string Saved = Text(In("Lake trip.yaml"));
+            Assert.That(Saved, Is.EqualTo(Yaml.BlankSearchText().Replace("displayName:\n", "displayName: Lake trip\n")), "only the name changed; totalHumans: 1 as created");
+            Assert.That(Saved, Does.Contain("\ntotalHumans: 1\n"));
+            Assert.That(Yaml.LoadSettingsFile<CampertronConfig>(In("Lake trip.yaml")).TotalHumans, Is.EqualTo(1));
+            string Other = Oracle("Lake trip.yaml", F => F.DisplayName.Text = "Lake trip", ("Lake trip.yaml", Yaml.BlankSearchText()));
+            Assert.That(Saved, Is.EqualTo(Text(In("Lake trip.yaml", Other))), "the bytes the desktop GUI's and the web UI's Save write");
+
+            //opened again in a new console
+            var Again = new MenuTerminal(Script(Into("Lake trip.yaml"), new object[] { End }));
+            Run(Again);
+            Assert.That(StateBefore(Again, "Lake trip", "Choose a number from 1 to 14: "), Does.Contain(People + "1"));
+            Assert.That(Text(In("Lake trip.yaml")), Is.EqualTo(Saved), "opening writes nothing");
+            AssertNoSecret(Terminal);
             AssertNothingSentOrStarted();
         }
 
