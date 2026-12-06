@@ -501,7 +501,6 @@ namespace CampertronUnitTests.function.RecDotOrg.search
                 "System.Console", "CampertronLibrary.function.Base.ConsoleUi", "CampertronLibrary.function.Base.ConsoleResults", "CampertronLibrary.function.Base.CampsiteConfig",
                 "System.Environment::Exit", "System.Environment::GetFolderPath", "System.Environment::FailFast",
                 "CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::get_ExitProcess", "CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::get_BlockedWait",
-                "CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::GetData", "CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::GetWebApiData",
                 "CampertronLibrary.function.RecDotOrg.api.AvailabilityApi::get_ConsoleDownload",
                 "CampertronLibrary.function.RecDotOrg.data.Load::RecordNotificationHistory", "CampertronLibrary.function.RecDotOrg.data.Load::HasNewEntries",
                 "CampertronLibrary.function.RecDotOrg.data.Load::HasUnreportedEntries", "CampertronLibrary.function.RecDotOrg.data.Load::GetConfig",

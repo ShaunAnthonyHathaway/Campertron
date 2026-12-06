@@ -1,0 +1,242 @@
+using System.Text.RegularExpressions;
+
+namespace CampertronUnitTests.function.Base
+{
+    // v0.5.0's release-readiness review (PR 5, D175, record §FS), read as files of the repository: the review says what it
+    // established and claims nothing it could not know; every finding has one of the five classes and none is a candidate
+    // blocker; the notes' draft is a fragment that says what v0.5.0 changes, with no internal name, no measured speed, nothing
+    // observed from recreation.gov and no publication; the candidate plan is a plan in which nothing is passed; no candidate,
+    // fragment, tag or version of v0.5.0 exists in the repository; the user documents say the new sentences and name no
+    // version but the published one. Read-only; nothing is run, fetched or written.
+    public class V050ReadinessTests
+    {
+        private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+
+        private static string Read(params string[] Parts) => DocumentationTests.Read(Parts);
+        private static string Review() => Read("docs", "ai-context", "v0.5.0-readiness.md");
+        private static string Draft() => Read("docs", "ai-context", "v0.5.0-release-notes-draft.md");
+        private static string Plan() => Read("docs", "ai-context", "v0.5.0-candidate-testing.md");
+
+        // the text of a second-level section of a document, without its heading
+        private static string Part(string Document, string Heading)
+        {
+            Match Found = Regex.Match(Document + "\n## ", "\n## " + Regex.Escape(Heading) + "\n(.*?)(?=\n## )", RegexOptions.Singleline);
+            Assert.That(Found.Success, Is.True, "the section \"" + Heading + "\" exists");
+            return Found.Groups[1].Value;
+        }
+
+        // the cells of the rows of a table whose first cell matches a pattern
+        private static List<string[]> Rows(string Text, string FirstCell) =>
+            Regex.Matches(Text, @"^\| *(" + FirstCell + @") *\|([^\n]*)\|[ \t]*$", RegexOptions.Multiline)
+                .Select(M => new[] { M.Groups[1].Value.Trim() }.Concat(M.Groups[2].Value.Split('|').Select(C => C.Trim())).ToArray()).ToList();
+
+        // the draft's proposed fragment: the text between its two marker lines
+        private static string Fragment()
+        {
+            Match Found = Regex.Match(Draft(), "<!-- fragment:start -->\n(.*?)<!-- fragment:end -->", RegexOptions.Singleline);
+            Assert.That(Found.Success, Is.True, "the draft has its two marker lines");
+            return Found.Groups[1].Value;
+        }
+
+        // ---- the review ----
+
+        [Test]
+        public void TheReview_SaysWhatItEstablished_AndAsksForNoCandidate()
+        {
+            string Review_ = Review();
+            string Outcome = Part(Review_, "Outcome");
+            Assert.That(Outcome, Does.Contain("**The repository is ready for the review that precedes a candidate's creation.**").And.Contain("No candidate blocker was found")
+                .And.Contain("a candidate needs its own approval"));
+            Assert.That(Outcome, Does.Contain("this review cannot state them"), "the review cannot know its own pull request's checks");
+            Assert.That(Regex.IsMatch(Review_, @"PR #219\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False);
+
+            List<string[]> Kinds = Rows(Part(Review_, "What this review establishes"), "[A-Z][^|]*");
+            Assert.That(Kinds.Select(Row => Row[0]), Is.EquivalentTo(new[] { "Kind of readiness", "Repository readiness", "Candidate creation authorization",
+                "Candidate artifact validation", "The maintainer's personal candidate testing", "The curated notes fragment", "Tag authorization", "Publication authorization" }));
+            foreach (string Kind in new[] { "Candidate creation authorization", "Tag authorization", "Publication authorization" })
+            {
+                Assert.That(Kinds.Single(Row => Row[0] == Kind)[1], Does.StartWith("not given"), Kind);
+            }
+            Assert.That(Kinds.Single(Row => Row[0] == "Candidate artifact validation")[1], Is.EqualTo("not started: no candidate exists"));
+
+            // the checklist: eighteen items, none failed
+            List<string[]> Items = Rows(Part(Review_, "The checklist: RV01 to RV18"), @"RV\d{2}");
+            Assert.That(Items.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 18).Select(N => "RV" + N.ToString("00"))));
+            Assert.That(Items.Where(Row => Regex.IsMatch(Row[2], @"\b(fail|failed|blocker|blocked)\b", Loose)).Select(Row => Row[0]), Is.Empty, "no item failed");
+            Assert.That(Items.Where(Row => Row[2].StartsWith("**Owed", StringComparison.Ordinal)).Select(Row => Row[0]), Is.EqualTo(new[] { "RV16", "RV17", "RV18" }),
+                "what is owed is owed by its nature: the fragment, the edits after the publication, the candidate's own run");
+
+            // the release state: nothing of v0.5.0 exists, and the review says so
+            string State = Part(Review_, "The release state");
+            Assert.That(State, Does.Contain("No tag, draft or release of `v0.5.0` exists").And.Contain("no image of `v0.5.0` exists").And.Contain("nothing was announced")
+                .And.Contain("The version comes only from the tag"));
+        }
+
+        [Test]
+        public void EveryFinding_HasOneOfTheFiveClasses_AndNoneIsACandidateBlocker()
+        {
+            string Findings = Part(Review(), "Findings and their classes");
+            Assert.That(Findings, Does.Contain("**candidate blocker**").And.Contain("**before publication**").And.Contain("**accepted limitation**").And.Contain("**deferred**")
+                .And.Contain("**not a defect**").And.Contain("The review corrected none of them silently"));
+            List<string[]> Rows_ = Rows(Findings, @"RF\d{2}");
+            Assert.That(Rows_.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, Rows_.Count).Select(N => "RF" + N.ToString("00"))), "numbered without a gap");
+            Assert.That(Rows_.Count, Is.EqualTo(22));
+            Assert.That(Rows_[0][1], Is.EqualTo("No candidate blocker was found."));
+            foreach (string[] Row in Rows_.Skip(1))
+            {
+                Assert.That(Regex.IsMatch(Row[2], @"^(before publication|accepted limitation|deferred|not a defect)\b"), Is.True, Row[0] + " has a class: " + Row[2]);
+                Assert.That(Row[2], Does.Not.Contain("candidate blocker"), Row[0]);
+                Assert.That(Row[3], Is.Not.Empty, Row[0] + " says where it is said or who owns it");
+            }
+            // what must stay deferred is listed as deferred, and the debt the instruction names is classified
+            Assert.That(Rows_.Single(Row => Row[1].StartsWith("V050-D3, V050-D4, V050-D5", StringComparison.Ordinal))[2], Is.EqualTo("deferred"));
+            Assert.That(Rows_.Single(Row => Row[1].StartsWith("D171 (6)", StringComparison.Ordinal))[2], Is.EqualTo("deferred"));
+            Assert.That(Rows_.Single(Row => Row[1].StartsWith("TD-54", StringComparison.Ordinal))[2], Is.EqualTo("accepted limitation"));
+            Assert.That(Rows_.Single(Row => Row[1].StartsWith("TD-79", StringComparison.Ordinal))[2], Does.StartWith("accepted limitation"));
+
+            // the open items: TD-82 and TD-83 resolved, the others open and none blocking
+            List<string[]> Open = Rows(Part(Review(), "Open items"), @"[^|]*(?:TD-\d+|D171 \(6\))[^|]*");
+            Assert.That(Open.Single(Row => Row[0] == "TD-82")[1], Does.StartWith("**resolved** by D175"));
+            Assert.That(Open.Single(Row => Row[0] == "TD-83")[1], Does.StartWith("**resolved**"));
+            foreach (string[] Row in Open.Where(Row => Row[0] != "TD-82" && Row[0] != "TD-83"))
+            {
+                Assert.That(Row[1], Does.StartWith("open"), Row[0]);
+                Assert.That(Row[2], Does.StartWith("no"), Row[0] + " does not block v0.5.0");
+            }
+            // and the debt's index agrees with each
+            string Debt = Read("docs", "ai-context", "technical-debt.md");
+            foreach (string Item in new[] { "TD-50", "TD-54", "TD-55", "TD-07", "TD-79", "TD-49", "TD-77", "TD-78" })
+            {
+                string Row = Debt.Split('\n').Single(L => L.StartsWith("| " + Item + " |", StringComparison.Ordinal));
+                Assert.That(Row.Split('|')[4].Trim(), Does.StartWith("open"), Item + " is open in the index");
+            }
+            foreach (string Item in new[] { "TD-82", "TD-83" })
+            {
+                string Row = Debt.Split('\n').Single(L => L.StartsWith("| " + Item + " |", StringComparison.Ordinal));
+                Assert.That(Row.Split('|')[4].Trim(), Is.EqualTo("resolved"), Item + " is resolved in the index");
+            }
+        }
+
+        // ---- the notes' draft ----
+
+        [Test]
+        public void TheNotesDraft_IsAFragment_ThatSaysWhatChanged_AndClaimsNothingItCannot()
+        {
+            string Draft_ = Draft();
+            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.5.0` is not released, no candidate exists"));
+            string Fragment_ = Fragment();
+            string[] Lines = Fragment_.Split('\n');
+            Assert.That(Lines[0], Is.EqualTo("## What's new in 0.5.0"));
+            foreach (string Heading in new[] { "### The Monitoring's requests always end", "### Search-file values that mean what they say", "### Less repeated work",
+                "### A warning when the campground data is behind", "## How this version was checked", "## Known limitations", "## Questions and problems" })
+            {
+                Assert.That(Lines, Does.Contain(Heading), "the draft has " + Heading);
+            }
+            // what it must say: the seven statements
+            Assert.That(Fragment_, Does.Contain("at most three times").And.Contain("tried again every 30 seconds without end")
+                .And.Contain("one failing month no longer holds back your other searches")
+                .And.Contain("whose `campgroundID` is empty is skipped by the Monitoring")
+                .And.Contain("missing from a search file, or below 1, is searched as 1")
+                .And.Contain("is the same day on every computer")
+                .And.Contain("once, and only for the campsites it needs")
+                .And.Contain("could not be matched").Or.Contain("doesn't have"));
+            Assert.That(Fragment_, Does.Contain("campsites that Campertron's copy of the campground list doesn't have").And.Contain("refreshing the campground data may add them"));
+            // what it must not: a fragment's rules, an internal name, a measured speed, anything observed from recreation.gov,
+            // a narrative for upgrading, an incident, a publication
+            Assert.That(Lines.Where(L => L.StartsWith("# ", StringComparison.Ordinal) || new[] { "## Downloads", "## Docker", "## Verify your download",
+                "## Compatibility with older versions" }.Contains(L)), Is.Empty, "nothing the workflow generates");
+            Assert.That(Lines.Where(L => Regex.IsMatch(L, @"^#+ .*(Upgrading|Going back)")), Is.Empty, "no upgrade or way back");
+            Assert.That(Regex.Matches(Fragment_, @"\bD\d{2,3}\b|\bTD-\d+\b|\bPR ?\d\b|\bPR ?#\d+|#\d{2,3}\b|\bphase \d+\w?\b|§[A-Z]{1,2}\b|\bER-\d+\b|\bS[AF]-\d{2}\b|\bV050\b|\b(DS|RV|RF|CV|LE|CN)\d{2}\b|\bNetLog\b|\bBrowserGuard\b|\bCI\b")
+                .Select(M => M.Value), Is.Empty, "no internal name");
+            Assert.That(Regex.Matches(Fragment_, @"\b\d+(\.\d+)? ?(%|percent|times (faster|less|fewer)|x faster)|\b(twice|half) as\b|\b\d+ ?(ms|milliseconds|MB|megabytes)\b", Loose).Select(M => M.Value), Is.Empty,
+                "no measured speed or size of the improvement");
+            Assert.That(Regex.Matches(Fragment_, @"\b(upgrad\w*|downgrad\w*|roll(ing|ed)? ?back|migrat\w*)\b", Loose).Select(M => M.Value), Is.Empty, "no narrative for upgrading or going back");
+            Assert.That(Regex.Matches(Fragment_, @"\b0\.5\.0 (is|was) (now )?(published|released|available|out)\b|\bnow available\b|\bdownload (it|0\.5\.0) (now|today)\b", Loose).Select(M => M.Value), Is.Empty,
+                "no claim that the version is published");
+            Assert.That(Regex.Matches(Fragment_, @"Campertron(Console|GUI)-\S+\.(zip|tar\.gz)|\*\*(Pre-release version|Stable release)\.\*\*").Select(M => M.Value), Is.Empty);
+            string Checked = Part(Fragment_, "How this version was checked");
+            Assert.That(Checked, Does.Contain("only as local stand-ins").And.Contain("was invented for the test: none was observed from recreation.gov").And.Contain("No supported size and no speed is promised"));
+            Assert.That(Regex.Matches(Checked, @"\b(a person|the maintainer|by hand|personally)\b", Loose).Select(M => M.Value), Is.Empty, "no person's test is claimed before one happened");
+            Assert.That(Regex.IsMatch(Fragment_, "[^\n]\n$"), Is.True, "the fragment ends with one newline");
+            Assert.That(Fragment_, Does.EndWith("Campertron is not affiliated with or endorsed by Recreation.gov. It finds openings; you book them on recreation.gov.\n"));
+
+            // every statement of the fragment has its row in the review
+            List<string[]> Claims = Rows(Part(Review(), "The release notes' claims"), "[A-Z`][^|]*").Where(Row => Row[0] != "The draft says").ToList();
+            Assert.That(Claims.Count, Is.EqualTo(10));
+            Assert.That(Claims.Select(Row => Row[1]), Has.All.Match(@"^D17[2-5]; "), "each claim names the decision and the tests that hold it");
+        }
+
+        // ---- the candidate plan ----
+
+        [Test]
+        public void TheCandidatePlan_IsAPlan_InWhichNothingIsPassed()
+        {
+            string Plan_ = Plan();
+            Assert.That(Plan_, Does.Contain("Authority: current, a **plan**.").And.Contain("Nothing in it has been run, no candidate exists, and the plan authorizes none")
+                .And.Contain("The tables below mark nothing passed."));
+            List<string[]> Items = Rows(Plan_, @"CV\d{2}");
+            Assert.That(Items.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 18).Select(N => "CV" + N.ToString("00"))));
+            Assert.That(Items.Select(Row => Row.Length).Distinct(), Is.EqualTo(new[] { 3 }), "each item is what to do and what to look for: no column for a result yet");
+            Assert.That(Regex.Matches(Plan_, @"\|\s*(passed|pass|ok|done|✓|yes)\s*\|", Loose).Select(M => M.Value), Is.Empty, "nothing is marked passed");
+            // its rules: the candidate's own downloads, an empty settings folder, recreation.gov only as a user asks it, no
+            // real notification without its own approval, no macOS claim without a Mac
+            Assert.That(Plan_, Does.Contain("never a source build").And.Contain("A fresh, empty settings folder made for the test")
+                .And.Contain("No test tries to make recreation.gov fail").And.Contain("**No real email or ntfy notification is sent** unless that is separately approved")
+                .And.Contain("No macOS result is claimed without a real Mac").And.Contain("A finding does not change the candidate"));
+            // what the instruction asked the plan to cover
+            foreach (string Subject in new[] { "SHA256SUMS.txt", "--version", "the interactive console", "the classic console", "the web UI", "**New search**", "without a campground",
+                "`consecutiveDays`", "`yyyy-MM-dd`", "Stay at one campsite without moving", "**Start** the Monitoring", "months were not checked", "**Stop**", "**Restart**",
+                "could not be matched to Campertron's campground data", "Refresh the campground data", "**Export**", "**Import**", "container image", "Beam between a Linux and a Windows computer" })
+            {
+                Assert.That(Plan_, Does.Contain(Subject), "the plan covers " + Subject);
+            }
+            Assert.That(Items.Single(Row => Row[0] == "CV18")[2], Does.StartWith("**Not planned:**"), "Beam is run only if a change warrants it");
+        }
+
+        // ---- the repository: nothing of v0.5.0 is published, tagged or versioned ----
+
+        [Test]
+        public void NoFragment_NoVersion_AndNoUserDocument_PresentsV050AsPublished()
+        {
+            string Notes = DocumentationTests.Repo(".github", "release-notes");
+            Assert.That(Directory.GetFiles(Notes).Select(Path.GetFileName), Has.None.Contains("0.5"), "no curated fragment for v0.5.0 yet: its own pull request, last before the tag");
+            // the version comes only from the tag: no project file or workflow names 0.5.0
+            var Named = new List<string>();
+            foreach (string Pattern in new[] { "*.csproj", "*.props", "*.targets", "*.yml", "Dockerfile", "global.json" })
+            {
+                foreach (string File_ in Directory.GetFiles(DocumentationTests.Repo(), Pattern, SearchOption.AllDirectories)
+                    .Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj|node_modules|\\.git)/")))
+                {
+                    //(a comment may name the pull request series a line was written for)
+                    Named.AddRange(File.ReadAllLines(File_).Where(L => Regex.IsMatch(L, @"\b0\.5\.0\b") && !L.TrimStart().StartsWith("<!--", StringComparison.Ordinal) && !L.TrimStart().StartsWith("#", StringComparison.Ordinal))
+                        .Select(L => Path.GetFileName(File_) + ": " + L.Trim()));
+                }
+            }
+            Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.5.0");
+            // the README, the guides and the site name no version but the published one, and the site says nothing of the new warning
+            string Readme = Read("README.md");
+            Assert.That(Regex.Matches(Readme, @"\b0\.5(\.0)?\b").Select(M => M.Value), Is.Empty, "the README names the published release only");
+            foreach (string Guide in Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly))
+            {
+                Assert.That(Regex.Matches(File.ReadAllText(Guide), @"\bv?0\.5(\.0)?\b").Select(M => M.Value), Is.Empty, Path.GetFileName(Guide) + " names no unpublished version");
+            }
+            string Site = File.ReadAllText(DocumentationTests.Repo("site", "index.html"));
+            Assert.That(Regex.Matches(Site, @"\b0\.5\.0\b|could not be matched|months were not checked").Select(M => M.Value), Is.Empty, "the site is unchanged by v0.5.0's work");
+
+            // the guides say the new sentences in the product's own words
+            string Fixed = CampertronLibrary.function.RecDotOrg.data.UnmatchedCampsiteWording.Text(new[] { new CampertronLibrary.function.RecDotOrg.data.UnmatchedCampground("0", 2) })!;
+            string Trouble = Read("docs", "troubleshooting.md");
+            Assert.That(Fixed, Does.Contain("could not be matched to Campertron's campground data"));
+            Assert.That(Trouble, Does.Contain("could not be matched to Campertron's campground data").And.Contain("Refresh").And.Contain("at most three"));
+            Assert.That(Read("docs", "searches.md"), Does.Contain("could not be matched"));
+            Assert.That(Read("docs", "notifications.md"), Does.Contain("at most three"));
+            // and none of what the guides must not hold
+            foreach (string Guide in new[] { "troubleshooting.md", "searches.md", "notifications.md" })
+            {
+                string Text = Read("docs", Guide);
+                Assert.That(Regex.Matches(Text, @"\bNetLog\b|\bBrowserGuard\b|\ballocat\w+\b|\bnegative control\b|\bCI ?#\d+|\broll(ing|ed)? ?back\b|\bupgrad\w+ from\b|\bobserved from recreation\.gov\b", Loose)
+                    .Select(M => M.Value), Is.Empty, Guide);
+            }
+        }
+    }
+}

@@ -12,9 +12,13 @@ namespace CampertronUnitTests.function.RecDotOrg.search
     // The no-argument console's Search as it was before v0.4.0's phase 14, kept as the parity tests' reference: the
     // ForceSearch branch of Load.RunConsoleSearch with Load.Preload, Load.Prepare and the report of Load.PostProcess
     // (Load.ReportResults for an output that is not a monitoring), transcribed from master 11a3b82 call for call, without
-    // the menu's tail after the output (the key wait and the menu again). It runs the console's own request path
-    // (RunningData.Host null: AvailabilityApi.GetWebApiData through AvailabilityApi.ConsoleDownload, its unlimited
-    // retries and its answer to a block). Test code only; the product's Search runs on CampsiteSearch since phase 14
+    // the menu's tail after the output (the key wait and the menu again). Test code only; the product's Search runs on
+    // CampsiteSearch since phase 14.
+    // Until v0.5.0's PR 5 it also ran the console's own request path of then (AvailabilityApi.GetWebApiData through
+    // AvailabilityApi.ConsoleDownload: unlimited retries, its own answer to a block). No production code reached that
+    // loop any more and it is gone (TD-82), so the reference asks for its months through the shared bounded fetch, as
+    // every search does (a SearchHost of its own over the tests' transport): what it still pins is the former run and
+    // report, call for call, not the former requests
     internal static class LegacyConsoleSearch
     {
         internal static void Run(CampertronInternalConfig InternalConfig)
@@ -28,6 +32,10 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             List<CampertronConfig> CampertronConfigFiles = Yaml.CampertronConfigGetConfigs(InternalConfig.ConfigPath!);
             //Load.Prepare
             RunningData RunData = Load.PrepareRun(InternalConfig, CampertronConfigFiles, ConsoleUi.Status);
+            //its months: the shared bounded fetch with the console Search's own options (the tests' transport)
+            SearchHostOptions Requests = ConsoleSearch.RunOptions();
+            RunData.Host = new SearchHost(Requests, Requests.Transport ?? throw new InvalidOperationException("the reference needs the tests' transport"),
+                CancellationToken.None, null, Array.Empty<(string, SearchState)>());
             if (InternalConfig.GeneralConfig?.OutputTo != OutputType.UnitTest)
             {
                 Load.WriteScope(InternalConfig, CampertronConfigFiles);
@@ -51,9 +59,9 @@ namespace CampertronUnitTests.function.RecDotOrg.search
         }
     }
 
-    // recreation.gov in memory for both request paths: the shared search's transport (Send: the status and the body) and
-    // the console's download seam (Download: the body only, whatever the status, as AvailabilityApi.ConsoleDownload reads
-    // it). Every month of a campground the fixture prepared has the same deterministic availability unless a URL is
+    // recreation.gov in memory: the shared search's transport (Send: the status and the body) and the tests' download
+    // seam (Download: the body only, whatever the status; AvailabilityApi.ConsoleDownload, which nothing of a manual
+    // search calls). Every month of a campground the fixture prepared has the same deterministic availability unless a URL is
     // scripted; a script's answers are given in order, its last one again and again. Every request is recorded in order
     internal sealed class GovStandIn
     {

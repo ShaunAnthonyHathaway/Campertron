@@ -5,11 +5,13 @@ using CampertronLibrary.function.RecDotOrg.data;
 using CampertronLibrary.function.RecDotOrg.search;
 
 // The required test suite never reaches the network (GS1, decision D45; TD-01): every test answers recreation.gov through
-// a seam (the console's AvailabilityApi.ConsoleDownload, the interactive search's SearchTransport) or a stand-in on the
-// loopback address. This assembly-wide fixture enforces it. Every HttpClient of the test process gets a proxy that lets
-// only loopback addresses through and records anything else (sending it to a closed local port, so it fails at once),
-// and the console's download seam records any URL that is not a loopback one (answering with an empty month, so the
-// console's unbounded retry never hangs a run). Since v0.4.0's phase 14 the no-argument console's Search requests through
+// a seam (the tests' AvailabilityApi.ConsoleDownload, from which a monitoring's check of a test is answered in memory, and
+// the shared search's SearchTransport) or a stand-in on the loopback address. This assembly-wide fixture enforces it.
+// Every HttpClient of the test process gets a proxy that lets only loopback addresses through and records anything else
+// (sending it to a closed local port, so it fails at once), and the download seam records every URL that reaches it
+// without a test's own answer (answering with an empty month). Until v0.5.0's PR 5 that seam was the download of the
+// console's request loop of before the shared search, which is gone (TD-82): nothing requests through it any more, and
+// unreplaced it requests nothing. Since v0.4.0's phase 14 the no-argument console's Search requests through
 // the shared search's transport (ConsoleSearch.RunOptions): a test that gives none gets one that records every request
 // and answers with an empty month. Any record fails the run when the fixture ends.
 [SetUpFixture]
@@ -29,13 +31,8 @@ public class NoLiveNetwork
         OriginalProxy = HttpClient.DefaultProxy;
         HttpClient.DefaultProxy = new LoopbackOnly();
         OriginalDownload = AvailabilityApi.ConsoleDownload;
-        Func<string, string> Download = OriginalDownload;
         AvailabilityApi.ConsoleDownload = Url =>
         {
-            if (Uri.TryCreate(Url, UriKind.Absolute, out Uri? Address) && Address.IsLoopback)
-            {
-                return Download(Url);
-            }
             Reached.Enqueue(Url);
             return EmptyMonth;
         };

@@ -523,6 +523,31 @@ namespace CampertronGUITests
             Assert.That(Another.IsCoolingDown, Is.False, "another window (or a restart) does not wait");
         }
 
+        // v0.5.0's PR 5 (V050-D8): campsites recreation.gov's answers name that the campground data does not have are one
+        // warning of the run in the tab, with their count and never an ID of theirs; the results are the campground's own
+        [AvaloniaTest]
+        public void CampsitesTheCampgroundDataDoesNotHave_AreOneWarningOfTheRun_AndTheResultsAreShown()
+        {
+            Folders.Write("Alpha.yaml", ResultsFolders.Search("Alpha", true, SearchBy: "SpecificDates", Dates: "[" + ResultsFolders.Date(3) + "]"));
+            string[] Strangers = { "990000901", "990000902", "990000903" };
+            var Gov = new TestGov { Answer = (Request, _) => new SearchResponse(200, RunProbe.MonthJson(Request.Month, RunProbe.Campsites.Concat(Strangers).ToArray())) };
+
+            ResultsViewModel ViewModel = Results(Folders, Seams(Gov, new ManualTimers()));
+            SearchRunResult Result = Run(ViewModel);
+
+            Assert.That(Result.Status, Is.EqualTo(SearchRunStatus.Completed), "a warning is not a problem of a search");
+            Assert.That(ViewModel.RunIssueLines, Has.Count.EqualTo(1));
+            Assert.That(ViewModel.RunIssueLines[0], Does.StartWith("Warning: 3 campsites in recreation.gov's answers for ").And
+                .EndWith(" could not be matched to Campertron's campground data, so their availability is not shown. Refreshing the campground data may add them."));
+            Assert.That(ViewModel.HasRunIssues, Is.True);
+            ResultSearchViewModel Alpha = ViewModel.ResultSearches.Single();
+            Assert.That((Alpha.Kind, Alpha.Openings), Is.EqualTo((ResultKind.Openings, RunProbe.Campsites.Length)), "the campground's own campsites, as without them");
+            Assert.That(Alpha.IssueLines, Is.Empty);
+            string AllText = string.Join("\n", new[] { ViewModel.StatusText, ViewModel.RunSummary }.Concat(ViewModel.RunIssueLines)
+                .Concat(ViewModel.ResultSearches.SelectMany(S => S.IssueLines.Concat(new[] { S.StatusText, S.MonthsText, S.EmptyText }))));
+            Assert.That(AllText, Does.Not.Contain("9900009"), "no campsite that was not matched is named");
+        }
+
         // ---- the results ----
 
         private ResultsViewModel Present(params SearchResult[] Searches) => Present(SearchRunStatus.Completed, Searches);

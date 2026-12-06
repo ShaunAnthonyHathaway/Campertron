@@ -139,6 +139,38 @@ namespace CampertronGUITests
             Window.Close();
         }
 
+        // v0.5.0's PR 5 (V050-D8): campsites a check's answers name that the campground data does not have are said last
+        // in the tab's line of the last check, with their count and never an ID of theirs; the check's openings, its
+        // email and Camp.History are the campground's own campsites', as without them
+        [AvaloniaTest]
+        public void CampsitesTheCampgroundDataDoesNotHave_AreSaidInTheLastChecksLine_AndTheCheckNotifiesAsWithoutThem()
+        {
+            WriteSearch();
+            Answer = Url => RunProbe.MonthJson(MonthOf(Url), RunProbe.Campsites.Concat(new[] { "990000901", "990000902", "990000903" }).ToArray());
+            var (Window, ViewModel) = ShowWindow();
+            ShowMonitoringTab(Window);
+            MonitoringViewModel Tab = ViewModel.MonitoringTab!;
+            Press(InTab<Button>(Window, "StartMonitoringButton").Command!);
+            Waited.Await();
+            Waiting(ViewModel);
+            Tab.Update();
+            Settle(Window);
+
+            const string Sentence = " could not be matched to Campertron's campground data, so their availability is not shown. Refreshing the campground data may add them.";
+            Assert.That(Tab.CheckSummary, Does.StartWith("Check 1 at 2026-11-26 09:30: 1 search, ").And.Contain("; 1 of 1 email sent. 3 campsites in recreation.gov's answers for ").And.EndWith(Sentence),
+                "the line as without them, then the one sentence");
+            Assert.That(InTab<TextBlock>(Window, "CheckSummaryText").Text, Is.EqualTo(Tab.CheckSummary), "the tab shows it");
+            Assert.That(Tab.CheckSearches.Select(S => S.Title), Is.EqualTo(new[] { "First trip" }));
+            Assert.That(Tab.SelectedRows, Is.Not.Empty, "the check's openings are shown");
+            Assert.That(Emails.Count, Is.EqualTo(1), "the check notified its new openings");
+            Assert.That(Markers(), Is.Not.Empty, "and recorded them");
+            Assert.That(Tab.CheckSummary + string.Join(" ", Markers()), Does.Not.Contain("9900009"), "no campsite that was not matched is named or recorded");
+
+            Press(InTab<Button>(Window, "StopMonitoringButton").Command!);
+            Ended(ViewModel);
+            Window.Close();
+        }
+
         [AvaloniaTest]
         public void Restart_StopsAndStartsAgain_ReadingTheSearchFilesAgain()
         {
