@@ -436,7 +436,11 @@ namespace CampertronUnitTests.function.Base
             string Debt = Read("docs", "ai-context", "technical-debt.md");
             Assert.That((Cells(Debt, "TD-82")[3], Debt.Contains("\n### TD-82\n", StringComparison.Ordinal)), Is.EqualTo(("open", true)));
             Assert.That(Cells(Debt, "TD-54")[3], Does.StartWith("open"));
-            Assert.That(Debt, Does.Not.Contain("| TD-83 |"), "PR 4 records no new item");
+            // (TD-83 is no item of PR 4: a web test's own race that CI #506 met on this pull request's first head, corrected by
+            // its own tests-only pull request and resolved; its record is in the history)
+            Assert.That((Cells(Debt, "TD-83")[3], Debt.Contains("\n### TD-83\n", StringComparison.Ordinal)), Is.EqualTo(("resolved", false)));
+            Assert.That(Read("docs", "ai-context", "history", "technical-debt.md"), Does.Contain("\n### TD-83\n").And.Contain("**Not TD-79:**").And.Contain("CI #506 was never rerun"));
+            Assert.That(Debt, Does.Not.Contain("| TD-84 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
@@ -455,6 +459,18 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Stated, Does.Contain("No request went to recreation.gov").And.Contain("D171 (6)").And.Contain("no native Windows or macOS run")
                 .And.Contain("no supported size is stated"));
 
+            // the stop at CI #506 and what followed: the failed run never rerun, the tests-only correction's completion with
+            // its full identities, the branch brought up to date by a merge, the search's evidence reconfirmed
+            Assert.That(Stated, Does.Contain("CI #506 (47593741020, `pull_request`, attempt 1) failed").And.Contain("CI #506 was never rerun").And.Contain("no occurrence of TD-79"));
+            int Corrected = Array.FindIndex(Lines, L => L.StartsWith("**TD-83 and PR #218's completion** [V]", StringComparison.Ordinal));
+            Assert.That(Corrected, Is.GreaterThan(0), "PR #218's completion is recorded");
+            string Corrective = string.Join("\n", Lines.Skip(Corrected).TakeWhile((L, Index) => Index == 0 || !L.StartsWith("**", StringComparison.Ordinal)));
+            Assert.That(Corrective, Does.Contain("2dc0bde47f6698d4e68618169b4edfd7b98a2a6a").And.Contain("c50d010be5f31e6f3c2ed7e82b800cd331055e0c")
+                .And.Contain("18b21e2b7aab34d686ab8bec195299d474cacee2").And.Contain("b253b196fa803164e821834d8974ec3b2e8849b3")
+                .And.Contain("f7231b29d64d0b3cbd937a5967c4f0a9c1e9eab6").And.Contain("CI #507 (47602249980").And.Contain("CI #508 (47603155712")
+                .And.Contain("attempt 1").And.Contain("nothing published").And.Contain("**TD-83 is resolved**"));
+            Assert.That(Stated, Does.Contain("no rebase, no force push").And.Contain("No code file conflicted").And.Contain("the 18 of PR 1 are in the file exactly as PR #214 wrote them"));
+
             // the correction of §FQ's sentence on the Windows job: a dated note in §FR that quotes the sentence, says what ran
             // where, takes nothing from the product's testing between two computers and claims no macOS; §FQ keeps its text
             // (DocumentationTests pins every record before §FR)
@@ -472,7 +488,8 @@ namespace CampertronUnitTests.function.Base
 
             // the current state: PR #216 complete with its commits, PR #217 this state's, its merge owed to the next record
             string Changes = Section(Current(), "Changes on `master` since `v0.4.0`");
-            Assert.That(Changes, Does.Contain("PR #216 (`0fd8c79`, merged as `9d61158`); §FQ.").And.Contain("PR #217; §FR.").And.Contain("PR #216's in §FR; PR #217's is owed to the next record."));
+            Assert.That(Changes, Does.Contain("PR #216 (`0fd8c79`, merged as `9d61158`); §FQ.").And.Contain("PR #217; §FR.").And.Contain("PR #216's in §FR; PR #217's is owed to the next record.")
+                .And.Contain("PR #218 (`c50d010`, merged as `f7231b2`); TD-83, §FR."));
             Assert.That(Section(Current(), "Open risks"), Does.Contain("**The search's local work (D174, §FR):**").And.Contain("no supported size is stated and no timing promised"));
         }
 
