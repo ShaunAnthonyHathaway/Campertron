@@ -243,10 +243,10 @@ namespace CampertronUnitTests.function.Base
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*$", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            // since D176 the one thing authorized is v0.5.0's candidate (§FT): its one dispatch, Release dry run #217, is done;
-            // PR 1 to PR 5 are complete, the site's update and its one deployment are done (§FO)
-            Assert.That(Authorized.Value, Does.Contain("`v0.5.0`'s candidate only (D176, §FT)").And.Contain("one Release dry run by manual dispatch on `master` (#217, done)")
-                .And.Not.Contain("Pages deployment").And.Not.Contain("PR 5 only"), "the candidate only; no site work, no deployment");
+            // since D177 the one thing authorized is TD-84's correction and one replacement candidate after its merge (§FU);
+            // candidate #217 (D176, §FT) is rejected; PR 1 to PR 5 are complete, the site's update and its one deployment done (§FO)
+            Assert.That(Authorized.Value, Does.Contain("D177 only (§FU): TD-84's correction, PR #221").And.Contain("then one replacement candidate, a Release dry run by manual dispatch on the corrected `master`")
+                .And.Contain("#217 is never tagged or published").And.Not.Contain("Pages deployment").And.Not.Contain("PR 5 only"), "the correction and its candidate only; no site work, no deployment");
             // a final tag, a final release, a publication, GHCR's tags, Latest, a rerun, a deployment, a site change, an announcement
             // and what is deferred are not
             string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A final tag, a final release", StringComparison.Ordinal));
@@ -254,7 +254,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("a deployment").And.Contain("Pages, Cloudflare or DNS").And.Contain("an announcement").And.Contain("a site change")
                 .And.Contain("the deferred V050-D3 to V050-D5").And.Contain("one time captured for a run (D171 (6))").And.Contain("a cache recovery").And.Contain("`v0.6.0`'s work")
                 .And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("Next: Microsoft 365 Copilot's review of candidate #217's report and the maintainer's personal tests of it")
+            Assert.That(Position, Does.Contain("Next: PR #221's merge and post-merge check, then the replacement candidate (D177 (4)); Microsoft 365 Copilot's review of its report and the maintainer's personal tests of it")
                 .And.Contain("Nothing for `v0.4.0` unless a site correction is needed; the public announcement stays deferred"));
         }
 
@@ -437,7 +437,9 @@ namespace CampertronUnitTests.function.Base
             // its own tests-only pull request and resolved; its record is in the history)
             Assert.That((Cells(Debt, "TD-83")[3], Debt.Contains("\n### TD-83\n", StringComparison.Ordinal)), Is.EqualTo(("resolved", false)));
             Assert.That(Read("docs", "ai-context", "history", "technical-debt.md"), Does.Contain("\n### TD-83\n").And.Contain("**Not TD-79:**").And.Contain("CI #506 was never rerun"));
-            Assert.That(Debt, Does.Not.Contain("| TD-84 |"), "PR 4 records no new item");
+            // (nor is TD-84: D177's, the new search's number of people, found later by the personal test of candidate #217)
+            Assert.That(Cells(Debt, "TD-84")[7], Does.Contain("D177"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-85 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
@@ -571,9 +573,10 @@ namespace CampertronUnitTests.function.Base
 
             // the current state: PR #217 complete with its commits, PR #219 this state's, its merge owed to the next record
             string Changes = Section(Current(), "Changes on `master` since `v0.4.0`");
-            // (since D176 PR #219 is complete with its commits, recorded in §FT, and PR #220's merge is owed to the next record)
+            // (since D176 PR #219 is complete with its commits, recorded in §FT; since D177 PR #220 too, recorded in §FU, and
+            // PR #221's merge is owed to the next record)
             Assert.That(Changes, Does.Contain("PR #217 (`28775b5`, merged as `31d6fe4`); §FR.").And.Contain("PR #219 (`a6e1223`, merged as `85c9be4`); §FS.")
-                .And.Contain("PR #219's in §FT; PR #220's is owed to the next record."));
+                .And.Contain("PR #220 (`c1fb060`, merged as `5d66fcc`); §FT.").And.Contain("PR #220's in §FU; PR #221's is owed to the next record."));
             Assert.That(Section(Current(), "Open risks"), Does.Contain("**The campground-data warning (D175, §FS):**").And.Contain("still not shown (TD-50, #15 open)")
                 .And.Contain("TD-82 is resolved (D175): the former loop is removed."));
 
@@ -592,6 +595,48 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("The maintainer's personal tests are pending").And.Contain("No final tag, release or publication of `v0.5.0` exists"));
             Assert.That(Regex.IsMatch(NextStated, @"PR #220\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§FT cannot know its own pull request's checks or merge");
             Assert.That(NextLines.Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§FU"));
+        }
+
+        // ---- v0.5.0's candidate #217 rejected and TD-84 corrected (D177, record §FU) ----
+
+        // the maintainer's personal test of candidate #217 found TD-84: the records say the candidate was created and its
+        // automated validation passed, that only that test was performed, that #217 is rejected and never tagged or published,
+        // and that a replacement follows the correction's merge; §FU has PR #220's completion and claims nothing of PR #221's
+        // own checks or merge; nothing of v0.5.0 is published
+        [Test]
+        public void V050sCandidate217_IsRejected_AndTd84sCorrection_IsRecordedAsWhatItChanged()
+        {
+            string Decisions = Read("docs", "ai-context", "decisions.md");
+            string Row = Decisions.Split('\n').Single(L => L.StartsWith("| D177 |", StringComparison.Ordinal));
+            Assert.That(Row, Does.Contain("gives every new blank search `totalHumans: 1`").And.Contain("read and searched as written, never rewritten")
+                .And.Contain("Candidate #217 rejected for publication, its artifacts kept as evidence").And.Contain("[D177](history/decision-log-d132.md#d177)"));
+            Assert.That(Decisions.Split('\n').Single(L => L.StartsWith("| D176 |", StringComparison.Ordinal)).Split('|')[5].Trim(), Is.EqualTo("D177"));
+            string Debt = Read("docs", "ai-context", "technical-debt.md");
+            Assert.That(Debt.Split('\n').Single(L => L.StartsWith("| TD-84 |", StringComparison.Ordinal)).Split('|')[4].Trim(), Is.EqualTo("open"), "open until PR #221's required checks pass");
+
+            string Current_ = Current();
+            Assert.That(Section(Current_, "Changes on `master` since `v0.4.0`"), Does.Contain("**TD-84's correction: a new search is for one person; candidate #217 rejected** (D177;")
+                .And.Contain("nothing tagged or published): PR #221; §FU."));
+            Assert.That(Section(Current_, "Release blockers"), Does.Contain("failed the maintainer's personal test and is rejected (D177, §FU)")
+                .And.Contain("TD-84 blocks the next release's publication, `v0.5.0`'s, until its correction (PR #221) is merged and a replacement candidate, created after it, passes the maintainer's personal tests"));
+            Assert.That(Regex.Matches(Current_, @"personal tests? (of (candidate )?#217 )?(were |was |are |is )?(passed|accepted)", Loose).Select(M => M.Value), Is.Empty, "no personal test of #217 is claimed passed");
+
+            string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
+            Match Record_ = Regex.Match(Records, @"\n### FU\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            Assert.That(Record_.Success, Is.True, "the record §FU exists");
+            string[] Lines = Record_.Groups[1].Value.Split('\n');
+            string Pr220 = Lines.Single(L => L.StartsWith("**PR #220's completion** [V]", StringComparison.Ordinal));
+            Assert.That(Pr220, Does.Contain("c1fb06096d1d3a1fdb5c2f8bddd00ab14481b3d7").And.Contain("7793bfea1403404dfa16f6bcdd64cc62c37eba39")
+                .And.Contain("5d66fccff3c93e3a438f49dfebfdc4ae4780e545").And.Contain("3fa58e50ac78ec454b516a29c4551ecbf4e4f243")
+                .And.Contain("CI #513 (47648327911").And.Contain("CI #514 (47649197493").And.Contain("attempt 1").And.Contain("no Release dry run").And.Contain("no Pages run"));
+            string Personal = Lines.Single(L => L.StartsWith("**Candidate #217's personal test**", StringComparison.Ordinal));
+            Assert.That(Personal, Does.Contain("its automated validation and local inspection passed").And.Contain("in the desktop GUI (the report names no platform)")
+                .And.Contain("the search returned results only after People was set to 1 by hand"));
+            string Stated = string.Join("\n", Lines.Where(L => !L.StartsWith("| ", StringComparison.Ordinal) && !L.StartsWith("  > ", StringComparison.Ordinal)));
+            Assert.That(Stated, Does.Contain("Only that test was performed and recorded; no item of CV01 to CV18 is claimed passed or failed."));
+            Assert.That(Regex.IsMatch(Stated, @"PR #221\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§FU cannot know its own pull request's checks or merge");
+            Assert.That(Regex.IsMatch(Stated, @"\bv0\.5\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose), Is.False, "nothing of v0.5.0 is published");
+            Assert.That(Lines.Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§FV"));
         }
 
         // ---- the records' links and what they name ----

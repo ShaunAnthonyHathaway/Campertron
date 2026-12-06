@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.VisualTree;
 using Campertron;
 using Campertron.ViewModels;
 using Campertron.Views;
@@ -10,17 +11,28 @@ using static CampertronGUITests.GuiTestHelpers;
 namespace CampertronGUITests
 {
     // TD-66 (D161): the desktop GUI's New search, from the Searches tab's own controls and from Monitoring > Guided setup,
-    // writes the blank search (Yaml.BlankSearchText), and its editor shows it empty: no name, campground or people, today's
-    // window (DaysOut 0), one night across campsites, every day of the week, exact matching, no filter, not enabled. A new
-    // search after another was edited or saved is blank again. The window's stand-ins only: nothing reaches the network.
+    // writes the blank search (Yaml.BlankSearchText), and its editor shows it empty: no name or campground, today's window
+    // (DaysOut 0), one night across campsites, every day of the week, exact matching, no filter, not enabled; since D177
+    // (TD-84) one person, shown in the People box itself. A new search after another was edited or saved is blank again.
+    // The window's stand-ins only: nothing reaches the network.
     public class NewSearchGuiTests : DesktopMonitoringTestBase
     {
         private const string Console = "outputTo: Console\nrefreshRidbDataDayInterval: 30\nlastRidbDataRefresh: 2026-01-01T00:00:00.0000000Z\nautoRefresh: false\n";
 
+        private static T In<T>(Control Root, string Name) where T : Control =>
+            Root.GetVisualDescendants().OfType<T>().SingleOrDefault(c => c.Name == Name) ?? throw new AssertionException(Name + " not found");
+
+        private static void Click(Button Button, MainWindow Window)
+        {
+            Assert.That(Button.IsEffectivelyEnabled, Is.True, Button.Name + " is disabled");
+            Button.Command!.Execute(null);
+            Settle(Window);
+        }
+
         private static void IsShownBlank(SearchFileViewModel Search)
         {
             Assert.That((Search.IsDirty, Search.Session.Candidate), Is.EqualTo((false, (string?)null)), "the editor holds the file as written, unchanged");
-            Assert.That((Search.DisplayName.Text, Search.TotalHumans.Text, Search.SearchValue.Text, Search.ConsecutiveDays.Text), Is.EqualTo((string.Empty, string.Empty, "0", "1")));
+            Assert.That((Search.DisplayName.Text, Search.TotalHumans.Text, Search.SearchValue.Text, Search.ConsecutiveDays.Text), Is.EqualTo((string.Empty, "1", "0", "1")));
             Assert.That((Search.AutoRun.IsChecked, Search.StayAtOneCampsite.IsChecked, Search.Campground.Id), Is.EqualTo((false, false, (string?)null)));
             Assert.That(Search.Weekdays.Select(D => D.IsChecked), Has.All.True);
             Assert.That(Search.Matching.Selected!.Value, Is.EqualTo(FilterMatchMode.Exact));
@@ -87,10 +99,57 @@ namespace CampertronGUITests
             Assert.That(File.ReadAllText(Folders.In("Guided trip.yaml")), Is.EqualTo(Yaml.BlankSearchText()));
             Assert.That(Guided.IsSearchStep, Is.True);
             IsShownBlank(Guided.Search!);
+            Assert.That(In<TextBox>(In<SearchFileView>(View, "GuidedSearchEditor"), "TotalHumansBox").Text, Is.EqualTo("1"), "one person, in the guided editor's own box (D177)");
             Assert.That(Guided.CreatedText, Does.Contain("a blank search").And.Not.Contain("example"));
             Assert.That(DesktopGuidedSetupWording.SearchHelp, Is.EqualTo("Campertron checks the searches that are Enabled (autoRun). Create a search, choose its campground, "
                 + "the dates and the number of people, check Enabled (autoRun) and save it. Its other settings start with every day of the week checked and no filter: change them in the Searches tab."));
             Window.Close();
+        }
+
+        // NG03 (TD-84, D177): the Searches tab's editor shows People 1 in its own box before any edit; Save with People
+        // untouched writes totalHumans: 1; a change reverted with Revert changes, Reload from disk and the file opened in a
+        // new window show 1 again
+        [AvaloniaTest]
+        public void TheSearchesTabsNewSearch_ShowsOnePerson_SavesItUntouched_AndRevertAndReloadKeepIt()
+        {
+            Folders.Write("General.yaml", Console);
+            var (Window, ViewModel) = ShowWindow();
+            Tabs(Window).SelectedIndex = MainWindow.SearchesTabIndex;
+            Settle(Window);
+            SearchesView View = Named<SearchesView>(Window, "SearchesContent");
+            View.FindControl<TextBox>("NewSearchNameBox")!.Text = "Desktop trip";
+            Settle(Window);
+            View.FindControl<Button>("NewSearchButton")!.Command!.Execute(null);
+            Settle(Window);
+            SearchFileView Editor = In<SearchFileView>(View, "SearchEditor");
+            TextBox People = In<TextBox>(Editor, "TotalHumansBox");
+            Assert.That(People.Text, Is.EqualTo("1"), "before any edit");
+
+            In<TextBox>(Editor, "DisplayNameBox").Text = "Desktop trip";
+            Settle(Window);
+            Click(In<Button>(Editor, "SaveButton"), Window);
+            string Saved = File.ReadAllText(Folders.In("Desktop trip.yaml"));
+            Assert.That(Saved, Is.EqualTo(Yaml.BlankSearchText().Replace("displayName:\n", "displayName: Desktop trip\n")), "only the name changed; totalHumans: 1 as created");
+            Assert.That(Yaml.LoadSettingsFile<CampertronConfig>(Folders.In("Desktop trip.yaml")).TotalHumans, Is.EqualTo(1));
+
+            People.Text = "6";
+            Settle(Window);
+            Assert.That(ViewModel.Searches!.SelectedFile!.IsDirty, Is.True);
+            Click(In<Button>(Editor, "RevertButton"), Window);
+            Assert.That(People.Text, Is.EqualTo("1"), "after Revert changes");
+            Click(In<Button>(Editor, "ReloadButton"), Window);
+            Assert.That(In<TextBox>(In<SearchFileView>(View, "SearchEditor"), "TotalHumansBox").Text, Is.EqualTo("1"), "after Reload from disk");
+            Assert.That(File.ReadAllText(Folders.In("Desktop trip.yaml")), Is.EqualTo(Saved), "Revert and Reload write nothing");
+            Window.Close();
+
+            var (Again, AgainModel) = ShowWindow();
+            Tabs(Again).SelectedIndex = MainWindow.SearchesTabIndex;
+            Settle(Again);
+            AgainModel.Searches!.SelectedFile = AgainModel.Searches.Files.Single(F => F.FileName == "Desktop trip.yaml");
+            Settle(Again);
+            Assert.That(In<TextBox>(In<SearchFileView>(Named<SearchesView>(Again, "SearchesContent"), "SearchEditor"), "TotalHumansBox").Text, Is.EqualTo("1"), "opened again");
+            Assert.That(File.ReadAllText(Folders.In("Desktop trip.yaml")), Is.EqualTo(Saved));
+            Again.Close();
         }
     }
 }
