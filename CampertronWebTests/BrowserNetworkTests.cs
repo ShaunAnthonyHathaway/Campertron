@@ -207,6 +207,16 @@ namespace CampertronWebTests
                 // as Chrome leaves it when killed: the events so far, no end
                 return Whole ? Json : Json[..^2] + ",";
             }
+
+            // the log as Chrome has it on disk while it runs, and so after a kill (TD-83): its head ending with the line that
+            // opens its events, then each whole event on a line of its own that ends with a comma, then whatever was being
+            // written (Tail)
+            internal string OnDisk(string Tail = "")
+            {
+                string Whole = Text();
+                string Head = Whole[..Whole.IndexOf(",\"events\":[", StringComparison.Ordinal)] + ",\n\"events\": [\n";
+                return Head + string.Concat(Events.Select(Event => JsonSerializer.Serialize(Event) + ",\n")) + Tail;
+            }
         }
 
         [Test]
@@ -432,6 +442,170 @@ namespace CampertronWebTests
             Assert.That(MidEvent.Complete, Is.False);
             Assert.That(MidEvent.Violations, Is.Empty, "the events before the cut one were read; the cut one was not");
             Assert.That(MidEvent.Loopback, Has.Member("http 127.0.0.1:5000"));
+        }
+
+        // ---- a log without a whole event, and the browsers a test kills on purpose (TD-83) ----
+
+        private const string NotObserved = "so its network was not observed";
+        // a killed browser's log, as the run's record names it, with the kill's evidence: the whole events it held before
+        private const string KilledLog = "CampertronChrome-synthetic/straggler/netlog-0.json";
+        private static readonly BrowserGuardTests.KillEvidence Killed = new(KilledLog, 15);
+        private static List<string> Unexplained(IEnumerable<string> Found) => BrowserGuardTests.NotLeftByAKill(Killed, KilledLog, Found);
+        // the beginning of an event, as a kill leaves one that was being written
+        private const string HalfAnEvent = "{\"params\":{\"url\":\"http://127.0.0.1:50";
+
+        // a log that holds no whole event was not observed, wherever it ended: no file, an empty one, one cut in its head, its
+        // head alone (what a browser killed between its DevTools' port file and its first events leaves; CI run 506) or cut in
+        // its first event. Each is one violation that no kill explains. From its first whole event on, a log is read up to
+        // its last whole one wherever it is cut, so a kill then leaves nothing but what its events say
+        [Test]
+        public void ALogWithoutAWholeEvent_IsNotObserved_WhereverItEnded_AndNoKillExplainsIt()
+        {
+            string Head = new Log().OnDisk();
+            Assert.That(Head, Does.StartWith("{\"constants\":{").And.EndWith("},\n\"events\": [\n"), "the head as Chrome writes it");
+            var Without = new (string What, string Text, string Says)[]
+            {
+                ("an empty file", string.Empty, "the browser's NetLog could not be read, " + NotObserved),
+                ("cut in its head", Head[..(Head.Length / 2)], "the browser's NetLog could not be read, " + NotObserved),
+                ("its head alone", Head, "the browser's NetLog holds no events, " + NotObserved),
+                ("cut in its first event", Head + HalfAnEvent, "the browser's NetLog could not be read, " + NotObserved)
+            };
+            foreach ((string What, string Text, string Says) in Without)
+            {
+                ChromeNetLogReport Read = ChromeNetLog.Parse(Text);
+                Assert.That(Read.Violations, Is.EqualTo(new[] { Says }), What);
+                Assert.That((Read.Complete, Read.Events), Is.EqualTo((false, 0)), What);
+                Assert.That(Unexplained(Read.Violations), Is.EqualTo(Read.Violations), What + ": no kill explains it");
+            }
+            string Nowhere = Path.Join(Path.GetTempPath(), "CampertronNoSuchNetLog-" + Guid.NewGuid().ToString("N") + ".json");
+            List<string> Missing = ChromeNetLog.Read(Nowhere).Violations;
+            Assert.That(Missing, Is.EqualTo(new[] { "the browser's NetLog is missing, " + NotObserved }));
+            Assert.That(Unexplained(Missing), Is.EqualTo(Missing), "a missing log: no kill explains it");
+
+            // from the first whole event on: read, whole events only, wherever the kill cut it
+            Log Loopback() => new Log().Request(1, "http://127.0.0.1:5000/", "1", 0);
+            foreach (string Tail in new[] { string.Empty, HalfAnEvent, "{", "{\"params\":{\"address\":\"203.0.113.9:443\"},\"phase\":1,\"sour" })
+            {
+                ChromeNetLogReport Cut = ChromeNetLog.Parse(Loopback().OnDisk(Tail));
+                Assert.That((Cut.Complete, Cut.Events, Cut.Violations.Count), Is.EqualTo((false, 2, 0)), "cut after two whole events, then: " + Tail);
+                Assert.That(Cut.Loopback, Has.Member("http 127.0.0.1:5000"));
+            }
+        }
+
+        // what a kill explains: in the killed browser's own log, with the kill's evidence, a documented residual whose outcome
+        // the cut log does not hold, and nothing else. Not the same request in a whole log (a closed browser's), not anything
+        // beyond loopback the cut log does hold, not a residual out of another of its rules; and nothing at all in another
+        // browser's log or without the evidence (the events the killed browser's log held before the kill)
+        [Test]
+        public void AKill_ExplainsOnlyADocumentedResidualItLeftOpen_InTheKilledBrowsersOwnLog_WithItsEvidence()
+        {
+            ChromeNetLog.ResidualRequest Account = ChromeNetLog.Residuals[0];
+            List<string> LeftOpen = ChromeNetLog.Parse(new Log().Residual(1, Account, Error: null).OnDisk()).Violations;
+            Assert.That(LeftOpen, Has.Count.EqualTo(1));
+            Assert.That(LeftOpen[0], Does.StartWith("the documented residual ").And.EndWith("the log was cut short before its outcome: no evidence of its refusal or of its cancellation at the close"));
+            Assert.That(Unexplained(LeftOpen), Is.Empty, "a residual the kill left open");
+            // the wrong browser: the instance's own log, another instance's, a name that only begins alike
+            foreach (string Another in new[] { "CampertronChrome-synthetic/netlog-0.json", "CampertronChrome-another/straggler/netlog-0.json", KilledLog + ".json", string.Empty })
+            {
+                Assert.That(BrowserGuardTests.NotLeftByAKill(Killed, Another, LeftOpen), Is.EqualTo(LeftOpen), "one browser's kill explains nothing in another's log: " + Another);
+            }
+            // no evidence: the log held no whole event before the kill
+            foreach (int Held in new[] { 0, -1 })
+            {
+                Assert.That(BrowserGuardTests.NotLeftByAKill(new BrowserGuardTests.KillEvidence(KilledLog, Held), KilledLog, LeftOpen), Is.EqualTo(LeftOpen), "a kill without its evidence explains nothing");
+            }
+
+            List<string> InAWholeLog = ChromeNetLog.Parse(new Log().Residual(1, Account, Error: null).Text()).Violations;
+            Assert.That(InAWholeLog, Has.Count.EqualTo(1));
+            Assert.That(Unexplained(InAWholeLog), Is.EqualTo(InAWholeLog), "a whole log is no killed browser's");
+
+            List<string> Beyond = ChromeNetLog.Parse(new Log().Residual(1, Account, Error: null).Add("TCP_CONNECT_ATTEMPT", 2, 1, new { address = "203.0.113.9:443" }).OnDisk()).Violations;
+            Assert.That(Beyond, Has.Count.EqualTo(2));
+            Assert.That(Unexplained(Beyond), Is.EqualTo(new[] { "a TCP connect to 203.0.113.9:443" }), "what a cut log holds beyond loopback stays");
+
+            List<string> OtherMethod = ChromeNetLog.Parse(new Log().Residual(1, Account, Error: null, Method: "GET").OnDisk()).Violations;
+            Assert.That(OtherMethod, Has.Count.EqualTo(1));
+            Assert.That(Unexplained(OtherMethod), Is.EqualTo(OtherMethod), "a residual out of another rule");
+        }
+
+        // a log while its browser writes it: it holds an event only once a whole one is on disk; the wait for that moment
+        // returns then with the events it holds, fails at its bound with what the log was, and fails for a browser that ended
+        // by itself, whatever its log holds (such a browser was not killed by the test)
+        [Test]
+        public async Task TheWaitForAFirstEvent_ReturnsOnceAWholeOneIsOnDisk_AndFailsAtItsBoundOrForABrowserThatEnded()
+        {
+            // how long this test waits for the wait itself: a wait that no longer ends fails here, not at the run's watchdog
+            TimeSpan Patience = TimeSpan.FromSeconds(20);
+            string Folder = NewFolder();
+            Directory.CreateDirectory(Folder);
+            string File_ = Path.Join(Folder, "netlog-0.json");
+            try
+            {
+                string Head = new Log().OnDisk();
+                string Whole = new Log().Request(1, "http://127.0.0.1:5000/", "1", 0).OnDisk();
+                Assert.That(BrowserGuardTests.NetLogSoFar(File_), Is.EqualTo((0, "no file yet")));
+                foreach (string Early in new[] { string.Empty, Head[..(Head.Length / 2)], Head, Head + HalfAnEvent })
+                {
+                    File.WriteAllText(File_, Early);
+                    Assert.That(BrowserGuardTests.NetLogSoFar(File_).Events, Is.Zero, Early.Length + " characters");
+                    Assert.That(BrowserGuardTests.NetLogSoFar(File_).State, Does.EndWith(" characters and no whole event"));
+                }
+
+                // its head alone: the wait goes on; a whole event later: it returns with what the log holds
+                File.WriteAllText(File_, Head);
+                Task<BrowserGuardTests.KillEvidence> Waiting = BrowserGuardTests.AwaitFirstNetLogEvent(Folder, File_, () => false, TimeSpan.FromSeconds(30));
+                await Task.Delay(300);
+                Assert.That(Waiting.IsCompleted, Is.False, "no event yet: still waiting");
+                File.WriteAllText(File_, Whole + HalfAnEvent);
+                Assert.That(await Waiting.WaitAsync(Patience), Is.EqualTo(new BrowserGuardTests.KillEvidence(Path.GetFileName(Folder) + "/netlog-0.json", 2)),
+                    "this log, as the run's record names it, and its two whole events, not the one being written");
+                // a log in a folder inside the instance's (another browser's of it) is named with that folder
+                string Inner = Path.Join(Folder, "straggler", "netlog-0.json");
+                Directory.CreateDirectory(Path.GetDirectoryName(Inner)!);
+                File.WriteAllText(Inner, Whole);
+                Assert.That((await BrowserGuardTests.AwaitFirstNetLogEvent(Folder, Inner, () => false, TimeSpan.FromSeconds(30)).WaitAsync(Patience)).Instance,
+                    Is.EqualTo(Path.GetFileName(Folder) + "/straggler/netlog-0.json"));
+                Assert.That(BrowserGuardTests.NetLogSoFar(File_), Is.EqualTo((2, "whole events")));
+
+                // its bound: a log that never gets an event is not waited for longer, and is not judged
+                File.WriteAllText(File_, Head);
+                Assert.That(async () => await BrowserGuardTests.AwaitFirstNetLogEvent(Folder, File_, () => false, TimeSpan.FromMilliseconds(200)).WaitAsync(Patience),
+                    Throws.InstanceOf<AssertionException>().With.Message.Contains("held no whole event within 0.2 s (" + Head.Length + " characters and no whole event)"));
+                File.Delete(File_);
+                Assert.That(async () => await BrowserGuardTests.AwaitFirstNetLogEvent(Folder, File_, () => false, TimeSpan.FromMilliseconds(200)).WaitAsync(Patience),
+                    Throws.InstanceOf<AssertionException>().With.Message.Contains("(no file yet)"));
+
+                // a browser that ended by itself: never taken for a killed one, with or without events in its log
+                File.WriteAllText(File_, Head);
+                Assert.That(async () => await BrowserGuardTests.AwaitFirstNetLogEvent(Folder, File_, () => true, TimeSpan.FromSeconds(30)).WaitAsync(Patience),
+                    Throws.InstanceOf<AssertionException>().With.Message.Contains("ended by itself before the test's kill"));
+                File.WriteAllText(File_, Whole);
+                Assert.That(async () => await BrowserGuardTests.AwaitFirstNetLogEvent(Folder, File_, () => true, TimeSpan.FromSeconds(30)).WaitAsync(Patience),
+                    Throws.InstanceOf<AssertionException>().With.Message.Contains("ended by itself before the test's kill (its NetLog: whole events)"));
+            }
+            finally
+            {
+                Directory.Delete(Folder, true);
+            }
+        }
+
+        // a kill without its evidence (the whole events the browser's log held before it) is not judged: the browser is ended
+        // all the same, and nothing found in its log is taken for the kill's or taken back
+        [Test]
+        public void AKillWithoutItsEvidence_IsNotJudged_ThoughTheBrowserIsEnded()
+        {
+            foreach (int Held in new[] { 0, -1 })
+            {
+                bool Ended = false;
+                Assert.That(async () => await BrowserGuardTests.KilledOnPurpose(() => { Ended = true; return Task.CompletedTask; }, new BrowserGuardTests.KillEvidence(KilledLog, Held)),
+                    Throws.InstanceOf<AssertionException>().With.Message.Contains("a kill is judged only when the browser's NetLog held a whole event before it (TD-83)"));
+                Assert.That(Ended, Is.True, "the browser was ended");
+            }
+            // with its evidence, and nothing found: judged, and nothing to take back
+            bool Closed = false;
+            Assert.That(async () => await BrowserGuardTests.KilledOnPurpose(() => { Closed = true; return Task.CompletedTask; }, Killed, "CampertronChrome-synthetic/netlog-0.json"), Throws.Nothing);
+            Assert.That(Closed, Is.True);
+            Assert.That(BrowserNetwork.Of(KilledLog), Is.Empty, "a synthetic instance is never in the run's record");
         }
 
         // ---- the sink of the processes the tests start ----

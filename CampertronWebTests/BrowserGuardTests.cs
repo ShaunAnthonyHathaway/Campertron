@@ -169,7 +169,10 @@ namespace CampertronWebTests
         }
 
         // a process of this instance that outlives its browser (D109's leak: here another Chrome started inside the instance's
-        // folder, not a child of it) is stopped when the instance ends, and its own NetLog is judged too
+        // folder, not a child of it) is stopped when the instance ends, and its own NetLog is judged too.
+        // Since TD-83 the instance's end begins only once the straggler's NetLog holds a whole event: its DevTools' port file
+        // says that it listens, not that its network service has written anything, and a straggler killed in between leaves
+        // a log without an event, which the judge rightly calls not observed (CI run 506)
         [Test]
         public async Task AProcessOfThisInstanceThatOutlivesItsBrowser_IsStoppedWithIt_AndItsNetLogJudged()
         {
@@ -178,22 +181,35 @@ namespace CampertronWebTests
             Chrome B = await Chrome.Start();
             (string Folder, string? Binaries) = (B.Folder, B.Binaries);
             string Straggler = Path.Join(Folder, "straggler");
-            using Process Other = Process.Start(ChromeLaunch.Info(Chrome.Require(), Straggler, 0, "about:blank"))!;
-            Other.OutputDataReceived += (_, _) => { };
-            Other.ErrorDataReceived += (_, _) => { };
-            Other.BeginOutputReadLine();
-            Other.BeginErrorReadLine();
-            var Clock = Stopwatch.StartNew();
-            while (!File.Exists(Path.Join(Straggler, "profile", "DevToolsActivePort")) && Clock.Elapsed < TimeSpan.FromSeconds(30))
+            try
             {
-                await Task.Delay(50);
+                using Process Other = Process.Start(ChromeLaunch.Info(Chrome.Require(), Straggler, 0, "about:blank"))!;
+                Other.OutputDataReceived += (_, _) => { };
+                Other.ErrorDataReceived += (_, _) => { };
+                Other.BeginOutputReadLine();
+                Other.BeginErrorReadLine();
+                var Clock = Stopwatch.StartNew();
+                while (!File.Exists(Path.Join(Straggler, "profile", "DevToolsActivePort")) && Clock.Elapsed < TimeSpan.FromSeconds(30))
+                {
+                    await Task.Delay(50);
+                }
+                Assert.That(Chrome.ProcessesOf(Straggler, Binaries), Does.Contain(Other.Id), "the straggler runs: the browser this test started, with its folder");
+                Assert.That(Chrome.ProcessesOf(Folder, Binaries), Does.Contain(Other.Id).And.Contain(B.Pid), "a process of this instance (its folder is inside), beside the instance's own");
+                KillEvidence Kill = await AwaitFirstNetLogEvent(Folder, Path.Join(Straggler, "netlog-0.json"), () => Other.HasExited, FirstEventBound);
+                Assert.That(Kill.Instance, Is.EqualTo(Path.GetFileName(Folder) + "/straggler/netlog-0.json"), "the straggler's own log, as the run's record names it");
+                Assert.That(Other.HasExited, Is.False, "the straggler still runs when the instance's end begins: nothing but that end stops it");
+                // the harness kills the straggler (a leftover is stopped, not closed): its log is cut
+                await KilledOnPurpose(() => B.DisposeAsync().AsTask(), Kill, Path.GetFileName(Folder) + "/netlog-0.json");
+                Assert.That(Other.WaitForExit(5000), Is.True, "the straggler was stopped");
+                Assert.That(Other.ExitCode, Is.EqualTo(128 + 9), "stopped by a kill (SIGKILL), the harness's: it neither closed nor ended by itself");
+                Assert.That(Chrome.ProcessesOf(Folder, Binaries), Is.Empty);
+                Assert.That(Directory.Exists(Folder), Is.False);
             }
-            Assert.That(Chrome.ProcessesOf(Straggler, Binaries), Is.Not.Empty, "the straggler runs, a process of this instance (its folder is inside)");
-            // the harness kills the straggler (a leftover is stopped, not closed): its log is cut
-            await KilledOnPurpose(() => B.DisposeAsync().AsTask(), Path.GetFileName(Folder) + "/straggler/netlog-0.json", Path.GetFileName(Folder) + "/netlog-0.json");
-            Assert.That(Other.WaitForExit(5000), Is.True, "the straggler was stopped");
-            Assert.That(Chrome.ProcessesOf(Folder, Binaries), Is.Empty);
-            Assert.That(Directory.Exists(Folder), Is.False);
+            catch
+            {
+                await EndAfterAFailure(B);
+                throw;
+            }
             Assert.That(BrowserNetwork.Instances, Is.EqualTo(Read + 2), "both NetLogs were judged");
         }
 
@@ -231,28 +247,115 @@ namespace CampertronWebTests
 
         // a browser a test kills on purpose: its log is cut, and a residual request the kill left open has no evidence of its
         // refusal or of its cancellation at the close (D153), so the judge finds it and the dispose fails; that alone may be
-        // found in the killed browser's log, nothing in another, and the test takes back only that
-        internal static async Task KilledOnPurpose(Func<Task> Dispose, string Killed, params string[] Others)
+        // found in the killed browser's log, nothing in another, and the test takes back only that.
+        // Since TD-83 a kill is judged only with its evidence, the killed browser's own log and the whole events it held
+        // before the kill (AwaitFirstNetLogEvent's): a log with a whole event is read up to its last one wherever it is cut, so a
+        // log the judge could not observe (missing, unreadable or without an event) is never a kill's doing and is taken back
+        // by nobody, and the evidence of one browser explains nothing in another's log
+        internal static async Task KilledOnPurpose(Func<Task> Dispose, KillEvidence Kill, params string[] Others)
         {
+            AssertionException? Failed = null;
             try
             {
                 await Dispose();
             }
             catch (AssertionException Caught)
             {
-                Assert.That(Caught.Message, Does.StartWith("Chrome reached beyond loopback (TD-75): "));
+                Failed = Caught;
+            }
+            // the browser is ended either way; without the evidence nothing of it is judged as a kill's or taken back
+            Assert.That(Kill.Events, Is.GreaterThan(0), "a kill is judged only when the browser's NetLog held a whole event before it (TD-83)");
+            if (Failed != null)
+            {
+                Assert.That(Failed.Message, Does.StartWith("Chrome reached beyond loopback (TD-75): "));
             }
             foreach (string Other in Others)
             {
-                Assert.That(BrowserNetwork.Of(Other), Is.Empty, Other + ": nothing found in a browser that was closed");
+                Assert.That(NotLeftByAKill(Kill, Other, BrowserNetwork.Of(Other)), Is.Empty, Other + ": nothing found in a browser that was closed");
             }
-            foreach (string Found in BrowserNetwork.Of(Killed))
+            Assert.That(NotLeftByAKill(Kill, Kill.Instance, BrowserNetwork.Of(Kill.Instance)), Is.Empty, "the killed browser's log held nothing but a residual the kill left open");
+            BrowserNetwork.Forget(Kill.Instance);
+        }
+
+        // ends an instance after its test's own failure, whatever failed, and what is left of it with it (a straggler too): what
+        // that end finds stays in the run's record, taken back by nobody, so the run's end check fails as well, and the test's
+        // first failure stays the one it says
+        internal static async Task EndAfterAFailure(Chrome Instance)
+        {
+            try
             {
-                Assert.That(Found, Does.StartWith("the documented residual ").And.EndWith("out of its rule: the log was cut short before its outcome: no evidence of its refusal or of its cancellation at the close")
-                    .Or.EqualTo("the browser's NetLog could not be read, so its network was not observed"),
-                    "the killed browser's log held nothing but a residual the kill left open, or was cut where it can't be read");
+                await Instance.DisposeAsync();
             }
-            BrowserNetwork.Forget(Killed);
+            catch (AssertionException)
+            {
+            }
+        }
+
+        // a kill's evidence (TD-83): the killed browser's own log, as the run's record names it, and the whole events it held
+        // before the kill
+        internal sealed record KillEvidence(string Instance, int Events);
+
+        // what the judge found in a browser's log that a kill does not explain: in the killed browser's own log, with the kill's
+        // evidence, everything but a documented residual whose outcome the cut log does not hold; in any other log, or without
+        // the evidence, everything
+        internal static List<string> NotLeftByAKill(KillEvidence Kill, string Instance, IEnumerable<string> Found) => Found.Where(One =>
+            !(Kill.Events > 0 && string.Equals(Instance, Kill.Instance, StringComparison.Ordinal)
+              && One.StartsWith("the documented residual ", StringComparison.Ordinal)
+              && One.EndsWith("out of its rule: the log was cut short before its outcome: no evidence of its refusal or of its cancellation at the close", StringComparison.Ordinal))).ToList();
+
+        // how long a started browser may take until its NetLog holds its first whole events (TD-83): measured some 40
+        // milliseconds after its DevTools' port file on an idle computer and seconds after its start on a loaded one; bounded
+        // as the browser's own start is (Chrome.Start)
+        internal static readonly TimeSpan FirstEventBound = TimeSpan.FromSeconds(30);
+
+        // a NetLog as far as it is written: the whole events its judge reads from it now (a log still open is a cut one), and
+        // what it is while it has none. Chrome writes the log's head, then its events in batches, each event a line
+        internal static (int Events, string State) NetLogSoFar(string NetLog)
+        {
+            string Text;
+            try
+            {
+                if (!File.Exists(NetLog))
+                {
+                    return (0, "no file yet");
+                }
+                Text = File.ReadAllText(NetLog);
+            }
+            catch (Exception Busy) when (Busy is IOException or UnauthorizedAccessException)
+            {
+                return (0, "not readable now");
+            }
+            ChromeNetLogReport Read = ChromeNetLog.Parse(Text);
+            bool Observed = !Read.Violations.Any(V => V.EndsWith("so its network was not observed", StringComparison.Ordinal));
+            return Observed && Read.Events > 0 ? (Read.Events, "whole events")
+                : (0, Text.Length.ToString(CultureInfo.InvariantCulture) + " characters and no whole event");
+        }
+
+        // waits, bounded, until a running browser's NetLog holds a whole event, and gives the kill's evidence then (TD-83): the
+        // moment from which a kill leaves a log its judge can read. A browser that ended meanwhile was not killed by the test
+        // (whatever its log holds), and one that writes no event within the bound is not judged: both fail here, with what the
+        // log was. InstanceFolder: the folder of the harness's instance the log belongs to (its own, or one inside it)
+        internal static async Task<KillEvidence> AwaitFirstNetLogEvent(string InstanceFolder, string NetLog, Func<bool> Ended, TimeSpan Bound)
+        {
+            var Clock = Stopwatch.StartNew();
+            while (true)
+            {
+                bool Gone = Ended();
+                (int Events, string State) = NetLogSoFar(NetLog);
+                if (Gone)
+                {
+                    Assert.Fail("The browser ended by itself before the test's kill (its NetLog: " + State + "): it was not killed on purpose.");
+                }
+                if (Events > 0)
+                {
+                    return new KillEvidence(Path.GetRelativePath(Path.GetDirectoryName(InstanceFolder)!, NetLog), Events);
+                }
+                if (Clock.Elapsed >= Bound)
+                {
+                    Assert.Fail("The browser's NetLog held no whole event within " + Bound.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture) + " s (" + State + ").");
+                }
+                await Task.Delay(20);
+            }
         }
 
         [Test]
@@ -264,25 +367,43 @@ namespace CampertronWebTests
             // the browser's own process alone, at once (SIGKILL): the harness stops what it left
             Chrome B = await Chrome.Start();
             (string Folder, string? Binaries) = (B.Folder, B.Binaries);
-            await B.Open("about:blank");
-            using (Process Main = Process.GetProcessById(B.Pid))
+            KillEvidence Kill;
+            try
             {
+                await B.Open("about:blank");
+                using Process Main = Process.GetProcessById(B.Pid);
+                // killed without a close, not before its log holds a whole event (TD-83)
+                Kill = await AwaitFirstNetLogEvent(Folder, B.NetLog, () => Main.HasExited, FirstEventBound);
                 Main.Kill(entireProcessTree: false);
                 Main.WaitForExit(5000);
             }
-            await KilledOnPurpose(() => B.DisposeAsync().AsTask(), Path.GetFileName(Folder) + "/netlog-0.json");
+            catch
+            {
+                await EndAfterAFailure(B);
+                throw;
+            }
+            Assert.That(Kill.Instance, Is.EqualTo(Path.GetFileName(Folder) + "/netlog-0.json"));
+            await KilledOnPurpose(() => B.DisposeAsync().AsTask(), Kill);
             Assert.That(Chrome.ProcessesOf(Folder, Binaries), Is.Empty, "its children were stopped");
             Assert.That(Directory.Exists(Folder), Is.False, "its folder is gone");
             // the whole tree at once: its network service never ends its NetLog, which is read as far as it was written
             Chrome C = await Chrome.Start();
             (Folder, Binaries) = (C.Folder, C.Binaries);
-            await C.Open("about:blank");
-            using (Process Main = Process.GetProcessById(C.Pid))
+            try
             {
+                await C.Open("about:blank");
+                using Process Main = Process.GetProcessById(C.Pid);
+                Kill = await AwaitFirstNetLogEvent(Folder, C.NetLog, () => Main.HasExited, FirstEventBound);
                 Main.Kill(entireProcessTree: true);
                 Main.WaitForExit(5000);
             }
-            await KilledOnPurpose(() => C.DisposeAsync().AsTask(), Path.GetFileName(Folder) + "/netlog-0.json");
+            catch
+            {
+                await EndAfterAFailure(C);
+                throw;
+            }
+            Assert.That(Kill.Instance, Is.EqualTo(Path.GetFileName(Folder) + "/netlog-0.json"));
+            await KilledOnPurpose(() => C.DisposeAsync().AsTask(), Kill);
             Assert.That(Chrome.ProcessesOf(Folder, Binaries), Is.Empty);
             Assert.That(Directory.Exists(Folder), Is.False);
             Assert.That(BrowserNetwork.Instances, Is.EqualTo(Read + 2), "both logs were read");

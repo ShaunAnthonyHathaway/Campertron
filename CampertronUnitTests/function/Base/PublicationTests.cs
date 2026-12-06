@@ -370,7 +370,8 @@ namespace CampertronUnitTests.function.Base
             string Debt = Read("docs", "ai-context", "technical-debt.md");
             Assert.That((Cells(Debt, "TD-82")[3], Debt.Contains("\n### TD-82\n", StringComparison.Ordinal)), Is.EqualTo(("open", true)));
             Assert.That(Cells(Debt, "TD-55")[3], Does.StartWith("open"));
-            Assert.That(Debt, Does.Not.Contain("| TD-83 |"), "PR 3 records no new item");
+            // (TD-83 is no item of PR 3: a web test's own race, found by CI #506 on PR 4's pull request and corrected by its own)
+            Assert.That(Cells(Debt, "TD-83")[1], Does.Contain("`BrowserGuardTests`").And.Contain("CI #506"), "TD-83 is the web suite's test, no item of PR 3");
 
             // the record: PR #215's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
