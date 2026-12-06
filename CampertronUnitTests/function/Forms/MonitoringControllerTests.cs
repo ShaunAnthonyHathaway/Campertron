@@ -193,6 +193,31 @@ namespace CampertronUnitTests.function.Forms
                 Does.EndWith(": 4 searches, nothing new to notify. 2 months were not checked (recreation.gov could not be reached; recreation.gov did not answer in time)."));
         }
 
+        // v0.5.0's PR 5 (V050-D8): the last check keeps the check's sentence about campsites the campground data does not
+        // have, and its line (the Monitoring tab's, the monitoring page's and the console's) says it last; a check without
+        // one is the check it was
+        [Test]
+        public void TheLastCheck_KeepsTheChecksSentenceAboutCampsitesThatWereNotMatched()
+        {
+            MonitoringController Controller = NewController();
+            const string Sentence = "2 campsites in recreation.gov's answers for FIXTURE CAMPGROUND could not be matched to Campertron's campground data, so their availability is not shown. " +
+                "Refreshing the campground data may add them.";
+            var Alpha = new CampertronConfig { DisplayName = "Alpha", CampgroundID = "232445", ConsecutiveDays = 1 };
+            MonitoringEvent Report(string? NotMatched) => new MonitoringEvent(MonitoringEventKind.CheckReported)
+            {
+                CheckNumber = 3, SearchCount = 1, Checked = new[] { new MonitoringCheckedSearch(Alpha, OutputStreams.Header("Alpha")) }, CampsitesNotMatched = NotMatched
+            };
+
+            MonitoringControlCheck With = Controller.Snapshot(Report(Sentence));
+            MonitoringControlCheck Without = Controller.Snapshot(Report(null));
+
+            Assert.That((With.CampsitesNotMatched, Without.CampsitesNotMatched), Is.EqualTo((Sentence, (string?)null)));
+            Assert.That(MonitoringWording.CheckSummary(With, false), Does.EndWith(": 1 search, nothing new to notify. " + Sentence));
+            Assert.That(MonitoringWording.CheckSummary(Without, false), Does.EndWith(": 1 search, nothing new to notify."));
+            Assert.That(With.Searches.Select(MonitoringWording.SearchLabel), Is.EqualTo(Without.Searches.Select(MonitoringWording.SearchLabel)), "no search of the check reads differently");
+            Assert.That((With.Searches.Single().StatusText, With.MonthsNotChecked), Is.EqualTo((Without.Searches.Single().StatusText, 0)));
+        }
+
         // TD-65 (D160): the last check's searches (the Monitoring tab's, the monitoring page's and the console's) are read with
         // each search's own stayAtOneCampsite: consecutive stays that may require changing campsites, or stays at one campsite
         [Test]

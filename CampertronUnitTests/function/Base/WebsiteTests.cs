@@ -454,7 +454,7 @@ namespace CampertronUnitTests.function.Base
                     string Readable_ = Readable(Text);
                     Found.AddRange(Regex.Matches(Readable_, @"\b[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}\b|\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{12}\b")
                         .Select(M => Name + ": what looks like a pairing or setup code: " + M.Value));
-                    Found.AddRange(Regex.Matches(Readable_, @"\bD\d{2,3}\b|\bTD-\d+\b|\bPR ?#\d+|§|\bphase \d+|\bER-\d+\b|\b(CI|Pages|Release) (run )?#\d+|\b(RL|PA|SF|PX|DC|PB|WS|RD|CT|MX|PT|EC|HG|SA|SV|MB|CN|LE)-?\d{1,2}[a-z]?\b|\bV050\b|\bai-context\b|\bvalidation record\b|\bdry run\b|\bcandidate\b|\bevidence folder\b|\bstash\b", RegexOptions.IgnoreCase)
+                    Found.AddRange(Regex.Matches(Readable_, @"\bD\d{2,3}\b|\bTD-\d+\b|\bPR ?#\d+|§|\bphase \d+|\bER-\d+\b|\b(CI|Pages|Release) (run )?#\d+|\b(RL|PA|SF|PX|DC|PB|WS|RD|CT|MX|PT|EC|HG|SA|SV|MB|CN|LE|DS|RV|RF|CV)-?\d{1,2}[a-z]?\b|\bV050\b|\bai-context\b|\bvalidation record\b|\bdry run\b|\bcandidate\b|\bevidence folder\b|\bstash\b", RegexOptions.IgnoreCase)
                         .Select(M => Name + ": an internal name: " + M.Value));
                 }
             }

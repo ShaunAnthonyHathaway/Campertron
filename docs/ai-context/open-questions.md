@@ -25,7 +25,7 @@ Each question was a numbered list item, which GitHub renumbered, so most showed 
 | #12 | Does `FacilityAddresses.PostalCode` hold state names? | resolved 2026-11-10 | no | business-rules §8 | [#12](history/open-questions.md#12) |
 | #13 | Is `CalculateAvailableDates`' assumption guaranteed by the API? | open; accepted as an operational consideration (D57) | yes | D57 | [#13](#13) |
 | #14 | recreation.gov's rate limits and terms of use | open; accepted as an operational consideration (D57) | yes | D57 | [#14](#14) |
-| #15 | How old may the embedded database get before a release refreshes it? | partly answered; the refresh policy is undecided; accepted as an operational consideration with TD-50 (D57) | yes | TD-50 | [#15](#15) |
+| #15 | How old may the embedded database get before a release refreshes it? | partly answered; the refresh policy is undecided; accepted as an operational consideration with TD-50 (D57); since D175 a search says when its answers name campsites the data lacks, which sets no policy | yes | TD-50 | [#15](#15) |
 | #16 | Will the GUI reach parity with the console? | answered by the roadmap; CM5, CM6 and GS2 shipped in `v0.1.0` | no | D43, D44, D46 | [#16](history/open-questions.md#16) |
 | #17 | Is the README screenshot `ss6` current? | resolved 2026-11-11 | no | `maintainer-procedures.md` §Refreshing the README screenshots | [#17](history/open-questions.md#17) |
 | #18 | How should the remaining transitive advisories be handled? | closed 2026-11-10 (all resolved, TD-32) | no | TD-32 | [#18](history/open-questions.md#18) |
@@ -149,6 +149,7 @@ The recreation.gov availability endpoint is undocumented in the repo. Are there 
 
 ### #15
 How old may the embedded DB get before it should be refreshed in a release? *Partly answered 2026-11-10:* it was refreshed from the RIDB export of 2026-11-10 (previously 2024-11-18), and the procedure is in maintainer-procedures.md §Refreshing the embedded database. A refresh policy (age or trigger) is still undecided.
+*Since D175 (`v0.5.0`'s PR 5, 2026-12-06, §FS):* a search or a check now says when its answers name campsites the campground data does not have, with their number and the advice to refresh (TD-50, `business-rules.md` §3). That makes old data visible to the user it affects; it sets no policy, refreshes nothing by itself and leaves this question as it is.
 
 ### #21
 Should a DB whose GUI state list contains non-two-letter values, but no omitted tables, be flagged at startup? An example is a future refresh in which an unmappable RIDB value such as `STATE MAPPING BROKEN` belongs to a reservable campground. Today it is deliberately **not** replaced (decision D22), and only the post-refresh `Validate` reports it, which the GUI does not show.

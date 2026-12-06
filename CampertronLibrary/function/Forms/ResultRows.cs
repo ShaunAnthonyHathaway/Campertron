@@ -535,6 +535,16 @@ namespace CampertronLibrary.function.Forms
             return Facts.Count > 0 ? Text + " (" + string.Join(", ", Facts) + ")" : Text;
         }
 
+        // the run's warning about campsites its answers named that the campground data does not have (v0.5.0's PR 5,
+        // V050-D8): one line, written as a warning of the run is, or none
+        internal static IEnumerable<string> NotMatched(IReadOnlyList<CampertronLibrary.function.RecDotOrg.data.UnmatchedCampground> Unmatched)
+        {
+            if (CampertronLibrary.function.RecDotOrg.data.UnmatchedCampsiteWording.Text(Unmatched) is string Text)
+            {
+                yield return "Warning: " + Text;
+            }
+        }
+
         // a configuration diagnostic: fixed text, key names and numbers only (CM3)
         internal static string Diagnostic(ConfigDiagnostic Diagnostic)
         {

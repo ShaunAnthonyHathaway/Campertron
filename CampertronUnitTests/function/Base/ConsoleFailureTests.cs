@@ -541,33 +541,40 @@ namespace CampertronUnitTests.function.Base
             return Steps;
         }
 
+        // the console's answer to a blocked request (AvailabilityApi.ConsoleBlocked: the console Search's, once after its
+        // run, and the console monitoring's): its error, the 5-minute wait, then exit code 1. Until v0.5.0's PR 5 the
+        // console's former request loop gave it too, for each blocked request; that loop is gone (TD-82)
         [Test]
         public void BlockedRequest_KeepsItsMessageAndWait_ThenExitsWithCode1()
         {
-            using var Server = new OneResponseServer("<html><body><h1>Request blocked.</h1></body></html>");
-            RunningData RunData = EmptyRun();
-            AvailabilityEntries Source = null!;
+            string Url = AvailabilityApi.MonthUrl("990001", new DateTime(2027, 1, 1));
 
-            List<string> Steps = RecordBlockedPath(() => AvailabilityApi.GetData(Server.MonthUrl("990001"), ref Source, ref RunData));
+            List<string> Steps = RecordBlockedPath(() => AvailabilityApi.ConsoleBlocked(AvailabilityApi.DescribeRequest(Url)));
 
             Assert.That(Steps, Is.EqualTo(new[] { "wait 00:05:00", "exit 1" }), "the 5-minute wait, then exit code 1");
             Assert.That(Err.ToString().Replace(Environment.NewLine, "\n"), Is.EqualTo(
                 "Error: Blocked by API for exceeding request limit, try again later (campground 990001, January 2027). Campertron waits 5 minutes and then exits.\n"));
-            Assert.That(RunData.SiteData, Is.Empty, "nothing stored from a blocked answer");
         }
 
+        // a month that is delivered, over HTTP from the loopback stand-in through the shared bounded fetch and its own
+        // transport (the one request path there is): stored for the run, with no wait, no exit and nothing written
         [Test]
         public void ADeliveredMonth_NeitherWaitsNorExits()
         {
             using var Server = new OneResponseServer("{\"campsites\":{}}");
             RunningData RunData = EmptyRun();
-            AvailabilityEntries Source = null!;
             string Url = Server.MonthUrl("990002");
+            var Options = new CampertronLibrary.function.RecDotOrg.search.SearchHostOptions();
+            using var Transport = new CampertronLibrary.function.RecDotOrg.search.HttpSearchTransport(Options.MaxResponseBytes);
+            var Host = new CampertronLibrary.function.RecDotOrg.search.SearchHost(Options, Transport.Send, CancellationToken.None, null, Array.Empty<(string, SearchState)>());
+            AvailabilityEntries? Month = null;
 
-            List<string> Steps = RecordBlockedPath(() => AvailabilityApi.GetData(Url, ref Source, ref RunData));
+            List<string> Steps = RecordBlockedPath(() => Month = Host.GetMonth(Url, new CampertronConfig { CampgroundID = "990002" }, new DateTime(2027, 1, 1), RunData));
 
             Assert.That(Steps, Is.Empty);
+            Assert.That(Month, Is.Not.Null, "the month was delivered");
             Assert.That(RunData.SiteData.Keys, Is.EqualTo(new[] { Url }), "the month is stored as before");
+            Assert.That(Host.RequestCounts().Failed, Is.Zero);
             Assert.That(Out.ToString() + Err.ToString(), Is.Empty);
         }
 

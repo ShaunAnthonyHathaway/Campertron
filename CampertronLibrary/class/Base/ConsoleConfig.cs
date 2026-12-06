@@ -98,4 +98,8 @@ public class RunningData
     // own; a monitoring gives each check a new one and drops it when the check ends (MonitoringService), so nothing is
     // kept from one check to the next
     internal CampertronLibrary.function.RecDotOrg.data.CampsiteDetailSet CampsiteDetails { get; set; } = new CampertronLibrary.function.RecDotOrg.data.CampsiteDetailSet();
+    // the campsites this run's answers named that the campground data does not have (v0.5.0's PR 5, V050-D8): counted, each
+    // campsite once, so the run can say once that their availability is not shown. Its lifetime is the campsite details':
+    // a manual run's own; a monitoring gives each check a new one and drops it when the check's searches have ended
+    internal CampertronLibrary.function.RecDotOrg.data.UnmatchedCampsiteSet UnmatchedCampsites { get; set; } = new CampertronLibrary.function.RecDotOrg.data.UnmatchedCampsiteSet();
 }

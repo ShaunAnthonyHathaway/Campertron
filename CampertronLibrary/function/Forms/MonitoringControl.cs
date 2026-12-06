@@ -70,6 +70,9 @@ namespace CampertronLibrary.function.Forms
         // its searches needed it, and why, each reason once in the order met. Never months without availability
         internal int MonthsNotChecked { get; init; }
         internal IReadOnlyList<SearchIssueCode> NotCheckedReasons { get; init; } = Array.Empty<SearchIssueCode>();
+        // the check's sentence about campsites of its answers that the campground data does not have (v0.5.0's PR 5,
+        // V050-D8; MonitoringEvent.CampsitesNotMatched), or null: their availability is not shown, sent or recorded
+        internal string? CampsitesNotMatched { get; init; }
     }
 
     // One moment of the monitoring as a host shows it: nothing in it changes afterwards, and nothing in it is a lock
@@ -687,7 +690,7 @@ namespace CampertronLibrary.function.Forms
             }
             return new MonitoringControlCheck(Volatile.Read(ref _RunGeneration), Event.CheckNumber, _Now(), Event.SearchCount, Event.NewOpenings, Event.Emails,
                 Event.NtfyMessages, 0, 0, Event.NewOpenings <= 0, Searches.AsReadOnly())
-            { MonthsNotChecked = NotChecked.Count, NotCheckedReasons = Reasons.AsReadOnly() };
+            { MonthsNotChecked = NotChecked.Count, NotCheckedReasons = Reasons.AsReadOnly(), CampsitesNotMatched = Event.CampsitesNotMatched };
         }
     }
 }

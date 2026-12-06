@@ -153,5 +153,63 @@ namespace CampertronUnitTests.function.RecDotOrg.api
                 Assert.That(Entries[i].AvailabilityDates, Is.Null, "the search must not write AvailabilityDates into the cached month");
             }
         }
+
+        // v0.5.0's PR 5 (TD-82): a run with neither a search host nor a monitoring's check requests nothing. Given its
+        // month it searches it (the test above). Not given it, it says so at once: it neither fetches the month itself
+        // nor waits for another search to fetch it. The console's request loop of before the shared search did both
+        // here, without a bound on its attempts or its wait, and is gone. Claimed: the month's address is already taken
+        // by "another search", which the former poll waited for, every half second, without end
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ARunWithNeitherAHostNorACheck_RequestsNothing_AndSaysSoAtOnceForAMonthItWasNotGiven(bool Claimed)
+        {
+            var Asked = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            Func<string, string> Before = AvailabilityApi.ConsoleDownload;
+            AvailabilityApi.ConsoleDownload = Requested =>
+            {
+                Asked.Enqueue(Requested);
+                return "{\"campsites\":{}}";
+            };
+            try
+            {
+                RunningData RunData = new RunningData
+                {
+                    AllConsoleConfigItems = new(), SiteData = new(), Urls = new(), UniqueCampgroundIds = new(), CampertronConfigFiles = new(), FilteredAvailableData = new()
+                };
+                if (Claimed)
+                {
+                    RunData.Urls.TryAdd(Url, false);
+                }
+                var Watch = System.Diagnostics.Stopwatch.StartNew();
+                Exception? Thrown = null;
+                Task Search_ = Task.Run(() =>
+                {
+                    try
+                    {
+                        AvailabilityApi.GetAvailabilitiesByCampground(Search("bare", 1), ref RunData, Config);
+                    }
+                    catch (Exception ex)
+                    {
+                        Thrown = ex;
+                    }
+                });
+                bool Ended = Search_.Wait(TimeSpan.FromSeconds(20));
+                Watch.Stop();
+
+                Assert.That(Ended, Is.True, "the search ended by itself: nothing waits for a month that nothing fetches");
+                while (Thrown is AggregateException && Thrown.InnerException != null)
+                {
+                    Thrown = Thrown.InnerException;
+                }
+                Assert.That(Thrown, Is.InstanceOf<InvalidOperationException>());
+                Assert.That(Thrown!.Message, Is.EqualTo("A search without a search host or a monitoring's check was not given the month it needs, and requests none."));
+                Assert.That(Asked, Is.Empty, "nothing was requested, also not through the tests' download");
+                Assert.That(RunData.SiteData, Is.Empty, "and nothing was stored");
+            }
+            finally
+            {
+                AvailabilityApi.ConsoleDownload = Before;
+            }
+        }
     }
 }

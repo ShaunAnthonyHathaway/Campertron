@@ -45,8 +45,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         private Action<TimeSpan> OriginalBlockedWait = null!;
         private Action<int> OriginalExit = null!;
 
-        // the download as the suite found it: the network guard's (NoLiveNetwork), which gives a loopback address to the
-        // production download and answers every other address itself
+        // the download as the suite found it: the network guard's (NoLiveNetwork), which records every address that
+        // reaches it and answers it itself
         protected Func<string, string> GuardedDownload => OriginalDownload;
 
         // what recreation.gov answers for a month's URL: by default every campsite of the campground is reserved

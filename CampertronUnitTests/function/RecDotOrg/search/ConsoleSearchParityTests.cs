@@ -1,4 +1,5 @@
 using CampertronLibrary.function.Base;
+using CampertronLibrary.function.RecDotOrg.api;
 using CampertronLibrary.function.RecDotOrg.data;
 using CampertronLibrary.function.RecDotOrg.search;
 
@@ -7,9 +8,9 @@ namespace CampertronUnitTests.function.RecDotOrg.search
     // v0.4.0's phase 14: the no-argument console's Search (the menu's Search, Load.RunConsoleSearch(config, true)) side by
     // side with LegacyConsoleSearch, the Search as it was before the phase, on the same search files, campground cache,
     // recreation.gov answers and Camp.History. A run whose every month is fetched writes the same bytes (but a search's
-    // time and the order its parallel searches end in), asks for the same months and changes the same files; the
-    // reference's own behavior after a block, heavy traffic and an error status is pinned here as the record of what the
-    // phase changed on purpose (D131).
+    // time and the order its parallel searches end in), asks for the same months and changes the same files. The
+    // reference's own request loop (its behavior after a block, heavy traffic and an error status, which the phase
+    // changed on purpose, D131) was pinned here until v0.5.0's PR 5 removed the loop (TD-82): see the last test.
     [NonParallelizable]
     public class ConsoleSearchParityTests : ConsoleSearchTestBase
     {
@@ -212,59 +213,32 @@ namespace CampertronUnitTests.function.RecDotOrg.search
             Assert.That(Fingerprint(Path.Join(ConfigPath, "Camp.History")), Is.EqualTo(History), "no marker written or removed");
         }
 
-        // ---- the reference's own behavior, which the phase changed on purpose (D131) ----
+        // ---- the reference's own requests ----
 
-        // a blocked request: every blocked request thread writes the error, waits and exits (here the seams return), and
-        // the other searches' requests go on
+        // The reference's former request path (a block answered once for each blocked request while the other requests
+        // went on, heavy traffic asked again without the bound of three requests, the HTTP status never read) was the
+        // console's request loop of before the shared search. Three tests here pinned it as the record of what phase 14
+        // changed on purpose (D131). No production code reached that loop since v0.5.0's PR 2, and v0.5.0's PR 5 removed
+        // it (TD-82), so there is nothing left to pin: the reference asks through the shared bounded fetch, and what the
+        // console's Search does with a block, heavy traffic and an error status is ConsoleSearchTests'
         [Test]
-        public void Before_ABlockIsOneErrorPerBlockedRequest_AndTheOtherRequestsGoOn()
-        {
-            WriteSearch("Mather.yaml", SearchFixture.Mather, MonthA, MonthA.AddDays(5));
-            WriteSearch("Watchman.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(5));
-            WriteSearch("Later.yaml", SearchFixture.Watchman, MonthB, MonthB.AddDays(5));
-            const string Blocked = "<html><body><h1>Request blocked.</h1></body></html>";
-            Gov.Script(Url(SearchFixture.Mather, MonthA), (R, T) => new SearchResponse(200, Blocked));
-            Gov.Script(Url(SearchFixture.Watchman, MonthA), (R, T) => new SearchResponse(200, Blocked));
-
-            var Reference = RunTheReference(OutputType.UnitTest);
-
-            string[] Errors = Reference.Err.Split('\n').Where(L => L.StartsWith("Error: Blocked by API", StringComparison.Ordinal)).ToArray();
-            Assert.That(Errors, Has.Length.EqualTo(2), "one error per blocked request");
-            Assert.That(Steps.Count(S => S == "wait 00:05:00"), Is.EqualTo(2));
-            Assert.That(Steps.Count(S => S == "exit 1"), Is.EqualTo(2));
-            Assert.That(Reference.Requests, Does.Contain(Url(SearchFixture.Watchman, MonthB)), "the other search's request was made");
-        }
-
-        // heavy traffic is tried again every second, without the shared bound of three requests
-        [Test]
-        public void Before_HeavyTrafficIsRetriedBeyondThreeRequests()
+        public void TheReference_AsksThroughTheSharedBoundedFetch_AndStopsAfterThreeRequests()
         {
             WriteSearch("Watchman.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(5));
-            string Month = GovStandIn.DefaultMonth(SearchFixture.Watchman, MonthA);
             Func<SearchRequest, CancellationToken, SearchResponse> Heavy = (R, T) => new SearchResponse(200, "{\"error\":\"We are currently experiencing heavy traffic on our site. Please try again.\"}");
-            Gov.Script(Url(SearchFixture.Watchman, MonthA), Heavy, Heavy, Heavy, Heavy, (R, T) => new SearchResponse(200, Month));
+            Gov.Script(Url(SearchFixture.Watchman, MonthA), Heavy);
+            int Downloads = 0;
+            AvailabilityApi.ConsoleDownload = Address =>
+            {
+                Interlocked.Increment(ref Downloads);
+                return Gov.Download(Address);
+            };
 
             var Reference = RunTheReference(OutputType.UnitTest);
 
-            Assert.That(Gov.Count(Url(SearchFixture.Watchman, MonthA)), Is.EqualTo(5), "five requests for the month");
-            Assert.That(Reference.Err.Split('\n').Count(L => L.StartsWith("Warning: Heavy traffic at recreation.gov", StringComparison.Ordinal)), Is.EqualTo(4));
-        }
-
-        // the HTTP status is never read: an error status with a month's body is that month
-        [Test]
-        public void Before_TheStatusIsNeverRead()
-        {
-            WriteSearch("Watchman.yaml", SearchFixture.Watchman, MonthA, MonthA.AddDays(27));
-            string Month = GovStandIn.DefaultMonth(SearchFixture.Watchman, MonthA);
-            var Ok = RunTheReference(OutputType.UnitTest);
-            Gov = new GovStandIn();
-            Gov.Script(Url(SearchFixture.Watchman, MonthA), (R, T) => new SearchResponse(503, Month));
-
-            var Error = RunTheReference(OutputType.UnitTest);
-
-            Assert.That(Normalized(Error.Out), Is.EqualTo(Normalized(Ok.Out)), "the month's openings, as with 200");
-            Assert.That(Error.Err, Is.Empty);
-            Assert.That(Gov.Count(Url(SearchFixture.Watchman, MonthA)), Is.EqualTo(1));
+            Assert.That(Gov.Count(Url(SearchFixture.Watchman, MonthA)), Is.EqualTo(SearchHostOptions.MaxAttempts), "three requests for a month that keeps failing, never more");
+            Assert.That(Downloads, Is.Zero, "nothing of it through the former loop's download");
+            Assert.That(Steps, Is.Empty, "no wait and no exit");
         }
     }
 }

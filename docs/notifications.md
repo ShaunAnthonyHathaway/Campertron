@@ -54,6 +54,8 @@ The Monitoring records each campsite and night it has told you about in the fold
 - A consecutive stay is reported whole when any of its openings is new, and not again once you were told about every one of them.
 - An opening is recorded only after a notification about it was delivered.
 
+A check asks recreation.gov for each campground's month at most three times. A month without a usable answer is left out of that check and asked for again at the next one; the check still notifies what it found in the months it checked, and its status line says how many months were not checked ([Troubleshooting](troubleshooting.md#monitoring-and-notifications)).
+
 To be told about everything that is open now, stop the Monitoring and delete the `Camp.History` folder.
 
 ## Email

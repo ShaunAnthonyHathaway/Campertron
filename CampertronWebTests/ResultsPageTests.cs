@@ -35,6 +35,8 @@ namespace CampertronWebTests
             internal readonly ManualResetEventSlim Released = new ManualResetEventSlim(false);
             internal int Mode { get => Volatile.Read(ref _Mode); set => Volatile.Write(ref _Mode, value); }
             internal int Requests => Volatile.Read(ref _Requests);
+            // campsites the answers name beside the campground's own (v0.5.0's PR 5): the campground data has none of them
+            internal string[] Strangers { get; set; } = Array.Empty<string>();
 
             internal SearchResponse Send(SearchRequest Request, CancellationToken Token)
             {
@@ -50,7 +52,7 @@ namespace CampertronWebTests
                     case RateLimited:
                         return new SearchResponse(429, "Too Many Requests");
                     default:
-                        return new SearchResponse(200, MonthJson(Request.Month, Campsites));
+                        return new SearchResponse(200, MonthJson(Request.Month, Campsites.Concat(Strangers)));
                 }
             }
         }
@@ -612,6 +614,30 @@ namespace CampertronWebTests
             Assert.That(Xml.Descendants("p").Count(P => (string?)P.Attribute("class") == "booking" && P.Value == ResultsWording.NoBookingLink), Is.EqualTo(BadLinks.Length));
             Assert.That(Page.Body, Does.Not.Contain("evil.example").And.Not.Contain("user:pw").And.Not.Contain("Set-Cookie: x"));
             Assert.That(Page.SetCookies.Where(C => C.StartsWith("x=", StringComparison.Ordinal)), Is.Empty);
+        }
+
+        // v0.5.0's PR 5 (V050-D8): campsites recreation.gov's answers name that the campground data does not have are one
+        // warning of the run, with their count and never an ID of theirs; the run is the run it was without them
+        [Test]
+        public async Task CampsitesTheCampgroundDataDoesNotHave_AreOneWarningOfTheRun_AndTheResultsAreShown()
+        {
+            await using ResultsHost R = await ResultsHost.Start();
+            R.Gov.Strangers = new[] { "990000901", "990000902", "990000903" };
+            File.WriteAllText(R.In("Alpha.yaml"), Search("First trip"));
+            using Browser Owner = await R.Host.SignedIn();
+            await Act(Owner, "/results?handler=start", Fields(await Owner.Get("/results")));
+            WebPage Done = await Ended(Owner);
+
+            Assert.That(Status(Done), Does.StartWith("Finished: ").And.Contain(" found in 1 search."), "the run completed: a warning is not a problem of a search");
+            Assert.That(Element(Done, "run-issues")!.Elements("li").Select(L => L.Value), Is.EqualTo(new[]
+            {
+                "Warning: 3 campsites in recreation.gov's answers for PROBE CAMPGROUND could not be matched to Campertron's campground data, so their availability is not shown. " +
+                "Refreshing the campground data may add them."
+            }));
+            List<XElement> Links = Done.Xml().Descendants("a").Where(A => ((string?)A.Attribute("href") ?? "").StartsWith("https://", StringComparison.Ordinal)).ToList();
+            Assert.That(Links.Select(A => (string)A.Attribute("href")!).Distinct(), Is.EquivalentTo(Campsites.Select(CampsiteSearch.BookingUrl)), "the campground's own campsites, as without them");
+            Assert.That(Done.Body, Does.Not.Contain("9900009"), "no campsite that was not matched is named");
+            Assert.That(R.Host.Lines.Concat(R.Host.Warnings).Concat(R.Host.Errors), Is.Empty);
         }
 
         [Test]

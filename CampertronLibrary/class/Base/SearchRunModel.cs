@@ -217,6 +217,12 @@ internal sealed record SearchRunResult(SearchRunStatus Status, DateTime StartedU
     IReadOnlyList<SearchResult> Searches, IReadOnlyList<SearchIssue> Issues)
 {
     internal IReadOnlyList<Exception> Defects { get; init; } = SearchLists.Empty<Exception>();
+    // the campgrounds whose answers named campsites the campground data does not have, each with how many (v0.5.0's
+    // PR 5, V050-D8): counts only. Their availability is not shown; nothing else of the run is changed by them (not its
+    // status, a search's state, its results or Issues), and every host says them once, as a warning, in
+    // UnmatchedCampsiteWording.Text's sentence. Empty when every campsite was matched, and for a canceled run
+    internal IReadOnlyList<CampertronLibrary.function.RecDotOrg.data.UnmatchedCampground> UnmatchedCampsites { get; init; } =
+        SearchLists.Empty<CampertronLibrary.function.RecDotOrg.data.UnmatchedCampground>();
 }
 
 // a snapshot of a run, reported when something changed (a stage, a search's state, a prepared campground, a finished

@@ -583,7 +583,13 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(Directory.Exists(Path.Join(MonthFolder, "13")), Is.True, "an empty day folder is not a marker");
             Assert.That(Directory.Exists(Path.Join(MonthFolder, "x")), Is.True);
             Assert.That(Markers(), Is.Empty, "the real marker was re-armed");
-            Assert.That(Checks.Single().Warnings, Is.Empty);
+            //no warning of the re-arm. The five IDs name no campsite of the campground, so since v0.5.0's PR 5 (V050-D8)
+            //the check says once that five campsites were not matched: counted, never read as a path or named
+            Assert.That(Checks.Single().Warnings, Is.EqualTo(new[]
+            {
+                "5 campsites in recreation.gov's answers for FIXTURE CAMPGROUND could not be matched to Campertron's campground data, so their availability is not shown. " +
+                "Refreshing the campground data may add them."
+            }));
         }
 
         [Test]

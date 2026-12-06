@@ -653,6 +653,30 @@ namespace CampertronWebTests
 
         // ---- a check, its notifications, Camp.History and the send-failure rule ----
 
+        // v0.5.0's PR 5 (V050-D8): campsites a check's answers name that the campground data does not have are said last
+        // in the page's line of the last check, with their count and never an ID of theirs; what the check notifies,
+        // records and shows is the campground's own campsites'
+        [Test]
+        public async Task CampsitesTheCampgroundDataDoesNotHave_AreSaidInTheLastChecksLine_AndTheCheckNotifiesAsWithoutThem()
+        {
+            Answer = Url => ResultsPageTests.MonthJson(MonthOf(Url), Sites.Concat(new[] { "990000901", "990000902", "990000903" }));
+            await using MonitoringHost M = await MonitoringHost.Start();
+            WriteSearch(M, "Alpha.yaml", "First trip");
+            using Browser Owner = await M.Host.SignedIn();
+            await Act(Owner, "start", await Owner.Get("/monitoring"));
+            M.Waits.Await();
+            WebPage Page = await Waiting(Owner);
+
+            MonitoringControlCheck First = M.Monitoring.Controller.View().LastCheck!;
+            Assert.That(Said(Page, "check-summary"), Does.StartWith("Check 1 at ").And.EndWith(": 1 search, " + First.NewOpenings + " new openings; 1 of 1 email sent. " +
+                "3 campsites in recreation.gov's answers for PROBE CAMPGROUND could not be matched to Campertron's campground data, so their availability is not shown. " +
+                "Refreshing the campground data may add them."));
+            Assert.That(Emails, Has.Count.EqualTo(1), "the check notified its new openings");
+            Assert.That(First.Searches.Single().Openings, Is.EqualTo(M.Markers().Count), "what was notified is recorded, and shown");
+            Assert.That(First.NewOpenings, Is.EqualTo(M.Markers().Count));
+            Assert.That(Page.Text() + string.Join(" ", M.Markers()), Does.Not.Contain("9900009"), "no campsite that was not matched is named, shown or recorded");
+        }
+
         [Test]
         public async Task ACheck_NotifiesItsNewOpeningsOnce_RecordsThemInCampHistory_AndThePageShowsThem()
         {
