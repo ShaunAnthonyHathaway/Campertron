@@ -15,6 +15,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import math
 import os
 import shutil
 import signal
@@ -791,6 +792,368 @@ class PlatformWrappers(Base):
         self.assertEqual(env["XDG_DATA_HOME"], isolation.data)
         self.assertEqual(env["HOME"], isolation.home)
         self.assertTrue(isolation.data.startswith(self.root))
+
+
+
+# ---- Windows: the job object after the stop (TD-86). Windows' job objects can't run here: a fake job, a fake monotonic
+# clock and a fake sleep stand in for them, so the wait, the names and the cleanup are judged exactly; the real job object
+# runs only in the release workflow's Windows jobs.
+
+class FakeClock:
+    """The monotonic clock and the sleep of the smoke test: a sleep moves the clock by its seconds times stretch."""
+
+    def __init__(self, stretch=1.0):
+        self.now, self.stretch, self.sleeps = 1000.0, stretch, []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        assert seconds >= 0, "a negative sleep"
+        self.sleeps.append(seconds)
+        self.now += seconds * self.stretch
+
+
+def wall_clock(*_):
+    raise AssertionError("the wall clock was read: the wait must keep its deadline by the monotonic clock")
+
+
+class FakeJob:
+    """A job object as the smoke test asks it. Each process ends at its time on the fake clock (None: never by itself);
+    terminate() ends those that can be ended kill_delay seconds later. Every question and act is kept in events."""
+
+    def __init__(self, clock, processes, fail_at=None, kill_delay=0.19):
+        self.clock, self.processes, self.fail_at, self.kill_delay = clock, processes, fail_at, kill_delay
+        self.events, self.asked, self.terminated, self.closed = [], 0, 0, False
+
+    def running(self):
+        return [p for p in self.processes if p["end"] is None or p["end"] > self.clock.now]
+
+    def active(self):
+        self.asked += 1
+        if self.fail_at is not None and self.asked >= self.fail_at:
+            self.events.append("failed")
+            raise smoke.Failed("the smoke test can't read its job object (error 6)")
+        count = len(self.running())
+        self.events.append("active %d" % count)
+        return count
+
+    def totals(self):
+        return len(self.processes), self.active()
+
+    def describe(self, paths=()):
+        running = self.running()
+        self.events.append("describe " + " ".join(str(p["pid"]) for p in running))
+        names = {p["pid"]: (p["image"].rsplit("\\", 1)[-1], p["parent"]) for p in self.processes}
+        names[7000] = ("python.exe", 1)
+        facts = {p["pid"]: {"image": p["image"], "state": "running", "age": 1.5, "command": p.get("command", p["image"])} for p in self.processes}
+        return smoke.describe_processes([p["pid"] for p in running], len(running), facts.__getitem__, names, paths)
+
+    def terminate(self):
+        self.terminated += 1
+        self.events.append("terminate")
+        for p in self.running():
+            if not p.get("unkillable"):
+                p["end"] = self.clock.now + self.kill_delay
+
+    def close(self):
+        self.closed = True
+
+
+def process(pid, end, image="C:\\Windows\\System32\\conhost.exe", parent=4242, **more):
+    return dict(pid=pid, end=end, image=image, parent=parent, **more)
+
+
+class WindowsJobSettle(Base):
+    def setUp(self):
+        super().setUp()
+        self.clock = FakeClock()
+
+    def timed(self):
+        """The fake clock and sleep in place of the real ones, and the wall clock forbidden."""
+        stack = contextlib.ExitStack()
+        stack.enter_context(mock.patch.object(smoke.time, "monotonic", self.clock.monotonic))
+        stack.enter_context(mock.patch.object(smoke.time, "sleep", self.clock.sleep))
+        stack.enter_context(mock.patch.object(smoke.time, "time", wall_clock))
+        return stack
+
+    def settle(self, job, moment="after the web UI ended"):
+        out = io.StringIO()
+        with self.timed(), contextlib.redirect_stdout(out):
+            left = smoke.settle_job(job, [self.root], moment)
+        self.output = out.getvalue()
+        return left
+
+    def test_the_bound_is_short_fixed_and_below_the_stop_timeout(self):
+        self.assertEqual((smoke.JOB_SETTLE_TIMEOUT, smoke.JOB_SETTLE_POLL), (2.0, 0.05))
+        self.assertLess(smoke.JOB_SETTLE_TIMEOUT, smoke.STOP_TIMEOUT_DEFAULT)
+
+    def test_an_empty_job_passes_at_once_without_a_wait(self):
+        job = FakeJob(self.clock, [process(4242, end=999.0, image="C:\\apps\\CampertronConsole.exe", parent=7000)])
+        self.assertEqual(self.settle(job), 0)
+        self.assertEqual(self.clock.sleeps, [])
+        self.assertEqual(job.asked, 1)
+        self.assertEqual(self.clock.now, 1000.0)
+        self.assertIn("job object after the web UI ended: empty (1 process in all)", self.output)
+
+    def test_the_wait_asks_at_once_and_never_sleeps_when_nothing_runs(self):
+        asked = []
+        with self.timed():
+            left, waited, questions = smoke.wait_until_empty(lambda: asked.append(1) or 0)
+        self.assertEqual((left, waited, questions, len(asked), self.clock.sleeps), (0, 0.0, 1, 1, []))
+
+    def test_a_process_that_ends_during_the_wait_passes_and_is_named_first(self):
+        job = FakeJob(self.clock, [process(4243, end=1000.29)])  # just before the question at 0.3 s
+        self.assertEqual(self.settle(job), 0)
+        self.assertIn("1 of 1 process still running; it may take up to 2.0 s to end by itself", self.output)
+        self.assertIn("process 4243, C:\\Windows\\System32\\conhost.exe, parent 4242, running, started 1.500 s ago", self.output)
+        self.assertLess(self.output.index("process 4243"), self.output.index("empty after"))
+        self.assertIn("empty after 0.300 s", self.output)
+        self.assertTrue(all(0 < s <= smoke.JOB_SETTLE_POLL for s in self.clock.sleeps), self.clock.sleeps)
+        self.assertLess(self.clock.now, 1000.0 + smoke.JOB_SETTLE_TIMEOUT)
+
+    def test_a_process_that_stays_past_the_deadline_fails_and_is_named_again(self):
+        job = FakeJob(self.clock, [process(4243, end=None)])
+        self.assertEqual(self.settle(job), 1)
+        self.assertAlmostEqual(self.clock.now, 1000.0 + smoke.JOB_SETTLE_TIMEOUT, places=9)
+        self.assertIn("1 process still running after 2.000 s", self.output)
+        self.assertEqual(self.output.count("process 4243, C:\\Windows\\System32\\conhost.exe"), 2)
+        self.assertEqual(job.events[-2:], ["active 1", "describe 4243"])
+
+    def test_processes_that_end_at_different_times_pass(self):
+        job = FakeJob(self.clock, [process(4243, end=1000.09), process(4244, end=1000.69), process(4245, end=1001.89)])
+        self.assertEqual(self.settle(job), 0)
+        self.assertIn("3 of 3 processes still running", self.output)
+        self.assertIn("empty after 1.900 s", self.output)
+
+    def test_one_process_that_stays_among_several_fails_and_only_it_is_named_at_the_end(self):
+        job = FakeJob(self.clock, [process(4243, end=1000.1), process(4244, end=None, image="C:\\x\\helper.exe"), process(4245, end=1000.5)])
+        self.assertEqual(self.settle(job), 1)
+        end = self.output[self.output.index("still running after"):]
+        self.assertIn("process 4244, C:\\x\\helper.exe", end)
+        self.assertNotIn("process 4243", end)
+        self.assertNotIn("process 4245", end)
+
+    def test_a_process_that_ends_just_before_the_deadline_passes(self):
+        job = FakeJob(self.clock, [process(4243, end=1000.0 + smoke.JOB_SETTLE_TIMEOUT - 0.001)])
+        self.assertEqual(self.settle(job), 0)
+        self.assertAlmostEqual(self.clock.now, 1000.0 + smoke.JOB_SETTLE_TIMEOUT, places=9)
+
+    def test_a_process_that_ends_just_after_the_deadline_fails(self):
+        job = FakeJob(self.clock, [process(4243, end=1000.0 + smoke.JOB_SETTLE_TIMEOUT + 0.001)])
+        self.assertEqual(self.settle(job), 1)
+        self.assertAlmostEqual(self.clock.now, 1000.0 + smoke.JOB_SETTLE_TIMEOUT, places=9)
+
+    def test_the_questions_are_bounded_and_at_most_a_poll_apart(self):
+        job = FakeJob(self.clock, [process(4243, end=None)])
+        self.settle(job)
+        limit = math.ceil(smoke.JOB_SETTLE_TIMEOUT / smoke.JOB_SETTLE_POLL) + 2
+        self.assertLessEqual(job.asked, limit + 1)  # the totals' question, then the wait's
+        self.assertTrue(all(0 < s <= smoke.JOB_SETTLE_POLL + 1e-12 for s in self.clock.sleeps), self.clock.sleeps)
+        self.assertAlmostEqual(sum(self.clock.sleeps), smoke.JOB_SETTLE_TIMEOUT, places=9)
+
+    def test_the_deadline_is_the_clocks_not_a_count_of_questions(self):
+        # each sleep takes ten times as long as asked (a busy runner): the deadline still ends the wait in 2 seconds
+        self.clock.stretch = 10.0
+        job = FakeJob(self.clock, [process(4243, end=None)])
+        self.assertEqual(self.settle(job), 1)
+        self.assertEqual(job.asked, 1 + 5)  # the totals' question, then at 0, 0.5, 1.0, 1.5 and 2.0 seconds
+        self.assertAlmostEqual(self.clock.now, 1002.0, places=9)
+
+    def test_a_sleep_that_returns_at_once_cannot_make_the_wait_endless(self):
+        self.clock.stretch = 0.0  # the clock never moves: only the bound on the questions ends it, and it fails
+        job = FakeJob(self.clock, [process(4243, end=None)])
+        self.assertEqual(self.settle(job), 1)
+        self.assertEqual(job.asked, 1 + math.ceil(smoke.JOB_SETTLE_TIMEOUT / smoke.JOB_SETTLE_POLL) + 2)
+
+    def test_a_failed_question_fails(self):
+        for fail_at in (1, 2, 3):
+            with self.subTest(fail_at=fail_at):
+                clock = self.clock = FakeClock()
+                job = FakeJob(clock, [process(4243, end=None)], fail_at=fail_at)
+                with self.assertRaisesRegex(smoke.Failed, r"can't read its job object \(error 6\)"):
+                    self.settle(job)
+
+    def test_descriptions_are_bounded_and_show_no_secret(self):
+        long_command = "C:\\x\\a.exe " + "--web " * 2000 + ">>> WXYZ-2345-6789 <<< " + self.root + "\\Web.keys \x1b[31m"
+        pids = list(range(5000, 5030))
+        facts = {pid: {"image": "C:\\x\\a.exe", "state": "running", "command": long_command} for pid in pids}
+        lines = smoke.describe_processes(pids, 30, facts.__getitem__, {}, [self.root])
+        self.assertEqual(len(lines), smoke.JOB_DESCRIBE_LIMIT + 1)
+        self.assertEqual(lines[-1], "and 14 more not named")
+        self.assertTrue(all(len(line) <= smoke.JOB_LINE_LIMIT for line in lines))
+        short = smoke.describe_processes([5000], 1, {5000: {"command": "a " + CODE + " " + self.root + " \x1b"}}.__getitem__, {}, [self.root])
+        self.assertNotIn(CODE, short[0])
+        self.assertNotIn(self.root, short[0])
+        self.assertNotIn("\x1b", short[0])
+        self.assertIn("<smoke folder>", short[0])
+
+    def test_a_command_line_is_redacted_before_it_is_cut(self):
+        # the setup code and the smoke folder across the command line's cut: no part of either is ever shown
+        for pad in range(180, smoke.JOB_COMMAND_LIMIT):
+            with self.subTest(pad=pad):
+                command = "a" * pad + " " + CODE + " " + self.root + "\\Web.keys"
+                line = smoke.describe_processes([5000], 1, {5000: {"command": command}}.__getitem__, {}, [self.root])[0]
+                shown = line.split("command line: ", 1)[1]
+                self.assertEqual(shown, ("a" * pad + " [setup code removed] <smoke folder>\\Web.keys")[:smoke.JOB_COMMAND_LIMIT])
+
+    def test_a_process_that_cant_be_read_is_still_named_by_what_is_known(self):
+        def facts(pid):
+            raise OSError("gone")
+        lines = smoke.describe_processes([5000, 5001], 3, facts, {5000: ("conhost.exe", 4242), 4242: ("CampertronConsole.exe", 7000)})
+        self.assertEqual(lines[0], "process 5000, conhost.exe, parent 4242 (CampertronConsole.exe), state unknown, not readable (OSError), command line: unknown")
+        self.assertEqual(lines[1], "process 5001, image unknown, parent unknown, state unknown, not readable (OSError), command line: unknown")
+        self.assertEqual(lines[2], "and 1 more not named")
+
+    def test_the_job_is_named_after_the_start(self):
+        job = FakeJob(self.clock, [process(4242, end=None, image="C:\\apps\\CampertronConsole.exe", parent=7000, command="CampertronConsole.exe --web")])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            smoke.report_job(job, [], "after the start")
+        self.assertEqual(out.getvalue().splitlines(), [
+            "web-smoke: job object after the start: 1 process running, 1 process in all",
+            "web-smoke:   process 4242, C:\\apps\\CampertronConsole.exe, parent 7000 (python.exe), running, started 1.500 s ago, command line: CampertronConsole.exe --web"])
+
+    # ---- the program and its cleanup, as on Windows
+
+    def windows_program(self, job):
+        """A Program as on Windows (its process already ended with exit code 0, its job the fake), and what it was given."""
+        class Ended:
+            pid, _handle, returncode = 4242, 77, 0
+
+            def poll(self):
+                return 0
+
+            def wait(self, timeout=None):
+                return 0
+
+            def kill(self):
+                raise AssertionError("an ended process was killed")
+        folder = tempfile.mkdtemp(dir=self.temp)
+        with mock.patch.object(smoke, "WINDOWS", True), mock.patch.object(smoke, "PLATFORM", "win32"), \
+                mock.patch.object(smoke.subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200, create=True), \
+                mock.patch.object(smoke.subprocess, "Popen", lambda argv, **options: Ended()), \
+                mock.patch.object(smoke, "WindowsJob", lambda process: job):
+            program = smoke.Program(["C:\\a\\CampertronConsole.exe", "--web"], {}, folder)
+        return program, folder
+
+    def finish(self, program, folder, failure=None):
+        out = io.StringIO()
+        with self.timed(), mock.patch.object(smoke, "WINDOWS", True), contextlib.redirect_stdout(out):
+            result = smoke.finish_native(program, folder, None, [folder], failure, 5.0)
+        self.output += out.getvalue()
+        return result
+
+    def test_after_a_clean_stop_an_empty_job_passes_and_the_cleanup_forces_nothing(self):
+        job = FakeJob(self.clock, [process(4242, end=999.0, image="C:\\apps\\CampertronConsole.exe")])
+        program, folder = self.windows_program(job)
+        out = io.StringIO()
+        with self.timed(), mock.patch.object(smoke, "WINDOWS", True), contextlib.redirect_stdout(out):
+            self.assertFalse(program.remaining_after_stop([folder]))
+        self.output = out.getvalue()
+        self.assertIsNone(self.finish(program, folder))
+        self.assertEqual((job.terminated, self.clock.sleeps), (0, []))
+        self.assertTrue(job.closed)
+        self.assertEqual(self.output.count("job object after the web UI ended: empty"), 1)
+        self.assertEqual(os.listdir(self.temp), [])
+
+    def test_a_process_that_stays_is_named_then_stopped_by_force_and_the_stop_is_checked(self):
+        job = FakeJob(self.clock, [process(4242, end=999.0, image="C:\\apps\\CampertronConsole.exe"), process(4243, end=None)])
+        program, folder = self.windows_program(job)
+        out = io.StringIO()
+        with self.timed(), mock.patch.object(smoke, "WINDOWS", True), contextlib.redirect_stdout(out):
+            self.assertTrue(program.remaining_after_stop([folder]))
+            self.assertTrue(program.remaining_after_stop([folder]))  # a job that did not empty in time stays a failure
+        self.output = out.getvalue()
+        failure = self.finish(program, folder, smoke.Failed("a process of the web UI remained after it stopped"))
+        self.assertIn("a process of the web UI remained; it was stopped by force", str(failure))
+        self.assertNotIn("could not be stopped", str(failure))
+        self.assertEqual(job.terminated, 1)
+        named = [i for i, e in enumerate(job.events) if e == "describe 4243"]
+        self.assertTrue(named and named[0] < job.events.index("terminate"), job.events)
+        self.assertTrue(any(e == "active 0" for e in job.events[job.events.index("terminate"):]), job.events)
+        self.assertIn("job object after the stop by force: 1 of 2 processes still running", self.output)
+        self.assertIn("job object after the stop by force: empty after 0.200 s", self.output)
+        self.assertTrue(job.closed)
+        self.assertEqual(os.listdir(self.temp), [])
+
+    def test_a_job_that_empties_too_late_still_fails_and_is_still_stopped_by_force(self):
+        job = FakeJob(self.clock, [process(4243, end=1000.0 + smoke.JOB_SETTLE_TIMEOUT + 0.5)])
+        program, folder = self.windows_program(job)
+        out = io.StringIO()
+        with self.timed(), mock.patch.object(smoke, "WINDOWS", True), contextlib.redirect_stdout(out):
+            self.assertTrue(program.remaining_after_stop([folder]))
+        self.output = out.getvalue()
+        self.clock.now += 1.0  # it ends by itself before the cleanup asks: the deadline was missed all the same
+        failure = self.finish(program, folder, smoke.Failed("a process of the web UI remained after it stopped"))
+        self.assertIn("a process of the web UI remained; it was stopped by force", str(failure))
+        self.assertEqual(job.terminated, 1)
+        self.assertTrue(job.closed)
+
+    def test_a_process_that_survives_the_stop_by_force_is_named_and_fails_the_cleanup(self):
+        job = FakeJob(self.clock, [process(4243, end=None, unkillable=True)])
+        program, folder = self.windows_program(job)
+        self.output = ""
+        failure = self.finish(program, folder)
+        self.assertIn("a process of the web UI remained; it was stopped by force", str(failure))
+        self.assertIn("a process of the web UI could not be stopped", str(failure))
+        self.assertEqual(job.terminated, 1)
+        self.assertIn("job object after the stop by force: 1 process still running after 2.000 s", self.output)
+        self.assertEqual(self.output.count("process 4243, C:\\Windows\\System32\\conhost.exe"), 4)
+        self.assertTrue(job.closed)
+
+    def test_a_job_that_cant_be_read_fails_and_its_processes_are_still_ended(self):
+        job = FakeJob(self.clock, [process(4243, end=None)], fail_at=1)
+        program, folder = self.windows_program(job)
+        self.output = ""
+        failure = self.finish(program, folder)
+        self.assertIn("stopping the web UI failed (the smoke test can't read its job object (error 6))", str(failure))
+        self.assertEqual(job.terminated, 1)
+        self.assertTrue(job.closed)
+        self.assertEqual(os.listdir(self.temp), [])
+
+    def test_unix_asks_its_process_group_once_and_never_waits(self):
+        for job in (None, FakeJob(self.clock, [process(4243, end=None)])):
+            with self.subTest(job=job is not None):
+                program = smoke.Program.__new__(smoke.Program)
+                program.process, program.job, program.settled = mock.Mock(pid=4242), job, None
+                with self.timed(), mock.patch.object(smoke.os, "killpg", side_effect=ProcessLookupError) as killpg:
+                    self.assertFalse(program.remaining_after_stop())
+                    self.assertFalse(program.remaining_after_force())
+                self.assertEqual(killpg.call_args_list, [mock.call(4242, 0), mock.call(4242, 0)])
+                self.assertEqual(self.clock.sleeps, [])
+                if job is not None:
+                    self.assertEqual(job.asked, 0)
+
+    # ---- the smoke test as a whole: a clean stop alone never passes
+
+    def native_with_job(self, job):
+        """The whole native smoke test against the fake web mode, its stop judged as on Windows by the fake job."""
+        real = smoke.Program.remaining_after_stop
+
+        def as_on_windows(program, paths=()):
+            program.job = job
+            with self.timed(), mock.patch.object(smoke, "WINDOWS", True):
+                return real(program, paths)
+        with mock.patch.object(smoke.Program, "remaining_after_stop", as_on_windows):
+            return self.native()
+
+    def test_a_clean_stop_with_exit_code_0_fails_while_a_process_of_its_job_stays(self):
+        job = FakeJob(self.clock, [process(4243, end=None)])
+        self.assertEqual(self.native_with_job(job), smoke.EXIT_FAILED, self.output)
+        self.assertIn("a process of the web UI remained after it stopped", self.output)
+        self.assertIn("process 4243, C:\\Windows\\System32\\conhost.exe", self.output)
+        self.assertNotIn("stop: ok", self.output)
+        self.assertNotIn("stopped with exit code", self.output)
+        self.assertNotIn("did not end with exactly one more line", self.output)
+        self.assertCleanedUp()
+
+    def test_a_clean_stop_passes_once_its_job_empties_within_the_bound(self):
+        job = FakeJob(self.clock, [process(4243, end=1000.39)])
+        self.assertEqual(self.native_with_job(job), smoke.EXIT_PASSED, self.output)
+        self.assertIn("job object after the web UI ended: empty after 0.400 s", self.output)
+        self.assertIn("stop: ok", self.output)
+        self.assertCleanedUp()
 
 
 class Container(Base):

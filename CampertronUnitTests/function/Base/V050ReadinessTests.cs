@@ -72,6 +72,12 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Its automated validation passed: of its 30 jobs 28 succeeded").And.Contain("Only that test was performed and recorded; no item of CV01 to CV21 is claimed passed")
                 .And.Contain("**TD-85 is corrected by PR #222**").And.Contain("**Another replacement candidate** is created after PR #222's merge"));
             Assert.That(After.IndexOf("Added by D178's pull request", StringComparison.Ordinal), Is.LessThan(After.IndexOf("Added by D177's pull request", StringComparison.Ordinal)));
+            // since TD-86's correction (§FW): Release dry run #221 failed and is no candidate, not rerun, TD-86 corrected by PR #223,
+            // the replacement after its merge; D178's paragraph stays below it as it was written
+            Assert.That(After, Does.Contain("Added by TD-86's pull request (record §FW)").And.Contain("**Release dry run #221 is no candidate.**")
+                .And.Contain("It was not rerun and no second dispatch was made").And.Contain("**TD-86 is corrected by PR #223**")
+                .And.Contain("by one manual dispatch on the corrected `master` after PR #223's merge"));
+            Assert.That(After.IndexOf("Added by TD-86's pull request", StringComparison.Ordinal), Is.LessThan(After.IndexOf("Added by D178's pull request", StringComparison.Ordinal)));
             Assert.That(Regex.Matches(After, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.5\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
                 "no personal test is claimed and nothing is published");
             Assert.That(After, Does.Contain("No tag, release, GHCR tag, site change, Pages deployment or announcement of `v0.5.0` exists"));
@@ -228,6 +234,10 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Only that test was performed; no item below is passed or failed for #219.").And.Contain("**The replacement candidate** is created after TD-85's correction (PR #222)")
                 .And.Contain("It begins with CV22 to CV24"));
             Assert.That(Candidate.IndexOf("Since D178 (record §FV):", StringComparison.Ordinal), Is.LessThan(Candidate.IndexOf("Since D177 (record §FU", StringComparison.Ordinal)));
+            // since TD-86's correction (§FW): #221 is no candidate and nothing of it is tested; the replacement after PR #223
+            Assert.That(Candidate, Does.Contain("**Release dry run #221 is no candidate.**").And.Contain("nothing of it is to be tested")
+                .And.Contain("**The replacement candidate** is created after PR #223 is merged and checked"));
+            Assert.That(Candidate.IndexOf("Since TD-86's correction (record §FW):", StringComparison.Ordinal), Is.LessThan(Candidate.IndexOf("Since D178 (record §FV):", StringComparison.Ordinal)));
             foreach (string Archive in new[] { "campertron-console-0.0.0-dryrun.217-linux-x64.tar.gz", "campertron-gui-0.0.0-dryrun.217-linux-x64.tar.gz",
                 "campertron-console-0.0.0-dryrun.217-win-x64.zip", "campertron-gui-0.0.0-dryrun.217-win-x64.zip" })
             {
