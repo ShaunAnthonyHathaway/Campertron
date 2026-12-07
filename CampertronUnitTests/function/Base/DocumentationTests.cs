@@ -233,7 +233,7 @@ namespace CampertronUnitTests.function.Base
         {
             var Texts = UserDocuments().Select(D => (Name: Relative(D), Text: File.ReadAllText(D).Replace("\r\n", "\n"))).ToList();
             Texts.Add(("the curated notes' fragment", Read(".github", "release-notes", "v0.4.0.md")));
-            //(since D179, §FX, v0.5.0's fragment too)
+            //(since D179, §FX, v0.5.0's fragment too, published since §FY)
             Texts.Add(("v0.5.0's curated notes' fragment", Read(".github", "release-notes", "v0.5.0.md")));
             var Found = new List<string>();
             foreach ((string Name, string Text) in Texts)
@@ -244,9 +244,9 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
-            // what the rule keeps: the current release named (since its publication, record §FM, the published 0.4.0), and a warning
-            // that prevents a real harm
-            Assert.That(Read("README.md"), Does.Contain("**Current release:** [Campertron 0.4.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.4.0)"));
+            // what the rule keeps: the current release named (since its publication, record §FY, the published 0.5.0; before it
+            // 0.4.0, §FM), and a warning that prevents a real harm
+            Assert.That(Read("README.md"), Does.Contain("**Current release:** [Campertron 0.5.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0)"));
             Assert.That(Guide("security.md"), Does.Contain("Backups made by versions before 0.3.0"), "the backup that can still hold a password");
             // the patterns see what they must
             foreach (string Sentence in new[] { "## Upgrading from 0.3.0", "Upgrade to the new version.", "Going back to 0.3.0 needs this.", "This is the console of earlier versions.",
@@ -333,9 +333,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
         }
 
-        // nothing leads to a download, a tag, a page or an image of a version that is not published (since record §FM, 0.4.0 is;
-        // any later version is not)
-        private const string Unpublished = @"(?:0\.(?:[5-9]|[1-9]\d)|[1-9]\d*\.\d+)";
+        // nothing leads to a download, a tag, a page or an image of a version that is not published (since record §FY, 0.5.0 is,
+        // and before it 0.4.0, §FM; any later version is not)
+        private const string Unpublished = @"(?:0\.(?:[6-9]|[1-9]\d)|[1-9]\d*\.\d+)";
 
         [Test]
         public void NoUserDocument_LinksAnUnpublishedVersionsAssets()
@@ -349,8 +349,10 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
             // the pattern sees a later version's assets, and not the published one's
-            Assert.That(Regex.IsMatch("campertronconsole:0.5.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("campertronconsole:0.6.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("releases/tag/v0.6.0", Pattern), Is.True);
             Assert.That(Regex.IsMatch("releases/tag/v1.0.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("campertronconsole:0.5.0 and releases/tag/v0.5.0", Pattern), Is.False);
             Assert.That(Regex.IsMatch("campertronconsole:0.4.0 and releases/tag/v0.4.0", Pattern), Is.False);
         }
 
@@ -372,7 +374,7 @@ namespace CampertronUnitTests.function.Base
         private static readonly string[] ApprovedLinks =
         {
             "https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest",
-            "https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.4.0",
+            "https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0",
             "https://github.com/ShaunAnthonyHathaway/Campertron/issues",
             "https://github.com/ShaunAnthonyHathaway/Campertron/pkgs/container/campertronconsole",
             "https://campertron.com/",
@@ -862,7 +864,7 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            ("docs/ai-context/history/validation/fv_v0.5.0.md", "\n### FX. ", "d6ae0a12cd8e5ca701faff0aab44ce25460cdedcb4ad2e53fee4fd4224b1ddf6"),
+            ("docs/ai-context/history/validation/fv_v0.5.0.md", "\n### FY. ", "37191225ccd6ca97fd0de97e5a134d1d6484e480f13354f3ca0318396a4bae86"),
             ("docs/ai-context/history/decision-log-d132.md", "\n### D179\n", "d1a6fb2af56e174e6514285c8a5b0887664cd695225527dcbff697292dd10754"),
         };
 
@@ -920,6 +922,7 @@ namespace CampertronUnitTests.function.Base
             ("v0.2.0.md", "9317c4f27a06b32f10fd86ec7471c9a62c674c826835ff23eb8ed6a639e337d6"),
             ("v0.3.0.md", "a396ec46a23394f105ddcda293e3a5e1b94a72bb81ddb92e8634986379baec1e"),
             ("v0.4.0.md", "79ec9fb41cf570d3196365813b406cf76b573cb32820d21f242f966fa9af4add"),
+            ("v0.5.0.md", "9893f059705e390516cb0d4558aecca9d5cd7cf28ffef8ccbd82e6e6c46b6cd0"),
         };
 
         [Test]
