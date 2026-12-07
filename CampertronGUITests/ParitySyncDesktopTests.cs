@@ -423,7 +423,8 @@ namespace CampertronGUITests
                 Assert.That(Shown(Window).Where(T => T.Contains(ParityRun.Stranger, StringComparison.Ordinal)), Is.Empty, "the unmatched campsite is counted, never shown");
 
                 // not shown: which month, the search's own state and month sentences, and every warning of the service
-                string MonthB = ParityRun.MonthB.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+                // the month as the shared layer writes it (the computer's own year and month pattern), never a spelling of the test's
+                string MonthB = ResultText.Month(ParityRun.MonthB);
                 Assert.That(Search.MonthsText, Does.Contain("Not checked: " + MonthB), "the check's report has the month");
                 Assert.That(All, Does.Not.Contain(MonthB), "the tab does not name it");
                 Assert.That(All, Does.Not.Contain(Search.StatusText).And.Not.Contain("Months checked"), "nor the search's state and months as the Results tab shows them");

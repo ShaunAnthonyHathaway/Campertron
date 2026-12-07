@@ -1520,7 +1520,8 @@ namespace CampertronUnitTests.function.Interactive
                 "the search that needed the month says so in the list of the last check's searches");
             Assert.That(Shown, Does.Not.Contain(ParityRun.Stranger), "counted, never named");
             //which month it was is in the check's report (and in the unattended monitoring's warning), but not on this console
-            string MonthB = ParityRun.MonthB.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            // the month as the shared layer writes it (the computer's own year and month pattern), never a spelling of the test's
+            string MonthB = ResultText.Month(ParityRun.MonthB);
             Assert.That(Check.Searches.Single(S => S.Title == ParityRun.SearchName).MonthsText, Does.Contain("Not checked: " + MonthB));
             Assert.That(Shown, Does.Not.Contain(MonthB), "the month is counted with its reason, not named");
             //what the service raised as a warning only: not on this console
