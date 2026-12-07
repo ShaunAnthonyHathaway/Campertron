@@ -87,9 +87,22 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("**TD-86 is resolved** (§FX)").And.Contain("the curated fragment exists (`.github/release-notes/v0.5.0.md`, the draft's text)")
                 .And.Contain("Not authorized by D179: the pre-tag dry run, the tag, the release"));
             Assert.That(After.IndexOf("Added by D179's pull request", StringComparison.Ordinal), Is.LessThan(After.IndexOf("Added by TD-86's pull request", StringComparison.Ordinal)));
-            Assert.That(Regex.Matches(After, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.5\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
-                "no personal test is claimed and nothing is published");
-            Assert.That(After, Does.Contain("No tag, release, GHCR tag, site change, Pages deployment or announcement of `v0.5.0` exists"));
+            // since the publication (§FY): v0.5.0 is published from candidate #223's product, its identity said, no personal test
+            // claimed, the README's edits done, the site's update owed with its own approval; D179's paragraph stays below it
+            int Published = After.IndexOf("Added by the post-publication pull request (record §FY)", StringComparison.Ordinal);
+            Assert.That(Published, Is.GreaterThanOrEqualTo(0).And.LessThan(After.IndexOf("Added by D179's pull request", StringComparison.Ordinal)));
+            string Publication = After.Substring(Published, After.IndexOf("Added by D179's pull request", StringComparison.Ordinal) - Published);
+            Assert.That(Publication, Does.Contain("**`v0.5.0` is published** (§FY): Release run #225 (run 47705752767, attempt 1").And.Contain("9bad1e75dda1418681f51726eecd5993272d8d80")
+                .And.Contain("59459130ccaba12d5a2fa706d8ed4b12224b85d2").And.Contain("release 471572897, Latest and immutable, with 17 assets")
+                .And.Contain("7f4797646a83da376c1a3739be9c2983c77a2a506bda15c989486bc682d04f90").And.Contain("sha256:bd97611a3d33dd7b152e58b2ddbb128c8980ddb4352b482c5743a5965b8efeab")
+                .And.Contain("the separately approved pre-tag dry run #224 (run 47700404208) passed on the same commit").And.Contain("D179's one-time waiver for it only: no person's test of `v0.5.0` is claimed")
+                .And.Contain("the site's update stays owed, with its own approval (D87, D170)").And.Contain("TD-79 stays open with its stop rule"));
+            Assert.That(Regex.Matches(Publication, @"personal tests? (were |was |are |is )?(passed|accepted)", Loose).Select(M => M.Value), Is.Empty, "no personal test is claimed");
+            // the paragraphs before the publication claim no personal test and nothing published
+            string Before = After.Substring(After.IndexOf("Added by D179's pull request", StringComparison.Ordinal));
+            Assert.That(Regex.Matches(Before, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.5\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
+                "no personal test is claimed and nothing was published before the publication");
+            Assert.That(Before, Does.Contain("No tag, release, GHCR tag, site change, Pages deployment or announcement of `v0.5.0` exists"));
 
             List<string[]> Kinds = Rows(Part(Review_, "What this review establishes"), "[A-Z][^|]*");
             Assert.That(Kinds.Select(Row => Row[0]), Is.EquivalentTo(new[] { "Kind of readiness", "Repository readiness", "Candidate creation authorization",
@@ -118,7 +131,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Items.Where(Row => Row[2].StartsWith("**Owed", StringComparison.Ordinal)).Select(Row => Row[0]), Is.EqualTo(new[] { "RV16", "RV17", "RV18" }),
                 "what is owed is owed by its nature: the fragment, the edits after the publication, the candidate's own run");
 
-            // the release state: nothing of v0.5.0 exists, and the review says so
+            // the release state at the review: nothing of v0.5.0 existed, and the review says so (its own text, kept: the
+            // publication is the later section's, above)
             string State = Part(Review_, "The release state");
             Assert.That(State, Does.Contain("No tag, draft or release of `v0.5.0` exists").And.Contain("no image of `v0.5.0` exists").And.Contain("nothing was announced")
                 .And.Contain("The version comes only from the tag"));
@@ -176,6 +190,9 @@ namespace CampertronUnitTests.function.Base
         {
             string Draft_ = Draft();
             Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.5.0` is not released; its candidate, Release dry run #217 (D176), failed the maintainer's personal test and is rejected (D177), and so did its replacement, Release dry run #219 (D178)"));
+            // since the publication (§FY) the draft says its final disposition, and that its first paragraph is of the time before
+            Assert.That(Draft_, Does.Contain("Its final disposition (record §FY): `v0.5.0` was published from `5945913` (PR #224's merge) by Release run #225 after the pre-tag dry run #224, as release 471572897, Latest and immutable;")
+                .And.Contain("This file stays the draft's record; its first paragraph says what was true before the publication."));
             string Fragment_ = Fragment();
             string[] Lines = Fragment_.Split('\n');
             Assert.That(Lines[0], Is.EqualTo("## What's new in 0.5.0"));
@@ -331,7 +348,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void NoVersion_AndNoUserDocument_PresentsV050AsPublished()
+        public void NoProjectFileNamesTheVersion_AndTheUserDocumentsNameV050OnlyAsPublished()
         {
             // the version comes only from the tag: no project file or workflow names 0.5.0
             var Named = new List<string>();
@@ -346,15 +363,23 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.5.0");
-            // the README, the guides and the site name no version but the published one, and the site says nothing of the new warning
+            // since the publication (§FY) the README names 0.5.0 only as the published release (its note and its Docker command),
+            // and a guide only as the example of a published version; the site still names 0.4.0 and says nothing of the new
+            // warning until its own, separately approved update (D87, D170)
             string Readme = Read("README.md");
-            Assert.That(Regex.Matches(Readme, @"\b0\.5(\.0)?\b").Select(M => M.Value), Is.Empty, "the README names the published release only");
+            Assert.That(Regex.Matches(Readme, @"[^\n]*\b0\.5(\.0)?\b[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
+            {
+                "> **Current release:** [Campertron 0.5.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).",
+                "ghcr.io/shaunanthonyhathaway/campertronconsole:0.5.0 --web",
+            }), "the README names the published release only as the current one");
             foreach (string Guide in Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly))
             {
-                Assert.That(Regex.Matches(File.ReadAllText(Guide), @"\bv?0\.5(\.0)?\b").Select(M => M.Value), Is.Empty, Path.GetFileName(Guide) + " names no unpublished version");
+                List<string> InGuide = Regex.Matches(File.ReadAllText(Guide), @"[^\n]*\bv?0\.5(\.0)?\b[^\n]*").Select(M => M.Value.Trim()).ToList();
+                Assert.That(InGuide, Is.EqualTo(Path.GetFileName(Guide) == "docker.md" ? new[] { InGuide.FirstOrDefault(L => L.Contains("replace `<version>` with a published version, such as `0.5.0`", StringComparison.Ordinal)) ?? "(missing)" } : Array.Empty<string>()),
+                    Path.GetFileName(Guide) + " names 0.5.0 only as the example of a published version");
             }
             string Site = File.ReadAllText(DocumentationTests.Repo("site", "index.html"));
-            Assert.That(Regex.Matches(Site, @"\b0\.5\.0\b|could not be matched|months were not checked").Select(M => M.Value), Is.Empty, "the site is unchanged by v0.5.0's work");
+            Assert.That(Regex.Matches(Site, @"\b0\.5\.0\b|could not be matched|months were not checked").Select(M => M.Value), Is.Empty, "the site is unchanged until its update");
 
             // the guides say the new sentences in the product's own words
             string Fixed = CampertronLibrary.function.RecDotOrg.data.UnmatchedCampsiteWording.Text(new[] { new CampertronLibrary.function.RecDotOrg.data.UnmatchedCampground("0", 2) })!;

@@ -18,6 +18,8 @@ namespace CampertronUnitTests.function.Base
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
         private const string Repository = "https://github.com/ShaunAnthonyHathaway/Campertron";
+        // the release the site describes: since §FY v0.5.0 is published, and the site names 0.4.0 until its own, separately
+        // approved update (D87, D170; PublicationTests reads that it is owed)
         private const string PublishedVersion = "0.4.0";
         private const string Release = Repository + "/releases/tag/v" + PublishedVersion;
         private const string Releases = Repository + "/releases";
@@ -554,8 +556,9 @@ namespace CampertronUnitTests.function.Base
             string Unchanged = After.Groups[1].Value.Split('\n').Single(L => L.StartsWith("**Unchanged and not done** [V]:", StringComparison.Ordinal));
             Assert.That(Unchanged, Does.Contain("the release 470360623").And.Contain("GHCR").And.Contain("Cloudflare and DNS").And.Contain("no announcement"));
 
-            // the current state: recorded in §FO, no longer owed, and no later run or redeployment
-            string Changes = Regex.Match(Current, @"\n## Changes on `master` since `v0\.4\.0`\n(.*?)(?=\n## )", RegexOptions.Singleline).Groups[1].Value;
+            // the current state: recorded in §FO, no longer owed, and no later run or redeployment (since §FY the list of the
+            // changes since v0.4.0 is §FY's, moved there at v0.5.0's publication)
+            string Changes = PublicationTests.ChangesSince040();
             Assert.That(Changes, Does.Contain("Its merge deployed the site through `pages.yml` (Pages run #3) and the live site was checked against the merged tree: §FO."));
             Assert.That(Regex.IsMatch(Current, @"PR #213's[^.;\n]*\bowed\b"), Is.False, "PR #213's deployment is no longer owed");
             // (a row of §FO's table of negative controls quotes a mutation and is no statement of the record)

@@ -456,9 +456,10 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(DocumentationTests.Claims(Sentence, NotSo[Claim].Pattern), Is.Not.Empty, "seen: " + Sentence);
             }
-            // and the current state agrees: since the publication (record §FM) v0.4.0 is Latest
+            // and the current state agrees: since the publication (record §FM) v0.4.0 was Latest, and since v0.5.0's (record §FY)
+            // it is published, immutable and no longer Latest
             string Current = Read("docs", "ai-context", "current-state.md");
-            Assert.That(Current, Does.Contain("- **`v0.4.0`, Latest and immutable:**"));
+            Assert.That(Current, Does.Contain("- **`v0.5.0`, Latest and immutable:**").And.Contain("`v0.4.0` is release 470360623").And.Not.Contain("`v0.4.0`, Latest"));
         }
 
         [Test]
