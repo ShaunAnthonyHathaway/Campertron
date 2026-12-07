@@ -15,6 +15,7 @@ using CampertronLibrary.function.RecDotOrg.search;
 using CampertronUnitTests.function.Base;
 using CampertronUnitTests.function.Forms;
 using CampertronUnitTests.function.RecDotOrg.monitoring;
+using CampertronParity;
 using CW = CampertronLibrary.function.Interactive.Campgrounds.InteractiveCampgroundsWording;
 using MW = CampertronLibrary.function.Forms.MonitoringWording;
 using RW = CampertronLibrary.function.Forms.ResultsWording;
@@ -1485,6 +1486,51 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Blocks(Later).Single(), Is.EqualTo(Idle), "not running: nothing kept starts it");
             Assert.That((Next.Monitoring!.Controller.View().Generation, Requested.Count), Is.EqualTo((0L, Requests)));
             Assert.That(Fingerprint(ConfigPath), Is.EqualTo(After), "no file the first console's end wrote or the second read into");
+        }
+
+        // ---- v0.6.0's PR 1 (Parity Sync; the audit's PS-03): one check of the cross-interface scenario ----
+
+        // One check of ParityRun's two searches through this console's monitoring: the month after the answered one is not
+        // checked (heavy traffic, asked three times), one campsite of the answers is only counted, one search's dates hold a
+        // word that is no date, and a Camp.History marker cannot be removed. The console says what the shared controller
+        // keeps of the check (the month that was not checked with its reason, at its search; the campsite that was not
+        // matched), in the shared words. What the service raises only as a warning never reaches this console: the dates'
+        // note, the further attempts and the marker (characterization: a later pull request carries them here)
+        [Test]
+        public void OneCheckOfTheSharedScenario_SaysTheMonthNotCheckedAndTheCampsiteNotMatched_ButNoneOfTheWarningsTheControllerDoesNotKeep()
+        {
+            WriteSettings();
+            ParityRun.WriteCampground(CachePath);
+            File.WriteAllText(Path.Join(ConfigPath, ParityRun.SearchFile), ParityRun.SearchText());
+            File.WriteAllText(Path.Join(ConfigPath, ParityRun.DatesFile), ParityRun.DatesSearchText());
+            string Marker = ParityRun.KeepAMarker(ConfigPath);
+            Answer = ParityRun.Download;
+            var Terminal = new MenuTerminal(Script(StartIt, new object[] { P(W.ShowLatest), P(W.ShowLastCheck), P(W.BackToMonitoring) }, BackToExit, new object[] { P(W.StopAndExit) }));
+            InteractiveSession Console_ = Session(Terminal);
+
+            Assert.That(Run(Terminal, Console_), Is.EqualTo(0));
+
+            MonitoringControlCheck Check = ControllerOf(Console_).View().LastCheck!;
+            Assert.That((Check.MonthsNotChecked, Check.NewOpenings), Is.EqualTo((1, 5)));
+            string Shown = Terminal.AllText;
+            //what the controller keeps of the check, this console says
+            Assert.That(Shown, Does.Contain("1 month was not checked (" + ResultText.Reason(SearchIssueCode.HeavyTraffic) + ")."));
+            Assert.That(Shown, Does.Contain(Check.CampsitesNotMatched!), "the campsite the campground data does not have: the check's own sentence");
+            Assert.That(Terminal.MenusOf(MW.ResultsOfName).Single(), Has.Some.StartWith(ParityRun.SearchName + " · ").And.Some.EndWith(" · " + MW.SomeMonthsNotChecked),
+                "the search that needed the month says so in the list of the last check's searches");
+            Assert.That(Shown, Does.Not.Contain(ParityRun.Stranger), "counted, never named");
+            //which month it was is in the check's report (and in the unattended monitoring's warning), but not on this console
+            // the month as the shared layer writes it (the computer's own year and month pattern), never a spelling of the test's
+            string MonthB = ResultText.Month(ParityRun.MonthB);
+            Assert.That(Check.Searches.Single(S => S.Title == ParityRun.SearchName).MonthsText, Does.Contain("Not checked: " + MonthB));
+            Assert.That(Shown, Does.Not.Contain(MonthB), "the month is counted with its reason, not named");
+            //what the service raised as a warning only: not on this console
+            Assert.That(Requested.Count(Url => ParityRun.MonthOf(Url) == ParityRun.MonthB), Is.EqualTo(3), "two further attempts were made");
+            Assert.That(Shown, Does.Not.Contain(ParityRun.DateNote).And.Not.Contain("is not a date"), "the search's dates");
+            Assert.That(Shown, Does.Not.Contain("retrying in").And.Not.Contain("Heavy traffic at recreation.gov"), "the further attempts");
+            Assert.That(Shown, Does.Not.Contain("could not be removed"), "the marker that could not be removed");
+            Assert.That(File.Exists(Path.Join(Marker, "kept.txt")), Is.True, "the marker is kept");
+            Assert.That(Emails, Is.EquivalentTo(new[] { ParityRun.SearchName, ParityRun.DatesName }), "both searches' openings were sent (to the recorder)");
         }
 
         // ---- what reaches the terminal ----

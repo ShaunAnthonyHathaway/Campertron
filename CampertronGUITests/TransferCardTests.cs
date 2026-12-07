@@ -1361,6 +1361,162 @@ namespace CampertronGUITests
             Window.Close();
         }
 
+        // ---- v0.6.0's PR 1 (Parity Sync): across the interfaces ----
+
+        private sealed class NoStopSignal : IDisposable
+        {
+            public void Dispose()
+            {
+            }
+        }
+
+        // a settings or search file by its meaning: each top-level key with its value (a list as its items)
+        private static Dictionary<string, string> Meaning(string Path_)
+        {
+            static string Say(object? Value) => Value switch
+            {
+                null => string.Empty,
+                string Text => Text,
+                System.Collections.IEnumerable Items => "[" + string.Join(", ", Items.Cast<object?>().Select(Say)) + "]",
+                _ => System.Convert.ToString(Value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,
+            };
+            Dictionary<string, object?> Keys = new YamlDotNet.Serialization.DeserializerBuilder().Build().Deserialize<Dictionary<string, object?>>(File.ReadAllText(Path_)) ?? new();
+            return Keys.ToDictionary(K => K.Key, K => Say(K.Value));
+        }
+
+        // v0.6.0's PR 1 (Parity Sync): settings exported in one interface are imported in another. The desktop GUI's card
+        // writes an encrypted package (its saved settings files, a search file, the SMTP password and ntfy's topic) with its
+        // own passphrase to a folder outside the settings folder; a real interactive console session in this process, on a
+        // second settings folder, imports that file after its own preview and a y. The receiver's files then mean what the
+        // sender's do, but for what is this computer's: the campground data's refresh time stays the receiver's, and the
+        // password is in a new owner-only file of the receiver's that Email.yaml names, never in Email.yaml. Neither secret
+        // nor the passphrase is in a word of the window or a line of the terminal; nothing is searched, sent or started
+        [AvaloniaTest]
+        public void SettingsExportedByTheDesktopGui_AreImportedByTheInteractiveConsole_AndMeanTheSame_WithoutASecretOnEitherScreen()
+        {
+            WriteNtfy();
+            WriteSearch();
+            var (Window, ViewModel, Card) = Open();
+            Press(Window, Card.ExportCommand);
+            Card.Secrets[0].IsChecked = true;
+            Card.Secrets[2].IsChecked = true;
+            Settle(Window);
+            string PackageFile = Package("For the console.json");
+            SaveTo(Card, PackageFile);
+            Press(Window, Card.ChooseFileCommand);
+            InCard<SecretTextBox>(Window, "PassphraseBox").Text = Passphrase;
+            InCard<SecretTextBox>(Window, "PassphraseAgainBox").Text = Passphrase;
+            Settle(Window);
+            Press(Window, Card.WriteCommand);
+            Ended(Window, Card);
+            Assert.That(Card.ResultText, Is.EqualTo(F.Exported(4, true, 2)), "General.yaml, Email.yaml, Ntfy.yaml and the search file, encrypted, with two secrets");
+            Assert.That(Path.GetDirectoryName(PackageFile), Is.Not.EqualTo(Folders.Config), "the package is outside the settings folder");
+            AssertNothingSecretShown(Window, Card);
+
+            // the receiver: another settings folder, with a General.yaml of its own
+            string Receiver = Path.Join(Folders.Root, "console");
+            Directory.CreateDirectory(Receiver);
+            const string ReceiverRefreshed = "2025-05-05T05:05:05.0000000Z";
+            File.WriteAllText(Path.Join(Receiver, "General.yaml"), "# the receiver\noutputTo: Console\nrefreshRidbDataDayInterval: 14\nlastRidbDataRefresh: " + ReceiverRefreshed + "\nautoRefresh: true\n");
+            var Terminal = new ConsoleScript(new ConsolePick("Export and Import"), new ConsolePick("Import settings"), CampertronLibrary.function.Interactive.TerminalInput.Line(PackageFile),
+                CampertronLibrary.function.Interactive.TerminalInput.Line(Passphrase), new ConsolePick("Show what the import would change"), new ConsolePick("Apply the import"),
+                CampertronLibrary.function.Interactive.TerminalInput.Line("y"), new ConsolePick("Back to the main menu"), new ConsolePick("Exit"));
+            var Session = new CampertronLibrary.function.Interactive.InteractiveSession(Terminal, typeof(CampertronLibrary.function.Interactive.InteractiveConsole).Assembly,
+                () => new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc),
+                () => new CampertronInternalConfig { ConfigPath = Receiver, CachePath = Path.Join(Folders.Root, "console-cache"), ContainerMode = false });
+            var Seams = CampertronLibrary.function.Interactive.Transfer.InteractiveTransfer.Seams;
+            int Exit;
+            try
+            {
+                CampertronLibrary.function.Interactive.Transfer.InteractiveTransfer.Seams = new CampertronLibrary.function.Interactive.Transfer.InteractiveTransferSeams
+                {
+                    PollInterval = TimeSpan.FromMilliseconds(5), WhenAskedToStop = Ask => new NoStopSignal()
+                };
+                Task<int> Console_ = Task.Run(() => CampertronLibrary.function.Interactive.InteractiveConsole.Run(Session));
+                Assert.That(Console_.Wait(Long), Is.True, Terminal.AllText);
+                Exit = Console_.Result;
+            }
+            finally
+            {
+                CampertronLibrary.function.Interactive.Transfer.InteractiveTransfer.Seams = Seams;
+            }
+
+            Assert.That(Exit, Is.Zero, Terminal.AllText);
+            Assert.That(Terminal.Texts, Does.Contain("Info: " + TransferImportWording.Applied), Terminal.AllText);
+            Assert.That(Terminal.SecretReads, Is.EqualTo(1), "the passphrase was typed unseen, once");
+            Assert.That(Terminal.AllText, Does.Not.Contain(ResultsFolders.Sentinel).And.Not.Contain(Topic).And.Not.Contain(Passphrase), "no secret in a line of the terminal");
+
+            // the search file and Ntfy.yaml: the same meaning, key by key (the topic went into the receiver's Ntfy.yaml)
+            Assert.That(Meaning(Path.Join(Receiver, "Alpha.yaml")), Is.EqualTo(Meaning(Folders.In("Alpha.yaml"))));
+            Assert.That(Meaning(Path.Join(Receiver, "Ntfy.yaml")), Is.EqualTo(Meaning(Folders.In("Ntfy.yaml"))));
+            // General.yaml: the sender's, but for this computer's refresh time, which stays the receiver's
+            Dictionary<string, string> SentGeneral = Meaning(Folders.In("General.yaml"));
+            Dictionary<string, string> GotGeneral = Meaning(Path.Join(Receiver, "General.yaml"));
+            Assert.That(GotGeneral.Where(K => K.Key != "lastRidbDataRefresh"), Is.EquivalentTo(SentGeneral.Where(K => K.Key != "lastRidbDataRefresh")));
+            Assert.That(File.ReadAllText(Path.Join(Receiver, "General.yaml")), Does.Contain(ReceiverRefreshed), "this computer's own value is kept");
+            Assert.That(GotGeneral["outputTo"], Is.EqualTo("Email"), "outputTo is the sender's: the receiver's files pass the monitoring start's checks with it");
+            // Email.yaml: the sender's, but the password: a new owner-only file of the receiver's that Email.yaml names
+            Dictionary<string, string> SentEmail = Meaning(Folders.In("Email.yaml"));
+            Dictionary<string, string> GotEmail = Meaning(Path.Join(Receiver, "Email.yaml"));
+            Assert.That(SentEmail["smtpPassword"], Is.EqualTo(ResultsFolders.Sentinel), "the sender keeps its password in plain text (the fixture's canary)");
+            Assert.That(GotEmail.Where(K => K.Key != "smtpPassword" && K.Key != "smtpPasswordFile"), Is.EquivalentTo(SentEmail.Where(K => K.Key != "smtpPassword" && K.Key != "smtpPasswordFile")));
+            Assert.That(File.ReadAllText(Path.Join(Receiver, "Email.yaml")), Does.Not.Contain(ResultsFolders.Sentinel), "never in the receiver's Email.yaml");
+            string PasswordFile = Directory.GetFiles(Receiver, "Email.password.*").Single();
+            Assert.That(GotEmail["smtpPasswordFile"], Is.EqualTo(PasswordFile).Or.EqualTo(Path.GetFileName(PasswordFile)));
+            Assert.That(File.ReadAllText(PasswordFile).TrimEnd('\r', '\n'), Is.EqualTo(ResultsFolders.Sentinel), "the same password, in the receiver's own file");
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.That(File.GetUnixFileMode(PasswordFile), Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite), "owner-only");
+            }
+
+            Assert.That((Requested.Count, Emails.Count, Published.Count), Is.EqualTo((0, 0, 0)), "no search, no send");
+            Assert.That(ViewModel.Monitoring!.Controller.View().Generation, Is.Zero, "no monitoring started");
+            Assert.That(Directory.Exists(Path.Join(Receiver, "Camp.History")), Is.False);
+            Window.Close();
+        }
+
+        // v0.6.0's PR 1 (Parity Sync), PS-12: an import's preview has the same parts under the same headings in the desktop GUI
+        // as in the interactive console, though the card and the console each write their headings and build their parts
+        // for themselves (only the web UI's page takes them from the shared TransferPreviewParts). The card's headings are
+        // the console's, word for word and in the core's order, and for one package the card's parts are exactly the parts
+        // the shared layer gives for the core's own preview of it: the same kinds, sentences and severities
+        [AvaloniaTest]
+        public void AnImportsPreview_HasTheConsolesHeadings_AndExactlyTheSharedLayersParts()
+        {
+            (string Desktop, string Console_, TransferPreviewPartKind Kind)[] Headings =
+            {
+                (W.PackageHeading, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.PackageHeading, TransferPreviewPartKind.Package),
+                (W.FilesPart, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.FilesHeading, TransferPreviewPartKind.Files),
+                (W.KeptPart, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.KeptHeading, TransferPreviewPartKind.Kept),
+                (W.SecretsPart, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.SecretsPreviewHeading, TransferPreviewPartKind.Secrets),
+                (W.OutputToPart, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.OutputToHeading, TransferPreviewPartKind.OutputTo),
+                (W.WarningsPart, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.WarningsHeading, TransferPreviewPartKind.Warnings),
+                (W.RefusalsPart, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.RefusalsHeading, TransferPreviewPartKind.Refusals),
+                (W.BackupPart, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.BackupHeading, TransferPreviewPartKind.Backup),
+                (W.AfterPart, CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.AfterHeading, TransferPreviewPartKind.After),
+            };
+            Assert.That(Headings.Select(H => H.Desktop), Is.EqualTo(Headings.Select(H => H.Console_)), "one name for each part in both interfaces");
+            Assert.That(Headings.Select(H => H.Kind), Is.EqualTo(Enum.GetValues<TransferPreviewPartKind>()), "every part of the shared layer, in its order");
+            Assert.That(W.PreviewHeading, Is.EqualTo(CampertronLibrary.function.Interactive.Transfer.InteractiveTransferWording.PreviewHeading));
+
+            // one package with a secret, previewed by the card, and the core's own preview of it by the shared layer's parts
+            const string Imported = "cnry-imported-password-parity";
+            byte[] Bytes = Made(true, General(), Email(), Search("Imported.yaml", ImportedSearch), SmtpSecret(Imported));
+            var (Window, _, Card) = Open();
+            ImportFrom(Window, Card, Bytes, Passphrase);
+            Preview(Window, Card);
+            TransferPackage Package_ = TransferPackageReader.Unlock(TransferPackageReader.Open(Bytes).Locked!, Passphrase).Package!;
+            IReadOnlyList<TransferPreviewSection> Shared = TransferPreviewParts.Of(TransferImport.Preview(Folders.Config, Package_, null, SearchPlace.Tab));
+
+            Assert.That(Card.PreviewParts.Select(P => P.Heading), Is.EqualTo(Shared.Select(S => Headings.Single(H => H.Kind == S.Kind).Desktop)), "the same parts, in the same order");
+            Assert.That(Card.PreviewParts.Select(P => string.Join("\n", P.Lines)), Is.EqualTo(Shared.Select(S => string.Join("\n", S.Lines))), "the same sentences in each");
+            Assert.That(Card.PreviewParts.Select(P => P.Severity), Is.EqualTo(Shared.Select(S => S.Severity)), "the same severities");
+            Assert.That(Shared.Select(S => S.Kind), Does.Contain(TransferPreviewPartKind.Files).And.Contain(TransferPreviewPartKind.Secrets).And.Contain(TransferPreviewPartKind.OutputTo)
+                .And.Contain(TransferPreviewPartKind.Backup).And.Contain(TransferPreviewPartKind.After), "this package's preview has these parts at least");
+            AssertNothingSecretShown(Window, Card, Imported);
+            Window.Close();
+        }
+
         // the string literals of the types' methods (their IL's ldstr) and their own constants
         private static List<string> CardLiterals(IEnumerable<Type> Types)
         {

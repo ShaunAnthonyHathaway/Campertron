@@ -213,6 +213,38 @@ namespace CampertronWebTests
             Assert.That(Web.Stop(), Is.Zero);
         }
 
+        // v0.6.0's PR 1 (Parity Sync), PS-01 (D-A: this stays). The console's own program started with --web over a settings
+        // folder whose General.yaml has the automatic refresh on and long due: it listens and starts no refresh. General.yaml
+        // stays byte for byte, the cache folder stays empty (no download, no extraction), no campground database is created,
+        // nothing is asked of a server (a request of the process beyond loopback would reach the suite's sink) and no line
+        // names a refresh
+        [Test]
+        public void WebMode_WithAutoRefreshOnAndLongDue_RefreshesNothingAtItsStart_AndLeavesGeneralYamlAsItIs()
+        {
+            string General = ParitySyncWebTests.DueGeneral("Console");
+            int Port = WebStartTests.FreePort();
+            int SunkBefore = NoLiveNetwork.Sunk.Count;
+            using Started Web = Run("--web --listen 127.0.0.1 --port " + Port, Prepared =>
+            {
+                Directory.CreateDirectory(Prepared.Settings);
+                File.WriteAllText(Path.Join(Prepared.Settings, "General.yaml"), General);
+            });
+            Assert.That(Web.WaitForLine("Web UI setup code: >>> "), Is.True, "web mode did not start: " + string.Join(" | ", Web.Err));
+            using var Visitor = new Browser(new Uri("http://127.0.0.1:" + Port + "/"));
+            Assert.That(Visitor.Get("/").Result.Location, Is.EqualTo("/setup"));
+            Assert.That(Visitor.Get("/setup").Result.Status, Is.EqualTo(HttpStatusCode.OK));
+
+            Assert.That(Web.Stop(), Is.Zero);
+            Assert.That(Web.Err, Is.Empty);
+            Assert.That(Web.Out, Has.Count.EqualTo(5), string.Join("\n", Web.Out));
+            Assert.That(string.Join("\n", Web.Out), Does.Not.Contain("refresh").And.Not.Contain("RIDB").And.Not.Contain("download").And.Not.Contain("campground data"));
+            Assert.That(File.ReadAllText(Path.Join(Web.Settings, "General.yaml")), Is.EqualTo(General), "General.yaml as it was: no refresh was recorded");
+            Assert.That(Directory.GetFileSystemEntries(Web.Settings).Select(Path.GetFileName), Is.EquivalentTo(new[] { "General.yaml", "Web.keys" }), "no campground database, no example search");
+            Assert.That(Directory.GetFileSystemEntries(Path.Join(Web.Data, "CampertronCache")), Is.Empty, "nothing downloaded or extracted");
+            Assert.That(Directory.GetFileSystemEntries(Web.Data).Select(Path.GetFileName), Is.EquivalentTo(new[] { "CampertronConfig", "CampertronCache" }));
+            Assert.That(NoLiveNetwork.Sunk.Count, Is.EqualTo(SunkBefore), "the process asked no server for anything");
+        }
+
         [Test]
         public void InAContainerWithoutItsFolders_WebModeIsRefusedLikeEveryOtherStart()
         {

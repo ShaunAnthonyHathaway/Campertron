@@ -4,7 +4,7 @@ Authority: current. This file is the current authority for three plans the maint
 
 ## `v0.6.0` Parity Sync
 
-D169 (Microsoft 365 Copilot's instruction of 2026-12-05). A scope only: nothing of it is implemented, and it starts only with its own approval and its own investigation, after `v0.5.0`.
+D169 (Microsoft 365 Copilot's instruction of 2026-12-05) gave this scope. Since D180 (2026-12-07) its audit is accepted and its plan, with the findings, the decisions and the scope lock, is `v0.6.0-plan.md`, the current authority for it; no product change of it is implemented yet, and each of its pull requests starts only with its own approval.
 - **What:** practical parity across the console, the desktop GUI, the web UI and the shared services: each capability reachable in every interface that offers it.
 - **The files' work:** create, edit, validate, save, reload and revert alike.
 - **Shared:** the same defaults and the same persistence.

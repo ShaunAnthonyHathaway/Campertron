@@ -10,7 +10,8 @@ namespace CampertronUnitTests.function.Base
     // Since v0.5.0's publication (record §FY) the same for v0.5.0: the README names it with its immutable links, the current
     // state, the index, the history and §FY give its identity (17 assets, Latest, immutable, GHCR's index and manifests), v0.4.0
     // stays as published and is no longer Latest, the site still names v0.4.0 and its update waits for its own approval,
-    // nothing is announced and v0.6.0 is not begun; the list of the changes since v0.4.0 is read where it moved, in §FY.
+    // nothing is announced; since §GA v0.6.0's PR 1 (tests and records only) is the one thing authorized; the list of the
+    // changes since v0.4.0 is read where it moved, in §FY.
     // Read-only on the repository; nothing is run, fetched or written.
     public class PublicationTests
     {
@@ -300,7 +301,7 @@ namespace CampertronUnitTests.function.Base
         // ---- the website ----
 
         [Test]
-        public void TheSite_NamesV050_AndOnlyItsUpdateWithItsOneNormalDeploymentIsAuthorized_WithNothingAnnouncedAndV060NotBegun()
+        public void TheSite_NamesV050_AndOnlyV060sPr1IsAuthorized_TestsAndRecordsOnly_WithNothingAnnouncedAndPr2NotBegun()
         {
             // D170: the site names the current published release and no other version (an address such as 127.0.0.1 is none);
             // since §FZ v0.5.0, after v0.4.0 (§FN) until its own update; WebsiteTests reads where it names it
@@ -309,31 +310,45 @@ namespace CampertronUnitTests.function.Base
                 "the site names no version but 0.5.0 (D170):\n" + string.Join("\n", Versions));
             Assert.That(Versions, Is.Not.Empty, "the site names the release it was written for");
             string Changes = Section(Current(), "Changes on `master` since `v0.5.0`");
-            Assert.That(Changes, Does.Contain("Since §FZ `site/` names it the current release too, in the hero's current-release line and the download buttons, which lead to its release page beside the Releases page (D170); its merge publishes it.")
-                .And.Contain("and PR #226 (§FZ) meets `v0.5.0`'s (RF05, RV17)").And.Contain("PR #225's in §FZ; PR #226's, with its Pages deployment and the live site's check, is owed to the next record."));
+            // since §GA the site's deployment is recorded, and v0.6.0's PR 1 is the one pull request after it
+            Assert.That(Changes, Does.Contain("Since §FZ `site/` names it the current release too, in the hero's current-release line and the download buttons, which lead to its release page beside the Releases page (D170); Pages run #4 deployed it (§GA).")
+                .And.Contain("and PR #226 (§FZ) meets `v0.5.0`'s (RF05, RV17)")
+                .And.Contain("PR #226's, with its Pages deployment and the live site's check, in §GA; PR #227's is owed to the next record.")
+                .And.Contain("(tests and records only; no product code, workflow or site change): PR #227; §GA.").And.Contain("`v0.6.0`'s PR 1 changes nothing a user reads."));
             string Position = Section(Current(), "Roadmap position");
             //(its continuation lines too: since D178 the bullet is two lines, each under the core's 1,000 characters)
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*(?:\n  [^\n]*)*", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            // since §FZ the one thing authorized is the site's update for v0.5.0 with its one normal deployment (before it the
-            // post-publication records, §FY; D179's records and notes, §FX; TD-86's correction and one new candidate, §FW)
-            Assert.That(Authorized.Value, Does.Contain("the site's update for the published `v0.5.0` in PR #226 (D170, §FZ) and §FZ's record of PR #225's completion, their checks, merge, the one normal Pages deployment the merge starts, the live site's check against the merged tree, the post-merge check and the cleanup; then stop.")
-                .And.Not.Contain("pre-tag dry run").And.Not.Contain("replacement candidate"), "the site's update only; no release step");
-            // a dispatch, a rerun, Cloudflare, DNS, a hosted setting, an announcement, the published release's identity, a
-            // product or workflow change, a redesign and v0.6.0's work are not
-            string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A manual dispatch, a rerun", StringComparison.Ordinal));
-            Assert.That(Refused, Does.Contain("a deployment's recovery").And.Contain("Cloudflare or DNS").And.Contain("Pages' settings or another hosted setting").And.Contain("an announcement")
-                .And.Contain("a change of the published tag, release, body, assets, notes, GHCR tags or Latest").And.Contain("a product or workflow change").And.Contain("a redesign of the site")
-                .And.Contain("`v0.6.0`'s work").And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("Next: PR #226's merge, its Pages deployment and the live site's check, then Microsoft 365 Copilot's review of the website report.")
-                .And.Contain("The public announcement stays deferred (no version assigned, D169), and `v0.6.0` Parity Sync starts only with its own approval."));
-            // nothing of v0.6.0 exists: no plan file, no notes fragment, no decision after D179
-            Assert.That(File.Exists(DocumentationTests.Repo("docs", "ai-context", "v0.6.0-plan.md")), Is.False);
+            // since §GA the one thing authorized is v0.6.0's PR 1, tests and records only (before it the site's update for
+            // v0.5.0, §FZ; the post-publication records, §FY; D179's records and notes, §FX)
+            Assert.That(Authorized.Value, Does.Contain("`v0.6.0`'s PR 1 only (D180, §GA): its tests and records with §GA's record of PR #226's completion, their checks, merge, post-merge check and cleanup; then stop, before PR 2.")
+                .And.Not.Contain("pre-tag dry run").And.Not.Contain("candidate #"), "PR 1 only; no release step");
+            // a product change, a change of trimming, a workflow change, a dispatch, a rerun, a candidate, a tag, a release, a
+            // publication, a deployment, a site update, Cloudflare, DNS, a hosted setting, an announcement and PR 2 are not
+            string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A product change, a change of trimming (PS-08)", StringComparison.Ordinal));
+            Assert.That(Refused, Does.Contain("a workflow change").And.Contain("a manual dispatch").And.Contain("a rerun").And.Contain("a candidate").And.Contain("a tag").And.Contain("a release")
+                .And.Contain("a publication").And.Contain("a deployment").And.Contain("a site update").And.Contain("Cloudflare or DNS").And.Contain("a hosted setting").And.Contain("an announcement")
+                .And.Contain("PR 2's work").And.EndWith("are not authorized and not begun."));
+            Assert.That(Position, Does.Contain("Next: PR #227's merge and post-merge check, then Microsoft 365 Copilot's review of its report.")
+                .And.Contain("PS-08's difference needs a decision before any trimming changes.")
+                .And.Contain("The public announcement stays deferred (no version assigned, D169)."));
+            // v0.6.0 is in work since D180: its plan exists and says what PR 1 is; no notes fragment of it, no decision after D180
+            Assert.That(Position, Does.Contain("**`v0.6.0` Parity Sync is in work** (D180, 2026-12-07; `v0.6.0-plan.md`)")
+                .And.Contain("PR 1 (PR #227, §GA) is tests and records only").And.Contain("no product behavior changed and no production seam was added."));
+            string Plan = Read("docs", "ai-context", "v0.6.0-plan.md");
+            Assert.That(Plan, Does.Contain("**No `V060-BLOCKER`:**").And.Contain("**PS-08 is characterization only:** no trimming changes in `v0.6.0` without a decision of its own.")
+                .And.Contain("1. **PR 1, characterization and the cross-interface foundation** (tests and records only; D180, record §GA)"));
+            foreach (string Decision in new[] { "- **D-A (PS-01, PS-02), option (a):**", "- **D-B (PS-04, TD-78), option (a):**", "- **D-C (PS-06), option (b):**" })
+            {
+                Assert.That(Plan, Does.Contain("\n" + Decision), Decision);
+            }
             Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => Regex.IsMatch(N!, @"^v0\.([6-9]|\d{2,})\.")), Is.Empty);
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D180 |"), "no decision after D179: this pull request takes none");
-            // and nothing a user reads, nor the site, announces the release
+            string Decisions = Read("docs", "ai-context", "decisions.md");
+            Assert.That(Decisions, Does.Contain("| D180 | `v0.6.0`'s Parity Sync audit accepted, its three decisions answered and its scope locked").And.Not.Contain("| D181 |"),
+                "D180 and no decision after it: this pull request takes no other");
+            // and nothing a user reads, nor the site, announces the release or names v0.6.0
             List<string> Announced = Matches(UserTexts().Where(T => !T.Name.StartsWith(".github/", StringComparison.Ordinal)).Concat(SiteTexts()),
-                @"\bannounc(e|es|ed|ing|ement)\b[^.\n]*\b(0\.5|release|version)\b|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b");
+                @"\bannounc(e|es|ed|ing|ement)\b[^.\n]*\b(0\.5|release|version)\b|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b|\b0\.6\.0\b|\bParity Sync\b");
             Assert.That(Announced, Is.Empty, string.Join("\n", Announced));
         }
 
