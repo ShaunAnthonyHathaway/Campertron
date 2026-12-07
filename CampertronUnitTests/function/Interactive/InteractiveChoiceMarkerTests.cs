@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Interactive;
+using CampertronLibrary.function.Interactive.Campgrounds;
 
 namespace CampertronUnitTests.function.Interactive
 {
@@ -743,6 +744,80 @@ namespace CampertronUnitTests.function.Interactive
                 Is.EqualTo(new[] { "InteractivePrompts.cs", "InteractiveTerminal.cs" }));
             Assert.That(Files.Where(F => Regex.IsMatch(F.Value, @"\bReadLine\b")).Select(F => F.Key).Order(StringComparer.Ordinal).ToArray(),
                 Is.EqualTo(new[] { "InteractivePrompts.cs", "InteractiveTerminal.cs" }), "every answer is a prompt's");
+        }
+
+        // ---- v0.6.0's PR 1 (Parity Sync; the audit's PS-14): a full part of a paged list and the terminal's height ----
+        //
+        // A characterization, nothing changed: a list of the console is shown 25 entries at a time. A full part of a longer
+        // list is 25 entries, "Show the next ...", "Find in this list" and the way back: 28 choices and the question, 29
+        // rows. A choice is marked only where all its rows and one more fit the screen, so a terminal of 24 rows (the common
+        // default) never marks a full part: the arrows do nothing there, Enter alone asks for a number, and a number with
+        // Enter works as everywhere. Nothing on the screen says the arrows are off; what is written is what a terminal that
+        // can mark shows before its first mark.
+
+        private static readonly string[] Thirty = Enumerable.Range(1, 30).Select(N => "Campground " + N.ToString("00", System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        private const int FullPartChoices = 28;
+
+        private static (ListEnd End, int Index) ShowTheList(ConsoleTerminal T, IReadOnlyList<string>? Entries = null) =>
+            new InteractiveCampgroundList(Entries ?? Thirty).Show(new InteractivePrompts(T), "Campgrounds", true, "Back");
+
+        [TestCase(24)]
+        [TestCase(25)]
+        [TestCase(29)]
+        public void PS14_OnATerminalTooShortForAFullPart_TheArrowsDoNothing_EnterAloneAsksForANumber_AndANumberWithEnterWorks(int Height)
+        {
+            (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Down, Enter, Up, Char('3'), Enter }, Height: () => Height));
+
+            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 2)), "the number typed, not what the arrows would have reached");
+            Assert.That(Sequences(Written), Is.Zero, "no mark was written");
+            Assert.That(Written, Does.Not.Contain("> 1. "), "the first choice is not marked, though the list starts on it elsewhere");
+            Assert.That(Regex.Matches(Written, Regex.Escape(InteractiveWording.NoChoice(FullPartChoices))).Count, Is.EqualTo(1), "Enter after the arrows chose nothing: the number is asked for");
+        }
+
+        [TestCase(30)]
+        [TestCase(40)]
+        public void PS14_WhereAFullPartFits_ItsFirstChoiceIsMarked_AndTheArrowsAndEnterTakeAChoice(int Height)
+        {
+            (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Down, Enter }, Height: () => Height));
+
+            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 2)));
+            Assert.That(Written, Does.Contain("> 1. Campground 01").And.Contain("> 3. Campground 03"));
+            Assert.That(Written, Does.Not.Contain(InteractiveWording.NoChoice(FullPartChoices)));
+        }
+
+        [Test]
+        public void PS14_TheShortTerminal_IsToldNothingAboutIt_ItsScreenIsTheOtherOnesBeforeAMark()
+        {
+            ShowTheList(Terminal(new[] { Char('3'), Enter }, Height: () => 24));
+            string Short = Written;
+            Out.GetStringBuilder().Clear();
+            ShowTheList(Terminal(new[] { Char('3'), Enter }, Height: () => 40));
+
+            Assert.That(Short, Is.EqualTo(Transcript), "the same words and rows as a terminal that marks, its marks taken out");
+            Assert.That(Short, Does.Not.Contain("arrow").IgnoreCase.And.Not.Contain("mark").IgnoreCase.And.Not.Contain("rows").IgnoreCase, "no word about the arrows or the height");
+        }
+
+        // the shorter lists: a list of 21 entries or fewer (with its way back and the question, 23 rows) is marked on 24 rows
+        [TestCase(21, 24, true)]
+        [TestCase(22, 24, false)]
+        [TestCase(25, 27, false)]
+        [TestCase(25, 28, true)]
+        public void PS14_AListThatIsNotPaged_IsMarkedWhereItsEntriesTheWayBackAndTheQuestionFit(int Entries, int Height, bool Marked)
+        {
+            ShowTheList(Terminal(new[] { Char('1'), Enter }, Height: () => Height), Thirty.Take(Entries).ToArray());
+
+            Assert.That(Written.Contains("> 1. Campground 01", StringComparison.Ordinal), Is.EqualTo(Marked));
+        }
+
+        // the other terminals that mark nothing (a redirected output or input, one without control sequences, a width not
+        // reported): a full part is the same there at any height, and the numbers work
+        [TestCaseSource(nameof(NoMark))]
+        public void PS14_WhereTheTerminalMarksNothingAnyway_AFullPartIsChosenByItsNumber(ConsoleUi.Capabilities With)
+        {
+            (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Char('2'), Char('5'), Enter }, With, Height: () => 60));
+
+            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 24)));
+            Assert.That(Sequences(Written), Is.Zero);
         }
     }
 }

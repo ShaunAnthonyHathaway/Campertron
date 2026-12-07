@@ -41,6 +41,11 @@
          interactive console, the desktop GUI and the web UI are each held to the same files -->
     <Compile Include="..\CampertronUnitTests\function\Parity\ParityScenarios.cs" Link="ParityScenarios.cs" />
     <Compile Include="..\CampertronUnitTests\function\Parity\ParityGolden.cs" Link="ParityGolden.cs" />
+    <!-- since v0.6.0's PR 1 (Parity Sync): one manual search, one monitoring check and one guided setup that the three interfaces are
+         each given the same way, and the interactive console's scripted terminal, so that a package one interface exports is imported
+         by another in one test -->
+    <Compile Include="..\CampertronUnitTests\function\Parity\ParityRun.cs" Link="ParityRun.cs" />
+    <Compile Include="..\CampertronUnitTests\function\Interactive\MenuTerminal.cs" Link="MenuTerminal.cs" />
   </ItemGroup>
 
 </Project>

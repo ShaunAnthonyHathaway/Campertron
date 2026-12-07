@@ -251,10 +251,11 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(ClaimsOf(Sentence, Done), Is.Not.Empty, "seen: " + Sentence);
             }
             Assert.That(ClaimsOf("No Cloudflare or DNS setting was changed, and nothing was announced.", Done), Is.Empty, "a denial is no claim");
-            // the current state: PR #226's merge deploys the site, and that deployment and the live check are the next record's
+            // the current state: since §GA the deployment is recorded (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads
+            // §GA); §FZ itself stays as it was written before its merge, and no run after Pages run #4 is named
             string Current = Read("docs", "ai-context", "current-state.md");
-            Assert.That(Current, Does.Contain("PR #226; §FZ. Its merge deploys the site through `pages.yml`; that deployment and the live site's check are recorded by the next record."));
-            Assert.That(Regex.IsMatch(Current, @"\bPages (run )?#([4-9]|\d{2,})\b"), Is.False, "no later Pages run named before it ran");
+            Assert.That(Current, Does.Contain("PR #226 (`2d65fec`, merged as `3aea8cd`); §FZ. Its merge deployed the site through `pages.yml` (Pages run #4), and the live site matched the merged tree (§GA)."));
+            Assert.That(Regex.IsMatch(Current, @"\bPages (run )?#([5-9]|\d{2,})\b"), Is.False, "no later Pages run named");
         }
 
         // ---- the interfaces and the features ----
@@ -680,9 +681,20 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch(Current, @"PR #213's[^.;\n]*\bowed\b"), Is.False, "PR #213's deployment is no longer owed");
             // (a row of §FO's table of negative controls quotes a mutation and is no statement of the record)
             string Stated = string.Join("\n", After.Groups[1].Value.Split('\n').Where(L => !L.StartsWith("| ", StringComparison.Ordinal)));
-            Assert.That(Regex.Matches(Current + Stated, @"\bPages (run )?#(\d+)\b").Select(M => M.Groups[2].Value).Distinct(), Is.EquivalentTo(new[] { "3" }),
-                "one Pages run for the site's update, and no other");
+            // (since §GA the current state names v0.5.0's site update's run, #4, below)
+            Assert.That(Regex.Matches(Current + Stated, @"\bPages (run )?#(\d+)\b").Select(M => M.Groups[2].Value).Distinct(), Is.EquivalentTo(new[] { "3", "4" }),
+                "one Pages run for each of the site's two updates, and no other");
             Assert.That(Regex.IsMatch(Current, @"\bredeploy|\bsecond deployment\b", RegexOptions.IgnoreCase), Is.False);
+
+            // §GA, likewise for v0.5.0's site update (§FZ, which calls nothing done): the one run its merge started, at its first
+            // attempt, its deployment, and the live site against the merged tree; nothing rerun, recovered or announced
+            string[] Ga = Regex.Match(Read("docs", "ai-context", "history", "validation", "fv_v0.5.0.md"), @"\n### GA\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline)
+                .Groups[1].Value.Split('\n');
+            string Deployed = string.Join("\n", Ga.SkipWhile(L => !L.StartsWith("**The Pages deployment and the live site** [V]:", StringComparison.Ordinal)).TakeWhile(L => L.Length > 0));
+            Assert.That(Deployed, Does.Contain("Pages run #4 (47730183420, `push` on `3aea8cd`, attempt 1").And.Contain("never a dispatch").And.Contain("deployment 8336209384")
+                .And.Contain("byte for byte").And.Contain("f279d0b1682149b3705c49d16d3e4b316e5430e646412aa319e07ec69d0fbf5d").And.Contain("naming `0.5.0` only")
+                .And.Contain("No rerun, no second run, no recovery.").And.Contain("Nothing was announced."));
+            Assert.That(Regex.IsMatch(Current, @"PR #226's[^.;\n]*\bowed\b"), Is.False, "PR #226's deployment is no longer owed");
         }
     }
 }

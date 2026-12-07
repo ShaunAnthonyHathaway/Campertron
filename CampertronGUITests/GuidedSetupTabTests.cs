@@ -947,5 +947,119 @@ namespace CampertronGUITests
             Assert.That(Words, Has.None.Contain("page").And.None.Contain("/").And.None.Contain("\\").And.None.Contain("menu above"), "the desktop GUI's own words, not the web UI's");
             Assert.That(DesktopGuidedSetupWording.TurnOnHelp(GuidedSetupMethod.Email), Does.Contain("does not start the monitoring"), "it starts nothing (D115)");
         }
+
+        // ---- v0.6.0's PR 1 (Parity Sync): the guided setup every interface is taken through, and its search step's settings ----
+
+        // v0.6.0's PR 1 (Parity Sync): the shared guided scenario (CampertronParity.ParityGuided) through the desktop GUI's own
+        // forms, with the answers the interactive console and the web UI are given in their own suites: ntfy; ntfy turned on,
+        // Save and continue; a new search by the scenario's name, the fixture's campground, Enabled (autoRun), Save and
+        // continue; the monitoring turned on. The saved folder then means exactly what the scenario expects of every
+        // interface (each key and value of each file, and the monitoring start's own judgment). Nothing is sent, nothing
+        // searched, and no monitoring is started by any of it
+        [AvaloniaTest]
+        public void TheSharedGuidedScenario_ThroughTheDesktopGuisForms_LeavesTheFolderEveryInterfaceMustLeave_AndStartsNothing()
+        {
+            CampertronParity.ParityGuided.WriteStart(Folders.Config);
+            File.Delete(Folders.In("Email.yaml"));
+            var (Window, ViewModel) = ShowWindow();
+            GuidedSetupViewModel Guided = ShowGuided(Window, ViewModel);
+            Assert.That(Guided.Step, Is.EqualTo(GuidedSetupStep.Method), "a General.yaml that monitors nothing and an Ntfy.yaml turned off: the first step");
+
+            // ntfy
+            Guided.IsNtfyChosen = true;
+            Run(Guided.ContinueCommand, Window);
+            Assert.That(Guided.Step, Is.EqualTo(GuidedSetupStep.Notifications));
+            NtfySettingsViewModel Ntfy = ViewModel.Settings!.Ntfy;
+            Assert.That(InGuided<NtfySettingsView>(Window, "GuidedNtfyEditor").DataContext, Is.SameAs(Ntfy), "the window's own form of Ntfy.yaml");
+            Assert.That((Ntfy.Server.Text, Ntfy.Enabled.IsChecked), Is.EqualTo((CampertronParity.ParityGuided.Server, false)), "the saved file's values");
+            // ntfy turned on; Save and continue
+            Ntfy.Enabled.IsChecked = true;
+            Settle(Window);
+            Run(Guided.SaveNotificationsCommand, Window);
+            Assert.That(Guided.Step, Is.EqualTo(GuidedSetupStep.Search));
+
+            // a new search by its name
+            InGuided<TextBox>(Window, "GuidedNewSearchNameBox").Text = CampertronParity.ParityGuided.SearchName;
+            Settle(Window);
+            Run(InGuided<Button>(Window, "GuidedNewSearchButton").Command!, Window);
+            Assert.That(ConfigFiles.SortedSearchFileNames(Folders.Config), Is.EqualTo(new[] { CampertronParity.ParityGuided.SearchFile }));
+            Assert.That(Guided.IsSearchStep, Is.True);
+            SearchFileView Editor = InGuided<SearchFileView>(Window, "GuidedSearchEditor");
+            // its campground (the GUI fixture's own), Enabled (autoRun); Save and continue
+            InEditor<TextBox>(Editor, "CampgroundIdBox").Text = CampertronParity.ParityScenarios.CampgroundId;
+            Settle(Window);
+            Run(InEditor<Button>(Editor, "UseCampgroundIdButton").Command!, Window);
+            InEditor<CheckBox>(Editor, "AutoRunCheckBox").IsChecked = true;
+            Settle(Window);
+            Run(Guided.SaveSearchCommand, Window);
+            Assert.That(Guided.Step, Is.EqualTo(GuidedSetupStep.TurnOn), Guided.Notice);
+
+            // the monitoring turned on
+            Run(Guided.TurnOnCommand, Window);
+            Assert.That((Guided.Step, Guided.IsComplete), Is.EqualTo((GuidedSetupStep.Done, true)));
+
+            Assert.That(CampertronParity.ParityGuided.Meaning(Folders.Config), Is.EqualTo(CampertronParity.ParityGuided.Expected(CampertronParity.ParityScenarios.CampgroundId)),
+                "the saved folder means what the shared scenario expects of every interface");
+            Assert.That((Requested.Count, Emails.Count, Published.Count), Is.EqualTo((0, 0, 0)), "nothing searched, nothing sent: no test notification is part of the scenario");
+            Assert.That(ViewModel.Monitoring!.Controller.View().Generation, Is.Zero, "no monitoring started");
+            Assert.That(LockIsHeld(), Is.False);
+            Assert.That(Directory.Exists(Folders.In("Camp.History")), Is.False, "no history");
+            Window.Close();
+        }
+
+        // where each search setting's control is in the search editor, by the setting's key
+        private static string ControlOf(string Key) => Key switch
+        {
+            "displayName" => "DisplayNameBox",
+            "autoRun" => "AutoRunCheckBox",
+            "campgroundID" => "CampgroundIdBox",
+            "totalHumans" => "TotalHumansBox",
+            "searchBy" => "SearchByComboBox",
+            "searchValue" => "SearchValueBox",
+            "searchValueDates" => "SearchValueDatesList",
+            "consecutiveDays" => "ConsecutiveDaysBox",
+            "stayAtOneCampsite" => "StayAtOneCampsiteCheckBox",
+            "filterMatching" => "MatchingComboBox",
+            _ when Key.StartsWith("show", StringComparison.Ordinal) => "WeekdaysList",
+            _ when Key.StartsWith("include", StringComparison.Ordinal) || Key.StartsWith("exclude", StringComparison.Ordinal) => char.ToUpperInvariant(Key[0]) + Key.Substring(1) + "Selector",
+            _ => throw new AssertionException("a search setting this test does not know: " + Key + " (say where the guided step and the Searches tab show it)"),
+        };
+
+        // the keys of the search's settings whose controls are in no hidden card of this editor
+        private static List<string> SettingsShown(SearchFileView Editor, SearchFileViewModel Search) => Search.FieldList.Select(Field => Field.Key)
+            .Where(Key => InEditor<Control>(Editor, ControlOf(Key)).GetVisualAncestors().OfType<Border>().Where(B => B.Name != null && B.Name.EndsWith("Card", StringComparison.Ordinal)).All(B => B.IsVisible))
+            .ToList();
+
+        // v0.6.0's PR 1 (Parity Sync), PS-12: the guided setup's search step shows the same search settings in every interface,
+        // though each writes its step for itself. The one list is CampertronParity.ParityContracts.GuidedSearchSettings; the
+        // desktop GUI's step shows exactly those, by their keys, and keeps the days of the week and the filters (every other
+        // setting of a search file) in the Searches tab, whose editor of the same file shows them all
+        [AvaloniaTest]
+        public void TheGuidedSearchStep_ShowsExactlyTheSearchSettingsEveryInterfacesStepShows_ByTheirKeys()
+        {
+            EmailReadyOnly();
+            WriteSearch(AutoRun: false);
+            var (Window, ViewModel) = ShowWindow();
+            GuidedSetupViewModel Guided = ShowGuided(Window, ViewModel);
+            Run(Guided.SearchItems[0].SetUpCommand, Window);
+            SearchFileViewModel Search = Guided.Search!;
+            SearchFileView Editor = InGuided<SearchFileView>(Window, "GuidedSearchEditor");
+
+            List<string> Shown = SettingsShown(Editor, Search);
+            Assert.That(Shown, Is.EquivalentTo(CampertronParity.ParityContracts.GuidedSearchSettings), "exactly the shared list's settings, whatever their order on the screen");
+            List<string> Kept = Search.FieldList.Select(Field => Field.Key).Except(Shown).ToList();
+            Assert.That(Kept, Has.Count.EqualTo(16), "the seven days of the week, filterMatching and the eight include and exclude lists");
+            Assert.That(Kept.All(Key => Key.StartsWith("show", StringComparison.Ordinal) || Key == "filterMatching" || Key.StartsWith("include", StringComparison.Ordinal)
+                || Key.StartsWith("exclude", StringComparison.Ordinal)), Is.True, string.Join(", ", Kept));
+            Assert.That((InEditor<Border>(Editor, "WeekdaysCard").IsVisible, InEditor<Border>(Editor, "FiltersCard").IsVisible), Is.EqualTo((false, false)));
+
+            // the Searches tab's editor of the same file: every setting
+            Tabs(Window).SelectedIndex = MainWindow.SearchesTabIndex;
+            Settle(Window);
+            SearchFileView TabEditor = Named<SearchesView>(Window, "SearchesContent").FindControl<SearchFileView>("SearchEditor")!;
+            Assert.That(TabEditor.DataContext, Is.SameAs(Search));
+            Assert.That(SettingsShown(TabEditor, Search), Is.EqualTo(Search.FieldList.Select(Field => Field.Key).ToList()), "nothing is kept from the Searches tab");
+            Window.Close();
+        }
     }
 }

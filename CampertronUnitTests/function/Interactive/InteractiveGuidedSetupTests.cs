@@ -16,6 +16,7 @@ using CampertronUnitTests.function.Base;
 using GW = CampertronLibrary.function.Forms.GuidedSetupWording;
 using SW = CampertronLibrary.function.Forms.SearchesWording;
 using W = CampertronLibrary.function.Interactive.GuidedSetup.InteractiveGuidedSetupWording;
+using CampertronParity;
 
 namespace CampertronUnitTests.function.Interactive
 {
@@ -959,6 +960,33 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Headings(Terminal), Does.Contain(GW.DoneHeading(GuidedSetupMethod.Email)));
             AssertNothingSentOrStarted(Console_);
             AssertSafe(Terminal);
+        }
+
+        // v0.6.0's PR 1 (Parity Sync): the guided setup every modern interface is taken through with the same answers
+        // (ParityGuided): ntfy turned on and saved, a new search with its campground, enabled and saved, the monitoring turned
+        // on. What this console's own forms leave saved means what the desktop GUI's and the web UI's leave (their own tests
+        // hold them to the same lines): every key and value, and the monitoring's start finds nothing to refuse
+        [Test]
+        public void TheSameAnswers_LeaveTheSavedMeaningEveryInterfaceLeaves()
+        {
+            ParityGuided.WriteStart(Folder);
+            var Terminal = new MenuTerminal(Script(new object[]
+            {
+                P(Guided), P(ByNtfy),
+                P("Change Enabled: send new openings with ntfy"), Yes, P(GW.SaveAndContinueLabel), Yes,
+                P(SW.Plain(SW.NewSearchLabel)), L(ParityGuided.SearchName), Yes,
+                P("Change Campground (campgroundID)"), P("Find a campground"), L("upper"), P(UpperPines.AccessibleName), P("Done"),
+                P("Change Enabled (autoRun)"), Yes, P(GW.SaveAndContinueLabel), Yes,
+                P(GW.TurnOnLabel(GuidedSetupMethod.Ntfy)), Yes
+            }, LeaveToExit));
+            InteractiveSession Console_ = Session(Terminal);
+            Assert.That(Run(Terminal, Console_), Is.EqualTo(0));
+
+            Assert.That(ParityGuided.Meaning(Folder), Is.EqualTo(ParityGuided.Expected("232447")));
+            Assert.That(Headings(Terminal), Does.Contain(GW.DoneHeading(GuidedSetupMethod.Ntfy)));
+            Assert.That(Handler.Seen, Is.Empty, "no ntfy request: nothing was tested or sent");
+            AssertNothingSentOrStarted(Console_);
+            Assert.That(Terminal.AllText, Does.Not.Contain(ParityGuided.Topic), "the topic is shown only on request");
         }
 
         [Test]
