@@ -5,7 +5,8 @@ using CampertronLibrary.function.Base;
 
 namespace CampertronUnitTests.function.Base
 {
-    // The campertron.com landing page (site/) after v0.4.0's publication (D170, record §FN), read as files of the repository.
+    // The campertron.com landing page (site/) after v0.4.0's publication (D170, record §FN), and since §FZ after v0.5.0's, read as
+    // files of the repository.
     // What is checked is what a visitor would be misled by, not how the page is laid out: the current release and its stable
     // links, each interface as the product has it, consecutive stays in the product's words, Beam as it is and as far as it was
     // tested, the receiving computer's firewall without a firewall turned off, the web UI's network facts, no signature,
@@ -18,9 +19,10 @@ namespace CampertronUnitTests.function.Base
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
         private const string Repository = "https://github.com/ShaunAnthonyHathaway/Campertron";
-        // the release the site describes: since §FY v0.5.0 is published, and the site names 0.4.0 until its own, separately
-        // approved update (D87, D170; PublicationTests reads that it is owed)
-        private const string PublishedVersion = "0.4.0";
+        // the release the site describes: v0.5.0 since its own, separately approved update (§FZ; D87, D170), and before it v0.4.0
+        // (§FN), whose page is the one this page differs from only by the version
+        private const string PublishedVersion = "0.5.0";
+        private const string EarlierVersion = "0.4.0";
         private const string Release = Repository + "/releases/tag/v" + PublishedVersion;
         private const string Releases = Repository + "/releases";
         private const string Documents = Repository + "/blob/master/";
@@ -138,6 +140,121 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch("The receiver sees a preview and chooses Apply there.", Prerelease, Loose), Is.False, "Beam's preview is none");
             Assert.That(VersionsIn("Current release: Campertron 0.3.0. Start it with --listen 127.0.0.1 on port 8790."), Is.EqualTo(new[] { "0.3.0" }));
             Assert.That(VersionsIn("v0.5.0-beta.1"), Does.Contain("0.5.0"));
+        }
+
+        // ---- the site's update for the published v0.5.0 (record §FZ) ----
+
+        // site/index.html as D170's update deployed it (§FN, §FO: Pages run #3), and every other file of site/ then; the update
+        // for v0.5.0 changed the page's version and nothing else
+        private const string EarlierPageSha256 = "bacb4423459155debebf7c09fff56b8c68a1a9a8ee48d87bc65f0f867f058607";
+        private static readonly (string File, string Sha256)[] UnchangedFiles =
+        {
+            ("404.html", "297fe7523ffabc9dcb5eeda3fcd2b03805a56839f8af8fceb019c8255973073e"),
+            ("apple-touch-icon.png", "f562911062b31d8e725b93979c76b008679fca957730a46c3886828f87dcd22b"),
+            ("favicon.png", "170764b32db92c2d3927d79118c64295570bb4f0f2aa9602a3926fe5037d20ed"),
+            ("img/icon.svg", "0aaeaebc4a5d75c88f114d6433fcf167c2ff1c47a8cbcf6de2f0c3a4a5609bdb"),
+            ("img/logo.jpg", "60f58d6c67fd103c90c972972c3a89d9f24c35ff4f815147ca6eb058aa78f2dd"),
+            ("img/ss14.png", "5f270ba7402f4660e33f8ee06e92797aa9a2091a021e82089a235ef8a683343d"),
+            ("img/ss17.png", "841a79e7cd20b8d8b922db027e9ba20efe593875b61111e09c591470549b3249"),
+            ("img/ss18.png", "6234c3454883734bf176df5b641ec5cb7374262d1a7459578be6c7babf31aa3b"),
+            ("img/ss19.png", "3815777293877abb32cb924e08c96ae95ca331f9a9701c00551cd2463673ae9b"),
+            ("img/ss21.png", "555f7722cd7095257122b46905492c2817af621ff7b87332730c07ccd905d876"),
+            ("style.css", "0c295a897c26b75227059e1a781ca08b1d1659ecd281142b5d98087adf8af8d5"),
+        };
+
+        // the page without the two places D170 lets it name the release: the hero's current-release line and the download buttons
+        private static string WithoutTheReleasesPlaces(string Html) =>
+            Regex.Replace(Regex.Replace(Html, @"<p class=""release"">.*?</p>", " ", RegexOptions.Singleline),
+                @"<a class=""button button-primary""[^>]*>.*?</a>", " ", RegexOptions.Singleline);
+
+        // D170: the version only in the hero's current-release line and the download buttons, each leading to the release's own
+        // page; the title, the metadata, the canonical address and the general copy name none; and the update changed nothing but
+        // the version: the page is D170's with the version replaced, and every other file of site/ is the one deployed before
+        [Test]
+        public void TheSite_NamesTheVersionOnlyInItsCurrentReleaseLineAndDownloadButtons_AndTheUpdateChangedNothingElse()
+        {
+            string Html = Page();
+            Assert.That(Regex.Matches(Html, @"<p class=""release"">.*?</p>", RegexOptions.Singleline).Select(M => M.Value),
+                Is.EqualTo(new[] { @"<p class=""release"">Current release: <a href=""" + Release + @""">Campertron " + PublishedVersion + "</a></p>" }), "the hero's one current-release line");
+            Assert.That(Regex.Matches(Html, @"<a class=""button button-primary""[^>]*>.*?</a>", RegexOptions.Singleline).Select(M => M.Value).Distinct(),
+                Is.EqualTo(new[] { @"<a class=""button button-primary"" href=""" + Release + @""">Download Campertron " + PublishedVersion + "</a>" }), "the download buttons");
+            string Rest = WithoutTheReleasesPlaces(Html);
+            Assert.That(VersionsIn(Readable(Rest)), Is.Empty, "no version in the title, the metadata, an alt text or the general copy");
+            Assert.That(Regex.Matches(Html, @"<link\s[^>]*>").Select(M => M.Value).Where(L => Regex.IsMatch(L, @"\d+\.\d+\.\d+|/v\d")), Is.Empty, "the canonical address and the other links of the head name no version");
+            // the one other link to the release's page is the download guide's "current release on GitHub", whose words name no version
+            Assert.That(Links(Rest).Where(L => L.Href == Release).Select(L => L.Text), Is.EqualTo(new[] { "current release on GitHub" }));
+            Assert.That(Links(Html).Where(L => L.Href == Releases).Select(L => L.Text), Is.EqualTo(new[] { "All releases" }), "All releases stays, to the Releases page");
+            // the update: D170's page with its version replaced, byte for byte, and every other file as it was
+            string Earlier = Html.Replace("/releases/tag/v" + PublishedVersion, "/releases/tag/v" + EarlierVersion).Replace("Campertron " + PublishedVersion + "<", "Campertron " + EarlierVersion + "<");
+            Assert.That(System.Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Earlier))).ToLowerInvariant(), Is.EqualTo(EarlierPageSha256),
+                "the page differs from D170's only by its version");
+            string[] Files = Directory.GetFiles(DocumentationTests.Repo("site"), "*", SearchOption.AllDirectories)
+                .Select(F => Path.GetRelativePath(DocumentationTests.Repo("site"), F).Replace('\\', '/')).OrderBy(F => F, StringComparer.Ordinal).ToArray();
+            Assert.That(Files, Is.EqualTo(UnchangedFiles.Select(F => F.File).Append("index.html").OrderBy(F => F, StringComparer.Ordinal)), "the site's files: none added or removed");
+            foreach ((string File_, string Sha256) in UnchangedFiles)
+            {
+                Assert.That(System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(DocumentationTests.Repo(("site/" + File_).Split('/'))))).ToLowerInvariant(), Is.EqualTo(Sha256),
+                    "site/" + File_ + " is unchanged by the update");
+            }
+            // the checks see a version in the general copy, the title or a description, and a stale or moving download
+            foreach (string Tampered in new[]
+            {
+                Html.Replace("<p class=\"lead\">", "<p class=\"lead\">Campertron " + PublishedVersion + ": "),
+                Html.Replace("<title>Campertron:", "<title>Campertron " + PublishedVersion + ":"),
+                Html.Replace("<meta name=\"description\" content=\"Campertron watches", "<meta name=\"description\" content=\"Campertron " + PublishedVersion + " watches"),
+            })
+            {
+                Assert.That(VersionsIn(Readable(WithoutTheReleasesPlaces(Tampered))), Is.Not.Empty, "seen: a version outside its places");
+            }
+            string Moving = Html.Replace(@"href=""" + Release + @""">Download", @"href=""" + Repository + @"/releases/latest"">Download");
+            Assert.That(Links(Moving).Select(L => L.Href).Where(H => H.Contains("/releases", StringComparison.Ordinal)).Distinct(), Is.Not.EquivalentTo(new[] { Release, Releases }),
+                "seen: a download to the moving latest release");
+        }
+
+        // §FZ records PR #225's completion and the site's update before its merge: what the page named before and after, the
+        // release's own page, All releases kept; it calls nothing of the deployment done (the merge starts it; the next record
+        // says how it went), and claims no announcement and no Cloudflare, DNS, Pages setting or hosted setting changed
+        [Test]
+        public void TheSitesUpdateForV050_IsRecordedInFz_WithItsDeploymentOwedToTheNextRecord()
+        {
+            string Records = Read("docs", "ai-context", "history", "validation", "fv_v0.5.0.md");
+            Match Record = Regex.Match(Records, @"\n### FZ\. [^\n]*\n(.*?)(?=\n### [A-Z]{2}\. |$)", RegexOptions.Singleline);
+            Assert.That(Record.Success, Is.True, "the record §FZ exists");
+            Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("| §FZ, with the text moved from `../current-state.md` on 2026-12-07 UTC at its end"), "§FZ is indexed");
+            string[] Lines = Record.Groups[1].Value.Split('\n');
+            string Stated = string.Join("\n", Lines.Where(L => !L.StartsWith("| ", StringComparison.Ordinal) && !L.StartsWith("  >", StringComparison.Ordinal)));
+            string Line(string Start) => Lines.Single(L => L.StartsWith(Start, StringComparison.Ordinal));
+            // a paragraph: its first line and the lines after it up to the next empty one
+            string Paragraph(string Start) => string.Join("\n", Lines.SkipWhile(L => !L.StartsWith(Start, StringComparison.Ordinal)).TakeWhile(L => L.Length > 0));
+            Assert.That(Paragraph("**PR #225's completion** [V]"), Does.Contain("9bcf515844b2013c5ab451556887959b216806bb").And.Contain("59459130ccaba12d5a2fa706d8ed4b12224b85d2")
+                .And.Contain("e59ec8c7c1111f306d9f079d70b16aac0bebe77b").And.Contain("91bb99eefcf23edd455461cd2436c8cfc81288fd").And.Contain("9031ba05f70bec737ec5596e103903be69cc5f34")
+                .And.Contain("CI #523 (47720483181").And.Contain("CI #524 (47721558648"));
+            Assert.That(Paragraph("**The site before** [V]"), Does.Contain("933bc45194066fc5179389c24e8b425bed2d5dfc").And.Contain(EarlierPageSha256).And.Contain("byte for byte"));
+            Assert.That(Paragraph("**The site's update** [V]"), Does.Contain("f279d0b1682149b3705c49d16d3e4b316e5430e646412aa319e07ec69d0fbf5d").And.Contain("`" + Release + "`")
+                .And.Contain("\"All releases\"").And.Contain("never `/releases/latest`"));
+            Assert.That(Line("**Owed**"), Does.Contain("Pages deployment").And.Contain("the next record (§GA)"));
+            // nothing of the deployment is called done, nothing announced, and no Cloudflare, DNS, Pages or hosted setting changed
+            (string Claim, string Pattern)[] Done =
+            {
+                ("a later Pages run", @"\bPages (run )?#([4-9]|\d{2,})\b"),
+                ("the deployment done", @"\b(the|its|this) (site's |website's )?deployment\b[^.\n]*\b(passed|succeeded|completed|is done|was done|ran)\b"),
+                ("the site deployed or verified", @"\b(site|website|campertron\.com|live site)\b[^.\n]*\b(was|is|has been) (deployed|redeployed|checked live)\b"),
+                ("the live site serves the update", @"\b(live site|campertron\.com)\b[^.\n]*\b(serves|shows|names)\b[^.\n]*\b0\.5\.0\b"),
+                ("an announcement", @"\b(was|were|is|has been) announced\b|\bannounced (the release|0\.5\.0|`v0\.5\.0`)|\bthe announcement (was|is) (made|done|published)\b"),
+                ("Cloudflare or DNS changed", @"\b(Cloudflare|DNS|a DNS record|the DNS records)\b[^.\n]*\b(was|were|has been|have been) (changed|updated|modified|edited|added|removed)\b|\b(changed|updated|modified|edited) (the )?(Cloudflare|DNS)\b"),
+                ("a hosted or Pages setting changed", @"\b(Pages' settings|the Pages settings|a hosted setting|the repository's settings)\b[^.\n]*\b(was|were|has been|have been) (changed|updated|modified)\b"),
+            };
+            List<string> Found = ClaimsOf(Stated, Done);
+            Assert.That(Found, Is.Empty, "§FZ claims what did not happen before its merge:\n" + string.Join("\n", Found));
+            foreach (string Sentence in new[] { "The site was deployed by Pages run #4.", "Campertron 0.5.0 was announced.", "The DNS records were changed in Cloudflare.", "Pages' settings were changed." })
+            {
+                Assert.That(ClaimsOf(Sentence, Done), Is.Not.Empty, "seen: " + Sentence);
+            }
+            Assert.That(ClaimsOf("No Cloudflare or DNS setting was changed, and nothing was announced.", Done), Is.Empty, "a denial is no claim");
+            // the current state: PR #226's merge deploys the site, and that deployment and the live check are the next record's
+            string Current = Read("docs", "ai-context", "current-state.md");
+            Assert.That(Current, Does.Contain("PR #226; §FZ. Its merge deploys the site through `pages.yml`; that deployment and the live site's check are recorded by the next record."));
+            Assert.That(Regex.IsMatch(Current, @"\bPages (run )?#([4-9]|\d{2,})\b"), Is.False, "no later Pages run named before it ran");
         }
 
         // ---- the interfaces and the features ----

@@ -98,6 +98,12 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("the separately approved pre-tag dry run #224 (run 47700404208) passed on the same commit").And.Contain("D179's one-time waiver for it only: no person's test of `v0.5.0` is claimed")
                 .And.Contain("the site's update stays owed, with its own approval (D87, D170)").And.Contain("TD-79 stays open with its stop rule"));
             Assert.That(Regex.Matches(Publication, @"personal tests? (were |was |are |is )?(passed|accepted)", Loose).Select(M => M.Value), Is.Empty, "no personal test is claimed");
+            // since the site's update (§FZ): its paragraph above the publication's, the site's part of RF05 done by PR #226, its
+            // deployment the next record's, nothing announced
+            int Site = After.IndexOf("Added by the site's update pull request (record §FZ)", StringComparison.Ordinal);
+            Assert.That(Site, Is.GreaterThanOrEqualTo(0).And.LessThan(Published));
+            Assert.That(After.Substring(Site, Published - Site), Does.Contain("PR #226 updates `site/` for the published `v0.5.0` (D87, D170)")
+                .And.Contain("that deployment and the live site's check are the next record's").And.Contain("Nothing was announced and `v0.6.0` is not begun."));
             // the paragraphs before the publication claim no personal test and nothing published
             string Before = After.Substring(After.IndexOf("Added by D179's pull request", StringComparison.Ordinal));
             Assert.That(Regex.Matches(Before, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.5\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
@@ -364,8 +370,8 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.5.0");
             // since the publication (§FY) the README names 0.5.0 only as the published release (its note and its Docker command),
-            // and a guide only as the example of a published version; the site still names 0.4.0 and says nothing of the new
-            // warning until its own, separately approved update (D87, D170)
+            // and a guide only as the example of a published version; the site, since its own update (§FZ; D87, D170), names it only
+            // as the current release and says nothing of the new warning
             string Readme = Read("README.md");
             Assert.That(Regex.Matches(Readme, @"[^\n]*\b0\.5(\.0)?\b[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
             {
@@ -379,7 +385,12 @@ namespace CampertronUnitTests.function.Base
                     Path.GetFileName(Guide) + " names 0.5.0 only as the example of a published version");
             }
             string Site = File.ReadAllText(DocumentationTests.Repo("site", "index.html"));
-            Assert.That(Regex.Matches(Site, @"\b0\.5\.0\b|could not be matched|months were not checked").Select(M => M.Value), Is.Empty, "the site is unchanged until its update");
+            // since its update (§FZ) the site names 0.5.0 only as the current release (WebsiteTests reads where), and still says
+            // nothing of the new warnings (the readiness review: the site says nothing of these subjects)
+            Assert.That(Regex.Matches(Site, @"could not be matched|months were not checked|campground data lacks").Select(M => M.Value), Is.Empty, "the site says nothing of the new warnings");
+            Assert.That(Regex.Matches(Site, @"[^\n]*\b0\.5\.0\b[^\n]*").Select(M => M.Value.Trim()).Where(L => !L.StartsWith("<p class=\"release\">", StringComparison.Ordinal)
+                && !L.StartsWith("<a class=\"button button-primary\"", StringComparison.Ordinal) && !L.StartsWith("<p>Open the <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0\">current release on GitHub</a>", StringComparison.Ordinal)),
+                Is.Empty, "the site names 0.5.0 only in its current-release line, its download buttons and its link to the current release");
 
             // the guides say the new sentences in the product's own words
             string Fixed = CampertronLibrary.function.RecDotOrg.data.UnmatchedCampsiteWording.Text(new[] { new CampertronLibrary.function.RecDotOrg.data.UnmatchedCampground("0", 2) })!;
