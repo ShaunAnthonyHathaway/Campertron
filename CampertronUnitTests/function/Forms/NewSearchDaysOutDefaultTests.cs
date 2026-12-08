@@ -159,7 +159,11 @@ namespace CampertronUnitTests.function.Forms
             Trip.SearchValue.Text = string.Empty;
             Assert.That((Trip.SearchValue.MessageText, Trip.CanSave), Is.EqualTo(("Error: Enter a whole number, such as 7.", false)),
                 "an emptied box is the form's input error, as before: nothing to save");
-            Assert.That((Trip.IsDirty, Trip.RevertCommand.CanExecute(null)), Is.EqualTo((false, false)), "nothing changed, so nothing to revert (as before)");
+            Assert.That((Trip.IsDirty, Trip.RevertCommand.CanExecute(null)), Is.EqualTo((false, true)),
+                "nothing would be written, and since D182 (PS-09) the entry can be taken back all the same: the shared form's Revert, a search file's too");
+            Trip.RevertCommand.Execute(null);
+            Assert.That((Trip.SearchValue.Text, Trip.IsDirty, Trip.SearchValue.HasMessage, Trip.RevertCommand.CanExecute(null)), Is.EqualTo(("1", false, false, false)), "Revert gives the file's 1 back");
+            Trip.SearchValue.Text = string.Empty;
             Trip.SearchValue.Text = "1";
             Assert.That((Trip.SearchValue.Text, Trip.IsDirty, Trip.SearchValue.HasMessage), Is.EqualTo(("1", false, false)), "typed back: the file's 1, unchanged");
 

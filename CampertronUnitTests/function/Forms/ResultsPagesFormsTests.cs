@@ -135,6 +135,42 @@ namespace CampertronUnitTests.function.Forms
 
         // ---- a page of rows ----
 
+        // since D182 (PS-14): the rows from a row on, for the interactive console, whose pages follow its screen's height
+        // and so are not all of one size: where it begins at a page's first row it is that page of Of, row for row and word
+        // for word; anywhere else it is the same rows of the same order, its heading shown again, and it says what it shows
+        [Test]
+        public void TheRowsFromARowOn_AreTheSameRowsAndWordsAsAPage_WhereverTheyBegin()
+        {
+            var Search = new ResultSearchViewModel(Result("Bravo.yaml", Nights(3, 20)), false);
+            static List<ResultRow> RowsOf(ResultsListing L) => L.Groups.SelectMany(G => G.Items.Select(I => (ResultRow)I.Opening!)).ToList();
+            List<ResultRow> All = Search.Rows.Where(R => R is ResultOpeningRow).ToList();
+
+            foreach (int Page in new[] { 1, 2, 3 })
+            {
+                ResultsListing Paged = ResultsListing.Of(Search, Page, 25);
+                ResultsListing Same = ResultsListing.From(Search, (Page - 1) * 25, 25);
+                Assert.That(RowsOf(Same), Is.EqualTo(RowsOf(Paged)), "page " + Page);
+                Assert.That((Same.First, Same.Last, Same.Total, Same.RangeText, Same.HasPrevious, Same.HasNext, Same.Page, Same.Pages),
+                    Is.EqualTo((Paged.First, Paged.Last, Paged.Total, Paged.RangeText, Paged.HasPrevious, Paged.HasNext, Paged.Page, Paged.Pages)), "page " + Page);
+                Assert.That(Same.Groups.Select(G => G.HeadingText), Is.EqualTo(Paged.Groups.Select(G => G.HeadingText)), "page " + Page);
+            }
+
+            ResultsListing Middle = ResultsListing.From(Search, 19, 9);
+            Assert.That(RowsOf(Middle), Is.EqualTo(All.Skip(19).Take(9).ToList()));
+            Assert.That((Middle.First, Middle.Last, Middle.Total, Middle.HasPrevious, Middle.HasNext), Is.EqualTo((20, 28, 60, true, true)));
+            Assert.That(Middle.RangeText, Is.EqualTo("Showing openings 20 to 28 of 60."));
+            Assert.That(Middle.Groups.Select(G => G.Items.Count), Is.EqualTo(new[] { 1, 8 }), "the first night's last campsite, then the second night under its heading");
+
+            ResultsListing Whole = ResultsListing.From(Search, 0, 60);
+            Assert.That((RowsOf(Whole).Count, Whole.RangeText, Whole.HasPrevious, Whole.HasNext), Is.EqualTo((60, (string?)null, false, false)), "all rows: nothing to say and nowhere to go");
+            ResultsListing End = ResultsListing.From(Search, 55, 25);
+            Assert.That((End.First, End.Last, End.HasPrevious, End.HasNext), Is.EqualTo((56, 60, true, false)));
+            Assert.That((ResultsListing.From(Search, 999, 25).First, ResultsListing.From(Search, -3, 25).First), Is.EqualTo((60, 1)), "a row outside the rows is the nearest");
+            Assert.That(() => ResultsListing.From(Search, 0, 0), Throws.TypeOf<ArgumentOutOfRangeException>());
+            var None = new ResultSearchViewModel(Result("Bravo.yaml", Array.Empty<SearchOpening>()), false);
+            Assert.That((ResultsListing.From(None, 0, 25).First, ResultsListing.From(None, 0, 25).Total, ResultsListing.From(None, 0, 25).RangeText), Is.EqualTo((0, 0, (string?)null)));
+        }
+
         [Test]
         public void APageOfRows_HoldsAtMostItsSize_RepeatsItsHeading_AndSaysWhichRowsItShows()
         {

@@ -194,7 +194,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Disabled = With("autoRun", "false").Replace("searchValue: 30", "searchValue: -5");
             Assert.That(Check(Disabled), Is.EqualTo(new[] { (ConfigCode.SearchDisabled, ConfigSeverity.Info, (string?)"autoRun"), (ConfigCode.SearchValueNegative, ConfigSeverity.Warning, (string?)"searchValue") }));
-            Assert.That(ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now).First().Message, Is.EqualTo("Not enabled (autoRun: false): the console's Search and email mode skip this "
+            Assert.That(ConfigValidation.ValidateSearch(Disabled, "Trip.yaml", Now).First().Message, Is.EqualTo("Not enabled (autoRun: false): the monitoring and the classic console's Search skip this "
                 + "search. The Results tab runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there."));
             Write("Trip.yaml", Disabled);
             Assert.That(Yaml.CampertronConfigGetConfigs(Root), Is.Empty, "the console never runs a search that is not enabled, so it does not refuse it");
@@ -215,9 +215,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Tab.Select(D => D.ToString()), Is.EqualTo(Default.Select(D => D.ToString())), "the default is the desktop GUI's and the web UI's, byte for byte");
             Assert.That(Menu.Select(Identity), Is.EqualTo(Tab.Select(Identity)));
             Assert.That(Menu.Where(D => D.Code != ConfigCode.SearchDisabled).Select(D => D.Message), Is.EqualTo(Tab.Where(D => D.Code != ConfigCode.SearchDisabled).Select(D => D.Message)));
-            Assert.That(Tab.Single(D => D.Code == ConfigCode.SearchDisabled).Message, Is.EqualTo("Not enabled (autoRun: false): the console's Search and email mode skip this "
+            Assert.That(Tab.Single(D => D.Code == ConfigCode.SearchDisabled).Message, Is.EqualTo("Not enabled (autoRun: false): the monitoring and the classic console's Search skip this "
                 + "search. The Results tab runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there."));
-            Assert.That(Menu.Single(D => D.Code == ConfigCode.SearchDisabled).Message, Is.EqualTo("Not enabled (autoRun: false): the console's Search and email mode skip this "
+            Assert.That(Menu.Single(D => D.Code == ConfigCode.SearchDisabled).Message, Is.EqualTo("Not enabled (autoRun: false): the monitoring and the classic console's Search skip this "
                 + "search. The Results menu runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there."));
             foreach (OutputType? Output in new OutputType?[] { OutputType.Console, OutputType.Email, OutputType.Ntfy })
             {
@@ -253,7 +253,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Holding("still runs a search that is not enabled when you select it"), Is.EqualTo(new[] { typeof(ConfigValidation).FullName }));
             Assert.That(Holding("Searches can still be edited, saved and run in the "), Is.EqualTo(new[] { typeof(CampertronLibrary.function.Forms.SearchesViewModel).FullName }));
             Assert.That(Holding(" selects enabled searches by default and runs one that is "), Is.EqualTo(new[] { typeof(CampertronLibrary.function.Forms.AutoRunWording).FullName }));
-            Assert.That(Holding("and the console's Search and email mode run it once you enable it and save."),
+            Assert.That(Holding("and the monitoring and the classic console's Search run it once you enable it and save."),
                 Is.EquivalentTo(new[] { typeof(CampertronLibrary.function.Forms.SearchesWording).FullName, typeof(SearchFiles).FullName }));
             Assert.That(All.Where(X => Library.GetType(X.Type) is Type T && InHost(T) && (X.Literal.Contains("Results tab", StringComparison.Ordinal) || X.Literal.Contains("Results menu", StringComparison.Ordinal))
                 && !Shared.Contains(X.Literal)).Select(X => X.Type + ": " + X.Literal), Is.Empty);

@@ -62,11 +62,11 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(AutoRunWording.Enabled, Is.EqualTo("Enabled (autoRun)"));
             Assert.That(AutoRunWording.NotEnabled, Is.EqualTo("Not enabled"));
             Assert.That(AutoRunWording.Label, Is.EqualTo("En_abled (autoRun)"));
-            Assert.That(AutoRunWording.Hint, Is.EqualTo("Enabled searches run each time you choose Search in the console and at every check of email mode, which reads "
-                + "the search files when it starts (restart it after a change). The Results tab selects enabled searches by default and runs one that is "
+            Assert.That(AutoRunWording.Hint, Is.EqualTo("Enabled searches run at every check of the monitoring, which reads "
+                + "the search files when it starts (restart it after a change), and each time you choose Search in the classic console. The Results tab selects enabled searches by default and runs one that is "
                 + "not enabled when you select it. Enabling a search doesn't make the GUI search by itself, and saving never runs a search."));
-            Assert.That(AutoRunWording.EnabledNote, Is.EqualTo("The console's Search and email mode run it, and the Results tab selects it by default."));
-            Assert.That(AutoRunWording.NotEnabledNote, Is.EqualTo("The console's Search and email mode skip it; the Results tab runs it only when you select it."));
+            Assert.That(AutoRunWording.EnabledNote, Is.EqualTo("The monitoring and the classic console's Search run it, and the Results tab selects it by default."));
+            Assert.That(AutoRunWording.NotEnabledNote, Is.EqualTo("The monitoring and the classic console's Search skip it; the Results tab runs it only when you select it."));
             Assert.That(AutoRunWording.HasErrorsNote, Is.EqualTo("It has errors, so it can't be searched until they are fixed."));
             foreach (string Words in new[] { AutoRunWording.Hint, AutoRunWording.EnabledNote, AutoRunWording.NotEnabledNote, SearchesViewModel.NoSearchFilesNotice, SearchesViewModel.EnableNotice })
             {
@@ -159,7 +159,7 @@ namespace CampertronUnitTests.function.Forms
             Menu.Show();
             SearchFileViewModel TabFile = Tab.Files.Single();
             SearchFileViewModel MenuFile = Menu.Files.Single();
-            static string Disabled(string Place) => "Not enabled (autoRun: false): the console's Search and email mode skip this search. The " + Place
+            static string Disabled(string Place) => "Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The " + Place
                 + " runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.";
             static object Identity(ConfigEditNotice N) => (N.Severity, N.Source, N.Code, N.Key, N.Index);
 
@@ -201,8 +201,8 @@ namespace CampertronUnitTests.function.Forms
             SearchesViewModel Form = Searches();
             Form.Show();
             Assert.That(Form.HasNoFiles, Is.True);
-            Assert.That(Form.FolderNotice, Is.EqualTo("There is no search file. Create one with New search. While there is none, the console's Search creates "
-                + "and runs its example search the next time you choose it, and email mode stops with an error."));
+            Assert.That(Form.FolderNotice, Is.EqualTo("There is no search file. Create one with New search. While there is none, the classic console's Search creates "
+                + "and runs its example search the next time you choose it, and the monitoring stops with an error."));
 
             Write(In("Bravo.yaml"), Search("Second trip", false));
             Form.CheckForExternalChanges();

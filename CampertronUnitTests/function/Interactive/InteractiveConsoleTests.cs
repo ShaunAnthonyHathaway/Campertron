@@ -332,15 +332,15 @@ namespace CampertronUnitTests.function.Interactive
         {
             List<(string Label, string Value)> Facts = InteractiveConsole.Status(Session(new ScriptedTerminal()));
 
-            Assert.That(Facts.Select(F => F.Label), Is.EqualTo(new[] { "Version", "Settings folder", "General.yaml", "Email.yaml", "Ntfy.yaml", "Web.yaml", "Search files", "Campground data" }));
+            Assert.That(Facts.Select(F => F.Label), Is.EqualTo(new[] { "Version", "Settings folder", "Cache folder", "General.yaml", "Email.yaml", "Ntfy.yaml", "Web.yaml", "Search files", "Campground data", "Operating system", "Framework" }));
             Assert.That(Value(Facts, "Version"), Does.StartWith("CampertronLibrary "));
             Assert.That(Value(Facts, "Settings folder"), Is.EqualTo(Settings + " (not created yet: Guided setup, in the main menu, offers to create it)"));
-            Assert.That(Value(Facts, "General.yaml"), Is.EqualTo("not found: CampertronConsole --classic, or the desktop app, creates it (outputTo: Console)"));
+            Assert.That(Value(Facts, "General.yaml"), Is.EqualTo("not found: Settings, in the main menu, offers to create it (outputTo: Console); CampertronConsole --classic, or the desktop app, creates it too"));
             Assert.That(Value(Facts, "Email.yaml"), Is.EqualTo("not found"));
             Assert.That(Value(Facts, "Ntfy.yaml"), Is.EqualTo("not found"));
             Assert.That(Value(Facts, "Web.yaml"), Is.EqualTo("not found"));
             Assert.That(Value(Facts, "Search files"), Is.EqualTo("0"));
-            Assert.That(Value(Facts, "Campground data"), Is.EqualTo("not prepared yet: CampertronConsole --classic, or the desktop app, prepares it"));
+            Assert.That(Value(Facts, "Campground data"), Is.EqualTo("not prepared yet: Campgrounds, in the main menu, can install it; CampertronConsole --classic, or the desktop app, prepares the copy that comes with Campertron"));
             Assert.That(Directory.GetFileSystemEntries(Root), Is.Empty, "no folder or file was created");
         }
 
@@ -360,8 +360,62 @@ namespace CampertronUnitTests.function.Interactive
 
             List<(string Label, string Value)> Facts = InteractiveConsole.Status(NoFolder);
 
-            Assert.That(Facts.Select(F => F.Label), Is.EqualTo(new[] { "Version", "Settings folder" }));
+            Assert.That(Facts.Select(F => F.Label), Is.EqualTo(new[] { "Version", "Settings folder", "Operating system", "Framework" }), "no folder, so no cache folder either; the program's own facts stay");
             Assert.That(Value(Facts, "Settings folder"), Is.EqualTo("unknown: this computer gives Campertron no folder for its settings"));
+            Assert.That((Value(Facts, "Operating system"), Value(Facts, "Framework")), Is.EqualTo((CurrentConfiguration.OperatingSystemText, CurrentConfiguration.FrameworkText)));
+        }
+
+        // v0.6.0's PR 3 (D182, PS-11): Status says the cache folder, the operating system and the framework, which the desktop
+        // GUI's and the web UI's current configuration had and Status lacked. Each value is the shared CurrentConfiguration's
+        // own (the one the desktop GUI's card shows under "Cache", "OS" and "Framework"), never worded again here; the labels
+        // are the console's. Nothing of a settings file, no secret and no environment variable comes with them, and nothing
+        // is created: the cache folder is named whether or not it exists
+        [Test]
+        public void PS11_Status_SaysTheCacheFolderTheOperatingSystemAndTheFramework_AsTheSharedCurrentConfigurationWordsThem()
+        {
+            string Cache = Path.Join(Root, "CampertronCache");
+            List<(string Label, string Value)> Facts = InteractiveConsole.Status(Session(new ScriptedTerminal()));
+            Dictionary<string, string> Card = CurrentConfiguration.Read(Settings, Cache, new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc), System.Globalization.CultureInfo.InvariantCulture, typeof(InteractiveConsole).Assembly)
+                .Items.ToDictionary(I => I.Label, I => I.Value);
+
+            Assert.That(Value(Facts, "Cache folder"), Is.EqualTo(Cache).And.EqualTo(Card["Cache"]));
+            Assert.That(Value(Facts, "Operating system"), Is.EqualTo(Card["OS"]));
+            Assert.That(Value(Facts, "Framework"), Is.EqualTo(Card["Framework"]));
+            Assert.That(Value(Facts, "Operating system"), Does.EndWith(" (" + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture + ")"));
+            Assert.That(Value(Facts, "Framework"), Does.StartWith(".NET ").And.EndWith(" (" + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + ")"));
+            Assert.That(Directory.GetFileSystemEntries(Root), Is.Empty, "no folder or file was created, the cache folder neither");
+
+            //a session that knows no cache folder says so in the shared owner's word
+            var NoCache = new InteractiveSession(new ScriptedTerminal(), typeof(InteractiveConsole).Assembly, () => DateTime.UtcNow, () => new CampertronInternalConfig { ConfigPath = Settings });
+            Assert.That(Value(InteractiveConsole.Status(NoCache), "Cache folder"), Is.EqualTo(CurrentConfiguration.Unknown));
+        }
+
+        // PS-11 on the screen: the three lines as Status writes them, in the console's order, on a narrow terminal and one
+        // without colors too (Status is plain text: its lines wrap under their label, and no color or control sequence is
+        // needed to read them)
+        [TestCase(int.MaxValue)]
+        [TestCase(40)]
+        [TestCase(20)]
+        public void PS11_Status_WritesTheThreeFacts_AlsoOnANarrowTerminal(int Width)
+        {
+            var Terminal = new ScriptedTerminal(Line("1"), Line("11")) { TerminalWidth = Width };
+
+            Assert.That(Run(Terminal), Is.EqualTo(0));
+
+            static string Packed(string Text) => new string(Text.Where(C => !char.IsWhiteSpace(C)).ToArray());
+            string Whole = Packed(Terminal.AllText);
+            foreach ((string Label, string Fact) in new[]
+            {
+                ("Cache folder", Path.Join(Root, "CampertronCache")),
+                ("Operating system", CurrentConfiguration.OperatingSystemText),
+                ("Framework", CurrentConfiguration.FrameworkText)
+            })
+            {
+                string First = Label.Split(' ')[0];
+                Assert.That(Terminal.Texts.Count(T => T.StartsWith("  " + First, StringComparison.Ordinal) && T.Contains(Label.Length <= Width - 3 ? Label + ":" : First, StringComparison.Ordinal)), Is.EqualTo(1), Label + " starts one line of its own, at the labels' indent");
+                Assert.That(Whole.Contains(Packed(Label + ": " + Fact), StringComparison.Ordinal), Is.True, Label + ", whole, however it is wrapped");
+            }
+            Assert.That(Terminal.AllText.Contains('\u001b'), Is.False, "no control sequence is written for them (an ordinal check)");
         }
 
         [Test]
@@ -394,6 +448,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Value(Facts, "Web.yaml"), Is.EqualTo("found"));
             Assert.That(Value(Facts, "Search files"), Is.EqualTo("2"));
             Assert.That(Value(Facts, "Campground data"), Is.EqualTo("prepared"));
+            Assert.That(Value(Facts, "Cache folder"), Is.EqualTo(Path.Join(Root, "CampertronCache")), "D182 (PS-11): the path, as View Config shows it; nothing of it is opened");
             Assert.That(Terminal.Texts, Does.Contain("  General.yaml: found; outputTo: Email"));
             Assert.That(Terminal.OfKind(HeadingKind), Does.Contain("Status (read only: nothing is changed)"));
             Assert.That(Snapshot(Settings).SequenceEqual(Before), Is.True, "nothing was created, changed or deleted");

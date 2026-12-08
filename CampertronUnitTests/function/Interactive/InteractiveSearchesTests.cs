@@ -380,7 +380,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
 
-            const string Menu = "Info: Not enabled (autoRun: false): the console's Search and email mode skip this search. The Results menu runs it only when you select it, "
+            const string Menu = "Info: Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The Results menu runs it only when you select it, "
                 + "and checks it there as an enabled search, so some warnings shown here are errors there.";
             SearchesViewModel Console_ = Form(Folder);
             Console_.UseSearchPlace(SearchPlace.Menu);
@@ -460,7 +460,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts, Does.Contain(SearchesWording.NewSearchHelp).And.Contain(SearchesWording.NewSearchNoteIn(SearchPlace.Menu)));
             //D138: New search's note and result name this console's Results menu; the desktop GUI's and the web UI's say the Results tab
             Assert.That(Terminal.Texts, Does.Contain("Info: Created Yosemite weekends.yaml, a blank search: choose its campground, dates and number of people. "
-                + "It is not enabled (autoRun: false): the Results menu runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
+                + "It is not enabled (autoRun: false): the Results menu runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
             Assert.That(SearchesWording.NewSearchNoteIn(SearchPlace.Menu), Is.EqualTo(SearchesWording.NewSearchNote.Replace("the Results tab runs it", "the Results menu runs it")));
             Assert.That(Terminal.Texts.Where(T => T.Contains("Results tab", StringComparison.Ordinal)), Is.Empty);
             AssertNoSecret(Terminal);

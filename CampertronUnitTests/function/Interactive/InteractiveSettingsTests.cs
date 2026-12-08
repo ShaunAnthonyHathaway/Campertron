@@ -362,7 +362,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Text(General + ".bak"), Is.EqualTo(GeneralText), "the backup is the previous version");
             Assert.That(Terminal.Texts.Any(T => T.StartsWith("Info: Saved General.yaml.", StringComparison.Ordinal)), Is.True);
             Assert.That(Terminal.Written, Does.Contain(("heading", "Changes to General.yaml")), "the shared preview");
-            Assert.That(Terminal.Texts, Does.Contain("    At each start, Campertron refreshes the campground data when the interval has passed since the last refresh."), "the form's explanation follows the switch");
+            Assert.That(Terminal.Texts, Does.Contain("    When the interval has passed since the last refresh, the campground data is refreshed at a start of the desktop app, the classic console or CampertronConsole --monitor; the interactive console and the web UI never refresh it at their start. You can also refresh it yourself in every interface. If the desktop app's automatic refresh fails or is canceled, it opens with the installed data and a warning; no refresh can be canceled once the new data is being installed."), "the form's explanation follows the switch");
             AssertNothingSentOrStarted();
         }
 

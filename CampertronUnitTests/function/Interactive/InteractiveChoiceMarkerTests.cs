@@ -1,7 +1,11 @@
 using System.Text.RegularExpressions;
 using CampertronLibrary.function.Base;
 using CampertronLibrary.function.Interactive;
+using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.Interactive.Campgrounds;
+using CampertronLibrary.function.Interactive.Results;
+using CampertronLibrary.function.Interactive.Transfer;
+using CampertronUnitTests.function.Forms;
 
 namespace CampertronUnitTests.function.Interactive
 {
@@ -746,78 +750,227 @@ namespace CampertronUnitTests.function.Interactive
                 Is.EqualTo(new[] { "InteractivePrompts.cs", "InteractiveTerminal.cs" }), "every answer is a prompt's");
         }
 
-        // ---- v0.6.0's PR 1 (Parity Sync; the audit's PS-14): a full part of a paged list and the terminal's height ----
+        // ---- PS-14 (v0.6.0; characterized by PR 1, corrected by PR 3, D182): a part of a paged list and the terminal's height ----
         //
-        // A characterization, nothing changed: a list of the console is shown 25 entries at a time. A full part of a longer
-        // list is 25 entries, "Show the next ...", "Find in this list" and the way back: 28 choices and the question, 29
-        // rows. A choice is marked only where all its rows and one more fit the screen, so a terminal of 24 rows (the common
-        // default) never marks a full part: the arrows do nothing there, Enter alone asks for a number, and a number with
-        // Enter works as everywhere. Nothing on the screen says the arrows are off; what is written is what a terminal that
-        // can mark shows before its first mark.
+        // A list of the console is shown a part at a time, 25 entries at most. A choice is marked only where all its rows and
+        // the question's fit the screen with a row to spare. Until PR 3 a full part of a longer list (25 entries, "Show the
+        // next ...", "Find in this list" and the way back: 28 choices and the question, 29 rows) was therefore never marked on
+        // a terminal of 24 rows, the common default: the arrows did nothing there, and nothing said so. Since PR 3 a part is
+        // the largest one the screen can mark (InteractivePrompts.PartSize, counted by the marker's own rule), so the arrows
+        // and Enter work in a paged list on 24 rows as everywhere; never fewer than 5 entries, below which the list is shown
+        // as before. The numbers work everywhere, a terminal that marks nothing shows 25 at a time as always, and no word
+        // about the arrows or the height is written.
 
         private static readonly string[] Thirty = Enumerable.Range(1, 30).Select(N => "Campground " + N.ToString("00", System.Globalization.CultureInfo.InvariantCulture)).ToArray();
         private const int FullPartChoices = 28;
 
-        private static (ListEnd End, int Index) ShowTheList(ConsoleTerminal T, IReadOnlyList<string>? Entries = null) =>
-            new InteractiveCampgroundList(Entries ?? Thirty).Show(new InteractivePrompts(T), "Campgrounds", true, "Back");
+        private static (ListEnd End, int Index) ShowTheList(ConsoleTerminal T, IReadOnlyList<string>? Entries = null, bool Choosable = true) =>
+            new InteractiveCampgroundList(Entries ?? Thirty).Show(new InteractivePrompts(T), "Campgrounds", Choosable, "Back");
 
+        // a list of 30 on a screen of Height rows: a part of Size entries has Size + 3 choices (the next part, Find, the way
+        // back) and the question, Size + 4 rows, and is marked where that is less than the height
+        [TestCase(10, 5)]
+        [TestCase(11, 6)]
+        [TestCase(23, 18)]
+        [TestCase(24, 19)]
+        [TestCase(25, 20)]
+        [TestCase(28, 23)]
+        [TestCase(29, 24)]
+        [TestCase(30, 25)]
+        [TestCase(40, 25)]
+        public void PS14_APartOfAPagedList_IsTheLargestTheScreenCanMark_SoTheArrowsAndEnterTakeAChoice(int Height, int Size)
+        {
+            (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Down, Enter }, Height: () => Height));
+
+            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 2)), "the first choice is marked at once; Down twice and Enter take the third");
+            Assert.That(Written, Does.Contain("> 1. Campground 01").And.Contain("> 3. Campground 03"));
+            Assert.That(Transcript, Does.Contain(InteractiveCampgroundsWording.Shown(1, Size, 30)));
+            Assert.That(Transcript, Does.Contain((Size + 1) + ". " + InteractiveCampgroundsWording.NextPart(Math.Min(Size, 30 - Size))));
+            Assert.That(Transcript, Does.Contain((Size + 2) + ". " + InteractiveCampgroundsWording.FindInList).And.Contain((Size + 3) + ". Back"));
+            Assert.That(Transcript, Does.Not.Contain((Size + 4) + ". "), "no other choice");
+            Assert.That(Written, Does.Not.Contain(InteractiveWording.NoChoice(Size + 3)), "Enter took the marked choice; no number was asked for");
+        }
+
+        // a number with Enter chooses in such a part as everywhere, the arrows untouched or not
         [TestCase(24)]
-        [TestCase(25)]
-        [TestCase(29)]
-        public void PS14_OnATerminalTooShortForAFullPart_TheArrowsDoNothing_EnterAloneAsksForANumber_AndANumberWithEnterWorks(int Height)
+        [TestCase(30)]
+        public void PS14_ANumberWithEnter_ChoosesInAPartTheScreenMarks_AsEverywhere(int Height)
+        {
+            Assert.That(ShowTheList(Terminal(new[] { Down, Down, Up, Char('7'), Enter }, Height: () => Height)), Is.EqualTo((ListEnd.Chosen, 6)), "the number typed, not the choice the arrows had marked");
+            Out.GetStringBuilder().Clear();
+            Assert.That(ShowTheList(Terminal(new[] { Char('7'), Enter }, Height: () => Height)), Is.EqualTo((ListEnd.Chosen, 6)));
+        }
+
+        // every entry is reached on 24 rows: the next part begins after the last entry shown, and the previous part is the one
+        // that was shown, whatever its size
+        [Test]
+        public void PS14_OnTwentyFourRows_TheNextPartFollowsTheLastEntryShown_AndThePreviousPartIsTheOneThatWasShown()
+        {
+            //the first part: 19 entries, the next part is choice 20; the second: entries 20 to 30, then the previous part, Find, Back
+            (ListEnd End, int Index) = ShowTheList(Terminal(Typed("20\r").Concat(new[] { Down, Enter }), Height: () => 24));
+            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 20)), "the second part's first choice is marked; Down and Enter take its second entry, Campground 21");
+            Assert.That(Transcript, Does.Contain(InteractiveCampgroundsWording.Shown(1, 19, 30)).And.Contain(InteractiveCampgroundsWording.Shown(20, 30, 30)));
+            Assert.That(Transcript, Does.Contain("20. " + InteractiveCampgroundsWording.NextPart(11)).And.Contain("12. " + InteractiveCampgroundsWording.PreviousPart(19)));
+            Assert.That(Written, Does.Contain("> 1. Campground 20").And.Contain("> 2. Campground 21"));
+
+            Out.GetStringBuilder().Clear();
+            (End, Index) = ShowTheList(Terminal(Typed("20\r12\r").Concat(new[] { Enter }), Height: () => 24));
+            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 0)), "next, previous, and Enter alone takes the first part's marked first entry again");
+            Assert.That(Regex.Matches(Transcript, Regex.Escape(InteractiveCampgroundsWording.Shown(1, 19, 30))).Count, Is.EqualTo(2), "the first part as it was shown");
+
+            Out.GetStringBuilder().Clear();
+            (End, Index) = ShowTheList(Terminal(Typed("20\r11\r"), Height: () => 24));
+            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 29)), "the last entry, by its number in the second part");
+        }
+
+        // below the least part (5 entries: 9 rows with their other choices and the question) nothing can be marked: the list
+        // is shown 25 at a time as before, the arrows do nothing, Enter alone asks for a number, and a number with Enter works
+        [TestCase(9)]
+        [TestCase(5)]
+        [TestCase(2)]
+        public void PS14_OnATerminalTooShortForTheLeastPart_TheListIsShownAsBefore_AndANumberWithEnterWorks(int Height)
         {
             (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Down, Enter, Up, Char('3'), Enter }, Height: () => Height));
 
             Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 2)), "the number typed, not what the arrows would have reached");
             Assert.That(Sequences(Written), Is.Zero, "no mark was written");
-            Assert.That(Written, Does.Not.Contain("> 1. "), "the first choice is not marked, though the list starts on it elsewhere");
+            Assert.That(Written, Does.Contain(InteractiveCampgroundsWording.Shown(1, 25, 30)), "25 entries, as before");
             Assert.That(Regex.Matches(Written, Regex.Escape(InteractiveWording.NoChoice(FullPartChoices))).Count, Is.EqualTo(1), "Enter after the arrows chose nothing: the number is asked for");
         }
 
-        [TestCase(30)]
-        [TestCase(40)]
-        public void PS14_WhereAFullPartFits_ItsFirstChoiceIsMarked_AndTheArrowsAndEnterTakeAChoice(int Height)
-        {
-            (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Down, Enter }, Height: () => Height));
-
-            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 2)));
-            Assert.That(Written, Does.Contain("> 1. Campground 01").And.Contain("> 3. Campground 03"));
-            Assert.That(Written, Does.Not.Contain(InteractiveWording.NoChoice(FullPartChoices)));
-        }
-
         [Test]
-        public void PS14_TheShortTerminal_IsToldNothingAboutIt_ItsScreenIsTheOtherOnesBeforeAMark()
+        public void PS14_NoWordAboutTheArrowsOrTheHeight_IsWritten_WhateverTheHeight()
         {
-            ShowTheList(Terminal(new[] { Char('3'), Enter }, Height: () => 24));
-            string Short = Written;
-            Out.GetStringBuilder().Clear();
-            ShowTheList(Terminal(new[] { Char('3'), Enter }, Height: () => 40));
-
-            Assert.That(Short, Is.EqualTo(Transcript), "the same words and rows as a terminal that marks, its marks taken out");
-            Assert.That(Short, Does.Not.Contain("arrow").IgnoreCase.And.Not.Contain("mark").IgnoreCase.And.Not.Contain("rows").IgnoreCase, "no word about the arrows or the height");
+            foreach (int Height in new[] { 9, 24, 40 })
+            {
+                Out.GetStringBuilder().Clear();
+                ShowTheList(Terminal(new[] { Char('3'), Enter }, Height: () => Height));
+                Assert.That(Transcript, Does.Not.Contain("arrow").IgnoreCase.And.Not.Contain("mark").IgnoreCase.And.Not.Contain("rows").IgnoreCase, Height + " rows");
+            }
         }
 
-        // the shorter lists: a list of 21 entries or fewer (with its way back and the question, 23 rows) is marked on 24 rows
-        [TestCase(21, 24, true)]
-        [TestCase(22, 24, false)]
-        [TestCase(25, 27, false)]
-        [TestCase(25, 28, true)]
-        public void PS14_AListThatIsNotPaged_IsMarkedWhereItsEntriesTheWayBackAndTheQuestionFit(int Entries, int Height, bool Marked)
+        // the shorter lists: a list that fits whole (its entries, the way back and the question in fewer rows than the screen
+        // has) is still shown whole; one that does not is shown in parts the screen can mark, though it has 25 entries or fewer
+        [TestCase(21, 24, 21)]
+        [TestCase(22, 24, 19)]
+        [TestCase(25, 27, 22)]
+        [TestCase(25, 28, 25)]
+        [TestCase(4, 7, 4)]
+        public void PS14_AListThatFitsWhole_IsShownWhole_AndOneThatDoesNot_InPartsTheScreenCanMark(int Entries, int Height, int Size)
         {
             ShowTheList(Terminal(new[] { Char('1'), Enter }, Height: () => Height), Thirty.Take(Entries).ToArray());
 
-            Assert.That(Written.Contains("> 1. Campground 01", StringComparison.Ordinal), Is.EqualTo(Marked));
+            Assert.That(Written, Does.Contain("> 1. Campground 01"), "marked");
+            Assert.That(Transcript.Contains(InteractiveCampgroundsWording.Shown(1, Size, Entries), StringComparison.Ordinal), Is.EqualTo(Size < Entries), "in parts only where it does not fit whole");
+            Assert.That(Transcript, Does.Contain(Size + ". Campground " + Size.ToString("00", System.Globalization.CultureInfo.InvariantCulture)).And.Not.Contain((Size + 1) + ". Campground"));
         }
 
-        // the other terminals that mark nothing (a redirected output or input, one without control sequences, a width not
-        // reported): a full part is the same there at any height, and the numbers work
-        [TestCaseSource(nameof(NoMark))]
-        public void PS14_WhereTheTerminalMarksNothingAnyway_AFullPartIsChosenByItsNumber(ConsoleUi.Capabilities With)
+        // entries that wrap take the rows they are written on: the part is counted by the marker's own rule, so it is smaller
+        // and still marked (40 columns: each entry two rows; 9 entries, their three other choices and the question are 22 rows)
+        [Test]
+        public void PS14_EntriesThatWrap_AreCountedByTheRowsTheyTake_SoTheirPartIsStillMarked()
         {
-            (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Char('2'), Char('5'), Enter }, With, Height: () => 60));
+            string[] Long = Thirty.Select(Name => Name + " at a lake with a long name").ToArray();
+            ConsoleUi.Capabilities Narrow = Caps(Width: 40);
+
+            (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Enter }, Narrow, Height: () => 24), Long);
+
+            Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 1)));
+            Assert.That(Transcript, Does.Contain(InteractiveCampgroundsWording.Shown(1, 9, 30)));
+            Assert.That(Written, Does.Contain("> 1. Campground 01").And.Contain("> 2. Campground 02"));
+        }
+
+        // the terminals that mark nothing (a redirected output or input, one without control sequences, a width not
+        // reported): a full part is 25 entries there at any height, as always, and the numbers work
+        [TestCaseSource(nameof(NoMark))]
+        public void PS14_WhereTheTerminalMarksNothingAnyway_AFullPartIsTwentyFiveEntries_ChosenByItsNumber(ConsoleUi.Capabilities With)
+        {
+            (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Char('2'), Char('5'), Enter }, With, Height: () => 24));
 
             Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 24)));
             Assert.That(Sequences(Written), Is.Zero);
+            Assert.That(Regex.Replace(Written, @"\s+", " "), Does.Contain(InteractiveCampgroundsWording.Shown(1, 25, 30)));
+        }
+
+        // a list whose entries are no choices (only read) is no matter of marking: 25 at a time, as always
+        [Test]
+        public void PS14_AListThatIsOnlyRead_IsShownTwentyFiveAtATime_AsAlways()
+        {
+            //its choices are the next part, Find and the way back: Down twice from the first and Enter go back
+            (ListEnd End, _) = ShowTheList(Terminal(new[] { Down, Down, Enter }, Height: () => 24), Choosable: false);
+
+            Assert.That(End, Is.EqualTo(ListEnd.Back));
+            Assert.That(Transcript, Does.Contain(InteractiveCampgroundsWording.Shown(1, 25, 30)));
+        }
+
+        // the two other paged lists of the console, by the same rule. An export's or import's search files: a part of Size
+        // files has Size + 4 choices (include all, leave all out, the next part, Done) and the question: 18 files on 24 rows
+        [Test]
+        public void PS14_TheSearchFilesOfAnExport_AreShownInPartsTheScreenCanMark()
+        {
+            string[] Names = Enumerable.Range(1, 30).Select(N => "Trip " + N.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + ".yaml").ToArray();
+            var Chosen = new HashSet<string>();
+            //nothing is marked at first (the files check and uncheck, D166): Down marks the first file and Enter includes it;
+            //then the next part by its number (choice 21), its first file by Down and Enter, and Done by its number (16)
+            ConsoleTerminal T = Terminal(new[] { Down, Enter }.Concat(Typed("21\r")).Concat(new[] { Down, Enter }).Concat(Typed("16\r")), Height: () => 24);
+
+            bool Went = InteractiveTransfer.ChooseSearches(new InteractivePrompts(T), Names, Chosen.Contains, (Name, On) => { if (On) { Chosen.Add(Name); } else { Chosen.Remove(Name); } }, On => { });
+
+            Assert.That(Went, Is.True);
+            Assert.That(Chosen.Order(StringComparer.Ordinal), Is.EqualTo(new[] { "Trip 01.yaml", "Trip 19.yaml" }), "the first file of each part, marked by the arrows");
+            Assert.That(Transcript, Does.Contain(InteractiveTransferWording.Part(1, 18, 30)).And.Contain(InteractiveTransferWording.Part(19, 30, 30)));
+            Assert.That(Written, Does.Contain("> 1. Trip 01.yaml").And.Contain("> 1. Trip 19.yaml"));
+        }
+
+        // a search's openings in Results: a page is the largest the screen can mark, each opening counted by the rows it takes;
+        // Next rows goes on after the last opening shown, so every opening is shown, and Previous rows leads back
+        [TestCase(24)]
+        [TestCase(40)]
+        public void PS14_ASearchsOpenings_AreShownInPagesTheScreenCanMark_AndEveryOpeningIsReached(int Height)
+        {
+            var Night = new DateTime(2027, 7, 2);
+            var Search = new ResultSearchViewModel(ResultsPagesFormsTests.Result("Bravo.yaml", Enumerable.Range(1, 60).Select(N => ResultsPagesFormsTests.Opening((100 + N).ToString(System.Globalization.CultureInfo.InvariantCulture), Night))), false);
+            var Seen = new List<(int First, int Last)>();
+            var Keys = new Queue<ConsoleKeyInfo>();
+            ConsoleUi.Current = Caps();
+            bool WentBack = false;
+            var T = new ConsoleTerminal(ConsoleUi.Current, () =>
+            {
+                if (Keys.Count == 0)
+                {
+                    //a new page was written: note its range, check its first opening is marked, and go on to the next rows (the
+                    //choice after the page's openings) until the last page, from there once back and then out by Esc
+                    Match Range = Regex.Matches(Transcript, @"Showing openings (\d+) to (\d+) of 60\.").Last();
+                    (int First, int Last) = (int.Parse(Range.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), int.Parse(Range.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
+                    Seen.Add((First, Last));
+                    Assert.That(Written.Substring(Written.LastIndexOf("Showing openings", StringComparison.Ordinal)), Does.Contain("> 1. "), "the page's first opening is marked: " + First);
+                    if (WentBack)
+                    {
+                        Keys.Enqueue(Escape);
+                    }
+                    else
+                    {
+                        //the choice after the page's openings: Next rows, or on the last page Previous rows
+                        WentBack = Last == 60;
+                        foreach (ConsoleKeyInfo K in Repeat(Down, Last - First + 1).Append(Enter)) { Keys.Enqueue(K); }
+                    }
+                }
+                return Keys.Dequeue();
+            }, () => false, V => { }, () => true, () => 100, () => Height);
+
+            ListEnd End = InteractiveResultsView.ShowSearch(new InteractivePrompts(T), Search, "Back");
+
+            Assert.That(End, Is.EqualTo(ListEnd.Back));
+            List<(int First, int Last)> Forward = Seen.Take(Seen.Count - 1).ToList();
+            Assert.That(Forward[0].First, Is.EqualTo(1));
+            Assert.That(Forward.Last().Last, Is.EqualTo(60));
+            for (int i = 1; i < Forward.Count; i++)
+            {
+                Assert.That(Forward[i].First, Is.EqualTo(Forward[i - 1].Last + 1), "each page begins after the last opening shown: none passed over, none shown twice");
+            }
+            Assert.That(Forward.All(P => P.Last - P.First + 1 <= 25), Is.True, "never more than 25 on a page");
+            Assert.That(Forward.Count, Is.GreaterThan(Height == 24 ? 3 : 2), "smaller pages than 25 where the screen is short");
+            Assert.That(Seen.Last(), Is.EqualTo(Forward[Forward.Count - 2]), "Previous rows shows the page that was shown before the last");
         }
     }
 }
