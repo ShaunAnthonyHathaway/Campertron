@@ -176,6 +176,16 @@ namespace CampertronLibrary.function.Interactive.Monitoring
             {
                 Prompts.Say(MessageSeverity.AccessibleText(MonitoringWording.FilesChanged, MessageSeverity.Warning));
             }
+            //since v0.6.0's PR 2 (PS-03): what the unattended monitoring writes as warnings, in the same words, each with its
+            //severity in words (never by color): the start's notes about its searches' dates, and a request that is tried again
+            foreach (string Note in MonitoringWording.StartNoteLines(V))
+            {
+                Prompts.Say(Safe(MessageSeverity.AccessibleText(Note, MessageSeverity.Warning)), "    ");
+            }
+            if (V.Retrying is MonitoringControlRetry Retry)
+            {
+                Prompts.Say(Safe(MessageSeverity.AccessibleText(MonitoringWording.RetryingLabel + ". " + MonitoringWording.RetryingText(Retry), MessageSeverity.Warning)), "    ");
+            }
             if (V.ShowsFailure)
             {
                 Problem(Prompts, V.ThisEnd!.Lines, MessageSeverity.Error);

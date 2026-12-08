@@ -74,6 +74,22 @@
 	-->
 	<Panel>
 	<views:StartupStatusView Name="StartupStatus" IsVisible="{Binding !IsReady}" />
+	<!--
+	  Since v0.6.0's PR 2 (PS-02): above the tabs, what the start's automatic refresh of the campground data left to say when it
+	  did not simply succeed (it did not finish, was canceled, or ended with a warning): a SeverityBlock (ER-35) in fixed words,
+	  a polite live region, until Dismiss. The startup went on either way; nothing here retries. Shown with the tabs only (a start
+	  that failed for a reason of its own shows its error alone; the notice is there once Try again has succeeded).
+	-->
+	<DockPanel Name="MainContent" IsVisible="{Binding IsReady}">
+	<Border Name="StartupRefreshNotice" DockPanel.Dock="Top" Classes="card notice" Margin="8,8,8,0" IsVisible="{Binding StartupRefresh.HasNotice}">
+		<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+			<views:SeverityBlock Severity="{Binding StartupRefresh.NoticeSeverity}">
+				<TextBlock Name="StartupRefreshNoticeText" Classes="body" Text="{Binding StartupRefresh.NoticeText}" AutomationProperties.LiveSetting="Polite" />
+			</views:SeverityBlock>
+			<Button Name="StartupRefreshDismissButton" Grid.Column="1" VerticalAlignment="Top" Content="{x:Static vm:StartupRefreshViewModel.DismissLabel}"
+			        Command="{Binding StartupRefresh.DismissCommand}" AutomationProperties.HelpText="{x:Static vm:StartupRefreshViewModel.DismissHelp}" />
+		</Grid>
+	</Border>
 	<TabControl Name="MainTabControl" Margin="8,4,8,0" IsVisible="{Binding IsReady}" IsEnabled="{Binding !IsAskingAboutClose}">
 		<!-- CM6 (decision D44): search files, created and edited safely; no searching, no availability. -->
 		<TabItem Name="SearchesTab" Header="Searches">
@@ -193,6 +209,7 @@
 			</TabControl>
 		</TabItem>
 	</TabControl>
+	</DockPanel>
 	<!--
 	  v0.4.0's phase 4 (D115): the window's close while the monitoring is on asks first, in the window: Keep Campertron open (the
 	  first and default choice; Escape) leaves everything as it was, Stop the monitoring and close stops it (bounded, off the UI

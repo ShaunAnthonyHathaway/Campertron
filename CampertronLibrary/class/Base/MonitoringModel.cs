@@ -90,6 +90,25 @@ internal enum MonitoringEventKind
     DeliveriesFinished
 }
 
+// What a Warning event is about (v0.6.0's PR 2, PS-03), so a host that keeps a view of the monitoring can tell a lasting
+// note of the start from a notice of the moment without reading the words. The console's adapter never reads it: it writes
+// every warning's Text as it always did
+internal enum MonitoringWarningKind
+{
+    // not said (an event made without it)
+    Unspecified,
+    // a search's dates hold a word that is no date, said once when the start reads the search files
+    SearchDates,
+    // a request of a check is tried again after its wait (each further attempt of a month, within the bounds)
+    Retrying,
+    // a month a check could not check, for the search that needed it (the check's report carries the months too)
+    MonthNotChecked,
+    // campsites of a check's answers that the campground data does not have (the check's report carries the sentence too)
+    CampsitesNotMatched,
+    // Camp.History markers a check should have removed are still there (said before that check's report)
+    HistoryNotRemoved
+}
+
 internal sealed class MonitoringEvent
 {
     internal MonitoringEvent(MonitoringEventKind Kind)
@@ -98,6 +117,8 @@ internal sealed class MonitoringEvent
     }
     internal MonitoringEventKind Kind { get; }
     internal string? Text { get; init; }
+    // Warning: what the warning is about
+    internal MonitoringWarningKind Warning { get; init; }
     internal IReadOnlyList<CampertronConfig>? Searches { get; init; }
     internal int CheckNumber { get; init; }
     internal int SearchCount { get; init; }

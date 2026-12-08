@@ -461,6 +461,15 @@ namespace CampertronLibrary.function.RecDotOrg.data
         }
         public static CampertronInternalConfig GetConfig()
         {
+            return GetConfig(null);
+        }
+        //GetConfig for a host that runs the start's automatic refresh itself (v0.6.0's PR 2, PS-02; D-A: the desktop GUI, which
+        //shows it in its window and goes on when it fails): everything as GetConfig, in its order, but where the start's
+        //automatic refresh is due (DbExistsCheck: the database existed, autoRefresh is on and the interval has passed)
+        //StartRefresh is called once with the loaded settings instead of the console's adapter (RefreshData). Null: GetConfig
+        //itself. Whether a refresh is due, and everything before and after it, is decided here as before
+        internal static CampertronInternalConfig GetConfig(Action<CampertronInternalConfig>? StartRefresh)
+        {
             CampertronInternalConfig ReturnConfig = new CampertronInternalConfig();
             ResolveFolders(ReturnConfig, true);
             //the folder ResolveFolders found (it throws without one)
@@ -474,7 +483,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
             {
                 ReturnConfig.NtfyConfig = Yaml.NtfyConfigGetConfig(ConfigPath);
             }
-            DbExistsCheck(ReturnConfig);
+            DbExistsCheck(ReturnConfig, StartRefresh);
 
             return ReturnConfig;
         }
@@ -585,6 +594,11 @@ namespace CampertronLibrary.function.RecDotOrg.data
         public static Action? FirstStartNotice { get; set; }
         public static bool DbExistsCheck(CampertronInternalConfig InternalConfig)
         {
+            return DbExistsCheck(InternalConfig, null);
+        }
+        //the same with the start's automatic refresh given to the host (GetConfig's overload); null: the console's adapter
+        internal static bool DbExistsCheck(CampertronInternalConfig InternalConfig, Action<CampertronInternalConfig>? StartRefresh)
+        {
             //if db doesn't exist extract blank db and populate
             if (!DbExists(InternalConfig) && InternalConfig.GeneralConfig?.OutputTo != OutputType.UnitTest)
             {
@@ -597,7 +611,14 @@ namespace CampertronLibrary.function.RecDotOrg.data
                 if (InternalConfig.GeneralConfig.AutoRefresh == true &&
                     DateTime.UtcNow.AddDays(-InternalConfig.GeneralConfig.RefreshRidbDataDayInterval) > InternalConfig.GeneralConfig.LastRidbDataRefresh)
                 {
-                    RefreshRidbRecreationData.RefreshData(false, InternalConfig);
+                    if (StartRefresh != null)
+                    {
+                        StartRefresh(InternalConfig);
+                    }
+                    else
+                    {
+                        RefreshRidbRecreationData.RefreshData(false, InternalConfig);
+                    }
                 }
             });
             return true;
