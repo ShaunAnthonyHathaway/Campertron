@@ -235,6 +235,8 @@ namespace CampertronUnitTests.function.Base
             Texts.Add(("the curated notes' fragment", Read(".github", "release-notes", "v0.4.0.md")));
             //(since D179, §FX, v0.5.0's fragment too, published since §FY)
             Texts.Add(("v0.5.0's curated notes' fragment", Read(".github", "release-notes", "v0.5.0.md")));
+            //(since D186, §GF, v0.6.0's fragment too, before its publication)
+            Texts.Add(("v0.6.0's curated notes' fragment", Read(".github", "release-notes", "v0.6.0.md")));
             var Found = new List<string>();
             foreach ((string Name, string Text) in Texts)
             {
@@ -817,7 +819,7 @@ namespace CampertronUnitTests.function.Base
         public void TheUserDocuments_NameNoPrivateAddress_NoPairingCode_AndNoInternalName()
         {
             var Files = UserDocuments().Concat(Directory.GetFiles(Repo("examples"), "*", SearchOption.AllDirectories)).Distinct()
-                .Append(Repo(".github", "release-notes", "v0.4.0.md")).Append(Repo(".github", "release-notes", "v0.5.0.md")).ToList();
+                .Append(Repo(".github", "release-notes", "v0.4.0.md")).Append(Repo(".github", "release-notes", "v0.5.0.md")).Append(Repo(".github", "release-notes", "v0.6.0.md")).ToList();
             var Found = new List<string>();
             foreach (string File_ in Files)
             {
@@ -868,9 +870,10 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            // (until §GE the pins ended before §GD and before D183, the records PR #230 was still writing)
-            ("docs/ai-context/history/validation/gc_v0.6.0.md", "\n### GE. ", "0d3e8b780b6e4b9a8144923c5450e77e2b5d01c1e5734f8ba4ef6bc4662c873b"),
-            ("docs/ai-context/history/decision-log-d181.md", "\n### D185\n", "955fcdbbe58b6c7cd8d1382b7ba6e8d6061444606f6d6b4d0506aaad557ecdd4"),
+            // (until §GE the pins ended before §GD and before D183, the records PR #230 was still writing; until §GF before §GE
+            // and before D185, PR #231's)
+            ("docs/ai-context/history/validation/gc_v0.6.0.md", "\n### GF. ", "1866c2d5ef77256d6a8dd40bbaf3bd94e4c1631fdfc0758c62a6799af5fae99b"),
+            ("docs/ai-context/history/decision-log-d181.md", "\n### D186\n", "1d2fc47eb2e33f10427eeb3e0c4a5deebe37593dec653c95f42f430f90e71423"),
         };
 
         [Test]
