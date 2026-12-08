@@ -205,8 +205,9 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly string[] Roadmap =
         {
-            "`v0.5.0` Search Correctness and Efficiency", "`v0.6.0` Parity Sync", "`v0.7.0` Desktop-managed Web interface",
-            "`v0.8.0` Installer and distribution foundations", "`v0.9.0` Operational resilience", "Unraid Community Applications",
+            // since D184 the Unraid Community Applications milestone follows v0.6.0 (until then v0.9.0)
+            "`v0.5.0` Search Correctness and Efficiency", "`v0.6.0` Parity Sync", "The Unraid Community Applications milestone", "`v0.7.0` Desktop-managed Web interface",
+            "`v0.8.0` Installer and distribution foundations", "`v0.9.0` Operational resilience",
             "`v0.10.0` Stabilization and formal 1.0 readiness", "`v1.0.0` the stable milestone",
         };
 
@@ -301,7 +302,7 @@ namespace CampertronUnitTests.function.Base
         // ---- the website ----
 
         [Test]
-        public void TheSite_NamesV050_AndOnlyV060sPr3IsAuthorized_SettingsWordingAndConsoleParity_WithNothingAnnouncedAndPr4NotBegun()
+        public void TheSite_NamesV050_AndOnlyV060sPr4IsAuthorized_EvidenceDocumentsAndReadiness_WithNothingAnnouncedAndNoCandidate()
         {
             // D170: the site names the current published release and no other version (an address such as 127.0.0.1 is none);
             // since §FZ v0.5.0, after v0.4.0 (§FN) until its own update; WebsiteTests reads where it names it
@@ -310,24 +311,26 @@ namespace CampertronUnitTests.function.Base
                 "the site names no version but 0.5.0 (D170):\n" + string.Join("\n", Versions));
             Assert.That(Versions, Is.Not.Empty, "the site names the release it was written for");
             string Changes = Section(Current(), "Changes on `master` since `v0.5.0`");
-            // since §GA the site's deployment is recorded; since §GC v0.6.0's PR 2 has its identities and PR 3 is the one
-            // pull request after it, a change of the unreleased programs only
+            // since §GA the site's deployment is recorded; since §GD v0.6.0's PR 3 has its identities and PR 4 is the one
+            // pull request after it; the unreleased programs change, the README's release note and the site do not
             Assert.That(Changes, Does.Contain("Since §FZ `site/` names it the current release too, in the hero's current-release line and the download buttons, which lead to its release page beside the Releases page (D170); Pages run #4 deployed it (§GA).")
                 .And.Contain("and PR #226 (§FZ) meets `v0.5.0`'s (RF05, RV17)")
-                .And.Contain("PR #226's, with its Pages deployment and the live site's check, in §GA; PR #227's in §GB; PR #228's in §GC; PR #229's is owed to the next record.")
+                .And.Contain("PR #227's in §GB; PR #228's in §GC; PR #229's in §GD; PR #230's is owed to the next record.")
                 .And.Contain("(tests and records only; no product code, workflow or site change): PR #227 (`533416b`, merged as `ac00254`); §GA.")
                 .And.Contain("(D181; PS-01's behavior, PS-02, PS-03 and PS-05; product code, tests and records; no workflow or site change): PR #228 (`31a3f6b`, merged as `3624418`); §GB.")
-                .And.Contain("(D182; PS-04, PS-06, PS-08, PS-09, PS-11, PS-14 and PS-01's words, TD-87's three host tests; product code, tests and records; no workflow or site change): PR #229; §GC.")
-                .And.Contain("`v0.6.0`'s PR 2 and PR 3 change the unreleased programs only: the README, the guides and the site still describe the published `v0.5.0`"));
+                .And.Contain("(D182; PS-04, PS-06, PS-08, PS-09, PS-11, PS-14 and PS-01's words, TD-87's three host tests; product code, tests and records; no workflow or site change): PR #229 (`1e851de`, merged as `d57cedd`); §GC.")
+                .And.Contain("(D183, D184; PS-16's evidence with two small corrections it proved, PS-17's corrections, the parity record, the notes' draft, the candidate's plan and the roadmap's order; product code (three files), tests and records; no workflow or site change): PR #230; §GD.")
+                .And.Contain("`v0.6.0`'s pull requests change the unreleased programs only.")
+                .And.Contain("The README's release note, Docker command and screenshots (`ss18` shows a sentence PR 3 changed) and the site still show the published `v0.5.0`; they change only with `v0.6.0`'s publication (the site after it, with its own approval, D87)."));
             string Position = Section(Current(), "Roadmap position");
             //(its continuation lines too: since D178 the bullet is two lines, each under the core's 1,000 characters)
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*(?:\n  [^\n]*)*", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            // since §GC the one thing authorized is v0.6.0's PR 3 (D182): TD-87's three host tests, PS-04, PS-06, PS-08, PS-09,
-            // PS-11, PS-14 and PS-01's words (before it v0.6.0's PR 2, §GB; PR 1, tests and records only, §GA; the site's update
-            // for v0.5.0, §FZ; the post-publication records, §FY)
-            Assert.That(Authorized.Value, Does.Contain("`v0.6.0`'s PR 3 only (D182, §GC): TD-87's three host tests, PS-04, PS-06, PS-08, PS-09, PS-11, PS-14 and PS-01's words with their tests and records, the core's headroom and §GC's record of PR #228's completion, their checks, merge, post-merge check and cleanup; then stop, before PR 4.")
-                .And.Not.Contain("pre-tag dry run").And.Not.Contain("candidate #"), "PR 3 only; no release step");
+            // since §GD the one thing authorized is v0.6.0's PR 4 (D183, D184): the evidence, the documents and the readiness
+            // records (before it v0.6.0's PR 3, §GC; PR 2, §GB; PR 1, tests and records only, §GA; the site's update for
+            // v0.5.0, §FZ; the post-publication records, §FY)
+            Assert.That(Authorized.Value, Does.Contain("`v0.6.0`'s PR 4 only (D183, D184, §GD): §GD's record of PR #229's completion, the core's headroom, PS-16's evidence with the small corrections its tests prove, PS-17's corrections, the parity record, the notes' draft, the candidate's plan, the readiness assessment and the roadmap's order, their checks, merge, post-merge check and cleanup; then stop.")
+                .And.Not.Contain("pre-tag dry run").And.Not.Contain("candidate #"), "PR 4 only; no release step");
             // TD-87 (§GB, §GC): Release dry run #228 failed in a monitoring test's own observation of the controller and was
             // not rerun; the two controller tests were corrected by PR #228 and the three host tests by this pull request, so
             // all five wait for the controller's Ending; no product code changed for it; resolved once PR #229's first
@@ -348,8 +351,10 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("No `Thread.Sleep`, `Task.Delay`, fixed pause or longer bound").And.Contain("no product file changed for TD-87 at any time")
                 .And.Contain("CI #531 (47981126716) and Release dry run #229 (47981126705), both automatic and at attempt 1, passed")
                 .And.Contain("**Disposition:** resolved (§GC): corrected in all five tests, and PR #229's required checks passed"));
-            Assert.That(Section(Current(), "Open risks"), Does.Contain("**TD-87 (§GB, §GC; resolved):** five tests read the monitoring's view too early (Release dry run #228, not rerun); all five wait for the controller's Ending")
-                .And.Contain("TD-77 open (TD-78 resolved, §GC)").And.Not.Contain("TD-87 (§GB, §GC; open)"));
+            // (since §GD the resolved item's own line is no open risk: it moved to that record, unchanged)
+            Assert.That(Section(Current(), "Open risks"), Does.Contain("TD-77 open (TD-78 resolved, §GC)").And.Not.Contain("TD-87"));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md"),
+                Does.Contain("  > - **TD-87 (§GB, §GC; resolved):** five tests read the monitoring's view too early (Release dry run #228, not rerun); all five wait for the controller's Ending"));
             // the three host tests themselves: each waits for the controller's Ending, and none sleeps
             foreach ((string[] Path_, string Test_) in new[]
             {
@@ -392,29 +397,30 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Its tested merge: `427bd1886215c211a2de1592830bc9e229d01459`, tree `ccd790ce87697491c9f0fbda761e88cae21fc9a7`.")
                 .And.Contain("CI #533 (48061694225, `pull_request`, attempt 1").And.Contain("Release dry run #230 (48061694138, `pull_request`, attempt 1")
                 .And.Contain("nothing was dispatched or rerun, and TD-79 did not occur."));
-            // PR 4's work, a workflow change, a dispatch, a rerun, a candidate, a tag, a release, a publication, a deployment, a
-            // site update, Cloudflare, DNS, a hosted setting and an announcement are not
-            string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("PR 4's work, a workflow change", StringComparison.Ordinal));
-            Assert.That(Refused, Does.Contain("a manual dispatch").And.Contain("a rerun").And.Contain("a candidate").And.Contain("a tag")
+            // a candidate, a workflow change, a dispatch, a rerun, a tag, a release, a publication, a deployment, a site update,
+            // the Unraid milestone's work or submission, Cloudflare, DNS, a hosted setting and an announcement are not
+            string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A candidate, a workflow change", StringComparison.Ordinal));
+            Assert.That(Refused, Does.Contain("a manual dispatch").And.Contain("a rerun").And.Contain("A candidate").And.Contain("a tag").And.Contain("the Unraid milestone's work or submission")
                 .And.Contain("a release").And.Contain("a publication").And.Contain("a deployment").And.Contain("a site update").And.Contain("Cloudflare or DNS").And.Contain("a hosted setting")
                 .And.Contain("an announcement").And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("Next: PR #229's merge and post-merge check, then Microsoft 365 Copilot's review of its report.")
-                .And.Contain("Then, with its own approval: `v0.6.0`'s PR 4 (evidence, documents and readiness).")
+            Assert.That(Position, Does.Contain("Next: PR #230's merge and post-merge check, then Microsoft 365 Copilot's review of its report.")
+                .And.Contain("Then, each with its own approval and in `v0.6.0-candidate-testing.md`'s order: `v0.6.0`'s candidate, the maintainer's personal tests of it (required unless waived for that candidate, D179), its notes fragment, the pre-tag dry run, the tag and the publication; after `v0.6.0`, the Unraid Community Applications milestone (D184).")
                 .And.Contain("The public announcement stays deferred (no version assigned, D169)."));
-            // v0.6.0 is in work since D180: its plan says what PR 1 was and what PR 2 and PR 3 changed; no notes fragment of it,
-            // and D182 is its last decision
+            // v0.6.0 is in work since D180: its plan says what PR 1 was and what PR 2, PR 3 and PR 4 changed; no notes fragment
+            // of it; D183 is its last decision and D184 the roadmap's
             Assert.That(Position, Does.Contain("**`v0.6.0` Parity Sync is in work** (D180, 2026-12-07; `v0.6.0-plan.md`)")
                 .And.Contain("PR 1 (PR #227, §GA) is tests and records only").And.Contain("no product behavior changed and no production seam was added.")
                 .And.Contain("PR 2 (PR #228, D181, §GB; ER-52) corrects PS-02, PS-03 and PS-05 and keeps PS-01's behavior")
-                .And.Contain("PR 3 (PR #229, D182, §GC; ER-53) corrects PS-04, PS-06, PS-08 (as D181 decided it), PS-09, PS-11 and PS-14 and makes PS-01's words true"));
+                .And.Contain("PR 3 (PR #229, D182, §GC; ER-53) corrects PS-04, PS-06, PS-08 (as D181 decided it), PS-09, PS-11 and PS-14 and makes PS-01's words true")
+                .And.Contain("PR 4 (PR #230, D183, D184, §GD) adds PS-16's evidence").And.Contain("It is not released: no candidate, tag or release of it exists."));
             string Plan = Read("docs", "ai-context", "v0.6.0-plan.md");
             Assert.That(Plan, Does.Contain("**No `V060-BLOCKER`:**")
                 .And.Contain("- **PS-08 (D181), for PR 3, not implemented by PR 2:** the interactive console must stop applying its blanket trim to settings text answers before passing them to the shared settings form")
                 .And.Contain("1. **PR 1, characterization and the cross-interface foundation** (tests and records only; D180, record §GA)")
                 .And.Contain("2. **PR 2, monitoring and lifecycle parity** (D181, record §GB)").And.Contain("\n## What PR 2 changed\n")
                 .And.Contain("3. **PR 3, settings, notification and wording parity** (D182, record §GC)").And.Contain("\n## What PR 3 changed\n")
-                .And.Contain("4. **PR 4, evidence, documents and readiness:** PS-16, PS-17, the version's parity record, the notes' draft and the candidate's plan.")
-                .And.Contain("- **Left for PR 4:**"));
+                .And.Contain("4. **PR 4, evidence, documents and readiness** (D183, D184, record §GD): PS-16, PS-17, the version's parity record, the notes' draft and the candidate's plan.")
+                .And.Contain("- **Left for PR 4:**").And.Contain("\n## What PR 4 changed\n"));
             // PR 3 ended the console's blanket trim of a settings form's text answers, and nothing beyond it (D181 (7))
             Assert.That(Plan, Does.Not.Contain("PS-08 is characterization only")
                 .And.Contain("D181 decided it and PR 3 corrected it within that limit: the interactive console's blanket trim of a settings form's text answers, nothing beyond."));
@@ -422,15 +428,20 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Plan, Does.Contain("\n" + Decision), Decision);
             }
-            // PR 4 is not begun: its findings are not marked corrected, and no notes fragment, draft or candidate plan of v0.6.0 exists
-            Assert.That(Plan, Does.Contain("| `V060-TEST` | PR 4, the identified ones only |").And.Contain("| `V060-DOC` | PR 4 |"));
+            // PR 4's findings are done as evidence and documents; a draft and a plan of v0.6.0 exist, no notes fragment
+            // (V060ReadinessTests reads the draft, the plan, the parity record and the readiness assessment)
+            Assert.That(Plan, Does.Contain("| `V060-TEST` | PR 4, the identified ones only: **done** (D183, §GD;").And.Contain("| `V060-DOC` | PR 4: **done** (D183, §GD;"));
             Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => Regex.IsMatch(N!, @"^v0\.([6-9]|\d{2,})\.")), Is.Empty);
-            Assert.That(Directory.GetFiles(DocumentationTests.Repo("docs", "ai-context")).Select(Path.GetFileName).Where(N => Regex.IsMatch(N!, @"^v0\.6\.0-(release-notes|candidate|readiness)")), Is.Empty);
+            Assert.That(Directory.GetFiles(DocumentationTests.Repo("docs", "ai-context")).Select(Path.GetFileName).Where(N => Regex.IsMatch(N!, @"^v0\.6\.0-")).OrderBy(N => N, StringComparer.Ordinal),
+                Is.EqualTo(new[] { "v0.6.0-candidate-testing.md", "v0.6.0-parity-record.md", "v0.6.0-plan.md", "v0.6.0-readiness.md", "v0.6.0-release-notes-draft.md" }));
             string Decisions = Read("docs", "ai-context", "decisions.md");
             Assert.That(Decisions, Does.Contain("| D180 | `v0.6.0`'s Parity Sync audit accepted, its three decisions answered and its scope locked")
                 .And.Contain("| D181 | `v0.6.0`'s PR 2, monitoring and lifecycle parity, and PS-08 decided for PR 3").And.Contain("[D181](history/decision-log-d181.md#d181)")
-                .And.Contain("| D182 | `v0.6.0`'s PR 3, settings, wording and interactive-console parity").And.Contain("[D182](history/decision-log-d181.md#d182)").And.Not.Contain("| D183 |"),
-                "D182 and no decision after it: this pull request takes no other");
+                .And.Contain("| D182 | `v0.6.0`'s PR 3, settings, wording and interactive-console parity").And.Contain("[D182](history/decision-log-d181.md#d182)")
+                .And.Contain("| D183 | `v0.6.0`'s PR 4, the final parity evidence, the documents and the readiness preparation").And.Contain("[D183](history/decision-log-d181.md#d183)")
+                .And.Contain("| D184 | The Unraid Community Applications milestone comes immediately after `v0.6.0`, before `v0.7.0`").And.Contain("[D184](history/decision-log-d181.md#d184)")
+                .And.Not.Contain("| D185 |"),
+                "D183 and D184 and no decision after them: this pull request takes no other");
             // and nothing a user reads, nor the site, announces the release or names v0.6.0
             List<string> Announced = Matches(UserTexts().Where(T => !T.Name.StartsWith(".github/", StringComparison.Ordinal)).Concat(SiteTexts()),
                 @"\bannounc(e|es|ed|ing|ement)\b[^.\n]*\b(0\.5|release|version)\b|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b|\b0\.6\.0\b|\bParity Sync\b");
@@ -907,7 +918,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(ChangesSince040(), Does.Contain("**TD-86's correction: the Windows web smoke test's job object after a clean stop** (no decision;")
                 .And.Contain("no candidate, nothing tagged or published): PR #223 (`adcd62c`, merged as `818b4d4`); TD-86, §FW."));
             Assert.That(Section(Current_, "Release blockers"), Does.Contain("Release dry run #221 failed and is no candidate (§FW)"));
-            Assert.That(Section(Current_, "Open risks"), Does.Contain("**TD-86 (resolved, §FX):** which process Release dry run #221's win-x64 job found after the web UI's clean stop is not known"));
+            // (since §GD the resolved item's line is no open risk: it moved to that record, unchanged)
+            Assert.That(Section(Current_, "Open risks"), Does.Not.Contain("TD-86"));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md"),
+                Does.Contain("  > - **TD-86 (resolved, §FX):** which process Release dry run #221's win-x64 job found after the web UI's clean stop is not known"));
             Assert.That(Regex.Matches(Current_, @"#221\b[^.\n]*\b(rerun|re-run)\b", Loose).Select(M => M.Value).Where(V => !V.Contains("never rerun", StringComparison.Ordinal)), Is.Empty, "#221 is never rerun");
 
             //the harness: a bounded wait by the monotonic clock, on Windows only, a stop by force after a failure
@@ -1079,7 +1093,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Paragraph(Lines, "**Candidate #223, finally** [V]"), Does.Contain("accepted for release preparation without the personal tests by the maintainer's one-time waiver for it only (D179, §FX)")
                 .And.Contain("No item of the candidate's checklist").And.Contain("Candidates #217 and #219 stay rejected (D177, D178) and Release dry run #221 failed and was no candidate (§FW)"));
             string Current_ = Current();
-            Assert.That(Section(Current_, "Roadmap position"), Does.Contain("Candidates #217 and #219 are rejected (D177, D178), Release dry run #221 is no candidate (§FW), and candidate #223 was accepted without the personal tests, by the maintainer's one-time waiver for it only (D179, §FX)."));
+            // (since §GD the roadmap position points to the blockers' account; its former sentence is in that record)
+            Assert.That(Section(Current_, "Roadmap position"), Does.Contain("Release run #225 published release 471572897; its candidates and their acceptance: §Release blockers."));
+            Assert.That(Section(Current_, "Release blockers"), Does.Contain("Candidates #217 and #219 each failed the maintainer's personal test and are rejected (D177, D178), and Release dry run #221 failed and is no candidate (§FW)")
+                .And.Contain("Candidate #223 is accepted for release preparation without the personal tests, by the maintainer's one-time waiver (D179, §FX)"));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md"),
+                Does.Contain("Candidates #217 and #219 are rejected (D177, D178), Release dry run #221 is no candidate (§FW), and candidate #223 was accepted without the personal tests, by the maintainer's one-time waiver for it only (D179, §FX)."));
             Assert.That(Section(Current_, "Release blockers"), Does.Contain("No release blocker is open: `v0.5.0` is published (§FY).").And.Contain("The waiver was for #223 only")
                 .And.Contain("TD-79 stays open with its stop rule (§Open risks)."));
             Assert.That(Cells(Read("docs", "ai-context", "technical-debt.md"), "TD-79")[3], Does.StartWith("open"), "TD-79 stays open");
