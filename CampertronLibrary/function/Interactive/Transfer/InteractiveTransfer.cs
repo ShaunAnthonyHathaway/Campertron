@@ -80,6 +80,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
         {
             InteractiveScreen Here = Prompts.Screen();
             int First = 0;
+            //where the parts before the one shown began (D182, PS-14), so the previous part is the one that was shown
+            var Earlier = new Stack<int>();
             bool Again = false;
             while (true)
             {
@@ -94,27 +96,35 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     Here.Show();
                 }
                 Again = true;
-                int Last = Math.Min(First + PartSize, Names.Count);
+                //since D182 (PS-14): the largest part the screen can mark (InteractivePrompts.PartSize), judged by the choices
+                //that part would show: its search files, include all, leave all out, the next part, the previous one and Done
+                (List<string> Options, int Last, int IncludeAll, int Next, int Previous) Part(int Files)
+                {
+                    int Last = Math.Min(First + Files, Names.Count);
+                    var Options = new List<string>();
+                    for (int At = First; At < Last; At++)
+                    {
+                        Options.Add(W.SearchChoice(InteractiveSettingsForm.Visible(Names[At]), IsChosen(Names[At])));
+                    }
+                    int IncludeAll = Options.Count;
+                    Options.Add(W.IncludeAll);
+                    Options.Add(W.LeaveAllOut);
+                    int Next = Last < Names.Count ? Options.Count : -1;
+                    if (Next >= 0)
+                    {
+                        Options.Add(W.NextPart);
+                    }
+                    int Previous = First > 0 ? Options.Count : -1;
+                    if (Previous >= 0)
+                    {
+                        Options.Add(W.PreviousPart);
+                    }
+                    Options.Add(W.Done);
+                    return (Options, Last, IncludeAll, Next, Previous);
+                }
+                int Size = Prompts.PartSize(PartSize, Files => Part(Files).Options);
+                (List<string> Options, int Last, int IncludeAll, int Next, int Previous) = Part(Size);
                 Prompts.Say(W.Part(First + 1, Last, Names.Count));
-                var Options = new List<string>();
-                for (int At = First; At < Last; At++)
-                {
-                    Options.Add(W.SearchChoice(InteractiveSettingsForm.Visible(Names[At]), IsChosen(Names[At])));
-                }
-                int IncludeAll = Options.Count;
-                Options.Add(W.IncludeAll);
-                Options.Add(W.LeaveAllOut);
-                int Next = Last < Names.Count ? Options.Count : -1;
-                if (Next >= 0)
-                {
-                    Options.Add(W.NextPart);
-                }
-                int Previous = First > 0 ? Options.Count : -1;
-                if (Previous >= 0)
-                {
-                    Options.Add(W.PreviousPart);
-                }
-                Options.Add(W.Done);
                 //the search files check and uncheck: nothing is marked (D166)
                 PromptResult<int> Picked = Prompts.Choose(W.ChooseSearches, Options, ChoiceStart.NothingMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
@@ -141,11 +151,13 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 }
                 else if (Chosen == Next)
                 {
-                    First += PartSize;
+                    Earlier.Push(First);
+                    First += Size;
                 }
                 else if (Chosen == Previous)
                 {
-                    First = Math.Max(0, First - PartSize);
+                    //the part shown before this one, where it began (a part's size can differ with the screen's height)
+                    First = Earlier.Count > 0 ? Earlier.Pop() : Math.Max(0, First - Size);
                 }
             }
         }

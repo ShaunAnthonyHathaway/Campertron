@@ -29,8 +29,8 @@ namespace CampertronLibrary.function.Forms
 
         internal GeneralSettingsViewModel(ConfigEditSession<GeneralConfig> Session) : base(Session)
         {
-            OutputTo = new ChoiceSettingField("outputTo", "_Output", "Where the console's search results go.");
-            AutoRefresh = new BoolSettingField("autoRefresh", "_Refresh the campground data automatically", "Downloads recreation.gov's campground data again at a start when the interval has passed.");
+            OutputTo = new ChoiceSettingField("outputTo", "_Output", "How the monitoring notifies you (Email or Ntfy), and where the classic console's Search shows its results (Console or HtmlFile).");
+            AutoRefresh = new BoolSettingField("autoRefresh", "_Refresh the campground data automatically", "Downloads recreation.gov's campground data again when the interval has passed, at a start of the desktop app, the classic console or CampertronConsole --monitor; never at a start of the interactive console or the web UI.");
             RefreshInterval = new TextSettingField("refreshRidbDataDayInterval", "Refresh _interval (days)", "Days between automatic refreshes; used only when the automatic refresh is on.");
             LastRefresh = new TextSettingField("lastRidbDataRefresh", "_Last refresh (UTC)", "When the campground data was last refreshed, as a UTC date and time such as 2026-01-31T00:00:00Z. Campertron sets it after a refresh.");
             Add(OutputTo);
@@ -178,8 +178,10 @@ namespace CampertronLibrary.function.Forms
 
         // how the automatic refresh and its interval work together, in words
         public string RefreshExplanation => AutoRefresh.IsChecked
-            ? "At each start, Campertron refreshes the campground data when the interval has passed since the last refresh."
-            : "The campground data is not refreshed automatically; the interval is not used. Refresh it from the console's menu.";
+            ? "When the interval has passed since the last refresh, the campground data is refreshed at a start of the desktop app, the classic console or CampertronConsole --monitor; "
+                + "the interactive console and the web UI never refresh it at their start. You can also refresh it yourself in every interface. "
+                + "If the desktop app's automatic refresh fails or is canceled, it opens with the installed data and a warning; no refresh can be canceled once the new data is being installed."
+            : "The campground data is not refreshed automatically; the interval is not used. You can refresh it yourself in every interface.";
 
         protected override void Fill()
         {

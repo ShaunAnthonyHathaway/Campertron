@@ -220,10 +220,12 @@ namespace CampertronWebTests
             Assert.That(System.Xml().Descendants("button").Select(B => B.Value.Trim()), Does.Contain(RefreshWording.RefreshLabel), "the refresh is offered, for the user to start");
             Assert.That(SystemPageTests.CancelForm(System), Is.Null, "no refresh is running");
 
-            //characterization: the same web UI's General.yaml page says the data is refreshed at each start
+            //since v0.6.0's PR 3 (D182, PS-01's words): the same web UI's General.yaml page says which starts refresh the data, and
+            //that the web UI's is none of them (until then it said "At each start, Campertron refreshes the campground data")
             WebPage Settings_ = await Owner.Get("/settings/general");
             Assert.That(Element(Settings_, "f-autoRefresh")!.Attribute("checked"), Is.Not.Null);
-            Assert.That(Settings_.Text(), Does.Contain("At each start, Campertron refreshes the campground data when the interval has passed since the last refresh."));
+            Assert.That(Settings_.Text(), Does.Contain("When the interval has passed since the last refresh, the campground data is refreshed at a start of the desktop app, the classic console or CampertronConsole --monitor; the interactive console and the web UI never refresh it at their start. You can also refresh it yourself in every interface. If the desktop app's automatic refresh fails or is canceled, it opens with the installed data and a warning; no refresh can be canceled once the new data is being installed."));
+            Assert.That(Settings_.Text(), Does.Not.Contain("At each start"));
 
             Assert.That(Refresh.Calls, Is.Zero, "looking at the pages starts no refresh");
             Assert.That(Web.Errors, Is.Empty);
@@ -482,11 +484,12 @@ namespace CampertronWebTests
             Assert.That(File.ReadAllText(General), Is.EqualTo(Text), "Revert writes nothing");
             Assert.That(File.Exists(General + ".bak"), Is.False);
 
-            //the shared form itself, in the same three states: its Revert command is available only for a change it accepted
+            //the shared form itself, in the same three states: since D182 (PS-09) its Revert command is available for a change
+            //it accepted and for a refused entry alike, as the page's button always was
             GeneralSettingsViewModel Form = new SettingsViewModel(Host.Folder).General;
             Assert.That((Form.IsEditable, Form.RevertCommand.CanExecute(null)), Is.EqualTo((true, false)), "nothing entered");
             Form.RefreshInterval.Text = "soon";
-            Assert.That((Form.RefreshInterval.InputError != null, Form.IsDirty, Form.RevertCommand.CanExecute(null)), Is.EqualTo((true, false, false)), "a refused entry alone");
+            Assert.That((Form.RefreshInterval.InputError != null, Form.IsDirty, Form.RevertCommand.CanExecute(null)), Is.EqualTo((true, false, true)), "a refused entry alone");
             Form.RefreshInterval.Text = "12";
             Assert.That((Form.IsDirty, Form.RevertCommand.CanExecute(null)), Is.EqualTo((true, true)), "a valid change");
 
@@ -758,11 +761,12 @@ namespace CampertronWebTests
             }));
         }
 
-        // PS-12. Whether CAMPERTRON_EMAIL_PASSWORD and CAMPERTRON_NTFY_TOKEN are set is said by the web UI's settings pages
-        // in the interactive console's words: the same sentence but for where it runs ("this web UI" for "this console"), Yes
-        // or No, and the same note. Each interface writes them itself; today's words of both are pinned here. Never a value
+        // PS-12, and since v0.6.0's PR 3 PS-04 (D182, TD-78). Whether CAMPERTRON_EMAIL_PASSWORD and CAMPERTRON_NTFY_TOKEN are
+        // set is said by the web UI's settings pages in the words every interface shares (SecretVariableWording, their one
+        // owner since D182): the same sentence but for how each interface names itself ("this web UI", "this console", "this
+        // desktop app"), Yes or No, and the same note. The words are pinned here. Never a value
         [Test]
-        public async Task WhetherASecretsVariableIsSet_IsSaidInTheInteractiveConsolesWords_YesOrNo_NeverAValue()
+        public async Task WhetherASecretsVariableIsSet_IsSaidInTheWordsEveryInterfaceShares_YesOrNo_NeverAValue()
         {
             const string Canary = "cnry-parity-variable-5571";
             var Set = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -771,9 +775,14 @@ namespace CampertronWebTests
             await using WebTestHost Host = await WebTestHost.Start(WithPassword: true);
             using Browser Owner = await Host.SignedIn();
 
-            Assert.That(InteractiveSettingsWording.EmailVariable, Is.EqualTo("CAMPERTRON_EMAIL_PASSWORD set where this console runs"));
-            Assert.That(InteractiveSettingsWording.NtfyVariable, Is.EqualTo("CAMPERTRON_NTFY_TOKEN set where this console runs"));
-            Assert.That((InteractiveSettingsWording.Yes, InteractiveSettingsWording.No), Is.EqualTo(("Yes", "No")));
+            Assert.That((SecretVariableWording.Console, SecretVariableWording.Desktop, SecretVariableWording.Web), Is.EqualTo(("this console", "this desktop app", "this web UI")));
+            Assert.That(SecretVariableWording.EmailLabel(SecretVariableWording.Console), Is.EqualTo("CAMPERTRON_EMAIL_PASSWORD set where this console runs"));
+            Assert.That(SecretVariableWording.NtfyLabel(SecretVariableWording.Console), Is.EqualTo("CAMPERTRON_NTFY_TOKEN set where this console runs"));
+            Assert.That(SecretVariableWording.EmailLabel(SecretVariableWording.Web), Is.EqualTo("CAMPERTRON_EMAIL_PASSWORD set where this web UI runs"));
+            Assert.That(SecretVariableWording.NtfyLabel(SecretVariableWording.Web), Is.EqualTo("CAMPERTRON_NTFY_TOKEN set where this web UI runs"));
+            Assert.That((SecretVariableWording.Yes, SecretVariableWording.No), Is.EqualTo(("Yes", "No")));
+            Assert.That(SecretVariableWording.EmailNote, Is.EqualTo("Only whether it is set is shown, never its value. Email mode uses it when Email.yaml has no smtpPasswordFile, before the plain-text password."));
+            Assert.That(SecretVariableWording.NtfyNote, Is.EqualTo("Only whether it is set is shown, never its value. The monitoring uses it when Ntfy.yaml has no tokenFile."));
             foreach (bool IsSet in new[] { false, true })
             {
                 if (IsSet)
@@ -781,16 +790,16 @@ namespace CampertronWebTests
                     Set["CAMPERTRON_EMAIL_PASSWORD"] = Canary + "-password";
                     Set["CAMPERTRON_NTFY_TOKEN"] = Canary + "-token";
                 }
-                string Answer = IsSet ? InteractiveSettingsWording.Yes : InteractiveSettingsWording.No;
+                string Answer = SecretVariableWording.Answer(IsSet);
                 foreach ((string Address, string Id, string Label, string Note) in new[]
                 {
-                    ("/settings/email", "email-variable", InteractiveSettingsWording.EmailVariable, InteractiveSettingsWording.EmailVariableNote),
-                    ("/settings/ntfy", "ntfy-variable", InteractiveSettingsWording.NtfyVariable, InteractiveSettingsWording.NtfyVariableNote)
+                    ("/settings/email", "email-variable", SecretVariableWording.EmailLabel(SecretVariableWording.Web), SecretVariableWording.EmailNote),
+                    ("/settings/ntfy", "ntfy-variable", SecretVariableWording.NtfyLabel(SecretVariableWording.Web), SecretVariableWording.NtfyNote)
                 })
                 {
                     WebPage Page = await Owner.Get(Address);
                     XElement Fact = Element(Page, Id)!;
-                    Assert.That(Fact.Element("dt")!.Value, Is.EqualTo(Label.Replace("this console", "this web UI", StringComparison.Ordinal)), Address);
+                    Assert.That(Fact.Element("dt")!.Value, Is.EqualTo(Label), Address);
                     Assert.That(Fact.Element("dd")!.Value, Is.EqualTo(Answer), Address + ", set: " + IsSet);
                     Assert.That(Fact.ElementsAfterSelf("p").First().Value, Is.EqualTo(Note), Address);
                     Assert.That(Page.Body.Contains(Canary, StringComparison.Ordinal), Is.False, "a variable's value was written (not repeated here)");

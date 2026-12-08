@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -8,6 +10,8 @@ using Avalonia.VisualTree;
 using Campertron;
 using Campertron.ViewModels;
 using Campertron.Views;
+using CampertronLibrary.function.Base;
+using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.Interactive.Settings;
 using CampertronLibrary.function.RecDotOrg.search;
 using CampertronParity;
@@ -449,6 +453,118 @@ namespace CampertronGUITests
             Assert.That(StartupRefreshViewModel.Notice(RefreshEnded(RidbRefreshOutcome.Unexpected, Error: new IOException(Secret)))!.Value.Text, Does.Contain("an unexpected problem (IOException)"));
         }
 
+        // ---- PS-04: whether a secret's environment variable is set ----
+
+        // PS-04 (v0.6.0's PR 3, D182; D-B; TD-78). The desktop GUI's Email.yaml and Ntfy.yaml editors say whether
+        // CAMPERTRON_EMAIL_PASSWORD and CAMPERTRON_NTFY_TOKEN are set where the desktop app runs: Yes or No, in the words the
+        // interactive console and the web UI use (SecretVariableWording, their one owner; only how each interface names itself
+        // differs), with the same note. Never the value: not in the window, not in what a screen reader is given, not in a
+        // saved file. Nothing edits, copies or reveals it. Until PR 3 the desktop GUI said nothing of the variables' state
+        [AvaloniaTest]
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        public void PS04_TheEditorsSayWhetherEachSecretsVariableIsSet_YesOrNo_InTheSharedWords_NeverTheValue(bool EmailSet, bool NtfySet)
+        {
+            const string EmailCanary = "ps04-env-password-canary", NtfyCanary = "ps04-env-token-canary";
+            Func<string, string?> OriginalSmtp = SmtpPassword.GetEnvironment, OriginalNtfy = NtfyToken.GetEnvironment;
+            var Names = new List<string>();
+            SmtpPassword.GetEnvironment = Name => { Names.Add(Name); return EmailSet ? EmailCanary : null; };
+            NtfyToken.GetEnvironment = Name => { Names.Add(Name); return NtfySet ? NtfyCanary : null; };
+            try
+            {
+                var (Window, ViewModel) = ShowWindow();
+                ShowSettingsTab(Window);
+                ViewModel.Settings!.IsEmailSelected = true;
+                Settle(Window);
+                Control Mail = In<Control>(Named<SettingsView>(Window, "SettingsContent"), "EmailEditor");
+                TextBlock EmailState = In<TextBlock>(Mail, "PasswordVariableText"), EmailNote = In<TextBlock>(Mail, "PasswordVariableNote");
+                Assert.That(EmailState.Text, Is.EqualTo("CAMPERTRON_EMAIL_PASSWORD set where this desktop app runs: " + (EmailSet ? "Yes" : "No")));
+                Assert.That(EmailState.Text, Is.EqualTo(SecretVariableWording.Line(SecretVariableWording.EmailLabel(SecretVariableWording.Desktop), EmailSet)), "the shared words");
+                Assert.That(EmailNote.Text, Is.EqualTo(SecretVariableWording.EmailNote).And.StartWith("Only whether it is set is shown, never its value."));
+                Assert.That((EmailState.IsEffectivelyVisible, EmailNote.IsEffectivelyVisible), Is.EqualTo((true, true)), "beside the list of the password's sources");
+                Assert.That(In<Control>(Mail, "PasswordSourcesPanel").GetVisualDescendants().Contains(EmailState), Is.True);
+
+                ViewModel.Settings.IsNtfySelected = true;
+                Settle(Window);
+                Control Push = In<Control>(Named<SettingsView>(Window, "SettingsContent"), "NtfyEditor");
+                TextBlock NtfyState = In<TextBlock>(Push, "TokenVariableText"), NtfyNote = In<TextBlock>(Push, "TokenVariableNote");
+                Assert.That(NtfyState.Text, Is.EqualTo("CAMPERTRON_NTFY_TOKEN set where this desktop app runs: " + (NtfySet ? "Yes" : "No")));
+                Assert.That(NtfyState.Text, Is.EqualTo(SecretVariableWording.Line(SecretVariableWording.NtfyLabel(SecretVariableWording.Desktop), NtfySet)), "the shared words");
+                Assert.That(NtfyNote.Text, Is.EqualTo(SecretVariableWording.NtfyNote));
+                Assert.That((NtfyState.IsEffectivelyVisible, NtfyNote.IsEffectivelyVisible), Is.EqualTo((true, true)));
+
+                //the same sentence in every interface, but for how the interface names itself
+                foreach ((Func<string, string> Label, string Variable) in new (Func<string, string>, string)[] { (SecretVariableWording.EmailLabel, "CAMPERTRON_EMAIL_PASSWORD"), (SecretVariableWording.NtfyLabel, "CAMPERTRON_NTFY_TOKEN") })
+                {
+                    Assert.That(new[] { SecretVariableWording.Console, SecretVariableWording.Desktop, SecretVariableWording.Web }.Select(Program_ => Label(Program_).Replace(Program_, "X", StringComparison.Ordinal)).Distinct(),
+                        Is.EqualTo(new[] { Variable + " set where X runs" }));
+                }
+
+                //never a value: in the window's texts, names and help texts, both editors shown, and after a save
+                foreach (bool EmailShown in new[] { true, false })
+                {
+                    ViewModel.Settings.IsEmailSelected = EmailShown;
+                    ViewModel.Settings.IsNtfySelected = !EmailShown;
+                    Settle(Window);
+                    List<string> Texts = SettingsEditorTests.Exposed(Window);
+                    Assert.That(Texts.Count, Is.GreaterThan(100), "the scan saw the window");
+                    Assert.That(Texts.Any(T => T.Contains(EmailCanary, StringComparison.Ordinal) || T.Contains(NtfyCanary, StringComparison.Ordinal)), Is.False, "no value of a variable anywhere");
+                    Assert.That(Texts.Count(T => T.Contains("set where this desktop app runs: ", StringComparison.Ordinal)), Is.GreaterThanOrEqualTo(1), "the state is text a screen reader is given");
+                }
+                ViewModel.Settings.IsEmailSelected = true;
+                Settle(Window);
+                In<TextBox>(Mail, "SmtpServerBox").Text = "other.example.org";
+                Settle(Window);
+                Assert.That(In<SelectableTextBlock>(Mail, "PreviewText").Text, Does.Not.Contain(EmailCanary).And.Not.Contain(NtfyCanary));
+                In<Button>(Mail, "SaveButton").Command!.Execute(null);
+                Settle(Window);
+                foreach (string File_ in Directory.GetFiles(Folders.Config))
+                {
+                    Assert.That(File.ReadAllText(File_).Contains(EmailCanary, StringComparison.Ordinal) || File.ReadAllText(File_).Contains(NtfyCanary, StringComparison.Ordinal), Is.False, Path.GetFileName(File_) + ": no value saved");
+                }
+                Assert.That(Names.Distinct().Order(StringComparer.Ordinal), Is.EqualTo(new[] { "CAMPERTRON_EMAIL_PASSWORD", "CAMPERTRON_NTFY_TOKEN" }), "only these two variables, each only for whether it is set");
+            }
+            finally
+            {
+                SmtpPassword.GetEnvironment = OriginalSmtp;
+                NtfyToken.GetEnvironment = OriginalNtfy;
+            }
+        }
+
+        // PS-04: no way to the value. The desktop GUI's own code reaches the two secrets only through VariableIsSet (a yes or
+        // a no); nothing of it resolves a password or a token, reads the environment itself, or offers to edit, copy or show
+        // the variable. The shared words hold no value either
+        [Test]
+        public void PS04_TheDesktopGui_AsksOnlyWhetherAVariableIsSet_AndOffersNoWayToItsValue()
+        {
+            List<string> OfTheState = ReferencedMembers(typeof(DesktopSecretVariables)).Select(C => C.Member).Distinct().ToList();
+            Assert.That(OfTheState.Where(M => M.Contains("SmtpPassword::", StringComparison.Ordinal) || M.Contains("NtfyToken::", StringComparison.Ordinal)).Order(StringComparer.Ordinal),
+                Is.EqualTo(new[] { "CampertronLibrary.function.Base.NtfyToken::VariableIsSet", "CampertronLibrary.function.Base.SmtpPassword::VariableIsSet" }));
+            Assert.That(OfTheState.Where(M => M.Contains("Environment", StringComparison.Ordinal) || M.Contains("Clipboard", StringComparison.Ordinal) || M.Contains("System.IO.", StringComparison.Ordinal)), Is.Empty);
+
+            Assembly Gui = typeof(MainWindow).Assembly;
+            List<(string Type, string Member)> Reaching = Gui.GetTypes().SelectMany(T => ReferencedMembers(T).Select(C => (T.FullName ?? T.Name, C.Member)))
+                .Where(C => C.Member.StartsWith("CampertronLibrary.function.Base.SmtpPassword::", StringComparison.Ordinal) || C.Member.StartsWith("CampertronLibrary.function.Base.NtfyToken::", StringComparison.Ordinal))
+                .Distinct().ToList();
+            Assert.That(Reaching.Select(C => C.Type).Distinct(), Is.EqualTo(new[] { typeof(DesktopSecretVariables).FullName }), "one place of the desktop GUI asks");
+            Assert.That(Reaching.All(C => C.Member.EndsWith("::VariableIsSet", StringComparison.Ordinal)), Is.True);
+
+            string Root = TestContext.CurrentContext.TestDirectory;
+            while (!File.Exists(Path.Join(Root, "Campertron.sln")))
+            {
+                Root = Path.GetDirectoryName(Root)!;
+            }
+            foreach (string Name in new[] { "EmailSettingsView.axaml", "NtfySettingsView.axaml" })
+            {
+                string Xaml = File.ReadAllText(Path.Join(Root, "CampertronGUI", "Views", Name));
+                string Lines = string.Join("\n", Xaml.Split('\n').Where(L => L.Contains("VariableText", StringComparison.Ordinal) || L.Contains("VariableNote", StringComparison.Ordinal)));
+                Assert.That(Regex.Matches(Lines, "<TextBlock ").Count, Is.EqualTo(2), Name + ": two lines of text");
+                Assert.That(Lines, Does.Not.Contain("Button").And.Not.Contain("TextBox").And.Not.Contain("Command").And.Not.Contain("Binding "), Name + ": text only, nothing to press or type");
+            }
+        }
+
         // ---- PS-09: Revert in the Settings tab ----
 
         private (MainWindow Window, MainWindowViewModel ViewModel, Control Editor) GeneralEditor()
@@ -462,13 +578,14 @@ namespace CampertronGUITests
         private static (bool Save, bool Revert, bool Reload) Offered(Control Editor) =>
             (In<Button>(Editor, "SaveButton").IsEffectivelyEnabled, In<Button>(Editor, "RevertButton").IsEffectivelyEnabled, In<Button>(Editor, "ReloadButton").IsEffectivelyEnabled);
 
-        // PS-09, characterization (v0.6.0's PR 3). The desktop GUI offers Revert only while the editing session has a change.
-        // A valid edit is one. An entry the field itself refuses (a word where a number of days belongs) never reaches the
-        // session, so with nothing else changed Revert is NOT offered, and neither is Save: the entry and its error stay
-        // until the person types a value again or chooses Reload from disk, which is offered and puts the saved value back.
-        // The interactive console offers Revert in that state and the web UI always runs it (their own tests)
+        // PS-09 (characterized by v0.6.0's PR 1, corrected by PR 3, D182). The desktop GUI offers Revert while the editing
+        // session has a change, and since PR 3 also while a field holds an entry it refused. A valid edit is a change. An
+        // entry the field itself refuses (a word where a number of days belongs) never reaches the session; with nothing else
+        // changed Save is not offered, and Revert now is: it puts the saved value back and drops the error, as the
+        // interactive console's choice and the web UI's button do (their own tests). Until PR 3 Revert was off in that state
+        // and only Reload from disk or typing a value again led out; both still do
         [AvaloniaTest]
-        public void Revert_IsOfferedForAValidEdit_ButNotWhenAnEntryInErrorIsTheOnlyOne_WhereReloadPutsTheSavedValueBack()
+        public void Revert_IsOfferedForAValidEdit_AndWhenAnEntryInErrorIsTheOnlyOne_AndPutsTheSavedValueBack()
         {
             var (Window, ViewModel, Editor) = GeneralEditor();
             GeneralSettingsViewModel General = ViewModel.Settings!.General;
@@ -491,11 +608,18 @@ namespace CampertronGUITests
             Settle(Window);
             Assert.That(General.RefreshInterval.MessageText, Is.EqualTo("Error: Enter a number of days, such as 30 or 7.5."));
             Assert.That(General.IsDirty, Is.False, "the entry never reached the editing session");
-            Assert.That(General.RevertCommand.CanExecute(null), Is.False);
-            Assert.That(Offered(Editor), Is.EqualTo((false, false, true)), "no Save and no Revert: only Reload from disk");
-            Assert.That(Interval.Text, Is.EqualTo("about a week"), "the entry stays in its box");
+            Assert.That(General.RevertCommand.CanExecute(null), Is.True);
+            Assert.That(Offered(Editor), Is.EqualTo((false, true, true)), "no Save; Revert for the entry, and Reload from disk as before");
+            Assert.That(Interval.Text, Is.EqualTo("about a week"), "the entry stays in its box until then");
+            In<Button>(Editor, "RevertButton").Command!.Execute(null);
+            Settle(Window);
+            Assert.That((Interval.Text, General.RefreshInterval.MessageText, General.RefreshInterval.IsError), Is.EqualTo(("30", string.Empty, false)), "Revert puts the saved value back and drops the error");
+            Assert.That(In<TextBlock>(Editor, "StatusText").Text, Is.EqualTo("Your changes to General.yaml were reverted."));
+            Assert.That(Offered(Editor), Is.EqualTo((false, false, true)), "and nothing is left to revert");
 
-            // the two ways out the window has: Reload from disk, or typing a value again
+            // the two other ways out the window has, as before: Reload from disk, or typing a value again
+            Interval.Text = "about a week";
+            Settle(Window);
             In<Button>(Editor, "ReloadButton").Command!.Execute(null);
             Settle(Window);
             Assert.That((Interval.Text, General.RefreshInterval.MessageText), Is.EqualTo(("30", string.Empty)), "Reload puts the saved value back and drops the error");
@@ -517,7 +641,8 @@ namespace CampertronGUITests
             Assert.That(File.ReadAllText(Folders.In("General.yaml")), Is.EqualTo(Saved), "nothing of this was written");
         }
 
-        // PS-09, characterization: Revert follows the editing session's changes only, whatever the saved file's own state.
+        // PS-09: Revert follows what the person typed here only (the session's changes, and since PR 3 an entry a field
+        // refused), whatever the saved file's own state; none of the states below changed with PR 3.
         // (iii) A saved file with a problem and no edit: a file Campertron can't read as settings is not editable and offers
         // only Reload from disk; a file with a value its validation refuses shows the problem at its field and offers only
         // Reload: in neither is there anything to revert. (iv) A change by another program with no edit here: the form follows

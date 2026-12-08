@@ -856,6 +856,7 @@ namespace CampertronUnitTests.function.Interactive
                 Assert.That(Host.Controller.Act(MonitoringControlAction.Start, Host.Controller.View().Token), Is.EqualTo(MonitoringControlOutcome.Accepted));
                 Assert.That(Hold.AwaitHeld(), Is.True, "the run ended and its watcher waits");
                 Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, "start: started; end: none") }), "the watcher began once the start was recorded");
+                Assert.That(SpinWait.SpinUntil(() => Host.Controller.View().Busy == MonitoringControlBusy.Ending, Long), Is.True, "the start's own action ended; the run's end is not recorded yet");
                 MonitoringControlView Held = Host.Controller.View();
                 Assert.That((Held.ThisStart!.Generation, Held.ThisStart.Started, Held.ThisEnd, Held.ShowsFailure, Held.ShowsFacts),
                     Is.EqualTo((1L, true, (MonitoringControlEnd?)null, false, true)));

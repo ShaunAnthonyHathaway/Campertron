@@ -15,7 +15,7 @@ namespace CampertronLibrary.function.Forms
     {
         internal const int PageSize = 200;
 
-        private ResultsListing(IReadOnlyList<ResultsListingGroup> Groups, int Page, int Pages, int First, int Last, int Total, bool Stays)
+        private ResultsListing(IReadOnlyList<ResultsListingGroup> Groups, int Page, int Pages, int First, int Last, int Total, bool Stays, bool HasPrevious, bool HasNext)
         {
             this.Groups = Groups;
             this.Page = Page;
@@ -23,7 +23,9 @@ namespace CampertronLibrary.function.Forms
             this.First = First;
             this.Last = Last;
             this.Total = Total;
-            RangeText = Pages > 1 ? ResultsWording.RowsShown(First, Last, Total, Stays) : null;
+            this.HasPrevious = HasPrevious;
+            this.HasNext = HasNext;
+            RangeText = HasPrevious || HasNext ? ResultsWording.RowsShown(First, Last, Total, Stays) : null;
         }
 
         public IReadOnlyList<ResultsListingGroup> Groups { get; }
@@ -36,8 +38,8 @@ namespace CampertronLibrary.function.Forms
         public int Total { get; }
         // which rows this page shows, when they don't all fit on one page; else null
         public string? RangeText { get; }
-        public bool HasPrevious => Page > 1;
-        public bool HasNext => Page < Pages;
+        public bool HasPrevious { get; }
+        public bool HasNext { get; }
 
         // the page asked for (from 1; outside 1 to Pages the nearest), of Size rows
         internal static ResultsListing Of(ResultSearchViewModel Search, int RequestedPage, int Size = PageSize)
@@ -46,6 +48,28 @@ namespace CampertronLibrary.function.Forms
             {
                 throw new ArgumentOutOfRangeException(nameof(Size));
             }
+            (List<(ResultRow Heading, ResultRow? Row)> Units, bool Stays) = UnitsOf(Search);
+            int Pages = Math.Max(1, (Units.Count + Size - 1) / Size);
+            int Page = Math.Clamp(RequestedPage, 1, Pages);
+            return Window(Units, Stays, (Page - 1) * Size, Size, Page, Pages, Page > 1, Page < Pages);
+        }
+
+        // Since D182 (PS-14): the Size rows from the row FirstRow on (counted from 0; outside the rows the nearest), for a UI
+        // whose pages are not all of one size (the interactive console's, which follow its screen's height): the same rows,
+        // headings and words as a page of Of. Page and Pages say where the row would be in pages of this size
+        internal static ResultsListing From(ResultSearchViewModel Search, int FirstRow, int Size)
+        {
+            if (Size < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(Size));
+            }
+            (List<(ResultRow Heading, ResultRow? Row)> Units, bool Stays) = UnitsOf(Search);
+            int Skip = Math.Clamp(FirstRow, 0, Math.Max(0, Units.Count - 1));
+            return Window(Units, Stays, Skip, Size, Skip / Size + 1, Math.Max(1, (Units.Count + Size - 1) / Size), Skip > 0, Skip + Size < Units.Count);
+        }
+
+        private static (List<(ResultRow Heading, ResultRow? Row)> Units, bool Stays) UnitsOf(ResultSearchViewModel Search)
+        {
             // the rows as units: an opening or a stay with the heading it is under (a heading without rows is a unit of its own)
             var Units = new List<(ResultRow Heading, ResultRow? Row)>();
             bool Stays = false;
@@ -78,10 +102,12 @@ namespace CampertronLibrary.function.Forms
             {
                 Units.Add((Heading, null));
             }
+            return (Units, Stays);
+        }
+
+        private static ResultsListing Window(List<(ResultRow Heading, ResultRow? Row)> Units, bool Stays, int Skip, int Size, int Page, int Pages, bool HasPrevious, bool HasNext)
+        {
             int Total = Units.Count;
-            int Pages = Math.Max(1, (Total + Size - 1) / Size);
-            int Page = Math.Clamp(RequestedPage, 1, Pages);
-            int Skip = (Page - 1) * Size;
             var Groups = new List<ResultsListingGroup>();
             ResultsListingGroup? Open = null;
             foreach ((ResultRow UnitHeading, ResultRow? Row) in Units.Skip(Skip).Take(Size))
@@ -98,7 +124,7 @@ namespace CampertronLibrary.function.Forms
                     Open.Add(Row);
                 }
             }
-            return new ResultsListing(Groups.AsReadOnly(), Page, Pages, Total == 0 ? 0 : Skip + 1, Math.Min(Total, Skip + Size), Total, Stays);
+            return new ResultsListing(Groups.AsReadOnly(), Page, Pages, Total == 0 ? 0 : Skip + 1, Math.Min(Total, Skip + Size), Total, Stays, HasPrevious, HasNext);
         }
     }
 

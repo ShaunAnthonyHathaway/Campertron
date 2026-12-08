@@ -140,7 +140,7 @@ namespace CampertronUnitTests.function.Base
 
             Assert.That(Result.Succeeded, Is.True, Result.Message);
             Assert.That(Result.Message, Is.EqualTo("Created Yosemite weekends.yaml, a blank search: choose its campground, dates and number of people. "
-                + "It is not enabled (autoRun: false): the Results tab runs it when you select it, and the console's Search and email mode run it once you enable it and save."));
+                + "It is not enabled (autoRun: false): the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
             Assert.That(Created, Is.EqualTo("Yosemite weekends.yaml"));
             //D138: the interactive console's place names its Results menu, only that word differing; the desktop GUI's and the web UI's
             //is the default
@@ -284,7 +284,7 @@ namespace CampertronUnitTests.function.Base
         {
             ConfigDiagnostic None = ConfigValidation.SearchFolderDiagnostic(0, false, null)!;
             Assert.That((None.Code, None.Severity), Is.EqualTo((ConfigCode.NoSearchFiles, ConfigSeverity.Info)));
-            Assert.That(None.Message, Is.EqualTo("There is no search file; the console's Search creates and runs its example search the next time it is chosen, and email mode stops with an error until there is an enabled search."));
+            Assert.That(None.Message, Is.EqualTo("There is no search file; the classic console's Search creates and runs its example search the next time it is chosen, and the monitoring stops with an error until there is an enabled search."));
             Write(In("Yosemite.yaml"), SearchFileSessionTests.SearchText);
             var Session = OpenSearch("Yosemite.yaml");
             Assert.That(Session.IsEnabledAndUsable, Is.False, "autoRun: false");
@@ -293,7 +293,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Off.Message, Is.EqualTo("No usable search file is enabled (autoRun: true), so email mode stops with an error instead of checking, until a search "
                 + "is enabled and email mode is started again. The Results tab still runs a search that is not enabled when you select it."));
             Assert.That(ConfigValidation.ValidateFolder(Folder, Now).Single(D => D.Code == ConfigCode.NoEnabledSearch).Message,
-                Is.EqualTo("No usable search file is enabled (autoRun: true), so the console's Search runs nothing. The Results tab still runs a search that is not enabled when you select it."));
+                Is.EqualTo("No usable search file is enabled (autoRun: true), so the classic console's Search runs nothing. The Results tab still runs a search that is not enabled when you select it."));
 
             Session.Set("autoRun", true);
             Assert.That(Session.IsEnabledAndUsable, Is.False, "not saved yet: the file on disk counts");

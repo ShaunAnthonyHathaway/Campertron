@@ -25,7 +25,7 @@ namespace CampertronGUITests
         private const string Sources =
             "Email mode takes the SMTP password from the first of these that is set up, and never falls back to the next one when it can't be used:\n" +
             "1. The SMTP password file (smtpPasswordFile), recommended: the password stays out of Email.yaml.\n" +
-            "2. The environment variable CAMPERTRON_EMAIL_PASSWORD, set where email mode runs, never in this window. Whoever can inspect that process, its service manager or its container (for example with docker inspect) may see it.\n" +
+            "2. The environment variable CAMPERTRON_EMAIL_PASSWORD, set where the monitoring runs; it can't be set here. Whoever can inspect that process, its service manager or its container (for example with docker inspect) may see it.\n" +
             "3. The plain-text password (smtpPassword), stored in Email.yaml.\n" +
             // v0.3.0's PR 5 (D88): the test email reads the password from its source, on the user's action only
             "This window reads the password from its source only to send a test email when you ask for one, and never shows it or copies it into Email.yaml.";
@@ -309,8 +309,9 @@ namespace CampertronGUITests
             Window.Close();
         }
 
-        // the external passwords are never read: the password file and the token file keep their bytes and times,
-        // CAMPERTRON_EMAIL_PASSWORD and CAMPERTRON_NTFY_TOKEN are never asked for, no password appears anywhere in the window,
+        // the external passwords are never read: the password file and the token file keep their bytes and times; of
+        // CAMPERTRON_EMAIL_PASSWORD and CAMPERTRON_NTFY_TOKEN only whether they are set is said (since D182, PS-04: Yes or No,
+        // never the value); no password appears anywhere in the window,
         // a log or the preview; the path only in its own field and the preview, never in a message, Current configuration
         // or what Copy copies
         [AvaloniaTest]
@@ -357,7 +358,8 @@ namespace CampertronGUITests
                 Window.Close();
                 Dispatcher.UIThread.RunJobs();
                 Assert.That(Log.Entries.Where(L => L.Contains(FileCanary, StringComparison.Ordinal) || L.Contains(Secrets, StringComparison.Ordinal)), Is.Empty);
-                Assert.That(Asked, Is.Zero, "the GUI never reads CAMPERTRON_EMAIL_PASSWORD or CAMPERTRON_NTFY_TOKEN");
+                Assert.That(In<TextBlock>(Editor, "PasswordVariableText").Text, Is.EqualTo("CAMPERTRON_EMAIL_PASSWORD set where this desktop app runs: Yes"), "D182 (PS-04): only whether it is set");
+                Assert.That(Asked, Is.GreaterThan(0), "asked only whether it is set; its value is nowhere (the scans above)");
                 AssertSecretsUntouched();
             }
             finally

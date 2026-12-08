@@ -881,6 +881,7 @@ namespace CampertronWebTests
                 Assert.That(await Held.WaitAsync(Guard), Is.True, "the run ended and its watcher waits");
                 Assert.That(Began, Is.EqualTo(new[] { "1: " + StartLine }), "the watcher began once the start's line was written");
                 Assert.That(MonitoringLines(), Is.EqualTo(new[] { StartLine }), "the start is said; its end not yet");
+                Assert.That(SpinWait.SpinUntil(() => Controller.View().Busy == MonitoringControlBusy.Ending, Long), Is.True, "the start's own action ended; the run's end is not recorded yet");
                 WebPage Ending = await Owner.Get("/monitoring");
                 Assert.That(Element(Ending, "failure"), Is.Null, "no failure shown before it is recorded");
                 Assert.That(State(Ending), Does.StartWith("Stopping: "), "the end's moment");

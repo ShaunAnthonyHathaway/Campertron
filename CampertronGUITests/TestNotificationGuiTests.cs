@@ -121,7 +121,10 @@ namespace CampertronGUITests
             Assert.That(Test.Content, Is.EqualTo("Send a test email"));
             Assert.That(In<Border>(Editor, "EmailTestCard").IsEffectivelyVisible, Is.True);
             Assert.That(Test.IsEffectivelyEnabled, Is.True);
-            Assert.That(EnvironmentReads, Is.Zero, "showing the window reads no secret source");
+            //since D182 (PS-04) an editor asks once, when it is built, whether its variable is set, yes or no only: the Settings
+            //tab's two editors and the guided setup's two. Nothing else looks at a secret's source before the click
+            int Asked = EnvironmentReads;
+            Assert.That(Asked, Is.EqualTo(4), "showing the window asks only whether each editor's variable is set, once for each editor");
 
             //a change: the test uses the saved file, so it is not offered, and the window says why
             In<TextBox>(Editor, "SmtpServerBox").Text = "mail2.example.invalid";
@@ -131,7 +134,7 @@ namespace CampertronGUITests
             Assert.That(In<TextBlock>(Editor, "EmailTestUnavailable").IsVisible, Is.True);
             Settings.Email.Revert();
             Dispatcher.UIThread.RunJobs();
-            Assert.That(EnvironmentReads, Is.Zero, "editing and reverting read no secret source");
+            Assert.That(EnvironmentReads, Is.EqualTo(Asked), "editing and reverting read no secret source");
 
             Dictionary<string, string> Before = Settled(Folder);
             int UiThread = Environment.CurrentManagedThreadId;
@@ -155,7 +158,7 @@ namespace CampertronGUITests
             Assert.That(Sent, Has.Count.EqualTo(1));
             Assert.That(Sent[0].Thread, Is.Not.EqualTo(UiThread), "the send ran on a worker thread");
             Assert.That(Sent[0].Password, Is.EqualTo(Password), "the source email mode would use (here the plain-text password)");
-            Assert.That(EnvironmentReads, Is.GreaterThan(0), "the precedence looked at the variable, at the click");
+            Assert.That(EnvironmentReads, Is.GreaterThan(Asked), "the precedence looked at the variable, at the click");
             Assert.That(Settled(Folder), Is.EqualTo(Before), "nothing written: no file, no Camp.History, no lock");
             Assert.That(SettingsEditorTests.Exposed(Window, In<SecretTextBox>(Editor, "SmtpPasswordBox")).Where(T => T.Contains(Password)), Is.Empty, "the password appears nowhere else");
             Window.Close();

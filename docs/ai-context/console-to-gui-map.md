@@ -53,7 +53,7 @@ Since D92 (`v0.3.0`'s PR 4) the web UI exists as a host: `CampertronConsole --we
 | The SMTP password | A masked box with Show password | Write-only: an empty box, Replace and Remove, its state in words (D82) |
 | Test email, test notification | A card under each editor; a worker thread | The same words; one test at a time, five a minute from a client |
 | Generate a random topic | A button beside Topic | The same, a submit button |
-| Whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set | — (its process is not the monitoring's; D82) | Yes or no only (D82 point 4) |
+| Whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set | Since D182 (PS-04, TD-78): Yes or No only, in the `Email.yaml` and `Ntfy.yaml` editors, in the shared words (`SecretVariableWording`); until then not said (D82: its process was not the monitoring's; since D118 it is) | Yes or no only (D82 point 4), the same words since D182 |
 | Open settings folder | Desktop-only (the Full UI rule) | — |
 
 | Searches feature (D96) | Desktop GUI: the Searches tab [V] | Web UI: `/searches/…` [V] |

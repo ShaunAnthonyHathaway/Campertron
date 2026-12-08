@@ -61,12 +61,8 @@ namespace CampertronLibrary.function.Interactive.Settings
         public const string Off = "off";
         public const string TopicHidden = "set, not shown (choose Show the topic to see it)";
         public static string Items(int Count) => Count == 1 ? "1 entry" : Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " entries";
-        public const string EmailVariable = "CAMPERTRON_EMAIL_PASSWORD set where this console runs";
-        public const string EmailVariableNote = "Only whether it is set is shown, never its value. Email mode uses it when Email.yaml has no smtpPasswordFile, before the plain-text password.";
-        public const string NtfyVariable = "CAMPERTRON_NTFY_TOKEN set where this console runs";
-        public const string NtfyVariableNote = "Only whether it is set is shown, never its value. The monitoring uses it when Ntfy.yaml has no tokenFile.";
-        public const string Yes = "Yes";
-        public const string No = "No";
+        // whether the two secrets' environment variables are set: the words are SecretVariableWording's since D182 (PS-04), one
+        // owner for the console, the desktop GUI and the web UI
         public static string Conflict(string FileName) => FileName + " was changed by another program";
         // General.yaml's form: when a saved change applies (nothing is started, stopped or restarted by a save)
         public const string GeneralApplies = "Campertron reads General.yaml when it starts, and a monitoring reads it when it starts: a saved change applies from the next start. Saving starts, stops and restarts nothing, and this console never starts the monitoring.";

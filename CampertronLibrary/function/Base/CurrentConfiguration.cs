@@ -35,7 +35,7 @@ namespace CampertronLibrary.function.Base
         internal static ConfigurationSummary Read(string ConfigPath, string? CachePath, DateTime UtcNow, CultureInfo Culture, Assembly App)
         {
             GeneralConfig? General = ReadGeneral(ConfigPath, UtcNow);
-            return Build(App, ConfigPath, CachePath ?? Unknown, ConfigPath,
+            return Build(App, ConfigPath, CacheText(CachePath), ConfigPath,
                 General == null ? Unknown : General.OutputTo.ToString(),
                 General == null ? Unknown : RefreshText(General.LastRidbDataRefresh, UtcNow, Culture));
         }
@@ -72,11 +72,18 @@ namespace CampertronLibrary.function.Base
                 new ConfigurationItem(Labels[3], Output),
                 new ConfigurationItem(Labels[4], ConsoleUi.Count(SearchFileCount(SettingsFolder), "search file", "search files")),
                 new ConfigurationItem(Labels[5], Refresh),
-                new ConfigurationItem(Labels[6], RuntimeInformation.OSDescription + " (" + RuntimeInformation.OSArchitecture + ")"),
-                //the same text as the second line of --version
-                new ConfigurationItem(Labels[7], RuntimeInformation.FrameworkDescription + " (" + RuntimeInformation.ProcessArchitecture + ")"),
+                new ConfigurationItem(Labels[6], OperatingSystemText),
+                new ConfigurationItem(Labels[7], FrameworkText),
             });
         }
+
+        // The three facts a host can show without reading a file (since D182, PS-11: the interactive console's Status says
+        // them with its own labels; the cards above say them through Build and Read). One owner, so no host words them itself:
+        // the cache folder as Read gives it (Unknown when there is none), the operating system with its architecture, and
+        // the framework with the process's architecture, the same text as the second line of --version
+        internal static string CacheText(string? CachePath) => CachePath ?? Unknown;
+        internal static string OperatingSystemText => RuntimeInformation.OSDescription + " (" + RuntimeInformation.OSArchitecture + ")";
+        internal static string FrameworkText => RuntimeInformation.FrameworkDescription + " (" + RuntimeInformation.ProcessArchitecture + ")";
 
         // The number of search files: the console's discovery (ConfigFiles, one rule for every caller). Only names are
         // listed; no file is opened. 0 when the folder can't be listed, as View Config showed it before D60.

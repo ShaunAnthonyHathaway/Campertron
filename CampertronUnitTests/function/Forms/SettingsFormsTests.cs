@@ -372,11 +372,11 @@ namespace CampertronUnitTests.function.Forms
             Write(General, GeneralText);
             GeneralSettingsViewModel Form = Settings().General;
             Form.AutoRefresh.IsChecked = true;
-            Assert.That(Form.RefreshExplanation, Is.EqualTo("At each start, Campertron refreshes the campground data when the interval has passed since the last refresh."));
+            Assert.That(Form.RefreshExplanation, Is.EqualTo("When the interval has passed since the last refresh, the campground data is refreshed at a start of the desktop app, the classic console or CampertronConsole --monitor; the interactive console and the web UI never refresh it at their start. You can also refresh it yourself in every interface. If the desktop app's automatic refresh fails or is canceled, it opens with the installed data and a warning; no refresh can be canceled once the new data is being installed."));
             Form.Revert();
             Assert.That(Form.StatusText, Is.EqualTo("Your changes to General.yaml were reverted."));
             Assert.That(Form.AutoRefresh.IsChecked, Is.False);
-            Assert.That(Form.RefreshExplanation, Is.EqualTo("The campground data is not refreshed automatically; the interval is not used. Refresh it from the console's menu."));
+            Assert.That(Form.RefreshExplanation, Is.EqualTo("The campground data is not refreshed automatically; the interval is not used. You can refresh it yourself in every interface."));
 
             Form.Reload();
             Assert.That(Form.StatusText, Is.EqualTo("Reloaded General.yaml."));

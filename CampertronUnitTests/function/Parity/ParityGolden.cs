@@ -20,13 +20,13 @@ namespace CampertronParity
             "smtpServer: 'mail.example.invalid'\nsmtpPort: 587\nsmtpUsername: 'parity-user'\nsmtpPassword: ''\nsendToAddressList: [one@example.invalid]\n" +
             "sendFromAddress: 'from@example.invalid'\n";
         internal const string NtfyFill =
-            "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring (see \"Notifications with ntfy\" in the README).\nenabled: true\n" +
+            "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring.\nenabled: true\n" +
             "server: https://ntfy.example.invalid\ntopic: " + ParityScenarios.FirstTopic + "\npriority: High\ntimeoutSeconds: 45\ntags: [tent]\n";
         internal const string NtfyReplaceTopic =
-            "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring (see \"Notifications with ntfy\" in the README).\nenabled: true\n" +
+            "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring.\nenabled: true\n" +
             "server: https://ntfy.example.invalid\ntopic: " + ParityScenarios.SecondTopic + "\npriority: High\ntimeoutSeconds: 45\ntags: [tent]\n";
         internal const string NtfyReplaceTopicBackup =
-            "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring (see \"Notifications with ntfy\" in the README).\nenabled: true\n" +
+            "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring.\nenabled: true\n" +
             "server: https://ntfy.example.invalid\ntopic: ''\npriority: High\ntimeoutSeconds: 45\ntags: [tent]\n";
         //the three search steps start from New search's blank search (ParityScenarios.Blank), so they keep its searchValue,
         //1 since D178 (TD-85; before, 0), which their SpecificDates do not use

@@ -3,7 +3,8 @@
 @{
     //one settings file's form (v0.3.0's PR 5, D94; since its PR 10 also the guided setup's notification step, D100): the
     //page's notice, the problems, the last result, then the form with the file's state, conflict, notices, fields, preview,
-    //Web.yaml's confirmation, the actions, whether the variables are set (yes or no only, D82) and the test notification.
+    //Web.yaml's confirmation, the actions, whether the variables are set (yes or no only, D82; the words are the shared
+    //SecretVariableWording's since D182) and the test notification.
     //Every label, hint, message, state and result is the shared form's (D91); the page only says where the form posts.
     //Nothing here holds a password or a token: the SMTP password's box is always empty (D82)
     SettingsFormView V = Model;
@@ -108,18 +109,18 @@ else
 @if (Email != null)
 {
 <dl class="facts" id="email-variable">
-<dt>CAMPERTRON_EMAIL_PASSWORD set where this web UI runs</dt>
-<dd>@(V.EmailVariableSet ? "Yes" : "No")</dd>
+<dt>@SecretVariableWording.EmailLabel(SecretVariableWording.Web)</dt>
+<dd>@SecretVariableWording.Answer(V.EmailVariableSet)</dd>
 </dl>
-<p class="hint">Only whether it is set is shown, never its value. Email mode uses it when Email.yaml has no smtpPasswordFile, before the plain-text password.</p>
+<p class="hint">@SecretVariableWording.EmailNote</p>
 }
 @if (Ntfy != null)
 {
 <dl class="facts" id="ntfy-variable">
-<dt>CAMPERTRON_NTFY_TOKEN set where this web UI runs</dt>
-<dd>@(V.NtfyVariableSet ? "Yes" : "No")</dd>
+<dt>@SecretVariableWording.NtfyLabel(SecretVariableWording.Web)</dt>
+<dd>@SecretVariableWording.Answer(V.NtfyVariableSet)</dd>
 </dl>
-<p class="hint">Only whether it is set is shown, never its value. The monitoring uses it when Ntfy.yaml has no tokenFile.</p>
+<p class="hint">@SecretVariableWording.NtfyNote</p>
 }
 @if (Test != null)
 {

@@ -90,7 +90,7 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Menu.Secrets.Select(S => S.Decision), Is.EqualTo(Tab.Secrets.Select(S => S.Decision)));
             Assert.That(Menu.OutputTo.Decision, Is.EqualTo(Tab.OutputTo.Decision));
             Assert.That(Menu.Warnings, Is.EqualTo(Tab.Warnings));
-            string Disabled(string Place) => "Trip.yaml: Not enabled (autoRun: false): the console's Search and email mode skip this search. The " + Place
+            string Disabled(string Place) => "Trip.yaml: Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The " + Place
                 + " runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.";
             Assert.That(Tab.Lines(), Has.One.EqualTo(Disabled("Results tab")));
             Assert.That(Menu.Lines(), Has.One.EqualTo(Disabled("Results menu")));

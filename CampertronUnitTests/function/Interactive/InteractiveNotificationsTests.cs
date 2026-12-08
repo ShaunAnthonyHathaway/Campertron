@@ -352,11 +352,13 @@ namespace CampertronUnitTests.function.Interactive
             AssertNoSecret(Terminal);
         }
 
-        // phase 7's rule (business-rules §43): a settings form's text answer reaches the form without the spaces around it, which
-        // the Email form does not trim itself; since D124 the adapter's TextAsTyped hook keeps it so for the settings forms,
-        // while a search form's answers go as typed (a finding of §DR's negative controls: NC45 changed it unseen)
+        // Since v0.6.0's PR 3 (D181, D182; PS-08; business-rules §43): a settings form's text answer reaches the shared form
+        // exactly as typed, the spaces around it included, as the desktop GUI's box and the web UI's field hand it, and as a
+        // search form's answers have gone since D124. The shared form decides what the spaces mean: Email.yaml's smtpServer is
+        // kept as typed and written quoted. (Phase 7's rule until then: the console removed the spaces first, so for the same
+        // typed text it saved another value than the other two interfaces)
         [Test]
-        public void ASettingsFormsTextAnswer_ReachesTheFormWithoutTheSpacesAroundIt()
+        public void ASettingsFormsTextAnswer_ReachesTheFormAsTyped_ItsSpacesIncluded()
         {
             Write(General, "outputTo: Console\n");
             Write(Email, EmailYaml(OldPassword));
@@ -364,9 +366,9 @@ namespace CampertronUnitTests.function.Interactive
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
 
-            string Other = Oracle(S => S.Email, Form => Form.SmtpServer.Text = "mail.example.invalid", ("General.yaml", "outputTo: Console\n"), ("Email.yaml", EmailYaml(OldPassword)));
-            Assert.That(File.ReadAllBytes(Email).SequenceEqual(File.ReadAllBytes(Path.Join(Other, "Email.yaml"))), Is.True, "the value without its spaces, as phase 7 hands it to the form");
-            Assert.That(Text(Email), Does.Contain("smtpServer: mail.example.invalid\n"));
+            string Other = Oracle(S => S.Email, Form => Form.SmtpServer.Text = "  mail.example.invalid  ", ("General.yaml", "outputTo: Console\n"), ("Email.yaml", EmailYaml(OldPassword)));
+            Assert.That(File.ReadAllBytes(Email).SequenceEqual(File.ReadAllBytes(Path.Join(Other, "Email.yaml"))), Is.True, "the same bytes as the shared form handed the same typed text");
+            Assert.That(Text(Email), Does.Contain("smtpServer: '  mail.example.invalid  '\n"), "as typed: the shared form keeps the spaces and writes them quoted");
             AssertNoSecret(Terminal);
         }
 

@@ -175,7 +175,8 @@ namespace CampertronLibrary.function.Forms
         public abstract void Save();
 
         // the file's values again in every field, also a field's own input error that never reached the session (a host
-        // without live updates offers Revert whenever the form can be edited; the desktop GUI only with changes)
+        // without live updates offers Revert whenever the form can be edited; the desktop GUI with a change or, since D182,
+        // with such an entry)
         public abstract void Revert();
     }
 
@@ -189,7 +190,9 @@ namespace CampertronLibrary.function.Forms
         {
             this.Session = Session;
             SaveCommand = new RelayCommand(Save, () => CanSave);
-            RevertCommand = new RelayCommand(Revert, () => IsDirty);
+            //since D182 (PS-09): also for an entry a field itself refuses (it never reached the session, so the form is not
+            //"dirty"): it is the user's edit too, and Revert takes it back. An error beyond the file (D71) is no edit
+            RevertCommand = new RelayCommand(Revert, () => IsDirty || HasFieldInputErrors);
             ReloadCommand = new RelayCommand(Reload, () => !IsDirty);
             CreateCommand = new RelayCommand(Create, () => IsMissing);
             UseTheirsCommand = new RelayCommand(UseTheirs, () => HasConflict);
@@ -380,7 +383,9 @@ namespace CampertronLibrary.function.Forms
         private static int Rank(ConfigSeverity Severity) => Array.IndexOf(SeverityOrder, Severity.ToString());
 
         // a field's own error (a value the session never got) or an error beyond the file (D71): Save is not offered
-        private bool HasInputErrors => Fields.OfType<TextSettingField>().Any(F => F.InputError != null) || HasOtherInputErrors;
+        private bool HasInputErrors => HasFieldInputErrors || HasOtherInputErrors;
+        // an entry of the user's that a field refused (a word where a number belongs): never in the session, still in its box
+        private bool HasFieldInputErrors => Fields.OfType<TextSettingField>().Any(F => F.InputError != null);
 
         private void Report(ConfigEditResult Result)
         {

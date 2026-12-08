@@ -77,16 +77,18 @@ namespace CampertronLibrary.function.Interactive.Results
         // last check, whose search has no run of its own: the shared words the web UI's monitoring page shows)
         internal static ListEnd ShowSearch(InteractivePrompts Prompts, ResultSearchViewModel Search, string BackLabel, IReadOnlyList<string>? Lines = null)
         {
-            int Page = 1;
+            //the first row of the page shown, counted from 0, and where the pages before it began (since D182 a page's size
+            //follows the screen, PS-14: the next page begins after the last row shown, the previous page is the one that was)
+            int FirstUnit = 0;
+            var Earlier = new Stack<int>();
             InteractiveScreen Here = Prompts.Screen();
-            int ShownPage = Page;
+            int ShownFirst = FirstUnit;
             while (true)
             {
-                if (Page != ShownPage)
+                if (FirstUnit != ShownFirst)
                 {
                     //another page of the rows: a new screen
                     Here = Prompts.Screen();
-                    ShownPage = Page;
                 }
                 Here.Show();
                 Prompts.Heading(InteractiveResults.Safe(Search.Title));
@@ -98,36 +100,45 @@ namespace CampertronLibrary.function.Interactive.Results
                 {
                     Prompts.Say("  " + Search.EmptyText, "    ");
                 }
-                ResultsListing Listing = ResultsListing.Of(Search, Page, W.PageSize);
-                Page = Listing.Page;
+                //since D182 (PS-14): the largest page the screen can mark (InteractivePrompts.PartSize), judged by the choices
+                //that page would show: its rows from FirstUnit on, the next page, the previous one and the way back. On a
+                //terminal that marks nothing every page has W.PageSize rows, and these are the pages as they always were
+                (ResultsListing Listing, List<(ResultsListingGroup Group, ResultsListingItem Item)> Rows, List<string> Choices, int NextAt, int PreviousAt) PageOf(int Size)
+                {
+                    ResultsListing Listing = ResultsListing.From(Search, FirstUnit, Size);
+                    var Rows = new List<(ResultsListingGroup Group, ResultsListingItem Item)>();
+                    foreach (ResultsListingGroup Group in Listing.Groups)
+                    {
+                        foreach (ResultsListingItem Item in Group.Items)
+                        {
+                            Rows.Add((Group, Item));
+                        }
+                    }
+                    var Choices = Rows.Select(R => InteractiveResults.Safe(RowOf(R.Item).AccessibleName)).ToList();
+                    int NextAt = Listing.HasNext ? Choices.Count : -1;
+                    if (Listing.HasNext)
+                    {
+                        Choices.Add(RW.NextRows);
+                    }
+                    int PreviousAt = Listing.HasPrevious ? Choices.Count : -1;
+                    if (Listing.HasPrevious)
+                    {
+                        Choices.Add(RW.PreviousRows);
+                    }
+                    Choices.Add(BackLabel);
+                    return (Listing, Rows, Choices, NextAt, PreviousAt);
+                }
+                int PageSize = Prompts.PartSize(W.PageSize, Size => PageOf(Size).Choices);
+                (ResultsListing Listing, List<(ResultsListingGroup Group, ResultsListingItem Item)> Rows, List<string> Choices, int NextAt, int PreviousAt) = PageOf(PageSize);
+                ShownFirst = FirstUnit;
                 if (Listing.RangeText != null)
                 {
                     Prompts.Say(Listing.RangeText);
                 }
-                var Rows = new List<(ResultsListingGroup Group, ResultsListingItem Item)>();
-                foreach (ResultsListingGroup Group in Listing.Groups)
-                {
-                    foreach (ResultsListingItem Item in Group.Items)
-                    {
-                        Rows.Add((Group, Item));
-                    }
-                }
-                var Choices = Rows.Select(R => InteractiveResults.Safe(RowOf(R.Item).AccessibleName)).ToList();
                 if (Rows.Count > 0)
                 {
                     Prompts.Say(W.ChooseCampsite);
                 }
-                int NextAt = Listing.HasNext ? Choices.Count : -1;
-                if (Listing.HasNext)
-                {
-                    Choices.Add(RW.NextRows);
-                }
-                int PreviousAt = Listing.HasPrevious ? Choices.Count : -1;
-                if (Listing.HasPrevious)
-                {
-                    Choices.Add(RW.PreviousRows);
-                }
-                Choices.Add(BackLabel);
                 PromptResult<int> Picked = Prompts.Choose(RW.OpeningsName, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
@@ -139,11 +150,14 @@ namespace CampertronLibrary.function.Interactive.Results
                 }
                 if (Picked.Value == NextAt)
                 {
-                    Page++;
+                    //the row after this page's last
+                    Earlier.Push(FirstUnit);
+                    FirstUnit += PageSize;
                 }
                 else if (Picked.Value == PreviousAt)
                 {
-                    Page--;
+                    //the page shown before this one, where it began
+                    FirstUnit = Earlier.Count > 0 ? Earlier.Pop() : Math.Max(0, FirstUnit - PageSize);
                 }
                 else if (Campsite(Prompts, Rows[Picked.Value].Group, Rows[Picked.Value].Item) == ListEnd.EndOfInput)
                 {

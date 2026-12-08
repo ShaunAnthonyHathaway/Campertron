@@ -347,8 +347,9 @@ namespace CampertronUnitTests.function.Base
             foreach (string Item in new[] { "TD-49", "TD-54", "TD-59", "TD-77", "TD-78" })
             {
                 string[] Index = Rows(Debt, Regex.Escape(Item)).Single();
-                // TD-59 was open at the audit and for v0.4.0; v0.5.0's PR 2 resolved it afterwards (D172), and the audit keeps its row
-                Assert.That(Index[3], Does.StartWith(Item == "TD-59" ? "resolved" : "open"), Item + " in the technical debt's index: open, or resolved after the audit");
+                // TD-59 was open at the audit and for v0.4.0; v0.5.0's PR 2 resolved it afterwards (D172), and the audit keeps its row;
+                // so was TD-78, which v0.6.0's PR 3 resolved (D182, §GC)
+                Assert.That(Index[3], Does.StartWith(Item == "TD-59" || Item == "TD-78" ? "resolved" : "open"), Item + " in the technical debt's index: open, or resolved after the audit");
                 string[] Row = Rows(Open, Regex.Escape(Item)).Single();
                 Assert.That(Row[1], Does.StartWith("open"), Item + " is open in the audit");
                 Assert.That(Row[2], Does.StartWith("no"), Item + " blocks nothing");

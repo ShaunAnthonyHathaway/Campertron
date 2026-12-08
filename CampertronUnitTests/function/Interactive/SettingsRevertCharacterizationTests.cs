@@ -5,14 +5,16 @@ using W = CampertronLibrary.function.Interactive.Settings.InteractiveSettingsWor
 
 namespace CampertronUnitTests.function.Interactive
 {
-    // v0.6.0's PR 1 (Parity Sync; the audit's PS-09): when a settings form's edits can be taken back. A characterization of
-    // the shared form's own Revert command (what the desktop GUI's button is bound to) beside the interactive console's
-    // choice; nothing is changed here. The desktop window's and the web page's own controls are held in their suites.
+    // PS-09 (v0.6.0; characterized by PR 1, corrected by PR 3, D182): when a settings form's edits can be taken back. The
+    // shared form's own Revert command (what the desktop GUI's button is bound to) beside the interactive console's choice.
+    // The desktop window's and the web page's own controls are held in their suites.
     //
     //  - A valid edit that is not saved: the shared command is available, and the console offers "Revert changes".
     //  - An entry that can't be read (letters where a number belongs) as the only edit: the form is not "dirty" (nothing
-    //    would be written), so the shared command is NOT available, while the console still offers "Revert changes" and
-    //    takes the entry back. The shared form's Reload is available instead and also takes the entry back.
+    //    would be written), and since PR 3 the shared command is available all the same, as the console's choice always
+    //    was: it takes the entry back. (Until PR 3 the command was not available, so the desktop GUI's button was off and
+    //    only Reload took such an entry back.) Reload stays available too, as before, and Save stays unavailable.
+    //  - A form with nothing typed: neither Save nor Revert, as before.
     [NonParallelizable]
     public class SettingsRevertCharacterizationTests : ConfigEditTestBase
     {
@@ -67,21 +69,41 @@ namespace CampertronUnitTests.function.Interactive
         }
 
         [Test]
-        public void AnEntryThatCantBeReadAsTheOnlyEdit_LeavesTheSharedFormsRevertUnavailable_WhileTheConsoleOffersIt()
+        public void AnEntryThatCantBeReadAsTheOnlyEdit_CanBeRevertedInTheSharedForm_AsAtTheConsole()
         {
             var Form = new SettingsViewModel(Folder);
+            Assert.That((Form.General.IsDirty, Form.General.RevertCommand.CanExecute(null), Form.General.ReloadCommand.CanExecute(null)), Is.EqualTo((false, false, true)), "nothing typed: nothing to take back");
             Interval(Form).Text = "soon";
             Assert.That(Interval(Form).InputError, Is.Not.Null, "the entry is refused where it was typed");
             Assert.That(Interval(Form).HasMessage, Is.True);
-            Assert.That((Form.General.IsDirty, Form.General.CanSave), Is.EqualTo((false, false)), "nothing would be written, so the form is not changed");
-            Assert.That(Form.General.RevertCommand.CanExecute(null), Is.False, "the shared Revert command: not available");
-            Assert.That(Form.General.ReloadCommand.CanExecute(null), Is.True, "the shared Reload command: available");
+            Assert.That((Form.General.IsDirty, Form.General.CanSave), Is.EqualTo((false, false)), "nothing would be written, so the form is not changed and can't be saved");
+            Assert.That(Form.General.RevertCommand.CanExecute(null), Is.True, "the shared Revert command: available, since the entry is there to take back");
+            Assert.That(Form.General.ReloadCommand.CanExecute(null), Is.True, "the shared Reload command: available, as before");
+            Form.General.RevertCommand.Execute(null);
+            Assert.That((Interval(Form).Text, Interval(Form).InputError), Is.EqualTo(("30", (string?)null)), "Revert takes the entry back");
+            Assert.That((Form.General.IsDirty, Form.General.RevertCommand.CanExecute(null), Form.General.ReloadCommand.CanExecute(null)), Is.EqualTo((false, false, true)), "and nothing is left to take back");
+            Assert.That(Form.General.StatusText, Is.EqualTo("Your changes to General.yaml were reverted."));
+
+            Interval(Form).Text = "soon";
             Form.General.ReloadCommand.Execute(null);
-            Assert.That((Interval(Form).Text, Interval(Form).InputError), Is.EqualTo(("30", (string?)null)), "Reload takes the entry back");
+            Assert.That((Interval(Form).Text, Interval(Form).InputError), Is.EqualTo(("30", (string?)null)), "Reload takes the entry back too, as before");
 
             (List<string> AfterTheEntry, List<string> AfterRevert) = AtTheConsole("soon");
             Assert.That(AfterTheEntry, Does.Contain(W.Revert).And.Contain(W.Reload).And.Not.Contain(W.Save), "the console offers both ways back");
             Assert.That(AfterRevert, Does.Contain(W.Reload).And.Not.Contain(W.Revert), "Revert took the entry back");
+            Assert.That(File.ReadAllText(General), Is.EqualTo(GeneralText), "nothing was written");
+        }
+
+        // an entry that can't be read beside a valid edit: the form is changed, Revert takes both back, in one step
+        [Test]
+        public void AnEntryThatCantBeReadBesideAValidEdit_IsTakenBackWithIt()
+        {
+            var Form = new SettingsViewModel(Folder);
+            Form.General.AutoRefresh.IsChecked = true;
+            Interval(Form).Text = "soon";
+            Assert.That((Form.General.IsDirty, Form.General.CanSave, Form.General.RevertCommand.CanExecute(null), Form.General.ReloadCommand.CanExecute(null)), Is.EqualTo((true, false, true, false)));
+            Form.General.RevertCommand.Execute(null);
+            Assert.That((Form.General.AutoRefresh.IsChecked, Interval(Form).Text, Interval(Form).InputError, Form.General.IsDirty), Is.EqualTo((false, "30", (string?)null, false)));
             Assert.That(File.ReadAllText(General), Is.EqualTo(GeneralText), "nothing was written");
         }
     }

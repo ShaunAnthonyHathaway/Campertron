@@ -507,8 +507,8 @@ namespace CampertronGUITests
 
         // ---- security ----
 
-        // the access token is never read: the token file keeps its bytes and time, CAMPERTRON_NTFY_TOKEN is never asked for,
-        // and neither appears anywhere in the window; the topic is shown only in the Ntfy.yaml editor's own box and preview,
+        // the access token is never read: the token file keeps its bytes and time; of CAMPERTRON_NTFY_TOKEN only whether it is
+        // set is said (since D182, PS-04: Yes or No, never the value); neither appears anywhere in the window; the topic is shown only in the Ntfy.yaml editor's own box and preview,
         // never elsewhere in the window, in a message, in the current configuration or what Copy copies
         [AvaloniaTest]
         public void TheTokenIsNeverRead_AndTheTopicIsShownOnlyInTheNtfyEditor()
@@ -554,7 +554,8 @@ namespace CampertronGUITests
                 Assert.That(File.ReadAllText(TokenPath), Is.EqualTo(FileCanary + "\n"));
                 Assert.That(File.GetLastWriteTimeUtc(TokenPath), Is.EqualTo(new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc)), "the token file is never written");
                 Assert.That(Directory.GetFileSystemEntries(Path.GetDirectoryName(TokenPath)!), Is.EqualTo(new[] { TokenPath }));
-                Assert.That(Asked, Is.Zero, "the GUI never reads CAMPERTRON_NTFY_TOKEN");
+                Assert.That(In<TextBlock>(Editor, "TokenVariableText").Text, Is.EqualTo("CAMPERTRON_NTFY_TOKEN set where this desktop app runs: Yes"), "D182 (PS-04): only whether it is set");
+                Assert.That(Asked, Is.GreaterThan(0), "asked only whether it is set; its value is nowhere (the scans above)");
                 Window.Close();
             }
             finally

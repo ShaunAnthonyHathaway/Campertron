@@ -495,7 +495,7 @@ namespace CampertronGUITests
                 Press(Tab.StartCommand);
                 Assert.That(Held.Wait(Long), Is.True, "the run ended and its watcher waits");
                 Assert.That(Began, Is.EqualTo(new[] { "1 start: started; end: none" }), "the watcher began once the start was recorded");
-                MonitoringControlView Ending = Controller.View();
+                MonitoringControlView Ending = Until(ViewModel, V => V.Busy == MonitoringControlBusy.Ending, "the start's own action ended; the run's end is not recorded yet");
                 Assert.That((Ending.ThisStart!.Started, Ending.ThisEnd, Ending.ShowsFailure, Ending.ShowsFacts), Is.EqualTo((true, (MonitoringControlEnd?)null, false, true)));
                 Tab.Update();
                 Settle(Window);

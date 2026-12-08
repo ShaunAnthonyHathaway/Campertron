@@ -254,7 +254,7 @@ namespace CampertronGUITests
             Type(Interval, "0");
             In<CheckBox>(G, "AutoRefreshCheckBox").IsChecked = true;
             Dispatcher.UIThread.RunJobs();
-            Assert.That(Explanation.Text, Does.StartWith("At each start, Campertron refreshes the campground data"));
+            Assert.That(Explanation.Text, Does.StartWith("When the interval has passed since the last refresh, the campground data is refreshed at a start of the desktop app, the classic console or CampertronConsole --monitor;"));
             Assert.That(Settings.General.RefreshInterval.MessageText, Does.StartWith("Warning: refreshRidbDataDayInterval is 0 or less"));
             Assert.That(Save.IsEffectivelyEnabled, Is.True, "a warning does not block");
             Type(Interval, "1e308");
@@ -391,7 +391,9 @@ namespace CampertronGUITests
                 Assert.That(File.GetLastWriteTimeUtc(SecretFile), Is.EqualTo(new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc)));
                 Assert.That(Directory.GetFileSystemEntries(Secrets), Is.EqualTo(new[] { SecretFile }));
                 Assert.That(Exposed(Window).Where(T => T.Contains(FileCanary, StringComparison.Ordinal) || T.Contains(EnvCanary, StringComparison.Ordinal)), Is.Empty, "after saving");
-                Assert.That(Asked, Is.EqualTo(0), "the GUI never reads CAMPERTRON_EMAIL_PASSWORD");
+                //since D182 (PS-04): the editor says whether the variable is set, Yes or No only; that is all it is asked for
+                Assert.That(In<TextBlock>(E, "PasswordVariableText").Text, Is.EqualTo("CAMPERTRON_EMAIL_PASSWORD set where this desktop app runs: Yes"));
+                Assert.That(Asked, Is.GreaterThan(0), "asked only whether it is set");
                 Window.Close();
             }
             finally

@@ -241,7 +241,7 @@ namespace CampertronWebTests
             Assert.That(List, Does.Contain("The Results tab still runs a search that is not enabled when you select it. To enable a search, check Enabled (autoRun) and save it."));
             Assert.That(List, Does.Contain("Where the words below name the Results tab, in this web UI they mean its Results page."));
             string Page = (await Owner.Get("/searches/Bravo.yaml")).Text();
-            Assert.That(Page, Does.Contain("Not enabled (autoRun: false): the console's Search and email mode skip this search. The Results tab runs it only when you select it, "
+            Assert.That(Page, Does.Contain("Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The Results tab runs it only when you select it, "
                 + "and checks it there as an enabled search, so some warnings shown here are errors there."));
             Assert.That(List + Page, Does.Not.Contain("Results menu"));
             //D138: autoRun's hint and New search's note name the Results tab too (the interactive console's say its Results menu)
