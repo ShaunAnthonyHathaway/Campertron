@@ -774,6 +774,12 @@ namespace CampertronWebTests
                     Is.EqualTo(Label + ": " + (IsSet ? "Yes" : "No")), Address);
                 Assert.That(await B.Is(Script("return Array.from(document.querySelectorAll('#" + Id + " dt, #" + Id + " dd')).every(function (e) { var r = e.getBoundingClientRect();"
                     + " return shown(e) && r.left >= 0 && r.right <= document.documentElement.clientWidth + 0.5 && e.scrollWidth <= e.clientWidth + 1; });")), Is.True, Address + ": the line and its answer are whole in the window");
+                // the variable's name is one long word (underscores, no spaces): whether it fits 320 pixels depends on the font (it
+                // did not in CI's Chrome, whose font is wider than this computer's), so its wrapping is judged apart from any font, in
+                // a box far narrower than the word
+                Assert.That(await B.Is("(function () { var l = document.getElementById('" + Id + "'), t = l.querySelector('dt'); l.style.width = '6rem';"
+                    + " var fits = t.scrollWidth <= t.clientWidth + 1 && l.scrollWidth <= l.clientWidth + 1 && t.getBoundingClientRect().height > 40; l.style.width = ''; return fits; })()"),
+                    Is.True, Address + ": the variable's name wraps where its box is narrower than it, in any font");
                 await Evidence(B, "/" + Address + (IsSet ? ", the variable set" : ", the variable not set"), VariableCanary, SmtpCanary);
             }
             Assert.That(await B.Is("document.getElementById('f-topic').type === 'text'"), Is.True, "the topic is shown in Ntfy.yaml's own editor, as approved");
