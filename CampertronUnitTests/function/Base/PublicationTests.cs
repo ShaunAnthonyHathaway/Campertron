@@ -326,6 +326,25 @@ namespace CampertronUnitTests.function.Base
             // v0.6.0's PR 1, tests and records only, §GA; the site's update for v0.5.0, §FZ; the post-publication records, §FY)
             Assert.That(Authorized.Value, Does.Contain("`v0.6.0`'s PR 2 only (D181, §GB): PS-01's behavior, PS-02, PS-03 and PS-05 with their tests and records and §GB's record of PR #227's completion, their checks, merge, post-merge check and cleanup; then stop, before PR 3.")
                 .And.Not.Contain("pre-tag dry run").And.Not.Contain("candidate #"), "PR 2 only; no release step");
+            // since TD-87 (§GB): Release dry run #228, the pull request's automatic one, failed in a monitoring test's own
+            // observation of the controller and was not rerun; the two approved tests are corrected in this pull request and
+            // nothing wider: three tests of the hosts with the same window are recorded and left; open until the fresh checks
+            Assert.That(Authorized.Value, Does.Contain("Also (its decision of 2026-12-08): TD-87's two-test correction in PR #228."));
+            string Debt87 = Read("docs", "ai-context", "technical-debt.md");
+            Assert.That((Cells(Debt87, "TD-87")[3], Cells(Debt87, "TD-87")[4], Cells(Debt87, "TD-87")[5]), Is.EqualTo(("open", "trigger", "no")));
+            Assert.That(Cells(Debt87, "TD-87")[2], Does.StartWith("corrected, tests only, in the two approved tests (PR #228, 2026-12-08")
+                .And.Contain("no assertion, bound or product code changed").And.Contain("open until that pull request's required checks have passed")
+                .And.Contain("found, recorded and not corrected: not approved").And.Contain("not TD-79"));
+            Assert.That(Debt87, Does.Contain("\n### TD-87\n").And.Contain("Release dry run #228 (47969424819, `pull_request`, attempt 1")
+                .And.Contain("Its `Release verify` job (147151419487) failed").And.Contain("It was not rerun, by a person or by itself.")
+                .And.Contain("**Not TD-79:**").And.Contain("**The three host tests stay as they are until their correction is approved**"));
+            Assert.That(Section(Current(), "Open risks"), Does.Contain("**TD-87 (§GB; open):** two tests read the monitoring's view too early (Release dry run #228, not rerun); corrected, tests only.")
+                .And.Contain("Three host tests keep that window: a failure there is a stop."));
+            string Record87 = Read("docs", "ai-context", "history", "validation", "fv_v0.5.0.md");
+            Assert.That(Record87, Does.Contain("**The first push's checks, Release dry run #228's failure and TD-87's correction** [V]")
+                .And.Contain("`825ea6df136a2e6e3f9e2f4e3cec68efbb3bb3a3`, tree `c4a3fcd4f44b0eff5e40bf95cc4d82f8704043d7`")
+                .And.Contain("Its nine other jobs were skipped: it packaged nothing and ran no native or emulated smoke test.")
+                .And.Contain("Release dry run #228 was not rerun, by a person or by itself, and nothing was dispatched."));
             // PR 3's work with PS-08's change of trimming, PR 4's work, a workflow change, a dispatch, a rerun, a candidate, a
             // tag, a release, a publication, a deployment, a site update, Cloudflare, DNS, a hosted setting and an announcement are not
             string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("PR 3's work with PS-08's change of trimming", StringComparison.Ordinal));
@@ -549,7 +568,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Cells(Debt, "TD-85")[7], Does.Contain("D178"), "PR 4 records no new item");
             // (nor TD-86: §FW's, the Windows web smoke test's job object, found by Release dry run #221)
             Assert.That(Cells(Debt, "TD-86")[7], Does.Contain("§FW"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-87 |"), "PR 4 records no new item");
+            // (nor TD-87: §GB's, tests of the monitoring's held watcher that read the controller too early, found by Release dry
+            // run #228 on v0.6.0's PR 2)
+            Assert.That(Cells(Debt, "TD-87")[7], Does.Contain("§GB"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-88 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
