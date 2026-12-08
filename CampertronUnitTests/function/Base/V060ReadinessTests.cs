@@ -10,8 +10,10 @@ namespace CampertronUnitTests.function.Base
     // the roadmap places the Unraid Community Applications milestone, without a version and not begun, right after v0.6.0;
     // record §GD holds PR #229's completion; and the core the tools always load keeps its headroom. Since D185 (record §GE)
     // the candidate exists, Release dry run #234: the assessment, the draft and the plan say so and that the maintainer's
-    // personal tests are pending, without claiming any of them, and §GE holds PR #230's completion. Read-only; nothing is
-    // run, fetched or written.
+    // personal tests are pending, without claiming any of them, and §GE holds PR #230's completion. Since D186 (record §GF)
+    // the candidate is accepted after the maintainer's personal tests, said narrowly; the curated fragment is the draft's text;
+    // the console guide and the notes say that the lists of campgrounds are chosen by number; nothing authorizes the pre-tag
+    // dry run, a tag or a publication; and §GF holds PR #231's completion. Read-only; nothing is run, fetched or written.
     public class V060ReadinessTests
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
@@ -122,7 +124,22 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(After, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.6\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
                 "no personal test is claimed and nothing is published");
             Assert.That(Items.Single(Row => Row[0] == "RP16")[2], Does.StartWith("**Owed**").And.EndWith("(since D185: Release dry run #234, passed)"));
-            Assert.That(Items.Single(Row => Row[0] == "RP17")[2], Does.StartWith("**Not run**").And.EndWith("pending for candidate #234 (D185)"));
+            Assert.That(Items.Single(Row => Row[0] == "RP17")[2], Does.StartWith("**Not run**").And.Contain("pending for candidate #234 (D185)")
+                .And.EndWith("since D186 done by the maintainer, candidate #234 accepted"));
+            Assert.That(Items.Single(Row => Row[0] == "RP18")[2], Does.StartWith("**Owed**").And.EndWith("(since D186: written, `.github/release-notes/v0.6.0.md`, by D186's records pull request, ER-25's exception)"));
+            // after the personal tests (D186, §GF): the acceptance said narrowly, the fragment's bytes and body, the observation
+            // settled in the documents, and the later steps each still its own approval
+            string Accepted = Part(Assessment_, "After the personal tests: candidate #234 accepted");
+            Assert.That(Accepted, Does.Contain("Added by D186's pull request (record §GF)")
+                .And.Contain("the maintainer completed the required personal testing of it (the four required checks, `v0.6.0-candidate-testing.md` §The candidate) and reported that it looked good and was approved; Microsoft 365 Copilot accepted that result. No check's own result, observation or time is recorded.")
+                .And.Contain("`.github/release-notes/v0.6.0.md` (7,611 bytes, SHA-256 `ce8a48db1229249ad470a70f4fde38d76e51011bf33bf304ce6c6d5fca9b3b69`)")
+                .And.Contain("a body of 13,490 bytes, SHA-256 `ae86ecf48123bed66cd71b4d1f485e67fd7845cedb331bc152d363e54e4728cb`")
+                .And.Contain("the lists of campgrounds show no mark and are chosen by number").And.Contain("D141's single-width rule is unchanged; no product code changed and no debt item was opened")
+                .And.Contain("**Still each its own approval, none given:** the pre-tag dry run on the release's commit, the tag `v0.6.0` and the publication")
+                .And.Contain("No tag, release, GHCR tag, site change, Pages deployment or announcement of `v0.6.0` exists"));
+            Assert.That(Assessment_.IndexOf("## After the personal tests: candidate #234 accepted", StringComparison.Ordinal), Is.LessThan(Assessment_.IndexOf("## After the assessment: candidate #234", StringComparison.Ordinal)),
+                "the later section comes first, and the earlier one keeps its text");
+            Assert.That(Regex.Matches(Accepted, PersonalDetail, Loose).Select(M => M.Value), Is.Empty, "no detail of the personal tests is invented");
             Assert.That(Part(Assessment_, "Open items"), Does.Contain("TD-77").And.Contain("TD-79").And.Contain("TD-49"));
             Assert.That(Regex.Matches(Assessment_, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
         }
@@ -133,8 +150,10 @@ namespace CampertronUnitTests.function.Base
         public void TheNotesDraft_IsAFragment_ThatSaysWhatChanged_AndClaimsNothingItCannot()
         {
             string Draft_ = Draft();
-            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.6.0` is not released; its candidate, Release dry run #234 (D185), waits for the maintainer's personal tests")
-                .And.Contain("is added only by its own pull request before the tag (ER-25), with its own approval"));
+            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.6.0` is not released; its candidate, Release dry run #234 (D185), is accepted after the maintainer's personal tests (D186)")
+                .And.Contain("is added by D186's records pull request instead of a pull request of its own (ER-25's exception; `.github/release-notes/README.md`). That merge, not this file, approves its bytes.")
+                .And.Contain("Since D186 (record §GF) the fragment exists: `.github/release-notes/v0.6.0.md` holds exactly the lines between the two marker lines below")
+                .And.Contain("This file stays the draft's record and is still not what is published."));
             string Fragment_ = Fragment();
             string[] Lines = Fragment_.Split('\n');
             Assert.That(Lines[0], Is.EqualTo("## What's new in 0.6.0"));
@@ -153,7 +172,10 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("**The interactive console takes a settings answer as you typed it**")
                 .And.Contain("**Revert is offered for an entry the form refused,**")
                 .And.Contain("**Status** also shows the cache folder, the operating system and the .NET version.")
-                .And.Contain("so the arrow keys mark an entry on a 24-row terminal too"));
+                .And.Contain("**A long list the arrow keys can mark is shown in parts that fit the terminal's height,** so the arrows work on a 24-row terminal too: a search's results, the states in **Campgrounds** and the search files of an export or import.")
+                .And.Contain("The lists of campgrounds show no mark and are chosen by number, as before. Typing a number and pressing Enter works in every list."));
+            // (since D186 no list of campgrounds is said to be marked: the console never marks them, D141's rule)
+            Assert.That(Regex.Matches(Fragment_, AllListsMarked, Loose).Select(M => M.Value), Is.Empty, "no claim that every list, or a list of campgrounds, is marked");
             // the sentences the product itself shows are the product's own
             Assert.That(CampertronLibrary.function.Forms.MonitoringWording.StartNotesLabel, Is.EqualTo("Search dates"));
             Assert.That(CampertronLibrary.function.Forms.MonitoringWording.RetryingLabel, Is.EqualTo("Trying again"));
@@ -172,7 +194,11 @@ namespace CampertronUnitTests.function.Base
             string Checked = Part(Fragment_, "How this version was checked");
             Assert.That(Checked, Does.Contain("They ran on Linux only.").And.Contain("No screen reader was run").And.Contain("only as local stand-ins")
                 .And.Contain("no real download of the campground data ran at a start"));
-            Assert.That(Regex.Matches(Checked, @"\b(a person|the maintainer|by hand|personally)\b", Loose).Select(M => M.Value), Is.Empty, "no person's test is claimed: none happened");
+            // since D186 one sentence says what was tried by hand: the four required checks of the candidate, by name, on Linux,
+            // with test settings and a stand-in; no result, observation, platform or screen reader beyond it
+            Assert.That(Checked.Split('\n').Where(L => Regex.IsMatch(L, @"\b(a person|the maintainer|by hand|personally)\b", Loose)),
+                Is.EqualTo(new[] { HandSentence }), "the one sentence about the checks by hand, and no other person's test");
+            Assert.That(Regex.Matches(Fragment_, PersonalDetail, Loose).Select(M => M.Value), Is.Empty, "no detail of the personal tests is invented");
             Assert.That(Regex.Matches(Fragment_, @"\b(tested|verified|checked) on (macOS|Windows arm64|a Mac)\b|\bscreen reader (passed|verified|tested)\b", Loose).Select(M => M.Value), Is.Empty,
                 "no native test that did not run");
             Assert.That(Regex.IsMatch(Fragment_, "[^\n]\n$"), Is.True, "the fragment ends with one newline");
@@ -180,11 +206,26 @@ namespace CampertronUnitTests.function.Base
             // every heading of the changes has its row in the assessment's claims
             List<string[]> Claims = Rows(Part(Assessment(), "The release notes' claims"), "[A-Z`][^|]*").Where(Row => Row[0] != "The draft says").ToList();
             Assert.That(Claims.Count, Is.GreaterThanOrEqualTo(10));
-            Assert.That(Claims.Select(Row => Row[1]), Has.All.Match(@"^(D18[0-3]|PS-\d{2})"), "each claim names its decision or finding and the tests that hold it");
+            Assert.That(Claims.Select(Row => Row[1]), Has.All.Match(@"^(D18[0-6]|PS-\d{2})"), "each claim names its decision or finding and the tests that hold it");
+            Assert.That(Claims.Single(Row => Row[0].StartsWith("A test build tried by hand on Linux", StringComparison.Ordinal))[1], Does.StartWith("D186; the maintainer's four required checks of candidate #234"));
         }
 
         // an internal name a user's text must not hold
         private const string InternalNames = @"\bD\d{2,3}\b|\bTD-\d+\b|\bPS-\d+\b|\bPR ?\d\b|\bPR ?#\d+|#\d{2,3}\b|\bphase \d+\w?\b|§[A-Z]{1,2}\b|\bER-\d+\b|\bV060\b|\b(RP|PT|CA|PK|PW|PN|PD)\d{2}\b|\bNetLog\b|\bCI\b|\bParity Sync\b";
+
+        // the notes' one sentence about the maintainer's checks by hand (D186)
+        private const string HandSentence = "- A test build of the same program code was also tried by hand on Linux, with test settings and a local stand-in for the download: " +
+            "the desktop app's automatic refresh at its start, failed and cancelled, the restart that waits for Beam, the interactive console on a 24-row terminal and the desktop app's smallest window.";
+
+        // a detail of the personal tests nothing supports (D186: only that they were done and looked good): a time, a result
+        // of one check, a screenshot, a screen reader, another platform, a real refresh or notification
+        // (a negation before the claim, "no real refresh", is none: the words between may not deny)
+        private const string PersonalDetail = @"\b(PT0\d|CV\d{2})\b[^|\n]*\b(passed|failed|ok)\b|\bscreenshots? (of|from) the (personal|maintainer)" +
+            @"|\b(by hand|personally)\b(?:(?!\b(no|not|without|never|nor|only)\b)[^.\n])*\b(Windows|macOS|a Mac|screen reader|NVDA|VoiceOver|Orca)\b" +
+            @"|\b(personal tests?|by hand)(?:(?!\b(no|not|without|never|nor)\b)[^.\n])*\b(real (refresh|download|email|ntfy|notification)|recreation\.gov)\b|\b\d{1,2}:\d{2}(:\d{2})? ?UTC\b[^.\n]*\bpersonal";
+
+        // a claim that every list, or a list of campgrounds, is marked or walked by the arrow keys
+        private const string AllListsMarked = @"\b(every|all|each) (list|menu|choice)s?\b[^.\n]*\b(marked|arrow keys mark|arrows work)\b|\bcampgrounds?\b[^.\n]*\b(arrow keys mark|arrows work|is marked|are marked)\b";
 
         // a claim that the version is out
         private const string PublicationClaims = @"\b0\.6\.0 (is|was) (now )?(published|released|available|out)\b|\bnow available\b|\bdownload (it|0\.6\.0) (now|today)\b|\bhas been (published|released)\b";
@@ -202,6 +243,15 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch("The candidate was approved for publication.", GrantsOrClaims, Loose) || Regex.IsMatch("The candidate is approved.", GrantsOrClaims, Loose), Is.True);
             Assert.That(Regex.IsMatch("The personal tests are waived.", GrantsOrClaims, Loose), Is.True);
             Assert.That(Regex.IsMatch("The release may now be tagged.", GrantsOrClaims, Loose), Is.True);
+            // (since D186) and a detail of the personal tests, and a list of campgrounds said to be marked
+            Assert.That(Regex.IsMatch("PT03 passed on the maintainer's computer.", PersonalDetail, Loose), Is.True);
+            Assert.That(Regex.IsMatch("It was also tried by hand on Windows.", PersonalDetail, Loose), Is.True);
+            Assert.That(Regex.IsMatch("The maintainer's personal tests ran a real refresh of the campground data.", PersonalDetail, Loose), Is.True);
+            Assert.That(Regex.IsMatch(HandSentence, PersonalDetail, Loose), Is.False, "the one sentence the notes hold is none");
+            Assert.That(Regex.IsMatch("Nothing more of the personal tests is recorded: no screen reader, real refresh or real notification.", PersonalDetail, Loose), Is.False, "a denial is none");
+            Assert.That(Regex.IsMatch("The arrow keys now work in every list: each list is marked.", AllListsMarked, Loose), Is.True);
+            Assert.That(Regex.IsMatch("The lists of campgrounds are marked too.", AllListsMarked, Loose), Is.True);
+            Assert.That(Regex.IsMatch("The lists of campgrounds show no mark and are chosen by number, as before.", AllListsMarked, Loose), Is.False);
         }
 
         // ---- the candidate plan ----
@@ -211,7 +261,8 @@ namespace CampertronUnitTests.function.Base
         {
             string Plan_ = Plan();
             Assert.That(Plan_, Does.Contain("Authority: current, a **plan**.").And.Contain("No item of it is passed, and the plan authorizes nothing")
-                .And.Contain("when it was written no candidate of `v0.6.0` existed").And.Contain("Since D185 (record §GE) the candidate is Release dry run #234 (§The candidate).")
+                .And.Contain("when it was written no candidate of `v0.6.0` existed")
+                .And.Contain("Since D185 (record §GE) the candidate is Release dry run #234 (§The candidate), and since D186 (record §GF) it is accepted after the maintainer's personal tests.")
                 .And.Contain("The tables below mark nothing passed; what ran is in §The candidate."));
             // the gates: each its own approval, none granted, the candidate not created, the tag not approved
             string Gates = Part(Plan_, "The gates, in order");
@@ -226,6 +277,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gate.Single(Row => Row[0] == "G2")[2], Does.StartWith("**not approved, not created** (at the plan;").And.Contain("Release dry run #234, D185"));
             Assert.That(Gate.Single(Row => Row[0] == "G4")[2], Does.StartWith("**not run; required**").And.Contain("unless the maintainer waives them explicitly and for that candidate"));
             Assert.That(Gate.Single(Row => Row[0] == "G8")[2], Is.EqualTo("**not approved**"));
+            // (since D186 the personal tests, the acceptance and the fragment are done, each cell's own state kept; the pre-tag
+            // dry run, the tag and the publication are not approved)
+            Assert.That(Gate.Single(Row => Row[0] == "G4")[2], Does.EndWith("(at the plan; done since by the maintainer on candidate #234, D186: §The candidate)"));
+            Assert.That(Gate.Single(Row => Row[0] == "G5")[2], Is.EqualTo("not approved (at the plan; candidate #234 accepted since, D186: §The candidate)"));
+            Assert.That(Gate.Single(Row => Row[0] == "G6")[2], Does.StartWith("not written;").And.EndWith("(at the plan; written since, `.github/release-notes/v0.6.0.md`, by D186's records pull request, ER-25's exception)"));
+            Assert.That((Gate.Single(Row => Row[0] == "G7")[2], Gate.Single(Row => Row[0] == "G9")[2]), Is.EqualTo(("not approved", "not approved")), "the pre-tag dry run and the publication are not approved");
             // the order: the candidate before the personal tests, the tests before the acceptance, the acceptance before the tag
             Assert.That(Gate.Single(Row => Row[0] == "G2")[1], Does.Contain("candidate").And.Contain("manual dispatch"));
             Assert.That(Gate.Single(Row => Row[0] == "G4")[1], Does.Contain("personal tests"));
@@ -251,7 +308,13 @@ namespace CampertronUnitTests.function.Base
             // SHA-256; the automated validation item by item; the personal tests pending, four required checks and two optional
             string Candidate = Part(Plan_, "The candidate");
             Assert.That(Candidate, Does.Contain("Release dry run #234").And.Contain("48116028351").And.Contain("`0.0.0-dryrun.234`").And.Contain("456a23f99496ec1e8490ec12fe72c4771ffd2e5f")
-                .And.Contain("**Personal testing is pending.**"));
+                .And.Contain("Added by D185's pull request (record §GE), when the personal tests were pending.").And.Not.Contain("**Personal testing is pending.**"));
+            // since D186 the acceptance, said narrowly: done, looked good and approved, accepted by Microsoft 365 Copilot; no
+            // detail; the later gates each their own approval
+            Assert.That(Candidate, Does.Contain("**Since D186 (record §GF) the maintainer's personal tests are done and candidate #234 is accepted:** the maintainer completed the required personal testing of candidate #234 (the four required checks below) and reported that it looked good and was approved, and Microsoft 365 Copilot accepted that result.")
+                .And.Contain("Nothing more of the tests is recorded: no check's own result, observation or time.")
+                .And.Contain("The pre-tag dry run (G7), the tag (G8) and the publication (G9) are each still a separate approval, and none is given."));
+            Assert.That(Regex.Matches(Candidate, PersonalDetail, Loose).Select(M => M.Value), Is.Empty, "no detail of the personal tests is invented");
             foreach (string Archive in new[] { "campertron-console-0.0.0-dryrun.234-linux-x64.tar.gz", "campertron-gui-0.0.0-dryrun.234-linux-x64.tar.gz",
                 "campertron-console-0.0.0-dryrun.234-win-x64.zip", "campertron-gui-0.0.0-dryrun.234-win-x64.zip" })
             {
@@ -269,9 +332,10 @@ namespace CampertronUnitTests.function.Base
         // ---- nothing of v0.6.0 exists as a release ----
 
         [Test]
-        public void NoFragmentTagNameOrProjectFileOfV060Exists_AndNoUserDocumentNamesIt()
+        public void NoTagNameOrProjectFileOfV060Exists_ItsOnlyFileIsTheFragment_AndNoUserDocumentNamesIt()
         {
-            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => N!.Contains("0.6")), Is.Empty, "no curated fragment of 0.6.0");
+            // (since D186 the curated fragment exists, and it is the only file of 0.6.0 there)
+            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => N!.Contains("0.6")), Is.EqualTo(new[] { "v0.6.0.md" }), "the curated fragment of 0.6.0 only");
             var Named = new List<string>();
             foreach (string Pattern in new[] { "*.csproj", "*.props", "*.targets", "*.yml", "Dockerfile", "global.json" })
             {
@@ -293,6 +357,75 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Regex.Matches(Text, @"\bv?0\.6(\.0)?\b|\bParity Sync\b").Select(M => M.Value), Is.Empty, Name + " names no 0.6.0");
             }
             Assert.That(Read("README.md"), Does.Contain("> **Current release:** [Campertron 0.5.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0)"));
+        }
+
+        // ---- the curated fragment (D186) ----
+
+        [Test]
+        public void TheCuratedFragment_IsTheDraftsText_AndHoldsNothingAUserShouldNotRead()
+        {
+            // since D186 (§GF) the fragment exists, added by D186's records pull request (ER-25's third exception): exactly the
+            // text between the draft's two marker lines, LF only, one final line end, its bytes the ones the records name
+            byte[] Bytes = File.ReadAllBytes(DocumentationTests.Repo(".github", "release-notes", "v0.6.0.md"));
+            Assert.That(Bytes.Take(3), Is.Not.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }), "no byte-order mark");
+            string Text = System.Text.Encoding.UTF8.GetString(Bytes);
+            Assert.That(Text, Does.Not.Contain("\r"), "LF line ends only");
+            Assert.That(Text, Is.EqualTo(Fragment()), "the fragment is the draft's text, byte for byte");
+            Assert.That(Text, Does.StartWith("## What's new in 0.6.0\n").And.EndWith(".\n").And.Not.EndWith("\n\n"));
+            Assert.That((Bytes.Length, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Bytes)).ToLowerInvariant()),
+                Is.EqualTo((7611, "ce8a48db1229249ad470a70f4fde38d76e51011bf33bf304ce6c6d5fca9b3b69")), "the bytes §GF and the readiness assessment name");
+            // nothing a user should not read: no internal name, publication, synthetic version, candidate or dry run, placeholder
+            // or status the workflow writes; no version but its own; no list of campgrounds said to be marked
+            Assert.That(Regex.Matches(Text, InternalNames).Select(M => M.Value), Is.Empty, "no internal name");
+            Assert.That(Regex.Matches(Text, PublicationClaims, Loose).Select(M => M.Value), Is.Empty, "no claim that the version is published");
+            Assert.That(Regex.Matches(Text, @"\b0\.0\.0\b|dry ?run|\bcandidate\b|\bdraft\b|\bunreleased\b|\bnot (yet )?(published|released)\b|\bTODO\b|\bTBD\b|\bXXX\b|\{\{|\}\}|<!--|-->|\bmarked latest\b|\bprerelease\b", Loose)
+                .Select(M => M.Value), Is.Empty, "no synthetic version, candidate, placeholder or status wording");
+            Assert.That(Regex.Matches(Text, @"\b\d+\.\d+\.\d+\b").Select(M => M.Value).Distinct(), Is.EqualTo(new[] { "0.6.0" }), "no version but its own");
+            Assert.That(Regex.Matches(Text, AllListsMarked, Loose).Select(M => M.Value), Is.Empty, "no claim that every list, or a list of campgrounds, is marked");
+            // its links: this repository's issues, or a file of it on master that exists, at a heading the file has
+            const string Blob = "https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/";
+            List<string> Links = Regex.Matches(Text, @"\]\(([^)]*)\)").Select(M => M.Groups[1].Value).ToList();
+            Assert.That(Links, Is.Not.Empty);
+            foreach (string Link in Links.Where(L => L != "https://github.com/ShaunAnthonyHathaway/Campertron/issues"))
+            {
+                Assert.That(Link, Does.StartWith(Blob), Link);
+                string[] Target = Link.Substring(Blob.Length).Split('#');
+                string Path_ = DocumentationTests.Repo(Target[0].Split('/'));
+                Assert.That(File.Exists(Path_), Is.True, Link);
+                if (Target.Length > 1)
+                {
+                    IEnumerable<string> Anchors = File.ReadAllLines(Path_).Where(L => Regex.IsMatch(L, "^#{1,6} "))
+                        .Select(L => Regex.Replace(Regex.Replace(L.TrimStart('#').Trim().ToLowerInvariant(), "[^a-z0-9 _-]", string.Empty), " ", "-"));
+                    Assert.That(Anchors, Does.Contain(Target[1]), Link);
+                }
+            }
+        }
+
+        // ---- the console guide's lists of campgrounds (D186) ----
+
+        [Test]
+        public void TheConsoleGuide_SaysTheListsOfCampgroundsAreChosenByNumber_AsTheConsoleDoes()
+        {
+            string Choosing = Regex.Match(Read("docs", "console.md"), "\n### Choosing and answering\n(.*?)(?=\n#)", RegexOptions.Singleline).Groups[1].Value;
+            Assert.That(Choosing, Does.Contain("- **Numbers always work:** type the number of a choice and press Enter.")
+                .And.Contain("a list whose entries hold characters the console does not mark, such as the dash `—` in each entry of a list of campgrounds. The lists of campgrounds (a lookup's campgrounds, by name or in a state, and a campground for a search) are chosen by number.")
+                .And.Contain("Where its choices can be marked, each part is short enough for the terminal's height, so the arrows work on a short terminal too; a list of campgrounds is shown 25 at a time."));
+            Assert.That(Regex.Matches(Choosing, AllListsMarked, Loose).Select(M => M.Value), Is.Empty, "no list of campgrounds said to be marked");
+            // a list of campgrounds is never marked, so it is no longer among the lists left unmarked until an arrow is pressed
+            string NothingMarked = Choosing.Split('\n').Single(L => L.StartsWith("- **Where Enter alone would change something at once", StringComparison.Ordinal));
+            Assert.That(NothingMarked, Does.Not.Contain("campground"));
+            // what the guide says is what the console does (D141, unchanged): each entry of a list of campgrounds holds the dash,
+            // which the marker never marks, with or without its place and park; a state's name is plain; a part is 25 entries
+            var Placed = new CampgroundChoice("232445", "WATCHMAN CAMPGROUND", "SPRINGDALE", "UT");
+            var Unplaced = new CampgroundChoice("232445", "WATCHMAN CAMPGROUND", null, null);
+            foreach (string Entry in new[] { Placed.Label, Unplaced.Label, new CampgroundPickerEntry(Placed, "Zion National Park").AccessibleName, new CampgroundPickerEntry(Unplaced, null).AccessibleName })
+            {
+                Assert.That(Entry, Does.Contain("—"), Entry);
+                Assert.That(CampertronLibrary.function.Interactive.InteractiveChoiceMarker.SingleWidth(Entry), Is.False, Entry + " is never marked");
+            }
+            Assert.That(CampertronLibrary.function.Interactive.InteractiveChoiceMarker.SingleWidth("Utah"), Is.True, "a state's name is marked");
+            Assert.That((CampertronLibrary.function.Interactive.Campgrounds.InteractiveCampgroundsWording.PageSize, CampertronLibrary.function.Interactive.Searches.InteractiveSearchesWording.ListedCampgrounds),
+                Is.EqualTo((25, 25)), "a part of a list of campgrounds is 25 entries");
         }
 
         // ---- the roadmap: the Unraid milestone right after v0.6.0, without a version, not begun ----
@@ -386,7 +519,9 @@ namespace CampertronUnitTests.function.Base
 
             // §GE (D185): PR #230's completion with its identities, and the candidate, Release dry run #234, made by the one
             // approved dispatch and validated, its personal tests pending, nothing tagged, released or published
-            string GE = File_.Substring(AtGE);
+            int AtGF = File_.IndexOf("\n### GF. ", StringComparison.Ordinal);
+            Assert.That(AtGF, Is.GreaterThan(AtGE), "§GF follows it");
+            string GE = File_.Substring(AtGE, AtGF - AtGE);
             Assert.That(MissingOfPr230(GE), Is.Empty);
             Assert.That(MissingOfPr230(GE.Replace("ccab322c77fc164c35c8c70146b7305ce92f5f74", "(the tested merge)")), Is.Not.Empty);
             Assert.That(MissingOfPr230(GE.Replace("CI #538", "the post-merge CI")), Is.Not.Empty);
@@ -396,6 +531,48 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch(GE, @"PR #231\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§GE cannot know its own pull request's checks or merge");
             Assert.That(GE.Split('\n').Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§GF"));
         }
+
+        // ---- record §GF: PR #231's completion and the candidate's acceptance (D186) ----
+
+        [Test]
+        public void RecordGF_HoldsPr231sCompletion_AndTheAcceptance_AndAuthorizesNoLaterStep()
+        {
+            string File_ = Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md");
+            int AtGF = File_.IndexOf("\n### GF. ", StringComparison.Ordinal);
+            Assert.That(AtGF, Is.GreaterThan(File_.IndexOf("\n### GE. ", StringComparison.Ordinal)), "§GF follows §GE");
+            string GF = File_.Substring(AtGF);
+            Assert.That(MissingOfPr231(GF), Is.Empty);
+            // the check finds a record without one of them
+            Assert.That(MissingOfPr231(GF.Replace("a5ff75af2c94abceba6e60424c6d881153e3f073", "(the merge)")), Is.Not.Empty);
+            Assert.That(MissingOfPr231(GF.Replace("CI #540", "the post-merge CI")), Is.Not.Empty);
+            Assert.That(MissingOfPr231(GF.Replace("CI #539", "the CI")), Is.Not.Empty);
+            // the acceptance, said narrowly, and the fragment with its composed body
+            Assert.That(GF, Does.Contain("Shaun completed the required personal candidate testing for candidate #234 and reported that it looked good and was approved.")
+                .And.Contain("Nothing more of the personal tests is recorded")
+                .And.Contain("`.github/release-notes/v0.6.0.md`").And.Contain("7,611 bytes").And.Contain("ce8a48db1229249ad470a70f4fde38d76e51011bf33bf304ce6c6d5fca9b3b69")
+                .And.Contain("13,490 bytes").And.Contain("ae86ecf48123bed66cd71b4d1f485e67fd7845cedb331bc152d363e54e4728cb")
+                .And.Contain("Candidate acceptance does not authorize tagging or publication."));
+            // the controls, and what did not happen
+            foreach (string Control in Enumerable.Range(1, 15).Select(N => "CR" + N.ToString("00", System.Globalization.CultureInfo.InvariantCulture)))
+            {
+                Assert.That(GF, Does.Contain(Control), Control);
+            }
+            Assert.That(GF, Does.Contain("Nothing was dispatched by hand and nothing was rerun").And.Contain("TD-79 did not occur").And.Contain("No tag, release or publication of `v0.6.0` exists"));
+            Assert.That(Regex.IsMatch(GF, @"PR #232\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§GF cannot know its own pull request's checks or merge");
+            Assert.That(GF.Split('\n').Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§GG")
+                .And.Contain("the pre-tag dry run"));
+            Assert.That(Regex.Matches(GF, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "§GF grants and claims no gated step");
+            Assert.That(Regex.Matches(GF, PersonalDetail, Loose).Select(M => M.Value), Is.Empty, "no detail of the personal tests is invented");
+        }
+
+        // the identities of PR #231's completion a record of it must hold: the branch, its two commits, the tested merge and
+        // tree, the automatic run, the merge and its time, the post-merge run and the counts
+        private static List<string> MissingOfPr231(string Text) => new[]
+        {
+            "PR #231", "`v0.6.0/candidate-234-records`", "6034c1137a325718e5ce1cf83509e7b8639e846c", "c09ade3811984d07f0377ff76329df53248028dd",
+            "985ef6ea9eaea72f97200a87a7a64badb8615e0a", "07fbffbd0a7e32dc2b1abf6afcfa396eda06420f", "CI #539", "48130004204",
+            "a5ff75af2c94abceba6e60424c6d881153e3f073", "2026-12-08T18:35:59Z", "CI #540", "48132140466", "7,084 tests", "release 471572897",
+        }.Where(Identity => !Text.Contains(Identity, StringComparison.Ordinal)).ToList();
 
         // the identities of PR #230's completion a record of it must hold: the branch, its eight commits, the first checks'
         // tested merge and tree and their two runs, the final tested merge and tree, the final checks, the merge and its time,
@@ -469,7 +646,7 @@ namespace CampertronUnitTests.function.Base
         {
             // the three files every session loads, in characters, as the documentation policy counts them
             int Core = new[] { Read("CLAUDE.md"), Read("docs", "ai-context", "README.md"), Current() }.Sum(Text => Text.Length);
-            Assert.That(Core, Is.LessThanOrEqualTo(126_000), "at least 4,000 characters below the policy's warning at 130,000 (it was 1,017 below before this pull request)");
+            Assert.That(Core, Is.LessThanOrEqualTo(126_000), "at least 4,000 characters below the policy's warning at 130,000 (§GD: it was 1,017 below before PR #230; §GF: 262 under this limit before PR #232)");
             // the completed versions' routes left the router for the record, unchanged, and the router points there
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| A completed version's planning and implementation routes (`v0.1.1`, `v0.3.0`, `v0.4.0`, `v0.5.0`: published, their work closed) |").And.Contain("record §GD"));
