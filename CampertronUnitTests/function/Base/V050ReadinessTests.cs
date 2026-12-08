@@ -177,12 +177,13 @@ namespace CampertronUnitTests.function.Base
             }
             // and the debt's index agrees with each
             string Debt = Read("docs", "ai-context", "technical-debt.md");
-            foreach (string Item in new[] { "TD-50", "TD-54", "TD-55", "TD-07", "TD-79", "TD-49", "TD-77", "TD-78" })
+            foreach (string Item in new[] { "TD-50", "TD-54", "TD-55", "TD-07", "TD-79", "TD-49", "TD-77" })
             {
                 string Row = Debt.Split('\n').Single(L => L.StartsWith("| " + Item + " |", StringComparison.Ordinal));
                 Assert.That(Row.Split('|')[4].Trim(), Does.StartWith("open"), Item + " is open in the index");
             }
-            foreach (string Item in new[] { "TD-82", "TD-83" })
+            // (TD-78 was open at the review and for v0.5.0; v0.6.0's PR 3 resolved it afterwards, D182, §GC, and the review keeps its row)
+            foreach (string Item in new[] { "TD-82", "TD-83", "TD-78" })
             {
                 string Row = Debt.Split('\n').Single(L => L.StartsWith("| " + Item + " |", StringComparison.Ordinal));
                 Assert.That(Row.Split('|')[4].Trim(), Is.EqualTo("resolved"), Item + " is resolved in the index");

@@ -330,20 +330,26 @@ namespace CampertronUnitTests.function.Base
                 .And.Not.Contain("pre-tag dry run").And.Not.Contain("candidate #"), "PR 3 only; no release step");
             // TD-87 (§GB, §GC): Release dry run #228 failed in a monitoring test's own observation of the controller and was
             // not rerun; the two controller tests were corrected by PR #228 and the three host tests by this pull request, so
-            // all five wait for the controller's Ending; no product code changed for it; open until PR 3's checks have passed
+            // all five wait for the controller's Ending; no product code changed for it; resolved once PR #229's first
+            // automatic checks had passed (CI #533, Release dry run #230), its record in the history file since then
             string Debt87 = Read("docs", "ai-context", "technical-debt.md");
-            Assert.That((Cells(Debt87, "TD-87")[3], Cells(Debt87, "TD-87")[4], Cells(Debt87, "TD-87")[5]), Is.EqualTo(("open", "trigger", "no")));
-            Assert.That(Cells(Debt87, "TD-87")[2], Does.StartWith("corrected, tests only, in all five tests of that window: the two controller tests by PR #228 (2026-12-08")
-                .And.Contain("and the three host tests by `v0.6.0`'s PR 3 (D182, §GC)").And.Contain("no assertion, bound or product code changed")
-                .And.Contain("open until PR 3's required checks have passed").And.Contain("not TD-79"));
-            Assert.That(Debt87, Does.Contain("\n### TD-87\n").And.Contain("Release dry run #228 (47969424819, `pull_request`, attempt 1")
+            Assert.That((Cells(Debt87, "TD-87")[3], Cells(Debt87, "TD-87")[4], Cells(Debt87, "TD-87")[5]), Is.EqualTo(("resolved", "—", "no")));
+            Assert.That(Cells(Debt87, "TD-87")[2], Does.StartWith("resolved (§GC, 2026-12-08; tests only): all five tests of that window wait, bounded, for the controller's Ending")
+                .And.Contain("the two controller tests by PR #228 and the three host tests by PR #229 (D182)").And.Contain("no assertion, bound or product code changed")
+                .And.Contain("PR #229's required checks passed (CI #533, 48061694225 and Release dry run #230, 48061694138, both automatic, attempt 1)").And.Contain("not TD-79"));
+            Assert.That(Cells(Debt87, "TD-87")[8], Is.EqualTo("[TD-87](history/technical-debt.md#td-87)"));
+            Assert.That(Debt87, Does.Not.Contain("\n### TD-87\n").And.Not.Contain("\n### TD-78\n")
+                .And.Contain("Resolved or closed items of this section: TD-87 (`history/technical-debt.md`).").And.Contain("Resolved or closed items of this section: TD-78 (`history/technical-debt.md`)."));
+            string History87 = Read("docs", "ai-context", "history", "technical-debt.md");
+            Assert.That(History87, Does.Contain("\n### TD-87\n").And.Contain("Release dry run #228 (47969424819, `pull_request`, attempt 1")
                 .And.Contain("Its `Release verify` job (147151419487) failed").And.Contain("It was not rerun, by a person or by itself.")
                 .And.Contain("**Not TD-79:**").And.Contain("**The three host tests' correction** [V] (`v0.6.0`'s PR 3, D182, record §GC")
                 .And.Contain("all five tests of that window wait for the controller's Ending")
                 .And.Contain("No `Thread.Sleep`, `Task.Delay`, fixed pause or longer bound").And.Contain("no product file changed for TD-87 at any time")
-                .And.Contain("CI #531 (47981126716) and Release dry run #229 (47981126705), both automatic and at attempt 1, passed"));
-            Assert.That(Section(Current(), "Open risks"), Does.Contain("**TD-87 (§GB, §GC; open):** five tests read the monitoring's view too early (Release dry run #228, not rerun); all five now wait for the controller's Ending")
-                .And.Contain("a failure there is a stop."));
+                .And.Contain("CI #531 (47981126716) and Release dry run #229 (47981126705), both automatic and at attempt 1, passed")
+                .And.Contain("**Disposition:** resolved (§GC): corrected in all five tests, and PR #229's required checks passed"));
+            Assert.That(Section(Current(), "Open risks"), Does.Contain("**TD-87 (§GB, §GC; resolved):** five tests read the monitoring's view too early (Release dry run #228, not rerun); all five wait for the controller's Ending")
+                .And.Contain("TD-77 open (TD-78 resolved, §GC)").And.Not.Contain("TD-87 (§GB, §GC; open)"));
             // the three host tests themselves: each waits for the controller's Ending, and none sleeps
             foreach ((string[] Path_, string Test_) in new[]
             {
@@ -377,10 +383,15 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("It was never rerun, by a person or by itself.").And.Contain("No manual dispatch, no rerun, no candidate, no tag, no release, no publication, no deployment"));
             // every sentence PS-06 and PS-01 changed is recorded with its former and its new text
             Assert.That(Regex.Matches(RecordGc, @"\n  \d{1,2}\. `[^\n]*Former: [^\n]*New: ").Count, Is.EqualTo(20), "the twenty sentences, each with its former and new text");
-            // TD-78 (PS-04): corrected by this pull request, open until its checks have passed
-            Assert.That((Cells(Debt87, "TD-78")[3], Cells(Debt87, "TD-78")[5]), Is.EqualTo(("open", "no")));
-            Assert.That(Cells(Debt87, "TD-78")[2], Does.StartWith("corrected by `v0.6.0`'s PR 3 (D182, §GC; D180's D-B)").And.Contain("never a value")
-                .And.Contain("open until that pull request's required checks have passed"));
+            // TD-78 (PS-04): resolved by this pull request, once its first automatic checks had passed
+            Assert.That((Cells(Debt87, "TD-78")[3], Cells(Debt87, "TD-78")[5]), Is.EqualTo(("resolved", "no")));
+            Assert.That(Cells(Debt87, "TD-78")[2], Does.StartWith("resolved (§GC, D182, 2026-12-08; PR #229; D180's D-B)").And.Contain("never a value")
+                .And.Contain("PR #229's required checks passed (CI #533, 48061694225 and Release dry run #230, 48061694138, both automatic, attempt 1)"));
+            Assert.That(History87, Does.Contain("\n### TD-78\n").And.Contain("RESOLVED (D182, §GC, 2026-12-08).").And.Contain("**The correction** [V] (`v0.6.0`'s PR 3, D182, 2026-12-08; D180's D-B, option (a); record §GC)"));
+            Assert.That(RecordGc, Does.Contain("**The first push's checks, and TD-87's and TD-78's resolution** [V]")
+                .And.Contain("Its tested merge: `427bd1886215c211a2de1592830bc9e229d01459`, tree `ccd790ce87697491c9f0fbda761e88cae21fc9a7`.")
+                .And.Contain("CI #533 (48061694225, `pull_request`, attempt 1").And.Contain("Release dry run #230 (48061694138, `pull_request`, attempt 1")
+                .And.Contain("nothing was dispatched or rerun, and TD-79 did not occur."));
             // PR 4's work, a workflow change, a dispatch, a rerun, a candidate, a tag, a release, a publication, a deployment, a
             // site update, Cloudflare, DNS, a hosted setting and an announcement are not
             string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("PR 4's work, a workflow change", StringComparison.Ordinal));
