@@ -1494,10 +1494,12 @@ namespace CampertronUnitTests.function.Interactive
         // checked (heavy traffic, asked three times), one campsite of the answers is only counted, one search's dates hold a
         // word that is no date, and a Camp.History marker cannot be removed. The console says what the shared controller
         // keeps of the check (the month that was not checked with its reason, at its search; the campsite that was not
-        // matched), in the shared words. What the service raises only as a warning never reaches this console: the dates'
-        // note, the further attempts and the marker (characterization: a later pull request carries them here)
+        // matched), in the shared words. Since v0.6.0's PR 2 (PS-03) it also says what the unattended monitoring writes as
+        // warnings: the start's note about the search's dates, as a warning in words, and the marker that could not be
+        // removed, with the check. A request that is tried again is said only while its check searches (the controller's
+        // own test sees it there); the status asked for after the check no longer has it
         [Test]
-        public void OneCheckOfTheSharedScenario_SaysTheMonthNotCheckedAndTheCampsiteNotMatched_ButNoneOfTheWarningsTheControllerDoesNotKeep()
+        public void OneCheckOfTheSharedScenario_SaysTheMonthNotCheckedAndTheCampsiteNotMatched_AndTheDatesNoteAndTheMarkerTheUnattendedMonitoringWarnsOf()
         {
             WriteSettings();
             ParityRun.WriteCampground(CachePath);
@@ -1524,11 +1526,16 @@ namespace CampertronUnitTests.function.Interactive
             string MonthB = ResultText.Month(ParityRun.MonthB);
             Assert.That(Check.Searches.Single(S => S.Title == ParityRun.SearchName).MonthsText, Does.Contain("Not checked: " + MonthB));
             Assert.That(Shown, Does.Not.Contain(MonthB), "the month is counted with its reason, not named");
-            //what the service raised as a warning only: not on this console
+            //what the service raises as a warning only, since v0.6.0's PR 2 on this console too
             Assert.That(Requested.Count(Url => ParityRun.MonthOf(Url) == ParityRun.MonthB), Is.EqualTo(3), "two further attempts were made");
-            Assert.That(Shown, Does.Not.Contain(ParityRun.DateNote).And.Not.Contain("is not a date"), "the search's dates");
-            Assert.That(Shown, Does.Not.Contain("retrying in").And.Not.Contain("Heavy traffic at recreation.gov"), "the further attempts");
-            Assert.That(Shown, Does.Not.Contain("could not be removed"), "the marker that could not be removed");
+            //(the terminal's lines as one text: a long sentence is wrapped to the terminal's width)
+            string Flat = string.Join(" ", Terminal.Written.Select(Line => Line.Text.Trim()).Where(Text => Text.Length > 0));
+            Assert.That(Flat, Does.Contain("Warning: " + ParityRun.DateNote), "the search's dates: the start's note, its severity in words, wherever the state is shown");
+            Assert.That(Check.HistoryNotRemoved, Is.EqualTo(NotificationHistory.NotRemovedText(1)));
+            Assert.That(Flat, Does.Contain(Check.CampsitesNotMatched + " " + NotificationHistory.NotRemovedText(1)),
+                "the marker that could not be removed: last in the check's own sentence");
+            Assert.That(Shown, Does.Not.Contain("retrying in").And.Not.Contain("Heavy traffic at recreation.gov").And.Not.Contain(MonitoringWording.RetryingLabel),
+                "the further attempts lasted only while the check searched: the state asked for afterwards has no notice of them");
             Assert.That(File.Exists(Path.Join(Marker, "kept.txt")), Is.True, "the marker is kept");
             Assert.That(Emails, Is.EquivalentTo(new[] { ParityRun.SearchName, ParityRun.DatesName }), "both searches' openings were sent (to the recorder)");
         }

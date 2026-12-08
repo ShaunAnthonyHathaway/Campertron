@@ -20,9 +20,12 @@ namespace CampertronGUITests
     // it to differ from the interactive console and the web UI (PS-01, PS-02, PS-03, PS-09), or holds it to the scenario all
     // three interfaces are given (ParityRun: one manual search and one monitoring check, the same answers), by meaning and
     // never by a layout. A test whose comment says "characterization" pins a behavior a later pull request of v0.6.0 changes
-    // on purpose (PR 2: the automatic refresh at the start and the monitoring's warnings; PR 3: Revert); it is then changed
-    // with that pull request, not weakened here. Nothing is refreshed or downloaded: the start's loader is the test's (as
-    // StartupTests'), recreation.gov is answered in memory and an email is recorded, never sent (DesktopMonitoringTestBase).
+    // on purpose (PR 3: Revert); it is then changed with that pull request, not weakened here. PR 2 changed the tests of the
+    // automatic refresh at the start (PS-02: shown, cancelable until the installation, never a failed start) and of the
+    // monitoring's warnings (PS-03: the start's notes, a request tried again, the marker) to the corrected behavior.
+    // Nothing is refreshed or downloaded: the start's loader is the test's (as StartupTests'), its automatic refresh the
+    // refresh tests' faked one (TestRefresh), recreation.gov is answered in memory and an email is recorded, never sent
+    // (DesktopMonitoringTestBase).
     // The automatic restart and Beam (PS-05) are BeamCardTests', the guided setup's scenario GuidedSetupTabTests', the
     // export for another interface's import TransferCardTests': each needs its class's own fixture.
     [NonParallelizable]
@@ -86,15 +89,13 @@ namespace CampertronGUITests
         // the installed campground data in the test's settings folder (the fixture's small database), before the window opens
         private void InstallCampgroundData() => File.Copy(GuiTestEnvironment.DbFile, Folders.In("RecreationDotOrg.db"), overwrite: true);
 
-        // PS-02, characterization (v0.6.0's PR 2 makes the start's automatic refresh visible). The desktop GUI's start runs
-        // Load.GetConfig on a worker, and that call is what refreshes the campground data when autoRefresh is on and the
-        // interval has passed (the unit suite pins Load's own decision). Whatever that call does, and however long, the
-        // window says one thing: "Preparing campground data…" with an indeterminate bar and the first start's sentence about
-        // unpacking. It names no refresh and no download, shows no progress of one and offers no action at all: nothing to
-        // cancel, stop or retry. The tabs are not there. StartupTests.WhilePreparing_ShowsProgress_HidesTheTabs_AndRunsNoDatabaseQuery
-        // pins the card and the hidden tabs; this adds what a person waiting for a refresh is, and is not, told and offered
+        // PS-02. A start whose loader refreshes nothing (no automatic refresh is due: autoRefresh is off or the interval has
+        // not passed; the unit suite pins Load's own decision) says what it always said: "Preparing campground data…" with
+        // an indeterminate bar and the first start's sentence about unpacking. It names no refresh and no download and
+        // offers no action, because none runs. The tabs are not there.
+        // StartupTests.WhilePreparing_ShowsProgress_HidesTheTabs_AndRunsNoDatabaseQuery pins the card and the hidden tabs
         [AvaloniaTest]
-        public void WhileTheStartsLoaderRuns_TheWindowSaysOnlyPreparing_NamesNoRefresh_AndOffersNothingToCancel()
+        public void WhileTheStartsLoaderRuns_WithoutARefresh_TheWindowSaysOnlyPreparing_NamesNoRefresh_AndOffersNothingToCancel()
         {
             using var Gate = new ManualResetEventSlim(false);
             Gates.Add(Gate);
@@ -117,61 +118,335 @@ namespace CampertronGUITests
             Assert.That(Said, Does.Contain("Preparing campground data…"));
             Assert.That(Said, Does.Contain("The first start unpacks Campertron's copy of the recreation.gov campground list. This can take a moment."));
             Assert.That(Said.Where(T => T.Contains("refresh", StringComparison.OrdinalIgnoreCase) || T.Contains("download", StringComparison.OrdinalIgnoreCase)), Is.Empty,
-                "today the window names no refresh and no download while its start may be running one");
-            Assert.That(Named<ProgressBar>(Status, "PreparingProgress").IsIndeterminate, Is.True, "no progress of a refresh: a bar without a value");
-            Assert.That(Window.GetVisualDescendants().OfType<Button>().Where(B => B.IsEffectivelyVisible), Is.Empty, "no action at all: nothing cancels or stops what the start does");
+                "no refresh runs, so the window names none");
+            Assert.That(Named<ProgressBar>(Status, "PreparingProgress").IsIndeterminate, Is.True);
+            Assert.That(Window.GetVisualDescendants().OfType<Button>().Where(B => B.IsEffectivelyVisible), Is.Empty, "no action: nothing runs that could be canceled");
+            Assert.That(ViewModel.StartupRefresh.IsRunning, Is.False);
             Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.False, "no tab can be used meanwhile");
             Assert.That(ViewModel.Retry(), Is.False, "nor is another attempt started while one runs");
-            Assert.That(ViewModel.HoldsClose(true), Is.False, "the window's close is not held: closing it is the only way out");
+            Assert.That(ViewModel.HoldsClose(true), Is.False, "the window's close is not held");
             Assert.That(Fingerprint(Folders.Config), Is.EqualTo(Before), "the window writes nothing while it waits");
 
             Gate.Set();
             WaitForState(ViewModel, StartupState.Ready);
             Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.True, "a loader that completes: started as always");
+            Assert.That((ViewModel.StartupRefresh.Runs, ViewModel.StartupRefresh.HasNotice), Is.EqualTo((0, false)), "no automatic refresh ran and nothing is said of one");
             Assert.That(ViewModel.Monitoring!.Controller.View().Generation, Is.Zero, "and nothing monitors by itself");
         }
 
-        // PS-02, characterization (v0.6.0's PR 2: a failed automatic refresh no longer fails the desktop GUI's start). A
-        // failure of the automatic refresh reaches the start as the exception Load.GetConfig rethrows (the console's refresh
-        // rethrows the service's error for a failed download). Today that is a failed start like any other: no tabs, though
-        // the installed campground data is there and untouched; the card's heading and advice speak of a settings file that
-        // can't be read, not of a refresh; Try again runs the loader, and so the refresh, again
+        // The window with a start whose automatic refresh is due. Load.GetConfig decides that (the unit suite's
+        // AutoRefreshStartPathTests: the database existed, autoRefresh is on, the interval has passed) and then hands the
+        // loaded settings to the window's refresh; this loader does the same with the test's settings, as often as it is
+        // asked to load. The refresh itself is the refresh tests' faked one: nothing is downloaded
+        private (MainWindow Window, MainWindowViewModel ViewModel) StartWithADueRefresh(TestRefresh Refresh, Action<int>? AfterTheRefresh = null)
+        {
+            int Loads = 0;
+            var Model = new MainWindowViewModel(() => throw new AssertionException("the loader with the start's refresh is the one used"), null, null, Refresh.Seams(), MonitoringSeams(), null)
+            {
+                LoadWithStartRefresh = StartRefresh =>
+                {
+                    int Load = Interlocked.Increment(ref Loads);
+                    CampertronInternalConfig Config = Loaded();
+                    Config.GeneralConfig = new GeneralConfig { OutputTo = OutputType.Console, AutoRefresh = true, RefreshRidbDataDayInterval = 30, LastRidbDataRefresh = LongAgo };
+                    StartsSettings = Config;
+                    StartRefresh?.Invoke(Config);
+                    AfterTheRefresh?.Invoke(Load);
+                    return Config;
+                }
+            };
+            var (Window, ViewModel) = ShowMainWindow(Model);
+            Opened.Add(Window);
+            return (Window, ViewModel);
+        }
+
+        // The settings folder after a start that went on to the ready window: every file that was there is as it was (the
+        // installed campground database and the settings files, byte for byte and by their time), and nothing is new but the
+        // two files SQLite keeps beside a database the ready window reads
+        private void AssertNothingOfTheFolderChanged(Dictionary<string, string> Before)
+        {
+            Dictionary<string, string> After = Fingerprint(Folders.Config);
+            Assert.That(After.Where(F => Before.ContainsKey(F.Key)).ToDictionary(F => F.Key, F => F.Value), Is.EqualTo(Before),
+                "the installed campground data and the settings files are as they were");
+            Assert.That(After.Keys.Except(Before.Keys), Is.SubsetOf(new[] { "RecreationDotOrg.db-shm", "RecreationDotOrg.db-wal" }),
+                "nothing new but SQLite's own files beside the database");
+        }
+
+        private static readonly DateTime LongAgo = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        // the settings the last start loaded and went on with
+        private volatile CampertronInternalConfig? StartsSettings;
+
+        private static RidbRefreshResult RefreshEnded(RidbRefreshOutcome Outcome, bool Installed = false, Exception? Error = null, bool CancelRequested = false) =>
+            new RidbRefreshResult(Outcome, Installed ? RidbRefreshStage.Completed : RidbRefreshStage.Downloading, Installed, Installed ? TestRefresh.Now : null, TimeSpan.FromSeconds(1),
+                RidbRefreshResult.NoProblems, null, Error, CancelRequested);
+
+        // the fake refresh's progress reaches the window: the first snapshot at once, a later one after the gate's interval
+        private static void Report(MainWindow Window, TestRefresh Refresh, RidbRefreshStage Stage, long? Done, long? Total, bool CanCancel)
+        {
+            Refresh.Time.Advance(TimeSpan.FromSeconds(1));
+            Refresh.Send(Stage, Done, Total, CanCancel);
+            Dispatcher.UIThread.RunJobs();
+            Refresh.Timers.FireOnce();
+            Dispatcher.UIThread.RunJobs();
+            Window.UpdateLayout();
+        }
+
+        // PS-02. While the start's automatic refresh runs, the window says so: that the campground data is being refreshed
+        // automatically and why, what that does and how long it can take, the refresh's stage in the shared words (a polite
+        // live region) and its counts where their total is known, and Cancel. The refresh runs off the UI thread on the
+        // settings and cache folders the start loaded. From the cache step on (the installation's boundary, the refresh's
+        // own rule, as in Settings > System) Cancel is unavailable and the window says the refresh finishes safely. A
+        // refresh that succeeds is followed by the start as always, with nothing left to say
         [AvaloniaTest]
-        public void ALoaderThatFailsAsAFailedAutomaticRefreshWould_FailsTheStart_WithoutTabs_ThoughTheInstalledDataIsUntouched()
+        public void WhileTheStartsAutomaticRefreshRuns_TheWindowSaysSo_ShowsItsStage_OffersCancelUntilTheInstallation_AndThenStartsAsAlways()
+        {
+            InstallCampgroundData();
+            var Refresh = new TestRefresh();
+            int UiThread = Environment.CurrentManagedThreadId;
+            var (Window, ViewModel) = StartWithADueRefresh(Refresh);
+            Assert.That(Refresh.WaitForCall(), Is.True, "the start's automatic refresh ran");
+            Dispatcher.UIThread.RunJobs();
+            Window.UpdateLayout();
+            StartupRefreshViewModel Auto = ViewModel.StartupRefresh;
+            StartupStatusView Status = Named<StartupStatusView>(Window, "StartupStatus");
+
+            // it is the library's refresh on the start's own folders, off the UI thread
+            Assert.That((Refresh.Request!.ConfigPath, Refresh.Request.CachePath, Refresh.Request.InContainer), Is.EqualTo((Folders.Config, Folders.Cache, false)));
+            Assert.That(Refresh.Thread, Is.Not.EqualTo(UiThread));
+            Assert.That(Refresh.Progress, Is.Not.Null);
+
+            // shown: what runs and why, in words; no tab meanwhile
+            Assert.That(ViewModel.State, Is.EqualTo(StartupState.Preparing));
+            Assert.That(Auto.IsRunning, Is.True);
+            List<string> Said = Shown(Window);
+            Assert.That(Said, Does.Contain("Preparing campground data…"));
+            Assert.That(Said, Does.Contain(StartupRefreshViewModel.RunningHeading).And.Contain(StartupRefreshViewModel.Explanation));
+            Assert.That(StartupRefreshViewModel.RunningHeading, Is.EqualTo("Refreshing the campground data automatically…"));
+            Assert.That(StartupRefreshViewModel.Explanation, Does.Contain("autoRefresh").And.Contain("about 570 MB").And.Contain("You can cancel until the new data is being installed"));
+            Assert.That(Said, Has.None.StartWith("The first start unpacks"), "the first start's sentence is not this start's");
+            TextBlock Stage = Named<TextBlock>(Status, "StartupRefreshStatus");
+            Assert.That(Stage.Text, Is.EqualTo("Refreshing the campground data: starting."));
+            Assert.That(AutomationProperties.GetLiveSetting(Stage), Is.EqualTo(AutomationLiveSetting.Polite), "a screen reader hears each stage");
+            Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.False);
+
+            // Cancel is offered, by name, and is the only action
+            Button Cancel = Named<Button>(Status, "StartupRefreshCancelButton");
+            Assert.That(Window.GetVisualDescendants().OfType<Button>().Where(B => B.IsEffectivelyVisible), Is.EqualTo(new[] { Cancel }));
+            Assert.That((Cancel.Content, Cancel.IsEffectivelyEnabled, AutomationProperties.GetName(Cancel)), Is.EqualTo(((object)"Cancel", true, StartupRefreshViewModel.CancelName)));
+            Assert.That(AutomationProperties.GetHelpText(Cancel), Is.EqualTo(StartupRefreshViewModel.CancelHelp));
+
+            // its stage and counts as they come, in the refresh's own words
+            Report(Window, Refresh, RidbRefreshStage.Downloading, 5_000_000, 570_000_000, true);
+            Assert.That(Stage.Text, Is.EqualTo("Refreshing the campground data: downloading the campground data from Recreation.gov."));
+            TextBlock Count = Named<TextBlock>(Status, "StartupRefreshCount");
+            Assert.That((Count.IsEffectivelyVisible, Count.Text), Is.EqualTo((true, RefreshWording.Count(new RidbRefreshProgress(1, RidbRefreshStage.Downloading, true, 5_000_000, 570_000_000)))));
+            Assert.That(Count.Text, Does.EndWith(" downloaded"));
+            Assert.That(Cancel.IsEffectivelyEnabled, Is.True);
+
+            // from the cache step on the new data is being installed: Cancel is unavailable, and a cancel does nothing
+            Report(Window, Refresh, RidbRefreshStage.ClearingCache, null, null, false);
+            Assert.That(Stage.Text, Is.EqualTo("Clearing the cache. " + RefreshWording.FinishingText));
+            Assert.That((Auto.CanCancel, Cancel.IsEffectivelyEnabled, Count.IsEffectivelyVisible), Is.EqualTo((false, false, false)));
+            Auto.Cancel();
+            Assert.That((Refresh.Token.IsCancellationRequested, Auto.IsCanceling), Is.EqualTo((false, false)), "nothing is canceled once the installation began");
+            Assert.That(ViewModel.State, Is.EqualTo(StartupState.Preparing), "and the start waits for it");
+
+            // the refresh succeeded: the start goes on with the refreshed data and says nothing more
+            Refresh.Finish(RefreshEnded(RidbRefreshOutcome.Refreshed, Installed: true));
+            WaitForState(ViewModel, StartupState.Ready);
+            Window.UpdateLayout();
+            Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.True);
+            Assert.That((Auto.IsRunning, Auto.HasNotice, Auto.Runs, Refresh.Calls), Is.EqualTo((false, false, 1, 1)));
+            Assert.That(Named<Border>(Window, "StartupRefreshNotice").IsVisible, Is.False);
+            Assert.That(Shown(Window).Where(T => T.Contains("automatic refresh", StringComparison.OrdinalIgnoreCase)), Is.Empty);
+            Assert.That(StartsSettings!.GeneralConfig!.LastRidbDataRefresh, Is.EqualTo(TestRefresh.Now), "the start goes on with the refresh's time");
+            Assert.That(ViewModel.SystemSettings.CampgroundData!.IsRestarting, Is.False, "nothing restarts: the tabs read the refreshed data for the first time");
+            Assert.That(ViewModel.Monitoring!.Controller.View().Generation, Is.Zero, "and nothing monitors by itself");
+        }
+
+        // PS-02. An automatic refresh that fails does not fail the start. The window opens with every tab, on the campground
+        // data that was installed (nothing of it or of the settings folder is touched by the window), and says above the
+        // tabs, as a warning in fixed words, that the automatic refresh did not finish, the refresh's own reason, that the
+        // campground data was not changed and where a refresh can be started by hand. It is not the settings files' advice,
+        // names no file, folder or server's text, does not call the data current, and promises nothing of another attempt.
+        // Nothing is tried again: Try again is for a failed start, and this start did not fail. Dismiss hides the notice
+        [AvaloniaTest]
+        public void AnAutomaticRefreshThatFails_DoesNotFailTheStart_TheWindowOpensOnTheInstalledData_AndSaysSoAsAWarning()
         {
             const string Failure = "No such host is known. (ridb.recreation.gov.invalid:443)";
-            int Calls = 0;
             InstallCampgroundData();
             Dictionary<string, string> Before = Fingerprint(Folders.Config);
-            var (Window, ViewModel) = Start(() =>
-            {
-                if (Interlocked.Increment(ref Calls) == 1)
-                {
-                    throw new HttpRequestException(Failure);
-                }
-                return Loaded();
-            });
-            WaitForState(ViewModel, StartupState.Failed);
-            Window.UpdateLayout();
+            var Refresh = new TestRefresh();
+            var (Window, ViewModel) = StartWithADueRefresh(Refresh);
+            Assert.That(Refresh.WaitForCall(), Is.True);
+            Refresh.Finish(RefreshEnded(RidbRefreshOutcome.DownloadFailed, Error: new HttpRequestException(Failure)));
+            WaitForState(ViewModel, StartupState.Ready);
+            Resize(Window, 1600, 1200);
+            Settle(Window);
+            StartupRefreshViewModel Auto = ViewModel.StartupRefresh;
 
-            Assert.That(ViewModel.ErrorMessage, Is.EqualTo(Failure), "the exception's own message");
-            Assert.That(ViewModel.ReactiveViewModel, Is.Null);
-            Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.False, "no tabs: the start failed");
-            Assert.That((ViewModel.Settings, ViewModel.Searches, ViewModel.Results, ViewModel.Monitoring), Is.EqualTo(((object?)null, (object?)null, (object?)null, (object?)null)),
-                "nothing of the application is made, though the installed data could serve it");
-            StartupStatusView Status = Named<StartupStatusView>(Window, "StartupStatus");
-            Assert.That(Named<TextBlock>(Status, "ErrorHeading").Text, Is.EqualTo("Campertron couldn't prepare its campground data"));
-            Assert.That(Named<TextBlock>(Status, "ErrorAdviceText").Text, Does.StartWith("This usually means that a settings file in this folder, General.yaml or Email.yaml, can't be read."),
-                "the advice is the settings files': it names no refresh");
-            Assert.That(Shown(Window).Where(T => T.Contains("refresh", StringComparison.OrdinalIgnoreCase)), Is.Empty);
+            // the start went on: everything of the application is there, nothing of a failed start
+            Assert.That((ViewModel.IsFailed, ViewModel.ErrorMessage), Is.EqualTo((false, (string?)null)));
+            Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.True);
+            Assert.That(Named<StartupStatusView>(Window, "StartupStatus").IsVisible, Is.False);
+            Assert.That(new object?[] { ViewModel.Settings, ViewModel.Searches, ViewModel.Results, ViewModel.Monitoring }, Has.None.Null);
+            Assert.That(ViewModel.Retry(), Is.False, "the start did not fail: there is nothing to try again");
+            Assert.That((Auto.Runs, Refresh.Calls), Is.EqualTo((1, 1)), "one attempt, never repeated");
+            Assert.That(Auto.LastResult!.Outcome, Is.EqualTo(RidbRefreshOutcome.DownloadFailed));
+
+            // the installed data and the settings are as they were, and the start's settings took no refresh time
             Assert.That(File.Exists(Folders.In("RecreationDotOrg.db")), Is.True);
-            Assert.That(Fingerprint(Folders.Config), Is.EqualTo(Before), "the installed campground data and the settings files are as they were");
+            AssertNothingOfTheFolderChanged(Before);
+            Assert.That(StartsSettings!.GeneralConfig!.LastRidbDataRefresh, Is.EqualTo(LongAgo));
 
-            // Try again is the whole start again: the loader, and with it whatever it refreshes
+            // the notice: a warning above the tabs, in fixed words
+            const string Expected = "The automatic refresh of the campground data at this start did not finish. The download from Recreation.gov failed. Check the internet connection "
+                + "and try again. The campground data was not changed. Campertron opened with the campground data it already had. To refresh it yourself, use "
+                + "Settings > System > Campground data.";
+            Assert.That((Auto.HasNotice, Auto.NoticeSeverity, Auto.NoticeText), Is.EqualTo((true, MessageSeverity.Warning, Expected)));
+            Border Notice = Named<Border>(Window, "StartupRefreshNotice");
+            TextBlock Text = Named<TextBlock>(Window, "StartupRefreshNoticeText");
+            Assert.That((Notice.IsEffectivelyVisible, Text.IsEffectivelyVisible, Text.Text), Is.EqualTo((true, true, Expected)));
+            Assert.That(AutomationProperties.GetLiveSetting(Text), Is.EqualTo(AutomationLiveSetting.Polite));
+            SeverityBlock Block = Text.GetVisualAncestors().OfType<SeverityBlock>().First();
+            Assert.That(Block.Severity, Is.EqualTo(MessageSeverity.Warning), "its severity in the block's label and icon, never by color alone (ER-35)");
+            Assert.That(Notice.Bounds.Bottom, Is.LessThanOrEqualTo(Named<TabControl>(Window, "MainTabControl").Bounds.Top + 0.5), "above the tabs");
+            Assert.That(Expected, Has.Length.LessThan(400), "bounded");
+            Assert.That(Expected, Does.Not.Contain(Failure).And.Not.Contain("ridb.recreation.gov.invalid").And.Not.Contain(Folders.Config), "no server's text, no folder");
+            Assert.That(Expected, Does.Not.Contain("settings file").And.Not.Contain("General.yaml").And.Not.Contain("Email.yaml"), "not the settings files' advice");
+            Assert.That(Expected, Does.Not.Contain("up to date").And.Not.Contain("is current").And.Not.Contain("will work").And.Not.Contain("fixes"), "no claim about the data's age or a retry's success");
+
+            // Dismiss hides it; nothing else changes
+            Button Dismiss = Named<Button>(Window, "StartupRefreshDismissButton");
+            Assert.That((Dismiss.Content, Dismiss.IsEffectivelyEnabled), Is.EqualTo(((object)"Dismiss", true)));
+            Dismiss.Command!.Execute(null);
+            Settle(Window);
+            Assert.That((Auto.HasNotice, Notice.IsVisible), Is.EqualTo((false, false)));
+            Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.True);
+            Assert.That(ViewModel.Monitoring!.Controller.View().Generation, Is.Zero, "nothing monitors by itself");
+        }
+
+        // PS-02: real cancellation, by the manual refresh's own rule. Cancel asks the refresh to stop (its token; the
+        // service stops at its next checkpoint and removes what it downloaded); the window says it is canceling; when the
+        // refresh has stopped, the start goes on with the installed data and says, as information, that the automatic
+        // refresh was canceled and the campground data not changed. A second Cancel changes nothing
+        [AvaloniaTest]
+        public void Cancel_StopsTheStartsAutomaticRefresh_AndTheStartGoesOnWithTheInstalledData_SayingItWasCanceled()
+        {
+            InstallCampgroundData();
+            Dictionary<string, string> Before = Fingerprint(Folders.Config);
+            var Refresh = new TestRefresh();
+            var (Window, ViewModel) = StartWithADueRefresh(Refresh);
+            Assert.That(Refresh.WaitForCall(), Is.True);
+            Dispatcher.UIThread.RunJobs();
+            Window.UpdateLayout();
+            StartupRefreshViewModel Auto = ViewModel.StartupRefresh;
+            Report(Window, Refresh, RidbRefreshStage.Downloading, 1_000_000, null, true);
+            Refresh.FinishWhenCanceled();
+            Button Cancel = Named<Button>(Named<StartupStatusView>(Window, "StartupStatus"), "StartupRefreshCancelButton");
+            Assert.That(Refresh.Token.IsCancellationRequested, Is.False);
+
+            Cancel.Command!.Execute(null);
+
+            Assert.That(Refresh.Token.IsCancellationRequested, Is.True, "the refresh was asked to stop");
+            Assert.That((Auto.IsCanceling, Auto.CanCancel, Auto.CancelLabel, Auto.StatusText), Is.EqualTo((true, false, "Canceling…", RefreshWording.CancelingText)));
+            Auto.Cancel();
+            WaitForState(ViewModel, StartupState.Ready);
+            Settle(Window);
+
+            Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.True, "the start went on");
+            Assert.That(Auto.LastResult!.Outcome, Is.EqualTo(RidbRefreshOutcome.Canceled));
+            Assert.That((Auto.NoticeSeverity, Auto.NoticeText), Is.EqualTo((MessageSeverity.Info,
+                "The automatic refresh of the campground data at this start was canceled. The campground data was not changed: Campertron opened with the campground data it already had.")));
+            Assert.That(Named<TextBlock>(Window, "StartupRefreshNoticeText").IsEffectivelyVisible, Is.True);
+            AssertNothingOfTheFolderChanged(Before);
+            Assert.That((Auto.Runs, Refresh.Calls), Is.EqualTo((1, 1)));
+        }
+
+        // PS-02: at most one automatic refresh in a process. When the start fails for a reason of its own after a refresh
+        // that did not finish (here: the loader throws afterwards), it is a failed start as always, and Try again loads
+        // again but refreshes nothing: no second download behind the person's back. What the refresh left to say is kept
+        [AvaloniaTest]
+        public void TryAgainAfterAStartThatFailedForItsOwnReason_RunsNoSecondAutomaticRefresh()
+        {
+            InstallCampgroundData();
+            var Refresh = new TestRefresh();
+            var Loads = new List<int>();
+            var (Window, ViewModel) = StartWithADueRefresh(Refresh, Load =>
+            {
+                lock (Loads)
+                {
+                    Loads.Add(Load);
+                }
+                if (Load == 1)
+                {
+                    throw new InvalidDataException("a settings file can't be read");
+                }
+            });
+            Assert.That(Refresh.WaitForCall(), Is.True);
+            Refresh.Finish(RefreshEnded(RidbRefreshOutcome.DownloadTimedOut, Error: new TimeoutException("stalled")));
+            WaitForState(ViewModel, StartupState.Failed);
+            Assert.That(ViewModel.ErrorMessage, Is.EqualTo("a settings file can't be read"), "the start's own failure, as always");
+            Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.False);
+
             Assert.That(ViewModel.Retry(), Is.True);
             WaitForState(ViewModel, StartupState.Ready);
-            Assert.That(Volatile.Read(ref Calls), Is.EqualTo(2));
+            Settle(Window);
+
+            Assert.That(Loads, Is.EqualTo(new[] { 1, 2 }), "Try again loaded again");
+            Assert.That((ViewModel.StartupRefresh.Runs, Refresh.Calls), Is.EqualTo((1, 1)), "and refreshed nothing a second time");
+            Assert.That(ViewModel.StartupRefresh.NoticeText, Does.StartWith(StartupRefreshViewModel.NotFinished + "The download from Recreation.gov stopped responding"));
             Assert.That(Named<TabControl>(Window, "MainTabControl").IsVisible, Is.True);
+        }
+
+        // PS-02: the window's close while the automatic refresh can still stop cancels it, as a manual refresh's close does;
+        // the startup's worker ends (Program.Main waits for it), and nothing of the closed window changes afterwards
+        [AvaloniaTest]
+        public void ClosingTheWindowWhileTheAutomaticRefreshRuns_CancelsIt_AndTheStartupsWorkerEnds()
+        {
+            InstallCampgroundData();
+            var Refresh = new TestRefresh();
+            var (Window, ViewModel) = StartWithADueRefresh(Refresh);
+            Assert.That(Refresh.WaitForCall(), Is.True);
+            Dispatcher.UIThread.RunJobs();
+            Refresh.FinishWhenCanceled();
+            Assert.That(ViewModel.HoldsClose(true), Is.False, "the close is not held");
+
+            Window.Close();
+
+            Assert.That(Refresh.Token.IsCancellationRequested, Is.True, "the refresh was asked to stop");
+            Assert.That(ViewModel.PendingPreparation.Wait(Long), Is.True, "the startup's worker ended");
+            Dispatcher.UIThread.RunJobs();
+            Assert.That((ViewModel.StartupRefresh.HasNotice, ViewModel.State), Is.EqualTo((false, StartupState.Preparing)), "nothing of the closed window changes");
+        }
+
+        // PS-02: what the window says after an automatic refresh, by its end. Fixed words from the refresh's own result:
+        // nothing after a success; information after a cancel; a warning otherwise, which says whether the campground data
+        // was changed (it never calls data it did not install new). An unexpected problem is named by its type only
+        [Test]
+        public void TheNoticeAfterAnAutomaticRefresh_IsTheRefreshsOwnResultInFixedWords_ByItsEnd()
+        {
+            Assert.That(StartupRefreshViewModel.Notice(RefreshEnded(RidbRefreshOutcome.Refreshed, Installed: true)), Is.Null);
+            Assert.That(StartupRefreshViewModel.Notice(RefreshEnded(RidbRefreshOutcome.Refreshed, Installed: true, CancelRequested: true)), Is.Null, "a cancel that came too late: the data was refreshed");
+            Assert.That(StartupRefreshViewModel.Notice(RefreshEnded(RidbRefreshOutcome.Canceled, CancelRequested: true))!.Value.Severity, Is.EqualTo(MessageSeverity.Info));
+
+            (string Severity, string Text) Without = StartupRefreshViewModel.Notice(RefreshEnded(RidbRefreshOutcome.RefreshedWithoutTimestamp, Installed: true))!.Value;
+            Assert.That(Without, Is.EqualTo((MessageSeverity.Warning, "The automatic refresh of the campground data at this start: The campground data was refreshed, but Campertron couldn't "
+                + "record the date in General.yaml, so it may refresh again when it starts.")));
+            Assert.That(StartupRefreshViewModel.Notice(RefreshEnded(RidbRefreshOutcome.InstalledButCheckFailed, Installed: true))!.Value.Text,
+                Does.StartWith(StartupRefreshViewModel.EndedWith + "The new campground data was installed, but").And.Not.Contain("already had"), "installed data is never called the data it had");
+
+            string Secret = Path.Join(Folders.Config, "General.yaml");
+            foreach (RidbRefreshOutcome Outcome in new[] { RidbRefreshOutcome.AnotherRefreshRunning, RidbRefreshOutcome.DownloadFailed, RidbRefreshOutcome.DownloadTimedOut,
+                RidbRefreshOutcome.ExtractionFailed, RidbRefreshOutcome.ImportFailed, RidbRefreshOutcome.ValidationFailed, RidbRefreshOutcome.StorageFailed,
+                RidbRefreshOutcome.InstallationFailed, RidbRefreshOutcome.Unexpected })
+            {
+                (string Severity, string Text) = StartupRefreshViewModel.Notice(RefreshEnded(Outcome, Error: new IOException("could not write " + Secret)))!.Value;
+                Assert.That(Severity, Is.EqualTo(MessageSeverity.Warning), Outcome.ToString());
+                Assert.That(Text, Does.StartWith(StartupRefreshViewModel.NotFinished).And.Contain("The campground data was not changed.").And.EndWith(StartupRefreshViewModel.WentOn), Outcome.ToString());
+                Assert.That(Text, Does.Not.Contain(Secret).And.Not.Contain("could not write").And.Not.Contain(Folders.Config), Outcome + ": no message, no path");
+                Assert.That(Text, Has.Length.LessThan(500), Outcome + ": bounded");
+            }
+            Assert.That(StartupRefreshViewModel.Notice(RefreshEnded(RidbRefreshOutcome.Unexpected, Error: new IOException(Secret)))!.Value.Text, Does.Contain("an unexpected problem (IOException)"));
         }
 
         // ---- PS-09: Revert in the Settings tab ----
@@ -375,16 +650,15 @@ namespace CampertronGUITests
         // checked fails for this reason instead; the bound is the same three requests)
         private const string HeavyTraffic = "{\"message\":\"We are currently experiencing heavy traffic on our site. Please try again.\"}";
 
-        // PS-03, characterization (v0.6.0's PR 2 shows the monitoring's warnings in the desktop GUI and the web UI). One check
-        // of the desktop GUI's monitoring over the shared scenario's search and answers. The Monitoring tab shows the check's
-        // summary with its new openings and the sent email, that one month was not checked and why, and the campground-data
-        // warning; the search's own line says some months were not checked; the rows are the manual search's rows (a first
-        // check: every opening is new). What it does NOT show: which month was not checked (the Results tab names it), and
-        // any warning the monitoring service raises while it checks: its notice before each retry ("…; retrying in …")
-        // and its warning that names the month. The desktop's controller takes the check's report and the deliveries only;
-        // a warning event has no place in it, so the person sees none of their words (the console prints them)
+        // PS-03. One check of the desktop GUI's monitoring over the shared scenario's search and answers. The Monitoring tab
+        // shows the check's summary with its new openings and the sent email, that one month was not checked and why, and
+        // the campground-data warning; the search's own line says some months were not checked; the rows are the manual
+        // search's rows (a first check: every opening is new). It does not name the month (the Results tab does; the month
+        // travels with the check's report, never as the service's warning text, which names the search first). Once the
+        // check has ended, no notice of a request tried again is left: that notice lasts while its check searches (the next
+        // test), and this search has no note about its dates and no marker to warn of
         [AvaloniaTest]
-        public void TheSharedMonitoringCheck_ThroughTheMonitoringTab_ShowsItsSummaryAndTheMonthNotChecked_ButNoneOfTheServicesWarnings()
+        public void TheSharedMonitoringCheck_ThroughTheMonitoringTab_ShowsItsSummaryAndTheMonthNotChecked_AndNoNoticeIsLeftOnceTheCheckHasEnded()
         {
             Folders.Write(ParityRun.SearchFile, ParityRun.SearchText());
             ParityRun.WriteCampground(Folders.Cache);
@@ -422,13 +696,14 @@ namespace CampertronGUITests
                 Assert.That(RowSentences(Manual.Rows).Where(S => !Said.Any(T => T.Contains(S, StringComparison.Ordinal))), Is.Empty, "each of them on the screen");
                 Assert.That(Shown(Window).Where(T => T.Contains(ParityRun.Stranger, StringComparison.Ordinal)), Is.Empty, "the unmatched campsite is counted, never shown");
 
-                // not shown: which month, the search's own state and month sentences, and every warning of the service
+                // not shown: which month, the search's own state and month sentences, and nothing of a request tried again any more
                 // the month as the shared layer writes it (the computer's own year and month pattern), never a spelling of the test's
                 string MonthB = ResultText.Month(ParityRun.MonthB);
                 Assert.That(Search.MonthsText, Does.Contain("Not checked: " + MonthB), "the check's report has the month");
                 Assert.That(All, Does.Not.Contain(MonthB), "the tab does not name it");
                 Assert.That(All, Does.Not.Contain(Search.StatusText).And.Not.Contain("Months checked"), "nor the search's state and months as the Results tab shows them");
-                Assert.That(All, Does.Not.Contain("retrying").And.Not.Contain("Heavy traffic at recreation.gov"), "no notice of a retry");
+                Assert.That(All, Does.Not.Contain("retrying").And.Not.Contain("Heavy traffic at recreation.gov"), "no notice of a retry is left: the check has ended");
+                Assert.That((Tab.IsRetrying, Tab.HasStartNotes), Is.EqualTo((false, false)), "nothing was said of this search's dates, and nothing is tried again now");
                 Assert.That(Said.Where(T => T.StartsWith("\"" + ParityRun.SearchName + "\":", StringComparison.Ordinal)), Is.Empty, "nor the service's warning for the month, which names the search first");
                 Assert.That((Tab.Notice, Tab.FailureText), Is.EqualTo(((string?)null, (string?)null)), "and nothing else stands in for them");
 
@@ -444,6 +719,95 @@ namespace CampertronGUITests
             }
             Assert.That(LockIsHeld(), Is.False);
         }
+        // PS-03 (v0.6.0's PR 2). What the unattended monitoring writes as warnings and the desktop GUI did not show, over the
+        // shared scenario's two searches (one whose dates hold a word that is no date) and a Camp.History marker that
+        // cannot be removed. In the Monitoring tab's status, as warnings in words: the start's note about the search's dates,
+        // for as long as this start is shown; and, while the check searches and a request is tried again, one notice of
+        // it (the service's own sentence with its time and the count of further attempts; a polite live region), gone when
+        // the check has reported. With the check: the marker that could not be removed, last in its summary. Nothing of
+        // the check itself changes
+        [AvaloniaTest]
+        public void TheMonitoringTab_ShowsTheStartsDatesNote_TheRequestTriedAgainWhileItsCheckSearches_AndTheMarkerWithTheCheck()
+        {
+            Folders.Write(ParityRun.SearchFile, ParityRun.SearchText());
+            Folders.Write(ParityRun.DatesFile, ParityRun.DatesSearchText());
+            string Marker = ParityRun.KeepAMarker(Folders.Config);
+            ParityRun.WriteCampground(Folders.Cache);
+            string MonthB = ResultText.Month(ParityRun.MonthB);
+            using var Third = new ManualResetEventSlim(false);
+            using var Go = new ManualResetEventSlim(false);
+            Gates.Add(Go);
+            int Asked = 0;
+            Answer = Url =>
+            {
+                if (ParityRun.MonthOf(Url) == ParityRun.MonthA)
+                {
+                    return ParityRun.MonthABody();
+                }
+                //the third request of the month that is tried again waits, so the window can be looked at meanwhile
+                if (Interlocked.Increment(ref Asked) == 3)
+                {
+                    Third.Set();
+                    Go.Wait(Long);
+                }
+                return HeavyTraffic;
+            };
+            var (Window, ViewModel) = ShowWindow();
+            ShowMonitoringTab(Window);
+            Resize(Window, 1600, 2400);
+            MonitoringViewModel Tab = ViewModel.MonitoringTab!;
+            Press(InTab<Button>(Window, "StartMonitoringButton").Command!);
+            try
+            {
+                WaitUntil(() => Third.IsSet, () => "the month was not asked for a third time");
+                Tab.Update();
+                Settle(Window);
+
+                // while the check searches: the start's note and the notice of the request that is tried again
+                TextBlock Notes = InTab<TextBlock>(Window, "MonitoringStartNotesText");
+                TextBlock Retrying = InTab<TextBlock>(Window, "MonitoringRetryingText");
+                Assert.That((Notes.IsEffectivelyVisible, Notes.Text), Is.EqualTo((true, ParityRun.DateNote)));
+                Assert.That(Retrying.IsEffectivelyVisible, Is.True);
+                Assert.That(Retrying.Text, Does.StartWith("Trying again. At 2026-11-26 09:30: Heavy traffic at recreation.gov (" + ParityRun.CampgroundName + ", " + MonthB + "); retrying in ")
+                    .And.EndWith(" 2 further attempts in this check so far."), "one notice: the latest, with the count");
+                Assert.That(AutomationProperties.GetLiveSetting(Retrying), Is.EqualTo(AutomationLiveSetting.Polite), "a screen reader hears it");
+                foreach (TextBlock Block in new[] { Notes, Retrying })
+                {
+                    Assert.That(Block.GetVisualAncestors().OfType<SeverityBlock>().First().Severity, Is.EqualTo(MessageSeverity.Warning), Block.Name + ": a warning in words and shape (ER-35)");
+                }
+                Assert.That(Tab.CheckSummary, Is.Null.Or.Empty, "the check has not reported yet");
+
+                Go.Set();
+                Waited.Await();
+                Waiting(ViewModel);
+                Tab.Update();
+                Settle(Window);
+
+                // the check has reported: nothing is tried again; the start's note stays; the marker is said with the check
+                Assert.That((Tab.IsRetrying, Retrying.IsEffectivelyVisible), Is.EqualTo((false, false)), "the notice lasted only while the check searched");
+                Assert.That((Notes.IsEffectivelyVisible, Notes.Text), Is.EqualTo((true, ParityRun.DateNote)), "the start's note lasts with the start");
+                Assert.That(Tab.CheckSummary, Does.StartWith("Check 1 at 2026-11-26 09:30: 2 searches, 5 new openings; 2 of 2 emails sent. 1 month was not checked (recreation.gov reported heavy traffic). ")
+                    .And.EndWith(" Camp.History: 1 marker of notified openings that are no longer available could not be removed; those openings are not notified again until a later check removes them."));
+                Assert.That(InTab<TextBlock>(Window, "CheckSummaryText").Text, Is.EqualTo(Tab.CheckSummary));
+                List<string> Said = Shown(TabView(Window));
+                Assert.That(Said.Where(T => T.Contains("retrying", StringComparison.Ordinal)), Is.Empty);
+                Assert.That(Shown(Window).Where(T => T.Contains(ParityRun.Stranger, StringComparison.Ordinal) || T.Contains(Folders.Config, StringComparison.Ordinal)), Is.Empty, "no campsite ID, no folder");
+
+                // the check itself is as the monitoring's always
+                Assert.That(Requested.Count(Url => ParityRun.MonthOf(Url) == ParityRun.MonthB), Is.EqualTo(3), "bounded: three requests");
+                Assert.That(Emails, Has.Count.EqualTo(2));
+                Assert.That(File.Exists(Path.Join(Marker, "kept.txt")), Is.True, "the marker is kept, as the warning says");
+                Assert.That(ViewModel.Monitoring!.Controller.View().Phase, Is.EqualTo(MonitoringControlPhase.Running));
+            }
+            finally
+            {
+                Go.Set();
+                Press(InTab<Button>(Window, "StopMonitoringButton").Command!);
+                Ended(ViewModel);
+            }
+            Assert.That(LockIsHeld(), Is.False);
+        }
+
         // ---- PS-12: the words of the actions the later corrections touch ----
 
         // The settings files' actions are named by the same words in the desktop GUI as in the interactive console, though

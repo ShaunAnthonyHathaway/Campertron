@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using CampertronLibrary.function.Base;
+using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.RecDotOrg.api;
 using CampertronLibrary.function.RecDotOrg.data;
 using CampertronLibrary.function.RecDotOrg.sqlite;
@@ -1056,6 +1057,126 @@ namespace CampertronUnitTests.function.RecDotOrg.api
 
             Assert.That(Output, Does.Contain("Another RIDB refresh is running (").And.Contain("). Nothing was changed."));
             Assert.That(Export.Requests, Is.Zero);
+        }
+
+        // ---- the start's automatic refresh for a host that shows it itself (v0.6.0's PR 2, PS-02) ----
+
+        // The desktop GUI's start gives its due automatic refresh to the shared layer's StartRefresh instead of the console's adapter
+        // (Load.GetConfig's overload): the same service run on the same folders, with the host's progress and cancellation
+        // and its result returned. The service here is the real one over the fixture's export (the Run seam only adds the
+        // test's options); nothing is downloaded
+        private RidbRefreshResult AtStart(CampertronInternalConfig Config, FakeExport? Handler = null, IProgress<RidbRefreshProgress>? Progress = null, CancellationToken Token = default) =>
+            StartRefresh.Run(Config, Progress, Token, (Request, P, T) => RidbRefreshService.Run(Request, P, T, Options(Handler: Handler)));
+
+        // (the console adapter rethrows the same failure, TheConsole_RethrowsADownloadFailureUnchanged_SoItEndsAsBefore)
+        [Test]
+        public void TheStartsRefreshForAHost_AFailedDownload_IsItsResult_NeverThrown_NothingOnAConsole_AndTheInstalledDataAsItWas()
+        {
+            var Config = ConsoleConfig();
+            var Refused = new FakeExport(ValidExport) { ConnectFailure = new HttpRequestException("Connection refused (ridb.recreation.gov:443)") };
+            Snapshot Before = TakeSnapshot(true);
+            RidbRefreshResult? Result = null;
+            string Output = CaptureConsole(() => Result = AtStart(Config, Refused));
+
+            Assert.That(Result!.Outcome, Is.EqualTo(RidbRefreshOutcome.DownloadFailed), Describe(Result));
+            Assert.That((Result.Installed, Result.RefreshedAt), Is.EqualTo((false, (DateTime?)null)));
+            Assert.That(Output, Is.Empty, "nothing is written to a console, and no key is waited for");
+            Assert.That(Config.GeneralConfig!.LastRidbDataRefresh, Is.EqualTo(PreviousRefresh), "no refresh time is taken from a failed refresh");
+            Assert.That(Marker(InstalledDb), Is.EqualTo(OldMarker), "the installed campground data is the one that was there");
+            AssertNothingChanged(Before);
+            AssertNoLeftovers();
+            AssertLockFree();
+            //in the shared words, a failure that names no file, no folder and no server's text
+            (RefreshResultKind Kind, string Text) = RefreshWording.Describe(Result);
+            Assert.That((Kind, Text), Is.EqualTo((RefreshResultKind.Failure, "The download from Recreation.gov failed. Check the internet connection and try again. The campground data was not changed.")));
+        }
+
+        [Test]
+        public void TheStartsRefreshForAHost_ThatSucceeds_InstallsTheNewData_AndTheStartsSettingsFollow_NothingOnAConsole()
+        {
+            var Config = ConsoleConfig();
+            var Stages = new List<RidbRefreshProgress>();
+            RidbRefreshResult? Result = null;
+            string Output = CaptureConsole(() => Result = AtStart(Config, Progress: new Synchronous(Stages.Add)));
+
+            Assert.That(Result!.Outcome, Is.EqualTo(RidbRefreshOutcome.Refreshed), Describe(Result));
+            Assert.That(Output, Is.Empty, "the console adapter's lines and notice are not written for a host");
+            Assert.That(Marker(InstalledDb), Is.EqualTo(NewMarker));
+            Assert.That(Config.GeneralConfig!.LastRidbDataRefresh, Is.EqualTo(RefreshTime), "the start goes on with the refresh's time, as the console adapter's does");
+            Assert.That(Yaml.GeneralConfigGetConfig(ConfigPath).LastRidbDataRefresh, Is.EqualTo(RefreshTime));
+            //the host is told every stage, and from the cache step on that the refresh can no longer be canceled
+            Assert.That(Stages.Select(P => P.Stage), Does.Contain(RidbRefreshStage.Downloading).And.Contain(RidbRefreshStage.ClearingCache).And.Contain(RidbRefreshStage.Installing));
+            Assert.That(Stages.Where(P => P.Stage < RidbRefreshStage.ClearingCache).Select(P => P.CanCancel), Has.All.True);
+            Assert.That(Stages.Where(P => P.Stage >= RidbRefreshStage.ClearingCache).Select(P => P.CanCancel), Has.All.False);
+            AssertNoLeftovers();
+            AssertLockFree();
+        }
+
+        [Test]
+        public void TheStartsRefreshForAHost_CanceledBeforeTheCacheStep_IsCanceled_AndNothingChanged()
+        {
+            var Config = ConsoleConfig();
+            Snapshot Before = TakeSnapshot(true);
+            using var Cancel = new CancellationTokenSource();
+            RidbRefreshResult? Result = null;
+            string Output = CaptureConsole(() => Result = AtStart(Config, Progress: CancelAt(Cancel, RidbRefreshStage.Importing), Token: Cancel.Token));
+
+            Assert.That(Result!.Outcome, Is.EqualTo(RidbRefreshOutcome.Canceled), Describe(Result));
+            Assert.That(Result.Installed, Is.False);
+            Assert.That(Output, Is.Empty);
+            Assert.That(Config.GeneralConfig!.LastRidbDataRefresh, Is.EqualTo(PreviousRefresh));
+            AssertNothingChanged(Before);
+            AssertNoLeftovers();
+            AssertLockFree();
+        }
+
+        // the installation's boundary is the service's own: a cancel from the cache step on comes too late
+        [Test]
+        public void TheStartsRefreshForAHost_ACancelFromTheCacheStepOn_ComesTooLate_TheRefreshFinishes()
+        {
+            var Config = ConsoleConfig();
+            using var Cancel = new CancellationTokenSource();
+            RidbRefreshResult Result = AtStart(Config, Progress: CancelAt(Cancel, RidbRefreshStage.ClearingCache), Token: Cancel.Token);
+
+            Assert.That(Result.Outcome, Is.EqualTo(RidbRefreshOutcome.Refreshed), Describe(Result));
+            Assert.That(Result.CancelRequested, Is.True, "the late cancel is reported");
+            Assert.That(Marker(InstalledDb), Is.EqualTo(NewMarker));
+            Assert.That(Config.GeneralConfig!.LastRidbDataRefresh, Is.EqualTo(RefreshTime));
+            AssertNoLeftovers();
+        }
+
+        [Test]
+        public void TheStartsRefreshForAHost_WhileAnotherRefreshRuns_IsItsResult_AndAsksNothingOfTheServer()
+        {
+            var Config = ConsoleConfig();
+            Snapshot Before = TakeSnapshot(true);
+            RidbRefreshResult? Result = null;
+            string Output;
+            using (FileStream? Held = RidbStagedRefresh.TryAcquireRefreshLock(ConfigPath, out _))
+            {
+                Output = CaptureConsole(() => Result = AtStart(Config));
+            }
+
+            Assert.That(Result!.Outcome, Is.EqualTo(RidbRefreshOutcome.AnotherRefreshRunning), Describe(Result));
+            Assert.That(Output, Is.Empty, "the console adapter's error and its wait for a key are not a host's");
+            Assert.That(Export.Requests, Is.Zero);
+            AssertNothingChanged(Before);
+        }
+
+        // whatever goes wrong around the service is a result too: the start that asked goes on
+        [Test]
+        public void TheStartsRefreshForAHost_AProblemOfItsOwn_IsAnUnexpectedResult_NeverThrown()
+        {
+            Snapshot Before = TakeSnapshot(true);
+            RidbRefreshResult Thrown = StartRefresh.Run(ConsoleConfig(), null, CancellationToken.None, (Request, P, T) => throw new InvalidDataException("a host's own failure"));
+            Assert.That((Thrown.Outcome, Thrown.Installed, Thrown.ErrorType), Is.EqualTo((RidbRefreshOutcome.Unexpected, false, nameof(InvalidDataException))));
+            Assert.That(RefreshWording.Describe(Thrown).Text, Is.EqualTo("The refresh stopped because of an unexpected problem (InvalidDataException). The campground data was not changed."),
+                "by its type's name only: no message, no path");
+
+            RidbRefreshResult NoFolder = StartRefresh.Run(new CampertronInternalConfig { ConfigPath = null, CachePath = CacheDirectory, GeneralConfig = new GeneralConfig() }, null,
+                CancellationToken.None, (Request, P, T) => throw new AssertionException("no service run without a settings folder"));
+            Assert.That((NoFolder.Outcome, NoFolder.Installed), Is.EqualTo((RidbRefreshOutcome.Unexpected, false)));
+            AssertNothingChanged(Before);
         }
 
         // ---- helpers ----

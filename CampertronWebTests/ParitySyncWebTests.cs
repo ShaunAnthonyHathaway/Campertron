@@ -6,6 +6,7 @@ using CampertronLibrary.function.Forms;
 using CampertronLibrary.function.Interactive;
 using CampertronLibrary.function.Interactive.Settings;
 using CampertronLibrary.function.Interactive.Transfer;
+using CampertronLibrary.function.RecDotOrg.data;
 using CampertronLibrary.function.RecDotOrg.monitoring;
 using CampertronLibrary.function.RecDotOrg.search;
 using CampertronLibrary.function.Transfer.Apply;
@@ -20,8 +21,8 @@ namespace CampertronWebTests
     // real host. Each test pins what the web UI does today for one finding of the v0.6.0 audit, in its meaning and never in
     // its layout, so that the later pull requests change only what they mean to:
     //  - PS-01: web mode's start refreshes no campground data, whatever autoRefresh says (D-A: this stays);
-    //  - PS-03: what a monitoring's check tells the monitoring page, and which of the service's warnings never reach it
-    //    (characterization: v0.6.0's PR 2 changes this);
+    //  - PS-03: what a monitoring's check tells the monitoring page; since PR 2 also the service's warnings that last (the
+    //    start's note about a search's dates, a request tried again while its check searches, the marker not removed);
     //  - PS-09: the settings pages' Revert, offered and run whatever was entered;
     //  - the cross-interface scenarios every modern interface is given the same way (CampertronParity.ParityRun and
     //    ParityGuided, one file for the three suites): the manual search, the monitoring's check, the guided setup, and a
@@ -303,15 +304,18 @@ namespace CampertronWebTests
             return Events.ToList();
         }
 
-        // PS-03 (characterization: v0.6.0's PR 2 changes this). One check of the web UI's monitoring with the shared
-        // scenario's answers. The monitoring service raises warnings for the check: a search's date that is no date (at the
-        // start), each further attempt of a request, the month that was not checked with its search, campground, month and
-        // number of requests, and the campsite the campground data does not have. The page's line of the last check says how
-        // many months were not checked and why, and the campsite that was not matched, both from the check's own report; of
-        // the service's warnings themselves nothing reaches the page or the web UI's console lines: not the attempts, not which
-        // month of which search was not checked, not the date that was ignored
+        // PS-03. One check of the web UI's monitoring with the shared scenario's answers. The monitoring service raises
+        // warnings for the check: a search's date that is no date (at the start), each further attempt of a request, the
+        // month that was not checked with its search, campground, month and number of requests, and the campsite the
+        // campground data does not have; with a Camp.History marker that cannot be removed, that too. The page's line of the
+        // last check says how many months were not checked and why, and the campsite that was not matched, both from the
+        // check's own report (never the service's warning text, which names the month and the search).
+        // Since v0.6.0's PR 2 the page also says, as warnings in its status: the start's note about the search's date, for as
+        // long as that start is shown, and, while the check searches and a request is tried again, one notice of it, which is
+        // gone when the check has reported; and with the check, last in its line, the marker that could not be removed. The
+        // web UI's console lines are as they were: the monitoring's start, and no warning
         [Test]
-        public async Task AMonitoringsCheck_SaysItsOpeningsTheMonthsNotCheckedAndTheCampsiteNotMatched_AndNoneOfTheServicesWarnings()
+        public async Task AMonitoringsCheck_SaysItsOpeningsTheMonthsNotCheckedAndTheCampsiteNotMatched_AndTheDatesNoteTheRequestTriedAgainAndTheMarker()
         {
             MonitoringPageTests.Answer = CheckAnswer;
             await using MonitoringPageTests.MonitoringHost M = await MonitoringPageTests.MonitoringHost.Start();
@@ -328,15 +332,69 @@ namespace CampertronWebTests
             string NotChecked = "\"" + ParityRun.SearchName + "\": recreation.gov reported heavy traffic, so this month was not checked. (" + ParityRun.CampgroundName + ", " + Month + ", HTTP 200, 3 requests)";
             string NotMatched = "1 campsite in recreation.gov's answers for " + ParityRun.CampgroundName + " could not be matched to Campertron's campground data, so its availability is not shown. " +
                 "Refreshing the campground data may add it.";
+            string NotRemoved = NotificationHistory.NotRemovedText(1);
             Assert.That(Warnings.Distinct(), Is.EquivalentTo(new[] { DateNote, Retry, NotChecked, NotMatched }), "the service's warnings of one check");
             Assert.That(Warnings.Count(W => W == Retry), Is.EqualTo(2), "a warning before the second and the third request of the month");
             Assert.That(Events.Count(E => E.Kind == MonitoringEventKind.CheckReported), Is.EqualTo(1));
             MonitoringPageTests.Emails.Clear();
             MonitoringPageTests.Requested.Clear();
 
-            //the same check in the web UI
+            //the same check in the web UI, with a Camp.History marker it cannot remove; the third request of the month that is
+            //tried again waits, so the page can be read while the check searches
+            string Marker = ParityRun.KeepAMarker(M.Folder);
+            using var Second = new ManualResetEventSlim(false);
+            using var GoOn = new ManualResetEventSlim(false);
+            using var Third = new ManualResetEventSlim(false);
+            using var Go = new ManualResetEventSlim(false);
+            int Asked = 0;
+            MonitoringPageTests.Answer = Url =>
+            {
+                if (Url.Contains("/campground/" + ParityRun.CampgroundId + "/", StringComparison.Ordinal) && ParityRun.MonthOf(Url) == ParityRun.MonthB)
+                {
+                    int Request = Interlocked.Increment(ref Asked);
+                    if (Request == 2)
+                    {
+                        Second.Set();
+                        GoOn.Wait(Long);
+                    }
+                    else if (Request == 3)
+                    {
+                        Third.Set();
+                        Go.Wait(Long);
+                    }
+                }
+                return CheckAnswer(Url);
+            };
             using Browser Owner = await M.Host.SignedIn();
-            await MonitoringPageTests.Act(Owner, "start", await Owner.Get("/monitoring"));
+            try
+            {
+                await MonitoringPageTests.Act(Owner, "start", await Owner.Get("/monitoring"));
+
+                //the first further attempt: said without a count, and the page's status part names it for the page that
+                //updates by itself, so the next attempt is another state of that part
+                Assert.That(Second.Wait(Long), Is.True, "the month was asked for a second time");
+                WebPage First = await Owner.Get("/monitoring");
+                Assert.That(MonitoringPageTests.Said(First, "retrying"), Does.StartWith("Warning: Trying again. At ").And.EndWith(": " + Retry));
+                GoOn.Set();
+                Assert.That(Third.Wait(Long), Is.True, "the month was asked for a third time");
+
+                //while the check searches: the start's note and the one notice of the request that is tried again, as warnings
+                WebPage During = await Owner.Get("/monitoring");
+                Assert.That(MonitoringPageTests.Said(During, "start-notes"), Is.EqualTo("Warning: " + DateNote));
+                Assert.That(MonitoringPageTests.Said(During, "retrying"), Does.StartWith("Warning: Trying again. At ").And.EndWith(": " + Retry + " 2 further attempts in this check so far."));
+                Assert.That(During.Body, Does.Contain("<div class=\"message warning\" id=\"start-notes\">").And.Contain("<div class=\"message warning\" id=\"retrying\">"),
+                    "the page's own warning blocks, their severity in words");
+                Assert.That(During.Body, Does.Not.Contain("not-a-date\" in").And.Contain("&quot;not-a-date&quot;"), "a file's text is encoded");
+                Assert.That(MonitoringLiveTests.PartOf(During, WebMonitoringLive.StatusPart), Is.Not.EqualTo(MonitoringLiveTests.PartOf(First, WebMonitoringLive.StatusPart)),
+                    "a further attempt changes the status part: an open page shows it without being asked");
+                string LiveDuring = WebUtility.HtmlDecode((await Owner.Get("/monitoring?handler=view")).Body);
+                Assert.That(LiveDuring, Does.Contain("Warning: " + DateNote).And.Contain(Retry), "the page that updates by itself has them too");
+            }
+            finally
+            {
+                GoOn.Set();
+                Go.Set();
+            }
             M.Waits.Await();
             WebPage Page = await MonitoringPageTests.Waiting(Owner);
             string Text = Page.Text();
@@ -348,22 +406,28 @@ namespace CampertronWebTests
                 "at most three requests for a month");
             Assert.That(MonitoringPageTests.Emails, Has.Count.EqualTo(2), "a check with news emails each of its searches, also the one without an opening (recorded, never sent)");
             Assert.That(MonitoringPageTests.Said(Page, "check-summary"), Does.StartWith("Check 1 at ").And.EndWith(": 2 searches, 4 new openings; 2 of 2 emails sent. " +
-                "1 month was not checked (recreation.gov reported heavy traffic). " + NotMatched));
+                "1 month was not checked (recreation.gov reported heavy traffic). " + NotMatched + " " + NotRemoved), "the marker that could not be removed: last in the check's line");
+            Assert.That(File.Exists(Path.Join(Marker, "kept.txt")), Is.True, "the marker is kept, as the warning says");
             Assert.That(MonitoringPageTests.Said(Page, "shown-heading"), Is.EqualTo(ParityRun.SearchName));
             Assert.That(Text, Does.Contain(MonitoringWording.SomeMonthsNotChecked), "the search is marked: some of its months were not checked");
             Assert.That(Text, Does.Contain("Booking page of Site Alder").And.Contain("Booking page of Site Birch").And.Contain("Booking page of Site Cedar"));
             Assert.That(Page.Body, Does.Not.Contain(ParityRun.Stranger), "the campsite that was not matched is counted, never named");
 
-            //of the service's warnings themselves, nothing: the page, its live answers and the web UI's console lines
+            //after the check: the start's note lasts with the start, nothing is tried again any more, and the service's
+            //warning for the month (which names the search, the month and the requests) is still not the page's
+            Assert.That(MonitoringPageTests.Said(Page, "start-notes"), Is.EqualTo("Warning: " + DateNote));
+            Assert.That(Page.Body, Does.Not.Contain("id=\"retrying\""));
             string Live = (await Owner.Get("/monitoring?handler=view")).Body + (await Owner.Get("/monitoring?handler=progress")).Body;
             string Console_ = string.Join("\n", M.Host.Lines.Concat(M.Host.Warnings).Concat(M.Host.Errors));
             foreach (string Said in new[] { Page.Body, Live, Console_ })
             {
                 string Shown = WebUtility.HtmlDecode(Said);
-                Assert.That(Shown, Does.Not.Contain("retrying in").And.Not.Contain("Heavy traffic at recreation.gov"), "no attempt of a request is said");
-                Assert.That(Shown, Does.Not.Contain("not-a-date").And.Not.Contain("is not a date and is ignored"), "the date that was ignored is not said");
+                Assert.That(Shown, Does.Not.Contain("retrying in").And.Not.Contain("Heavy traffic at recreation.gov"), "no attempt of a request is said once the check has ended");
                 Assert.That(Shown, Does.Not.Contain(Month + ", HTTP 200, 3 requests").And.Not.Contain("so this month was not checked"), "which month of which search was not checked is not said");
+                Assert.That(Shown, Does.Not.Contain(M.Folder).And.Not.Contain(M.Cache), "no folder");
             }
+            Assert.That(WebUtility.HtmlDecode(Live), Does.Contain("Warning: " + DateNote).And.Contain(NotRemoved));
+            Assert.That(Console_, Does.Not.Contain("not-a-date").And.Not.Contain("Camp.History"), "the web UI's console lines are as they were");
             Assert.That(M.Host.Warnings, Is.Empty);
             Assert.That(M.Host.Lines.Where(L => L.StartsWith(WebMonitoring.LinePrefix, StringComparison.Ordinal)).ToList(), Has.Count.EqualTo(1), "the monitoring's one console line: its start");
         }
