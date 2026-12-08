@@ -194,7 +194,8 @@ select { display: block; width: 100%; max-width: 32rem; margin-top: 0.25rem; pad
 .lookup-list { margin: 0.5rem 0 1rem; padding-left: 1.25rem; }
 .lookup-list li { margin: 0.25rem 0; }
 .lookup-list a[aria-current="page"] { font-weight: 700; }
-.lookup-list, .details, .facts dd, select { overflow-wrap: anywhere; }
+/* a fact's name too: an environment variable's is one long word, wider than a narrow window in a wide font */
+.lookup-list, .details, .facts dt, .facts dd, select { overflow-wrap: anywhere; }
 .details { margin: 1rem 0; }
 @media (max-width: 30rem) {
   .facts { grid-template-columns: 1fr; }
