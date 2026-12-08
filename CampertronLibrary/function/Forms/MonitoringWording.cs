@@ -202,12 +202,54 @@ namespace CampertronLibrary.function.Forms
         // rest: "… nothing new to notify. 2 months were not checked (recreation.gov could not be reached)."
         // Since v0.5.0's PR 5 (V050-D8) a check whose answers named campsites the campground data does not have says so
         // last, in the check's own sentence: "… nothing new to notify. 3 campsites in recreation.gov's answers for …"
+        // Since v0.6.0's PR 2 (PS-03) a check that could not remove Camp.History markers says so last, in the check's own
+        // sentence: "… nothing new to notify. Camp.History: 1 marker of notified openings …"
         internal static string CheckSummary(MonitoringControlCheck Check, bool Ended)
         {
             string Summary = CheckedSummary(Check, Ended);
             Summary = NotCheckedText(Check) is string NotChecked ? Summary + " " + NotChecked : Summary;
-            return string.IsNullOrEmpty(Check.CampsitesNotMatched) ? Summary : Summary + " " + Check.CampsitesNotMatched;
+            Summary = string.IsNullOrEmpty(Check.CampsitesNotMatched) ? Summary : Summary + " " + Check.CampsitesNotMatched;
+            return string.IsNullOrEmpty(Check.HistoryNotRemoved) ? Summary : Summary + " " + Check.HistoryNotRemoved;
         }
+
+        // ---- what a start and a check warn about besides (v0.6.0's PR 2, PS-03): the unattended monitoring's own warnings,
+        // for every host of the controller ----
+
+        // the label of a start's notes about its searches' dates, and of the notice while a request is tried again
+        public const string StartNotesLabel = "Search dates";
+        public const string RetryingLabel = "Trying again";
+        // how much of them a host is given: a note's length and the notes' number (the rest is counted)
+        internal const int MaxNoteLength = 300;
+        internal const int MaxStartNotes = 10;
+
+        // a warning's text as a host keeps it: one line, at most MaxNoteLength characters (a search's name and its written
+        // date are the user's own and as long as their file has them)
+        internal static string Bounded(string? Text)
+        {
+            string Line = string.Join(" ", (Text ?? string.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+            return Line.Length > MaxNoteLength ? Line.Substring(0, MaxNoteLength - 1) + "…" : Line;
+        }
+
+        // a start's notes about its searches' dates, each as the start said it, and how many more there were, or none
+        internal static IReadOnlyList<string> StartNoteLines(MonitoringControlView View)
+        {
+            if (View.StartNotes.Count == 0)
+            {
+                return Array.Empty<string>();
+            }
+            var Lines = new List<string>(View.StartNotes);
+            if (View.StartNotesLeftOut > 0)
+            {
+                Lines.Add(ConsoleUi.Count(View.StartNotesLeftOut, "more note about the searches' dates is", "more notes about the searches' dates are") + " not listed here.");
+            }
+            return Lines;
+        }
+
+        // the notice while a request of the check that is searching is tried again: when it was said, the service's own
+        // sentence, and how many further attempts the check has made when there were more than this one
+        internal static string RetryingText(MonitoringControlRetry Retry) =>
+            "At " + When(Retry.At) + ": " + Retry.Latest +
+            (Retry.Count > 1 ? " " + ConsoleUi.Count(Retry.Count, "further attempt", "further attempts") + " in this check so far." : string.Empty);
 
         // what a check could not check: how many months (a campground's month once, whichever of its searches needed it) and
         // why, in the results' own words for a month that was not checked (ResultText.Reason), each reason once. Null when

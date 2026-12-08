@@ -40,7 +40,9 @@ namespace CampertronWeb
             MonitoringControlEnd? End = V.ThisEnd;
             return WebLive.Signature("status", State(V), V.Generation, StartedOnce(V), S.StartedAt, Start?.Generation, Start?.Started, Start?.WithHost, Start?.AfterRefresh,
                 Start?.Output, Start?.At, S.Searches, S.CheckNumber, S.LastCheckAt, S.NextCheckAt, S.IsRunning && S.SearchFilesChangedSinceStart, Failed(V), End?.Generation,
-                End?.At, NotStarted(V), V.Cooldown != null);
+                End?.At, NotStarted(V), V.Cooldown != null,
+                //since v0.6.0's PR 2 (PS-03): the start's notes and the notice of a request tried again are parts of it
+                V.StartNotes.Count, V.StartNotesLeftOut, V.Retrying?.Count, V.Retrying?.At, V.Retrying?.Latest);
         }
 
         // the page's Start, Stop and Restart: the moment they post, which of them are available and why the others are not

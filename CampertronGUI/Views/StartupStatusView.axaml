@@ -20,8 +20,24 @@
 				<TextBlock Name="PreparingHeading" Classes="sectionHeading" Margin="0" Text="Preparing campground data…"
 				           AutomationProperties.HeadingLevel="1" AutomationProperties.LiveSetting="Polite" />
 				<ProgressBar Name="PreparingProgress" IsIndeterminate="True" AutomationProperties.Name="Preparing campground data" />
-				<TextBlock Classes="secondary body"
+				<TextBlock Name="PreparingHint" Classes="secondary body" IsVisible="{Binding !StartupRefresh.IsRunning}"
 				           Text="The first start unpacks Campertron's copy of the recreation.gov campground list. This can take a moment." />
+				<!--
+				  Since v0.6.0's PR 2 (PS-02): the start's automatic refresh of the campground data (General.yaml's autoRefresh), shown
+				  while it runs: that it is the automatic refresh and what it does, its stage in the refresh's own words (a polite
+				  live region: each stage once), the counts where their total is known, and Cancel, which works until the new data
+				  is being installed, as the manual refresh's does. However it ends, the startup goes on.
+				-->
+				<StackPanel Name="StartupRefreshPanel" Spacing="8" IsVisible="{Binding StartupRefresh.IsRunning}">
+					<TextBlock Name="StartupRefreshHeading" Classes="body" FontWeight="SemiBold" Text="{x:Static vm:StartupRefreshViewModel.RunningHeading}"
+					           AutomationProperties.HeadingLevel="2" />
+					<TextBlock Name="StartupRefreshExplanation" Classes="secondary body" Text="{x:Static vm:StartupRefreshViewModel.Explanation}" />
+					<TextBlock Name="StartupRefreshStatus" Classes="body" Text="{Binding StartupRefresh.StatusText}" AutomationProperties.LiveSetting="Polite" />
+					<TextBlock Name="StartupRefreshCount" Classes="secondary body" Text="{Binding StartupRefresh.CountText}" IsVisible="{Binding StartupRefresh.ShowsCount}" />
+					<Button Name="StartupRefreshCancelButton" Content="{Binding StartupRefresh.CancelLabel}" Command="{Binding StartupRefresh.CancelCommand}"
+					        AutomationProperties.Name="{x:Static vm:StartupRefreshViewModel.CancelName}"
+					        AutomationProperties.HelpText="{x:Static vm:StartupRefreshViewModel.CancelHelp}" ToolTip.Tip="{x:Static vm:StartupRefreshViewModel.CancelHelp}" />
+				</StackPanel>
 			</StackPanel>
 		</Border>
 

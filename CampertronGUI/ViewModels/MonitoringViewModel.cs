@@ -181,6 +181,11 @@ namespace Campertron.ViewModels
             LastFinishedText = V.ShowsFacts ? MonitoringWording.LastFinishedText(S) : null;
             NextCheckText = V.ShowsFacts && S.NextCheckAt is DateTime Next ? MonitoringWording.When(Next) : null;
             ShowsFilesChanged = S.IsRunning && S.SearchFilesChangedSinceStart;
+            // since v0.6.0's PR 2 (PS-03): the start's notes about its searches' dates and a request that is tried again, in the
+            // shared words (the unattended monitoring's own warnings)
+            IReadOnlyList<string> Notes = MonitoringWording.StartNoteLines(V);
+            StartNotesText = Notes.Count > 0 ? string.Join(Environment.NewLine, Notes) : null;
+            RetryingText = V.Retrying is MonitoringControlRetry Retry ? MonitoringWording.RetryingLabel + ". " + MonitoringWording.RetryingText(Retry) : null;
             FailureText = V.ShowsFailure ? string.Join(Environment.NewLine, V.ThisEnd!.Lines) : null;
             StartRefusedText = V.ShowsStartRefused ? string.Join(Environment.NewLine, Start!.Lines) : null;
             StartRefusedSeverity = V.ShowsStartRefused && Start!.Problem == MonitoringStartProblem.NotMonitoring ? MessageSeverity.Info : MessageSeverity.Error;
@@ -284,6 +289,32 @@ namespace Campertron.ViewModels
             }
         }
         public string? FilesChangedText => ShowsFilesChanged ? MonitoringWording.FilesChanged : null;
+
+        private string? _StartNotesText;
+        // what this start said about its searches' dates (a warning; one line each), or null
+        public string? StartNotesText
+        {
+            get => _StartNotesText;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _StartNotesText, value);
+                this.RaisePropertyChanged(nameof(HasStartNotes));
+            }
+        }
+        public bool HasStartNotes => StartNotesText != null;
+
+        private string? _RetryingText;
+        // a request of the check that is searching is being tried again (a warning, while it lasts), or null
+        public string? RetryingText
+        {
+            get => _RetryingText;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _RetryingText, value);
+                this.RaisePropertyChanged(nameof(IsRetrying));
+            }
+        }
+        public bool IsRetrying => RetryingText != null;
 
         private string? _FailureText;
         // why it stopped when a check failed, in fixed words (an error)

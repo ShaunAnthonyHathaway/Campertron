@@ -46,6 +46,10 @@ namespace Campertron.ViewModels
     {
         internal Func<RestartCapture?>? Capture { get; set; }
         internal Func<bool> HasUnsavedChanges { get; init; } = () => false;
+        // Since v0.6.0's PR 2 (PS-05): the restart waits while this is true. MainWindowViewModel sets it: Beam is on as the
+        // window's close question understands it (a receiver, a send, settings that arrived and were not imported or
+        // discarded), an export's write or an import's apply runs, or the window is asking about its close or closing
+        internal Func<bool> HoldsRestart { get; init; } = () => false;
     }
 
     internal readonly record struct RestartCapture(RestartWindow? Window, RestartTopTab Tab, RestartSettingsTab SettingsTab);
@@ -104,6 +108,11 @@ namespace Campertron.ViewModels
         internal const string RestartFailedText = "The campground data was refreshed, but Campertron could not restart automatically. Restart Campertron manually to use the new data.";
         internal const string UnsavedChangesText = "The campground data was refreshed. Campertron didn't restart automatically because Settings or Searches have unsaved "
             + "changes: save or revert them, then restart Campertron to use the new data.";
+        // since v0.6.0's PR 2 (PS-05): the restart waits for Beam; nothing of Beam is stopped, imported or discarded for it
+        internal const string RestartWaitingText = "The campground data was refreshed. Campertron restarts by itself to use the new data, but it is waiting because Beam "
+            + "needs your attention: a receiver is on, a send runs, or settings that arrived wait for you to look at them. Finish or stop Beam, and import or discard "
+            + "what arrived (Settings > System > Export and Import); Campertron then restarts. Until then no search runs, and the monitoring, if the refresh paused "
+            + "it, stays paused.";
         internal const string TimestampNote = " Campertron also couldn't record the date in General.yaml, so it may refresh again when it starts.";
         internal const string RestartedText = "The campground data was refreshed and Campertron restarted successfully.";
         internal const string RestartedWithoutTimestampText = "The campground data was refreshed and Campertron restarted successfully, but it couldn't record the date "
@@ -217,15 +226,31 @@ namespace Campertron.ViewModels
             }
         }
 
-        public bool CanRequest => RefreshRules.CanRequest(_Detached, _Current != null, IsRestarting, IsConfirming, PathsAvailable, _Gate.Current == DataOperation.None && !IsImportApplying());
-        private bool CanBegin => RefreshRules.CanBegin(_Detached, _Current != null, IsRestarting, PathsAvailable, _Gate.Current == DataOperation.None && !IsImportApplying());
+        public bool CanRequest => RefreshRules.CanRequest(_Detached, _Current != null, FollowsUp, IsConfirming, PathsAvailable, _Gate.Current == DataOperation.None && !IsImportApplying());
+        private bool CanBegin => RefreshRules.CanBegin(_Detached, _Current != null, FollowsUp, PathsAvailable, _Gate.Current == DataOperation.None && !IsImportApplying());
+        // a successful refresh is followed by its restart: under way, or waiting for Beam (PS-05)
+        private bool FollowsUp => IsRestarting || IsRestartWaiting;
 
         // v0.4.0's phase 18 (D138; v0.4.0-settings-transfer.md §Monitoring, refresh, search and editor coordination): a refresh is
         // not started while Export and Import applies an import in this window (MainWindowViewModel sets it), and the card says
         // why; the apply in turn is refused while a refresh runs
         internal Func<bool> IsImportApplying { get; set; } = () => false;
         internal void ImportApplyingChanged() => RefreshCommands();
-        public bool ShowsRefreshButton => !IsConfirming && !IsRunning && !IsRestarting;
+        public bool ShowsRefreshButton => !IsConfirming && !IsRunning && !FollowsUp;
+
+        private bool _IsRestartWaiting;
+        // Since v0.6.0's PR 2 (PS-05): the refresh succeeded and the restart waits because Beam needs the user's attention
+        // (RestartHooks.HoldsRestart). Not IsRestarting: an import of what arrived may still be applied, and the window's
+        // close asks its questions as always. No Refresh and no search meanwhile (the gate stays held)
+        public bool IsRestartWaiting
+        {
+            get => _IsRestartWaiting;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _IsRestartWaiting, value);
+                this.RaisePropertyChanged(nameof(ShowsRefreshButton));
+            }
+        }
 
         private bool _IsRestarting;
         // the refresh succeeded and Campertron is restarting (D62): no Refresh, no Cancel, the gate still held
@@ -240,8 +265,8 @@ namespace Campertron.ViewModels
         }
 
         // why Refresh campground data… (or Start refresh, in the confirmation) can't be used now, or null
-        public string? UnavailableReason => RefreshRules.UnavailableReason(_Current != null, IsRestarting, PathsAvailable, _Gate.Current == DataOperation.Search)
-            ?? (_Current == null && !IsRestarting && IsImportApplying() ? DesktopTransferWording.RefreshWhileImporting : null);
+        public string? UnavailableReason => RefreshRules.UnavailableReason(_Current != null, FollowsUp, PathsAvailable, _Gate.Current == DataOperation.Search)
+            ?? (_Current == null && !FollowsUp && IsImportApplying() ? DesktopTransferWording.RefreshWhileImporting : null);
         public bool HasUnavailableReason => UnavailableReason != null;
 
         // Refresh campground data…: the confirmation, nothing else
@@ -453,6 +478,8 @@ namespace Campertron.ViewModels
             Operation? Op = _Current;
             Op?.Cancel();
             Op?.Gate?.Close();
+            // a restart that waited for Beam never happens now: an ordinary close
+            _Waiting = null;
             StopTicker();
         }
 
@@ -557,21 +584,39 @@ namespace Campertron.ViewModels
         // lifetime to end this process with.
         // Since v0.4.0's phase 4 the handoff also says whether the refresh paused a running monitoring, which the new process
         // starts again; when the restart does not happen this process starts it again (EndRestart).
+        // Since v0.6.0's PR 2 (PS-05) it waits while Beam needs the user's attention (RestartHooks.HoldsRestart): the card says
+        // why, nothing of Beam is stopped, applied, discarded or written, and each second it looks again (WaitingTick); once
+        // nothing holds it, the restart goes on from here, with every check above made again.
         private void BeginRestart(RidbRefreshResult Result, Operation Op)
         {
             RestartOutcome Outcome = Result.Outcome == RidbRefreshOutcome.Refreshed ? RestartOutcome.Refreshed : RestartOutcome.RefreshedWithoutTimestamp;
             string Note = Outcome == RestartOutcome.Refreshed ? string.Empty : TimestampNote;
             if (_Hooks.HasUnsavedChanges())
             {
+                EndWaiting();
                 EndRestart(Op, new RestartAttempt(RestartAttemptStatus.Unavailable, "UnsavedChanges"), UnsavedChangesText + Note + " Elapsed " + ElapsedText + ".", RefreshResultKind.Warning);
                 return;
             }
             Action? Exit = _Seams.Exit ?? ApplicationExit();
             if (Exit == null)
             {
+                EndWaiting();
                 EndRestart(Op, new RestartAttempt(RestartAttemptStatus.Unavailable, "NoDesktopLifetime"), RestartFailedText + Note + " Elapsed " + ElapsedText + ".", RefreshResultKind.Warning);
                 return;
             }
+            if (_Hooks.HoldsRestart())
+            {
+                if (_Waiting == null)
+                {
+                    _Waiting = (Result, Op);
+                    IsRestartWaiting = true;
+                    ResultKind = RefreshResultKind.Warning;
+                    StatusText = RestartWaitingText + Note;
+                    StartTicker();
+                }
+                return;
+            }
+            EndWaiting();
             RestartCapture? Capture = _Hooks.Capture?.Invoke();
             var Handoff = new RestartHandoff(_Seams.UtcNow(), Outcome, Capture?.Window, Capture?.Tab ?? RestartTopTab.Settings, Capture?.SettingsTab ?? RestartSettingsTab.System,
                 Op.ResumesMonitoring);
@@ -610,6 +655,37 @@ namespace Campertron.ViewModels
                 return;
             }
             EndRestart(Op, Attempt, RestartFailedText + Note + " Elapsed " + ElapsedText + ".", RefreshResultKind.Warning);
+        }
+
+        // ---- the restart that waits for Beam (v0.6.0's PR 2, PS-05) ----
+
+        private (RidbRefreshResult Result, Operation Op)? _Waiting;
+
+        // each second while the restart waits (and from the tests): once nothing holds it, the restart goes on
+        internal void WaitingTick()
+        {
+            if (_Detached || _Waiting is not (RidbRefreshResult Result, Operation Op))
+            {
+                return;
+            }
+            if (_Hooks.HoldsRestart())
+            {
+                return;
+            }
+            BeginRestart(Result, Op);
+            RefreshCommands();
+        }
+
+        private void EndWaiting()
+        {
+            if (_Waiting is (RidbRefreshResult Result, Operation _))
+            {
+                _Waiting = null;
+                IsRestartWaiting = false;
+                // the refresh's own kind again (the wait showed a warning); what follows says its own
+                ResultKind = Describe(Result).Kind;
+                StopTicker();
+            }
         }
 
         // no restart: this window stays, and the monitoring the refresh paused starts again in this process (v0.4.0's phase 4)
@@ -780,6 +856,12 @@ namespace Campertron.ViewModels
         // every second while a refresh runs
         internal void Tick()
         {
+            if (!_Detached && _Current == null && _Waiting != null)
+            {
+                // since v0.6.0's PR 2 (PS-05): the restart waits for Beam, and looks again
+                WaitingTick();
+                return;
+            }
             if (_Detached || _Current == null)
             {
                 StopTicker();

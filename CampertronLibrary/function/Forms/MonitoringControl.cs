@@ -73,7 +73,17 @@ namespace CampertronLibrary.function.Forms
         // the check's sentence about campsites of its answers that the campground data does not have (v0.5.0's PR 5,
         // V050-D8; MonitoringEvent.CampsitesNotMatched), or null: their availability is not shown, sent or recorded
         internal string? CampsitesNotMatched { get; init; }
+        // the check's warning that Camp.History markers it should have removed are still there (v0.6.0's PR 2, PS-03; the
+        // service's own sentence, NotificationHistory.NotRemovedText: fixed words and a number), or null. It lasts as long as
+        // its check is the last one: the next check says it again while it is still so
+        internal string? HistoryNotRemoved { get; init; }
     }
+
+    // A request of the check that is searching now is being tried again (v0.6.0's PR 2, PS-03): the latest notice in the
+    // service's own words (the campground's name, the month, the attempt, the reason in fixed words and the wait; never an
+    // answer's text), when it was said, and how many further attempts this check has made so far. One notice, never a list:
+    // a later attempt replaces it, and the check's report, the run's end or another start ends it
+    internal sealed record MonitoringControlRetry(long Generation, int Count, string Latest, DateTime At);
 
     // One moment of the monitoring as a host shows it: nothing in it changes afterwards, and nothing in it is a lock
     internal sealed class MonitoringControlView
@@ -90,6 +100,14 @@ namespace CampertronLibrary.function.Forms
         // says whether the monitoring then starts again by itself (it ran when the refresh began)
         internal bool Paused { get; init; }
         internal bool Resumes { get; init; }
+        // What this start said about its searches' dates when it read the search files (v0.6.0's PR 2, PS-03: a word that is
+        // no date and is ignored), in the service's own words, each shortened to MonitoringWording.MaxNoteLength and at most
+        // MonitoringWording.MaxStartNotes of them (StartNotesLeftOut: how many more there were). They last as long as this
+        // start is the one shown: the next start reads the files again and says what it finds then
+        internal IReadOnlyList<string> StartNotes { get; init; } = Array.Empty<string>();
+        internal int StartNotesLeftOut { get; init; }
+        // a request of the check that is searching now is being tried again, or null (only while that check searches)
+        internal MonitoringControlRetry? Retrying { get; init; }
 
         internal MonitoringControlPhase Phase => Busy != MonitoringControlBusy.None ? MonitoringControlPhase.Busy
             : Status.IsRunning ? MonitoringControlPhase.Running : MonitoringControlPhase.Idle;
@@ -191,6 +209,15 @@ namespace CampertronLibrary.function.Forms
         // stopped a running monitoring, which then starts again
         private bool _Paused;
         private bool _Resumes;
+        // what the service's warnings leave for a host (v0.6.0's PR 2, PS-03), written on the service's threads (a start's
+        // own, a check's searches in parallel) under their own lock, never the controller's: the current start's notes about
+        // its searches' dates, the check's notice of a request tried again, and the marker warning the next report takes
+        private readonly object _Said = new object();
+        private long _NotesGeneration;
+        private List<string> _StartNotes = new List<string>();
+        private int _StartNotesLeftOut;
+        private MonitoringControlRetry? _Retry;
+        private string? _HistoryNotRemoved;
 
         internal MonitoringController(MonitoringControllerOptions Options)
         {
@@ -221,6 +248,18 @@ namespace CampertronLibrary.function.Forms
                 : _Watcher != null && !_Watcher.IsCompleted && !Status.IsRunning ? MonitoringControlBusy.Ending
                 : MonitoringControlBusy.None;
             MonitoringControlCheck? Check = Volatile.Read(ref _LastCheck);
+            IReadOnlyList<string> Notes = Array.Empty<string>();
+            int LeftOut = 0;
+            MonitoringControlRetry? Retry;
+            lock (_Said)
+            {
+                if (_NotesGeneration == _Generation && _StartNotes.Count > 0)
+                {
+                    Notes = _StartNotes.ToArray();
+                    LeftOut = _StartNotesLeftOut;
+                }
+                Retry = _Retry;
+            }
             return new MonitoringControlView
             {
                 Generation = _Generation,
@@ -232,7 +271,11 @@ namespace CampertronLibrary.function.Forms
                 Cooldown = _Options.CooldownText(),
                 ShuttingDown = _ShuttingDown,
                 Paused = _Paused,
-                Resumes = _Resumes
+                Resumes = _Resumes,
+                StartNotes = Notes,
+                StartNotesLeftOut = LeftOut,
+                //only while the check it belongs to searches: its report, a stop or the run's end ends it
+                Retrying = Retry != null && Retry.Generation == _Generation && Status.State == MonitoringState.Checking && !Status.StopRequested ? Retry : null
             };
         }
 
@@ -453,6 +496,15 @@ namespace CampertronLibrary.function.Forms
         {
             Volatile.Write(ref _RunGeneration, Generation);
             Volatile.Write(ref _LastCheck, null);
+            //this start says its own (v0.6.0's PR 2): nothing an earlier start or its checks said is kept
+            lock (_Said)
+            {
+                _NotesGeneration = Generation;
+                _StartNotes = new List<string>();
+                _StartNotesLeftOut = 0;
+                _Retry = null;
+                _HistoryNotRemoved = null;
+            }
             CampertronInternalConfig? Config = new CampertronInternalConfig { ConfigPath = _Options.SettingsFolder, CachePath = _Options.CachePath };
             //the settings of a run that started: its watcher's, which drops their secrets when the run has ended
             CampertronInternalConfig? Running = null;
@@ -619,12 +671,26 @@ namespace CampertronLibrary.function.Forms
         // The last check as a host shows it. Never fails the monitoring: a check goes on whatever this does
         private void OnEvent(MonitoringEvent Event)
         {
+            if (Event.Kind == MonitoringEventKind.Warning)
+            {
+                OnWarning(Event);
+                return;
+            }
             try
             {
                 switch (Event.Kind)
                 {
                     case MonitoringEventKind.CheckReported:
-                        Volatile.Write(ref _LastCheck, Snapshot(Event));
+                        //the check has searched: nothing of it is tried again any more, and the marker warning said just before
+                        //its report belongs to it
+                        string? NotRemoved;
+                        lock (_Said)
+                        {
+                            _Retry = null;
+                            NotRemoved = _HistoryNotRemoved;
+                            _HistoryNotRemoved = null;
+                        }
+                        Volatile.Write(ref _LastCheck, Snapshot(Event) with { HistoryNotRemoved = NotRemoved });
                         break;
                     case MonitoringEventKind.EmailSent:
                         Update(Check => Check with { EmailsSent = Check.EmailsSent + 1 });
@@ -641,6 +707,54 @@ namespace CampertronLibrary.function.Forms
             {
                 //the host has no view of this check; the monitoring goes on
                 Volatile.Write(ref _LastCheck, null);
+            }
+        }
+
+        // A warning of the service, kept for a host as far as its meaning lasts (v0.6.0's PR 2, PS-03): a start's note about a
+        // search's dates with its start; a request that is tried again as the one notice of the check that searches; the
+        // marker warning for the report that follows it. A month that was not checked and the campsites not matched travel
+        // with the check's report already (Snapshot). Bounded: a note's length, the notes' number, one notice. Nothing is
+        // written, nothing of a check, a send or Camp.History changes, and a problem here never reaches the monitoring
+        private void OnWarning(MonitoringEvent Event)
+        {
+            try
+            {
+                string Text = MonitoringWording.Bounded(Event.Text);
+                if (Text.Length == 0)
+                {
+                    return;
+                }
+                long Generation = Volatile.Read(ref _RunGeneration);
+                lock (_Said)
+                {
+                    switch (Event.Warning)
+                    {
+                        case MonitoringWarningKind.SearchDates:
+                            if (_NotesGeneration != Generation)
+                            {
+                                break;
+                            }
+                            if (_StartNotes.Count < MonitoringWording.MaxStartNotes)
+                            {
+                                _StartNotes.Add(Text);
+                            }
+                            else
+                            {
+                                _StartNotesLeftOut++;
+                            }
+                            break;
+                        case MonitoringWarningKind.Retrying:
+                            _Retry = new MonitoringControlRetry(Generation, (_Retry != null && _Retry.Generation == Generation ? _Retry.Count : 0) + 1, Text, _Now());
+                            break;
+                        case MonitoringWarningKind.HistoryNotRemoved:
+                            _HistoryNotRemoved = Text;
+                            break;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                //the host is not told; the monitoring goes on
             }
         }
 

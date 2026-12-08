@@ -31,9 +31,20 @@ namespace Campertron.ViewModels
         private Dispatcher? _Ui;
         private Task _PendingPreparation = Task.CompletedTask;
 
-        public MainWindowViewModel() : this(Load.GetConfig)
+        public MainWindowViewModel() : this(() => Load.GetConfig())
         {
+            // v0.6.0's PR 2 (PS-02): the start's automatic refresh of the campground data is this window's (StartupRefresh)
+            LoadWithStartRefresh = Load.GetConfig;
         }
+
+        // The production loader since v0.6.0's PR 2 (PS-02): Load.GetConfig with the start's automatic refresh handed to this
+        // window (StartupRefreshViewModel.Run) instead of the console's adapter. Null (the tests' loaders, which refresh
+        // nothing): the loader given. Tests of the automatic refresh give Load.GetConfig itself, with seams of their own
+        internal Func<Action<CampertronInternalConfig>?, CampertronInternalConfig>? LoadWithStartRefresh { get; init; }
+
+        // The automatic refresh of the campground data at this start (v0.6.0's PR 2, PS-02): what the startup's card shows
+        // while it runs, its Cancel, and the notice above the tabs when it did not simply succeed
+        public StartupRefreshViewModel StartupRefresh { get; }
 
         // The loader is the only seam (tests pass a blocking or throwing one); production uses Load.GetConfig.
         public MainWindowViewModel(Func<CampertronInternalConfig> LoadConfig) : this(LoadConfig, null)
@@ -58,6 +69,7 @@ namespace Campertron.ViewModels
             _RefreshSeams = RefreshSeams;
             _MonitoringSeams = MonitoringSeams ?? new DesktopMonitoringSeams();
             _TransferSeams = TransferSeams;
+            StartupRefresh = new StartupRefreshViewModel(RefreshSeams ?? new RefreshSeams());
             KeepOpenCommand = new RelayCommand(KeepOpen, () => IsConfirmingClose && !IsStoppingForClose);
             StopAndCloseCommand = new RelayCommand(StopAndClose, () => IsConfirmingClose && !IsStoppingForClose);
             // since v0.4.0's phase 22b (D151): the close while Beam is on asks first, before the monitoring's question
@@ -68,6 +80,11 @@ namespace Campertron.ViewModels
             RestartHooks = new RestartHooks
             {
                 HasUnsavedChanges = () => (Settings?.HasUnsavedChanges ?? false) || (Searches?.Files.Any(File => File.IsDirty) ?? false),
+                // v0.6.0's PR 2 (PS-05): the restart never takes Beam with it unasked. It waits while Beam is on as the close's
+                // own question understands it (BeamHoldsClose: a receiver, a send, settings that arrived), while an export's
+                // write or an import's apply runs, and while the window asks about its close or closes
+                HoldsRestart = () => this.SystemSettings.Transfer?.BeamHoldsClose == true || this.SystemSettings.Transfer?.IsWriting == true
+                    || IsAskingAboutClose || IsStoppingForClose || _CloseAllowed,
             };
         }
 
@@ -486,6 +503,7 @@ namespace Campertron.ViewModels
         public void Detach()
         {
             _Detached = true;
+            StartupRefresh.Detach();
             Results?.Detach();
             SystemSettings.CampgroundData?.Detach();
             MonitoringTab?.Detach();
@@ -511,7 +529,18 @@ namespace Campertron.ViewModels
             int Attempt = ++_Attempt;
             ErrorMessage = null;
             State = StartupState.Preparing;
-            Func<CampertronInternalConfig> Loader = _LoadConfig;
+            // The completion, and the automatic refresh's posts (v0.6.0's PR 2), go to the dispatcher of the thread that began
+            // the attempt (the UI thread: Start and Retry verify it). The worker thread never asks for Dispatcher.UIThread:
+            // where no UI dispatcher exists at that moment (between two headless tests, after the previous test's application
+            // was reset), the first thread that asks becomes the UI thread, and the next application then can't start on its
+            // own thread.
+            Dispatcher Ui = Dispatcher.UIThread;
+            _Ui = Ui;
+            StartupRefreshViewModel Refresh = StartupRefresh;
+            Action<Action> Post = _RefreshSeams?.Post ?? (Job => Ui.Post(Job));
+            Func<CampertronInternalConfig> Loader = LoadWithStartRefresh is Func<Action<CampertronInternalConfig>?, CampertronInternalConfig> WithRefresh
+                ? () => WithRefresh(Config => Refresh.Run(Config, Post))
+                : _LoadConfig;
             Task<(CampertronInternalConfig? Config, Exception? Error)> Work = Task.Run<(CampertronInternalConfig?, Exception?)>(() =>
             {
                 try
@@ -524,12 +553,6 @@ namespace Campertron.ViewModels
                 }
             });
             _PendingPreparation = Work;
-            // The completion goes to the dispatcher of the thread that began the attempt (the UI thread: Start and Retry
-            // verify it). The worker thread never asks for Dispatcher.UIThread: where no UI dispatcher exists at that moment
-            // (between two headless tests, after the previous test's application was reset), the first thread that asks
-            // becomes the UI thread, and the next application then can't start on its own thread.
-            Dispatcher Ui = Dispatcher.UIThread;
-            _Ui = Ui;
             Work.ContinueWith(Done => Ui.Post(() => Complete(Attempt, Done.Result.Config, Done.Result.Error)),
                 TaskScheduler.Default);
         }

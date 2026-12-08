@@ -75,6 +75,19 @@
 {
 <div class="message warning" id="files-changed"><p>Warning: @MonitoringWording.FilesChanged</p></div>
 }
+@if (MonitoringWording.StartNoteLines(V) is { Count: > 0 } Notes)
+{
+<div class="message warning" id="start-notes">
+@foreach (string Note in Notes)
+{
+<p>Warning: @Note</p>
+}
+</div>
+}
+@if (V.Retrying is MonitoringControlRetry Retry)
+{
+<div class="message warning" id="retrying"><p>Warning: @MonitoringWording.RetryingLabel. @MonitoringWording.RetryingText(Retry)</p></div>
+}
 @if (Failed)
 {
 <div class="message error" id="failure">

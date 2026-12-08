@@ -63,6 +63,14 @@
 						<views:SeverityBlock Severity="Warning">
 							<TextBlock Name="MonitoringFilesChangedText" Classes="body" Text="{Binding FilesChangedText}" IsVisible="{Binding ShowsFilesChanged}" />
 						</views:SeverityBlock>
+						<!-- Since v0.6.0's PR 2: the start's notes about its searches' dates (they last with the start), and a request of the
+						     check that is searching being tried again (while it lasts; a polite live region, one notice, never a list). -->
+						<views:SeverityBlock Severity="Warning">
+							<TextBlock Name="MonitoringStartNotesText" Classes="body" Text="{Binding StartNotesText}" IsVisible="{Binding HasStartNotes}" />
+						</views:SeverityBlock>
+						<views:SeverityBlock Severity="Warning">
+							<TextBlock Name="MonitoringRetryingText" Classes="body" Text="{Binding RetryingText}" IsVisible="{Binding IsRetrying}" AutomationProperties.LiveSetting="Polite" />
+						</views:SeverityBlock>
 						<views:SeverityBlock Severity="Error">
 							<TextBlock Name="MonitoringFailureText" Classes="body" Text="{Binding FailureText}" IsVisible="{Binding ShowsFailure}" />
 						</views:SeverityBlock>

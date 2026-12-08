@@ -738,7 +738,7 @@ namespace CampertronUnitTests.function.Forms
 
             Assert.That(Hold.AwaitHeld(), Is.True, "the run ended and its watcher waits");
             Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }), "the watcher began once the start was recorded and said");
-            MonitoringControlView Held = Controller.View();
+            MonitoringControlView Held = Until(Controller, V => V.Busy == MonitoringControlBusy.Ending, "the start's own action ended; the run's end is not recorded yet");
             Assert.That((Held.Status.IsRunning, Held.Status.State, Held.Busy), Is.EqualTo((false, MonitoringState.Failed, MonitoringControlBusy.Ending)), "the run has ended; its end is not recorded yet");
             Assert.That((Held.ThisStart?.Started, Held.ThisEnd, Held.ShowsFailure), Is.EqualTo(((bool?)true, (MonitoringControlEnd?)null, false)));
             Assert.That(Lines, Is.EqualTo(new[] { StartedLine }), "the start is said; its end not yet");
@@ -1026,7 +1026,7 @@ namespace CampertronUnitTests.function.Forms
             using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G), Holds: G => G == 1);
             Act(Controller, MonitoringControlAction.Start);
             Assert.That(Hold.AwaitHeld(), Is.True);
-            MonitoringControlView Held = Controller.View();
+            MonitoringControlView Held = Until(Controller, V => V.Busy == MonitoringControlBusy.Ending, "the start's own action ended; the run's end is not recorded yet");
             Assert.That((Held.Token, Held.CanStart, Held.IsActive), Is.EqualTo(("1-busy", false, false)));
             Assert.That(Controller.Act(MonitoringControlAction.Start, Held.Token), Is.EqualTo(MonitoringControlOutcome.Busy), "no start before the last end is recorded");
             Assert.That(Controller.Act(MonitoringControlAction.Restart, Held.Token), Is.EqualTo(MonitoringControlOutcome.Busy));

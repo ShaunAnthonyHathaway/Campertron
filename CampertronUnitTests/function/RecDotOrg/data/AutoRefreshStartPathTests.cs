@@ -18,8 +18,12 @@ namespace CampertronUnitTests.function.RecDotOrg.data
     // the refresh takes before anything else, so an attempt ends at once as "Another RIDB refresh is running" and nothing
     // is asked of any server. That one refusal is also the start's lock failure: it is one error on the console and the
     // start goes on with the installed data. What a failed download or a failed validation does at a start is not run here:
-    // the start's refresh has no transport of the tests' own (RefreshData's default rethrows the refresh's error; the
-    // desktop GUI's tests pin what its window does with a start that throws).
+    // the start's refresh has no transport of the tests' own (RefreshData's default rethrows the refresh's error).
+    //
+    // Since v0.6.0's PR 2 (PS-02) the desktop GUI's start asks Load.GetConfig to hand its due refresh over (the overload
+    // with a host's own refresh): the decision is the same one, made at the same place, and the console's adapter is then
+    // not called. What the host's refresh does with a failure, a cancel and a success is RidbRefreshServiceTests' (the
+    // real service over a synthetic export) and the desktop GUI's own tests'.
     [NonParallelizable]
     public class AutoRefreshStartPathTests
     {
@@ -171,6 +175,74 @@ namespace CampertronUnitTests.function.RecDotOrg.data
 
             Assert.That(Said, Does.Not.Contain(Refused).And.Not.Contain("refresh"), "nothing was asked of the refresh: its lock was never tried");
             Assert.That(File.ReadAllText(General), Is.EqualTo(Text));
+            Assert.That(Installed(), Is.EqualTo(Before));
+            AssertNothingOfARefreshWasMade();
+        }
+
+        // ---- Load.GetConfig for a host that runs the start's refresh itself (v0.6.0's PR 2: the desktop GUI) ----
+
+        // The same decision at the same place, handed to the host once with the settings the start loaded; the console's
+        // adapter is not called (the held lock would have made it say so), nothing is written to a console, and the start
+        // goes on whatever the host's refresh does
+        [TestCase("Console")]
+        [TestCase("HtmlFile")]
+        public void GetConfigForAHost_HandsTheDueRefreshToTheHost_Once_AndNeverToTheConsolesAdapter(string OutputTo)
+        {
+            File.WriteAllText(General, GeneralText(OutputTo, AutoRefresh: true));
+            (long Length, DateTime Written) Before = Installed();
+            var Handed = new List<CampertronInternalConfig>();
+            CampertronInternalConfig Config;
+            using (HoldTheRefreshLock())
+            {
+                Config = Load.GetConfig(Handed.Add);
+            }
+
+            Assert.That(Handed, Has.Count.EqualTo(1), "the host's refresh was asked for once");
+            Assert.That(Handed[0], Is.SameAs(Config), "with the settings the start loaded and returns");
+            Assert.That((Handed[0].ConfigPath, Handed[0].CachePath, Handed[0].GeneralConfig!.AutoRefresh), Is.EqualTo((ConfigPath, CachePath, true)));
+            Assert.That(Said, Is.Empty, "the console's adapter was not called: no refusal, no line, no key");
+            Assert.That(File.ReadAllText(General), Is.EqualTo(GeneralText(OutputTo, AutoRefresh: true)));
+            Assert.That(Installed(), Is.EqualTo(Before));
+            AssertNothingOfARefreshWasMade();
+        }
+
+        [TestCase(false, LongAgo)]
+        [TestCase(true, null)]
+        public void GetConfigForAHost_AsksTheHostForNoRefresh_WhenAutoRefreshIsOff_OrTheIntervalHasNotPassed(bool AutoRefresh, string? Last)
+        {
+            File.WriteAllText(General, GeneralText("Console", AutoRefresh, Last ?? Recent));
+            int Handed = 0;
+            using (HoldTheRefreshLock())
+            {
+                Load.GetConfig(Config => Handed++);
+            }
+
+            Assert.That(Handed, Is.Zero);
+            Assert.That(Said, Is.Empty);
+            AssertNothingOfARefreshWasMade();
+        }
+
+        // The whole of the desktop GUI's start path below its window: the host's refresh is the shared layer's StartRefresh.
+        // A refresh that can't run (here: another one holds the lock) is its result, in the shared words; the start is
+        // returned its configuration, nothing reaches a console, no key is waited for, and the installed data is as it was
+        [Test]
+        public void TheHostsRefreshAtAStart_ThatCantRun_IsAResult_AndTheStartGoesOnWithTheInstalledData()
+        {
+            File.WriteAllText(General, GeneralText("Console", AutoRefresh: true));
+            (long Length, DateTime Written) Before = Installed();
+            RidbRefreshResult? Result = null;
+            CampertronInternalConfig Config;
+            using (HoldTheRefreshLock())
+            {
+                Config = Load.GetConfig(Loaded => Result = CampertronLibrary.function.Forms.StartRefresh.Run(Loaded, null, CancellationToken.None));
+            }
+
+            Assert.That(Result!.Outcome, Is.EqualTo(RidbRefreshOutcome.AnotherRefreshRunning));
+            Assert.That(Result.Installed, Is.False);
+            Assert.That(Config.ConfigPath, Is.EqualTo(ConfigPath), "the start went on");
+            Assert.That(Config.GeneralConfig!.LastRidbDataRefresh, Is.EqualTo(new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc)));
+            Assert.That(Said, Is.Empty, "nothing on a console: no error line, no \"Press any key\"");
+            Assert.That(File.ReadAllText(General), Is.EqualTo(GeneralText("Console", AutoRefresh: true)));
             Assert.That(Installed(), Is.EqualTo(Before));
             AssertNothingOfARefreshWasMade();
         }

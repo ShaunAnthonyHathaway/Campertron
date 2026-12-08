@@ -18,16 +18,21 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
     // same month is released with the same outcome, and the check reports what it checked.
     internal sealed class MonitoringRun
     {
-        internal MonitoringRun(CancellationToken Token, Action<string> Status, Action<string> Warning, Action<string> Blocked)
+        internal MonitoringRun(CancellationToken Token, Action<string> Status, Action<string> Warning, Action<string> Blocked, Action<string>? Retry = null)
         {
             this.Token = Token;
             this.Status = Status;
             this.Warning = Warning;
             this.Blocked = Blocked;
+            this.Retry = Retry ?? Warning;
         }
         internal CancellationToken Token { get; }
         internal Action<string> Status { get; }
+        // a month that was not checked, for the search that needed it
         internal Action<string> Warning { get; }
+        // the warning before another attempt of a request (v0.6.0's PR 2: said apart, so a host can tell it from a lasting
+        // warning; the same words as before, and Warning itself when none is given)
+        internal Action<string> Retry { get; }
         // given the request's description (AvailabilityApi.DescribeRequest)
         internal Action<string> Blocked { get; }
         internal void ThrowIfStopped() => Token.ThrowIfCancellationRequested();
@@ -91,12 +96,12 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             string Described = AvailabilityApi.DescribeRequest(Request.Url);
             if (Outcome.Code == SearchIssueCode.HeavyTraffic)
             {
-                Warning("Heavy traffic at recreation.gov (" + Described + "); retrying in " + In + ".");
+                Retry("Heavy traffic at recreation.gov (" + Described + "); retrying in " + In + ".");
                 return;
             }
             string Reason = CampsiteSearch.MonthReason(Outcome.Code ?? SearchIssueCode.InternalError) +
                 (Outcome.StatusCode is int Status && Outcome.Code == SearchIssueCode.HttpStatus ? ", HTTP " + Status.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty);
-            Warning("the request to recreation.gov for " + Described + " failed (attempt " + Request.Attempt + ": " + Reason + "); retrying in " + In + ".");
+            Retry("the request to recreation.gov for " + Described + " failed (attempt " + Request.Attempt + ": " + Reason + "); retrying in " + In + ".");
         }
     }
 
@@ -374,7 +379,8 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             //search is checked in the operator's name (D65)
             string ConfigPath = Config.ConfigPath!;
             List<string> SearchFiles = SearchFilesSnapshot(ConfigPath);
-            List<CampertronConfig> Searches = Load.LoadMonitoringSearches(ConfigPath, Warning, null, out int SearchFileCount, out Load.EmailStartProblem? Problem, null, _Options.SearchNow);
+            List<CampertronConfig> Searches = Load.LoadMonitoringSearches(ConfigPath, Text => Warning(Text, MonitoringWarningKind.SearchDates), null, out int SearchFileCount,
+                out Load.EmailStartProblem? Problem, null, _Options.SearchNow);
             if (Problem != null)
             {
                 return new MonitoringStartResult(MonitoringStartProblem.NoSearchToCheck,
@@ -401,7 +407,8 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     Cache.GetCampInfo(CampgroundId, Config.CachePath);
                 }
                 New.Data.Now = _Options.SearchNow;
-                New.Data.Monitoring = new MonitoringRun(New.Cancel.Token, Status, Warning, Description => RequestBlocked(New, Description));
+                New.Data.Monitoring = new MonitoringRun(New.Cancel.Token, Status, Text => Warning(Text, MonitoringWarningKind.MonthNotChecked),
+                    Description => RequestBlocked(New, Description), Text => Warning(Text, MonitoringWarningKind.Retrying));
                 Report(new MonitoringEvent(MonitoringEventKind.SearchesLoaded) { Searches = Searches.AsReadOnly() });
                 New.Thread = new Thread(() => RunChecks(New)) { IsBackground = true, Name = "Campertron monitoring" };
             }
@@ -540,7 +547,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     string? NotMatchedText = UnmatchedCampsiteWording.Text(NotMatched);
                     if (NotMatchedText != null && !string.Equals(NotMatchedText, Current.CampsitesNotMatched, StringComparison.Ordinal))
                     {
-                        Warning(NotMatchedText);
+                        Warning(NotMatchedText, MonitoringWarningKind.CampsitesNotMatched);
                     }
                     Current.CampsitesNotMatched = NotMatchedText;
                     ReportCheck(Config, RunData, Number, _Options.Report, _Options.Now, () => SetState(MonitoringState.Sending), Checked.AsReadOnly(), NotMatchedText);
@@ -634,7 +641,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             NotificationHistory.RearmResult Rearmed = NotificationHistory.Rearm(Config, RunData.SiteData);
             if (Rearmed.NotRemoved > 0)
             {
-                Report?.Invoke(new MonitoringEvent(MonitoringEventKind.Warning) { Text = NotificationHistory.NotRemovedText(Rearmed.NotRemoved) });
+                Report?.Invoke(new MonitoringEvent(MonitoringEventKind.Warning) { Text = NotificationHistory.NotRemovedText(Rearmed.NotRemoved), Warning = MonitoringWarningKind.HistoryNotRemoved });
             }
             //determine if there are new entries
             bool NewEntries = Load.HasUnreportedEntries(new List<AvailableData>(RunData.FilteredAvailableData), Config);
@@ -738,6 +745,6 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
 
         private void Report(MonitoringEvent Event) => _Options.Report?.Invoke(Event);
         private void Status(string Text) => Report(new MonitoringEvent(MonitoringEventKind.Status) { Text = Text });
-        private void Warning(string Text) => Report(new MonitoringEvent(MonitoringEventKind.Warning) { Text = Text });
+        private void Warning(string Text, MonitoringWarningKind About) => Report(new MonitoringEvent(MonitoringEventKind.Warning) { Text = Text, Warning = About });
     }
 }
