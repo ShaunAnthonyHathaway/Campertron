@@ -342,8 +342,11 @@ namespace CampertronLibrary.function.Interactive
         // shows it); for General.yaml whether it can be used and its outputTo (read through CurrentConfiguration.ReadGeneral,
         // which never creates it); for Email.yaml, Ntfy.yaml and Web.yaml only whether they exist (never opened); how many
         // search files there are (their names only, as View Config counts them); and whether the campground data is
-        // prepared (the database file exists; never opened). No other value of a file, no secret, no environment variable;
-        // nothing is created, written, started or sent. A fact that can't be found is "unknown".
+        // prepared (the database file exists; never opened). Since D182 (PS-11) also the cache folder (its path, as View
+        // Config shows it), the operating system and the framework, each as the shared CurrentConfiguration words it for the
+        // desktop GUI's and the web UI's current configuration; the last two also where there is no settings folder.
+        // No other value of a file, no secret, no environment variable; nothing is created, written, started or sent. A fact
+        // that can't be found is "unknown".
         internal static List<(string Label, string Value)> Status(InteractiveSession Session)
         {
             var Facts = new List<(string, string)>
@@ -359,15 +362,23 @@ namespace CampertronLibrary.function.Interactive
             {
                 //no folder for the settings (Load.DesktopDataFolder's refusal): nothing else can be found
             }
+            var Program = new List<(string, string)>
+            {
+                (InteractiveWording.OperatingSystemLabel, Fact(() => CurrentConfiguration.OperatingSystemText)),
+                (InteractiveWording.FrameworkLabel, Fact(() => CurrentConfiguration.FrameworkText))
+            };
             if (Folders?.ConfigPath == null)
             {
                 Facts.Add((InteractiveWording.FolderLabel, InteractiveWording.NoFolder));
+                Facts.AddRange(Program);
                 return Facts;
             }
             string Settings = Folders.ConfigPath;
             bool FolderExists = Fact(() => Directory.Exists(Settings), false);
             Facts.Add((InteractiveWording.FolderLabel, Settings + (FolderExists ? string.Empty
                 : Folders.ContainerMode ? InteractiveWording.ContainerFolderMissing : InteractiveWording.FolderMissing)));
+            string? Cache = Folders.CachePath;
+            Facts.Add((InteractiveWording.CacheFolderLabel, Fact(() => CurrentConfiguration.CacheText(Cache))));
             Facts.Add((ConfigFiles.GeneralFileName, Fact(() =>
             {
                 if (!File.Exists(Path.Join(Settings, ConfigFiles.GeneralFileName)))
@@ -386,6 +397,7 @@ namespace CampertronLibrary.function.Interactive
                 : 0.ToString(CultureInfo.CurrentCulture))));
             Facts.Add((InteractiveWording.CampgroundDataLabel, Fact(() => Load.DbExists(new CampertronInternalConfig { ConfigPath = Settings })
                 ? InteractiveWording.DataPrepared : InteractiveWording.DataMissing)));
+            Facts.AddRange(Program);
             return Facts;
         }
 

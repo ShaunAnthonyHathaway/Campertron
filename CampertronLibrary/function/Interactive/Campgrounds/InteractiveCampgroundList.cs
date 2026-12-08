@@ -18,6 +18,8 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
         private readonly IReadOnlyList<string> All;
         private List<int> Shown;
         private int Start;
+        // where the parts before the one shown began (D182, PS-14), so the previous part is the one that was shown
+        private readonly Stack<int> Earlier = new Stack<int>();
 
         internal InteractiveCampgroundList(IReadOnlyList<string> Labels)
         {
@@ -30,6 +32,41 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
         // since D130 (PT1): the screen the list is shown in (its caller's, or its own), shown at each round so the list starts
         // on a cleared screen when the user comes back to it; each other part of it is a new screen. Null: the screen around it
         internal InteractiveScreen? Screen { get; set; }
+
+        // the choices of the part that starts at Start and shows Size entries at most: the entries (where they are choices),
+        // then the next part, the previous one (the part shown before this one), Find, the whole list and the way back
+        private (List<string> Choices, List<int> Part, int NextAt, int PreviousAt, int FindAt, int WholeAt) ChoicesOf(int Size, bool Choosable, string BackLabel)
+        {
+            List<int> Part = Shown.Skip(Start).Take(Size).ToList();
+            var Choices = new List<string>();
+            if (Choosable)
+            {
+                Choices.AddRange(Part.Select(Index => All[Index]));
+            }
+            int Next = Math.Min(Size, Shown.Count - Start - Part.Count);
+            int NextAt = Next > 0 ? Choices.Count : -1;
+            if (Next > 0)
+            {
+                Choices.Add(W.NextPart(Next));
+            }
+            int PreviousAt = Start > 0 ? Choices.Count : -1;
+            if (Start > 0)
+            {
+                Choices.Add(W.PreviousPart(Start - (Earlier.Count > 0 ? Earlier.Peek() : Math.Max(0, Start - Size))));
+            }
+            int FindAt = All.Count > Size ? Choices.Count : -1;
+            if (FindAt >= 0)
+            {
+                Choices.Add(W.FindInList);
+            }
+            int WholeAt = Shown.Count != All.Count ? Choices.Count : -1;
+            if (WholeAt >= 0)
+            {
+                Choices.Add(W.WholeList);
+            }
+            Choices.Add(BackLabel);
+            return (Choices, Part, NextAt, PreviousAt, FindAt, WholeAt);
+        }
 
         // Show the list once more until an entry is chosen (Choosable), the user goes back (Back, Esc, Ctrl+C) or the input
         // ends. Notes: said before each part (what the list is, how to choose)
@@ -53,17 +90,16 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
                 {
                     Prompts.Say(W.EmptyList);
                 }
-                List<int> Part = Shown.Skip(Start).Take(W.PageSize).ToList();
-                if (Shown.Count > W.PageSize || Shown.Count != All.Count)
+                //since D182 (PS-14): where the entries are choices, the largest part the screen can mark (InteractivePrompts.
+                //PartSize), judged by the choices that part would show: its entries, the next part, the previous one, Find, the
+                //whole list and the way back
+                int Size = Choosable ? Prompts.PartSize(W.PageSize, Entries => ChoicesOf(Entries, true, BackLabel).Choices) : W.PageSize;
+                (List<string> Choices, List<int> Part, int NextAt, int PreviousAt, int FindAt, int WholeAt) = ChoicesOf(Size, Choosable, BackLabel);
+                if (Shown.Count > Size || Shown.Count != All.Count)
                 {
                     Prompts.Say(Part.Count == 0 ? W.EmptyList : W.Shown(Start + 1, Start + Part.Count, Shown.Count));
                 }
-                var Choices = new List<string>();
-                if (Choosable)
-                {
-                    Choices.AddRange(Part.Select(Index => All[Index]));
-                }
-                else
+                if (!Choosable)
                 {
                     Prompts.Heading(Title);
                     foreach (int Index in Part)
@@ -71,28 +107,6 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
                         Prompts.Say("  " + All[Index], "    ");
                     }
                 }
-                int Next = Math.Min(W.PageSize, Shown.Count - Start - Part.Count);
-                int NextAt = Next > 0 ? Choices.Count : -1;
-                if (Next > 0)
-                {
-                    Choices.Add(W.NextPart(Next));
-                }
-                int PreviousAt = Start > 0 ? Choices.Count : -1;
-                if (Start > 0)
-                {
-                    Choices.Add(W.PreviousPart(Math.Min(W.PageSize, Start)));
-                }
-                int FindAt = All.Count > W.PageSize ? Choices.Count : -1;
-                if (FindAt >= 0)
-                {
-                    Choices.Add(W.FindInList);
-                }
-                int WholeAt = Shown.Count != All.Count ? Choices.Count : -1;
-                if (WholeAt >= 0)
-                {
-                    Choices.Add(W.WholeList);
-                }
-                Choices.Add(BackLabel);
                 PromptResult<int> Picked = Prompts.Choose(Choosable ? Title : W.ListChoices, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
@@ -109,16 +123,19 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
                 }
                 if (At == NextAt)
                 {
-                    Start += W.PageSize;
+                    Earlier.Push(Start);
+                    Start += Size;
                 }
                 else if (At == PreviousAt)
                 {
-                    Start = Math.Max(0, Start - W.PageSize);
+                    //the part shown before this one, where it began (a part's size can differ with the screen's height)
+                    Start = Earlier.Count > 0 ? Earlier.Pop() : Math.Max(0, Start - Size);
                 }
                 else if (At == WholeAt)
                 {
                     Shown = Enumerable.Range(0, All.Count).ToList();
                     Start = 0;
+                    Earlier.Clear();
                 }
                 else if (At == FindAt)
                 {
@@ -150,6 +167,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
             }
             Shown = Matches;
             Start = 0;
+            Earlier.Clear();
             if (Words.Length > 0)
             {
                 Prompts.Say(W.Found(Matches.Count));

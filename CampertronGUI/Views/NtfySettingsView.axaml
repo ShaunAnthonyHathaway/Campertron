@@ -3,6 +3,7 @@
              xmlns:vm="using:Campertron.ViewModels"
              xmlns:forms="clr-namespace:CampertronLibrary.function.Forms;assembly=CampertronLibrary"
              xmlns:views="using:Campertron.Views"
+             xmlns:app="using:Campertron"
              x:CompileBindings="True"
              x:DataType="forms:NtfySettingsViewModel"
              x:Class="Campertron.Views.NtfySettingsView">
@@ -93,6 +94,10 @@
 					</views:SeverityBlock>
 					<TextBlock Classes="secondary body" Text="{Binding TokenFile.LockReason}" IsVisible="{Binding TokenFile.HasLockReason}" />
 					<TextBlock Classes="secondary body" Text="{Binding TokenFile.Hint}" />
+					<!-- D182 (PS-04): whether the variable is set where the desktop GUI runs, yes or no only, never its value;
+					     the words are the shared SecretVariableWording's, as the interactive console and the web UI say them -->
+					<TextBlock Name="TokenVariableText" Classes="body" Text="{x:Static app:DesktopSecretVariables.NtfyState}" />
+					<TextBlock Name="TokenVariableNote" Classes="secondary body" Text="{x:Static forms:SecretVariableWording.NtfyNote}" />
 				</StackPanel>
 
 				<StackPanel Spacing="4">

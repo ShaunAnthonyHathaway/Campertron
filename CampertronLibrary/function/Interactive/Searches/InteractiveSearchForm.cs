@@ -62,7 +62,9 @@ namespace CampertronLibrary.function.Interactive.Searches
         // a search's name and file name come from the file and the disk: shown with their control characters replaced
         private protected override string Safe(string Text) => Visible(Text);
 
-        private protected override bool TextAsTyped => true;
+        // a search form's lists are asked as they were before D182 (PS-08 is the settings forms'): the answer without the
+        // spaces around it. Its text fields were as typed already (phase 8), as every form's are now
+        private protected override bool RowTextAsTyped => false;
 
         // the Searches form looks at every file and the folder (a clean file deleted on disk leaves its list)
         private protected override bool LookAtDisk()

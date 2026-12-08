@@ -118,6 +118,41 @@ namespace CampertronLibrary.function.Interactive
             {
                 return null;
             }
+            if (Measure(Width, Options, Prompt) is not (List<string> FirstRows, List<int> Starts, int All, int PromptRows))
+            {
+                return null;
+            }
+            if (All >= Height)
+            {
+                return null;
+            }
+            int LastRow = All - 1;
+            var RowsUp = Starts.Select(Start => LastRow - Start).ToList();
+            return new InteractiveChoiceMarker(Terminal, FirstRows, RowsUp, Prompt.Length - (PromptRows - 1) * Width, Width, Height, All);
+        }
+
+        // Since D182 (PS-14): the rows these choices and their question take on this terminal, counted as Fits counts them, or
+        // null where they could not be marked on a screen of any height (a terminal that can't, text of uncertain width, a
+        // question that ends at the edge). Fits marks them exactly where this is less than the terminal's height; a paged
+        // list asks it for the part its screen can mark (InteractivePrompts.PartSize). Nothing is written
+        internal static int? RowsNeeded(InteractiveTerminal Terminal, IReadOnlyList<(string Text, string Indent)> Options, string Prompt)
+        {
+            if (!Terminal.CanMarkChoices || Options.Count == 0)
+            {
+                return null;
+            }
+            int Width = Terminal.Width;
+            if (Width < 20 || Width == int.MaxValue || Terminal.Height < 2)
+            {
+                return null;
+            }
+            return Measure(Width, Options, Prompt)?.All;
+        }
+
+        // the choices' rows as they were written: each choice's first row and the row it starts on, and all rows with the
+        // question's; null where a row's place is not certain
+        private static (List<string> FirstRows, List<int> Starts, int All, int PromptRows)? Measure(int Width, IReadOnlyList<(string Text, string Indent)> Options, string Prompt)
+        {
             var FirstRows = new List<string>();
             var Starts = new List<int>();
             int Rows = 0;
@@ -145,14 +180,7 @@ namespace CampertronLibrary.function.Interactive
                 return null;
             }
             int PromptRows = RowsOf(Prompt.Length, Width);
-            int All = Rows + PromptRows;
-            if (All >= Height)
-            {
-                return null;
-            }
-            int LastRow = All - 1;
-            var RowsUp = Starts.Select(Start => LastRow - Start).ToList();
-            return new InteractiveChoiceMarker(Terminal, FirstRows, RowsUp, Prompt.Length - (PromptRows - 1) * Width, Width, Height, All);
+            return (FirstRows, Starts, Rows + PromptRows, PromptRows);
         }
 
         private static int RowsOf(int Length, int Width) => Math.Max(1, (Length + Width - 1) / Width);

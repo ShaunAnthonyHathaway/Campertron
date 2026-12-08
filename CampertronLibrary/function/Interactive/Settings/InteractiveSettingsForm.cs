@@ -188,11 +188,12 @@ namespace CampertronLibrary.function.Interactive.Settings
             }
             if (Email != null)
             {
-                Prompts.Say(W.EmailVariable + ": " + (EmailVariableSet() ? W.Yes : W.No) + ". " + W.EmailVariableNote);
+                //since D182 (PS-04, TD-78) in the words every interface shares (SecretVariableWording): yes or no, never a value
+                Prompts.Say(SecretVariableWording.Line(SecretVariableWording.EmailLabel(SecretVariableWording.Console), EmailVariableSet()) + ". " + SecretVariableWording.EmailNote);
             }
             if (Ntfy != null)
             {
-                Prompts.Say(W.NtfyVariable + ": " + (NtfyVariableSet() ? W.Yes : W.No) + ". " + W.NtfyVariableNote);
+                Prompts.Say(SecretVariableWording.Line(SecretVariableWording.NtfyLabel(SecretVariableWording.Console), NtfyVariableSet()) + ". " + SecretVariableWording.NtfyNote);
             }
             if (General != null)
             {
@@ -535,11 +536,13 @@ namespace CampertronLibrary.function.Interactive.Settings
             };
         }
 
-        // whether a field's text goes to the form exactly as typed: a settings form's text without the spaces around it, as
-        // phase 7 asks it; a search form's as typed, since its form judges the spaces itself (a name is kept as entered, a
-        // number is read without them)
-        private protected virtual bool TextAsTyped => false;
-
+        // Since D181 and D182 (PS-08) a field's text goes to the shared form exactly as typed, spaces included, in a settings
+        // form as in a search form (phase 8): the console removes nothing, as the desktop GUI's boxes and the web UI's fields
+        // remove nothing. The shared form judges the spaces itself: it reads a number without them, refuses a padded ntfy
+        // server or topic, and keeps them where they belong to the value (a user name, a file's path).
+        // A list's entry too (the shared list keeps an entry without the spaces around it, in every interface); the search
+        // form's lists are asked as before (RowTextAsTyped), since D181 decides only the settings forms' answers
+        private protected virtual bool RowTextAsTyped => true;
         private Step EditText(TextSettingField Field)
         {
             if (Email != null && Field.Key == PasswordFileKey)
@@ -548,7 +551,7 @@ namespace CampertronLibrary.function.Interactive.Settings
             }
             Prompts.Say(W.Now(Ntfy != null && Field.Key == TopicKey && Field.Text.Length > 0 ? W.TopicHidden : Shown(Field.Text)));
             Prompts.Say(W.TextHow);
-            PromptResult<string> Answer = Prompts.Text(W.NewValue, false, Trim: !TextAsTyped);
+            PromptResult<string> Answer = Prompts.Text(W.NewValue, false, Trim: false);
             if (!Answer.IsAnswered)
             {
                 return Unanswered(Answer);
@@ -654,12 +657,13 @@ namespace CampertronLibrary.function.Interactive.Settings
         private Step AddRow(ListSettingField List)
         {
             Prompts.Say(W.RowHow);
-            PromptResult<string> Answer = Prompts.Text(char.ToUpperInvariant(List.ItemName[0]) + List.ItemName.Substring(1), false);
+            PromptResult<string> Answer = Prompts.Text(char.ToUpperInvariant(List.ItemName[0]) + List.ItemName.Substring(1), false, Trim: !RowTextAsTyped);
             if (!Answer.IsAnswered)
             {
                 return Unanswered(Answer);
             }
-            if (Answer.Value!.Length == 0)
+            //nothing typed, or only spaces: no row is added (an empty row is never written)
+            if (Answer.Value!.Trim().Length == 0)
             {
                 Prompts.Say(W.NothingDone);
                 return Step.Stay;
@@ -673,7 +677,7 @@ namespace CampertronLibrary.function.Interactive.Settings
         {
             Prompts.Say(W.Now(RowValue(Row)));
             Prompts.Say(W.RowHow);
-            PromptResult<string> Answer = Prompts.Text(Row.AccessibleName, false);
+            PromptResult<string> Answer = Prompts.Text(Row.AccessibleName, false, Trim: !RowTextAsTyped);
             if (!Answer.IsAnswered)
             {
                 return Unanswered(Answer);

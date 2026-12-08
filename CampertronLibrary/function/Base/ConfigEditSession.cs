@@ -43,7 +43,7 @@ namespace CampertronLibrary.function.Base
         private static readonly UnixFileMode OthersCanRead = UnixFileMode.GroupRead | UnixFileMode.OtherRead | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
         // the text a new Ntfy.yaml starts from (D69): ntfy off and nothing else, so a save writes only what the user entered
         // after it; never a topic, a server or a token file of Campertron's own
-        internal const string NewNtfyText = "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring (see \"Notifications with ntfy\" in the README).\nenabled: false\n";
+        internal const string NewNtfyText = "# Ntfy.yaml: ntfy notifications of Campertron's unattended monitoring.\nenabled: false\n";
         // the text a new Web.yaml starts from (D92): the defaults a web UI without the file uses (D81), so a save writes
         // them and what the user changed
         internal const string NewWebText = "# Web.yaml: the settings of Campertron's web UI (CampertronConsole --web).\npasswordProtection: true\nnetworkListening: true\n";
@@ -1342,7 +1342,7 @@ namespace CampertronLibrary.function.Base
             }
             FileName = Name;
             return new ConfigEditResult(true, $"Created {Name}, a blank search: choose its campground, dates and number of people. It is not enabled (autoRun: false): the {(Place ?? SearchPlace.Tab).Results} runs it when you select it, "
-                + "and the console's Search and email mode run it once you enable it and save.");
+                + "and the monitoring and the classic console's Search run it once you enable it and save.");
         }
     }
 

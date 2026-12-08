@@ -505,7 +505,7 @@ namespace CampertronLibrary.function.Base
             if (SearchFiles == 0)
             {
                 return Make(ConfigCode.NoSearchFiles, ConfigSeverity.Info, ConfigFileKind.Search, ConfigFiles.SearchPattern, null, null, null,
-                    "There is no search file; the console's Search creates and runs its example search the next time it is chosen, and email mode stops with an error until there is an enabled search.");
+                    "There is no search file; the classic console's Search creates and runs its example search the next time it is chosen, and the monitoring stops with an error until there is an enabled search.");
             }
             if (!AnyEnabled)
             {
@@ -514,7 +514,7 @@ namespace CampertronLibrary.function.Base
                         ? "No usable search file is enabled (autoRun: true), so email mode stops with an error instead of checking, until a search is enabled and email mode is started again."
                         : Output == OutputType.Ntfy
                         ? "No usable search file is enabled (autoRun: true), so ntfy mode stops with an error instead of checking, until a search is enabled and ntfy mode is started again."
-                        : "No usable search file is enabled (autoRun: true), so the console's Search runs nothing.")
+                        : "No usable search file is enabled (autoRun: true), so the classic console's Search runs nothing.")
                     + " The " + Where.Results + " still runs a search that is not enabled when you select it.");
             }
             return null;
@@ -1191,7 +1191,7 @@ namespace CampertronLibrary.function.Base
                 Out.Add(Make(Code, Severity, ConfigFileKind.Search, FileName, Key, Index, Where, Message));
             if (!C.AutoRun)
             {
-                Add(ConfigCode.SearchDisabled, ConfigSeverity.Info, "autoRun", null, "Not enabled (autoRun: false): the console's Search and email mode skip this search. "
+                Add(ConfigCode.SearchDisabled, ConfigSeverity.Info, "autoRun", null, "Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. "
                     + "The " + (Place ?? SearchPlace.Tab).Results + " runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.");
             }
             if (string.IsNullOrWhiteSpace(C.DisplayName))

@@ -21,7 +21,7 @@ namespace CampertronLibrary.function.Forms
         // since D138 it names the host's own Results place (SearchPlace: the Results tab by default, the interactive console's
         // Results menu, given by SearchesViewModel.NewSearchNoteText), only that word differing
         internal static string NewSearchNoteIn(SearchPlace Place) => "A new search starts blank and is not enabled: the " + Place.Results
-            + " runs it when you select it, and the console's Search and email mode run it once you enable it and save. Search files are never deleted here.";
+            + " runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save. Search files are never deleted here.";
         public static string NewSearchNote => NewSearchNoteIn(SearchPlace.Tab);
         public const string LookForChanges = "Look for changes on disk";
         public const string LookForChangesHelp = "Read the settings folder and every search file again";

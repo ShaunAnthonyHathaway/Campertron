@@ -81,7 +81,7 @@ namespace CampertronLibrary.function.Forms
         public string PasswordSources =>
             "Email mode takes the SMTP password from the first of these that is set up, and never falls back to the next one when it can't be used:\n" +
             "1. The SMTP password file (smtpPasswordFile), recommended: the password stays out of Email.yaml.\n" +
-            "2. The environment variable CAMPERTRON_EMAIL_PASSWORD, set where email mode runs, never in this window. Whoever can inspect that process, its service manager or its container (for example with docker inspect) may see it.\n" +
+            "2. The environment variable CAMPERTRON_EMAIL_PASSWORD, set where the monitoring runs; it can't be set here. Whoever can inspect that process, its service manager or its container (for example with docker inspect) may see it.\n" +
             "3. The plain-text password (smtpPassword), stored in Email.yaml.\n" +
             "This window reads the password from its source only to send a test email when you ask for one, and never shows it or copies it into Email.yaml.";
 

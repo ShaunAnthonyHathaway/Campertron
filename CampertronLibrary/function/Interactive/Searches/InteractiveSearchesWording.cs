@@ -19,7 +19,7 @@ namespace CampertronLibrary.function.Interactive.Searches
         // since D138 the search files' words name this console's own Results menu (SearchPlace.Menu), so the note no longer
         // explains another UI's Results tab
         public const string SearchesNote = "Nothing here runs a search, and no search file is deleted or renamed. "
-            + "Where the search files' words name the console's Search, they mean the menu of CampertronConsole --classic.";
+            + "Where the search files' words name the classic console's Search, they mean the menu of CampertronConsole --classic.";
         // the campground data is needed to list, find and check campgrounds and to offer a campground's values; the console reads
         // it only when it is prepared, and never prepares or refreshes it (Status says the same)
         public const string DataMissing = "The campground data is not prepared yet, so campgrounds can't be listed, found or checked here and the filters can't offer a campground's values; "

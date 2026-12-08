@@ -243,6 +243,55 @@ namespace CampertronLibrary.function.Interactive
             }
         }
 
+        // How many entries a part of a paged list shows (v0.6.0's PR 3, D182; PS-14). A list of the console is shown a part at
+        // a time, Most entries at most (25). A choice is marked only where all its rows and the question's fit the screen with
+        // one row to spare (InteractiveChoiceMarker.Fits), so until D182 a full part with its other choices (the next part,
+        // Find, the way back: 29 rows) was never marked on a terminal of 24 rows: the arrows did nothing there. Now the caller
+        // says which choices a part of a given size would show, and the largest size whose choices the screen can mark is
+        // taken, counted by the marker's own rule (InteractiveChoiceMarker.RowsNeeded: each row as it is written, a wrapped entry's
+        // rows included). Never fewer than LeastPart entries (or Most, if that is less): where not even that part can be
+        // marked, the list is shown Most at a time as before, unmarked. A list that fits whole is still shown whole.
+        // Where the choices could not be marked on a screen of any height (redirected, no control sequences, no size
+        // reported, text of uncertain width) a part is Most entries, as always: nothing changes there. The numbers work
+        // everywhere either way, and no word about the arrows or the height is written.
+        internal const int LeastPart = 5;
+        public int PartSize(int Most, Func<int, IReadOnlyList<string>> ChoicesOf)
+        {
+            int? RowsOf(int Size)
+            {
+                IReadOnlyList<string> Options = ChoicesOf(Size);
+                return Options.Count == 0 ? null : InteractiveChoiceMarker.RowsNeeded(Terminal, Numbered(Options), InteractiveWording.ChoosePrompt(Options.Count));
+            }
+            if (Most < 1 || RowsOf(Most) == null)
+            {
+                //nothing of the height: these choices are not marked here on any screen
+                return Most;
+            }
+            int Height = Terminal.Height;
+            int Least = Math.Min(LeastPart, Most);
+            for (int Size = Most; Size >= Least; Size--)
+            {
+                if (RowsOf(Size) is int Rows && Rows < Height)
+                {
+                    return Size;
+                }
+            }
+            return Most;
+        }
+
+        // the choices as Choose writes them: each with its number, and the indent its wrapped rows start with
+        private static List<(string Text, string Indent)> Numbered(IReadOnlyList<string> Options)
+        {
+            var Written = new List<(string Text, string Indent)>(Options.Count);
+            for (int i = 0; i < Options.Count; i++)
+            {
+                string Number = (i + 1).ToString(CultureInfo.InvariantCulture);
+                Written.Add(("  " + Number + ". " + Options[i], new string(' ', 4 + Number.Length + 2)));
+            }
+            return Written;
+        }
+
+
         // a numbered choice: the heading, the options numbered from 1, and the question; the answer is the option's index
         // (from 0). Start (D166): whether the first choice is marked when the choices are shown, where the terminal can mark
         // one (ChoiceStart). Attempts: null asks until there is an answer (the main menu, where every answer needs a key)
@@ -258,14 +307,10 @@ namespace CampertronLibrary.function.Interactive
             while (true)
             {
                 Heading(Title);
-                var Written = new List<(string Text, string Indent)>(Options.Count);
-                for (int i = 0; i < Options.Count; i++)
+                List<(string Text, string Indent)> Written = Numbered(Options);
+                foreach ((string Text, string Indent) in Written)
                 {
-                    string Number = (i + 1).ToString(CultureInfo.InvariantCulture);
-                    string Text = "  " + Number + ". " + Options[i];
-                    string Indent = new string(' ', 4 + Number.Length + 2);
                     Say(Text, Indent);
-                    Written.Add((Text, Indent));
                 }
                 string Question = InteractiveWording.ChoosePrompt(Options.Count);
                 Prompt(Question);

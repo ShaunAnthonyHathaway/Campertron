@@ -130,7 +130,7 @@ namespace CampertronLibrary.function.Forms
         }
 
         // fixed text: where ntfy applies and when a change takes effect
-        public string ModeHelp => "The console's Search, HtmlFile and the desktop GUI's Results tab need no notification provider. The unattended monitoring reads Ntfy.yaml once, when it starts: after you save, restart it or its container. This editor never changes outputTo; choose it in General.yaml.";
+        public string ModeHelp => "The classic console's Search, HtmlFile and the desktop GUI's Results tab need no notification provider. The unattended monitoring reads Ntfy.yaml once, when it starts: after you save, restart it or its container. This editor never changes outputTo; choose it in General.yaml.";
 
         // General.yaml's outputTo as the General editor shows it, and as General.yaml has it on disk (Saved). With Ntfy in
         // either, ntfy is required (D71), so a save here never leaves a Ntfy.yaml that the saved or the shown outputTo: Ntfy
