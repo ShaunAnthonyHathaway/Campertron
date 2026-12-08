@@ -343,9 +343,11 @@ Start refresh (UI thread) → DataOperationGate.TryEnter(Refresh) → new Operat
   Cancel (until the cache step) → token; window close → Detach (cancel, timers stopped, later callbacks ignored)
   Program.Main → App.WaitForPendingRefresh (until it stopped at a checkpoint or finished its installation) → App.ReportRefreshAfterClose
 ```
+- [V] **The start's automatic refresh in the window** (D181, `v0.6.0`'s PR 2; business-rules-gui §25, ER-52). `MainWindowViewModel.Begin` gives the loader a callback (`Load.GetConfig(StartRefresh)`); when `Load.DbExistsCheck` finds a refresh due it calls it on the startup's worker, still inside the loader: `StartupRefreshViewModel.Run` → `Forms.StartRefresh.Run` → `RefreshSeams.Run` (`RidbRefreshService.Run`) with a `ProgressGate` and a token of its own, posting to the dispatcher `Begin` captured. It returns the result, whatever it is; the loader goes on (`RidbIndexes`, the rest), and the window shows the tabs, with a notice when the refresh did not simply succeed. The classic console and the unattended monitoring give no callback: `RefreshData`, as before.
 - [V] **The automatic restart** (D62, business-rules §26). A successful refresh ends in a new process of the GUI's own executable; the old one ends once the new one has taken the one-time handoff:
 ```
 Complete (installed: Refreshed or RefreshedWithoutTimestamp) → no unsaved edits (RestartHooks.HasUnsavedChanges), a desktop lifetime
+  → since D181: nothing holds it (RestartHooks.HoldsRestart: Beam on, a transfer step, a close), else the card waits and looks again each second
   → MainWindow.CaptureForRestart (the normal bounds kept in memory, maximized, the tabs) → "Restarting Campertron…", the gate still held
   → worker: RefreshSeams.Restart = AutomaticRestart.Run: RestartHandoffStore.Create (LocalApplicationData/CampertronGUI/restart, 0600)
        → Process.Start(Environment.ProcessPath [+ the entry assembly for the dotnet host], ArgumentList; token only in CAMPERTRON_RESTART_HANDOFF)
