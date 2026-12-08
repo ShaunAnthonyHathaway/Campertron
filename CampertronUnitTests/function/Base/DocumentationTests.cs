@@ -860,12 +860,14 @@ namespace CampertronUnitTests.function.Base
             ("docs/ai-context/history/validation/x-ac_preview.1.md", "72222f87a06aa0a27218d043737b5166d9fe13e2eb787ddee22282fe5f82d891"),
             ("docs/ai-context/history/decision-log.md", "4ed65618d179d40feecb40700cc311e9fc6d2e6e4188435d5554191067abfd68"),
             ("docs/ai-context/history/decision-log-d79.md", "4e08039817a0071bd4743815a3cade5b8192ccf32bdf03233a1688cb23343fe1"),
+            // closed with D180, near its size recommendation; the decisions after it are in decision-log-d181.md (record §GB)
+            ("docs/ai-context/history/decision-log-d132.md", "0ae3e50df0b460d36cffc0fb906fc2e3f234e454986b2072a5e0c70ac1cf33ec"),
         };
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            ("docs/ai-context/history/validation/fv_v0.5.0.md", "\n### GA. ", "68ac65939edfddda073d9e7cde96f623d189efd568249141dc30948af239cfa6"),
-            ("docs/ai-context/history/decision-log-d132.md", "\n### D180\n", "ed85f5bd048799baaed79be692a6a64cadc440c5ac61bedc0582aa33600d7b0f"),
+            ("docs/ai-context/history/validation/fv_v0.5.0.md", "\n### GB. ", "83771274fa3310fec6d5f9b7bd02190989f73f5340b969f4cbda7268517b6e61"),
+            ("docs/ai-context/history/decision-log-d181.md", "\n### D181\n", "0abe7c6ba429dd86adb3de2ed1bc1fe1dc1cd7301f88bd0199a2f39aedf0f56e"),
         };
 
         [Test]
