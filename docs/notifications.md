@@ -8,8 +8,8 @@ The Monitoring checks your enabled searches every minute and tells you about new
 
 | `outputTo` | What happens |
 |---|---|
-| `Console` (default) | No monitoring. The console's **Search** shows results in the terminal. |
-| `HtmlFile` | No monitoring. The console's **Search** opens the results as a web page. |
+| `Console` (default) | No monitoring. The classic console's **Search** shows results in the terminal. |
+| `HtmlFile` | No monitoring. The classic console's **Search** opens the results as a web page. |
 | `Email` | Monitoring: one email for each search with new openings, and ntfy notifications too while `Ntfy.yaml` has `enabled: true`. |
 | `Ntfy` | Monitoring with ntfy notifications only; `Email.yaml` isn't used. |
 
@@ -42,7 +42,7 @@ The desktop app and the interactive console never start the Monitoring by themse
 - **If a notification can't be sent, the Monitoring stops** after that check with an error that says why, and the openings it couldn't deliver are reported again at the next start. The console exits with code 1, so a service or container set to restart on failure starts it again; the other interfaces show the error and wait for **Start**.
 - **When recreation.gov limits the requests**, the Monitoring stops, sends nothing for that check and says so; **Start** and **Restart** wait five minutes. The classic console waits five minutes and exits with code 1.
 
-Every interface shows the same status: whether it runs, why it stopped, the last and the next check, and the last check's new openings with their booking links.
+Every interface shows the same status: whether it runs, why it stopped, the last and the next check, and the last check's new openings with their booking links. It also shows warnings: a start's notes about a search's dates (for example a written date that is no date and is ignored), a notice while a request to recreation.gov is tried again during a check, and a warning when a record in `Camp.History` could not be removed, so its opening is not notified again until a later check removes it.
 
 ## Repeat notifications
 
@@ -95,7 +95,7 @@ sendFromAddress: you@example.com
 
 Write the file's full path, and let only the user that runs Campertron read it (for example `chmod 600`). [The notification examples](../examples/notifications/README.md#the-secret-files) show how to create it without leaving the password in your shell history. Anyone who can inspect the process or the container can read an environment variable, so prefer the file. Campertron reads the password when the Monitoring starts, never shows or logs it, and doesn't encrypt it.
 
-The web UI and the interactive console say whether `CAMPERTRON_EMAIL_PASSWORD` is set where they run, yes or no, never its value. The desktop app doesn't show that; its test email still uses the variable when it is the source.
+The desktop app, the web UI and the interactive console say whether `CAMPERTRON_EMAIL_PASSWORD` is set where they run, yes or no, never its value.
 
 ## ntfy
 

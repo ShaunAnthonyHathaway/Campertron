@@ -55,7 +55,7 @@
 				        AutomationProperties.Name="{x:Static forms:RefreshWording.CancelName}"
 				        AutomationProperties.HelpText="{x:Static forms:RefreshWording.CancelHelp}" />
 			</StackPanel>
-			<views:SeverityBlock IsError="{Binding ResultIsError}">
+			<views:SeverityBlock Severity="{Binding ResultSeverity}">
 				<TextBlock Name="RefreshStatusText" Classes="body" FontWeight="SemiBold" Text="{Binding StatusText}"
 				           IsVisible="{Binding HasStatus}" AutomationProperties.LiveSetting="Polite" />
 			</views:SeverityBlock>

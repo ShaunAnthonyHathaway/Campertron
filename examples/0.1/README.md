@@ -16,9 +16,9 @@ Both are enabled, so copying one into your settings folder makes the Monitoring 
 | Setting | Type | Meaning |
 |---|---|---|
 | `outputTo` | `Console`, `HtmlFile`, `Email` or `Ntfy` | Where results go. `Email` and `Ntfy` turn the Monitoring on ([Notifications](../../docs/notifications.md#choose-where-results-go)). |
-| `refreshRidbDataDayInterval` | whole number | With `autoRefresh: true`, how many days pass before the campground data is refreshed at a start. |
+| `refreshRidbDataDayInterval` | number | With `autoRefresh: true`, how many days pass before the campground data is refreshed automatically. A fraction such as `7.5` is allowed; with `0` or less it is refreshed at every start that refreshes automatically. |
 | `lastRidbDataRefresh` | date and time | When the campground data was last refreshed. Campertron writes it. |
-| `autoRefresh` | `true` or `false` | `true` refreshes the campground data when the console without arguments or the desktop app starts, every `refreshRidbDataDayInterval` days. The web UI and the container never refresh by themselves. |
+| `autoRefresh` | `true` or `false` | `true` refreshes the campground data at a start of the desktop app, the classic console or `CampertronConsole --monitor`, also in a container, once `refreshRidbDataDayInterval` days have passed since the last refresh. The interactive console and the web UI never refresh it at their start. You can also refresh it yourself in the desktop app, the web UI and both consoles. |
 
 ### Email.yaml
 
@@ -62,7 +62,7 @@ The web UI's settings; web mode reads the file when it starts ([the web UI guide
 | Setting | Type | Meaning |
 |---|---|---|
 | `displayName` | text | The search's name in the results. |
-| `autoRun` | `true` or `false` | `true`: Enabled, so the Monitoring checks it and the console's Search runs it. `false`: Not enabled; Results runs it when you select it. |
+| `autoRun` | `true` or `false` | `true`: Enabled, so the Monitoring checks it and the classic console's Search runs it. `false`: Not enabled; Results runs it when you select it. |
 | `campgroundID` | text | The campground's ID, as **Campgrounds** shows it. A search without one is skipped. |
 | `totalHumans` | whole number | How many people the campsite must allow. |
 | `searchBy` | `DaysOut`, `MonthsOut`, `SpecificDates`, `Until` or `StartEndDate` | Which dates the search looks at ([Searches](../../docs/searches.md#dates-and-people)). |

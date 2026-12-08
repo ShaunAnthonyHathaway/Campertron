@@ -11,6 +11,8 @@
 
 The first start creates the [settings folder](getting-started.md#the-settings-folder) and prepares the campground data that comes with Campertron. While nothing is set up yet, a start opens at **Monitoring** > **Guided setup** once; otherwise it opens at **Searches**.
 
+With `autoRefresh: true` in `General.yaml` and a refresh due, a start first shows that the campground data is being refreshed automatically, with **Cancel** until the new data is being installed. If the refresh fails or you cancel it, the app opens with the campground data it has and a notice you can dismiss.
+
 ## The tabs
 
 | Tab | What it does |
@@ -29,7 +31,7 @@ In a wide or maximized window each tab uses the space that helps it; a narrow wi
 - An invalid value is never saved, and `outputTo: Email` or `Ntfy` is saved only once the Monitoring could start with it ([Notifications](notifications.md#choose-where-results-go)).
 - If a file changed on disk while you were editing it, the form shows the conflict and never writes over a change it hasn't shown you.
 - A plain-text SMTP password is masked; **Show password** reveals it while you look. The password file and the token file are judged from the outside only (missing, empty, too large, readable by others): the app never opens them except to send a test.
-- The app doesn't say whether the environment variables `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set; the web UI and the interactive console do.
+- The `Email.yaml` and `Ntfy.yaml` forms say whether the environment variables `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set where the app runs, yes or no, never their values.
 - When a save fails, the form names the file and the kind of problem ([Troubleshooting](troubleshooting.md#a-save-fails)).
 
 ## Monitoring
@@ -48,7 +50,7 @@ For monitoring around the clock, use the web UI, `CampertronConsole --monitor` o
 
 ## Theme and system
 
-**Settings** > **System** chooses the theme (**System**, **Light** or **Dark**), kept for your user account apart from Campertron's settings files. **Current configuration** shows the version, the folders and the campground data's date, with **Copy** and **Open settings folder**. **Refresh campground data…** downloads the latest campground data (about 570 MB); the app restarts itself afterwards.
+**Settings** > **System** chooses the theme (**System**, **Light** or **Dark**), kept for your user account apart from Campertron's settings files. **Current configuration** shows the version, the folders and the campground data's date, with **Copy** and **Open settings folder**. **Refresh campground data…** downloads the latest campground data (about 570 MB); the app restarts itself afterwards. While Beam is receiving, sending or holding settings that arrived and are not imported yet, the restart waits and the app says so: finish or stop Beam, and import or discard what arrived. Until then no search runs, and a Monitoring the refresh paused stays paused.
 
 ## What was tested
 

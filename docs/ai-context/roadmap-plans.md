@@ -1,10 +1,10 @@
-# Later roadmap plans: `v0.6.0` Parity Sync, `v0.7.0`'s desktop-managed web interface, `v0.8.0`'s update-check preference, `v1.1.0`'s calendar, `v1.2.0`'s updates
+# Later roadmap plans: `v0.6.0` Parity Sync, the Unraid Community Applications milestone, `v0.7.0`'s desktop-managed web interface, `v0.8.0`'s update-check preference, `v1.1.0`'s calendar, `v1.2.0`'s updates
 
-Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the installer's update-check preference (`v0.8.0`'s since D169, `v0.7.0`'s before), `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for a desktop-started web UI, which D169 (2026-12-05) places in `v0.7.0`, and since D169 the scope of `v0.6.0`, Parity Sync. `current-state.md` §Roadmap boundaries places them in the roadmap. Nothing of them is implemented or authorized: each version starts only with its own approval, and a plan here is not a decision about anything it leaves to its investigation.
+Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the installer's update-check preference (`v0.8.0`'s since D169, `v0.7.0`'s before), `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for a desktop-started web UI, which D169 (2026-12-05) places in `v0.7.0`, and since D169 the scope of `v0.6.0`, Parity Sync. Since D184 (2026-12-08) it also holds the place and the boundaries of the Unraid Community Applications milestone, which has no version. `current-state.md` §Roadmap boundaries places them in the roadmap. But for `v0.6.0`'s merged pull requests, nothing of them is implemented or authorized: each version and the milestone start only with their own approval, and a plan here is not a decision about anything it leaves to its investigation.
 
 ## `v0.6.0` Parity Sync
 
-D169 (Microsoft 365 Copilot's instruction of 2026-12-05) gave this scope. Since D180 (2026-12-07) its audit is accepted and its plan, with the findings, the decisions and the scope lock, is `v0.6.0-plan.md`, the current authority for it; no product change of it is implemented yet, and each of its pull requests starts only with its own approval.
+D169 (Microsoft 365 Copilot's instruction of 2026-12-05) gave this scope. Since D180 (2026-12-07) its audit is accepted and its plan, with the findings, the decisions and the scope lock, is `v0.6.0-plan.md`, the current authority for it. Its four pull requests are merged (D180 to D183; what each changed: `v0.6.0-plan.md`; every finding's final disposition: `v0.6.0-parity-record.md`); it is not released: its candidate, its tag and its publication each need their own approval (`v0.6.0-readiness.md`, `v0.6.0-candidate-testing.md`).
 - **What:** practical parity across the console, the desktop GUI, the web UI and the shared services: each capability reachable in every interface that offers it.
 - **The files' work:** create, edit, validate, save, reload and revert alike.
 - **Shared:** the same defaults and the same persistence.
@@ -13,9 +13,21 @@ D169 (Microsoft 365 Copilot's instruction of 2026-12-05) gave this scope. Since 
 - **Practical, not visual:** parity of what a person can do, not a forced visual identity.
 - **Kept:** the traditional console without arguments stays distinct where it is approved so (`--classic`, D166).
 
+## The Unraid Community Applications milestone
+
+The maintainer's sequencing decision of 2026-12-08 (D184): the milestone comes immediately after `v0.6.0` and before `v0.7.0`. Until D184 it followed `v0.9.0` (D103, D169). It has no version of its own. A plan only: nothing of it is begun, no template exists, nothing is submitted, and it starts only with its own approval, after `v0.6.0` is complete.
+- **Why here:** the work planned for `v0.7.0`, `v0.8.0` and `v0.9.0` does not appear to add value that listing and operating the existing Campertron container through Unraid Community Applications requires.
+- **What, at a high level only:** an audit of the current container's suitability and of Community Applications' current requirements; the template; tests of the installation, of the configuration and its persistence, of the networking, of the update behavior and of normal operation; the application's preparation and its submission.
+- **Unversioned:** it is not a Campertron version, and no application version is invented for it.
+- **Not during `v0.6.0`:** nothing of it is begun while `v0.6.0` is in work; its exact scope and its prerequisites are defined after `v0.6.0` is complete.
+- **Separately approved:** its submission and its publication each need their own explicit approval.
+- **A container defect it finds:** the smallest appropriate product fix or a patch release, never a feature.
+- **Nothing pulled forward:** `v0.7.0`'s, the installers', operational resilience's or a later version's features join it only with evidence that they are genuine prerequisites.
+- **The order after it:** `v0.7.0` Desktop-managed Web interface, `v0.8.0` Installer and distribution foundations, `v0.9.0` Operational resilience, `v0.10.0` Stabilization and formal 1.0 readiness, `v1.0.0`; the public announcement stays without a version and may come after `v1.0.0` (D169).
+
 ## `v0.7.0` Desktop-managed Web interface
 
-The maintainer's roadmap item of 2026-11-29 (D144), placed in `v0.7.0` by D169 (2026-12-05; before it in the `v0.6` line without a number). A plan only: nothing of it is implemented, and it starts only with its own approval and its own investigation.
+The maintainer's roadmap item of 2026-11-29 (D144), placed in `v0.7.0` by D169 (2026-12-05; before it in the `v0.6` line without a number); since D184 it follows the Unraid Community Applications milestone. A plan only: nothing of it is implemented, and it starts only with its own approval and its own investigation.
 - **What:** an optional action of the desktop GUI that starts the local Campertron web UI and manages it.
 - **Where it listens:** on this computer only by default; listening on the network requires a deliberate configuration first.
 - **The browser:** the default browser is opened once the web UI is ready.

@@ -27,7 +27,7 @@ The interfaces never delete or rename a search file. Delete one in your file man
 
 ### Enabled (`autoRun`) and Not enabled
 
-- **Enabled (`autoRun: true`):** the Monitoring checks it every minute, and the console's **Search** runs it.
+- **Enabled (`autoRun: true`):** the Monitoring checks it every minute, and the classic console's **Search** runs it.
 - **Not enabled (`autoRun: false`):** nothing runs it by itself. **Results** in the desktop app, the web UI and the interactive console still runs it when you select it.
 
 The Monitoring reads the search files when it starts: restart it after you change a search.

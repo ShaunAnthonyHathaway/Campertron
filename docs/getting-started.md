@@ -72,7 +72,7 @@ The desktop app, the web UI and the interactive console edit the same files with
 | Export, Import and Beam | yes | yes | yes | no |
 | The SMTP password | masked, with **Show password** | write-only: never shown | typed without being shown | not edited |
 | The ntfy topic | shown in its form | shown in its form | shown only when you ask | not edited |
-| Says whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set | no | yes or no, never the value | yes or no, never the value | no |
+| Says whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set | yes or no, never the value | yes or no, never the value | yes or no, never the value | no |
 | A booking link | **Open booking page** and **Copy booking link** | a link | text to copy | text |
 | After a refresh of the campground data | restarts itself | restart web mode yourself | reads the new data | reads the new data |
 | Theme | System, Light, Dark | System, Light, Dark (kept by each browser) | none | none |

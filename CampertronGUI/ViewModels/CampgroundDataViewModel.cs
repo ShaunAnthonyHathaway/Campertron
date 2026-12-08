@@ -749,10 +749,16 @@ namespace Campertron.ViewModels
             {
                 this.RaiseAndSetIfChanged(ref _ResultKind, value);
                 this.RaisePropertyChanged(nameof(ResultIsError));
+                this.RaisePropertyChanged(nameof(ResultSeverity));
             }
         }
         // the status line shows a failure (its words say so too)
         public bool ResultIsError => ResultKind == RefreshResultKind.Failure;
+        // the status line's severity, by the rule the web UI's system page has for a refresh's result: a failure is an error; a
+        // warning is a warning (the data was refreshed but the restart did not happen, or waits for Beam, PS-05); anything else
+        // is information. Since v0.6.0's PR 4 (PS-16): until then the card showed a warning as information
+        public string ResultSeverity => ResultKind == RefreshResultKind.Failure ? MessageSeverity.Error
+            : ResultKind == RefreshResultKind.Warning ? MessageSeverity.Warning : MessageSeverity.Info;
 
         private bool _NeedsManualRestart;
         // the data was refreshed but Campertron didn't restart automatically: the user restarts it to use the new data (D62)
