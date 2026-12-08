@@ -187,7 +187,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
         // a controller over the test's folders whose wait between two checks lasts until the test ends it (WaitBegan: a
         // check ended and its wait began)
-        private (MonitoringController Controller, ConcurrentQueue<string> HostLines, SemaphoreSlim WaitBegan) NewController()
+        // NextCheck: released once by the test, the wait between two checks ends and the next check runs
+        private (MonitoringController Controller, ConcurrentQueue<string> HostLines, SemaphoreSlim WaitBegan) NewController(SemaphoreSlim? NextCheck = null)
         {
             var HostLines = new ConcurrentQueue<string>();
             var WaitBegan = new SemaphoreSlim(0);
@@ -204,7 +205,14 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 Wait = (Delay, Token) =>
                 {
                     WaitBegan.Release();
-                    Token.WaitHandle.WaitOne();
+                    if (NextCheck == null)
+                    {
+                        Token.WaitHandle.WaitOne();
+                    }
+                    else if (WaitHandle.WaitAny(new[] { Token.WaitHandle, NextCheck.AvailableWaitHandle }) == 1)
+                    {
+                        NextCheck.Wait(0);
+                    }
                 }
             });
             Controllers.Add(Controller);
@@ -297,6 +305,52 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(Given, Does.Not.Contain(ConfigPath).And.Not.Contain(CachePath).And.Not.Contain(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar)), "no folder");
             //the check itself is as it was: both searches' openings were sent
             Assert.That(Emails, Is.EquivalentTo(new[] { ParityRun.SearchName, ParityRun.DatesName }));
+
+            Controller.Act(MonitoringControlAction.Stop, Controller.View().Token);
+            AssertNothingOnTheConsole();
+        }
+
+        // The notice of a request that is tried again is its check's only. A first check tries the month again twice; the
+        // second check of the same start, whose months all answer, searches with no notice at all: nothing of the check
+        // before is shown while it searches, and its count starts again. The start's note lasts through both checks
+        [Test]
+        public void TheNoticeOfARequestTriedAgain_IsItsChecksOnly_TheNextCheckOfTheStartShowsNoneOfIt()
+        {
+            WriteEmailSettings();
+            using var NextCheck = new SemaphoreSlim(0);
+            var (Controller, _, WaitBegan) = NewController(NextCheck);
+            var SeenInTheSecond = new ConcurrentQueue<MonitoringControlView>();
+            bool Second = false;
+            Answer = Url =>
+            {
+                if (!Volatile.Read(ref Second))
+                {
+                    return ParityRun.Download(Url);
+                }
+                //the second check: every month answers (the month after the answered one with no campsite open)
+                SeenInTheSecond.Enqueue(Controller.View());
+                return ParityRun.MonthOf(Url) == ParityRun.MonthB ? "{\"campsites\":{}}" : ParityRun.Download(Url);
+            };
+
+            MonitoringControlView First = StartAndAwaitTheFirstCheck(Controller, WaitBegan);
+            Assert.That(First.LastCheck!.Number, Is.EqualTo(1));
+            Assert.That(First.LastCheck!.MonthsNotChecked, Is.EqualTo(1), "the first check tried its month again and could not check it");
+            Assert.That(First.Retrying, Is.Null, "the first check has reported");
+
+            Volatile.Write(ref Second, true);
+            NextCheck.Release();
+            Assert.That(WaitBegan.Wait(Long), Is.True, "the second check ended and its wait began");
+            MonitoringControlView After = Controller.View();
+
+            Assert.That(After.LastCheck!.Number, Is.EqualTo(2));
+            Assert.That(After.LastCheck!.MonthsNotChecked, Is.Zero, "the second check checked every month");
+            List<MonitoringControlView> During = SeenInTheSecond.ToList();
+            Assert.That(During, Is.Not.Empty, "the second check asked for its months");
+            Assert.That(During.Select(V => V.Status.State), Has.All.EqualTo(MonitoringState.Checking));
+            Assert.That(During.Select(V => V.Retrying), Has.All.Null, "nothing of the first check's further attempts is shown while the second searches");
+            Assert.That(After.Retrying, Is.Null);
+            Assert.That(During.Select(V => V.StartNotes.Single()), Has.All.EqualTo(ParityRun.DateNote), "the start's note lasts with the start");
+            Assert.That(After.StartNotes, Is.EqualTo(new[] { ParityRun.DateNote }));
 
             Controller.Act(MonitoringControlAction.Stop, Controller.View().Token);
             AssertNothingOnTheConsole();
