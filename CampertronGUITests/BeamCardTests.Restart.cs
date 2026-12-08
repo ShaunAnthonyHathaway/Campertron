@@ -271,6 +271,45 @@ namespace CampertronGUITests
             Assert.That((Refresh.Handoffs.Count, Refresh.Exits, Data.LastRestart), Is.EqualTo((0, 0, (RestartAttempt?)null)), "and none after it");
         }
 
+        // PS-05: the restart never starts under the close's question. The person closes the window while the restart waits
+        // and is asked about Beam; the receiver then ends without them (here stopped by its own command, as after its ten
+        // minutes). Beam no longer holds the restart, but the question is still on the screen: a second's look restarts
+        // nothing. Keep Campertron open closes the question, and the next look lets the restart go on as always
+        [AvaloniaTest]
+        public void WhileTheClosesQuestionIsShown_TheRestartDoesNotStart_ThoughBeamHasEnded_AndGoesOnAfterKeepCampertronOpen()
+        {
+            var (Window, ViewModel, Card, Refresh) = OpenWithARefresh();
+            CampgroundDataViewModel Data = ViewModel.SystemSettings.CampgroundData!;
+            Listen(Window, Card);
+            RefreshInstalls(Window, Data, Refresh);
+            Assert.That(Data.IsRestartWaiting, Is.True);
+
+            Assert.That(ViewModel.HoldsClose(true), Is.True, "a person's close asks about Beam");
+            Assert.That(ViewModel.IsConfirmingBeamClose, Is.True);
+            Press(Window, Card.StopReceiverCommand);
+            WaitUntil(() => !Card.BeamHoldsClose, () => "the receiver ended: " + Card);
+            WaitUntil(() => !Apps.Any(A => A.Busy), () => "Beam stopped");
+
+            for (int Look = 0; Look < 3; Look++)
+            {
+                ASecondPasses(Window, Data);
+            }
+            Assert.That((ViewModel.IsConfirmingBeamClose, Data.IsRestartWaiting), Is.EqualTo((true, true)), "the question is still the person's, and the restart waits for its answer");
+            Assert.That((Refresh.Handoffs.Count, Refresh.Exits), Is.EqualTo((0, 0)), "no restart under the question");
+            Assert.That(Data.LastRestart, Is.Null);
+            Assert.That(Data.StatusText, Is.EqualTo(CampgroundDataViewModel.RestartWaitingText));
+
+            ViewModel.KeepBeamOpen();
+            Settle(Window);
+            Assert.That((Refresh.Handoffs.Count, Refresh.Exits), Is.EqualTo((0, 0)), "the answer restarts nothing by itself: the card's next look does");
+            ASecondPasses(Window, Data);
+            CampgroundDataTests.WaitForRestart(Data);
+            Settle(Window);
+            Assert.That(Data.IsRestartWaiting, Is.False);
+            Assert.That((Refresh.Handoffs.Count, Refresh.Exits), Is.EqualTo((1, 1)), "the handoff is made and Campertron ends");
+            Assert.That(Data.LastRestart!.Succeeded, Is.True);
+        }
+
         // PS-05: when the wait ends, the restart's own checks are made again. An edit the person began meanwhile in Settings
         // is not lost to the restart: it does not happen, and the card says so in the words it always had for that
         [AvaloniaTest]
