@@ -14,6 +14,8 @@ Campertron's own messages say what happened and what to check, in fixed words: t
 
 **`--monitor` stops at once with "--monitor needs outputTo: Email or Ntfy".** `General.yaml`'s `outputTo` is `Console` or `HtmlFile`, so the Monitoring has nothing to send with. Set it with the Guided setup or **Settings** in any interface, then start `CampertronConsole --monitor` again.
 
+**The desktop app opens with a notice that the automatic refresh of the campground data did not finish or was cancelled.** With `autoRefresh: true` and a refresh due, the app refreshes the campground data while it starts. When that fails or you cancel it, the app opens with the campground data it already had, and its next start tries again. To refresh it yourself, use **Settings** > **System**.
+
 **The program stops with a message about missing instruction sets.** The processor is older than the downloads support ([System requirements](platforms.md#system-requirements)).
 
 **Windows or macOS blocks the program.** See [If your computer blocks the program](../README.md#if-your-computer-blocks-the-program).
@@ -111,7 +113,6 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 - An enabled search whose `campgroundID` is empty is skipped by Results and by the Monitoring. A `campgroundID` of letters or digits that is no campground is still asked for at every check, without result. Choose a campground or disable the search.
 - Campertron shows availability only for campsites in its copy of the campground list. When recreation.gov's answers name other campsites, a warning gives their number; refreshing the campground data is the way to add them.
 - With `outputTo: Console`, an enabled search without a campground hides the notice that no usable search is enabled; the search's own warning still says that it is skipped.
-- The desktop app doesn't say whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set; the web UI and the interactive console do.
 
 **Security**
 

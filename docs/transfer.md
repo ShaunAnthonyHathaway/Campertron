@@ -15,7 +15,7 @@ They are in the desktop app (**Settings** > **System** > **Export and Import**),
 | **Transferred** | `General.yaml`, `Email.yaml`, `Ntfy.yaml` and the search files you choose, as they are **saved**. An unsaved change is never included. |
 | **Only if you choose each one** | The secrets: the SMTP password, the ntfy access token and the ntfy topic. |
 | **Never** | `Web.yaml` and the web UI's password, `Camp.History`, the campground data, backups and every other file. |
-| **Kept from the receiving computer** | Values that belong to one computer: when its campground data was refreshed, its plain-text SMTP password and, unless you import the secret, where its password and token come from. |
+| **Kept from the receiving computer** | Values that belong to one computer: when its campground data was refreshed, its plain-text SMTP password and, unless you import the secret, its ntfy topic and where its password and token come from. |
 
 A secret that comes only from an environment variable can't be exported: Campertron never reads a variable for a transfer.
 
@@ -30,7 +30,7 @@ A secret that comes only from an environment variable can't be exported: Campert
 - **A package with a secret is encrypted** with a passphrase you choose, of 10 to 128 characters, typed twice. Campertron can't recover a forgotten passphrase, and the package can't be read without it.
 - The package is written and read back before Campertron says it is done. It never writes a package into the settings folder.
 
-A settings package holds at most 256 files of at most 65,536 bytes each and is at most 1,048,576 bytes.
+A settings package holds at most 256 files and secrets together, each file of at most 65,536 bytes, and is at most 1,048,576 bytes.
 
 ## Import
 
@@ -41,7 +41,7 @@ A settings package holds at most 256 files of at most 65,536 bytes each and is a
 
 What an import does and doesn't do:
 
-- **It deletes nothing.** A search file the package doesn't hold stays as it is. A search file with the same name is replaced; the preview names it.
+- **It deletes nothing.** A search file the package doesn't hold stays as it is. A search file with the same name is replaced; the preview names it. A search file whose name differs from a file in the settings folder only in upper and lower case stops the import: leave it out to import the rest.
 - **It keeps a backup** of every file it replaces in the folder `Campertron.transfer.backup` in the settings folder, without passwords or topic. Nothing reads that folder; it is there for you.
 - **An imported password or token goes into a new file** that only you can read (`Email.password.<id>` or `Ntfy.token.<id>` in the settings folder), and `smtpPasswordFile` or `tokenFile` names it. An import never writes a plain-text password into `Email.yaml`.
 - **`outputTo` changes only if the Monitoring could start with it.** If the imported settings would leave the Monitoring unable to start, the preview says why, and you can import the rest while `outputTo` stays as it was.

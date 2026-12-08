@@ -33,6 +33,7 @@ The interactive console does everything the desktop app and the web UI do, in a 
 - **Arrows work where the terminal can show them:** Up and Down mark a choice with `>` at its start, and Enter takes the marked choice as if you had typed its number. A menu opens with its first choice marked, so Enter alone takes it and Down moves to the second; the mark stops at the first and the last choice.
 - **Where Enter alone would change something at once, nothing is marked** until you press an arrow, and Enter alone asks for a number: a list whose choices you check and uncheck (the search files to run, Export's and Import's choices, a search's days and filter values), the value of a setting, a campground for a search, a row or a value to remove or move, the Monitoring's choices while **Stop** is the first, a settings form whose file changed on disk, `Web.yaml`'s save with the password off, and the network address Beam listens on.
 - **Where the arrows are not offered,** the numbers are the only way: a dumb terminal, one without `TERM`, a terminal whose size is not known, or a list taller than the screen.
+- **A long list is shown a part at a time** (campgrounds, results, the files of an export or import), each part short enough for the terminal's height, so the arrows work on a short terminal too.
 - **Questions:** type the answer and press Enter. Where a question has a default, its letter is a capital, as in `[y/N]`, and Enter alone chooses it.
 - **Esc or Ctrl+C cancels** the question you are answering and returns to the main menu. A running search or refresh is cancelled the same way; a save or an import that has started finishes first.
 - **Leaving:** choose **Exit**. Ctrl+C at the main menu also ends the console (exit code 130), and so does the end of the input: Ctrl+D, or on Windows Ctrl+Z, on an empty line (exit code 0).
@@ -45,7 +46,7 @@ The console is line-oriented: it draws no full-screen interface. Each screen sta
 
 | Choice | What it does |
 |---|---|
-| **Status** | Shows the version, the settings folder, which settings files exist, the search files and whether the campground data is prepared. It changes nothing. |
+| **Status** | Shows the version, the settings folder, the cache folder, which settings files exist, the search files, whether the campground data is prepared, the operating system and the .NET runtime. It changes nothing. |
 | **Notifications** | `Email.yaml` and `Ntfy.yaml`, with a test email, a test notification and a random ntfy topic ([Notifications](notifications.md)). |
 | **Settings** | `General.yaml` (where results go, the campground data's automatic update) and `Web.yaml` (the web UI's settings). The web UI's password is set in the web UI only. |
 | **Searches** | Lists the search files; **New search**, every setting of a search, save, save under a new name, revert and reload ([Searches](searches.md)). Nothing here runs a search, and no search file is deleted or renamed. |

@@ -4,7 +4,7 @@ What Campertron keeps, shows and sends, what protects it, and what it doesn't pr
 
 ## What Campertron contacts
 
-- **recreation.gov**, for availability and, when you refresh it, the campground data.
+- **recreation.gov**, for availability and, when you refresh it or an automatic refresh is due (`autoRefresh`), the campground data.
 - **Your email provider's SMTP server** and **your ntfy server**, only for the Monitoring's notifications and the tests you send.
 - **Another Campertron**, only when you send by Beam to an address you typed.
 
@@ -30,7 +30,7 @@ Keep the folder readable by your own user account only. The container guide's si
 | Web UI password | `Web.password`, as a protected hash | never |
 | Web UI setup code | memory | once, in web mode's output, while no password is set |
 | A settings package's passphrase | nowhere | never; masked as you type |
-| Beam pairing code | the receiver's memory | on the receiver's screen while it listens |
+| Beam pairing code | the receiver's memory, until a sender pairs or the receiver stops | on the receiver's screen while it waits for a sender |
 
 - **Prefer a password file to the plain-text password,** and a file to an environment variable: anyone who can inspect the process or the container can read a variable.
 - **A save keeps a backup** of the previous file as `<name>.yaml.bak`. When a save replaces or removes a plain-text password or the ntfy topic, the backup is written without it. Backups made by versions before 0.3.0 can still hold an old password or topic: delete them if you changed one.
