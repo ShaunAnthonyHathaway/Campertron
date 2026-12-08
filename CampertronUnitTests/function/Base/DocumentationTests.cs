@@ -868,9 +868,9 @@ namespace CampertronUnitTests.function.Base
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
         {
-            // (until §GD the pins ended before §GC and before D182, the records PR #229 was still writing)
-            ("docs/ai-context/history/validation/gc_v0.6.0.md", "\n### GD. ", "b4db881ac5265f148c0dd063aa437c0a30c4c8b31594375ebc308cba354b0c3f"),
-            ("docs/ai-context/history/decision-log-d181.md", "\n### D183\n", "8e31196a226cffc341fa148d9461915efd376f3a3a837f3b8439378e9a251f4f"),
+            // (until §GE the pins ended before §GD and before D183, the records PR #230 was still writing)
+            ("docs/ai-context/history/validation/gc_v0.6.0.md", "\n### GE. ", "0d3e8b780b6e4b9a8144923c5450e77e2b5d01c1e5734f8ba4ef6bc4662c873b"),
+            ("docs/ai-context/history/decision-log-d181.md", "\n### D185\n", "955fcdbbe58b6c7cd8d1382b7ba6e8d6061444606f6d6b4d0506aaad557ecdd4"),
         };
 
         [Test]

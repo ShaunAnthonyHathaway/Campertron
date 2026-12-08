@@ -302,7 +302,7 @@ namespace CampertronUnitTests.function.Base
         // ---- the website ----
 
         [Test]
-        public void TheSite_NamesV050_AndOnlyV060sPr4IsAuthorized_EvidenceDocumentsAndReadiness_WithNothingAnnouncedAndNoCandidate()
+        public void TheSite_NamesV050_AndOnlyV060sCandidateIsAuthorized_WithNothingTaggedPublishedOrAnnounced()
         {
             // D170: the site names the current published release and no other version (an address such as 127.0.0.1 is none);
             // since §FZ v0.5.0, after v0.4.0 (§FN) until its own update; WebsiteTests reads where it names it
@@ -311,26 +311,36 @@ namespace CampertronUnitTests.function.Base
                 "the site names no version but 0.5.0 (D170):\n" + string.Join("\n", Versions));
             Assert.That(Versions, Is.Not.Empty, "the site names the release it was written for");
             string Changes = Section(Current(), "Changes on `master` since `v0.5.0`");
-            // since §GA the site's deployment is recorded; since §GD v0.6.0's PR 3 has its identities and PR 4 is the one
-            // pull request after it; the unreleased programs change, the README's release note and the site do not
+            // since §GA the site's deployment is recorded; since §GE v0.6.0's PR 4 has its identities and the candidate's
+            // records pull request is the one after it; the unreleased programs change, the README's release note and the site do not
             Assert.That(Changes, Does.Contain("Since §FZ `site/` names it the current release too, in the hero's current-release line and the download buttons, which lead to its release page beside the Releases page (D170); Pages run #4 deployed it (§GA).")
                 .And.Contain("and PR #226 (§FZ) meets `v0.5.0`'s (RF05, RV17)")
-                .And.Contain("PR #227's in §GB; PR #228's in §GC; PR #229's in §GD; PR #230's is owed to the next record.")
+                .And.Contain("PR #227's in §GB; PR #228's in §GC; PR #229's in §GD; PR #230's in §GE; PR #231's is owed to the next record.")
                 .And.Contain("(tests and records only; no product code, workflow or site change): PR #227 (`533416b`, merged as `ac00254`); §GA.")
                 .And.Contain("(D181; PS-01's behavior, PS-02, PS-03 and PS-05; product code, tests and records; no workflow or site change): PR #228 (`31a3f6b`, merged as `3624418`); §GB.")
                 .And.Contain("(D182; PS-04, PS-06, PS-08, PS-09, PS-11, PS-14 and PS-01's words, TD-87's three host tests; product code, tests and records; no workflow or site change): PR #229 (`1e851de`, merged as `d57cedd`); §GC.")
-                .And.Contain("(D183, D184; PS-16's evidence with two small corrections it proved, PS-17's corrections, the parity record, the notes' draft, the candidate's plan and the roadmap's order; product code (three files), tests and records; no workflow or site change): PR #230; §GD.")
+                .And.Contain("(D183, D184; PS-16's evidence with two small corrections it proved, PS-17's corrections, the parity record, the notes' draft, the candidate's plan and the roadmap's order; product code (three files), tests and records; no workflow or site change): PR #230 (`452cf2f`, merged as `456a23f`); §GD.")
+                .And.Contain("- **`v0.6.0`'s candidate #234 and its records** (D185; documents and tests only; no product code, workflow or site change): PR #231; §GE.")
                 .And.Contain("`v0.6.0`'s pull requests change the unreleased programs only.")
                 .And.Contain("The README's release note, Docker command and screenshots (`ss18` shows a sentence PR 3 changed) and the site still show the published `v0.5.0`; they change only with `v0.6.0`'s publication (the site after it, with its own approval, D87)."));
             string Position = Section(Current(), "Roadmap position");
             //(its continuation lines too: since D178 the bullet is two lines, each under the core's 1,000 characters)
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*(?:\n  [^\n]*)*", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            // since §GD the one thing authorized is v0.6.0's PR 4 (D183, D184): the evidence, the documents and the readiness
-            // records (before it v0.6.0's PR 3, §GC; PR 2, §GB; PR 1, tests and records only, §GA; the site's update for
+            // since §GE the one thing authorized is v0.6.0's candidate (D185): its one dispatch, Release dry run #234, is done
+            // (before it v0.6.0's PR 4, §GD; PR 3, §GC; PR 2, §GB; PR 1, tests and records only, §GA; the site's update for
             // v0.5.0, §FZ; the post-publication records, §FY)
-            Assert.That(Authorized.Value, Does.Contain("`v0.6.0`'s PR 4 only (D183, D184, §GD): §GD's record of PR #229's completion, the core's headroom, PS-16's evidence with the small corrections its tests prove, PS-17's corrections, the parity record, the notes' draft, the candidate's plan, the readiness assessment and the roadmap's order, their checks, merge, post-merge check and cleanup; then stop.")
-                .And.Not.Contain("pre-tag dry run").And.Not.Contain("candidate #"), "PR 4 only; no release step");
+            Assert.That(Authorized.Value, Does.Contain("`v0.6.0`'s candidate only (D185, §GE): one Release dry run by manual dispatch on `master` at `456a23f` (#234, done)")
+                .And.Contain("this records pull request with its checks, merge, post-merge check and cleanup, and the maintainer's personal test instructions; then stop.")
+                .And.Not.Contain("pre-tag dry run").And.Not.Contain("PR 4 only"), "the candidate only; no later release step");
+            // a second dispatch, a rerun, a tag, a release, GHCR, a publication, the site, Pages, the Unraid milestone and an
+            // announcement are not
+            string NotAuthorized = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A second dispatch, a rerun", StringComparison.Ordinal));
+            Assert.That(NotAuthorized, Does.Contain("a tag, a release, GHCR or a package's publication, a publication or its recovery").And.Contain("a site or Pages update")
+                .And.Contain("the Unraid milestone's work or submission").And.Contain("Cloudflare or DNS, a hosted setting and an announcement").And.EndWith("are not authorized and not begun."));
+            Assert.That(Position, Does.Contain("Its candidate is Release dry run #234 (D185, §GE), validated; the maintainer's personal tests of it are pending. No tag or release of it exists.")
+                .And.Contain("Next: Microsoft 365 Copilot's review of candidate #234's report and the maintainer's personal tests of it (required unless waived for that candidate, D179;"));
+            Assert.That(Section(Current(), "Release blockers"), Does.Contain("`v0.6.0`'s candidate #234 (D185, §GE) waits for the maintainer's personal tests; no candidate blocker is open."));
             // TD-87 (§GB, §GC): Release dry run #228 failed in a monitoring test's own observation of the controller and was
             // not rerun; the two controller tests were corrected by PR #228 and the three host tests by this pull request, so
             // all five wait for the controller's Ending; no product code changed for it; resolved once PR #229's first
@@ -397,14 +407,8 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Its tested merge: `427bd1886215c211a2de1592830bc9e229d01459`, tree `ccd790ce87697491c9f0fbda761e88cae21fc9a7`.")
                 .And.Contain("CI #533 (48061694225, `pull_request`, attempt 1").And.Contain("Release dry run #230 (48061694138, `pull_request`, attempt 1")
                 .And.Contain("nothing was dispatched or rerun, and TD-79 did not occur."));
-            // a candidate, a workflow change, a dispatch, a rerun, a tag, a release, a publication, a deployment, a site update,
-            // the Unraid milestone's work or submission, Cloudflare, DNS, a hosted setting and an announcement are not
-            string Refused = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A candidate, a workflow change", StringComparison.Ordinal));
-            Assert.That(Refused, Does.Contain("a manual dispatch").And.Contain("a rerun").And.Contain("A candidate").And.Contain("a tag").And.Contain("the Unraid milestone's work or submission")
-                .And.Contain("a release").And.Contain("a publication").And.Contain("a deployment").And.Contain("a site update").And.Contain("Cloudflare or DNS").And.Contain("a hosted setting")
-                .And.Contain("an announcement").And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("Next: PR #230's merge and post-merge check, then Microsoft 365 Copilot's review of its report.")
-                .And.Contain("Then, each with its own approval and in `v0.6.0-candidate-testing.md`'s order: `v0.6.0`'s candidate, the maintainer's personal tests of it (required unless waived for that candidate, D179), its notes fragment, the pre-tag dry run, the tag and the publication; after `v0.6.0`, the Unraid Community Applications milestone (D184).")
+            // (since §GE what the candidate's authorization does not cover is read above, with the next steps after its review)
+            Assert.That(Position, Does.Contain("Then, each with its own approval and in that file's order: the candidate's acceptance, its notes fragment, the pre-tag dry run, the tag and the publication; after `v0.6.0`, the Unraid Community Applications milestone (D184).")
                 .And.Contain("The public announcement stays deferred (no version assigned, D169)."));
             // v0.6.0 is in work since D180: its plan says what PR 1 was and what PR 2, PR 3 and PR 4 changed; no notes fragment
             // of it; D183 is its last decision and D184 the roadmap's
@@ -412,7 +416,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("PR 1 (PR #227, §GA) is tests and records only").And.Contain("no product behavior changed and no production seam was added.")
                 .And.Contain("PR 2 (PR #228, D181, §GB; ER-52) corrects PS-02, PS-03 and PS-05 and keeps PS-01's behavior")
                 .And.Contain("PR 3 (PR #229, D182, §GC; ER-53) corrects PS-04, PS-06, PS-08 (as D181 decided it), PS-09, PS-11 and PS-14 and makes PS-01's words true")
-                .And.Contain("PR 4 (PR #230, D183, D184, §GD) adds PS-16's evidence").And.Contain("It is not released: no candidate, tag or release of it exists."));
+                .And.Contain("PR 4 (PR #230, D183, D184, §GD) adds PS-16's evidence").And.Contain("No tag or release of it exists."));
             string Plan = Read("docs", "ai-context", "v0.6.0-plan.md");
             Assert.That(Plan, Does.Contain("**No `V060-BLOCKER`:**")
                 .And.Contain("- **PS-08 (D181), for PR 3, not implemented by PR 2:** the interactive console must stop applying its blanket trim to settings text answers before passing them to the shared settings form")
@@ -440,8 +444,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| D182 | `v0.6.0`'s PR 3, settings, wording and interactive-console parity").And.Contain("[D182](history/decision-log-d181.md#d182)")
                 .And.Contain("| D183 | `v0.6.0`'s PR 4, the final parity evidence, the documents and the readiness preparation").And.Contain("[D183](history/decision-log-d181.md#d183)")
                 .And.Contain("| D184 | The Unraid Community Applications milestone comes immediately after `v0.6.0`, before `v0.7.0`").And.Contain("[D184](history/decision-log-d181.md#d184)")
-                .And.Not.Contain("| D185 |"),
-                "D183 and D184 and no decision after them: this pull request takes no other");
+                .And.Contain("| D185 | `v0.6.0`'s candidate created").And.Contain("[D185](history/decision-log-d181.md#d185)")
+                .And.Not.Contain("| D186 |"),
+                "D183 and D184, since §GE D185, and no decision after them: this pull request takes no other");
             // and nothing a user reads, nor the site, announces the release or names v0.6.0
             List<string> Announced = Matches(UserTexts().Where(T => !T.Name.StartsWith(".github/", StringComparison.Ordinal)).Concat(SiteTexts()),
                 @"\bannounc(e|es|ed|ing|ement)\b[^.\n]*\b(0\.5|release|version)\b|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b|\b0\.6\.0\b|\bParity Sync\b");

@@ -8,8 +8,10 @@ namespace CampertronUnitTests.function.Base
     // internal name, no publication and no test that did not run; the candidate plan is a plan in which nothing is passed, and
     // neither it nor anything else creates a candidate, a tag or a publication or sets the maintainer's personal tests aside;
     // the roadmap places the Unraid Community Applications milestone, without a version and not begun, right after v0.6.0;
-    // record §GD holds PR #229's completion; and the core the tools always load keeps its headroom. Read-only; nothing is run,
-    // fetched or written.
+    // record §GD holds PR #229's completion; and the core the tools always load keeps its headroom. Since D185 (record §GE)
+    // the candidate exists, Release dry run #234: the assessment, the draft and the plan say so and that the maintainer's
+    // personal tests are pending, without claiming any of them, and §GE holds PR #230's completion. Read-only; nothing is
+    // run, fetched or written.
     public class V060ReadinessTests
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
@@ -110,6 +112,17 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Items.Select(Row => Row[0]), Is.Unique);
             Assert.That(Items.Select(Row => Row[2]), Has.All.Match(@"^\*\*(Yes|None|Written|Owed|Not run|Recorded|Corrected)\b"));
             Assert.That(Items.Where(Row => Regex.IsMatch(Row[1], "personal test", Loose)).Select(Row => Row[2]), Has.All.StartWith("**Not run").Or.StartWith("**Owed"));
+            // after the assessment (D185, §GE): the candidate exists and its automated validation is said; the personal tests
+            // are pending; the observation is the review's; nothing later is claimed
+            string After = Part(Assessment_, "After the assessment: candidate #234");
+            Assert.That(After, Does.Contain("Added by D185's pull request (record §GE); the assessment's own text below is unchanged")
+                .And.Contain("Release dry run #234").And.Contain("`0.0.0-dryrun.234`").And.Contain("456a23f99496ec1e8490ec12fe72c4771ffd2e5f")
+                .And.Contain("**The maintainer's personal tests are pending:**").And.Contain("**One observation for the review**")
+                .And.Contain("No tag, release, GHCR tag, site change, Pages deployment or announcement of `v0.6.0` exists"));
+            Assert.That(Regex.Matches(After, @"personal tests? (were |was |are |is )?(passed|accepted)|\bv0\.6\.0\b[^.\n]*\b(is|was) (published|released|tagged)\b", Loose).Select(M => M.Value), Is.Empty,
+                "no personal test is claimed and nothing is published");
+            Assert.That(Items.Single(Row => Row[0] == "RP16")[2], Does.StartWith("**Owed**").And.EndWith("(since D185: Release dry run #234, passed)"));
+            Assert.That(Items.Single(Row => Row[0] == "RP17")[2], Does.StartWith("**Not run**").And.EndWith("pending for candidate #234 (D185)"));
             Assert.That(Part(Assessment_, "Open items"), Does.Contain("TD-77").And.Contain("TD-79").And.Contain("TD-49"));
             Assert.That(Regex.Matches(Assessment_, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
         }
@@ -120,7 +133,7 @@ namespace CampertronUnitTests.function.Base
         public void TheNotesDraft_IsAFragment_ThatSaysWhatChanged_AndClaimsNothingItCannot()
         {
             string Draft_ = Draft();
-            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.6.0` is not released, no candidate of it exists")
+            Assert.That(Draft_, Does.Contain("Authority: current, a **draft**.").And.Contain("`v0.6.0` is not released; its candidate, Release dry run #234 (D185), waits for the maintainer's personal tests")
                 .And.Contain("is added only by its own pull request before the tag (ER-25), with its own approval"));
             string Fragment_ = Fragment();
             string[] Lines = Fragment_.Split('\n');
@@ -198,7 +211,8 @@ namespace CampertronUnitTests.function.Base
         {
             string Plan_ = Plan();
             Assert.That(Plan_, Does.Contain("Authority: current, a **plan**.").And.Contain("No item of it is passed, and the plan authorizes nothing")
-                .And.Contain("no candidate of `v0.6.0` exists").And.Contain("The tables below mark nothing passed."));
+                .And.Contain("when it was written no candidate of `v0.6.0` existed").And.Contain("Since D185 (record §GE) the candidate is Release dry run #234 (§The candidate).")
+                .And.Contain("The tables below mark nothing passed; what ran is in §The candidate."));
             // the gates: each its own approval, none granted, the candidate not created, the tag not approved
             string Gates = Part(Plan_, "The gates, in order");
             Assert.That(Gates, Does.Contain("Each gate is a separate explicit approval of the maintainer's").And.Contain("none carries over to the next, and this plan grants none"));
@@ -208,7 +222,8 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Regex.IsMatch(Row[2], @"^\**(pending|not approved|not run|not written|not created)", Loose), Is.True, Row[0] + " is not passed: " + Row[2]);
             }
-            Assert.That(Gate.Single(Row => Row[0] == "G2")[2], Is.EqualTo("**not approved, not created**"));
+            // (the plan's own states kept; since D185 each cell says what changed after it)
+            Assert.That(Gate.Single(Row => Row[0] == "G2")[2], Does.StartWith("**not approved, not created** (at the plan;").And.Contain("Release dry run #234, D185"));
             Assert.That(Gate.Single(Row => Row[0] == "G4")[2], Does.StartWith("**not run; required**").And.Contain("unless the maintainer waives them explicitly and for that candidate"));
             Assert.That(Gate.Single(Row => Row[0] == "G8")[2], Is.EqualTo("**not approved**"));
             // the order: the candidate before the personal tests, the tests before the acceptance, the acceptance before the tag
@@ -232,6 +247,23 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("**No real email or ntfy notification** is sent").And.Contain("No macOS result is claimed without a real Mac, and no screen-reader result without a screen reader."));
             Assert.That(Regex.Matches(Plan_, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the plan grants and claims nothing");
             Assert.That(Part(Plan_, "After the tests"), Does.Contain("are each a separate approval").And.Contain("nothing of `v0.6.0` is tagged, published, deployed or announced"));
+            // since D185 the candidate the plan is for: its run, version and commit, the archives the maintainer has, each with its
+            // SHA-256; the automated validation item by item; the personal tests pending, four required checks and two optional
+            string Candidate = Part(Plan_, "The candidate");
+            Assert.That(Candidate, Does.Contain("Release dry run #234").And.Contain("48116028351").And.Contain("`0.0.0-dryrun.234`").And.Contain("456a23f99496ec1e8490ec12fe72c4771ffd2e5f")
+                .And.Contain("**Personal testing is pending.**"));
+            foreach (string Archive in new[] { "campertron-console-0.0.0-dryrun.234-linux-x64.tar.gz", "campertron-gui-0.0.0-dryrun.234-linux-x64.tar.gz",
+                "campertron-console-0.0.0-dryrun.234-win-x64.zip", "campertron-gui-0.0.0-dryrun.234-win-x64.zip" })
+            {
+                Assert.That(Regex.IsMatch(Candidate, @"`" + Regex.Escape(Archive) + @"`[^\n]*`[0-9a-f]{64}`"), Is.True, Archive + " is named with its SHA-256");
+            }
+            List<string[]> Done = Rows(Candidate, @"CA\d{2}");
+            Assert.That(Done.Select(Row => Row[0]), Is.EqualTo(Automated.Select(Row => Row[0])), "each item of the automated validation has its result");
+            Assert.That(Done.Select(Row => Row[1]), Has.All.StartWith("passed"));
+            Assert.That(Candidate, Does.Contain("**four required checks**").And.Contain("(PT01, PT02)").And.Contain("(PT03, without a real refresh)").And.Contain("(PT06)").And.Contain("(PT07)")
+                .And.Contain("an observation for the review, §GE"));
+            Assert.That(Regex.Matches(Candidate, @"\b(passed|accepted) (by|in) (the maintainer|a person)|personal tests? (passed|accepted)", Loose).Select(M => M.Value), Is.Empty,
+                "no personal test is claimed");
         }
 
         // ---- nothing of v0.6.0 exists as a release ----
@@ -334,22 +366,49 @@ namespace CampertronUnitTests.function.Base
             Assert.That(File.ReadAllText(DocumentationTests.Repo("site", "index.html")), Does.Not.Contain("Unraid"));
         }
 
-        // ---- record §GD: PR #229's completion ----
+        // ---- records §GD and §GE: PR #229's and PR #230's completion, and the candidate ----
 
         [Test]
-        public void RecordGD_HoldsPr229sCompletion_WithItsIdentities()
+        public void RecordsGDAndGE_HoldPr229sAndPr230sCompletion_AndTheCandidate()
         {
             string File_ = Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md");
             int At = File_.IndexOf("\n### GD. ", StringComparison.Ordinal);
+            int AtGE = File_.IndexOf("\n### GE. ", StringComparison.Ordinal);
             Assert.That(At, Is.GreaterThan(0), "§GD exists");
-            string GD = File_.Substring(At);
+            Assert.That(AtGE, Is.GreaterThan(At), "§GE follows it");
+            string GD = File_.Substring(At, AtGE - At);
             Assert.That(MissingOfPr229(GD), Is.Empty);
             // the check finds a record without one of them
             Assert.That(MissingOfPr229(GD.Replace("d57cedd58e58f7b74724023eed43b1a81f9f0b69", "(the merge)")), Is.Not.Empty);
             Assert.That(MissingOfPr229(GD.Replace("CI #535", "the post-merge CI")), Is.Not.Empty);
             // and what did not happen is said
             Assert.That(GD, Does.Contain("Nothing was dispatched by hand and nothing was rerun").And.Contain("no `v0.6` tag").And.Contain("TD-79 did not occur"));
+
+            // §GE (D185): PR #230's completion with its identities, and the candidate, Release dry run #234, made by the one
+            // approved dispatch and validated, its personal tests pending, nothing tagged, released or published
+            string GE = File_.Substring(AtGE);
+            Assert.That(MissingOfPr230(GE), Is.Empty);
+            Assert.That(MissingOfPr230(GE.Replace("ccab322c77fc164c35c8c70146b7305ce92f5f74", "(the tested merge)")), Is.Not.Empty);
+            Assert.That(MissingOfPr230(GE.Replace("CI #538", "the post-merge CI")), Is.Not.Empty);
+            Assert.That(GE, Does.Contain("**Release dry run #234**, run 48116028351, attempt 1, `workflow_dispatch`").And.Contain("`0.0.0-dryrun.234`").And.Contain("issued once")
+                .And.Contain("The maintainer's personal tests are pending.").And.Contain("No tag, release or publication of `v0.6.0` exists").And.Contain("**An observation for the review**")
+                .And.Contain("neither run was rerun").And.Contain("Nothing was dispatched by hand and nothing was rerun during PR #230"));
+            Assert.That(Regex.IsMatch(GE, @"PR #231\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§GE cannot know its own pull request's checks or merge");
+            Assert.That(GE.Split('\n').Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal)), Does.Contain("this pull request's checks, merge, post-merge check and cleanup").And.Contain("§GF"));
         }
+
+        // the identities of PR #230's completion a record of it must hold: the branch, its eight commits, the first checks'
+        // tested merge and tree and their two runs, the final tested merge and tree, the final checks, the merge and its time,
+        // the post-merge run and the counts
+        private static List<string> MissingOfPr230(string Text) => new[]
+        {
+            "PR #230", "`v0.6.0/evidence-documents-readiness`",
+            "ad38efc086c8a722b605e1daa38b5ddd4db3a0d9", "3ef39c8d20cf436e9a26c8925a1e30930f772c4f", "741882a657714b25ce9c8b8e02cc0fd5d0bfe6ae", "759a7a6222348238bbbdc67463de5532f748a986",
+            "0488c8357c3fe8ab2b44de2e579e9e1c8575051e", "08ee1d62030d78e0cd22c28f42971f36cb02d046", "7a43902465e2145cc5afa90ac2cf775db8906644", "452cf2f410650baabb537d9fadcf888710c276f6",
+            "f7667a7f3228172f9400a56eaae738d01817858b", "8646f7b60b58885ee1a600afb68d8e79ed0ba77a", "CI #536", "48089237989", "Release dry run #232", "48089237821",
+            "ccab322c77fc164c35c8c70146b7305ce92f5f74", "4b1313457ebc04c4fae01157de6c20604fff7acf", "CI #537", "48096317048", "Release dry run #233", "48096317035",
+            "456a23f99496ec1e8490ec12fe72c4771ffd2e5f", "2026-12-08T16:01:57Z", "CI #538", "48100836490", "7,084 tests", "release 471572897",
+        }.Where(Identity => !Text.Contains(Identity, StringComparison.Ordinal)).ToList();
 
         // the identities of PR #229's completion a record of it must hold: the branch, its seven commits, the tested merge and
         // tree, the four automatic runs, the merge, the post-merge run and the counts
