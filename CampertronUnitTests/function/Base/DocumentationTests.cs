@@ -868,6 +868,8 @@ namespace CampertronUnitTests.function.Base
             ("docs/ai-context/history/decision-log-d132.md", "0ae3e50df0b460d36cffc0fb906fc2e3f234e454986b2072a5e0c70ac1cf33ec"),
             // closed with §GB, at its size recommendation; the records after it are in gc_v0.6.0.md (record §GC)
             ("docs/ai-context/history/validation/fv_v0.5.0.md", "6be049154ff55a307f9f510ae4e4d9f872f75a66f87008ce3c6714fdd7739f95"),
+            // closed with §GH, near its size recommendation; the records after it are in gi_v0.6.0.md (record §GI)
+            ("docs/ai-context/history/validation/gc_v0.6.0.md", "3ec8bee89b612b864cae24066f150c942dfa85c938155a4f4607726204cb7d4c"),
         };
 
         private static readonly (string File, string Before, string Sha256)[] OpenHistory =
@@ -875,8 +877,9 @@ namespace CampertronUnitTests.function.Base
             // (until §GE the pins ended before §GD and before D183, the records PR #230 was still writing; until §GF before §GE
             // and before D185, PR #231's; until §GG before §GF, PR #232's; since §GG the record file is pinned before §GG, the
             // record PR #233 writes; since §GH before §GH, the record PR #234 writes, and §GG with it; the decision log still
-            // before D186, since neither pull request takes a decision)
-            ("docs/ai-context/history/validation/gc_v0.6.0.md", "\n### GH. ", "814cf1e5fd1cd15e9aa23431c2a29754be2e345a19c3bc1b942c623588370f89"),
+            // before D186, since neither pull request takes a decision; since §GI gc_v0.6.0.md is closed and the new record file is
+            // pinned before §GI, the records the site's update writes, §GI and §GJ)
+            ("docs/ai-context/history/validation/gi_v0.6.0.md", "\n### GI. ", "9d937b844594424b8d30f79bf91858e55041cbc8adec628af30ec78929c4311d"),
             ("docs/ai-context/history/decision-log-d181.md", "\n### D186\n", "1d2fc47eb2e33f10427eeb3e0c4a5deebe37593dec653c95f42f430f90e71423"),
         };
 
