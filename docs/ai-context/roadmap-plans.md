@@ -1,6 +1,6 @@
 # Later roadmap plans: `v0.6.0` Parity Sync, the Unraid Community Applications milestone, `v0.7.0`'s desktop-managed web interface, `v0.8.0`'s update-check preference, `v1.1.0`'s calendar, `v1.2.0`'s updates
 
-Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the installer's update-check preference (`v0.8.0`'s since D169, `v0.7.0`'s before), `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for a desktop-started web UI, which D169 (2026-12-05) places in `v0.7.0`, and since D169 the scope of `v0.6.0`, Parity Sync. Since D184 (2026-12-08) it also holds the place and the boundaries of the Unraid Community Applications milestone, which has no version; since D187 (2026-12-09) that milestone's scope, decisions and plan are `unraid-ca-plan.md`'s.
+Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the installer's update-check preference (`v0.8.0`'s since D169, `v0.7.0`'s before), `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for a desktop-started web UI, which D169 (2026-12-05) places in `v0.7.0`, and since D169 the scope of `v0.6.0`, Parity Sync. Since D184 (2026-12-08) it also holds the place and the boundaries of the Unraid Community Applications milestone, which has no version; since D187 (2026-12-09) that milestone's scope, decisions and plan are `unraid-ca-plan.md`'s, and since D188 (2026-12-09) the patch release `v0.6.1` that the milestone's proven container Beam defect requires is `v0.6.1-plan.md`'s.
 `current-state.md` §Roadmap boundaries places them in the roadmap. But for `v0.6.0`'s merged pull requests, nothing of them is implemented or authorized: each version and the milestone start only with their own approval, and a plan here is not a decision about anything it leaves to its investigation.
 
 ## `v0.6.0` Parity Sync
@@ -16,15 +16,23 @@ D169 (Microsoft 365 Copilot's instruction of 2026-12-05) gave this scope. Since 
 
 ## The Unraid Community Applications milestone
 
-The maintainer's sequencing decision of 2026-12-08 (D184): the milestone comes immediately after `v0.6.0` and before `v0.7.0`. Until D184 it followed `v0.9.0` (D103, D169). It has no version of its own. Its read-only audit is done (2026-12-09, record §GL), and D187 locks its scope, decisions and gates in `unraid-ca-plan.md`, the authority of its plan: no template repository or template exists, nothing is submitted, and each later gate needs its own approval.
+The maintainer's sequencing decision of 2026-12-08 (D184): the milestone comes immediately after `v0.6.0` and before `v0.7.0`. Until D184 it followed `v0.9.0` (D103, D169). It has no version of its own. Its read-only audit is done (2026-12-09, record §GL), and D187 locks its scope, decisions and gates in `unraid-ca-plan.md`, the authority of its plan. Since then (record §GM) its template repository exists and its Phases A to C passed; its Phases D and E stopped on a proven container Beam defect, so the milestone is paused until the patch release `v0.6.1` corrects it (D188; §`v0.6.1`: container-aware Beam, below). Nothing is submitted, and each later gate needs its own approval.
 - **Why here:** the work planned for `v0.7.0`, `v0.8.0` and `v0.9.0` does not appear to add value that listing and operating the existing Campertron container through Unraid Community Applications requires.
 - **What, at a high level only:** an audit of the current container's suitability and of Community Applications' current requirements; the template; tests of the installation, of the configuration and its persistence, of the networking, of the update behavior and of normal operation; the application's preparation and its submission.
 - **Unversioned:** it is not a Campertron version, and no application version is invented for it.
 - **Not during `v0.6.0`:** nothing of it began while `v0.6.0` was in work; its exact scope and its prerequisites were defined after `v0.6.0` was complete, by D187 (`unraid-ca-plan.md`).
 - **Separately approved:** its submission and its publication each need their own explicit approval.
-- **A container defect it finds:** the smallest appropriate product fix or a patch release, never a feature.
+- **A container defect it finds:** the smallest appropriate product fix or a patch release, never a feature. One is proven: receiving by Beam in a bridge container; its patch release is `v0.6.1` (D188).
 - **Nothing pulled forward:** `v0.7.0`'s, the installers', operational resilience's or a later version's features join it only with evidence that they are genuine prerequisites.
 - **The order after it:** `v0.7.0` Desktop-managed Web interface, `v0.8.0` Installer and distribution foundations, `v0.9.0` Operational resilience, `v0.10.0` Stabilization and formal 1.0 readiness, `v1.0.0`; the public announcement stays without a version and may come after `v1.0.0` (D169).
+
+## `v0.6.1`: container-aware Beam
+
+The maintainer's approval of 2026-12-09 (D188), after Microsoft 365 Copilot's review of the read-only design report: a focused patch release for the container Beam defect the Unraid milestone's Phases D and E proved. Its scope lock, its approved design, its pull requests and their locks, its test plan, its release validation and its gates are `v0.6.1-plan.md`'s. A plan only: nothing of it is implemented, and it does not exist as a release.
+- **Why a patch release:** D184's rule for a container defect the milestone finds. It is inside the Unraid milestone, before `v0.7.0`, and it is not `v0.7.0` work.
+- **What:** in a container only, a Beam receiver binds a wildcard on the fixed container TCP port 8791 and shows an advertised address and host port instead of a Docker-internal address; the image declares 8791/tcp; the Unraid template publishes a "Beam receive port". The native interfaces are unchanged.
+- **Nothing renumbered or redefined:** `v0.7.0` stays the desktop-managed web interface, next after the Unraid milestone completes; `v0.8.0` and later stay as they are; nothing of them is pulled forward.
+- **Separately approved:** each step of its sequence, from the library pull request to the publication, and after it the template's change, the tests on Unraid and the submission.
 
 ## `v0.7.0` Desktop-managed Web interface
 
