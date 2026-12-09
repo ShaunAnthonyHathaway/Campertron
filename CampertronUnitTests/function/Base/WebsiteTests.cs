@@ -252,9 +252,11 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(ClaimsOf("No Cloudflare or DNS setting was changed, and nothing was announced.", Done), Is.Empty, "a denial is no claim");
             // the current state: since §GA the deployment is recorded (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads
-            // §GA); §FZ itself stays as it was written before its merge, and no run after Pages run #4 is named
+            // §GA; since §GG in the list of the changes until v0.6.0's publication, which moved there); §FZ itself stays as it was
+            // written before its merge, and no run after Pages run #4 is named
             string Current = Read("docs", "ai-context", "current-state.md");
-            Assert.That(Current, Does.Contain("PR #226 (`2d65fec`, merged as `3aea8cd`); §FZ. Its merge deployed the site through `pages.yml` (Pages run #4), and the live site matched the merged tree (§GA)."));
+            Assert.That(PublicationTests.ChangesSince050(), Does.Contain("PR #226 (`2d65fec`, merged as `3aea8cd`); §FZ. Its merge deployed the site through `pages.yml` (Pages run #4), and the live site matched the merged tree (§GA)."));
+            Assert.That(Current, Does.Contain("`site/` still names `v0.5.0` (§FZ; Pages run #4, §GA)"));
             Assert.That(Regex.IsMatch(Current, @"\bPages (run )?#([5-9]|\d{2,})\b"), Is.False, "no later Pages run named");
         }
 

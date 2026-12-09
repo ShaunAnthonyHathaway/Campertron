@@ -263,7 +263,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Plan_, Does.Contain("Authority: current, a **plan**.").And.Contain("No item of it is passed, and the plan authorizes nothing")
                 .And.Contain("when it was written no candidate of `v0.6.0` existed")
                 .And.Contain("Since D185 (record §GE) the candidate is Release dry run #234 (§The candidate), and since D186 (record §GF) it is accepted after the maintainer's personal tests.")
-                .And.Contain("The tables below mark nothing passed; what ran is in §The candidate."));
+                .And.Contain("The tables below mark nothing passed; what ran is in §The candidate and §The publication."));
             // the gates: each its own approval, none granted, the candidate not created, the tag not approved
             string Gates = Part(Plan_, "The gates, in order");
             Assert.That(Gates, Does.Contain("Each gate is a separate explicit approval of the maintainer's").And.Contain("none carries over to the next, and this plan grants none"));
@@ -276,13 +276,21 @@ namespace CampertronUnitTests.function.Base
             // (the plan's own states kept; since D185 each cell says what changed after it)
             Assert.That(Gate.Single(Row => Row[0] == "G2")[2], Does.StartWith("**not approved, not created** (at the plan;").And.Contain("Release dry run #234, D185"));
             Assert.That(Gate.Single(Row => Row[0] == "G4")[2], Does.StartWith("**not run; required**").And.Contain("unless the maintainer waives them explicitly and for that candidate"));
-            Assert.That(Gate.Single(Row => Row[0] == "G8")[2], Is.EqualTo("**not approved**"));
+            Assert.That(Gate.Single(Row => Row[0] == "G8")[2], Does.StartWith("**not approved** (at the plan;"));
             // (since D186 the personal tests, the acceptance and the fragment are done, each cell's own state kept; the pre-tag
             // dry run, the tag and the publication are not approved)
             Assert.That(Gate.Single(Row => Row[0] == "G4")[2], Does.EndWith("(at the plan; done since by the maintainer on candidate #234, D186: §The candidate)"));
             Assert.That(Gate.Single(Row => Row[0] == "G5")[2], Is.EqualTo("not approved (at the plan; candidate #234 accepted since, D186: §The candidate)"));
             Assert.That(Gate.Single(Row => Row[0] == "G6")[2], Does.StartWith("not written;").And.EndWith("(at the plan; written since, `.github/release-notes/v0.6.0.md`, by D186's records pull request, ER-25's exception)"));
-            Assert.That((Gate.Single(Row => Row[0] == "G7")[2], Gate.Single(Row => Row[0] == "G9")[2]), Is.EqualTo(("not approved", "not approved")), "the pre-tag dry run and the publication are not approved");
+            // (since §GG the pre-tag dry run, the tag and the publication are each approved and made, each cell's own state kept;
+            // the README's edits and the site's update are not approved)
+            Assert.That(Gate.Single(Row => Row[0] == "G7")[2], Is.EqualTo("not approved (at the plan; approved since and made, Release dry run #235, a success at its attempt 3: §The publication)"));
+            Assert.That(Gate.Single(Row => Row[0] == "G8")[2], Is.EqualTo("**not approved** (at the plan; approved since, created and pushed once: §The publication)"));
+            Assert.That(Gate.Single(Row => Row[0] == "G9")[2], Is.EqualTo("not approved (at the plan; the publication, its approved recovery, verification and records done since: §The publication; the README's edits and the site's update not approved)"));
+            string Published = Part(Plan_, "The publication");
+            Assert.That(Published, Does.Contain("Added by the records pull request after the publication (record §GG).").And.Contain("Release dry run #235 (run 48151191452)")
+                .And.Contain("object `977474d1…`").And.Contain("Release run #236 (48177454681)").And.Contain("published release 474459389 (Latest, immutable, 17 assets)")
+                .And.Contain("The README's publication-time edits and the site's update stay owed"));
             // the order: the candidate before the personal tests, the tests before the acceptance, the acceptance before the tag
             Assert.That(Gate.Single(Row => Row[0] == "G2")[1], Does.Contain("candidate").And.Contain("manual dispatch"));
             Assert.That(Gate.Single(Row => Row[0] == "G4")[1], Does.Contain("personal tests"));
@@ -540,7 +548,9 @@ namespace CampertronUnitTests.function.Base
             string File_ = Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md");
             int AtGF = File_.IndexOf("\n### GF. ", StringComparison.Ordinal);
             Assert.That(AtGF, Is.GreaterThan(File_.IndexOf("\n### GE. ", StringComparison.Ordinal)), "§GF follows §GE");
-            string GF = File_.Substring(AtGF);
+            // (since §GG the record after it follows in the same file: §GF is read up to it)
+            int AtGG = File_.IndexOf("\n### GG. ", StringComparison.Ordinal);
+            string GF = AtGG > AtGF ? File_.Substring(AtGF, AtGG - AtGF) : File_.Substring(AtGF);
             Assert.That(MissingOfPr231(GF), Is.Empty);
             // the check finds a record without one of them
             Assert.That(MissingOfPr231(GF.Replace("a5ff75af2c94abceba6e60424c6d881153e3f073", "(the merge)")), Is.Not.Empty);
