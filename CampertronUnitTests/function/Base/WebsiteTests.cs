@@ -467,7 +467,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheSite_ShowsTheReadmesCurrentScreenshots_ByteForByte_WithTheirSizesAndDescriptions()
+        public void TheSite_ShowsTheReadmesScreenshots_ByteForByte_ButSs18UntilItsUpdate_WithTheirSizesAndDescriptions()
         {
             string Html = Page();
             var Images = Regex.Matches(Html, @"<img\s([^>]*)>").Select(M => M.Groups[1].Value).ToList();
@@ -482,7 +482,16 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Src, string Attributes) in Shots)
             {
                 byte[] Copy = File.ReadAllBytes(Path.Join(Folder, Src));
-                Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + " is the README's file byte for byte");
+                if (Src == "ss18.png")
+                {
+                    // since the README's publication-time edits (§GH) the README's ss18 is the recapture with v0.6.0's words; the
+                    // site keeps phase 25's file, which UnchangedFiles pins, until its own update for v0.6.0 (D87, D170)
+                    Assert.That(Copy, Is.Not.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + ": the README's file is recaptured, the site's copy not yet");
+                }
+                else
+                {
+                    Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + " is the README's file byte for byte");
+                }
                 (int Width, int Height, List<string> Chunks) = PngInfo(Copy);
                 Assert.That(Chunks.Distinct(), Is.EquivalentTo(new[] { "IHDR", "IDAT", "IEND" }), Src + " carries no metadata");
                 Assert.That(Regex.Match(Attributes, @"width=""(\d+)""").Groups[1].Value, Is.EqualTo(Width.ToString()), Src + "'s width");

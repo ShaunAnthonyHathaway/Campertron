@@ -355,7 +355,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void NoProjectFileNamesTheVersion_AndTheUserDocumentsNameV050OnlyAsPublished()
+        public void NoProjectFileNamesTheVersion_AndOnlyTheSiteStillNamesV050()
         {
             // the version comes only from the tag: no project file or workflow names 0.5.0
             var Named = new List<string>();
@@ -370,20 +370,16 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.5.0");
-            // since the publication (§FY) the README names 0.5.0 only as the published release (its note and its Docker command),
-            // and a guide only as the example of a published version; the site, since its own update (§FZ; D87, D170), names it only
-            // as the current release and says nothing of the new warning
+            // from the publication (§FY) to the README's edits for the published 0.6.0 (§GH) the README named 0.5.0 only as the
+            // published release (its note and its Docker command) and a guide only as the example of a published version; since
+            // §GH they name it nowhere (V060ReadinessTests reads 0.6.0 there); the site, since its own update (§FZ; D87, D170),
+            // names it only as the current release and says nothing of the new warning
             string Readme = Read("README.md");
-            Assert.That(Regex.Matches(Readme, @"[^\n]*\b0\.5(\.0)?\b[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
-            {
-                "> **Current release:** [Campertron 0.5.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).",
-                "ghcr.io/shaunanthonyhathaway/campertronconsole:0.5.0 --web",
-            }), "the README names the published release only as the current one");
+            Assert.That(Regex.Matches(Readme, @"[^\n]*\b0\.5(\.0)?\b[^\n]*").Select(M => M.Value.Trim()), Is.Empty, "the README names 0.5.0 no more");
             foreach (string Guide in Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly))
             {
                 List<string> InGuide = Regex.Matches(File.ReadAllText(Guide), @"[^\n]*\bv?0\.5(\.0)?\b[^\n]*").Select(M => M.Value.Trim()).ToList();
-                Assert.That(InGuide, Is.EqualTo(Path.GetFileName(Guide) == "docker.md" ? new[] { InGuide.FirstOrDefault(L => L.Contains("replace `<version>` with a published version, such as `0.5.0`", StringComparison.Ordinal)) ?? "(missing)" } : Array.Empty<string>()),
-                    Path.GetFileName(Guide) + " names 0.5.0 only as the example of a published version");
+                Assert.That(InGuide, Is.Empty, Path.GetFileName(Guide) + " names 0.5.0 no more");
             }
             string Site = File.ReadAllText(DocumentationTests.Repo("site", "index.html"));
             // since its update (§FZ) the site names 0.5.0 only as the current release (WebsiteTests reads where), and still says

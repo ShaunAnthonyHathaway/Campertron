@@ -283,14 +283,16 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gate.Single(Row => Row[0] == "G5")[2], Is.EqualTo("not approved (at the plan; candidate #234 accepted since, D186: §The candidate)"));
             Assert.That(Gate.Single(Row => Row[0] == "G6")[2], Does.StartWith("not written;").And.EndWith("(at the plan; written since, `.github/release-notes/v0.6.0.md`, by D186's records pull request, ER-25's exception)"));
             // (since §GG the pre-tag dry run, the tag and the publication are each approved and made, each cell's own state kept;
-            // the README's edits and the site's update are not approved)
+            // the README's edits and the site's update are not approved; since §GH the README's edits are approved and done, the
+            // site's update not approved)
             Assert.That(Gate.Single(Row => Row[0] == "G7")[2], Is.EqualTo("not approved (at the plan; approved since and made, Release dry run #235, a success at its attempt 3: §The publication)"));
             Assert.That(Gate.Single(Row => Row[0] == "G8")[2], Is.EqualTo("**not approved** (at the plan; approved since, created and pushed once: §The publication)"));
-            Assert.That(Gate.Single(Row => Row[0] == "G9")[2], Is.EqualTo("not approved (at the plan; the publication, its approved recovery, verification and records done since: §The publication; the README's edits and the site's update not approved)"));
+            Assert.That(Gate.Single(Row => Row[0] == "G9")[2], Is.EqualTo("not approved (at the plan; the publication, its approved recovery, verification and records done since: §The publication; the README's edits done since, §GH; the site's update not approved)"));
             string Published = Part(Plan_, "The publication");
             Assert.That(Published, Does.Contain("Added by the records pull request after the publication (record §GG).").And.Contain("Release dry run #235 (run 48151191452)")
                 .And.Contain("object `977474d1…`").And.Contain("Release run #236 (48177454681)").And.Contain("published release 474459389 (Latest, immutable, 17 assets)")
-                .And.Contain("The README's publication-time edits and the site's update stay owed"));
+                .And.Contain("The README's publication-time edits and the site's update stay owed")
+                .And.Contain("- **After G9:** the README's publication-time edits, separately approved, are done (record §GH, PR #234)").And.Contain("The site's update stays owed, with its own approval; nothing is announced."));
             // the order: the candidate before the personal tests, the tests before the acceptance, the acceptance before the tag
             Assert.That(Gate.Single(Row => Row[0] == "G2")[1], Does.Contain("candidate").And.Contain("manual dispatch"));
             Assert.That(Gate.Single(Row => Row[0] == "G4")[1], Does.Contain("personal tests"));
@@ -340,7 +342,7 @@ namespace CampertronUnitTests.function.Base
         // ---- nothing of v0.6.0 exists as a release ----
 
         [Test]
-        public void NoTagNameOrProjectFileOfV060Exists_ItsOnlyFileIsTheFragment_AndNoUserDocumentNamesIt()
+        public void NoProjectFileNamesV060_ItsOnlyNotesFileIsTheFragment_AndTheUserDocumentsNameItOnlyAsPublished()
         {
             // (since D186 the curated fragment exists, and it is the only file of 0.6.0 there)
             Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => N!.Contains("0.6")), Is.EqualTo(new[] { "v0.6.0.md" }), "the curated fragment of 0.6.0 only");
@@ -356,15 +358,35 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.6.0");
-            // the README, the guides, the examples page and the site name no 0.6.0 and no unpublished version as available
+            // since the README's publication-time edits (§GH) the README names 0.6.0 only as the published release (its note and
+            // its Docker command) and a guide only as the example of a published version; the examples page and the site, until
+            // its own update (D87, D170), name it nowhere; nothing a user reads names the internal name Parity Sync
+            var Allowed = new Dictionary<string, string[]>
+            {
+                ["README.md"] = new[]
+                {
+                    "> **Current release:** [Campertron 0.6.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).",
+                    "ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.0 --web",
+                },
+                ["examples/notifications/README.md"] = new[] { "- `<version>` in `compose.yaml`: the image's version, such as `0.6.0`." },
+            };
             var Texts = new List<(string Name, string Text)> { ("README.md", Read("README.md")), ("examples/0.1/README.md", Read("examples", "0.1", "README.md")),
-                ("site/index.html", File.ReadAllText(DocumentationTests.Repo("site", "index.html"))) };
-            Texts.AddRange(Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly).Select(F => ("docs/" + Path.GetFileName(F), File.ReadAllText(F))));
+                ("examples/notifications/README.md", Read("examples", "notifications", "README.md")), ("site/index.html", File.ReadAllText(DocumentationTests.Repo("site", "index.html"))) };
+            Texts.AddRange(Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly).Select(F => ("docs/" + Path.GetFileName(F), File.ReadAllText(F).Replace("\r\n", "\n"))));
             foreach ((string Name, string Text) in Texts)
             {
-                Assert.That(Regex.Matches(Text, @"\bv?0\.6(\.0)?\b|\bParity Sync\b").Select(M => M.Value), Is.Empty, Name + " names no 0.6.0");
+                List<string> Lines = Regex.Matches(Text, @"[^\n]*\bv?0\.6(\.0)?\b[^\n]*").Select(M => M.Value.Trim()).ToList();
+                if (Name == "docs/docker.md")
+                {
+                    Assert.That(Lines, Has.Count.EqualTo(1).And.All.Contain("replace `<version>` with a published version, such as `0.6.0`."), Name + " names 0.6.0 only as the example of a published version");
+                }
+                else
+                {
+                    Assert.That(Lines, Is.EqualTo(Allowed.TryGetValue(Name, out string[]? Kept) ? Kept : Array.Empty<string>()), Name + " names 0.6.0 only as the published release");
+                }
+                Assert.That(Regex.Matches(Text, @"\bParity Sync\b").Select(M => M.Value), Is.Empty, Name + " names no internal name");
             }
-            Assert.That(Read("README.md"), Does.Contain("> **Current release:** [Campertron 0.5.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0)"));
+            Assert.That(Regex.Matches(Read("README.md"), @"\b0\.6\.0\b").Count, Is.EqualTo(2), "the README's note and its Docker command");
         }
 
         // ---- the curated fragment (D186) ----
