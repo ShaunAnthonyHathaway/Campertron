@@ -355,7 +355,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void NoProjectFileNamesTheVersion_AndOnlyTheSiteStillNamesV050()
+        public void NoProjectFileNamesTheVersion_AndNoUserDocumentOrTheSiteNamesV050()
         {
             // the version comes only from the tag: no project file or workflow names 0.5.0
             var Named = new List<string>();
@@ -372,8 +372,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.5.0");
             // from the publication (§FY) to the README's edits for the published 0.6.0 (§GH) the README named 0.5.0 only as the
             // published release (its note and its Docker command) and a guide only as the example of a published version; since
-            // §GH they name it nowhere (V060ReadinessTests reads 0.6.0 there); the site, since its own update (§FZ; D87, D170),
-            // names it only as the current release and says nothing of the new warning
+            // §GH they name it nowhere (V060ReadinessTests reads 0.6.0 there); the site, from its own update (§FZ; D87, D170) to
+            // its update for 0.6.0 (§GJ), named it only as the current release, and names it nowhere since
             string Readme = Read("README.md");
             Assert.That(Regex.Matches(Readme, @"[^\n]*\b0\.5(\.0)?\b[^\n]*").Select(M => M.Value.Trim()), Is.Empty, "the README names 0.5.0 no more");
             foreach (string Guide in Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly))
@@ -382,12 +382,10 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(InGuide, Is.Empty, Path.GetFileName(Guide) + " names 0.5.0 no more");
             }
             string Site = File.ReadAllText(DocumentationTests.Repo("site", "index.html"));
-            // since its update (§FZ) the site names 0.5.0 only as the current release (WebsiteTests reads where), and still says
-            // nothing of the new warnings (the readiness review: the site says nothing of these subjects)
+            // the site says nothing of the new warnings (the readiness review: the site says nothing of these subjects), and since
+            // its update for 0.6.0 (§GJ) it names 0.5.0 nowhere (WebsiteTests reads 0.6.0's places)
             Assert.That(Regex.Matches(Site, @"could not be matched|months were not checked|campground data lacks").Select(M => M.Value), Is.Empty, "the site says nothing of the new warnings");
-            Assert.That(Regex.Matches(Site, @"[^\n]*\b0\.5\.0\b[^\n]*").Select(M => M.Value.Trim()).Where(L => !L.StartsWith("<p class=\"release\">", StringComparison.Ordinal)
-                && !L.StartsWith("<a class=\"button button-primary\"", StringComparison.Ordinal) && !L.StartsWith("<p>Open the <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0\">current release on GitHub</a>", StringComparison.Ordinal)),
-                Is.Empty, "the site names 0.5.0 only in its current-release line, its download buttons and its link to the current release");
+            Assert.That(Regex.Matches(Site, @"[^\n]*\bv?0\.5(\.0)?\b[^\n]*").Select(M => M.Value.Trim()), Is.Empty, "the site names 0.5.0 no more");
 
             // the guides say the new sentences in the product's own words
             string Fixed = CampertronLibrary.function.RecDotOrg.data.UnmatchedCampsiteWording.Text(new[] { new CampertronLibrary.function.RecDotOrg.data.UnmatchedCampground("0", 2) })!;

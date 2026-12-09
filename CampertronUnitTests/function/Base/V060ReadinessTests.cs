@@ -284,15 +284,15 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gate.Single(Row => Row[0] == "G6")[2], Does.StartWith("not written;").And.EndWith("(at the plan; written since, `.github/release-notes/v0.6.0.md`, by D186's records pull request, ER-25's exception)"));
             // (since §GG the pre-tag dry run, the tag and the publication are each approved and made, each cell's own state kept;
             // the README's edits and the site's update are not approved; since §GH the README's edits are approved and done, the
-            // site's update not approved)
+            // site's update not approved; since §GJ the site's update is approved and made, its deployment its merge's)
             Assert.That(Gate.Single(Row => Row[0] == "G7")[2], Is.EqualTo("not approved (at the plan; approved since and made, Release dry run #235, a success at its attempt 3: §The publication)"));
             Assert.That(Gate.Single(Row => Row[0] == "G8")[2], Is.EqualTo("**not approved** (at the plan; approved since, created and pushed once: §The publication)"));
-            Assert.That(Gate.Single(Row => Row[0] == "G9")[2], Is.EqualTo("not approved (at the plan; the publication, its approved recovery, verification and records done since: §The publication; the README's edits done since, §GH; the site's update not approved)"));
+            Assert.That(Gate.Single(Row => Row[0] == "G9")[2], Is.EqualTo("not approved (at the plan; the publication, its approved recovery, verification and records done since: §The publication; the README's edits done since, §GH; the site's update since, §GJ)"));
             string Published = Part(Plan_, "The publication");
             Assert.That(Published, Does.Contain("Added by the records pull request after the publication (record §GG).").And.Contain("Release dry run #235 (run 48151191452)")
                 .And.Contain("object `977474d1…`").And.Contain("Release run #236 (48177454681)").And.Contain("published release 474459389 (Latest, immutable, 17 assets)")
                 .And.Contain("The README's publication-time edits and the site's update stay owed")
-                .And.Contain("- **After G9:** the README's publication-time edits, separately approved, are done (record §GH, PR #234)").And.Contain("The site's update stays owed, with its own approval; nothing is announced."));
+                .And.Contain("- **After G9:** the README's publication-time edits, separately approved, are done (record §GH, PR #234)").And.Contain("The site's update, separately approved, followed (record §GJ, PR #235): the site names `0.6.0` and its copy of `ss18` is the README's, published by its merge. Nothing is announced."));
             // the order: the candidate before the personal tests, the tests before the acceptance, the acceptance before the tag
             Assert.That(Gate.Single(Row => Row[0] == "G2")[1], Does.Contain("candidate").And.Contain("manual dispatch"));
             Assert.That(Gate.Single(Row => Row[0] == "G4")[1], Does.Contain("personal tests"));
@@ -359,8 +359,9 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.6.0");
             // since the README's publication-time edits (§GH) the README names 0.6.0 only as the published release (its note and
-            // its Docker command) and a guide only as the example of a published version; the examples page and the site, until
-            // its own update (D87, D170), name it nowhere; nothing a user reads names the internal name Parity Sync
+            // its Docker command) and a guide only as the example of a published version; the examples page names it nowhere, and
+            // the site, since its own update (§GJ; D87, D170), only in its current-release line, its download buttons and its link
+            // to the current release (WebsiteTests reads them); nothing a user reads names the internal name Parity Sync
             var Allowed = new Dictionary<string, string[]>
             {
                 ["README.md"] = new[]
@@ -369,6 +370,13 @@ namespace CampertronUnitTests.function.Base
                     "ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.0 --web",
                 },
                 ["examples/notifications/README.md"] = new[] { "- `<version>` in `compose.yaml`: the image's version, such as `0.6.0`." },
+                ["site/index.html"] = new[]
+                {
+                    "<p class=\"release\">Current release: <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">Campertron 0.6.0</a></p>",
+                    "<a class=\"button button-primary\" href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">Download Campertron 0.6.0</a>",
+                    "<p>Open the <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class=\"nowrap\">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>",
+                    "<a class=\"button button-primary\" href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">Download Campertron 0.6.0</a>",
+                },
             };
             var Texts = new List<(string Name, string Text)> { ("README.md", Read("README.md")), ("examples/0.1/README.md", Read("examples", "0.1", "README.md")),
                 ("examples/notifications/README.md", Read("examples", "notifications", "README.md")), ("site/index.html", File.ReadAllText(DocumentationTests.Repo("site", "index.html"))) };
@@ -678,10 +686,11 @@ namespace CampertronUnitTests.function.Base
         {
             // the three files every session loads, in characters, as the documentation policy counts them
             int Core = new[] { Read("CLAUDE.md"), Read("docs", "ai-context", "README.md"), Current() }.Sum(Text => Text.Length);
-            Assert.That(Core, Is.LessThanOrEqualTo(126_000), "at least 4,000 characters below the policy's warning at 130,000 (§GD: it was 1,017 below before PR #230; §GF: 262 under this limit before PR #232)");
+            Assert.That(Core, Is.LessThanOrEqualTo(126_000), "at least 4,000 characters below the policy's warning at 130,000 (§GD: it was 1,017 below before PR #230; §GF: 262 under this limit before PR #232; §GJ: 118,867, from 119,983)");
             // the completed versions' routes left the router for the record, unchanged, and the router points there
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("| A completed version's planning and implementation routes (`v0.1.1`, `v0.3.0`, `v0.4.0`, `v0.5.0`: published, their work closed) |").And.Contain("record §GD"));
+            Assert.That(Router, Does.Contain("| A completed version's planning and implementation routes (`v0.1.1`, `v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`: published, their work closed) |").And.Contain("record §GD")
+                .And.Contain("`v0.6.0`'s route: record §GJ (moved on 2026-12-09)"));
             string GD = Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md");
             foreach (string Row in new[] { "| `v0.1.1` planning | current-state (§Roadmap position, V011-1 to V011-3, §Release blockers);", "| `v0.3.0` web UI, guided path and icon (planning and implementation) |",
                 "| `v0.4.0` application parity and settings mobility (planning and implementation; D114 to D128, D132) |", "| `v0.5.0` Search Correctness and Efficiency (D171: five pull requests) |",
@@ -690,6 +699,13 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(GD, Does.Contain(Row), "the record keeps the route: " + Row);
                 Assert.That(Router, Does.Not.Contain(Row), "the router no longer holds it");
             }
+            // since §GJ v0.6.0's own route is in that row too: its former row is in §GJ, unchanged, and the router keeps no route of it
+            string GJ = Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md");
+            const string V060Route = "| `v0.6.0` Parity Sync (D180 to D183: four pull requests) |";
+            Assert.That(GJ, Does.Contain("  > " + V060Route), "the record keeps v0.6.0's route");
+            Assert.That(Router, Does.Not.Contain(V060Route), "the router no longer holds it");
+            Assert.That(Regex.Matches(Router, @"(?m)^\| `v0\.6\.0`[^|]*\|").Select(M => M.Value), Is.EquivalentTo(new[] { "| `v0.6.0` Parity Sync (D180 to D186): the accepted audit's findings PS-01 to PS-22 with their dispositions, the decisions D-A to D-C and PS-08's (D181), the scope lock and the four pull requests; PR 4's final dispositions, readiness assessment, notes' draft and candidate's plan; candidate #234 (D185), accepted, the notes fragment (D186), the publication (§GG), the README's edits (§GH) and the site's update (§GJ); this row's former text: record §GJ |" }),
+                "v0.6.0 keeps only its authority row in the router");
         }
     }
 }
