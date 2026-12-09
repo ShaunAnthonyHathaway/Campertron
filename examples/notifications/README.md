@@ -17,7 +17,7 @@ To use one, copy its files into your settings folder (see [The settings folder](
 - `smtp.example.com`, `you@example.com` and `your-app-password`: your email provider's settings. With a password file or the variable, leave `smtpPassword: ''`.
 - `campertron-<random>`: your own topic, for example `campertron-` followed by the output of `openssl rand -hex 12`. Campertron refuses the placeholder, so a copied example never publishes to a topic others can read. On a server without access control, anyone who knows the topic can read your notifications.
 - `https://ntfy.example.net`: your own ntfy server's address, or `https://ntfy.sh`.
-- `<version>` in `compose.yaml`: the image's version, such as `0.5.0`.
+- `<version>` in `compose.yaml`: the image's version, such as `0.6.0`.
 
 The desktop app, the web UI and the interactive console can also create and edit `General.yaml`, `Email.yaml` and `Ntfy.yaml` for you, in their settings forms and their guided setup, with the same settings, including the paths of the password file and the token file. They read the password file, the token file or the variables only when you choose **Send a test email** or **Send a test notification**, for that one message, and never show or store what they read.
 
