@@ -324,11 +324,13 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(ClaimsOf(Sentence, Done), Is.Not.Empty, "seen: " + Sentence);
             }
             Assert.That(ClaimsOf("No Cloudflare or DNS setting was changed, nothing was announced and the Unraid milestone is not begun.", Done), Is.Empty, "a denial is no claim");
-            // the current state: the site's update made, its deployment owed to the next record, no later Pages run named
+            // the current state: the site's update made; until §GK its deployment was owed to the next record, since it the
+            // deployment is that record's (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads it); no Pages run named
             string Current = Read("docs", "ai-context", "current-state.md");
-            Assert.That(Current, Does.Contain("Since §GJ `site/` names `v0.6.0` too").And.Contain("PR #235's, with its Pages deployment, is owed to the next record."));
+            Assert.That(Current, Does.Contain("Since §GJ `site/` names `v0.6.0` too").And.Contain("PR #235's, with its Pages deployment, in §GK;"));
             Assert.That(Regex.IsMatch(Current, @"\bPages (run )?#([5-9]|\d{2,})\b"), Is.False, "no later Pages run named");
-            Assert.That(Regex.IsMatch(Current, @"PR #235's?[^.;\n]*\b(deployed|verified|checked live)\b"), Is.False, "PR #235's deployment is not called done");
+            Assert.That(Regex.IsMatch(Current, @"PR #235's?[^.;\n]*\bowed\b"), Is.False, "PR #235's deployment is no longer owed");
+            Assert.That(PublicationTests.MovedGL("§Changes on `master` since `v0.6.0`: the merges line and the README and site line"), Does.Contain("PR #235's, with its Pages deployment, is owed to the next record."));
             // the text it moved: every block is the text it says, with its bytes, hash and lines
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record.Groups[1].Value), Is.EqualTo(12), "§GJ moved ten blocks of the current state and two rows of the router");
         }
@@ -773,6 +775,31 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("byte for byte").And.Contain("f279d0b1682149b3705c49d16d3e4b316e5430e646412aa319e07ec69d0fbf5d").And.Contain("naming `0.5.0` only")
                 .And.Contain("No rerun, no second run, no recovery.").And.Contain("Nothing was announced."));
             Assert.That(Regex.IsMatch(Current, @"PR #226's[^.;\n]*\bowed\b"), Is.False, "PR #226's deployment is no longer owed");
+
+            // §GK, likewise for v0.6.0's site update (§GJ, which calls nothing done): PR #235's checks and merge, the one run its
+            // merge started, at its first attempt, its artifact against the merged site/, its deployment and the live site against
+            // the merged tree; nothing dispatched, rerun, recovered or announced, and no Unraid work
+            string[] Gk = PublicationTests.RecordGK().Split('\n');
+            string Merged = string.Join("\n", Gk.SkipWhile(L => !L.StartsWith("**PR #235's checks and merge** [V]:", StringComparison.Ordinal)).TakeWhile(L => L.Length > 0));
+            Assert.That(Merged, Does.Contain("`222b250ef3984d1bf246049eb1ddd809109008cf`").And.Contain("`fd6b93be11d29f6cc01b3728bbb383f77af18469`").And.Contain("`1e249216d9090c337a179c5b106eed4885962837`")
+                .And.Contain("CI #547 (48287690112, `pull_request`, attempt 1").And.Contain("`c527330c9d42f884b6e376ef2b7ae54f913a14b8`").And.Contain("`c092f6b8606d9d12cd4e8964bdbf4783a15ab421`")
+                .And.Contain("2026-12-09 at 11:17:26 UTC as `f1ba09c1d77ef570199dbc79c632e7896dfdf947`").And.Contain("Post-merge CI #548 (48289877447, `push`, attempt 1")
+                .And.Contain("5,322 passed and 32 skipped of 5,354").And.Contain("873 of 873").And.Contain("862 passed and 2 skipped of 864").And.Contain("Nothing was dispatched or rerun."));
+            string DeployedGk = string.Join("\n", Gk.SkipWhile(L => !L.StartsWith("**The Pages deployment** [V]:", StringComparison.Ordinal)).TakeWhile(L => L.Length > 0));
+            Assert.That(DeployedGk, Does.Contain("Pages run #5 (48289877510, `push` on `f1ba09c`, attempt 1").And.Contain("never rerun").And.Contain("`Package site/` (148254220654")
+                .And.Contain("`Deploy to GitHub Pages` (148254299471").And.Contain("No manual dispatch, no rerun, no second run, no redeployment, no recovery.")
+                .And.Contain("artifact 16275602472, `github-pages`, 1,072,704 bytes").And.Contain("exactly the 12 files of the merged `site/`, each byte for byte").And.Contain("and no other file")
+                .And.Contain("Deployment 8407632477").And.Contain("commit `f1ba09c1d77ef570199dbc79c632e7896dfdf947`").And.Contain("`success` at 11:17:55 UTC").And.Contain("`https://campertron.com/`"));
+            string LiveGk = string.Join("\n", Gk.SkipWhile(L => !L.StartsWith("**The live site** [V]", StringComparison.Ordinal)).TakeWhile(L => L.Length > 0));
+            Assert.That(LiveGk, Does.Contain("all 12 files of the merged `site/` are served byte for byte").And.Contain("12 of 12").And.Contain("only in its four permitted places")
+                .And.Contain("`" + Release + "`").And.Contain("The \"All releases\" link is kept, nothing leads to `/releases/latest`").And.Contain("name no version")
+                .And.Contain(Ss18).And.Contain("A missing page answers 404").And.Contain("redirect (301) to `https://campertron.com/`").And.Contain("no unexpected file was found")
+                .And.Contain("Cloudflare and DNS are unchanged within these inspection limits"));
+            string PublishedGk = string.Join("\n", Gk.SkipWhile(L => !L.StartsWith("**The published state after its merge** [V]", StringComparison.Ordinal)).TakeWhile(L => L.Length > 0));
+            Assert.That(PublishedGk, Does.Contain("`977474d17a5f20369d145517d90e351f92ff966f`").And.Contain("474459389 Latest, immutable").And.Contain("`ae86ecf48123bed66cd71b4d1f485e67fd7845cedb331bc152d363e54e4728cb`")
+                .And.Contain("`sha256:5d5dcad211729a990763395a4be3d97fdff3de055fdc3cdf02de4da255e94b58`").And.Contain("no manual dispatch or rerun").And.Contain("No Unraid work was done with it, and nothing was announced."));
+            Assert.That(string.Join("\n", Gk), Does.Contain("the negative controls WJ01 to WJ23 (§GJ) were each detected").And.Contain("is deleted locally and remotely and the references pruned"));
+            Assert.That(Current, Does.Contain("its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK)").And.Contain("PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s."));
         }
     }
 }

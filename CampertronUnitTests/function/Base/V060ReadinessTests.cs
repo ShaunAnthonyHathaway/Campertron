@@ -498,21 +498,22 @@ namespace CampertronUnitTests.function.Base
         private const string MilestoneVersion = @"Unraid[^.\n]{0,80}\b(milestone|Community Applications)\b[^.\n]{0,40}\(`?v?\d+\.\d+(\.\d+)?`?\)|`v\d+\.\d+\.\d+` ([Tt]he )?Unraid|Unraid Community Applications milestone,? `?v\d+\.\d+";
 
         [Test]
-        public void TheRoadmap_PlacesTheUnraidMilestoneRightAfterV060_WithoutAVersion_AndNotBegun()
+        public void TheRoadmap_PlacesTheUnraidMilestoneRightAfterV060_WithoutAVersion_ItsScopeLockedAndItsTemplateNotBegun()
         {
             string Boundaries = Part(Current(), "Roadmap boundaries");
             Assert.That(OrderProblem(Boundaries), Is.Null);
             Assert.That(Boundaries, Does.Contain("The Unraid Community Applications milestone (D184").And.Contain("with no version of its own").And.Contain("immediately after `v0.6.0` and before `v0.7.0`")
-                .And.Contain("not begun"));
+                .And.Contain("the template repository, the template and its tests are not begun"));
             Assert.That(Boundaries, Does.Not.Contain("After it, with no version of its own: the Unraid Community Applications milestone"), "no longer after v0.9.0");
             Assert.That(Regex.Matches(Boundaries, MilestoneVersion).Select(M => M.Value), Is.Empty, "the milestone has no version");
-            // the plan of it: high level only, with its rules
+            // the plan of it: high level only, with its rules; since D187 (§GL) its scope, decisions and gates are the milestone's
+            // own plan's, `unraid-ca-plan.md` (UnraidMilestoneTests reads it)
             string Milestone = Part(Later(), "The Unraid Community Applications milestone");
             Assert.That(Milestone, Does.Contain("immediately after `v0.6.0` and before `v0.7.0`").And.Contain("It has no version of its own.")
-                .And.Contain("nothing of it is begun, no template exists, nothing is submitted")
+                .And.Contain("D187 locks its scope, decisions and gates in `unraid-ca-plan.md`, the authority of its plan: no template repository or template exists, nothing is submitted, and each later gate needs its own approval.")
                 .And.Contain("does not appear to add value that listing and operating the existing Campertron container through Unraid Community Applications requires")
                 .And.Contain("no application version is invented for it")
-                .And.Contain("its exact scope and its prerequisites are defined after `v0.6.0` is complete")
+                .And.Contain("its exact scope and its prerequisites were defined after `v0.6.0` was complete, by D187 (`unraid-ca-plan.md`)")
                 .And.Contain("its submission and its publication each need their own explicit approval")
                 .And.Contain("the smallest appropriate product fix or a patch release")
                 .And.Contain("only with evidence that they are genuine prerequisites"));
@@ -528,9 +529,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch("The Unraid Community Applications milestone (`v0.6.1`) follows.", MilestoneVersion), Is.True);
             Assert.That(Regex.IsMatch("`v0.6.5` Unraid Community Applications", MilestoneVersion), Is.True);
             Assert.That(Regex.IsMatch("`v0.6.5` The Unraid Community Applications milestone", MilestoneVersion), Is.True);
-            // no template and nothing of Unraid's in the repository: the milestone is not begun
+            // no template and nothing of Unraid's in the repository but the milestone's plan (D187): its template work is not begun
             Assert.That(Directory.GetFiles(DocumentationTests.Repo(), "*", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj|node_modules|\\.git|\\.claude)/"))
-                .Select(F => Path.GetFileName(F)).Where(N => Regex.IsMatch(N, "unraid|community-?applications", Loose)), Is.Empty, "no Unraid template or file");
+                .Select(F => Path.GetRelativePath(DocumentationTests.Repo(), F).Replace('\\', '/')).Where(N => Regex.IsMatch(Path.GetFileName(N), "unraid|community-?applications", Loose)),
+                Is.EquivalentTo(new[] { "docs/ai-context/unraid-ca-plan.md", "CampertronUnitTests/function/Base/UnraidMilestoneTests.cs" }), "no Unraid template or file but the plan and its tests");
             Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("There is no Unraid Community Applications template."));
             // the decision is indexed, and the site says nothing of it
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D184 | The Unraid Community Applications milestone comes immediately after `v0.6.0`, before `v0.7.0`"));
