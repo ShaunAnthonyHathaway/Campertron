@@ -17,6 +17,10 @@ namespace CampertronUnitTests.function.Base
     // v0.5.0 stays as published and is no longer Latest, the README and the site still name v0.5.0 and their updates wait for
     // their own approvals, nothing is announced; the text of the current state the publication's records replaced is read where
     // it moved, in §GG.
+    // Since the README's publication-time edits (record §GH, PR #234) the README names the published v0.6.0 with its immutable
+    // release page and its image's tag, the screenshot ss18 is recaptured with v0.6.0's words while the site keeps the former
+    // copy, the site's update is owed with its own approval, the Unraid milestone is not begun and nothing is announced; the
+    // text of the current state those edits replaced is read where it moved, in §GH.
     // Read-only on the repository; nothing is run, fetched or written.
     public class PublicationTests
     {
@@ -84,6 +88,7 @@ namespace CampertronUnitTests.function.Base
 
         // the records of the three publications: v0.6.0's (§GG), v0.5.0's (§FY) and v0.4.0's (§FM)
         private static string Record() => Record("gc_v0.6.0.md", "GG");
+        private static string RecordGH() => Record("gc_v0.6.0.md", "GH");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -111,6 +116,7 @@ namespace CampertronUnitTests.function.Base
 
         internal static string Moved(string Title) => Moved(Record(), "§GG", Title);
         internal static string Moved050(string Title) => Moved(Record050(), "§FY", Title);
+        internal static string MovedGH(string Title) => Moved(RecordGH(), "§GH", Title);
 
         // the list of the changes between v0.4.0 and v0.5.0, as current-state.md kept it until v0.5.0's publication (§FY), and
         // the list of those between v0.5.0 and v0.6.0, as it kept it until v0.6.0's (§GG)
@@ -145,20 +151,22 @@ namespace CampertronUnitTests.function.Base
 
         // ---- the README and the guides ----
 
-        // (since §GG v0.6.0 is published, but the README's publication-time edits wait for their own approval: until them it
-        // names the published 0.5.0, with its stable links, and no later version: TheSite_NamesV050_… reads that they are owed)
+        // (since §GH, the README's publication-time edits, it names the published 0.6.0, with its stable links, and no earlier or
+        // later version; from §FY to §GH it named the published 0.5.0)
         [Test]
         public void TheReadme_NamesThePublishedReleaseAsCurrent_WithStableLinks()
         {
             string Readme = Read("README.md");
-            Assert.That(Readme, Does.Contain("**Current release:** [Campertron 0.5.0](" + Repository + "/releases/tag/v0.5.0), the [latest release](" + Repository + "/releases/latest)."),
+            Assert.That(Readme, Does.Contain("**Current release:** [Campertron 0.6.0](" + Repository + "/releases/tag/v0.6.0), the [latest release](" + Repository + "/releases/latest)."),
                 "the current release, by its tag's immutable release page, beside the latest release");
-            Assert.That(Readme, Does.Contain("[latest release](" + Repository + "/releases/latest)"), "the download goes to the Releases page's latest release");
+            Assert.That(Readme, Does.Not.Contain("[Campertron 0.6.0](" + Repository + "/releases/latest)"), "the version's own link is never the moving latest release");
+            Assert.That(Regex.Matches(Readme, @"\[latest release\]\(" + Regex.Escape(Repository) + @"/releases/latest\)").Count, Is.EqualTo(2),
+                "the general link to the latest release is kept: the note's and the download step's");
             // the note of the time before the publication is gone, and no earlier version is named as current or as the latest
-            Assert.That(Regex.Matches(Readme, @"being prepared as version|Until 0\.5\.0 is released|\bis 0\.4\.0\b|/(blob|tree)/v0\.[0-4]\.\d|releases/tag/v0\.[0-4]\.\d|(?<![\d.])v?0\.[0-4]\.\d\b(?!\.\d)", Loose)
+            Assert.That(Regex.Matches(Readme, @"being prepared as version|Until 0\.[56]\.0 is released|\bis 0\.[45]\.0\b|/(blob|tree)/v0\.[0-5]\.\d|releases/tag/v0\.[0-5]\.\d|(?<![\d.])v?0\.[0-5]\.\d\b(?!\.\d)", Loose)
                 .Select(M => M.Value), Is.Empty, "the README names no earlier version");
-            Assert.That(Regex.IsMatch("the latest release is 0.4.0", @"(?<![\d.])v?0\.[0-4]\.\d\b(?!\.\d)"), Is.True);
-            Assert.That(Regex.IsMatch("http://127.0.0.1:8790", @"(?<![\d.])v?0\.[0-4]\.\d\b(?!\.\d)"), Is.False, "an address is no version");
+            Assert.That(Regex.IsMatch("the latest release is 0.5.0", @"(?<![\d.])v?0\.[0-5]\.\d\b(?!\.\d)"), Is.True);
+            Assert.That(Regex.IsMatch("http://127.0.0.1:8790", @"(?<![\d.])v?0\.[0-5]\.\d\b(?!\.\d)"), Is.False, "an address is no version");
             // the README gives no upgrade or rollback guidance and no announcement (the release notes and the site are what change)
             string Guidance = @"\bupgrad\w*|\broll(ing|ed)? ?back\b|\bdowngrad\w*|\bannounc\w*|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b";
             Assert.That(Regex.Matches(Readme, Guidance, Loose).Select(M => M.Value), Is.Empty, "no upgrade, rollback or announcement wording");
@@ -169,7 +177,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Unstable, Is.Empty, string.Join("\n", Unstable));
             List<string> Releases = Matches(UserTexts(), Regex.Escape(Repository) + @"/releases[^)\s`""]*");
             Assert.That(Releases.Select(R => R.Substring(R.IndexOf(": ", StringComparison.Ordinal) + 2)).Distinct(),
-                Is.SubsetOf(new[] { Repository + "/releases/latest", Repository + "/releases/tag/v0.5.0" }), string.Join("\n", Releases));
+                Is.SubsetOf(new[] { Repository + "/releases/latest", Repository + "/releases/tag/v0.6.0" }), string.Join("\n", Releases));
             // the versioned link is the immutable tag's page: the latest release's address stands only where the latest is meant
             Assert.That(Regex.Matches(Readme, Regex.Escape(Repository) + @"/releases/latest\)").Count, Is.EqualTo(Regex.Matches(Readme, @"\[latest release\]\(").Count),
                 "every link to the latest release says so");
@@ -180,11 +188,11 @@ namespace CampertronUnitTests.function.Base
         {
             List<string> References = Matches(UserTexts(), @"ghcr\.io/[^\s`""')]+");
             Assert.That(References, Is.Not.Empty);
-            List<string> Other = References.Where(R => !Regex.IsMatch(R, @": ghcr\.io/shaunanthonyhathaway/campertronconsole(:(0\.5\.0|<version>))?$")).ToList();
+            List<string> Other = References.Where(R => !Regex.IsMatch(R, @": ghcr\.io/shaunanthonyhathaway/campertronconsole(:(0\.6\.0|<version>))?$")).ToList();
             Assert.That(Other, Is.Empty, "only the supported package, with the published version or the placeholder:\n" + string.Join("\n", Other));
-            Assert.That(Read("README.md"), Does.Contain("ghcr.io/shaunanthonyhathaway/campertronconsole:0.5.0 --web"), "the README's command uses the published tag");
-            Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.5.0`"));
-            Assert.That(Read("examples", "notifications", "README.md"), Does.Contain("- `<version>` in `compose.yaml`: the image's version, such as `0.5.0`."));
+            Assert.That(Read("README.md"), Does.Contain("ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.0 --web"), "the README's command uses the published tag");
+            Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.0`"));
+            Assert.That(Read("examples", "notifications", "README.md"), Does.Contain("- `<version>` in `compose.yaml`: the image's version, such as `0.6.0`."));
         }
 
         // claims of a signature, a notarization or a person's test on macOS; a sentence that denies one is no claim
@@ -255,8 +263,8 @@ namespace CampertronUnitTests.function.Base
             // since §FY v0.5.0 is published too, and v0.6.0 is a plan only
             Assert.That(DocumentationTests.Sentences(Boundaries).Single(S => S.Contains("`v0.5.0` Search Correctness and Efficiency", StringComparison.Ordinal)),
                 Does.Contain("**PUBLISHED** on 2026-12-06, immutable and verified (§FY)").And.Not.Contain("in work"));
-            // since §GG v0.6.0 is published too
-            Assert.That(DocumentationTests.Sentences(Boundaries).Single(S => S.Contains("`v0.6.0` Parity Sync (D169, D180;", StringComparison.Ordinal)),
+            // since §GG v0.6.0 is published too (since §GH the completed items are one line, their former text in §GH)
+            Assert.That(DocumentationTests.Sentences(Boundaries).Single(S => S.Contains("`v0.6.0` Parity Sync (D169, D180)", StringComparison.Ordinal)),
                 Does.Contain("**PUBLISHED** on 2026-12-08, immutable and verified (§GG)").And.Not.Contain("in work"));
             // the versions the earlier roadmap gave these items are not kept beside the new ones
             Assert.That(Regex.Matches(Boundaries, @"`v0\.6\.0` other notification providers|`v0\.7\.0` installers|`v0\.8\.0` operational resilience|`v0\.9\.0` stabilization|`v0\.6` line")
@@ -347,7 +355,7 @@ namespace CampertronUnitTests.function.Base
         // ---- the website ----
 
         [Test]
-        public void TheSite_NamesV050_AndOnlyV060sPublicationRecordsAreAuthorized_WithTheReadmeAndTheSiteOwed()
+        public void TheSite_NamesV050_AndOnlyTheReadmesEditsAreAuthorized_WithTheSiteOwed()
         {
             // D170: the site names the current published release and no other version (an address such as 127.0.0.1 is none);
             // since §FZ v0.5.0, after v0.4.0 (§FN), until its own update (since §GG owed for the published v0.6.0, with its own
@@ -373,25 +381,44 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("- **`v0.6.0`'s candidate #234 accepted, its curated notes fragment and the console guide's correction** (D186; the fragment, documents and tests only; no product code, workflow or site change): PR #232; §GF.")
                 .And.Contain("`v0.6.0`'s pull requests change the unreleased programs only.")
                 .And.Contain("The README's release note, Docker command and screenshots (`ss18` shows a sentence PR 3 changed) and the site still show the published `v0.5.0`; they change only with `v0.6.0`'s publication (the site after it, with its own approval, D87)."));
-            // since §GG the current state's list starts again after v0.6.0: its records pull request, and the README's
-            // publication-time edits and the site's update owed, each with its own approval (D87, D170)
+            // since §GG the current state's list starts again after v0.6.0; since §GH it gives the records pull request's commits
+            // and the README's publication-time edits, and the site's update stays owed, with its own approval (D87, D170)
             string Since = Section(Current(), "Changes on `master` since `v0.6.0`");
             Assert.That(Since, Does.StartWith("\nThe changes between `v0.5.0` and `v0.6.0`: `history/validation/gc_v0.6.0.md` §GG")
-                .And.Contain("- **`v0.6.0`'s publication records** (no decision; documents and tests only; no product, README, workflow or site change): PR #233; §GG.")
+                .And.Contain("- **`v0.6.0`'s publication records** (no decision; documents and tests only; no product, README, workflow or site change): PR #233 (`c77db44`, merged as `9e8483a`); §GG.")
+                .And.Contain("- **`v0.6.0`'s README publication-time edits** (no decision; the README's note and Docker command, the published-version example of two guides, the screenshot `ss18` recaptured, documents and tests; no product, workflow or site change): PR #234; §GH.")
+                .And.Contain("PR #232's in §GG; PR #233's in §GH; PR #234's is owed to the next record.")
+                .And.Contain("since §GH the README names the published `v0.6.0` as the current release (its note, linked to its release page beside the latest release, and its Docker command's tag), and its screenshot `ss18`, recaptured from the release commit, shows `v0.6.0`'s words.")
+                .And.Contain("`site/` still names `v0.5.0` (§FZ; Pages run #4, §GA), and its copy of `ss18` is the README's former image: its update for `v0.6.0` is owed, with its own approval, refreshes that copy (D87) and is published by its merge (D170).")
+                .And.Contain("`v0.6.0`'s is owed.")
+                .And.Not.Contain("the README still names"));
+            // the same at §GG, as the current state said it until the README's edits (moved to §GH)
+            Assert.That(MovedGH("§Changes on `master` since `v0.6.0`: its list"), Does.StartWith("- **`v0.6.0`'s publication records** (no decision; documents and tests only; no product, README, workflow or site change): PR #233; §GG.")
                 .And.Contain("PR #232's in §GG; PR #233's is owed to the next record.")
                 .And.Contain("the README still names `v0.5.0` as the current release (its note and its Docker command's tag, RV17, §FY), and its screenshot `ss18` shows a sentence `v0.6.0`'s PR 3 changed; its publication-time edits for `v0.6.0` are owed, with their own approval.")
-                .And.Contain("`site/` still names `v0.5.0` (§FZ; Pages run #4, §GA); its update for `v0.6.0` is owed after them, with its own approval, and its merge publishes it (D170).")
-                .And.Contain("`v0.6.0`'s is owed."));
+                .And.Contain("`site/` still names `v0.5.0` (§FZ; Pages run #4, §GA); its update for `v0.6.0` is owed after them, with its own approval, and its merge publishes it (D170)."));
             Assert.That(Section(Current(), "Changes on `master` since `v0.5.0`"), Is.EqualTo("\nUntil `v0.6.0`'s publication: this section's list moved unchanged to `history/validation/gc_v0.6.0.md` §GG on 2026-12-08.\n"));
-            // what the current state authorizes since §GG: the publication's recovery, its verification and these records only
+            // what the current state authorizes since §GH: the README's publication-time edits, their tests and records only
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*(?:\n  [^\n]*)*", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            Assert.That(Authorized.Value, Does.Contain("`v0.6.0`'s publication recovery by sequential failed-job reruns of Release run #236 until the first success (one used, attempt 2), its verification and this records pull request with its checks, merge, post-merge check and cleanup (§GG); then stop."));
-            string NotAuthorized = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A dispatch, a further rerun", StringComparison.Ordinal));
-            Assert.That(NotAuthorized, Does.Contain("a tag, a release, an asset, GHCR or a package's change by hand").And.Contain("the README's publication-time edits").And.Contain("a site or Pages update")
+            Assert.That(Authorized.Value, Does.Contain("`v0.6.0`'s README publication-time edits (its note, its Docker command's tag, the published-version example of two guides and the screenshot `ss18`), their tests and records, the removal of local candidate state no record needs, and this pull request with its checks, merge, post-merge check and cleanup (§GH); then stop."));
+            string NotAuthorized = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("A dispatch, a rerun, a product or workflow change", StringComparison.Ordinal));
+            Assert.That(NotAuthorized, Does.Contain("a tag, a release, an asset, GHCR or a package's change by hand").And.Contain("a site or Pages update")
+                .And.Contain("the Unraid milestone's work or submission").And.Contain("Cloudflare or DNS, a hosted setting and an announcement").And.EndWith("are not authorized and not begun.")
+                .And.Not.Contain("README"));
+            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report. Then, with its own approval: the site's update for `v0.6.0` (D87, D170; it refreshes the site's copy of `ss18`). Then the Unraid Community Applications milestone (D184): it starts only once this pull request's records are complete and the site's update is done or explicitly deferred.")
+                .And.Contain("The public announcement stays deferred (no version assigned, D169).").And.Not.Contain("the README's publication-time edits, then the site's update"));
+            // the same at §GG, as the current state said it until the README's edits (moved to §GH): the publication's recovery,
+            // its verification and its records only, then the README's edits and the site's update, each with its own approval
+            string PositionGG = MovedGH("Roadmap position: authorized now and next");
+            Match AuthorizedGG = Regex.Match(PositionGG, @"^- Authorized now \([^\n]*(?:\n  [^\n]*)*", RegexOptions.Multiline);
+            Assert.That(AuthorizedGG.Success, Is.True);
+            Assert.That(AuthorizedGG.Value, Does.Contain("`v0.6.0`'s publication recovery by sequential failed-job reruns of Release run #236 until the first success (one used, attempt 2), its verification and this records pull request with its checks, merge, post-merge check and cleanup (§GG); then stop."));
+            string NotAuthorizedGG = DocumentationTests.Sentences(AuthorizedGG.Value).Single(S => S.StartsWith("A dispatch, a further rerun", StringComparison.Ordinal));
+            Assert.That(NotAuthorizedGG, Does.Contain("a tag, a release, an asset, GHCR or a package's change by hand").And.Contain("the README's publication-time edits").And.Contain("a site or Pages update")
                 .And.Contain("the Unraid milestone's work or submission").And.Contain("Cloudflare or DNS, a hosted setting and an announcement").And.EndWith("are not authorized and not begun."));
-            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report. Then, each with its own approval and in `v0.6.0-candidate-testing.md`'s order: the README's publication-time edits, then the site's update (D87, D170). Then the Unraid Community Applications milestone (D184): it starts only once `v0.6.0`'s records and the README's edits are complete and the site's update is done or explicitly deferred.")
+            Assert.That(PositionGG, Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report. Then, each with its own approval and in `v0.6.0-candidate-testing.md`'s order: the README's publication-time edits, then the site's update (D87, D170). Then the Unraid Community Applications milestone (D184): it starts only once `v0.6.0`'s records and the README's edits are complete and the site's update is done or explicitly deferred.")
                 .And.Contain("The public announcement stays deferred (no version assigned, D169)."));
             Assert.That(Position, Does.Contain("- **`v0.6.0` is published** (2026-12-08, §GG; D180 to D186)").And.Contain("Release run #236 published release 474459389 at its attempt 2")
                 .And.Not.Contain("Parity Sync is in work"));
@@ -522,10 +549,12 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| D186 | `v0.6.0`'s candidate #234 accepted after the maintainer's personal tests, its curated notes fragment and the console guide's correction").And.Contain("[D186](history/decision-log-d181.md#d186)")
                 .And.Not.Contain("| D187 |"),
                 "D183 and D184, since §GE D185, since §GF D186, and no decision after them: this pull request takes no other");
-            // and nothing a user reads, nor the site, announces the release or names v0.6.0
+            // and nothing a user reads, nor the site, announces the release or names its internal name; since the README's edits
+            // (§GH) a user's text names v0.6.0 only as the published release (V060ReadinessTests reads where), the site not yet
             List<string> Announced = Matches(UserTexts().Where(T => !T.Name.StartsWith(".github/", StringComparison.Ordinal)).Concat(SiteTexts()),
-                @"\bannounc(e|es|ed|ing|ement)\b[^.\n]*\b(0\.5|release|version)\b|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b|\b0\.6\.0\b|\bParity Sync\b");
+                @"\bannounc(e|es|ed|ing|ement)\b[^.\n]*\b(0\.[56]|release|version)\b|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b|\bParity Sync\b");
             Assert.That(Announced, Is.Empty, string.Join("\n", Announced));
+            Assert.That(Matches(SiteTexts(), @"\bv?0\.6(\.0)?\b"), Is.Empty, "the site names no 0.6.0 until its own update");
         }
 
         // ---- v0.5.0's PR 2, bounded monitoring requests (D172, record §FP) ----
@@ -1180,8 +1209,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Paragraph(Lines, "**Candidate #223, finally** [V]"), Does.Contain("accepted for release preparation without the personal tests by the maintainer's one-time waiver for it only (D179, §FX)")
                 .And.Contain("No item of the candidate's checklist").And.Contain("Candidates #217 and #219 stay rejected (D177, D178) and Release dry run #221 failed and was no candidate (§FW)"));
             string Current_ = Current();
-            // (since §GD the roadmap position points to the blockers' account; its former sentence is in that record)
-            Assert.That(Section(Current_, "Roadmap position"), Does.Contain("Release run #225 published release 471572897; its candidates and their acceptance: §Release blockers."));
+            // (since §GD the roadmap position pointed to the blockers' account, its former sentence in that record; since §GH that
+            // bullet is in §GH, and the published versions' bullet points to it)
+            Assert.That(MovedGH("Roadmap position: `v0.5.0`'s bullet"), Does.Contain("Release run #225 published release 471572897; its candidates and their acceptance: §Release blockers."));
+            Assert.That(Section(Current_, "Roadmap position"), Does.Contain("then §GH (with `v0.4.0`'s and `v0.5.0`'s own bullets)").And.Contain("`v0.5.0` (2026-12-06, §FY)"));
             Assert.That(Moved("Release blockers"), Does.Contain("Candidates #217 and #219 each failed the maintainer's personal test and are rejected (D177, D178), and Release dry run #221 failed and is no candidate (§FW)")
                 .And.Contain("Candidate #223 is accepted for release preparation without the personal tests, by the maintainer's one-time waiver (D179, §FX)"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md"),
@@ -1297,6 +1328,100 @@ namespace CampertronUnitTests.function.Base
             Assert.That(ChangesSince050(), Does.StartWith("The changes between `v0.4.0` and `v0.5.0`").And.Contain("PR #232's is owed to the next record."));
         }
 
+        // ---- the README's publication-time edits for v0.6.0 (record §GH) ----
+
+        // ss18 recaptured from the release commit with v0.6.0's words, and phase 25's file, which the site keeps until its update
+        private const string Ss18 = "c376bcfcffa2bcda97e73ff0f38b227a0605e548ac1c0094331b0572de25ffc0";
+        private const string Ss18Former = "6234c3454883734bf176df5b641ec5cb7374262d1a7459578be6c7babf31aa3b";
+
+        // what a user reads names no internal identifier, run, candidate, runner or recovery of the publication
+        internal const string InternalWords = @"\b(PS|TD|RL|RV|RP|RF|SA|PA|PX|DC|SF|CV|ER|WS|MX|PT)-\d{2}\b|\bD\d{2,3}\b|§[A-Z]{1,2}\b|\bcandidates? #?\d+|\b(dry run|Release run|CI|Pages run) #\d+"
+            + @"|\bosx-arm64 smoke|\bhosted runners?\b|\b(failed-job )?reruns?\b|\b(publication )?recovery\b|\bruntime 11\.0\.\d\b|\battempt [12]\b|\bParity Sync\b";
+
+        private static (int Width, int Height) PngSize(byte[] Png) =>
+            ((Png[16] << 24) | (Png[17] << 16) | (Png[18] << 8) | Png[19], (Png[20] << 24) | (Png[21] << 16) | (Png[22] << 8) | Png[23]);
+
+        [Test]
+        public void TheReadmesEditsForV060_AreRecordedInGh_WithSs18Recaptured_AndTheSiteUnraidAndAnnouncementGated()
+        {
+            // the screenshot: the recapture, not the former image; its size; shown with its path, width and description by
+            // the README and the desktop guide; the site's copy the former image until the site's update (D87, D170)
+            byte[] Shot = File.ReadAllBytes(DocumentationTests.Repo("docs", "ss18.png"));
+            Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Shot)), Is.EqualTo(Ss18).And.Not.EqualTo(Ss18Former), "docs/ss18.png is the recapture");
+            Assert.That(PngSize(Shot), Is.EqualTo((1574, 1424)), "phase 25's size and cut");
+            Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(DocumentationTests.Repo("site", "img", "ss18.png")))), Is.EqualTo(Ss18Former),
+                "the site's copy stays the former image until the site's update, with its own approval");
+            foreach ((string Name, string Text, string Src) in new[] { ("README.md", Read("README.md"), "docs/ss18.png"), ("docs/desktop.md", Read("docs", "desktop.md"), "ss18.png") })
+            {
+                Match Img = Regex.Match(Text, @"<img src=""" + Regex.Escape(Src) + @""" width=""787"" alt=""([^""]+)"">");
+                Assert.That(Img.Success, Is.True, Name + " shows ss18 by its path, with its width and description");
+                Assert.That(Img.Groups[1].Value, Does.StartWith("The desktop app in the dark theme with its five tabs").And.Contain("a new search starts blank and is not enabled"), Name + ": the description says what it shows");
+            }
+            Assert.That(Read("docs", "ai-context", "v0.4.0-documentation.md"), Does.Contain("| `docs/ss18.png` | 1574×1424 | 209,434 | `" + Ss18 + "` |"), "the screenshot's record");
+            // the README: no internal identifier, run, candidate or recovery; its features name no version; no claim that the
+            // site shows the new release, that a Community Applications template exists, or an announcement
+            string Readme = Read("README.md");
+            Assert.That(Regex.Matches(Readme, InternalWords, Loose).Select(M => M.Value), Is.Empty, "no internal identifier or publication history");
+            Assert.That(Regex.IsMatch("Release run #236 needed a rerun after the osx-arm64 smoke test (PS-16, §GG).", InternalWords, Loose), Is.True);
+            Assert.That(Regex.Matches(string.Join("\n", Readme.Split('\n').Where(L => L.StartsWith("- **", StringComparison.Ordinal))), @"\bv?\d+\.\d+(\.\d+)?\b").Select(M => M.Value), Is.Empty, "the features name no version");
+            string SiteClaim = @"(campertron\.com|\bwebsite\b|\bsite\b)[^.\n]*\bv?0\.6(\.0)?\b|\bv?0\.6(\.0)?\b[^.\n]*(campertron\.com|\bwebsite\b|\bsite\b)";
+            Assert.That(Regex.Matches(Readme, SiteClaim, Loose).Select(M => M.Value), Is.Empty, "the README does not claim the site shows 0.6.0");
+            Assert.That(Regex.IsMatch("The website now describes 0.6.0.", SiteClaim, Loose), Is.True);
+            List<string> Templates = UserTexts().SelectMany(T => DocumentationTests.Sentences(T.Text).Where(S => S.Contains("Community Applications", StringComparison.OrdinalIgnoreCase)).Select(S => T.Name + ": " + S)).ToList();
+            Assert.That(Templates.Where(S => !Regex.IsMatch(S, @"\b(There is )?no (Unraid )?Community Applications template\b", Loose)), Is.Empty, "no Community Applications availability is claimed:\n" + string.Join("\n", Templates));
+            Assert.That(Readme, Does.Not.Contain("Community Applications"));
+            // the record: what began and ended, PR #233's completion, the edits, the recapture, the cleanup, the gates
+            string Record_ = RecordGH();
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md"), Does.Contain("\n### GH. PR #233's completion, and `v0.6.0`'s README publication-time edits with `ss18`'s recapture\n"));
+            Assert.That(Record_, Does.Contain("no release, asset, body, tag or GHCR change; no `site/`, Pages, Cloudflare, DNS, ruleset or hosted-setting change; no announcement. Nothing of the Unraid Community Applications milestone was begun.")
+                .And.Contain("no product code, project file, workflow, Dockerfile, dependency, release note or package"));
+            Assert.That(Record_, Does.Contain("`c77db443546540de599b976a1ffba6300f41e678`").And.Contain("CI #543 (run 48193888621").And.Contain("`814b5f6611fbfa2074d330130ffb99fce5d2a18e`")
+                .And.Contain("`9e8483a5a5002f6e9f74a69901a8de119c03e2a9`").And.Contain("Post-merge CI #544 (run 48195456768").And.Contain("unit 5,319 passed and 32 skipped of 5,351"));
+            Assert.That(Record_, Does.Contain("`" + Ss18 + "`").And.Contain("`" + Ss18Former + "`").And.Contain("borders 31, 0, 32 and 9").And.Contain("`site/img/ss18.png` stays the former image"));
+            Assert.That(Record_, Does.Contain("`" + TagObject + "`").And.Contain("`" + Commit + "`").And.Contain("`" + Tree + "`").And.Contain("Release 474459389").And.Contain("`" + Body + "`"));
+            Assert.That(Record_, Does.Contain("`campertron-candidate:0.0.0-dryrun.235`").And.Contain("`f308eec2d459`").And.Contain("The package and the four evidence folders were not changed."));
+            string Owed = Record_.Split('\n').Single(L => L.StartsWith("**Owed**", StringComparison.Ordinal));
+            Assert.That(Owed, Does.Contain("§GI").And.Contain("the site's update for the published `v0.6.0` (D87, D170").And.Contain("the Unraid Community Applications milestone (D184), which starts only once")
+                .And.Contain("Nothing is announced (D169)."));
+            string Stated = string.Join("\n", Record_.Split('\n').Where(L => !L.StartsWith("  >", StringComparison.Ordinal)));
+            Assert.That(Regex.IsMatch(Stated, @"PR #234\b[^.\n]*\b(was merged|merged as|passed CI|passed its checks)\b"), Is.False, "§GH cannot know its own pull request's checks or merge");
+            Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("| §GH, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | PR #233's completion"));
+            // the current state: the README's edits done, the site's update owed with its own approval, the Unraid milestone
+            // not begun and after it, no announcement; v0.6.0's identity and TD-79 kept
+            string Current_ = Current();
+            Assert.That(Section(Current_, "Latest release"), Does.Contain("`v0.6.0`, Latest and immutable").And.Contain(TagObject).And.Contain(Body));
+            Assert.That(Section(Current_, "Open risks"), Does.Contain("- **TD-79 (D165, §FI):**").And.Contain("Until the site's update its copy of `ss18` shows two sentences PR 3 changed."));
+            string Boundaries = Section(Current_, "Roadmap boundaries");
+            Assert.That(Boundaries, Does.StartWith("\n- The roadmap after `v0.2.0` (D76, 2026-11-22), as D169 (2026-12-05) orders it after `v0.4.0` and D184 (2026-12-08) places the Unraid milestone;")
+                .And.Contain("\n  Done: a campertron.com landing page after `v0.2.0`").And.Contain("These four lines' former text: §GH.\n  The Unraid Community Applications milestone (D184")
+                .And.Contain("It is not begun; its exact scope and prerequisites are defined after `v0.6.0` is complete"));
+            Assert.That(Regex.Matches(Boundaries, @"`v0\.6\.0` Parity Sync").Count, Is.EqualTo(1), "v0.6.0's item once, in the completed items' line");
+            Assert.That(MovedGH("Roadmap boundaries: the published versions and the landing page"), Does.StartWith("  a campertron.com landing page after `v0.2.0`")
+                .And.EndWith("**PUBLISHED** on 2026-12-08, immutable and verified (§GG); its scope was locked by D180. Former text: §GG."));
+            Assert.That(Regex.Matches(Current_, @"\bUnraid[^.\n]*\b(is begun|has begun|started|in work|submitted)\b|\bsite's update for `v0\.6\.0` (is done|was merged|is deployed)\b|\b(was|is) announced\b", Loose).Select(M => M.Value), Is.Empty,
+                "nothing says the Unraid milestone began, the site's update is done or the release was announced");
+            Assert.That(Read("docs", "ai-context", "v0.6.0-readiness.md"), Does.Contain("\n## After the publication: the README's edits\n").And.Contain("- **RP19's README part is done** (§GH)")
+                .And.Contain("- **Still owed, with its own approval:** the site's update for `v0.6.0` (D87, D170), which refreshes the site's copy of `ss18`; nothing is announced, the Unraid milestone is not begun, and TD-79 stays open with its stop rule."));
+            Assert.That(Section(Current_, "The `v0.5.0` release"), Is.EqualTo("\nPublished on 2026-12-06 (§FY). This section's text moved unchanged to `history/validation/gc_v0.6.0.md` §GH on 2026-12-09.\n"));
+            Assert.That(Section(Current_, "The `v0.4.0` release"), Is.EqualTo("\nPublished on 2026-12-05 (§FM). This section's text moved unchanged to `history/validation/gc_v0.6.0.md` §GH on 2026-12-09.\n"));
+
+            // every block §GH moved is the text it says, with the bytes (its last line break counted) and the hash it gives
+            int Blocks = 0;
+            foreach (Match Block in Regex.Matches(Record_, @"(?<=\n)- \*\*[^\n]*\*\* \(lines? (\d+)(?: to (\d+))?; ([\d,]+) bytes, SHA-256 `([0-9a-f]{64})`\):\n((?:  >[^\n]*(?:\n|$))+)"))
+            {
+                string Text = string.Join("\n", Block.Groups[5].Value.TrimEnd('\n').Split('\n').Select(L => L == "  >" ? string.Empty : L.Substring(4))) + "\n";
+                byte[] Bytes = System.Text.Encoding.UTF8.GetBytes(Text);
+                string First = Block.Groups[1].Value, Last = Block.Groups[2].Success ? Block.Groups[2].Value : First;
+                Assert.That(Bytes.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo(Block.Groups[3].Value), "line " + First + ": its bytes");
+                Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Bytes)), Is.EqualTo(Block.Groups[4].Value), "line " + First + ": its hash");
+                Assert.That(Text.TrimEnd('\n').Split('\n').Length, Is.EqualTo(int.Parse(Last) - int.Parse(First) + 1), "line " + First + ": its lines");
+                Blocks++;
+            }
+            Assert.That(Blocks, Is.EqualTo(11), "§GH moved eleven blocks");
+            Assert.That(MovedGH("§The `v0.5.0` release: its text"), Does.StartWith("Published on 2026-12-06 22:00:04 UTC by Release run #225"));
+            Assert.That(MovedGH("§The `v0.4.0` release: its text"), Does.StartWith("Published on 2026-12-05 13:48:58 UTC by Release run #210"));
+        }
+
         // ---- the records' links and what they name ----
 
         [Test]
@@ -1311,6 +1436,7 @@ namespace CampertronUnitTests.function.Base
                 ("history/releases.md (v0.5.0)", Path.Join(AiContext, "history"), ReleaseEntry050()),
                 ("history/releases.md (v0.4.0)", Path.Join(AiContext, "history"), ReleaseEntry040()),
                 ("§GG", Path.Join(AiContext, "history", "validation"), Record()),
+                ("§GH", Path.Join(AiContext, "history", "validation"), RecordGH()),
                 ("§FY", Path.Join(AiContext, "history", "validation"), Record050()),
                 ("§FM", Path.Join(AiContext, "history", "validation"), Record040()),
             };

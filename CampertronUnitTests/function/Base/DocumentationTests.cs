@@ -246,9 +246,9 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
-            // what the rule keeps: the current release named (since its publication, record §FY, the published 0.5.0; before it
-            // 0.4.0, §FM), and a warning that prevents a real harm
-            Assert.That(Read("README.md"), Does.Contain("**Current release:** [Campertron 0.5.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0)"));
+            // what the rule keeps: the current release named (since its README's edits, record §GH, the published 0.6.0; before
+            // them 0.5.0, §FY, and 0.4.0, §FM), and a warning that prevents a real harm
+            Assert.That(Read("README.md"), Does.Contain("**Current release:** [Campertron 0.6.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0)"));
             Assert.That(Guide("security.md"), Does.Contain("Backups made by versions before 0.3.0"), "the backup that can still hold a password");
             // the patterns see what they must
             foreach (string Sentence in new[] { "## Upgrading from 0.3.0", "Upgrade to the new version.", "Going back to 0.3.0 needs this.", "This is the console of earlier versions.",
@@ -335,9 +335,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
         }
 
-        // nothing leads to a download, a tag, a page or an image of a version that is not published (since record §FY, 0.5.0 is,
-        // and before it 0.4.0, §FM; any later version is not)
-        private const string Unpublished = @"(?:0\.(?:[6-9]|[1-9]\d)|[1-9]\d*\.\d+)";
+        // nothing leads to a download, a tag, a page or an image of a version that is not published (since record §GH, the
+        // README's edits for the published 0.6.0, it is; before them 0.5.0, §FY, and 0.4.0, §FM; any later version is not)
+        private const string Unpublished = @"(?:0\.(?:[7-9]|[1-9]\d)|[1-9]\d*\.\d+)";
 
         [Test]
         public void NoUserDocument_LinksAnUnpublishedVersionsAssets()
@@ -351,9 +351,11 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
             // the pattern sees a later version's assets, and not the published one's
-            Assert.That(Regex.IsMatch("campertronconsole:0.6.0", Pattern), Is.True);
-            Assert.That(Regex.IsMatch("releases/tag/v0.6.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("campertronconsole:0.7.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("releases/tag/v0.7.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("releases/tag/v0.10.0", Pattern), Is.True);
             Assert.That(Regex.IsMatch("releases/tag/v1.0.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("campertronconsole:0.6.0 and releases/tag/v0.6.0", Pattern), Is.False);
             Assert.That(Regex.IsMatch("campertronconsole:0.5.0 and releases/tag/v0.5.0", Pattern), Is.False);
             Assert.That(Regex.IsMatch("campertronconsole:0.4.0 and releases/tag/v0.4.0", Pattern), Is.False);
         }
@@ -376,7 +378,7 @@ namespace CampertronUnitTests.function.Base
         private static readonly string[] ApprovedLinks =
         {
             "https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest",
-            "https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0",
+            "https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0",
             "https://github.com/ShaunAnthonyHathaway/Campertron/issues",
             "https://github.com/ShaunAnthonyHathaway/Campertron/pkgs/container/campertronconsole",
             "https://campertron.com/",
@@ -872,8 +874,9 @@ namespace CampertronUnitTests.function.Base
         {
             // (until §GE the pins ended before §GD and before D183, the records PR #230 was still writing; until §GF before §GE
             // and before D185, PR #231's; until §GG before §GF, PR #232's; since §GG the record file is pinned before §GG, the
-            // record PR #233 writes, and the decision log still before D186, since PR #233 takes no decision)
-            ("docs/ai-context/history/validation/gc_v0.6.0.md", "\n### GG. ", "8092b99ccac95553449d912fb7d2fda76da63ddfc1ecaba342b0e410a6a2aa22"),
+            // record PR #233 writes; since §GH before §GH, the record PR #234 writes, and §GG with it; the decision log still
+            // before D186, since neither pull request takes a decision)
+            ("docs/ai-context/history/validation/gc_v0.6.0.md", "\n### GH. ", "814cf1e5fd1cd15e9aa23431c2a29754be2e345a19c3bc1b942c623588370f89"),
             ("docs/ai-context/history/decision-log-d181.md", "\n### D186\n", "1d2fc47eb2e33f10427eeb3e0c4a5deebe37593dec653c95f42f430f90e71423"),
         };
 
