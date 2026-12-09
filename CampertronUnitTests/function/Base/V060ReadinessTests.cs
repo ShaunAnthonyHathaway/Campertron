@@ -503,14 +503,16 @@ namespace CampertronUnitTests.function.Base
             string Boundaries = Part(Current(), "Roadmap boundaries");
             Assert.That(OrderProblem(Boundaries), Is.Null);
             Assert.That(Boundaries, Does.Contain("The Unraid Community Applications milestone (D184").And.Contain("with no version of its own").And.Contain("immediately after `v0.6.0` and before `v0.7.0`")
-                .And.Contain("the template repository, the template and its tests are not begun"));
+                .And.Contain("it is paused since its Phases D and E proved a container Beam defect (§GM)"));
+            Assert.That(PublicationTests.MovedGM("Roadmap boundaries: the Unraid milestone"), Does.Contain("the template repository, the template and its tests are not begun"), "as D187 left it, until D188");
             Assert.That(Boundaries, Does.Not.Contain("After it, with no version of its own: the Unraid Community Applications milestone"), "no longer after v0.9.0");
             Assert.That(Regex.Matches(Boundaries, MilestoneVersion).Select(M => M.Value), Is.Empty, "the milestone has no version");
             // the plan of it: high level only, with its rules; since D187 (§GL) its scope, decisions and gates are the milestone's
             // own plan's, `unraid-ca-plan.md` (UnraidMilestoneTests reads it)
             string Milestone = Part(Later(), "The Unraid Community Applications milestone");
             Assert.That(Milestone, Does.Contain("immediately after `v0.6.0` and before `v0.7.0`").And.Contain("It has no version of its own.")
-                .And.Contain("D187 locks its scope, decisions and gates in `unraid-ca-plan.md`, the authority of its plan: no template repository or template exists, nothing is submitted, and each later gate needs its own approval.")
+                .And.Contain("D187 locks its scope, decisions and gates in `unraid-ca-plan.md`, the authority of its plan. Since then (record §GM) its template repository exists and its Phases A to C passed; its Phases D and E stopped on a proven container Beam defect, so the milestone is paused until the patch release `v0.6.1` corrects it (D188;")
+                .And.Contain("Nothing is submitted, and each later gate needs its own approval.")
                 .And.Contain("does not appear to add value that listing and operating the existing Campertron container through Unraid Community Applications requires")
                 .And.Contain("no application version is invented for it")
                 .And.Contain("its exact scope and its prerequisites were defined after `v0.6.0` was complete, by D187 (`unraid-ca-plan.md`)")
@@ -529,7 +531,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch("The Unraid Community Applications milestone (`v0.6.1`) follows.", MilestoneVersion), Is.True);
             Assert.That(Regex.IsMatch("`v0.6.5` Unraid Community Applications", MilestoneVersion), Is.True);
             Assert.That(Regex.IsMatch("`v0.6.5` The Unraid Community Applications milestone", MilestoneVersion), Is.True);
-            // no template and nothing of Unraid's in the repository but the milestone's plan (D187): its template work is not begun
+            // no template and nothing of Unraid's in this repository but the milestone's plan (D187): the template is the template
+            // repository's (`campertron-unraid`, §GM)
             Assert.That(Directory.GetFiles(DocumentationTests.Repo(), "*", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj|node_modules|\\.git|\\.claude)/"))
                 .Select(F => Path.GetRelativePath(DocumentationTests.Repo(), F).Replace('\\', '/')).Where(N => Regex.IsMatch(Path.GetFileName(N), "unraid|community-?applications", Loose)),
                 Is.EquivalentTo(new[] { "docs/ai-context/unraid-ca-plan.md", "CampertronUnitTests/function/Base/UnraidMilestoneTests.cs" }), "no Unraid template or file but the plan and its tests");
