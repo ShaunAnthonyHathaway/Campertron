@@ -22,9 +22,10 @@ namespace CampertronUnitTests.function.Base
         private static string Current() => Read("docs", "ai-context", "current-state.md");
         private static string Roadmap() => Read("docs", "ai-context", "roadmap-plans.md");
         private static string Gm() => PublicationTests.RecordGM();
+        private static string Gn() => PublicationTests.RecordGN();
         // the stated text of a record: its own lines, without the blocks it quotes as moved and without the rows of its negative
         // controls' table, each of which names a false statement on purpose
-        private static string Stated(string Record_) => string.Join("\n", Record_.Split('\n').Where(L => !L.StartsWith("  >", StringComparison.Ordinal) && !Regex.IsMatch(L, @"^\| BC\d+[a-z]? \|")));
+        private static string Stated(string Record_) => string.Join("\n", Record_.Split('\n').Where(L => !L.StartsWith("  >", StringComparison.Ordinal) && !Regex.IsMatch(L, @"^\| (BC|LC)\d+[a-z]? \|")));
 
         private static string D188()
         {
@@ -68,7 +69,7 @@ namespace CampertronUnitTests.function.Base
         // every text that states the correction, its scope or the milestone's state
         private static IEnumerable<(string Name, string Text)> Statements() => new[]
         {
-            ("v0.6.1-plan.md", Plan()), ("unraid-ca-plan.md", UnraidPlan()), ("D188", D188()), ("§GM", Stated(Gm())), ("current-state.md", Current()), ("roadmap-plans.md", Roadmap()),
+            ("v0.6.1-plan.md", Plan()), ("unraid-ca-plan.md", UnraidPlan()), ("D188", D188()), ("§GM", Stated(Gm())), ("§GN", Stated(Gn())), ("current-state.md", Current()), ("roadmap-plans.md", Roadmap()),
             ("ER-49", Amendment(49)), ("ER-50", Amendment(50)), ("ER-51", Amendment(51)),
         };
 
@@ -113,8 +114,8 @@ namespace CampertronUnitTests.function.Base
             // the index: D188's row, and the three rows it changes
             string Index = Read("docs", "ai-context", "decisions.md");
             Assert.That(Index, Does.Contain("the current index of the decisions D1 to D188 and").And.Contain("A new decision takes the next free ID, D189").And.Not.Contain("| D189 |")
-                .And.Contain("| D188 | Container-aware Beam approved as the patch release `v0.6.1`, its scope locked").And.Contain("twelve steps, the library pull request next; nothing implemented; §GM | 2026-12-09 |")
-                .And.Contain("| 2026-12-09 | current (approved, not implemented; amends D148, D154 and D187) | — | `v0.6.1-plan.md`; `unraid-ca-plan.md`; ER-49, ER-50, ER-51; `current-state.md` §Roadmap position | [D188](history/decision-log-d181.md#d188) |"));
+                .And.Contain("| D188 | Container-aware Beam approved as the patch release `v0.6.1`, its scope locked").And.Contain("twelve steps; §GM; its library part since §GN | 2026-12-09 |")
+                .And.Contain("| 2026-12-09 | current (approved; the library since §GN, no adapter yet; amends D148, D154 and D187) | — | `v0.6.1-plan.md`; `unraid-ca-plan.md`; ER-49, ER-50, ER-51; `current-state.md` §Roadmap position | [D188](history/decision-log-d181.md#d188) |"));
             foreach ((string Id, string Status) in new[] { ("D148", "narrowed"), ("D154", "refined"), ("D187", "narrowed") })
             {
                 string Row = Index.Split('\n').Single(L => L.StartsWith("| " + Id + " |", StringComparison.Ordinal));
@@ -128,11 +129,11 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D188 and R1 to R8;")
                 .And.Contain("| `v0.6.1`, container-aware Beam (D188): the proven container Beam defect, the approved design").And.Contain("its evidence: record §GM | `v0.6.1-plan.md` |")
                 .And.Contain("| `v0.6.1`: container-aware Beam (D188; the container receive scope, the advertised endpoint, the image's port 8791, the template's Beam receive port;").And.Contain("| `v0.6.1-plan.md` (complete); ER-49, ER-50, ER-51 (each with its D188 paragraph);")
-                .And.Contain("New records take the next free label: decisions D189, technical debt TD-88, open questions #68, validation records §GN, §GO and so on"));
+                .And.Contain("New records take the next free label: decisions D189, technical debt TD-88, open questions #68, validation records §GO, §GP and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GM in `validation/`").And.Contain("decisions D1 to D188 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GN, §GO and so on; D189;")
+            Assert.That(History, Does.Contain("§BA to §GN in `validation/`").And.Contain("decisions D1 to D188 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GO, §GP and so on; D189;")
                 .And.Contain("| §GM, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | `v0.6.1`'s records and scope lock, container-aware Beam (D188, PR #237):"));
-            Assert.That(Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md"), Does.Contain("\n### GM. `v0.6.1`'s records and scope lock: container-aware Beam (D188), with PR #236's completion and the Unraid milestone's evidence since it\n").And.Not.Contain("\n### GN."));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md"), Does.Contain("\n### GM. `v0.6.1`'s records and scope lock: container-aware Beam (D188), with PR #236's completion and the Unraid milestone's evidence since it\n").And.Contain("\n### GN. `v0.6.1`'s library pull request: container-aware Beam receiving (D188), with PR #237's completion\n").And.Not.Contain("\n### GO."));
             Assert.That(Plan(), Does.StartWith("# `v0.6.1`: container-aware Beam, its scope lock and its plan (D188)\n\nAuthority: current.")
                 .And.Contain("A plan and a scope lock, not an implementation:").And.Contain("and `v0.6.1` does not exist."));
         }
@@ -148,7 +149,7 @@ namespace CampertronUnitTests.function.Base
             // ER-49: the rule as it was, and the one exception after it
             string Rule49 = Rule(49), Since = Amendment(49);
             Assert.That(Rule49, Does.Contain("never a wildcard, multicast, broadcast, mapped, zoned or link-local IPv6 address, whoever asks; IPv6 sockets IPv6-only; no address-reuse option; ports 1024 to 65535, 8791 only recommended"), "the rule's own words are kept");
-            Assert.That(Since, Does.StartWith("  Since D188 (approved on 2026-12-09 for `v0.6.1`, record §GM; **not implemented**: until its library pull request merges, the code refuses every wildcard and has no container scope) one exception to \"never a wildcard\" is approved, explicit and narrow: the **container receive scope**.")
+            Assert.That(Since, Does.StartWith("  Since D188 (approved on 2026-12-09 for `v0.6.1`, record §GM; **in the library since §GN**: `BeamScope.Container`, the host's word in `BeamBinding.Resolve` and `BeamListenerOptions.InContainer`, `BeamAddresses.Wildcards`; no application says container yet, so no shipped program enters the scope until the adapters' pull request) one exception to \"never a wildcard\" is approved, explicit and narrow: the **container receive scope**.")
                 .And.Contain("It exists only when Campertron's authoritative container detection is true (`Load.InContainer()`, handed to Beam by its host as a value; the network layer still names no environment).")
                 .And.Contain("each on the fixed container TCP port 8791, an IPv6 socket IPv6-only as before")
                 .And.Contain("on a native host a wildcard stays refused, whoever asks, and the two native scopes stay exactly as above")
@@ -157,7 +158,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("the bound endpoints are internal and are never the advertised endpoint (ER-50)")
                 .And.Contain("every limit above is unchanged (one session, 20 connections, 5 failed proofs, the second's pause, the 10 minutes, the port closed and the code cleared at the first right proof, one transfer, Stop and disposal releasing the port)."));
             Assert.That(Read("CLAUDE.md").Split('\n').Single(L => L.StartsWith("- ER-49 ", StringComparison.Ordinal)),
-                Does.Contain("never a wildcard, multicast, broadcast, mapped or zoned one").And.EndWith("D188 (approved for `v0.6.1`, not implemented): only in a container a receiver may bind a wildcard on the fixed TCP port 8791; a native wildcard stays refused."));
+                Does.Contain("never a wildcard, multicast, broadcast, mapped or zoned one").And.EndWith("D188 (library: §GN; no application yet): only in a container a receiver may bind a wildcard on the fixed TCP port 8791; a native wildcard stays refused."));
             Assert.That(Part(Plan(), "The approved design (D188)"), Does.Contain("- **The container-only wildcard bind (5):** only when `Load.InContainer()` is true,").And.Contain("A native wildcard stays refused, whoever asks. No general wildcard listener; no network behavior from an arbitrary environment value."));
             // no text allows a wildcard on a native host or in general
             const string Native = @"\b(a |the )?(native (host|computer)|every host|any host)s?\b[^.\n;]{0,30}\b(may|can|is allowed to) bind (a|the|any) wildcard\b|\b(a |the )?wildcard\b[^.\n;]{0,20}\b(is|are) (allowed|permitted|accepted)\b[^.\n;]{0,30}\b(on a native host|on every host|in general|everywhere)\b|\b(a )?general wildcard listeners? (is|are) (allowed|permitted)\b";
@@ -176,14 +177,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Point(6), Is.EqualTo("(6) **One container receive mode:** in a container Beam offers neither \"This computer only\" nor \"Local network\", no list of the container's interfaces and no Docker bridge address: one published-port receive flow. Campertron never lists, recommends, copies or advertises a Docker-internal address by itself."));
             // ER-50: the five endpoints told apart, native unchanged, and D154's protection kept
             string Since = Amendment(50);
-            Assert.That(Since, Does.StartWith("  Since D188 (approved on 2026-12-09 for `v0.6.1`, record §GM; **not implemented**: until then every receiver shows its bound endpoints, as above) five endpoints are told apart.")
+            Assert.That(Since, Does.StartWith("  Since D188 (approved on 2026-12-09 for `v0.6.1`, record §GM; **in the library since §GN**: `BeamReceiveFlow.StartInContainer` and `Shown`, `BeamContainerRules`, the container part of `BeamFlowWording`, its words proposals until the adapters' pull request; the adapters still start the native receive and show its endpoints until then) five endpoints are told apart.")
                 .And.Contain("The **bound endpoint** is where the listener's sockets are, internal. The **advertised endpoint** is the externally reachable host address and the externally mapped port.")
                 .And.Contain("In the container receive scope (ER-49) the **displayed endpoint**, the **copied endpoint** and the **sender endpoint** (what a person is told to type at the sender) are the advertised endpoint, never a bound one; on a native host all five stay the one chosen address and port, as above.")
                 .And.Contain("in a container no Docker-internal address (the container's own, its bridge's or any address inside a subnet attached to the container's interfaces) is listed, recommended, shown, copied or advertised by Campertron itself, and no scope question or interface list is shown: one published-port receive flow.")
                 .And.Contain("A request never chooses the bind address (D154, kept)."));
             Assert.That(Rule(50), Does.Contain("A Local network address only from the list read on the person's action, by its exact text, never from a request.").And.Contain("No address of the web host for Beam (the web suite's endpoint test)"), "the rule's own words are kept");
             Assert.That(Read("CLAUDE.md").Split('\n').Single(L => L.StartsWith("- ER-50 ", StringComparison.Ordinal)),
-                Does.EndWith("no address of the host. D188 (not implemented): a container shows and copies only the advertised endpoint, never a Docker-internal one."));
+                Does.EndWith("no address of the host. D188 (library: §GN): a container shows and copies only the advertised endpoint, never a Docker-internal one."));
             string Design = Part(Plan(), "The approved design (D188)");
             Assert.That(Design, Does.Contain("- **Bound and advertised endpoints (4):** the bound endpoint is internal; the advertised endpoint (the externally reachable host address and the externally mapped port) alone is displayed, copied and given to the sender. In the container scope a bound address is never shown as the address to use.")
                 .And.Contain("- **One container receive mode (6):** no \"This computer only\", no \"Local network\", no list of the container's interfaces, no Docker bridge address: one published-port receive flow. No Docker-internal address is listed, recommended, copied or advertised by Campertron itself.")
@@ -303,7 +304,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void V061_IsThePatchRelease_WithItsScope_ItsTwelveStepsInOrder_AndTheLibraryPullRequestNext()
+        public void V061_IsThePatchRelease_WithItsScope_ItsTwelveStepsInOrder_AndTheAdaptersPullRequestNext()
         {
             Assert.That(Point(16), Does.StartWith("(16) **The release boundary:** `v0.6.1`, a focused patch release for this proven container defect (D184's rule), not `v0.7.0` work; nothing of a later version is pulled in.")
                 .And.Contain("Required: the container-aware receive, the advertised endpoint, no Docker-internal address shown by itself, the image's 8791 metadata, tests, documentation, the contained container validation, the real Unraid private-template validation, a short cross-computer Beam test, the release notes, the publication, the stable GHCR tags' move, and the site's correction where D87 requires it."));
@@ -317,8 +318,8 @@ namespace CampertronUnitTests.function.Base
             string[] Numbered = Regex.Matches(Steps, @"^(\d+)\. ([^\n]*)$", RegexOptions.Multiline).Select(M => M.Groups[1].Value + ". " + M.Groups[2].Value).ToArray();
             string[] Starts =
             {
-                "1. **The records and scope lock** (this pull request:", "2. **The Campertron library pull request, the next one.** Locked to: the container Beam scope; the container-only wildcard bind; the bound and advertised endpoint model; the safe host candidate; the per-receive host field and port field as the flow's values; their validation; the shared words; the network and flow tests.",
-                "3. **The Campertron pull request for the adapters, the container metadata and the documentation.** Locked to: the web UI's container receive flow; the interactive console's container receive flow; the desktop guard; `EXPOSE 8791`; the release smoke validation; the user documentation; the architecture documentation; `v0.4.0-beam.md`'s correction; the examples where they apply; the release-facing words. Not created now.",
+                "1. **The records and scope lock** (this pull request:", "2. **The Campertron library pull request** (done: §GN). Locked to: the container Beam scope; the container-only wildcard bind; the bound and advertised endpoint model; the safe host candidate; the per-receive host field and port field as the flow's values; their validation; the shared words; the network and flow tests.",
+                "3. **The Campertron pull request for the adapters, the container metadata and the documentation, the next one.** Locked to: the web UI's container receive flow; the interactive console's container receive flow; the desktop guard; `EXPOSE 8791`; the release smoke validation; the user documentation; the architecture documentation; `v0.4.0-beam.md`'s correction; the examples where they apply; the release-facing words. Not created now.",
                 "4. **`v0.6.1`'s readiness and release sequence:**", "5. **The corrected image published and verified:**", "6. **The `campertron-unraid` pull request:** the Beam port and its updated validation, only after `latest` is the corrected image.",
                 "7. **The portal's Validate and Scan** after the template change.", "8. **The corrected private template's validation** on the Unraid server.", "9. **The combined Phases D and E, restarted**", "10. **The final Campertron evidence records.**",
                 "11. **The final portal re-scan.**", "12. **The separate approval of the submission.**",
@@ -339,13 +340,13 @@ namespace CampertronUnitTests.function.Base
             string Scope = Part(Plan(), "The release's scope");
             Assert.That(Scope, Does.Contain("A focused patch release for a proven container defect (D184's rule; the scope lock of `CLAUDE.md` §Product rules applies to it). It is not `v0.7.0` work, and nothing of a later version is pulled in.")
                 .And.Contain("- **Required:** the container-aware Beam receive; the advertised endpoint's behavior; no Docker-internal address displayed by itself; the image's container TCP 8791 metadata; the tests; the documentation; the contained container validation; the real Unraid private-template validation; a short cross-computer Beam test; the release notes; the publication; the stable GHCR tags' move (D59); the site's correction where the Website sync rule requires it (D87)."));
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The next step:** Microsoft 365 Copilot's review of the records pull request, then the separate approval of the Campertron library pull request (§The pull requests, in order: step 2). Nothing else is next."));
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The next step:** Microsoft 365 Copilot's review of the library pull request's report, then the separate approval of the Campertron pull request for the adapters, the container metadata and the documentation (§The pull requests, in order: step 3). Nothing else is next."));
             Assert.That(Current(), Does.Contain("**`v0.6.1` is the active patch release** (D188; `v0.6.1-plan.md`): container-aware Beam.")
-                .And.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report, then the separate approval of the Campertron library pull request, the one next step (`v0.6.1-plan.md` §The pull requests, in order); each later step of that sequence is its own approval. `v0.7.0` stays next after the Unraid milestone completes, and nothing later is pulled forward. The public announcement stays deferred (no version assigned, D169).")
-                .And.Contain("  `v0.6.1` container-aware Beam (D188, 2026-12-09; `v0.6.1-plan.md`): the patch release D184's rule gives that defect, inside the Unraid milestone and before `v0.7.0`. Approved and scope-locked, not implemented; it renumbers no later version and redefines none.")
+                .And.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report, then the separate approval of the Campertron pull request for the adapters, the container metadata and the documentation, the one next step (`v0.6.1-plan.md` §The pull requests, in order: step 3); each later step of that sequence is its own approval. `v0.7.0` stays next after the Unraid milestone completes, and nothing later is pulled forward. The public announcement stays deferred (no version assigned, D169).")
+                .And.Contain("  `v0.6.1` container-aware Beam (D188, 2026-12-09; `v0.6.1-plan.md`): the patch release D184's rule gives that defect, inside the Unraid milestone and before `v0.7.0`. Approved and scope-locked; its library part merged (§GN), its adapters not begun; it renumbers no later version and redefines none.")
                 .And.Contain("  `v0.7.0` Desktop-managed Web interface (D144's plan, placed by D169; `roadmap-plans.md`): an optional desktop GUI action that starts and manages the local web UI"));
             string Later = Part(Roadmap(), "`v0.6.1`: container-aware Beam");
-            Assert.That(Later, Does.Contain("A plan only: nothing of it is implemented, and it does not exist as a release.")
+            Assert.That(Later, Does.Contain("Its library part is merged since §GN and changes no shipped interface's behavior; its adapters, container metadata and documentation are not begun, and it does not exist as a release.")
                 .And.Contain("- **Why a patch release:** D184's rule for a container defect the milestone finds. It is inside the Unraid milestone, before `v0.7.0`, and it is not `v0.7.0` work.")
                 .And.Contain("- **Nothing renumbered or redefined:** `v0.7.0` stays the desktop-managed web interface, next after the Unraid milestone completes; `v0.8.0` and later stay as they are; nothing of them is pulled forward."));
             // the correction is never given another version
@@ -368,7 +369,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Validation, @"^- ", RegexOptions.Multiline).Count, Is.EqualTo(8), "the eight proofs");
             Assert.That(Validation, Does.StartWith("\n`v0.6.1`'s release validation includes a focused container Beam smoke test. It proves at least:\n- the image's metadata exposes 8791/tcp;\n- a container's Beam receiver binds internally on port 8791;\n- a deliberately published host port reaches the receiver;\n- the advertised endpoint contains no Docker-internal address;\n- the pairing protocol still succeeds;\n- the timeout remains; the one transfer remains; the cancellation remains;\n- neither a Beam listener nor a test listener remains after the test;\n- no secret, pairing code or transferred setting is kept.\n")
                 .And.Contain("It runs on loopback only, like web mode's smoke test (ER-28, ER-51). The real Unraid and cross-computer test stays separately required:"));
-            Assert.That(Amendment(51), Does.StartWith("- Since D188 (approved on 2026-12-09 for `v0.6.1`, record §GM; not implemented) the container receive scope's wildcard binds are tested like the Local-network cases: a test binds a wildcard only in an isolated network namespace")
+            Assert.That(Amendment(51), Does.StartWith("- Since D188 (approved on 2026-12-09 for `v0.6.1`, record §GM; since §GN `BeamContainerNamespaceTests`, by the Local-network case's own variable and isolation check) the container receive scope's wildcard binds are tested like the Local-network cases: a test binds a wildcard only in an isolated network namespace")
                 .And.Contain("is a release or maintainer check, never a test of the three suites: its published host port is on loopback only (`127.0.0.1`), its sender on the same computer, and nothing of it reaches beyond that computer."));
             // the gates: each its own approval, none granted here
             string Gates = Part(Plan(), "The approval gates");
@@ -380,7 +381,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates, Does.StartWith("\nEach needs the maintainer's separate, explicit approval, and none is merged with another:").And.Contain("`CLAUDE.md` §Approval boundaries applies unchanged; this plan grants none of them."));
             Assert.That(Point(19), Is.EqualTo("(19) **The Unraid milestone and the submission:** Phases D and E restart only after `v0.6.1` is published and verified and the corrected template is merged, validated and installed privately; the template's change is followed by Validate and Scan again; nothing is submitted to Community Applications until those pass and the maintainer approves the submission separately and explicitly."));
             string Authorized = Current().Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
-            foreach (string Closed in new[] { "the implementation (the library, the web UI, the console, the desktop GUI)", "an image build", "a candidate", "a dispatch", "a rerun", "a tag", "a release", "a publication", "a change of `campertron-unraid`", "of the Unraid server", "of the portal or of the GitHub App",
+            foreach (string Closed in new[] { "the adapters and their presentation (the web UI, the interactive console, the desktop GUI)", "an image build", "a candidate", "a dispatch", "a rerun", "a tag", "a release", "a publication", "a change of `campertron-unraid`", "of the Unraid server", "of the portal or of the GitHub App",
                 "a submission", "a forum post", "`v0.7.0` or later work and an announcement" })
             {
                 Assert.That(Authorized, Does.Contain(Closed), Closed);
@@ -393,19 +394,35 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void NothingIsImplemented_NoProductFileKnowsTheContainerScope_AndNoUserDocumentDescribesIt()
+        public void TheLibraryPartIsImplemented_NoAdapterImageOrUserDocumentKnowsIt_AndNothingIsCalledCorrected()
         {
+            // as D188 and §GM said it then: nothing implemented, the library pull request to be approved
             Assert.That(Point(21), Does.StartWith("(21) **Not authorized and not done:** no product, test-host, Dockerfile, workflow, README, guide, example or site change; no image built or published; no candidate, dispatch, tag or release;")
                 .And.Contain("The implementation has not begun, and the library pull request needs its own approval after Microsoft 365 Copilot's review."));
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **Not begun:** the implementation. No library, adapter, Dockerfile, workflow, documentation, site or template change exists."));
             Assert.That(Stated(Gm()), Does.Contain("A records pull request only: no product, test-host, Dockerfile, workflow, README, guide, example, site, release-note or template file changes, nothing is implemented, no image is built").And.Contain("**The implementation has not started.**"));
-            // the product: two scopes, a wildcard refused, the container note as it was
+            // since §GN: the library part, and nothing else
+            string Stands = Part(Plan(), "Where it stands");
+            Assert.That(Stands, Does.Contain("- **The library part is implemented** (2026-12-10, §GN; §The pull requests, in order: step 2): the container receive scope, the container-only wildcard bind, the bound and the advertised endpoint, the advertised host's and port's rules, the safe host candidate and the shared words, with their tests. No application says container yet, so every shipped interface behaves as before, and the defect a user sees is not corrected by it.")
+                .And.Contain("- **Not begun:** the adapters (the web UI's and the interactive console's container receive flow, the desktop guard's use), `EXPOSE 8791`, the release smoke validation, the user documentation and `v0.4.0-beam.md`'s correction (step 3); the release sequence; the template's change. No adapter, Dockerfile, workflow, user document, site or template change exists."));
+            Assert.That(Stated(Gn()), Does.Contain("**A library pull request only** [V]:").And.Contain("No application hands Beam the container's word yet, so no shipped program can enter the container scope: the web UI, the interactive console, the classic console and the desktop GUI behave exactly as `v0.6.0`'s, and the defect a person meets on Unraid is not corrected by this pull request."));
+            // the library: the third scope, the advertised endpoint's files, and no other Beam file that knows them
             string Network = Read("CampertronLibrary", "function", "Transfer", "Beam", "Network", "BeamNetwork.cs");
-            Assert.That(Regex.Replace(Regex.Match(Network, @"enum BeamScope\s*\{([^}]*)\}").Groups[1].Value, @"//[^\n]*", string.Empty).Split(',').Select(V => V.Trim()).Where(V => V.Length > 0), Is.EqualTo(new[] { "ThisComputer", "LocalNetwork" }), "Beam has its two scopes only");
-            Assert.That(Read("CampertronWeb", "WebTransferWording.cs"), Does.Contain("choose the container's address under Local network"), "the web UI's container note is unchanged");
-            Assert.That(Directory.GetFiles(DocumentationTests.Repo("CampertronLibrary", "function", "Transfer", "Beam"), "*.cs", SearchOption.AllDirectories).Where(F => Regex.IsMatch(File.ReadAllText(F), @"\bAdvertised|InContainer|ContainerScope\b")).Select(Path.GetFileName), Is.Empty,
-                "no Beam source names an advertised endpoint or a container scope");
-            // no version, fragment or user document of it
+            Assert.That(Regex.Replace(Regex.Match(Network, @"enum BeamScope\s*\{([^}]*)\}").Groups[1].Value, @"//[^\n]*", string.Empty).Split(',').Select(V => V.Trim()).Where(V => V.Length > 0), Is.EqualTo(new[] { "ThisComputer", "LocalNetwork", "Container" }), "Beam's three scopes");
+            Assert.That(Directory.GetFiles(DocumentationTests.Repo("CampertronLibrary", "function", "Transfer", "Beam"), "*.cs", SearchOption.AllDirectories).Where(F => Regex.IsMatch(File.ReadAllText(F), @"\bAdvertised|InContainer|BeamScope\.Container\b")).Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal),
+                Is.EqualTo(new[] { "BeamActivity.cs", "BeamAdvertised.cs", "BeamApplication.cs", "BeamFlowWording.cs", "BeamListener.cs", "BeamNetwork.cs", "BeamReceiveFlow.cs" }), "the network layer's three files and the flow's four; the protocol core knows nothing of it");
+            // no application: none names the container receive, its rules or its words, and the web UI's container note is as it was
+            const string Uses = @"StartInContainer|BeamContainerRules|BeamAdvertised|BeamHostCandidate|BeamScope\.Container|BeamFlowWording\.Container|AdvertisedHost";
+            var Applications = new List<string>();
+            foreach (string[] Folder in new[] { new[] { "CampertronWeb" }, new[] { "CampertronGUI" }, new[] { "CampertronConsole" }, new[] { "CampertronLibrary", "function", "Interactive" } })
+            {
+                Applications.AddRange(Directory.GetFiles(DocumentationTests.Repo(Folder), "*", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj)/") && Regex.IsMatch(F, @"\.(cs|cshtml|axaml|js|css)$")));
+            }
+            Assert.That(Applications, Has.Count.GreaterThan(100));
+            Assert.That(Applications.Where(F => Regex.IsMatch(File.ReadAllText(F), Uses)).Select(Path.GetFileName), Is.Empty, "no adapter uses the container receive yet");
+            Assert.That(Regex.IsMatch("BeamReceiveFlow.StartInContainer(App, Host, Port)", Uses), Is.True);
+            Assert.That(Read("CampertronWeb", "WebTransferWording.cs"), Does.Contain("choose the container's address under Local network"), "the web UI's container note is unchanged, its correction the adapters'");
+            // no image metadata, version, fragment or user document of it
+            Assert.That(Read("CampertronConsole", "Dockerfile"), Does.Not.Contain("8791").And.Contain("EXPOSE 8790"), "the image's metadata is the adapters' pull request's");
             Assert.That(File.Exists(DocumentationTests.Repo(".github", "release-notes", "v0.6.1.md")), Is.False, "no notes fragment");
             foreach (string Project in Directory.GetFiles(DocumentationTests.RepositoryRoot(), "*.csproj", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj)/")))
             {
@@ -416,19 +433,24 @@ namespace CampertronUnitTests.function.Base
             User.AddRange(Directory.GetFiles(DocumentationTests.Repo("examples"), "*", SearchOption.AllDirectories).Where(F => !F.EndsWith(".png", StringComparison.Ordinal)));
             foreach (string Document in User)
             {
-                Assert.That(Regex.Matches(File.ReadAllText(Document), @"0\.6\.1|Beam receive port|advertised (endpoint|address|host)|EXPOSE 8791", Loose).Select(M => M.Value), Is.Empty, Path.GetFileName(Document) + " describes nothing unimplemented");
+                Assert.That(Regex.Matches(File.ReadAllText(Document), @"0\.6\.1|Beam receive port|advertised (endpoint|address|host)|EXPOSE 8791", Loose).Select(M => M.Value), Is.Empty, Path.GetFileName(Document) + " describes nothing a person can't use yet");
             }
             Assert.That(Read("docs", "docker.md"), Does.Contain("was not part of the tests"), "the Docker guide is unchanged, its correction owed");
             Assert.That(Read("site", "index.html"), Does.Contain("no Beam port is published unless you publish it yourself"), "the site is unchanged, its correction owed");
             Assert.That(Part(Plan(), "The documents and the site to correct later"), Does.Contain("none is changed by the records pull request, and none may describe the behavior as available before it is implemented and released.")
                 .And.Contain("the manual container's UID 1654 guidance beside the Unraid template's 99:100; `/cache` used by every search and by Monitoring, not only a refresh; the container Beam flow; the published port 8791; that a Docker-internal address is never shown; the changed mapped host port's entry; a read-only root and a writable `/tmp`; the Unraid template's availability once it is listed; and the stale wording that Beam \"was not part of the tests\" in a container.")
                 .And.Contain("- **The site** (`site/`): it says today that no Beam port is published unless the user publishes it. It is corrected after `v0.6.1` is published, under its own approval (D87; its merge publishes it)."));
-            const string Begun = @"\b(the )?implementation (has|is|was) (begun|started|under way|in progress|done|complete|merged)\b|`v0\.6\.1` (is|was|has been) (published|released|tagged|implemented|out)\b|\bthe (Campertron )?library pull request (is|was|has been) (merged|open|opened|created|begun)\b|\bcontainer-aware Beam (is|was|has been) (implemented|released|shipped|fixed)\b";
+            // no text calls the release out, the adapters begun, the defect corrected or the template ready
+            const string Begun = @"`v0\.6\.1` (is|was|has been) (published|released|tagged|implemented|out|ready)\b|\bthe adapters('? pull request)? (is|are|was|were|has been|have been) (merged|open|opened|created|begun|implemented|done)\b|\bcontainer-aware Beam (is|was|has been) (implemented|released|shipped|fixed|available)\b|\bthe (container Beam |Beam )?defect (is|was|has been) (corrected|fixed|resolved|closed)\b|\bthe template (now )?(supports|has|carries|publishes) (Beam|the Beam (receive )?port)\b";
             List<string> Claimed = Claims(Statements(), Begun);
             Assert.That(Claimed, Is.Empty, string.Join("\n", Claimed));
-            Assert.That(IsClaim("The implementation has begun.", Begun), Is.True);
+            Assert.That(IsClaim("The adapters are merged.", Begun), Is.True);
             Assert.That(IsClaim("`v0.6.1` is published.", Begun), Is.True);
+            Assert.That(IsClaim("`v0.6.1` is ready.", Begun), Is.True);
+            Assert.That(IsClaim("The defect is corrected.", Begun), Is.True);
+            Assert.That(IsClaim("The template supports Beam.", Begun), Is.True);
             Assert.That(IsClaim("Phases D and E restart only after `v0.6.1` is published and verified.", Begun), Is.False, "a condition is no claim");
+            Assert.That(IsClaim("Every shipped interface behaves as before, and the defect is uncorrected.", Begun), Is.False);
         }
 
         [Test]
@@ -438,7 +460,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Stands, Does.Contain("- **Phases D and E stopped** on 2026-12-09, on a proven container Beam defect (§The proven defect and its correction). They stopped cleanly:")
                 .And.Contain("- **The milestone is paused** until the patch release `v0.6.1` corrects the defect and the template carries the Beam receive port.")
                 .And.Contain("- **A product release is required** (D188): a genuine container defect is proven, so D184's rule applies, and `v0.6.1` is its patch release. D187's \"No product release is required\" is superseded; it held only until contained testing proved a defect.")
-                .And.Contain("- **Not done:** a Community Applications submission or listing; a forum topic; the documentation after the listing; the template's Beam port; `v0.6.1`'s implementation, which has not begun."));
+                .And.Contain("- **Not done:** a Community Applications submission or listing; a forum topic; the documentation after the listing; the template's Beam port; `v0.6.1`'s adapters, container metadata, documentation and release (its library part is merged since §GN and changes no shipped interface's behavior)."));
             Assert.That(Part(UnraidPlan(), "The audit's conclusion"), Does.StartWith("\nAs the audit concluded on 2026-12-09 (§GL). Its first two points held until Phases D and E: D188 supersedes them, because a container product defect is proven and `v0.6.1` is required.")
                 .And.Contain("could be listed honestly without a Campertron product release. Superseded by D188.")
                 .And.Contain("It found no product change proven necessary, every finding solved in the template or the documentation. Superseded by D188: receiving by Beam in a bridge container needs a product change."));
@@ -634,20 +656,39 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheCurrentState_SaysWhatIsAuthorized_AndGmHoldsTheTextItReplaced_WithTheCoresHeadroom()
+        public void Gm_HoldsTheTextItReplaced_AndTheCoresHeadroomAsItWasThen()
         {
-            string Now = Current();
-            Assert.That(Now, Does.Contain("Last verified: 2026-12-09 UTC (after D188's scope lock of `v0.6.1`, the container-aware Beam correction, and the Unraid milestone's evidence so far, §GM;")
-                .And.Contain("- **`v0.6.1`'s records and scope lock: container-aware Beam** (D188;").And.Contain("PR #237; §GM.").And.Contain("PR #236 (`bfd43fd`, merged as `b53bd50`); §GL.")
-                .And.Contain("PR #235's, with its Pages deployment, in §GK; PR #236's in §GM; PR #237's is owed to the next record.")
-                .And.Contain("- Authorized now (the maintainer's approval of 2026-12-09 UTC, after Microsoft 365 Copilot reviewed the read-only design report of the container-aware Beam correction): D188, record §GM, the approved amendments of ER-49 to ER-51 and of D148, D154 and D187 as text, `v0.6.1-plan.md`, the corrected `unraid-ca-plan.md`, their tests, and this pull request with its checks, merge, post-merge check and cleanup; then stop.")
-                .And.Contain("- **The Unraid milestone and container Beam (D187, D188; §GL, §GM):** proven: in a bridge container the published `v0.6.0` offers a Beam receiver only a Docker-internal address, and the template has no Beam port; uncorrected until `v0.6.1`."));
-            Assert.That(Regex.Matches(Now, @"Former (text|lines): [^\n]*§GM\b", Loose).Count, Is.GreaterThanOrEqualTo(7), "each rewritten place names §GM");
             // the text §GM moved is the text it says; the state before D188 is read there
             string Record_ = Gm();
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(8), "§GM moved eight blocks of the current state");
             Assert.That(Record_, Does.Contain("  > - **The Unraid Community Applications milestone is under way with its read-only audit** (2026-12-09, §GL; D184, D187; `unraid-ca-plan.md`): the published `v0.6.0` image can be listed without a product release unless contained testing proves a genuine container defect;")
                 .And.Contain("  >   Unraid finds a new image by comparing the installed image's digest with `latest`'s").And.Contain("  > - **The Unraid milestone (D187, §GL):** its audit read the portal without signing in"));
+            string Headroom = Stated(Record_).Split('\n').Single(L => L.StartsWith("**The core's headroom** [V]:", StringComparison.Ordinal));
+            Assert.That(Headroom, Is.EqualTo("**The core's headroom** [V]: the always-loaded core was 121,757 characters before this pull request (`CLAUDE.md` 44,366, the router 49,397, `current-state.md` 27,994) and is 124,612 after it (44,690, 50,736 and 29,186). That adds 2,855 and leaves the core 1,388 below the tests' cap of 126,000, 5,388 below the policy's warning at 130,000 and 15,388 below its limit of 140,000."));
+            Assert.That(PublicationTests.RecordGL(), Does.Contain("121,757 after it"), "§GL's after is §GM's before");
+            Assert.That(Stated(Record_), Does.Contain("**Owed** (each with its own approval where it needs one): this pull request's checks, merge, post-merge check and cleanup, to the next record (§GN);"));
+        }
+
+        [Test]
+        public void TheCurrentState_SaysWhatIsAuthorized_AndGnHoldsTheTextItReplaced_WithTheCoresHeadroom()
+        {
+            string Now = Current();
+            Assert.That(Now, Does.Contain("Last verified: 2026-12-10 UTC (after `v0.6.1`'s library pull request for container-aware Beam receiving, §GN; earlier ones: §GM back to §DE; former text: §GN).")
+                .And.Contain("and, since §GN, one product change: `v0.6.1`'s library part, Beam's container receive scope, which no application uses yet (§Changes on `master` since `v0.6.0`).")
+                .And.Contain("- **`v0.6.1`'s records and scope lock: container-aware Beam** (D188;").And.Contain("PR #237 (`dbeda73`, merged as `4572250`); §GM.").And.Contain("PR #236 (`bfd43fd`, merged as `b53bd50`); §GL.")
+                .And.Contain("- **`v0.6.1`'s library part: container-aware Beam receiving** (D188, no new decision;").And.Contain("no adapter, presentation, Dockerfile, workflow, README, site or template change): PR #238; §GN.")
+                .And.Contain("PR #236's in §GM; PR #237's in §GN; PR #238's is owed to the next record.")
+                .And.Contain("Its library part is merged (§GN) and no application uses it yet: every shipped interface behaves as before, and the defect is uncorrected; the adapters are not begun.")
+                .And.Contain("- Authorized now (the maintainer's approval of 2026-12-09 UTC, after Microsoft 365 Copilot accepted PR #237): `v0.6.1`'s library pull request alone (`v0.6.1-plan.md` §The pull requests, in order: step 2), with its tests, record §GN, checks, merge, post-merge check and cleanup; then stop.")
+                .And.Contain("- **The Unraid milestone and container Beam (D187, D188; §GL, §GM):** proven: in a bridge container the published `v0.6.0` offers a Beam receiver only a Docker-internal address, and the template has no Beam port; uncorrected until `v0.6.1`. The library's container scope (§GN) ran only in an isolated network namespace on Linux x64, through no application;"));
+            Assert.That(Regex.Matches(Now, @"Former (text|lines): [^\n]*§GN\b", Loose).Count, Is.GreaterThanOrEqualTo(6), "each rewritten place names §GN");
+            // the text §GN moved is the text it says; the state before the library pull request is read there
+            string Record_ = Gn();
+            Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(9), "§GN moved nine blocks of the current state");
+            Assert.That(Record_, Does.Contain("  > Last verified: 2026-12-09 UTC (after D188's scope lock of `v0.6.1`, the container-aware Beam correction, and the Unraid milestone's evidence so far, §GM;")
+                .And.Contain("no product file among them. Former text: §FY, §GA to §GD, §GG, §GH, then §GJ.").And.Contain("The design is approved and the scope locked; the implementation has not begun.")
+                .And.Contain("  > - Authorized now (the maintainer's approval of 2026-12-09 UTC, after Microsoft 365 Copilot reviewed the read-only design report of the container-aware Beam correction): D188, record §GM,")
+                .And.Contain("Untested: the approved container scope (nothing of it exists), its IPv6 wildcard bind and the corrected behavior on Unraid;").And.Contain("Approved and scope-locked, not implemented; it renumbers no later version and redefines none."));
             // the core's headroom, as the record says it
             string[] Core = { Read("CLAUDE.md"), Read("docs", "ai-context", "README.md"), Read("docs", "ai-context", "current-state.md") };
             int Total = Core.Sum(T => T.Length);
@@ -655,15 +696,40 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
             string Headroom = Stated(Record_).Split('\n').Single(L => L.StartsWith("**The core's headroom** [V]:", StringComparison.Ordinal));
             string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-            Assert.That(Headroom, Does.Contain("121,757 characters before this pull request (`CLAUDE.md` 44,366, the router 49,397, `current-state.md` 27,994)")
+            Assert.That(Headroom, Does.Contain("124,612 characters before this pull request (`CLAUDE.md` 44,690, the router 50,736, `current-state.md` 29,186)")
                 .And.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain("adds " + Number(Total - 121_757)).And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
-            Assert.That(PublicationTests.RecordGL(), Does.Contain("121,757 after it"), "§GL's after is §GM's before");
+                .And.Contain("adds " + Number(Total - 124_612)).And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+            Assert.That(Gm(), Does.Contain("124,612 after it"), "§GM's after is §GN's before");
             // the plans are not in the core, and stay within their budgets
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("v0.6.1-plan.md").And.Not.Contain("unraid-ca-plan.md"), "the plans are routed, not imported");
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Plan()), Is.LessThan(60_000));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(UnraidPlan()), Is.LessThan(60_000));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md")), Is.LessThan(250_000));
+        }
+
+        [Test]
+        public void Gn_RecordsPr237sCompletion_TheLibraryPullRequest_ItsFortyControls_AndTheNamespacesCounters()
+        {
+            string Record_ = Stated(Gn());
+            // PR #237's completion, each identity in full
+            Assert.That(Record_, Does.Contain("**A. PR #237's completion** [V]").And.Contain("`a2993141c26e664c3dd83b87194858703d77e031`").And.Contain("`c8665ff6e8caa46c28c3149e98ab4bcad14ae985`").And.Contain("`dbeda732bb9879d9fac482a2e7eb5a753e5403d4`")
+                .And.Contain("CI #551 (48427729004").And.Contain("`e885c81e152ddb30631289e5d0b7d2257ba98b25`").And.Contain("merged on 2026-12-09 at 23:22:08 UTC as `45722502ef045ffce3133226888382ee456a6b70`").And.Contain("tree `e72aee45e6feba7e9663b9d06c23d7c0c76074c4`")
+                .And.Contain("CI #552 (48429777205"));
+            // what the pull request is, and what it leaves
+            Assert.That(Record_, Does.Contain("the branch `v0.6.1/beam-container-library`").And.Contain("**The root cause, confirmed in the source** [V]").And.Contain("**The container's word** [V]").And.Contain("**The container scope and its listeners** [V]")
+                .And.Contain("**The advertised endpoint** [V]").And.Contain("**The words** [V]").And.Contain("**Native behavior and the limits** [V]").And.Contain("**What was decided inside D188, and what is left to the adapters** [I]")
+                .And.Contain("**The one file outside the library, its tests and the records** [V]: `.github/release-policy/windows-test-summary.py`")
+                .And.Contain("No new decision: D188 holds every rule above."));
+            // the controls: forty, each detected, restored and uncommitted
+            string[] Rows = Gn().Split('\n').Where(L => Regex.IsMatch(L, @"^\| LC\d+[a-z]? \|")).ToArray();
+            Assert.That(Rows, Has.Length.EqualTo(40));
+            Assert.That(Rows.Select(R => Regex.Match(R, @"^\| LC(\d+)").Groups[1].Value).Distinct().Select(int.Parse), Is.EqualTo(Enumerable.Range(1, 35)), "the instruction's thirty-five, in order");
+            Assert.That(Rows.Where(R => !Regex.IsMatch(R, @"\| [1-9]\d* failed \((contained|the namespace)\) \| `")), Is.Empty, "each was seen by at least one named test");
+            Assert.That(Record_, Does.Contain("**The negative controls** [V] LC01 to LC35").And.Contain("Each mutation was put back from the bytes read before it and none was committed"));
+            // the namespace's counters: nothing left it, nothing was looked up, nothing remained
+            Assert.That(Record_, Does.Contain("**The contained network tests** [V]").And.Contain("no default route, IPv4 or IPv6").And.Contain("UDP datagrams sent: 0 before and 0 after, for IPv4 and for IPv6")
+                .And.Contain("listening sockets afterwards: none, TCP or UDP").And.Contain("Nothing of them ran against the workstation's network, the Unraid server or the published image."));
+            Assert.That(Record_, Does.Contain("**Owed** (each with its own approval where it needs one): this pull request's checks, merge, post-merge check and cleanup, to the next record (§GO);"));
         }
     }
 }
