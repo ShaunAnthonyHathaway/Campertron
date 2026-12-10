@@ -46,7 +46,7 @@ def load_harness():
 smoke = load_harness()
 
 FAKE_APP = r'''
-import hashlib, http.server, json, os, signal, socket, subprocess, sys, threading, time, urllib.request
+import hashlib, http.server, json, os, secrets, signal, socket, subprocess, sys, threading, time, urllib.parse, urllib.request
 
 faults = set(filter(None, os.environ.get("FAKE_WEB", "").split(",")))
 state = os.environ.get("FAKE_STATE", "")
@@ -125,8 +125,191 @@ page = ('<!DOCTYPE html>\n<html lang="en">\n<head>\n<title>%s</title>\n<link rel
     '<script src="https://cdn.example.net/x.js"></script>\n' if "external-asset" in faults else "",
     version_of(icon), ("<p>" + os.environ["FAKE_CODE"] + "</p>") if "page-shows-code" in faults else "")
 
+# ---- the password, the sign-in and the transfer page's Beam steps, as far as the container smoke test walks them (v0.6.1) ----
+TOKEN_VALUE = "tok" + secrets.token_hex(12)
+TOKEN = '<input name="__RequestVerificationToken" type="hidden" value="%s" />' % TOKEN_VALUE
+page = page.replace('<form method="post" action="/setup"></form>', '<form method="post" action="/setup">' + TOKEN + '</form>')
+web = {"password": None, "sessions": set(), "stage": "start", "state": 1, "code": None, "address": "", "port": "", "arrived": "", "result": "",
+       "listener": None, "target": None, "sending": ""}
+beam_port = os.environ.get("FAKE_BEAM_PORT")
+
+def beam_note(on):
+    # what the stub docker shows as the container's listening sockets (/proc/net/tcp)
+    if os.environ.get("FAKE_BEAM_STATE"):
+        with open(os.environ["FAKE_BEAM_STATE"], "w") as f:
+            f.write("on" if on else "off")
+
+def close_listener():
+    listener, web["listener"] = web["listener"], None
+    if listener is not None:
+        try:
+            listener.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        listener.close()
+    beam_note(False)
+
+def listen_for_beam():
+    listener = socket.socket()
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", int(beam_port)))
+    listener.listen(4)
+    web["listener"] = listener
+    beam_note(True)
+    def serve():
+        taken = None
+        while True:
+            try:
+                connection, _ = listener.accept()
+            except OSError:
+                return
+            with connection:
+                connection.settimeout(5)
+                try:
+                    code, _, payload = connection.makefile("r").readline().strip().partition(" ")
+                    again = taken is not None and code == taken and "beam-two-transfers" in faults
+                    if (web["stage"] == "listening" and code == web["code"]) or again:
+                        taken, web["arrived"], web["stage"] = code, payload, "arrived"
+                        if "beam-keeps-code" not in faults:
+                            web["code"] = None
+                        if "beam-early-write" in faults:
+                            open(os.path.join(config, "General.yaml"), "w").close()
+                        if "beam-logs-marker" in faults:
+                            line("Beam: " + payload)
+                        connection.sendall(b"ok\n")
+                        if "beam-two-transfers" in faults:
+                            beam_note(False)
+                        elif "beam-listens-on" not in faults:
+                            close_listener()
+                            return
+                    else:
+                        connection.sendall(b"no\n")
+                except OSError:
+                    pass
+    threading.Thread(target=serve, daemon=True).start()
+
+def transfer_form(handler, inner="", more=""):
+    return ('<form method="post" action="/settings/transfer?handler=%s" novalidate="novalidate">\n%s\n<input type="hidden" name="state" value="%d" />\n%s'
+            '<div class="actions">\n<button type="submit"%s>Go</button>\n</div>\n</form>\n') % (handler, TOKEN, web["state"], inner, more)
+
+def transfer_page():
+    stage, cancel = web["stage"], transfer_form("cancel")
+    if stage == "start":
+        return transfer_form("beamsend") + transfer_form("beamreceive")
+    if stage == "receive-setup":
+        if "beam-native-form" in faults:
+            inner = ('<input type="radio" id="beam-where-computer" name="where" value="computer" /><label for="beam-where-computer">This computer only</label>\n'
+                     '<input type="radio" id="beam-where-network" name="where" value="network" /><label for="beam-where-network">Local network</label>\n'
+                     '<select id="beam-receive-address" name="address"><option value="172.17.0.2">172.17.0.2</option></select>\n')
+        else:
+            inner = '<input type="text" id="beam-receive-address" name="address" value="%s" maxlength="64" />\n' % ("172.17.0.2" if "beam-internal-address" in faults else "")
+        inner += '<input type="text" id="beam-receive-port" name="port" value="%s" maxlength="64" />\n' % ("8790" if "beam-other-default" in faults else "8791")
+        return transfer_form("beamstart", inner) + cancel
+    if stage == "listening":
+        address, port = ("172.17.0.2", "8791") if "beam-shows-bound" in faults else (web["address"], web["port"])
+        copied = ("172.17.0.2", "8791") if "beam-copies-bound" in faults else (web["address"], web["port"])
+        return ('<p class="status" id="status" tabindex="-1">Waiting for a sender.</p>\n<ul class="beam-where">\n<li id="beam-where">Address: %s</li>\n'
+                '<li id="beam-port-shown">Port: %s</li>\n</ul>\n%s<div class="actions">\n'
+                '<button type="button" class="secondary" id="beam-copy-address" data-copy-text="%s" hidden="hidden">Copy</button>\n'
+                '<button type="button" class="secondary" id="beam-copy-port" data-copy-text="%s" hidden="hidden">Copy</button>\n</div>\n'
+                '<p class="beam-code-text" id="beam-code" aria-hidden="true">%s</p>\n%s') % (
+            address, port, "<p>It listens on 0.0.0.0.</p>\n" if "beam-shows-wildcard" in faults else "", copied[0], copied[1], web["code"],
+            "" if "beam-no-time-limit" in faults else '<p id="beam-time-left">The receiver stops by itself in 10 minutes if no sender pairs.</p>\n') + transfer_form("beamstop")
+    if stage == "arrived":
+        return ('<div class="message info" id="status" role="status"><p>Info: The settings arrived.</p>\n<p id="came-by-beam">They came by Beam.</p>\n</div>\n'
+                '<p id="package-holds">%s</p>\n%s') % (web["arrived"], "<p>%s</p>\n" % web["code"] if web["code"] else "") + transfer_form("select") + cancel
+    if stage in ("receive-result", "send-result"):
+        return '<div class="message info" id="status" role="status" tabindex="-1">\n<p>%s</p>\n</div>\n' % web["result"] + cancel
+    if stage == "send-choices":
+        searches = sorted(n[:-5] for n in os.listdir(config) if n.endswith(".yaml") and n not in ("General.yaml", "Email.yaml", "Ntfy.yaml", "Web.yaml"))
+        inner = '<input type="checkbox" id="file-General" name="file" value="General.yaml" checked="checked" /><label for="file-General">General.yaml</label>\n'
+        inner += "".join('<input type="checkbox" id="search-%d" name="search" value="%s" checked="checked" /><label for="search-%d">%s</label>\n' % (i, n, i, n) for i, n in enumerate(searches))
+        inner += '<input type="checkbox" id="secret-0" name="secret" value="SmtpPassword" checked="checked" disabled="disabled" />\n'
+        return transfer_form("choose", inner, ' name="action" value="continue"') + cancel
+    if stage == "send-target":
+        return transfer_form("beamtarget", '<input type="text" id="beam-address" name="address" value="" />\n<input type="text" id="beam-port" name="port" value="" />\n') + cancel
+    if stage == "send-review":
+        return transfer_form("beamsendnow", '<input type="password" id="beam-code" name="code" />\n<input type="checkbox" id="confirm-send" name="confirm" value="yes" />\n') + cancel
+    return cancel
+
+def transfer_action(handler, first, every):
+    stage = web["stage"]
+    if handler == "cancel":
+        close_listener()
+        web.update(stage="start", code=None, arrived="", result="")
+    elif handler == "beamreceive" and stage == "start":
+        web["stage"] = "receive-setup"
+    elif handler == "beamstart" and stage == "receive-setup" and first("address") and first("port").isdigit():
+        alphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789"
+        web.update(stage="listening", address=first("address"), port=first("port"),
+                   code="-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3)))
+        note("beam-code", web["code"])
+        if "beam-logs-code" in faults:
+            line("Beam: " + web["code"])
+        if "beam-no-listener" not in faults:
+            listen_for_beam()
+    elif handler == "beamstop" and stage == "listening":
+        if "beam-survives-stop" not in faults:
+            close_listener()
+        web.update(stage="receive-result", code=None, result="Info: Stopped. Nothing was changed.")
+    elif handler == "beamsend" and stage == "start":
+        web["stage"] = "send-choices"
+    elif handler == "choose" and stage == "send-choices" and first("action") == "continue":
+        web.update(stage="send-target", sending=",".join(every("file") + every("search")))
+    elif handler == "beamtarget" and stage == "send-target" and first("address") == "127.0.0.1" and first("port").isdigit():
+        web.update(stage="send-review", target=int(first("port")))
+    elif handler == "beamsendnow" and stage == "send-review" and first("confirm") == "yes":
+        try:
+            with socket.create_connection(("127.0.0.1", web["target"]), timeout=5) as connection:
+                connection.sendall((first("code") + " " + web["sending"] + "\n").encode())
+                delivered = connection.makefile("r").readline().strip() == "ok"
+        except OSError:
+            delivered = False
+        web.update(stage="send-result", result="Success: The receiver has the settings." if delivered else "Error: No receiver answered with that code.")
+
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    def signed_in(self):
+        cookies = [part.strip() for part in self.headers.get("Cookie", "").split(";")]
+        return any("campertron-session-fake=" + session in cookies for session in web["sessions"])
+    def html(self, body):
+        return self.answer(200, ('<!DOCTYPE html>\n<html lang="en">\n<head>\n<title>Fake</title>\n</head>\n<body>\n' + body + "</body>\n</html>\n").encode(),
+                           "text/html; charset=utf-8", cache="no-cache, no-store")
+    def pages(self, path):
+        if web["password"] is None:
+            return self.answer(302, headers=[("Location", "/setup")])
+        if path.startswith("/signin"):
+            return self.html('<form method="post" action="/signin" novalidate="novalidate">\n' + TOKEN + '\n<input type="password" id="password" name="Password" />\n</form>\n')
+        if not self.signed_in():
+            return self.answer(302, headers=[("Location", "/signin")])
+        return self.html(transfer_page() if path == "/settings/transfer" else "<h1>Start</h1>\n")
+    def post(self, path):
+        fields = urllib.parse.parse_qs(self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8", "replace"), keep_blank_values=True)
+        every = lambda name: fields.get(name) or []
+        first = lambda name: (every(name) or [""])[0]
+        if web["password"] is None:
+            if (path == "/setup" and first("__RequestVerificationToken") == TOKEN_VALUE and first("Code") == os.environ["FAKE_CODE"]
+                    and first("Password") == first("Repeat") and len(first("Password")) >= 12):
+                web["password"] = first("Password")
+                return self.answer(302, headers=[("Location", "/signin?notice=password-set")])
+            return self.answer(302, headers=[("Location", "/setup")])
+        if first("__RequestVerificationToken") != TOKEN_VALUE:
+            return self.answer(400, b"<p>token</p>", "text/html; charset=utf-8")
+        if path.startswith("/signin"):
+            if first("Password") != web["password"]:
+                return self.answer(302, headers=[("Location", "/signin")])
+            session = secrets.token_hex(16)
+            web["sessions"].add(session)
+            return self.answer(302, headers=[("Location", "/"), ("Set-Cookie", "campertron-session-fake=%s; path=/; samesite=strict; httponly" % session)])
+        if not self.signed_in():
+            return self.answer(302, headers=[("Location", "/signin")])
+        if path.startswith("/settings/transfer?handler="):
+            if first("state") != str(web["state"]):
+                return self.answer(400, b"<p>state</p>", "text/html; charset=utf-8")
+            transfer_action(path.split("=", 1)[1], first, every)
+            web["state"] += 1
+            return self.answer(302, headers=[("Location", "/settings/transfer")])
+        return self.answer(302, headers=[("Location", "/")])
     def log_message(self, *a):
         pass
     def send_response(self, code, message=None):
@@ -163,7 +346,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.answer(403, b"<p>origin</p>", "text/html; charset=utf-8")
             if "post-exposed" in faults:
                 return self.answer(200, b"<p>started</p>", "text/html; charset=utf-8")
-            return self.answer(302, headers=[("Location", "/setup")])
+            return self.post(path)
         if path == "/healthz":
             if "health-hang" in faults:
                 time.sleep(30)
@@ -179,7 +362,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if "file-served" in faults and path == "/assets/Web.password":
                 return self.answer(200, b"$pbkdf2", "application/octet-stream")
             return self.answer(404, b"<p>no</p>", "text/html; charset=utf-8")
-        if path == "/setup":
+        if path == "/setup" and web["password"] is None:
             if "page-hang" in faults:
                 time.sleep(30)
             if "dies-during-checks" in faults:
@@ -187,7 +370,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.answer(200, page.encode(), "text/html; charset=utf-8", cache="no-cache, no-store")
         if path == "/" and "exposed" in faults:
             return self.answer(200, b"<h1>Start</h1>", "text/html; charset=utf-8")
-        return self.answer(302, headers=[("Location", "/setup")])
+        return self.pages(path)
     do_GET = do_HEAD = do_POST = route
     def do_PUT(self):
         self.answer(405, b"<p>method</p>", "text/html; charset=utf-8", headers=[("Allow", "GET, HEAD, POST")])
@@ -202,7 +385,7 @@ server = Server((listen or "127.0.0.1", int(bind) if bind else port), Handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 if "listen-any" in faults:
     line("Web UI: listening on http://0.0.0.0:%d (every network interface of this computer); open http://<this computer's address>:%d/ in a browser. A password is required." % (port, port))
-elif container:
+elif container and listen is None:
     line("Web UI: listening on http://[::]:8790 (every network interface of this computer); open http://<this computer's address>:8790/ in a browser. A password is required.")
 else:
     shown_listen = "[::1]" if listen == "::1" else listen
@@ -264,22 +447,46 @@ def alive(pid):
         return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("Z", "")
     except ProcessLookupError:
         return False
+def free():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 if args[:2] == ["image", "inspect"]:
     if args[-1] != os.environ.get("FAKE_DOCKER_IMAGE", "campertron-smoke:local"):
         sys.exit(1)
-    print("sha256:" + "0" * 64)
+    if "--format" in args and ".Config" in args[args.index("--format") + 1]:
+        exposed = {"8790/tcp": {}, "8791/tcp": {}}
+        if "no-beam-expose" in faults:
+            del exposed["8791/tcp"]
+        if "extra-expose" in faults:
+            exposed["8080/tcp"] = {}
+        print(json.dumps({"ExposedPorts": exposed, "Entrypoint": ["sh", "-c", "x"] if "other-entrypoint" in faults else ["dotnet", "CampertronConsole.dll"],
+                          "User": "root" if "other-user" in faults else "app"}))
+    else:
+        print("sha256:" + "0" * 64)
 elif args[0] == "run" and "--detach" in args:
     name = args[args.index("--name") + 1]
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
     source = {m.split(",")[2].split("=")[1]: m.split(",")[1].split("=")[1] for m in mounts}
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+    publish = [args[i + 1] for i, a in enumerate(args) if a == "--publish"]
+    host = "--network" in args and args[args.index("--network") + 1] == "host"
+    # the container's ports as the host sees them: each published one on a free port of this computer's loopback address; with
+    # the host's network (the Beam smoke test's sender) the web UI listens where its own arguments say
+    ports = {p.rsplit(":", 1)[1]: free() for p in publish}
     out, err = os.path.join(state, name + ".out"), os.path.join(state, name + ".err")
-    env = dict(os.environ, FAKE_CONTAINER="1", FAKE_CONFIG=source["/config"], FAKE_CACHE=source["/cache"], FAKE_BIND_PORT=str(port))
+    env = dict(os.environ, FAKE_CONTAINER="1", FAKE_CONFIG=source["/config"], FAKE_CACHE=source["/cache"])
+    app = ["--web"]
+    if host:
+        app = args[args.index(os.environ.get("FAKE_DOCKER_IMAGE", "campertron-smoke:local")) + 1:]
+        port = int(app[app.index("--port") + 1])
+    else:
+        port = ports["8790"]
+        env["FAKE_BIND_PORT"] = str(port)
+    if "8791" in ports:
+        env.update(FAKE_BEAM_PORT=str(ports["8791"]), FAKE_BEAM_STATE=os.path.join(state, name + ".beam"))
     with open(out, "wb") as o, open(err, "wb") as e:
-        p = subprocess.Popen([os.environ["FAKE_APP"], "--web"], stdout=o, stderr=e, env=env, start_new_session=True)
-    json.dump({"pid": p.pid, "port": port, "out": out, "err": err, "exit": None, "publish": args[args.index("--publish") + 1]}, open(path(name), "w"))
+        p = subprocess.Popen([os.environ["FAKE_APP"], *app], stdout=o, stderr=e, env=env, start_new_session=True)
+    json.dump({"pid": p.pid, "port": port, "ports": ports, "host": host, "out": out, "err": err, "exit": None, "publish": publish[0] if publish else None}, open(path(name), "w"))
     print("f" * 64)
 elif args[0] == "run" and "--rm" in args:
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
@@ -290,7 +497,9 @@ elif args[0] == "run" and "--rm" in args:
             subprocess.run(["rm", "-rf", "--", full])
 elif args[0] == "port":
     c = load(args[1])
-    print(("0.0.0.0:%d\n[::]:%d" if "publish-all" in faults else "127.0.0.1:%d") % ((c["port"],) * (2 if "publish-all" in faults else 1)))
+    inner = args[2].split("/")[0]
+    everywhere = "publish-all" in faults or ("beam-publish-all" in faults and inner == "8791")
+    print(("0.0.0.0:%d\n[::]:%d" if everywhere else "127.0.0.1:%d") % ((c["ports"][inner],) * (2 if everywhere else 1)))
 elif args[:2] == ["container", "inspect"]:
     c = load(args[-1])
     if c is None:
@@ -300,7 +509,13 @@ elif args[:2] == ["container", "inspect"]:
     if fmt is None:
         print("[{}]")
     elif "PortBindings" in fmt:
-        print(json.dumps({"8790/tcp": [{"HostIp": "0.0.0.0" if "publish-all" in faults else "127.0.0.1", "HostPort": str(c["port"])}]}))
+        bound = {inner + "/tcp": [{"HostIp": "0.0.0.0" if "publish-all" in faults or ("beam-publish-all" in faults and inner == "8791") else "127.0.0.1",
+                                   "HostPort": str(outer)}] for inner, outer in c["ports"].items()}
+        if "extra-publish" in faults and "8791" in c["ports"]:
+            bound["9000/tcp"] = [{"HostIp": "127.0.0.1", "HostPort": "9000"}]
+        print(json.dumps(bound))
+    elif "Networks" in fmt:
+        print("172.17.0.2 172.17.0.1 ")
     elif "ExitCode" in fmt:
         print("%s %s false" % ("true" if running else "false", c["exit"] if c["exit"] is not None else 0))
     else:
@@ -309,6 +524,23 @@ elif args[0] == "logs":
     c = load(args[1])
     sys.stdout.write(open(c["out"]).read())
     sys.stderr.write(open(c["err"]).read())
+elif args[0] == "exec" and args[2] == "cat":
+    # the container's own /proc/net: its listening sockets (the web UI's, and the Beam port while the fake says so) and its counters
+    if "/proc/net/tcp" in args:
+        beam = os.path.join(state, args[1] + ".beam")
+        print("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode")
+        print("  sl  local_address                         remote_address                        st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode")
+        print("   0: 00000000000000000000000000000000:2256 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  1654        0 1 1 0000000000000000 100 0 0 10 0")
+        if os.path.exists(beam) and open(beam).read() == "on":
+            address = "0100007F" if "beam-binds-one-address" in faults else "00000000000000000000000000000000"
+            print("   1: %s:2257 %s:0000 0A 00000000:00000000 00:00000000 00000000  1654        0 2 1 0000000000000000 100 0 0 10 0" % (address, "0" * len(address)))
+    else:
+        print("Tcp: RtoAlgorithm RtoMin RtoMax MaxConn ActiveOpens PassiveOpens AttemptFails")
+        print("Tcp: 1 200 120000 -1 %d 9 0" % (1 if "opened-connection" in faults else 0))
+        print("Udp: InDatagrams NoPorts InErrors OutDatagrams RcvbufErrors")
+        print("Udp: 0 0 0 %d 0" % (1 if "sent-datagram" in faults else 0))
+        print("Udp6InDatagrams                 \t0")
+        print("Udp6OutDatagrams                \t%d" % (1 if "sent-datagram6" in faults else 0))
 elif args[0] == "exec":
     c = load(args[1])
     if "health-broken" in faults:
@@ -340,6 +572,8 @@ elif args[0] == "rm":
         except ProcessLookupError:
             pass
         os.remove(path(name))
+        if os.path.exists(os.path.join(state, name + ".beam")):
+            os.remove(os.path.join(state, name + ".beam"))
 else:
     sys.exit(99)
 '''
@@ -1156,7 +1390,7 @@ class WindowsJobSettle(Base):
         self.assertCleanedUp()
 
 
-class Container(Base):
+class ContainerBase(Base):
     def setUp(self):
         super().setUp()
         self.bin = os.path.join(self.root, "bin")
@@ -1185,6 +1419,8 @@ class Container(Base):
             if call[0] in ("rm", "stop", "exec", "logs", "port"):
                 self.assertTrue(call[-1].startswith("campertron-web-smoke-") or call[1].startswith("campertron-web-smoke-"), call)
 
+
+class Container(ContainerBase):
     def test_a_good_container_passes(self):
         code = self.container()
         self.assertEqual(code, smoke.EXIT_PASSED, self.output)
@@ -1236,6 +1472,167 @@ class Container(Base):
         self.assertEqual(code, smoke.EXIT_FAILED, self.output)
         self.assertIn("ASP.NET Core wrote to the console", self.output)
         self.assertContainerCleanedUp()
+
+
+class ContainerBeam(ContainerBase):
+    """A container's Beam receive (v0.6.1, D188), which container mode always runs after web mode's own checks: against the
+    fake web UI's Beam steps and the stub docker's two containers."""
+
+    BEAM_LINES = ("image: ok", "Beam start: ok", "Beam receive form: ok", "Beam receiver: ok", "Beam transfer: ok", "Beam stop: ok", "Beam end: ok")
+
+    def beam_code(self):
+        with open(os.path.join(self.state, "beam-code")) as file:
+            return file.read()
+
+    def assertNothingSecretShown(self):
+        self.assertNotIn(CODE, self.output)
+        if os.path.exists(os.path.join(self.state, "beam-code")):
+            self.assertNotIn(self.beam_code(), self.output)
+        self.assertNotRegex(self.output, smoke.PAIRING_CODE)
+        self.assertNotRegex(self.output, r"smoke[0-9a-f]{16}|tok[0-9a-f]{24}|campertron-session-fake=|__RequestVerificationToken")
+
+    def beam_fails(self, text, faults="", docker_faults="", **options):
+        code = self.container(faults, docker_faults, **options)
+        self.assertEqual(code, smoke.EXIT_FAILED, self.output)
+        self.assertIn(text, self.output)
+        self.assertNotIn("web-smoke: passed", self.output)
+        self.assertContainerCleanedUp()
+        self.assertNothingSecretShown()
+
+    def test_a_good_container_receives_by_beam_through_its_published_port(self):
+        code = self.container()
+        self.assertEqual(code, smoke.EXIT_PASSED, self.output)
+        for line in self.BEAM_LINES:
+            self.assertEqual(self.output.count("web-smoke: " + line), 1, line)
+        self.assertLess(self.output.index("web-smoke: stop: ok (docker stop"), self.output.index("web-smoke: image: ok"))
+        self.assertTrue(self.output.rstrip().endswith("web-smoke: passed"))
+        runs = [c for c in self.calls() if c[0] == "run" and "--detach" in c]
+        self.assertEqual(len(runs), 3, runs)
+        receiver, sender = runs[1], runs[2]
+        self.assertEqual([receiver[i + 1] for i, a in enumerate(receiver) if a == "--publish"], ["127.0.0.1::8790", "127.0.0.1::8791"])
+        self.assertNotIn("--network", receiver)
+        self.assertEqual(receiver[-2:], ["campertron-smoke:local", "--web"])
+        self.assertNotIn("--publish", sender)
+        self.assertEqual(sender[sender.index("--network") + 1], "host")
+        self.assertEqual(sender[sender.index("campertron-smoke:local") + 1:-1], ["--web", "--listen", "127.0.0.1", "--port"])
+        for run in runs:
+            self.assertEqual(run[run.index("--pull") + 1], "never")
+            self.assertNotIn("--env", run)
+            self.assertNotIn("-e", run)
+            self.assertNotIn("--privileged", run)
+            for mount in (run[i + 1] for i, a in enumerate(run) if a == "--mount"):
+                self.assertTrue(mount.split(",")[1].startswith("source=" + self.temp), mount)
+        cleanups = [c for c in self.calls() if c[0] == "run" and "--rm" in c]
+        self.assertEqual(len(cleanups), 3, cleanups)
+        for cleanup in cleanups:
+            self.assertEqual(cleanup[cleanup.index("--network") + 1], "none")
+        self.assertEqual(len([c for c in self.calls() if c[0] == "stop"]), 3)
+        self.assertContainerCleanedUp()
+        self.assertNothingSecretShown()
+
+    def test_no_option_leaves_the_beam_receive_out(self):
+        for option in ("--no-beam", "--skip-beam", "--web-only", "--beam=0"):
+            with self.subTest(option=option):
+                code = self.run_smoke("container", "--image", "campertron-smoke:local", "--version", VERSION, "--icon", ICON, option)
+                self.assertEqual(code, smoke.EXIT_REFUSED, self.output)
+        with open(os.path.join(HERE, "web-smoke.py"), encoding="utf-8") as file:
+            source = file.read()
+        body = source[source.index("def container(args):"):source.index("# ---- a container's Beam receive (v0.6.1, decision D188) ----\n\nclass Visitor")]
+        self.assertRegex(body, r"\n    if failure is not None:\n        raise failure\n(    #[^\n]*\n)*    container_beam\(args\)\n    say\(\"passed\"\)\n")
+        self.assertNotIn("environ", source[source.index("def container_beam(args):"):source.index("def main(")])
+
+    def test_an_image_that_does_not_expose_the_beam_port_fails(self):
+        self.beam_fails("the image does not expose exactly 8790/tcp and 8791/tcp", docker_faults="no-beam-expose")
+
+    def test_an_image_that_exposes_another_port_fails(self):
+        self.beam_fails("the image does not expose exactly 8790/tcp and 8791/tcp", docker_faults="extra-expose")
+
+    def test_an_image_with_another_user_or_entrypoint_fails(self):
+        self.beam_fails("the image's user changed", docker_faults="other-user")
+        self.beam_fails("the image's entrypoint changed", docker_faults="other-entrypoint")
+
+    def test_a_beam_port_published_beyond_loopback_fails(self):
+        self.beam_fails("port 8791 is published beyond this computer's loopback address", docker_faults="beam-publish-all")
+
+    def test_another_published_port_fails(self):
+        self.beam_fails("publishes other ports than its two", docker_faults="extra-publish")
+
+    def test_a_receive_form_with_the_native_choices_fails(self):
+        self.beam_fails("the container's receive", faults="beam-native-form")
+
+    def test_an_internal_address_offered_by_itself_fails(self):
+        self.beam_fails("does not start with an empty address and the host port 8791", faults="beam-internal-address")
+
+    def test_another_port_to_start_with_fails(self):
+        self.beam_fails("does not start with an empty address and the host port 8791", faults="beam-other-default")
+
+    def test_a_receiver_that_shows_its_bound_endpoint_fails(self):
+        self.beam_fails("the receiver does not show the advertised address and host port", faults="beam-shows-bound")
+
+    def test_a_receiver_that_copies_its_bound_endpoint_fails(self):
+        self.beam_fails("Copy does not copy the advertised address and host port", faults="beam-copies-bound")
+
+    def test_a_receiver_that_shows_a_wildcard_fails(self):
+        self.beam_fails("the listening receiver shows what it must not", faults="beam-shows-wildcard")
+
+    def test_a_receiver_without_its_time_limit_fails(self):
+        self.beam_fails("does not say that it stops by itself after 10 minutes", faults="beam-no-time-limit")
+
+    def test_a_receiver_that_does_not_listen_in_the_container_fails(self):
+        self.beam_fails("the receiver does not listen on port 8791 inside the container", faults="beam-no-listener")
+        self.beam_fails("the receiver does not listen on port 8791 inside the container", docker_faults="beam-binds-one-address")
+
+    def test_a_listener_that_stays_after_the_transfer_fails(self):
+        self.beam_fails("the Beam port still listens after the one transfer", faults="beam-listens-on")
+
+    def test_a_second_transfer_that_is_delivered_fails(self):
+        self.beam_fails("a second transfer was delivered to a receiver that takes one", faults="beam-two-transfers")
+
+    def test_a_pairing_code_shown_after_its_use_fails(self):
+        self.beam_fails("the pairing code is still shown after it was used", faults="beam-keeps-code")
+
+    def test_a_delivery_that_writes_before_a_confirmation_fails(self):
+        self.beam_fails("a delivery wrote to the receiver's settings folder before any confirmation", faults="beam-early-write")
+
+    def test_a_listener_that_survives_the_stop_fails(self):
+        self.beam_fails("the Beam port still listens after Stop the receiver", faults="beam-survives-stop")
+
+    def test_a_receiver_that_opens_a_connection_or_sends_a_datagram_fails(self):
+        for fault in ("opened-connection", "sent-datagram", "sent-datagram6"):
+            with self.subTest(fault=fault):
+                self.beam_fails("opened a connection or sent a datagram of its own", docker_faults=fault)
+
+    def test_a_pairing_code_in_the_console_output_fails_and_is_never_shown(self):
+        self.beam_fails("did not end with exactly one more line", faults="beam-logs-code")
+        self.assertIn("  Beam: [setup code removed]", self.output)
+
+    def test_a_transferred_value_in_the_console_output_fails_and_is_never_shown(self):
+        self.beam_fails("did not end with exactly one more line", faults="beam-logs-marker")
+        self.assertIn("  Beam: General.yaml,[removed]", self.output)
+
+    def test_a_web_ui_that_does_not_stop_after_the_beam_receive_fails_and_is_removed(self):
+        self.beam_fails("did not stop with exit code 0", faults="ignore-term", stop_timeout="2")
+
+    def test_the_beam_receive_asks_no_other_computer(self):
+        seen = []
+        real = socket.socket.connect
+
+        def connect(sock, address):
+            seen.append(address[0])
+            return real(sock, address)
+        with mock.patch.object(socket.socket, "connect", connect):
+            self.assertEqual(self.container(), smoke.EXIT_PASSED, self.output)
+        self.assertTrue(seen)
+        self.assertEqual(set(seen), {"127.0.0.1"})
+
+    def test_what_is_shown_never_holds_a_secret(self):
+        smoke.SECRETS[:] = []
+        for value in ("ABCD-EFGH-2345", "pass word of the run", "cookie=value", "smoke0123456789abcdef"):
+            smoke.secret(value)
+        shown = smoke.redact("code ABCD-EFGH-2345 and WXYZ-2345-6789, pass word of the run; cookie=value; smoke0123456789abcdef.yaml")
+        self.assertEqual(shown, "code [setup code removed] and [setup code removed], [removed]; [removed]; [removed].yaml")
+        self.assertEqual(smoke.main(["container"], signals=False), smoke.EXIT_REFUSED)
+        self.assertEqual(smoke.SECRETS, [], "a run starts without the last run's secrets")
 
 
 if __name__ == "__main__":

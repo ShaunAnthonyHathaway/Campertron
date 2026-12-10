@@ -15,9 +15,22 @@ fresh GitHub-hosted runner, as the release workflow's other native smoke tests d
 CampertronCache must not exist before it starts; it removes the two folders afterwards. container runs a local image with
 new temporary /config and /cache folders and its port published on 127.0.0.1 only; it never pulls or pushes an image.
 
+Since v0.6.1 (decision D188) container always goes on to a container's Beam receive (container_beam; no option leaves it
+out): the image's metadata (it exposes 8790/tcp and 8791/tcp and no other port; its entrypoint and user are unchanged), then
+two more containers of the same image with new temporary folders: a receiver on Docker's bridge, its web UI's port and its
+Beam port each published on 127.0.0.1 only, and a sender whose web UI listens on 127.0.0.1 only in this computer's network
+namespace (the one place from which a port published on loopback can be reached). Each gets a password through its one-time
+setup code; the receiver's "Receive settings by Beam…" must offer a container's two fields and nothing of the native choices
+or of the container's own addresses, listen inside the container on port 8791, and show and copy only the address and host
+port it was given (127.0.0.1 and the published port); the sender's web UI then pairs and delivers through that published
+port; the receiver must take one transfer, close its listener, write nothing without a confirmation, and close a second
+listener at Stop the receiver; its own network namespace must have opened no connection and sent no datagram (so it looked
+up no name). Every setup code, password, cookie, form token, pairing code and transferred value stays in memory: none is
+kept or shown, and each is removed from every diagnostic.
+
 The web UI listens on a loopback address only (127.0.0.1 unless --listen names ::1; never another address) on a free port
-this script picks. Nothing contacts another computer: no search, refresh or monitoring runs, and no password is set (the
-one-time setup code is never used, kept or shown: it is removed from every diagnostic). The program is stopped as a user's
+this script picks. Nothing contacts another computer: no search, refresh or monitoring runs, and in web mode's own checks
+no password is set (there the one-time setup code is never used, kept or shown: it is removed from every diagnostic). The program is stopped as a user's
 service manager stops it (SIGTERM on Linux and macOS, CTRL_BREAK to its own process group on Windows; docker stop), and it
 must end with exit code 0 and "Web UI: stopped.". Then its port must be closed, no process of it may remain and the
 temporary folders are removed. A program that does not stop is stopped by force, and the smoke test fails. On Windows (TD-86)
@@ -31,6 +44,7 @@ program's last lines with the setup code and the temporary folders' paths remove
 """
 
 import argparse
+import html
 import http.client
 import json
 import math
@@ -45,6 +59,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 
 EXIT_PASSED, EXIT_FAILED, EXIT_REFUSED = 0, 1, 2
 
@@ -65,6 +80,30 @@ LISTEN_PROBLEM = "Error: --listen needs one IP address, such as 127.0.0.1 (this 
 USAGE_LINE = "Usage: CampertronConsole --web [--listen <address>] [--port <port>]"
 SETUP_PAGE_TITLE = "<title>Set the password – Campertron</title>"
 CONTAINER_PORT = 8790
+# ---- a container's Beam receive (v0.6.1, decision D188; WebSmokeContractTests checks these against the code too) ----
+BEAM_CONTAINER_PORT = 8791
+IMAGE_EXPOSED_PORTS = ("8790/tcp", "8791/tcp")
+IMAGE_ENTRYPOINT = ("dotnet", "CampertronConsole.dll")
+IMAGE_USER = "app"
+TRANSFER_PATH = "/settings/transfer"
+PAIRING_CODE = "[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}"
+CONFIRM_VALUE = "yes"
+BEAM_ADDRESS_LINE = "Address: {address}"
+BEAM_PORT_LINE = "Port: {port}"
+BEAM_TIME_LEFT_LINE = "The receiver stops by itself in 10 minutes if no sender pairs."
+BEAM_DELIVERED = "The receiver has the settings."
+BEAM_STOPPED = "Stopped. Nothing was changed."
+BEAM_CAME_BY_BEAM_ID = "came-by-beam"
+BEAM_NATIVE_WORDS = ("This computer only", "Local network")
+BEAM_SETTLE_TIMEOUT = 60.0
+SMOKE_SEARCH = ("displayName: %s\nautoRun: false\ncampgroundID: '232447'\ntotalHumans: 2\nsearchBy: DaysOut\nsearchValue: 10\nsearchValueDates: []\n"
+                "showMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\n"
+                "includeEquipment: []\nexcludeEquipment: []\nincludeSites: []\nexcludeSites: []\nincludeAttributes: []\nexcludeAttributes: []\n"
+                "includeCampsiteType: []\nexcludeCampsiteType: []\nconsecutiveDays: 1\n")
+# what the smoke test's own lines and diagnostics must never hold: each setup code, password, cookie, form token, pairing code
+# and transferred value is registered here when it is first known, and is removed from everything that is shown
+SECRETS = []
+SHOWN = []
 # the files web mode itself may create in a new settings folder: its keys (WebKeyRepository), nothing else (no settings
 # file, no password, no campground data, no Camp.History, no monitoring lock)
 OWN_FILES = ("Web.keys",)
@@ -105,7 +144,15 @@ class Failed(Exception):
 
 
 def say(text):
+    SHOWN.append(text)
     print("web-smoke: " + text, flush=True)
+
+
+def secret(value):
+    """Registers a value that must never be shown (a code, a password, a cookie, a token, a transferred value)."""
+    if value and value not in SECRETS:
+        SECRETS.append(value)
+    return value
 
 
 # ---- what may be shown ----
@@ -114,6 +161,9 @@ def redact(text, paths=()):
     """The text without the setup code and without the temporary folders' paths, with control characters escaped."""
     text = re.sub(r">>>.*?<<<", ">>> [setup code removed] <<<", text)
     text = re.sub(CODE, "[setup code removed]", text)
+    text = re.sub(PAIRING_CODE, "[code removed]", text)
+    for value in sorted(SECRETS, key=len, reverse=True):
+        text = text.replace(value, "[removed]")
     for path in sorted((p for p in paths if p), key=len, reverse=True):
         text = text.replace(path, "<smoke folder>")
     return "".join(c if c == "\n" or (c.isprintable() and c != "\x1b") else "\\x%02x" % ord(c) for c in text)
@@ -1115,7 +1165,367 @@ def container(args):
             failure = Failed(("%s; and " % failure if failure else "") + "; ".join(problems))
     if failure is not None:
         raise failure
+    # since v0.6.1 (decision D188) container mode always goes on to a container's Beam receive: no option leaves it out
+    container_beam(args)
     say("passed")
+
+
+# ---- a container's Beam receive (v0.6.1, decision D188) ----
+
+class Visitor:
+    """A signed-in browser's part, for one web UI on this computer's loopback address: its cookies, its forms' tokens and
+    the transfer page's actions. Nothing of it is shown: every cookie, token, password and code it meets is registered as
+    a secret."""
+
+    def __init__(self, port, what):
+        self.port, self.what, self.cookies = port, what, {}
+
+    def send(self, method, path, fields=None):
+        headers = {"Host": "127.0.0.1:%d" % self.port}
+        if self.cookies:
+            headers["Cookie"] = "; ".join("%s=%s" % pair for pair in self.cookies.items())
+        body = None
+        if fields is not None:
+            body = urllib.parse.urlencode(fields).encode("utf-8")
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+            headers["Origin"] = "http://127.0.0.1:%d" % self.port
+        answer = request("127.0.0.1", self.port, method, path, headers, body)
+        for cookie in answer.all("Set-Cookie"):
+            name, _, value = cookie.split(";", 1)[0].partition("=")
+            if value and "01 Jan 1970" not in cookie:
+                self.cookies[name.strip()] = secret(value.strip())
+            else:
+                self.cookies.pop(name.strip(), None)
+        answer.text = answer.body.decode("utf-8", "replace")
+        for name, value in hidden_fields(answer.text):
+            if name != "state":
+                secret(value)
+        return answer
+
+    def page(self, path=TRANSFER_PATH):
+        answer = self.send("GET", path)
+        expect(answer.status == 200, "%s: GET %s answered %d" % (self.what, path, answer.status))
+        return answer.text
+
+    def post(self, page, action, fields, exact=True):
+        """A form of the page shown, sent as a browser sends it: its token, its hidden state and the fields given. The
+        answer must be a redirect; where it leads."""
+        found = form_of(page, action, exact)
+        expect(found is not None, "%s: the page has no form for %s" % (self.what, action))
+        answer = self.send("POST", found[0], hidden_fields(found[1]) + list(fields))
+        expect(answer.status == 302, "%s: %s was not accepted (HTTP %d)" % (self.what, action, answer.status))
+        return answer.header("Location") or ""
+
+    def act(self, handler, *fields):
+        """An action of the transfer page as it is shown now, then the page its redirect leads to."""
+        where = self.post(self.page(), TRANSFER_PATH + "?handler=" + handler, fields)
+        expect(where == TRANSFER_PATH, "%s: %s led elsewhere" % (self.what, handler))
+        return self.page()
+
+    def set_password_and_sign_in(self, setup_code):
+        """The web UI's own first steps: the one-time setup code sets a password made here, which then signs in."""
+        password = secret(secrets.token_urlsafe(24))
+        where = self.post(self.page("/setup"), "/setup", [("Code", setup_code), ("Password", password), ("Repeat", password)])
+        expect(where.startswith("/signin"), "%s: the setup code did not set the password" % self.what)
+        where = self.post(self.page(where), "/signin", [("Password", password)], exact=False)
+        expect(not where.startswith("/signin") and not where.startswith("/setup"), "%s: the new password did not sign in" % self.what)
+
+
+def form_of(page, action, exact=True):
+    """The page's POST form for this action (or, not exact, the first whose action begins with it): its action and content."""
+    for found in re.finditer(r'<form method="post" action="([^"]*)"[^>]*>(.*?)</form>', page, re.S):
+        target = html.unescape(found.group(1))
+        if target == action or (not exact and target.startswith(action)):
+            return target, found.group(2)
+    return None
+
+
+def hidden_fields(form):
+    """The antiforgery token and the page's state of a form, as a browser sends them back."""
+    return [(html.unescape(name), html.unescape(value)) for (name, value) in
+            re.findall(r'<input (?:type="hidden" )?name="([^"]+)" (?:type="hidden" )?value="([^"]*)"', form)
+            if name in ("__RequestVerificationToken", "state")]
+
+
+def checked_boxes(form):
+    """The check boxes a browser would send: every checked one that is not disabled."""
+    boxes = []
+    for box in re.findall(r'<input type="checkbox"[^>]*>', form):
+        name, value = re.search(r'\bname="([^"]*)"', box), re.search(r'\bvalue="([^"]*)"', box)
+        if 'checked="checked"' in box and "disabled=" not in box and name and value:
+            boxes.append((html.unescape(name.group(1)), html.unescape(value.group(1))))
+    return boxes
+
+
+def element(page, id_):
+    """The text of the page's element with this id (its tags removed), or None."""
+    found = re.search(r'<([a-z0-9]+)\b[^>]*\bid="' + re.escape(id_) + r'"[^>]*>(.*?)</\1>', page, re.S)
+    return None if found is None else html.unescape(re.sub(r"<[^>]+>", "", found.group(2))).strip()
+
+
+def attribute(page, id_, name):
+    found = re.search(r'<[a-z0-9]+\b[^>]*\bid="' + re.escape(id_) + r'"[^>]*>', page)
+    value = None if found is None else re.search(r'\b' + re.escape(name) + r'="([^"]*)"', found.group(0))
+    return None if value is None else html.unescape(value.group(1))
+
+
+def visible_text(page):
+    """What a person reads on the page: its text without its tags, scripts and styles."""
+    return html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S)))
+
+
+def listeners(name, port):
+    """The addresses on which something listens on this TCP port inside the container (its own /proc/net/tcp and tcp6)."""
+    code, out, _ = docker("exec", name, "cat", "/proc/net/tcp", "/proc/net/tcp6", check=False)
+    expect(code == 0, "the container's listening sockets could not be read")
+    found = []
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) > 3 and parts[3] == "0A" and ":" in parts[1] and int(parts[1].rsplit(":", 1)[1], 16) == port:
+            found.append(parts[1].rsplit(":", 1)[0])
+    return found
+
+
+def counters(name):
+    """What the container's own network namespace counted: the TCP connections it opened itself and the UDP datagrams it
+    sent, IPv4 and IPv6 (a name lookup is one or the other)."""
+    code, out, _ = docker("exec", name, "cat", "/proc/net/snmp", "/proc/net/snmp6", check=False)
+    expect(code == 0, "the container's network counters could not be read")
+    rows = [line.split() for line in out.splitlines() if line.strip()]
+    values = {row[0]: int(row[1]) for row in rows if len(row) == 2 and row[1].isdigit()}
+    paired = [row for row in rows if len(row) > 2]
+    for head, row in zip(paired[::2], paired[1::2]):
+        if head[0] == row[0]:
+            values.update({head[0] + key: int(value) for key, value in zip(head[1:], row[1:]) if value.lstrip("-").isdigit()})
+    for key in ("Tcp:ActiveOpens", "Udp:OutDatagrams", "Udp6OutDatagrams"):
+        expect(key in values, "the container's network counters have another form")
+    return values["Tcp:ActiveOpens"], values["Udp:OutDatagrams"] + values["Udp6OutDatagrams"]
+
+
+def published(name, container_port):
+    """The one host port a container's port is published on, which must be on 127.0.0.1 only."""
+    _, shown, _ = docker("port", name, "%d/tcp" % container_port)
+    bindings = [b.strip() for b in shown.splitlines() if b.strip()]
+    expect(len(bindings) == 1 and re.match(r"^127\.0\.0\.1:\d+$", bindings[0]) is not None,
+           "port %d is published beyond this computer's loopback address" % container_port)
+    _, inspected, _ = docker("container", "inspect", "--format", "{{json .HostConfig.PortBindings}}", name)
+    bound = json.loads(inspected or "{}")
+    expect(sorted(bound.keys()) == sorted("%d/tcp" % p for p in (CONTAINER_PORT, BEAM_CONTAINER_PORT)), "the receiver's container publishes other ports than its two")
+    for binding in bound.get("%d/tcp" % container_port, []):
+        expect(binding.get("HostIp") == "127.0.0.1", "port %d is published beyond this computer's loopback address" % container_port)
+    return int(bindings[0].split(":")[1])
+
+
+def check_image(image):
+    """The image's metadata: it documents the web UI's port and the Beam port and no other, and starts as before."""
+    _, inspected, _ = docker("image", "inspect", "--format", "{{json .Config}}", image)
+    config = json.loads(inspected or "{}")
+    expect(sorted((config.get("ExposedPorts") or {}).keys()) == sorted(IMAGE_EXPOSED_PORTS),
+           "the image does not expose exactly %s" % " and ".join(IMAGE_EXPOSED_PORTS))
+    expect(tuple(config.get("Entrypoint") or ()) == IMAGE_ENTRYPOINT, "the image's entrypoint changed")
+    expect(config.get("User") == IMAGE_USER, "the image's user changed")
+    say("image: ok (it exposes %s and no other port; its entrypoint and user are unchanged)" % " and ".join(IMAGE_EXPOSED_PORTS))
+
+
+def settle(visitor, done, what):
+    """The page once the web UI's Beam step ended (bounded)."""
+    deadline = time.monotonic() + BEAM_SETTLE_TIMEOUT
+    while True:
+        page = visitor.page()
+        if done(page):
+            return page
+        expect(time.monotonic() < deadline, "%s within %d seconds" % (what, BEAM_SETTLE_TIMEOUT))
+        time.sleep(0.25)
+
+
+def has_form(page, handler):
+    return form_of(page, TRANSFER_PATH + "?handler=" + handler) is not None
+
+
+def send_by_beam(sender, port, code):
+    """Send settings by Beam… in the sender's web UI, to 127.0.0.1 and this host port with this code: the result's words."""
+    if not has_form(sender.page(), "beamsend"):
+        sender.act("cancel")
+    page = sender.act("beamsend")
+    choices = form_of(page, TRANSFER_PATH + "?handler=choose")
+    expect(choices is not None, "the sender does not offer what to send")
+    sender.act("choose", *checked_boxes(choices[1]), ("action", "continue"))
+    page = sender.act("beamtarget", ("address", "127.0.0.1"), ("port", str(port)))
+    expect(has_form(page, "beamsendnow"), "the sender refused 127.0.0.1 and the published host port")
+    sender.act("beamsendnow", ("code", code), ("confirm", CONFIRM_VALUE))
+    page = settle(sender, lambda p: not has_form(p, "beamcancel"), "the send did not end")
+    return element(page, "status") or ""
+
+
+def container_beam(args):
+    """A container's Beam receive, end to end, with two containers of the image and nothing else: the receiver on Docker's
+    bridge with the web UI's port and the Beam port each published on 127.0.0.1 only, and a sender whose web UI listens on
+    127.0.0.1 only. The sender shares this computer's network namespace, the one place from which a port published on
+    loopback can be reached, and is given 127.0.0.1 alone; the receiver's own namespace is measured: it opens no
+    connection and sends no datagram."""
+    check_image(args.image)
+    work = tempfile.mkdtemp(prefix="campertron-web-smoke-")
+    os.chmod(work, 0o755)
+    folders = {}
+    for name in ("receiver-config", "receiver-cache", "sender-config", "sender-cache"):
+        folders[name] = os.path.join(work, name)
+        if "," in folders[name] or ":" in folders[name]:
+            raise Refused("the temporary folder's path can't be mounted")
+        os.mkdir(folders[name])
+        os.chmod(folders[name], 0o777)
+
+    def mounts(role):
+        return ["--mount", "type=bind,source=%s,target=/config" % folders[role + "-config"],
+                "--mount", "type=bind,source=%s,target=/cache" % folders[role + "-cache"]]
+
+    # what the sender has to send: a settings file and one search, each with this run's own value, which is looked for
+    # afterwards in everything that is kept or shown
+    marker = secret("smoke" + secrets.token_hex(8))
+    with open(os.path.join(folders["sender-config"], "General.yaml"), "w") as file:
+        file.write("# %s\noutputTo: Console\nrefreshRidbDataDayInterval: 30\nautoRefresh: false\n" % marker)
+    with open(os.path.join(folders["sender-config"], marker + ".yaml"), "w") as file:
+        file.write(SMOKE_SEARCH % marker)
+    for name in os.listdir(folders["sender-config"]):
+        os.chmod(os.path.join(folders["sender-config"], name), 0o666)
+    receiver_name = "campertron-web-smoke-" + secrets.token_hex(6)
+    sender_name = "campertron-web-smoke-" + secrets.token_hex(6)
+    sender_port = free_port("127.0.0.1")
+    paths = [work]
+    failure = None
+
+    def logs(name):
+        _, out, err = docker("logs", name, check=False)
+        return out, err
+
+    def running(name):
+        _, state, _ = docker("container", "inspect", "--format", "{{.State.Running}}", name, check=False)
+        return state.strip() == "true"
+
+    def started(name, what, listening):
+        state = wait_ready(lambda: logs(name), lambda: running(name), args.start_timeout, poll=0.5)
+        expect(state == "ready", "%s did not say where it listens within %d seconds" % (what, args.start_timeout))
+        out, err = logs(name)
+        return check_lines(out, err, args.version, "/config", listening(out))
+
+    try:
+        docker("run", "--detach", "--pull", "never", "--name", receiver_name, "--label", "campertron.web-smoke=1", *mounts("receiver"),
+               "--publish", "127.0.0.1::%d" % CONTAINER_PORT, "--publish", "127.0.0.1::%d" % BEAM_CONTAINER_PORT, args.image, "--web")
+        web_port, beam_port = published(receiver_name, CONTAINER_PORT), published(receiver_name, BEAM_CONTAINER_PORT)
+        receiver_lines, receiver_code = started(receiver_name, "the receiver's web UI", lambda out: LISTENING_EVERY_INTERFACE.format(
+            address="[::]" if len(out.splitlines()) > 1 and "http://[::]:" in out.splitlines()[1] else "0.0.0.0", port=CONTAINER_PORT))
+        secret(receiver_code)
+        docker("run", "--detach", "--pull", "never", "--name", sender_name, "--label", "campertron.web-smoke=1", "--network", "host", *mounts("sender"),
+               args.image, "--web", "--listen", "127.0.0.1", "--port", str(sender_port))
+        sender_lines, sender_code = started(sender_name, "the sender's web UI", lambda out: LISTENING_LOOPBACK.format(address="127.0.0.1", port=sender_port))
+        secret(sender_code)
+        _, inspected, _ = docker("container", "inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{.Gateway}} {{end}}", receiver_name)
+        internal = tuple(a for a in inspected.split() if a)
+        expect(len(internal) >= 1, "the receiver's container has no address of its own")
+        hidden = BEAM_NATIVE_WORDS + internal + ("0.0.0.0", "[::]")
+        expect(listeners(receiver_name, BEAM_CONTAINER_PORT) == [], "something listens on the Beam port before a receiver was started")
+        say("Beam start: ok (the receiver on Docker's bridge, its web UI and its Beam port each published on 127.0.0.1 only; the sender's web UI on 127.0.0.1 only; nothing listens on port %d yet)" % BEAM_CONTAINER_PORT)
+
+        receiver, sender = Visitor(web_port, "the receiver"), Visitor(sender_port, "the sender")
+        receiver.set_password_and_sign_in(receiver_code)
+        sender.set_password_and_sign_in(sender_code)
+
+        # the receiver's form: a container's, with nothing of the native one and no address of the container
+        setup = receiver.act("beamreceive")
+        form = form_of(setup, TRANSFER_PATH + "?handler=beamstart")
+        expect(form is not None, "Receive settings by Beam… did not open the receiver's fields")
+        expect(attribute(setup, "beam-receive-address", "value") == "" and attribute(setup, "beam-receive-port", "value") == str(BEAM_CONTAINER_PORT),
+               "the container's receive does not start with an empty address and the host port %d" % BEAM_CONTAINER_PORT)
+        expect('type="radio"' not in form[1] and "<select" not in form[1], "the container's receive offers the native choices")
+        shown = visible_text(setup)
+        expect(not any(word in shown for word in hidden), "the container's receive shows what it must not (a native choice, a bound or an internal address)")
+        say("Beam receive form: ok (the address and the host port only, %d to start with; no native choice, no address of the container)" % BEAM_CONTAINER_PORT)
+
+        listening = receiver.act("beamstart", ("address", "127.0.0.1"), ("port", str(beam_port)))
+        code = element(listening, "beam-code")
+        expect(code is not None and re.match("^" + PAIRING_CODE + "$", code) is not None, "the receiver did not start (no pairing code is shown)")
+        secret(code)
+        expect(element(listening, "beam-where") == BEAM_ADDRESS_LINE.format(address="127.0.0.1")
+               and element(listening, "beam-port-shown") == BEAM_PORT_LINE.format(port=beam_port), "the receiver does not show the advertised address and host port")
+        expect(attribute(listening, "beam-copy-address", "data-copy-text") == "127.0.0.1"
+               and attribute(listening, "beam-copy-port", "data-copy-text") == str(beam_port), "Copy does not copy the advertised address and host port")
+        expect(element(listening, "beam-time-left") == BEAM_TIME_LEFT_LINE, "the receiver does not say that it stops by itself after 10 minutes")
+        shown = visible_text(listening)
+        expect(not any(word in shown for word in hidden), "the listening receiver shows what it must not (a native choice, a bound or an internal address)")
+        expect(str(BEAM_CONTAINER_PORT) in str(beam_port) or str(BEAM_CONTAINER_PORT) not in shown, "the listening receiver shows the container's own port, not the host port")
+        bound = listeners(receiver_name, BEAM_CONTAINER_PORT)
+        expect(len(bound) >= 1 and all(set(address) == {"0"} for address in bound), "the receiver does not listen on port %d inside the container" % BEAM_CONTAINER_PORT)
+        expect(beam_port == BEAM_CONTAINER_PORT or listeners(receiver_name, beam_port) == [], "the receiver listens on the host port, which is not the container's")
+        say("Beam receiver: ok (it listens inside the container on port %d; it shows and copies only 127.0.0.1 and the published host port; it stops by itself after 10 minutes)" % BEAM_CONTAINER_PORT)
+
+        before = sorted(os.listdir(folders["receiver-config"]))
+        expect(BEAM_DELIVERED in send_by_beam(sender, beam_port, code), "the transfer through the published host port was not delivered")
+        arrived = settle(receiver, lambda p: not has_form(p, "beamstop"), "the receiver did not end after the transfer")
+        expect(element(arrived, BEAM_CAME_BY_BEAM_ID) is not None and has_form(arrived, "select"), "what arrived is not offered for the receiver's own import")
+        expect(marker in arrived, "what arrived is not what the sender sent")
+        expect(code not in arrived, "the pairing code is still shown after it was used")
+        expect(sorted(os.listdir(folders["receiver-config"])) == before, "a delivery wrote to the receiver's settings folder before any confirmation")
+        expect(listeners(receiver_name, BEAM_CONTAINER_PORT) == [], "the Beam port still listens after the one transfer")
+        expect(BEAM_DELIVERED not in send_by_beam(sender, beam_port, code), "a second transfer was delivered to a receiver that takes one")
+        receiver.act("cancel")
+        expect(sorted(os.listdir(folders["receiver-config"])) == before, "what arrived was written without a confirmation")
+        say("Beam transfer: ok (paired and delivered through the published host port; one transfer only, then the listener closed; nothing written without the receiver's confirmation)")
+
+        # a second receiver, stopped by its person: the listener closes
+        receiver.act("beamreceive")
+        listening = receiver.act("beamstart", ("address", "127.0.0.1"), ("port", str(beam_port)))
+        second = element(listening, "beam-code")
+        expect(second is not None and re.match("^" + PAIRING_CODE + "$", second) is not None and second != code, "a second receiver did not start with a code of its own")
+        secret(second)
+        expect(listeners(receiver_name, BEAM_CONTAINER_PORT) != [], "the second receiver does not listen")
+        receiver.act("beamstop")
+        stopped = settle(receiver, lambda p: not has_form(p, "beamstop"), "the receiver did not stop")
+        expect(BEAM_STOPPED in (element(stopped, "status") or ""), "the stopped receiver does not say that it stopped and that nothing was changed")
+        expect(listeners(receiver_name, BEAM_CONTAINER_PORT) == [], "the Beam port still listens after Stop the receiver")
+        opened, datagrams = counters(receiver_name)
+        expect(opened == 0 and datagrams == 0, "the receiver's container opened a connection or sent a datagram of its own (nothing may leave it)")
+        say("Beam stop: ok (Stop the receiver closed the listener; the receiver's container opened no connection and sent no datagram, so it looked up no name)")
+
+        for name, what, lines in ((receiver_name, "the receiver's", receiver_lines), (sender_name, "the sender's", sender_lines)):
+            docker("stop", "--time", str(int(args.stop_timeout)), name, timeout=args.stop_timeout + 60)
+            _, ended, _ = docker("container", "inspect", "--format", "{{.State.Running}} {{.State.ExitCode}} {{.State.OOMKilled}}", name)
+            expect(ended.split() == ["false", "0", "false"], "%s web UI did not stop with exit code 0 (docker stop sends SIGTERM)" % what)
+            out, err = logs(name)
+            check_stopped(out, err, lines)
+            expect(not any(value in out or value in err for value in (code, second, marker)), "%s console output holds a pairing code or a transferred value" % what)
+        for port in (web_port, beam_port, sender_port):
+            expect(not port_open("127.0.0.1", port), "port %d still listens after the containers stopped" % port)
+        expect(sorted(os.listdir(folders["receiver-config"])) == before, "the receiver's settings folder changed")
+        expect(os.listdir(folders["receiver-cache"]) == [] and os.listdir(folders["sender-cache"]) == [], "a cache folder is not empty")
+        expect(not any(value in line for value in SECRETS for line in SHOWN), "the smoke test's own lines hold a code, a password, a cookie or a transferred value")
+        say("Beam end: ok (both web UIs stopped with exit code 0 and nothing but \"%s\" more; every port closed; no code, password, cookie or transferred value in any line)" % STOPPED_LINE)
+    except Failed as error:
+        failure = error
+    finally:
+        problems = []
+        for name in (receiver_name, sender_name):
+            if docker("container", "inspect", name, check=False)[0] == 0:
+                if failure is not None:
+                    out, err = docker("logs", name, check=False)[1:]
+                    print("web-smoke: a container's standard output (codes and folders removed):\n" + tail(out, paths), flush=True)
+                    print("web-smoke: its standard error:\n" + tail(err, paths), flush=True)
+                try:
+                    docker("rm", "--force", name, check=False)
+                    if docker("container", "inspect", name, check=False)[0] == 0:
+                        problems.append("a container of the smoke test could not be removed")
+                except Failed as error:
+                    problems.append(str(error))
+        try:
+            # the files a container's user wrote, removed by that user (the host's user may not)
+            for role in ("receiver", "sender"):
+                docker("run", "--rm", "--pull", "never", "--network", "none", *mounts(role), "--entrypoint", "find", args.image,
+                       "/config", "/cache", "-mindepth", "1", "-delete", check=False)
+            remove_tree(work)
+        except (Failed, OSError) as error:
+            problems.append("the cleanup failed (%s)" % (error if isinstance(error, Failed) else type(error).__name__))
+        if problems:
+            failure = Failed(("%s; and " % failure if failure else "") + "; ".join(problems))
+    if failure is not None:
+        raise failure
 
 
 def main(argv=None, signals=True):
@@ -1125,6 +1535,7 @@ def main(argv=None, signals=True):
     for name in ("SIGTERM", "SIGHUP"):
         if signals and hasattr(signal, name):
             signal.signal(getattr(signal, name), interrupted)
+    del SECRETS[:], SHOWN[:]
     try:
         args = parse(sys.argv[1:] if argv is None else argv)
         (native if args.mode == "native" else container)(args)

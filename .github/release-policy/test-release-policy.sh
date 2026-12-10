@@ -295,7 +295,14 @@ expect_eq "Dockerfile: the image description is the approved one (email or ntfy,
 # after D165's change); a changed instruction, base image, port, user, entrypoint or another label changes it, and whoever
 # changes one on purpose records the new digest here.
 dockerfile_instructions() { grep -vE '^[[:space:]]*(LABEL[[:space:]]+)?org\.opencontainers\.image\.description=|^[[:space:]]*#|^[[:space:]]*$' "$1" | sha256sum | cut -d' ' -f1; }
-expect_eq "Dockerfile: no instruction but the description's line differs from the approved file" "04fa49c3409cc33333e2c1d9420c5d437bd18b18fc5f4a92b794128914952fc7" "$(dockerfile_instructions "$here_root/CampertronConsole/Dockerfile")"
+# Since v0.6.1 (D188) the approved file has one instruction more, `EXPOSE 8791`, the Beam port a container's receiver listens
+# on: the digest below is the new file's, and without that one line the file still has the digest approved before it, so
+# nothing else changed (no base image, user, entrypoint, label, layer or other port).
+expect_eq "Dockerfile: no instruction but the description's line differs from the approved file" "c3d66986b2ef6f99d4ec45a7ed9efd27eba0c6707a550be96fc8ff42d1255f7e" "$(dockerfile_instructions "$here_root/CampertronConsole/Dockerfile")"
+grep -vxF 'EXPOSE 8791' "$here_root/CampertronConsole/Dockerfile" > "$work/Dockerfile.before-d188"
+expect_eq "Dockerfile: D188 added the one line EXPOSE 8791 and nothing else (without it the instructions are the ones approved before)" "04fa49c3409cc33333e2c1d9420c5d437bd18b18fc5f4a92b794128914952fc7" "$(dockerfile_instructions "$work/Dockerfile.before-d188")"
+[ "$(grep -E '^[[:space:]]*EXPOSE' "$here_root/CampertronConsole/Dockerfile" | tr '\n' '|')" = 'EXPOSE 8790|EXPOSE 8791|' ]
+expect_rc "Dockerfile: it documents exactly the web UI's port 8790 and the Beam port 8791, each on its own line, and no other port" 0 $?
 inst_case() { # description sed-expression: a changed instruction must change the digest
   sed "$2" "$here_root/CampertronConsole/Dockerfile" > "$work/Dockerfile.t"
   [ "$(dockerfile_instructions "$work/Dockerfile.t")" != "$(dockerfile_instructions "$here_root/CampertronConsole/Dockerfile")" ]; expect_rc "Dockerfile: the instructions' digest changes with: $1" 0 $?
@@ -1949,7 +1956,7 @@ rc=$?; expect_rc "workflow structure: the Windows CI job runs every Beam test cl
 python3 -I "$here/test-web-smoke.py" > "$work/web-smoke-tests.txt" 2>&1; rc=$?
 tail -n 3 "$work/web-smoke-tests.txt" | sed 's/^/      /'
 [ "$rc" -eq 0 ] || cat "$work/web-smoke-tests.txt"
-expect_rc "web smoke harness: its unit tests pass (input safety, start, HTTP checks, cleanup, platform wrappers, container)" 0 "$rc"
+expect_rc "web smoke harness: its unit tests pass (input safety, start, HTTP checks, cleanup, platform wrappers, container, a container's Beam receive)" 0 "$rc"
 
 web_step_of() { # job step-name -> the step's lines in that job (name to the next step)
   workflow_job "$1" | awk -v n="      - name: $2" '$0 == n {f = 1; print; next} f && /^      - name: / {exit} f {print}'; }
@@ -2035,7 +2042,36 @@ for spec in "Container web mode smoke test|campertron-smoke:local" "Container we
   web_docker "$name" "$image" FAKE_DOCKER=publish-all; rc=$?
   { [ "$rc" -ne 0 ] && grep -q 'published beyond this computer' "$work/step.txt"; }
   expect_rc "workflow container web step ($image): a port published on every interface fails" 0 $?
+  # v0.6.1 (D188): the same step goes on to a container's Beam receive, always; no step, option or variable leaves it out
+  web_docker "$name" "$image"; rc=$?
+  { [ "$rc" -eq 0 ] && [ "$(grep -c '^web-smoke: Beam \(start\|receive form\|receiver\|transfer\|stop\|end\): ok ' "$work/step.txt")" = 6 ] \
+    && grep -q '^web-smoke: image: ok (it exposes 8790/tcp and 8791/tcp and no other port' "$work/step.txt" \
+    && grep -q '"--publish", "127.0.0.1::8790", "--publish", "127.0.0.1::8791", "'"$image"'", "--web"' "$work/docker-state/calls.jsonl" \
+    && grep -q '"--network", "host", .*"'"$image"'", "--web", "--listen", "127.0.0.1", "--port", "[0-9]*"\]' "$work/docker-state/calls.jsonl" \
+    && ! grep -qE '"(0\.0\.0\.0|\[::\]|::):' "$work/docker-state/calls.jsonl" && ! grep -qF "$(cat "$work/web-state/beam-code")" "$work/step.txt" \
+    && ! grep -qE "$web_code|smoke[0-9a-f]{16}|tok[0-9a-f]{24}|campertron-session-" "$work/step.txt" && ! ls "$work/docker-state" | grep -q '\.\(json\|beam\)$'; }
+  expect_rc "workflow container web step ($image): it goes on to a container's Beam receive through ports published on 127.0.0.1 only, and its log holds no code, token, cookie or transferred value" 0 $?
+  web_docker "$name" "$image" FAKE_DOCKER=no-beam-expose; rc=$?
+  { [ "$rc" -ne 0 ] && grep -q '^::error::Web mode smoke test failed: the image does not expose exactly 8790/tcp and 8791/tcp' "$work/step.txt"; }
+  expect_rc "workflow container web step ($image): an image that does not expose the Beam port fails the step" 0 $?
+  web_docker "$name" "$image" FAKE_DOCKER=beam-publish-all; rc=$?
+  { [ "$rc" -ne 0 ] && grep -q 'port 8791 is published beyond this computer' "$work/step.txt"; }
+  expect_rc "workflow container web step ($image): a Beam port published beyond loopback fails the step" 0 $?
+  web_docker "$name" "$image" FAKE_WEB=beam-shows-bound; rc=$?
+  { [ "$rc" -ne 0 ] && grep -q 'the receiver does not show the advertised address and host port' "$work/step.txt"; }
+  expect_rc "workflow container web step ($image): a receiver that shows its bound endpoint fails the step" 0 $?
+  web_docker "$name" "$image" FAKE_WEB=beam-survives-stop; rc=$?
+  { [ "$rc" -ne 0 ] && grep -q 'the Beam port still listens after Stop the receiver' "$work/step.txt" && ! ls "$work/docker-state" | grep -q '\.json$'; }
+  expect_rc "workflow container web step ($image): a Beam listener that survives the stop fails the step, and its containers are removed" 0 $?
+  web_docker "$name" "$image" FAKE_DOCKER=opened-connection; rc=$?
+  { [ "$rc" -ne 0 ] && grep -q 'opened a connection or sent a datagram of its own' "$work/step.txt"; }
+  expect_rc "workflow container web step ($image): a receiver's container that opens a connection of its own fails the step" 0 $?
 done
+{ ! grep -qE 'BEAM|beam' <<< "$(workflow_job docker | grep -F 'web-smoke.py')$(workflow_job container-smoke | grep -F 'web-smoke.py')" \
+  && grep -qxF '    container_beam(args)' "$here/web-smoke.py" && [ "$(grep -c 'container_beam(' "$here/web-smoke.py")" = 2 ] \
+  && ! sed -n '/^def container_beam(args):/,/^def main(/p' "$here/web-smoke.py" | grep -qE 'environ|getenv|"pull"|"push"|"build"|--privileged|0\.0\.0\.0::' \
+  && [ "$(sed -n '/^def container_beam(args):/,/^def main(/p' "$here/web-smoke.py" | grep -o -- '"--publish", "[^"]*"' | sort -u)" = '"--publish", "127.0.0.1::%d"' ]; }
+expect_rc "workflow structure: container mode's Beam receive is unconditional (called once, by container mode; no option, variable, pull, push or build), and the steps name no switch for it" 0 $?
 
 # The console package must hold the web UI (every platform, linux-arm included, which nothing runs).
 pkg_contents() { # app rid [file to leave out] -> runs "Check package contents" on a fixture package
