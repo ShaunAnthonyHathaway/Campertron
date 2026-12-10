@@ -66,13 +66,16 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Er50, Does.EndWith(" D189 (§GQ): Send asks where the receiver is; nothing listed or saved."));
             Assert.That(Er50.Length, Is.LessThanOrEqualTo(1_000));
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D189 and R1 to R8;").And.Contain("candidate plan; its evidence: records §GM to §GQ |")
-                .And.Contain("its library, its adapters, its readiness; D189's Send step)").And.Contain("§GQ (the Send step); decisions D148, D150, D151, D154, D184, D187 to D189;")
-                .And.Contain("New records take the next free label: decisions D190, technical debt TD-88, open questions #68, validation records §GR, §GS and so on"));
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D189 and R1 to R8;"));
+            // the two rows as this pull request wrote them, moved unchanged to §GR when the revalidation replaced them; the labels
+            // after §GR's
+            Assert.That(PublicationTests.MovedGR("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GQ |"));
+            Assert.That(PublicationTests.MovedGR("The router's task routing: `v0.6.1`"), Does.Contain("its library, its adapters, its readiness; D189's Send step)").And.Contain("§GQ (the Send step); decisions D148, D150, D151, D154, D184, D187 to D189;"));
+            Assert.That(Router, Does.Contain("New records take the next free label: decisions D190, technical debt TD-88, open questions #68, validation records §GS, §GT and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GQ in `validation/`").And.Contain("decisions D1 to D189 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GR, §GS and so on; D190;")
+            Assert.That(History, Does.Contain("§BA to §GR in `validation/`").And.Contain("decisions D1 to D189 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GS, §GT and so on; D190;")
                 .And.Contain("| §GQ, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced on 2026-12-10 UTC at its end"));
-            Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Contain("\n### GQ. `v0.6.1`'s Send settings by Beam correction: where the receiving Campertron is (D189), with PR #240's completion and candidate #240\n").And.Not.Contain("\n### GR."));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Contain("\n### GQ. `v0.6.1`'s Send settings by Beam correction: where the receiving Campertron is (D189), with PR #240's completion and candidate #240\n"));
             // the business rules and the plan say the Send step only: the receive and protocol 1 are unchanged
             Assert.That(Read("docs", "ai-context", "business-rules-settings.md"), Does.Contain("**The send's destination** (D189, `v0.6.1`, §GQ; `BeamSendDestination`, `BeamSendDestinations`)"));
             string Plan = Read("docs", "ai-context", "v0.6.1-plan.md");
@@ -151,22 +154,26 @@ namespace CampertronUnitTests.function.Base
         {
             string Now = Current();
             string Position = Part(Now, "Roadmap position");
-            string Authorized = Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
+            // the lines as this pull request wrote them, moved unchanged to §GR when the revalidation replaced them
+            string[] Lines = PublicationTests.MovedGR("Roadmap position: authorized now").Split('\n');
+            string Authorized = Lines.Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
             Assert.That(Authorized, Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-10 UTC, after candidate #240's personal test): `v0.6.1`'s Send settings by Beam correction alone (D189), with its tests, documents, record §GQ, checks, merge, post-merge check and cleanup; then stop."));
             Assert.That(Regex.IsMatch(Authorized, @"\b(tag|publication|publish|GHCR|release candidate|dispatch|new candidate)\b", Loose), Is.False, "the authorized line names the correction only");
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
-            foreach (string Closed in new[] { "a candidate,", "a manual dispatch", "a rerun", "a tag", "a release", "a publication", "a GHCR tag's move", "a site change or deployment", "a change of `campertron-unraid`",
-                "of the Unraid server, of the portal or of the GitHub App", "Validate or Scan", "a submission", "a forum post", "discovery, a saved receiver, name resolution", "`v0.7.0` or later work and an announcement" })
+            foreach (string NotAuthorized in new[] { Lines.Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)), Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)) })
             {
-                Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
+                foreach (string Closed in new[] { "a candidate,", "a manual dispatch", "a rerun", "a tag", "a release", "a publication", "a GHCR tag's move", "a site change or deployment", "a change of `campertron-unraid`",
+                    "of the Unraid server, of the portal or of the GitHub App", "Validate or Scan", "a submission", "a forum post", "discovery, a saved receiver, name resolution", "`v0.7.0` or later work and an announcement" })
+                {
+                    Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
+                }
             }
-            Assert.That(Position, Does.Contain("  **Its candidate #240 is superseded** (D189, §GQ):").And.Contain("in its personal test the container's receive form passed and the Send settings by Beam step failed its usability review, which stopped the test (PT02 onward not run). D189 corrects that step in all three interfaces; a new candidate is required.")
-                .And.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report; then the readiness revalidated and the maintainer's separate approval of a new candidate's dispatch"));
+            Assert.That(PublicationTests.MovedGR("Roadmap position: candidate #240 superseded"), Does.Contain("  **Its candidate #240 is superseded** (D189, §GQ):").And.Contain("in its personal test the container's receive form passed and the Send settings by Beam step failed its usability review, which stopped the test (PT02 onward not run). D189 corrects that step in all three interfaces; a new candidate is required."));
+            Assert.That(PublicationTests.MovedGR("Roadmap position: next"), Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report; then the readiness revalidated and the maintainer's separate approval of a new candidate's dispatch"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
             Assert.That(Part(Now, "Release blockers"), Does.Contain("- `v0.6.1`'s candidate #240 is superseded by D189's Send correction (§GQ): a new candidate is required.").And.Contain("a later candidate needs the maintainer's personal tests unless they are waived again, explicitly and for it."));
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
-            Assert.That(Part(Now, "Roadmap boundaries"), Does.Contain("and D189's Send correction (§GQ) merged, its readiness assessed (§GP), its candidate #240 superseded, nothing of it published;"));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("D189's This computer: proven natively, refused in a container by a namespace probe, not tried in a bridge container; no person has used the corrected Send step."));
+            Assert.That(PublicationTests.MovedGR("Roadmap boundaries: `v0.6.1`"), Does.Contain("and D189's Send correction (§GQ) merged, its readiness assessed (§GP), its candidate #240 superseded, nothing of it published;"));
+            Assert.That(PublicationTests.MovedGR("Open risks: the Unraid milestone and container Beam"), Does.Contain("D189's This computer: proven natively, refused in a container by a namespace probe, not tried in a bridge container; no person has used the corrected Send step."));
         }
 
         [Test]
@@ -178,18 +185,21 @@ namespace CampertronUnitTests.function.Base
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_600), "at least the margin §GP left (3,667), less a little for the line this pull request adds to the list");
             Assert.That(Total, Is.LessThanOrEqualTo(122_333), "the Send correction's state added to a core no larger than §GP left it");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             string Record_ = Record();
             string Headroom = Record_.Split('\n').Single(L => L.StartsWith("**The core's headroom** [V]:", StringComparison.Ordinal));
             Assert.That(Headroom, Does.Contain("the always-loaded core was 122,333 characters before this pull request (`CLAUDE.md` 44,789, the router 49,829, `current-state.md` 27,715)")
-                .And.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+                // (as the core was after this pull request; since §GR the core is the revalidation's, which V061RevalidationTests reads)
+                .And.Contain("is 122,305 after it (44,790, 49,896 and 27,619)")
+                .And.Contain("3,695 below the tests' cap of 126,000, 7,695 below the policy's warning at 130,000 and 17,695 below its limit of 140,000"));
             // the blocks it moved or replaced are the text it says, each with its line, bytes and SHA-256 as it stood at fcb4e91
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(14), "§GQ holds eleven blocks of the current state, two rows of the router and one line of CLAUDE.md");
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(11));
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./README\.md`, the router\*\* \(").Count, Is.EqualTo(2));
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./\.\./\.\./CLAUDE\.md`\*\* \(").Count, Is.EqualTo(1));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|this line's|this section's former text): [^\n]*§GQ\b", Loose).Count, Is.GreaterThanOrEqualTo(8), "each rewritten place names §GQ");
+            // (since §GR a place may name a range that holds §GQ, such as "§GM to §GQ")
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|this line's|this section's former text): [^\n]*(§GQ\b|§G[A-P] to §G[Q-Z]\b)", Loose).Count, Is.GreaterThanOrEqualTo(7), "each rewritten place names §GQ");
+            // (the eighth, the top's Last verified, names §GR since it, and §GR keeps it as it named §GQ)
+            Assert.That(PublicationTests.MovedGR("The top: Last verified"), Does.Contain("former text: §GQ)."));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md")), Is.LessThan(250_000));
         }
 
