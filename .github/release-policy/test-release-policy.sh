@@ -525,7 +525,7 @@ fx_image() { # LAYOUT ARCH -> descriptor (with platform) of one image: base laye
   done
   jq -n --arg arch "$(fxv "cfgarch_$arch" "$arch")" --arg user "$(fxv user app)" --arg dn "$(fxv "dotnet_$arch" 11.0.0)" \
     --arg v "$(fxv label_version "$oci_ver")" --arg r "$(fxv label_revision "$oci_rev")" --arg s "$(fxv label_source "$oci_src")" --argjson diffs "$diffs" \
-    --argjson ports "$(fxv ports '{"8790/tcp":{}}')" --argjson cmd "$(fxv cmd null)" \
+    --argjson ports "$(fxv ports '{"8790/tcp":{},"8791/tcp":{}}')" --argjson cmd "$(fxv cmd null)" \
     '{architecture: $arch, os: "linux", config: {User: $user, Env: ["PATH=/usr/bin", ("DOTNET_VERSION=" + $dn)], Entrypoint: ["dotnet", "CampertronConsole.dll"],
       Cmd: $cmd, ExposedPorts: $ports,
       Labels: {"org.opencontainers.image.version": $v, "org.opencontainers.image.revision": $r, "org.opencontainers.image.source": $s}},
@@ -631,8 +631,11 @@ oci_case "revision label mismatch rejected"                    nonzero "image.re
 oci_case "source label mismatch rejected"                      nonzero "image.source" label_source=https://github.com/someone/else
 oci_case "root user rejected"                                  nonzero "user is 'root'" user=root
 oci_case "image without the web UI's assembly rejected"        nonzero "linux/arm64: /app/CampertronWeb.dll is missing" noweb_arm64=1
-oci_case "image that does not expose the web UI's port rejected" nonzero "the exposed ports are \[\], expected only 8790/tcp" ports='{}'
-oci_case "image that exposes another port too rejected"        nonzero "expected only 8790/tcp" ports='{"8080/tcp":{},"8790/tcp":{}}'
+oci_case "image that exposes no port rejected"                   nonzero "the exposed ports are \[\], expected only 8790/tcp and 8791/tcp" ports='{}'
+oci_case "image that does not expose the web UI's port rejected" nonzero 'the exposed ports are \["8791/tcp"\], expected only 8790/tcp and 8791/tcp' ports='{"8791/tcp":{}}'
+# since v0.6.1 (D188) the image documents Beam's container port too: the image as it was before, with the web UI's port alone, is refused
+oci_case "image that does not expose Beam's container port rejected" nonzero 'the exposed ports are \["8790/tcp"\], expected only 8790/tcp and 8791/tcp' ports='{"8790/tcp":{}}'
+oci_case "image that exposes another port too rejected"          nonzero "expected only 8790/tcp and 8791/tcp" ports='{"8080/tcp":{},"8790/tcp":{},"8791/tcp":{}}'
 oci_case "image whose default command is web mode rejected"    nonzero "the default command is \[\"--web\"\], expected none" cmd='["--web"]'
 oci_case "Ubuntu other than 26.04 rejected"                    nonzero "expected Ubuntu 26.04" ubuntu=24.04
 oci_case "amd64 native SQLite of another architecture rejected" nonzero "linux/amd64: /app/libe_sqlite3.so is aarch64" elf_amd64=aarch64
