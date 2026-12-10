@@ -19,7 +19,7 @@ By default it listens on port 8790 on **every network interface**, so other devi
 
 - `--listen <address>`: where to listen. `--listen 127.0.0.1` (or `--listen localhost`) keeps it to this computer. Write one IP address (IPv4, or IPv6 without brackets) or `localhost`.
 - `--port <port>`: the port, 1 to 65535; the default is 8790.
-- Both can also be written with an equals sign: `--listen=127.0.0.1`, `--port=8791`.
+- Both can also be written with an equals sign: `--listen=127.0.0.1`, `--port=8795`.
 
 A command line with `--web`, `--healthcheck`, `--listen` or `--port` is checked as a whole before anything starts: a wrong value, an unknown argument, an argument given twice, or `--web` together with `--healthcheck` writes one error with the usage line and exits with code 1. If web mode can't start (for example, the port is in use or `Web.yaml` has an error), it says why and exits with code 1.
 
@@ -143,7 +143,7 @@ The port is set only with `--port`, and the password only in the web UI.
 `CampertronConsole --healthcheck` asks a running web UI on this computer whether it answers, within 5 seconds. It writes "Campertron's web UI answers." and exits with code 0, or "Campertron's web UI does not answer." and exits with code 1. Give it the same `--listen` and `--port` as web mode if you changed them:
 
 ```sh
-./CampertronConsole --healthcheck --port 8791
+./CampertronConsole --healthcheck --port 8795
 ```
 
 It uses the address `/healthz`, which answers `ok` without a password and says nothing else. It only shows that the web UI is up; whether the Monitoring runs is on the **Monitoring** page. [Docker](docker.md#the-web-ui) shows it as a container's health check.
