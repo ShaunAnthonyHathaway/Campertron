@@ -327,7 +327,9 @@ namespace CampertronUnitTests.function.Base
             // the current state: the site's update made; until §GK its deployment was owed to the next record, since it the
             // deployment is that record's (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads it); no Pages run named
             string Current = Read("docs", "ai-context", "current-state.md");
-            Assert.That(Current, Does.Contain("Since §GJ `site/` names `v0.6.0` too").And.Contain("PR #235's, with its Pages deployment, in §GK;"));
+            // (since §GO the account is one short sentence; the text it replaced is in §GO)
+            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("PR #235's, with its Pages deployment, in §GK;"));
+            Assert.That(PublicationTests.MovedGO("§Changes on `master` since `v0.6.0`: README and site, and Website sync"), Does.Contain("Since §GJ `site/` names `v0.6.0` too"));
             Assert.That(Regex.IsMatch(Current, @"\bPages (run )?#([5-9]|\d{2,})\b"), Is.False, "no later Pages run named");
             Assert.That(Regex.IsMatch(Current, @"PR #235's?[^.;\n]*\bowed\b"), Is.False, "PR #235's deployment is no longer owed");
             Assert.That(PublicationTests.MovedGL("§Changes on `master` since `v0.6.0`: the merges line and the README and site line"), Does.Contain("PR #235's, with its Pages deployment, is owed to the next record."));
@@ -799,7 +801,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublishedGk, Does.Contain("`977474d17a5f20369d145517d90e351f92ff966f`").And.Contain("474459389 Latest, immutable").And.Contain("`ae86ecf48123bed66cd71b4d1f485e67fd7845cedb331bc152d363e54e4728cb`")
                 .And.Contain("`sha256:5d5dcad211729a990763395a4be3d97fdff3de055fdc3cdf02de4da255e94b58`").And.Contain("no manual dispatch or rerun").And.Contain("No Unraid work was done with it, and nothing was announced."));
             Assert.That(string.Join("\n", Gk), Does.Contain("the negative controls WJ01 to WJ23 (§GJ) were each detected").And.Contain("is deleted locally and remotely and the references pruned"));
-            Assert.That(Current, Does.Contain("its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK)").And.Contain("PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s."));
+            // (since §GO the current state says it in one short sentence; the text it replaced is in §GO)
+            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK)").And.Contain("Website sync is met for every published release up to `v0.6.0` (PR #235, §GJ)."));
+            Assert.That(PublicationTests.MovedGO("§Changes on `master` since `v0.6.0`: README and site, and Website sync"), Does.Contain("its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK)").And.Contain("PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s."));
         }
     }
 }

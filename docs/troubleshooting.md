@@ -30,7 +30,7 @@ When the operating system refuses a save, the form names the file and one of six
 
 | The form says | What to check |
 |---|---|
-| "The operating system did not allow Campertron to read or write *the file*. Check the permissions of the file and of its folder." | Whether the user that runs Campertron may write the settings folder and the file. Give that user access; don't open the folder to every user, because it can hold your email password. In Docker, the folders must be writable for user ID 1654. |
+| "The operating system did not allow Campertron to read or write *the file*. Check the permissions of the file and of its folder." | Whether the user that runs Campertron may write the settings folder and the file. Give that user access; don't open the folder to every user, because it can hold your email password. In Docker, the folders must be writable for the user the container runs as: user ID 1654, unless you chose another ([Docker](docker.md#the-folders)). |
 | "*The file* or its folder could not be found." | Whether the settings folder still exists, for example a removed drive or an unmounted container folder. |
 | "The path of *the file* is too long for the operating system." | A shorter name for the search file. |
 | "There is not enough free space, or the disk quota is used up, where *the file* is kept." | Free space where the settings folder is. |
@@ -79,7 +79,7 @@ When the operating system refuses a save, the form names the file and one of six
 
 **"Manual recovery needed."** An import failed and could not put everything back. The message names the files. The folder `Campertron.transfer.backup` in the settings folder holds the earlier settings without their passwords and topic: restore the files you need from it and enter the passwords and the topic again.
 
-**Beam can't connect.** Most often the receiver stopped waiting, listens on **This computer only**, or a firewall on the receiving computer blocks its port. [If Beam can't connect](transfer.md#if-beam-cant-connect) shows how to tell them apart, and [Firewalls](transfer.md#firewalls) how to allow the port narrowly. Export and Import always work as the fallback.
+**Beam can't connect.** Most often the receiver stopped waiting, listens on **This computer only**, or a firewall on the receiving computer blocks its port. With a receiver in a container, check that the container publishes its Beam port (8791 inside the container), that the address at the sender is the one of the computer that runs the container, not the container's own, and that the port at the sender is the host port you mapped ([Docker](docker.md#beam-in-a-container)). [If Beam can't connect](transfer.md#if-beam-cant-connect) shows how to tell them apart, and [Firewalls](transfer.md#firewalls) how to allow the port narrowly. Export and Import always work as the fallback.
 
 ## The web UI
 
@@ -124,7 +124,8 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 **Transfers**
 
 - An import that is interrupted by a crash or a power cut leaves each file complete, old or new, but nothing repairs the set afterwards. The backup folder helps you put it right by hand.
-- Between two computers, Beam was tested only with Linux and Windows; not with macOS, two Linux or two Windows computers, a router between networks, a VPN or a container receiving through a published port.
+- Between two computers, Beam was tested only with Linux and Windows; not with macOS, two Linux or two Windows computers, a router between networks, a VPN or a container receiving from another computer.
+- In a container, Campertron can't see which host port is mapped to its Beam port and doesn't test the address you give a receiver: a wrong one shows only when the sender can't connect.
 - The receiving computer's firewall must allow Beam's port; Campertron never changes a firewall.
 - Beam needs an IP address you type; it doesn't find receivers and doesn't use names.
 

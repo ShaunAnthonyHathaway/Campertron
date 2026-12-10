@@ -828,6 +828,9 @@ OCI_UBUNTU_VERSION_ID="26.04"
 OCI_APP_FILES="CampertronConsole.dll CampertronConsole.deps.json CampertronConsole.runtimeconfig.json CampertronConsole.pdb CampertronLibrary.dll CampertronLibrary.pdb CampertronWeb.dll libe_sqlite3.so"
 # the web UI's port (decisions D85 and D92): the image documents it with EXPOSE; nothing listens unless the container is started with --web
 OCI_WEB_PORT="8790/tcp"
+# Beam's container port (decision D188, v0.6.1): the image documents it with EXPOSE too; nothing listens on it unless a person
+# starts a receiver in the container, and a sender reaches it only through a host port that is published deliberately
+OCI_BEAM_PORT="8791/tcp"
 OCI_INDEX_TYPE="application/vnd.oci.image.index.v1+json"
 OCI_MANIFEST_TYPE="application/vnd.oci.image.manifest.v1+json"
 OCI_CONFIG_TYPE="application/vnd.oci.image.config.v1+json"
@@ -990,11 +993,11 @@ check_oci_image() (
     jq -e '.config.Entrypoint == ["dotnet", "CampertronConsole.dll"]' "$cfg" > /dev/null \
       || { _oci_fail "linux/$arch: the entrypoint is $(jq -c '.config.Entrypoint' "$cfg"), expected dotnet CampertronConsole.dll"; exit 1; }
     # web mode is opt-in (D85): the default command stays empty, so the image's default is the headless monitoring, and
-    # the web UI's port is the only one the image documents
+    # the web UI's port and, since D188, Beam's container port are the only ones the image documents
     jq -e '(.config.Cmd // []) == []' "$cfg" > /dev/null \
       || { _oci_fail "linux/$arch: the default command is $(jq -c '.config.Cmd' "$cfg"), expected none (web mode is opt-in)"; exit 1; }
-    jq -e --arg p "$OCI_WEB_PORT" '((.config.ExposedPorts // {}) | keys) == [$p]' "$cfg" > /dev/null \
-      || { _oci_fail "linux/$arch: the exposed ports are $(jq -c '(.config.ExposedPorts // {}) | keys' "$cfg"), expected only $OCI_WEB_PORT"; exit 1; }
+    jq -e --arg w "$OCI_WEB_PORT" --arg b "$OCI_BEAM_PORT" '((.config.ExposedPorts // {}) | keys | sort) == ([$w, $b] | sort)' "$cfg" > /dev/null \
+      || { _oci_fail "linux/$arch: the exposed ports are $(jq -c '(.config.ExposedPorts // {}) | keys' "$cfg"), expected only $OCI_WEB_PORT and $OCI_BEAM_PORT"; exit 1; }
     dotnet="$(jq -r '[.config.Env[]? | select(startswith("DOTNET_VERSION="))] | if length == 1 then .[0][15:] else "" end' "$cfg")"
     [[ "$dotnet" =~ ^${DOTNET_MAJOR_REQUIRED}\.[0-9]+\.[0-9]+$ ]] || { _oci_fail "linux/$arch: DOTNET_VERSION is '$dotnet', expected $DOTNET_MAJOR_REQUIRED.x"; exit 1; }
     for label in "version=$version" "revision=$revision" "source=$source"; do

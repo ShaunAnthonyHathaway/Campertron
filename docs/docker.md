@@ -13,9 +13,9 @@ The container has two modes:
 The container needs two folders from your computer, and refuses to start without them:
 
 - `/config`, the settings folder: your settings, searches, `Camp.History` and the campground data. Back it up. Everything Campertron remembers is here; the container itself keeps nothing.
-- `/cache`, the cache: a refresh of the campground data downloads into it and needs about 1.15 GB free while it runs.
+- `/cache`, the cache: every search and every check of the Monitoring keep what they read about a campground here, and a refresh of the campground data downloads into it and needs about 1.15 GB free while it runs. It is used all the time, not only during a refresh.
 
-The container runs as user ID 1654, so make the folders writable for it:
+A container you start yourself runs as user ID 1654 (the image's own user), so make the folders writable for it:
 
 ```sh
 mkdir -p ~/campertron/config ~/campertron/cache
@@ -24,7 +24,9 @@ chmod -R a+rwX ~/campertron
 
 `chmod a+rwX` lets every user of the computer read and write them, and the settings folder can hold your email password and ntfy topic. On a computer you share, give only user ID 1654 access instead, for example `setfacl -R -m u:1654:rwX ~/campertron` (or `sudo chown -R 1654 ~/campertron`).
 
-A read-only root filesystem works only as far as `/config` and `/cache` stay writable: Campertron writes its settings, its history, its lock files and the campground data there. Running the container that way was not part of the tests.
+Another user works too, when both folders and everything already in them are writable for it: `--user 99:100`, for example, fits the folders Unraid creates ([Unraid](#unraid)). The two are not interchangeable. Folders written by one user are refused by the other, with one error at the start, until you change their owner.
+
+A read-only root filesystem works only as far as `/config` and `/cache` stay writable: Campertron writes its settings, its history, its lock files and the campground data there. Give it a writable `/tmp` too, for example `--tmpfs /tmp`: without one the campground data is prepared without Campertron's index, because the database's temporary files need `/tmp`. Campertron goes on without the index; nothing is damaged. Running the container that way is not part of the automated tests.
 
 ## The web UI
 
@@ -84,19 +86,25 @@ Don't run this container and a web UI container on the same `/config` at the sam
 | Port | Used by | Published by default |
 |---|---|---|
 | 8790 | the web UI, with `--web` | no: you publish it (`--publish`) |
-| 8791 (recommended; you choose) | a Beam receiver, only while one is on | no: you publish it deliberately |
+| 8791 | a Beam receiver, only while one is on | no: you publish it deliberately |
 
-Nothing listens in the default Monitoring mode.
+The image names both ports, which publishes neither. Nothing listens in the default Monitoring mode, and nothing listens on 8791 unless you started a receiver.
 
 ### Beam in a container
 
-Sending by Beam from a container needs no port. Receiving from another computer needs three deliberate steps, because inside a container **This computer only** is the container itself:
+Sending by Beam from a container needs no port. Receiving needs a port you publish, because a sender on another computer can't reach the container itself:
 
-1. Publish the port when you start the container, for example `--publish 8791:8791` beside the web UI's port.
-2. In the web UI, choose **Receive settings by Beam…**, **Local network**, and the container's address.
-3. At the sender, type the address of the computer that runs the container, the port and the pairing code.
+1. Publish the Beam port when you start the container, for example `--publish 8791:8791` beside the web UI's port. Inside the container a receiver always listens on port 8791. The number before the colon is the host port, the one a sender uses; you can map another one, for example `--publish 9000:8791`.
+2. In the web UI, choose **Receive settings by Beam…**. In a container it asks two things:
+   - **The address the sender types:** the address, on your network, of the computer that runs the container. On Unraid that is the Unraid server's address. It is never an address of the container itself. When you opened the web UI by that address, Campertron proposes it; otherwise the field is empty and you type it.
+   - **The host port the sender types:** 8791, unless you mapped another host port. Then type that one: Campertron can't see the mapping.
+3. At the sender, type that address, that port and the pairing code.
 
-Campertron publishes no port by itself, and the image doesn't declare one for Beam. A reverse proxy in front of the web UI doesn't carry Beam. Receiving through a published port was not part of the tests; if it doesn't work on your network, [export](transfer.md#export) a settings package and upload it in the web UI instead.
+The receiver shows, and copies, only the address and the port you gave it. It never offers an address of the container, such as one that begins with `172.17.`: a sender on another computer can't reach it. If you type one, Campertron warns you; for an address it can't check, it says so. Either way you decide whether to go on. Campertron doesn't test the address or the port, and it saves neither: you give them each time you receive.
+
+The rest is Beam as everywhere: one transfer, a pairing code, at most ten minutes, and nothing is changed until you look at what arrived and confirm it. The interactive console in a container (started with `--interactive` and a terminal, `docker run -it`) asks for the same address and port.
+
+Keep the Beam port on your trusted home network, and never forward it from your router. Campertron publishes no port by itself and changes no firewall, router or container. A reverse proxy in front of the web UI doesn't carry Beam. The release checks receive by Beam through a published port on one computer only; between a container and another computer it was not part of the tests. If it doesn't work on your network, [export](transfer.md#export) a settings package and upload it in the web UI instead.
 
 ## Stopping and restarting
 
@@ -114,4 +122,6 @@ The image is built for `linux/amd64` and `linux/arm64`; both are started by the 
 
 ## Unraid
 
-There is no Community Applications template. Add the container yourself: the image above, a **Path** for `/config` and one for `/cache`, any secret files as read-only **Path**s, and for the web UI `--web` as **Post Arguments** (advanced view) and the port `8790`; add a port for Beam only if you want to receive by Beam. User ID 1654 must be able to write to both folders and read the secrets.
+There is no Community Applications template. Add the container yourself: the image above, a **Path** for `/config` and one for `/cache`, any secret files as read-only **Path**s, and for the web UI `--web` as **Post Arguments** (advanced view) and the port `8790`. To receive by Beam, add a TCP port that maps to the container's port `8791`, and type the server's address when you receive ([Beam in a container](#beam-in-a-container)); leave it out otherwise.
+
+The container's user must be able to write to both folders and read the secrets. That is user ID 1654 as the image starts. With `--user 99:100` as **Extra Parameters** it is Unraid's own `nobody:users`, which fits the folders Unraid creates under `appdata`. Choose one before the first start: folders written by one are refused by the other until you change their owner, for example `chown -R 99:100` on the container's `appdata` folder.

@@ -666,37 +666,69 @@ namespace CampertronUnitTests.function.Beam.Flow
             }
         }
 
+        // Since v0.6.1's adapters (record §GO; until then, §GN, no adapter said container): each application makes its Beam with
+        // its host's word, the web UI and the interactive console by Load.InContainer's, the desktop GUI a fixed false; the two
+        // start a container's receive in a container and the native one as before; the desktop GUI and everything else of the
+        // applications name nothing of a container's receive
         [Test]
-        public void NoAdapterWasChanged_TheyMakeTheirApplicationAndStartTheirReceiverAsBefore()
+        public void TheAdaptersHandBeamTheirHostsWord_TheWebUiAndTheConsoleStartAContainersReceive_AndTheDesktopGuiNeverDoes()
         {
             string Root = RepositoryRoot();
-            // the three adapters' own constructions and starts: none says container, none starts a container's receive (the
-            // adapters' pull request does that)
             (string File, string Holds)[] Adapters =
             {
-                ("CampertronLibrary/function/Interactive/Transfer/InteractiveTransferOperation.cs", "internal Func<BeamApplication> NewBeam { get; init; } = () => new BeamApplication();"),
+                ("CampertronLibrary/function/Interactive/InteractiveConsole.cs", "Beam ??= Seams.NewBeam?.Invoke() ?? new CampertronLibrary.function.Transfer.Beam.Flow.BeamApplication(InContainer: Load.InContainer());"),
+                ("CampertronLibrary/function/Interactive/Transfer/InteractiveTransferOperation.cs", "internal Func<BeamApplication>? NewBeam { get; init; }"),
                 ("CampertronLibrary/function/Interactive/Transfer/InteractiveBeam.cs", "BeamReceiveFlow.Start(App, LocalNetwork, Address, "),
-                ("CampertronGUI/ViewModels/TransferViewModel.Beam.cs", "private BeamApplication BeamApp => _Beam ??= (_Seams.NewBeam ?? (() => new BeamApplication()))();"),
+                ("CampertronLibrary/function/Interactive/Transfer/InteractiveBeam.cs", "BeamReceiveFlow.StartInContainer(App, Host.Text, HostPort)"),
+                ("CampertronGUI/ViewModels/TransferViewModel.Beam.cs", "private BeamApplication BeamApp => _Beam ??= (_Seams.NewBeam ?? (() => new BeamApplication(InContainer: false)))();"),
                 ("CampertronGUI/ViewModels/TransferViewModel.Beam.cs", "BeamReceiveFlow.Start(BeamApp, ReceiveOnLocalNetwork, SelectedLocalAddress?.Address, Port, () => Post(RefreshReceiver));"),
                 ("CampertronWeb/WebBeam.cs", "private BeamApplication AppLocked() => _App ??= new BeamApplication(_Settings.BeamTime,"),
-                ("CampertronWeb/WebBeam.cs", "BeamReceiveFlow.Start(AppLocked(), LocalNetwork, Address, Port);")
+                ("CampertronWeb/WebBeam.cs", "InContainer: _Settings.ContainerMode,"),
+                ("CampertronWeb/WebBeam.cs", "BeamReceiveFlow.Start(AppLocked(), LocalNetwork, Address, Port);"),
+                ("CampertronWeb/WebBeam.cs", "BeamReceiveFlow.StartInContainer(AppLocked(), Host, HostPort);")
             };
             foreach ((string Name, string Holds) in Adapters)
             {
                 Assert.That(File.ReadAllText(Path.Join(Root, Name)), Does.Contain(Holds), Name);
             }
+            // who may name a container's receive: the web UI's Beam, its page and its session, and the console's Beam; who may say
+            // the host's word: the three places above. Nothing else of an application, and nothing of the desktop GUI but its false
+            string[] Receive =
+            {
+                "CampertronWeb/WebBeam.cs", "CampertronWeb/WebTransfer.cs", "CampertronWeb/Pages/Transfer.cshtml", "CampertronWeb/Pages/Transfer.cshtml.cs",
+                "CampertronLibrary/function/Interactive/Transfer/InteractiveBeam.cs"
+            };
+            string[] Word_ = { "CampertronWeb/WebBeam.cs", "CampertronLibrary/function/Interactive/InteractiveConsole.cs", "CampertronGUI/ViewModels/TransferViewModel.Beam.cs" };
+            var Named = new List<string>();
             foreach (string Project in new[] { "CampertronConsole", "CampertronGUI", "CampertronWeb", Path.Join("CampertronLibrary", "function", "Interactive"), Path.Join("CampertronLibrary", "function", "Forms") })
             {
                 foreach (string Source in Directory.EnumerateFiles(Path.Join(Root, Project), "*", SearchOption.AllDirectories)
                     .Where(F => (F.EndsWith(".cs") || F.EndsWith(".cshtml") || F.EndsWith(".axaml")) && !F.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !F.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)))
                 {
+                    string Relative = Path.GetRelativePath(Root, Source).Replace('\\', '/');
                     string Text = File.ReadAllText(Source);
-                    foreach (string Word in new[] { "StartInContainer", "BeamContainerRules", "BeamAdvertised", "BeamHostCandidate", "BeamAttachedSubnet", "ContainerAddressField", "ContainerPortField", "ContainerSubnetWarning", "InContainer: " })
+                    if (!Receive.Contains(Relative))
                     {
-                        Assert.That(Text, Does.Not.Contain(Word), Path.GetRelativePath(Root, Source) + ": " + Word);
+                        foreach (string Word in new[] { "StartInContainer", "BeamContainerRules", "BeamAdvertised", "BeamHostCandidate", "BeamAttachedSubnet", "ContainerAddressField", "ContainerPortField", "ContainerSubnetWarning" })
+                        {
+                            Assert.That(Text, Does.Not.Contain(Word), Relative + ": " + Word);
+                        }
                     }
+                    else
+                    {
+                        Named.Add(Relative);
+                    }
+                    if (!Word_.Contains(Relative))
+                    {
+                        Assert.That(Text, Does.Not.Contain("InContainer: "), Relative + ": the host's word is said in three places only");
+                    }
+                    Assert.That(Text, Does.Not.Contain("DOTNET_RUNNING_IN_CONTAINER"), Relative + ": no second container detection");
                 }
             }
+            Assert.That(Named.OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(Receive.OrderBy(N => N, StringComparer.Ordinal)), "each named file exists");
+            // the desktop GUI's one word is false, and it has no call of a container's receive
+            string Desktop = File.ReadAllText(Path.Join(Root, "CampertronGUI", "ViewModels", "TransferViewModel.Beam.cs"));
+            Assert.That(Desktop, Does.Not.Contain("InContainer: true").And.Not.Contain("Load.InContainer"));
         }
     }
 }

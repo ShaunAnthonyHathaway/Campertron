@@ -101,7 +101,9 @@ namespace CampertronUnitTests.function.Base
             string File_ = Dockerfile();
             string Port = WebArguments.DefaultPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
             List<string> Instructions = File_.Split('\n').Select(L => L.Trim()).Where(L => L.Length > 0 && !L.StartsWith('#')).ToList();
-            Assert.That(Instructions.Where(L => L.StartsWith("EXPOSE", StringComparison.Ordinal)), Is.EqualTo(new[] { "EXPOSE " + Port }), "the port the description names is the only one the image declares");
+            // since v0.6.1 (D188, record §GO) the image names a container's Beam receive port too; an EXPOSE publishes neither
+            string BeamPort = CampertronLibrary.function.Transfer.Beam.Network.BeamNetwork.ContainerPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Assert.That(Instructions.Where(L => L.StartsWith("EXPOSE", StringComparison.Ordinal)), Is.EqualTo(new[] { "EXPOSE " + Port, "EXPOSE " + BeamPort }), "the web UI's port and a container's Beam receive port, and no other");
             Assert.That(Instructions.Where(L => L.StartsWith("ENTRYPOINT", StringComparison.Ordinal)), Is.EqualTo(new[] { "ENTRYPOINT [\"dotnet\", \"CampertronConsole.dll\"]" }));
             Assert.That(Instructions.Where(L => L.StartsWith("USER", StringComparison.Ordinal)), Is.EqualTo(new[] { "USER app" }));
             Assert.That(Instructions.Where(L => Regex.IsMatch(L, @"^(CMD|VOLUME|HEALTHCHECK|ENV|STOPSIGNAL|ONBUILD|SHELL)\b")), Is.Empty, "no command, volume, health check or environment of the image's own");
@@ -118,7 +120,8 @@ namespace CampertronUnitTests.function.Base
             string Guide = Read("docs", "docker.md");
             Assert.That(Guide, Does.Contain("- **Without arguments** it monitors").And.Contain("- **With `--web`** it runs the [web UI]"));
             Assert.That(Guide, Does.Contain("| " + Port + " | the web UI, with `--web` | no: you publish it (`--publish`) |"));
-            Assert.That(Guide, Does.Contain("Campertron publishes no port by itself, and the image doesn't declare one for Beam."));
+            Assert.That(Guide, Does.Contain("| " + BeamPort + " | a Beam receiver, only while one is on | no: you publish it deliberately |").And.Contain("The image names both ports, which publishes neither.")
+                .And.Contain("Campertron publishes no port by itself and changes no firewall, router or container."));
             //since D166 the guide and the README name --monitor first, the explicit unattended start; the start without arguments
             //still monitors, as the description says (since D168 without the aside on earlier versions)
             Assert.That(Guide, Does.Contain("- **With `--monitor`** it monitors"));

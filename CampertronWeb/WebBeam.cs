@@ -63,6 +63,11 @@ namespace CampertronWeb
     // sign-in protects every address as before and a reverse proxy in front of the web UI forwards nothing of Beam. Where it listens
     // is the person's choice from this computer's own addresses (WebHostSettings.BeamAddressList or the system's list), never a
     // request's header, Host, Origin or forwarded address.
+    // Since v0.6.1 (D188; ER-49, ER-50) the web UI in Campertron's container (WebHostSettings.ContainerMode: Load.InContainer's
+    // word, handed to the one BeamApplication) has one receive only, the flow's container receive: its listener is the container's,
+    // on the fixed container port, and what a person is shown, copies and types at the sender is the advertised address and host
+    // port of that one receive, judged by the flow's rules (HostCandidate, CheckAdvertisedHost, StartContainerReceiver). A request
+    // still chooses nothing of the bind: the owner's own validated request only proposes the address field's first text.
     internal sealed class WebBeam
     {
         private sealed class Activity
@@ -142,7 +147,34 @@ namespace CampertronWeb
         private BeamApplication AppLocked() => _App ??= new BeamApplication(_Settings.BeamTime,
             _Settings.BeamAddressList is Func<IReadOnlyList<(System.Net.IPAddress Address, string InterfaceName)>> Listed
                 ? () => Listed().Select(A => new BeamReceiveAddress(A.Address, A.InterfaceName)).ToList()
+                : null,
+            InContainer: _Settings.ContainerMode,
+            Subnets: _Settings.BeamSubnetList is Func<IReadOnlyList<(System.Net.IPAddress Address, int PrefixLength)>?> Attached
+                ? () => Attached()?.Select(S => new BeamAttachedSubnet(S.Address, S.PrefixLength)).ToList()
                 : null);
+
+        // whether this web UI's Beam is a container's (D188): the web host's one word, the same for every session and service
+        internal bool InContainer => _Settings.ContainerMode;
+
+        // a container's receive (D188): what became of an address proposed for the address field (the flow's rule; the address
+        // only when it is offered), and how an address a person typed stands. Nothing is resolved, looked for or kept
+        internal BeamHostCandidate HostCandidate(string? Proposed)
+        {
+            lock (_Lock)
+            {
+                return _ShuttingDown ? new BeamHostCandidate(BeamHostCandidateState.None, string.Empty) : BeamContainerRules.Candidate(AppLocked(), Proposed);
+            }
+        }
+
+        internal BeamAdvertisedHost CheckAdvertisedHost(string? Typed)
+        {
+            lock (_Lock)
+            {
+                return _ShuttingDown
+                    ? new BeamAdvertisedHost(BeamAdvertisedHostState.Invalid, string.Empty, WebTransferWording.ShuttingDown)
+                    : BeamContainerRules.CheckHost(AppLocked(), Typed);
+            }
+        }
 
         // this computer's own usable "Local network" addresses now (the system's list, or the test's), read on the person's action
         internal IReadOnlyList<BeamReceiveAddress> LocalNetworkAddresses()
@@ -168,6 +200,32 @@ namespace CampertronWeb
                     return (null, Refusal_(Owner));
                 }
                 (BeamReceiveFlow? Flow, string? Refusal) = BeamReceiveFlow.Start(AppLocked(), LocalNetwork, Address, Port);
+                if (Flow == null)
+                {
+                    _Current = null;
+                    _Transfer.End(Started.Step);
+                    return (null, Refusal);
+                }
+                Started.Receive = Flow;
+                Watch(Started);
+                return (Started.Key, null);
+            }
+        }
+
+        // A container's receiver for one transfer (D188), owned by Owner: it listens inside the container on the fixed container
+        // port and shows only Host and HostPort, the advertised endpoint the person gave, which the flow judges again. Its key, or
+        // a refusal in fixed words, as StartReceiver's
+        internal (string? Key, string? Refusal) StartContainerReceiver(string Owner, string Host, int HostPort)
+        {
+            ArgumentNullException.ThrowIfNull(Owner);
+            lock (_Lock)
+            {
+                Activity? Started = Begin(Owner, WebBeamKind.Receive);
+                if (Started == null)
+                {
+                    return (null, Refusal_(Owner));
+                }
+                (BeamReceiveFlow? Flow, string? Refusal) = BeamReceiveFlow.StartInContainer(AppLocked(), Host, HostPort);
                 if (Flow == null)
                 {
                     _Current = null;

@@ -124,11 +124,8 @@ namespace CampertronWeb
         internal const string ReceiveResultHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiverHeading;
         internal const string SendResultHeading = "The send";
         internal const string CopyFailed = "Nothing was copied: this browser gives the page no clipboard here. Select the text instead.";
-        // a container (Load.GetFolders: /config and /cache): what a receiver for another computer needs there
-        internal static string ContainerNote => "Campertron runs in its container: This computer only is the container itself. "
-            + "To receive from another computer, publish the port deliberately when the container is started (for example -p " + RecommendedPort + ":" + RecommendedPort + "), choose the container's address under Local network, "
-            + "and give the sender the address of the computer that runs the container. Campertron publishes no port by itself.";
-        private static string RecommendedPort => CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowRules.RecommendedPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // in Campertron's container (D188) the page's Receive is the flow's container receive: its words are the flow's
+        // (BeamFlowWording's container part), none written here
         internal const string ProxyNote = "Beam has a port of its own, apart from this web UI's: a reverse proxy in front of the web UI never forwards it.";
         // the page's automatic progress while a receiver listens or a send runs (D109; WebLive): the web UI's own words
         internal const string LiveManual = "Select Show the latest state to see how it is going.";

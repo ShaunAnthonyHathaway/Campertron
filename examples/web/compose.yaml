@@ -10,7 +10,8 @@ services:
       # The web UI. To keep it to the computer Docker runs on, write "127.0.0.1:8790:8790".
       - "8790:8790"
       # A Beam receiver's port is not published unless you add it. Uncomment only to receive settings by Beam from
-      # another computer, then choose Local network and the container's address in the web UI (docs/docker.md).
+      # another computer. When you receive, type the address of the computer that runs the container, never the
+      # container's own; the host port is the number before the colon (docs/docker.md).
       # - "8791:8791"
     volumes:
       - ~/campertron/config:/config

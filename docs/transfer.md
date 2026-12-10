@@ -85,7 +85,7 @@ What arrived is shown as an import: the same choices, the same preview, the same
 - **It changes no firewall, router or container.** A firewall on the receiving computer may have to allow the port; you decide that ([Firewalls](#firewalls)).
 - **It can't make another computer import.** A sender only delivers.
 - **It is separate from the web UI's port.** A reverse proxy in front of the web UI never forwards Beam, and where a receiver listens has nothing to do with the web UI's `--listen`, `allowedHosts` or `trustedProxies`.
-- **In a container, This computer only is the container itself.** To receive from another computer, publish the port deliberately when you start the container, choose the container's address under **Local network**, and give the sender the address of the computer that runs the container ([Docker](docker.md#beam-in-a-container)).
+- **In a container, a receiver is reached only through a port you publish.** There the receiver asks for the address and the host port the sender types (the address of the computer that runs the container, and 8791 unless you mapped another host port) and never offers an address of the container itself ([Docker](docker.md#beam-in-a-container)).
 
 ### Firewalls
 
@@ -147,4 +147,4 @@ A ping proves little either way: many firewalls don't answer one, and a firewall
 
 Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console as sender and receiver, on a local network. Each time the settings arrived, the receiver showed the preview, and the settings were applied only after the confirmation there. The sender was told only that they were delivered, and the receiver stopped listening afterwards.
 
-Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving through a published port. **Export and Import always work as the fallback.**
+Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving from another computer (the release checks receive through a container's published port on one computer only). **Export and Import always work as the fallback.**

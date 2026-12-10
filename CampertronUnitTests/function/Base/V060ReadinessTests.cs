@@ -500,7 +500,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRoadmap_PlacesTheUnraidMilestoneRightAfterV060_WithoutAVersion_ItsScopeLockedAndItsTemplateNotBegun()
         {
-            string Boundaries = Part(Current(), "Roadmap boundaries");
+            // (since §GO the completed items are one short line; the line as it was is in §GO)
+            string Boundaries = PublicationTests.BoundariesInFull();
             Assert.That(OrderProblem(Boundaries), Is.Null);
             Assert.That(Boundaries, Does.Contain("The Unraid Community Applications milestone (D184").And.Contain("with no version of its own").And.Contain("immediately after `v0.6.0` and before `v0.7.0`")
                 .And.Contain("it is paused since its Phases D and E proved a container Beam defect (§GM)"));
@@ -691,7 +692,7 @@ namespace CampertronUnitTests.function.Base
         {
             // the three files every session loads, in characters, as the documentation policy counts them
             int Core = new[] { Read("CLAUDE.md"), Read("docs", "ai-context", "README.md"), Current() }.Sum(Text => Text.Length);
-            Assert.That(Core, Is.LessThanOrEqualTo(126_000), "at least 4,000 characters below the policy's warning at 130,000 (§GD: it was 1,017 below before PR #230; §GF: 262 under this limit before PR #232; §GJ: 118,867, from 119,983)");
+            Assert.That(Core, Is.LessThanOrEqualTo(126_000), "at least 4,000 characters below the policy's warning at 130,000 (§GD: it was 1,017 below before PR #230; §GF: 262 under this limit before PR #232; §GJ: 118,867, from 119,983; §GO: 573 under it before PR #239, which moved text out first)");
             // the completed versions' routes left the router for the record, unchanged, and the router points there
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| A completed version's planning and implementation routes (`v0.1.1`, `v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`: published, their work closed) |").And.Contain("record §GD")
@@ -709,8 +710,10 @@ namespace CampertronUnitTests.function.Base
             const string V060Route = "| `v0.6.0` Parity Sync (D180 to D183: four pull requests) |";
             Assert.That(GJ, Does.Contain("  > " + V060Route), "the record keeps v0.6.0's route");
             Assert.That(Router, Does.Not.Contain(V060Route), "the router no longer holds it");
-            Assert.That(Regex.Matches(Router, @"(?m)^\| `v0\.6\.0`[^|]*\|").Select(M => M.Value), Is.EquivalentTo(new[] { "| `v0.6.0` Parity Sync (D180 to D186): the accepted audit's findings PS-01 to PS-22 with their dispositions, the decisions D-A to D-C and PS-08's (D181), the scope lock and the four pull requests; PR 4's final dispositions, readiness assessment, notes' draft and candidate's plan; candidate #234 (D185), accepted, the notes fragment (D186), the publication (§GG), the README's edits (§GH) and the site's update (§GJ); this row's former text: record §GJ |" }),
+            Assert.That(Regex.Matches(Router, @"(?m)^\| `v0\.6\.0`[^|]*\|").Select(M => M.Value), Is.EquivalentTo(new[] { "| `v0.6.0` Parity Sync (D180 to D186; this row's former text: record §GO) |" }),
                 "v0.6.0 keeps only its authority row in the router");
+            // since §GO that row's first cell is short; the row as it was is in §GO, unchanged
+            Assert.That(PublicationTests.MovedGO("The router's authority map: `v0.6.0`"), Does.StartWith("| `v0.6.0` Parity Sync (D180 to D186): the accepted audit's findings PS-01 to PS-22 with their dispositions, the decisions D-A to D-C and PS-08's (D181), the scope lock and the four pull requests; PR 4's final dispositions, readiness assessment, notes' draft and candidate's plan; candidate #234 (D185), accepted, the notes fragment (D186), the publication (§GG), the README's edits (§GH) and the site's update (§GJ); this row's former text: record §GJ |"));
         }
     }
 }

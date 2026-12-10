@@ -56,8 +56,11 @@ namespace Campertron.ViewModels
         private int _OtherVersionSaid;
         private bool _CancelAsked;
 
-        // this card's Beam: made at its first use, disposed at the window's end
-        private BeamApplication BeamApp => _Beam ??= (_Seams.NewBeam ?? (() => new BeamApplication()))();
+        // this card's Beam: made at its first use, disposed at the window's end. The desktop GUI is a native application: since
+        // v0.6.1 (D188, ER-50) its Beam is told so in so many words, whatever the environment says, so this card never takes a
+        // container's receive, for which it has no field. Were its Beam a container's all the same, the flow refuses its receiver
+        // in fixed words before anything is bound (BeamReceiveFlow.Start), and the card says so at the port, as any refusal
+        private BeamApplication BeamApp => _Beam ??= (_Seams.NewBeam ?? (() => new BeamApplication(InContainer: false)))();
 
         // the view's clipboard (set by the view; tests give theirs): a deliberate copy of a text, true when it was copied
         internal Func<string, Task<bool>>? CopyText { get; set; }

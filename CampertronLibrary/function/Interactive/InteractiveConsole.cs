@@ -77,7 +77,10 @@ namespace CampertronLibrary.function.Interactive
         // first use; its receiver and its send live only while their screen is shown, and the console's every end disposes it too
         internal CampertronLibrary.function.Transfer.Beam.Flow.BeamApplication? Beam { get; set; }
 
-        internal CampertronLibrary.function.Transfer.Beam.Flow.BeamApplication BeamFor(Transfer.InteractiveTransferSeams Seams) => Beam ??= Seams.NewBeam();
+        // Since v0.6.1 (D188): the console's own Beam is told whether Campertron runs in its container, by Load.InContainer's
+        // word alone (the one the folders and the console's route follow): no second detection, and Beam reads no environment
+        internal CampertronLibrary.function.Transfer.Beam.Flow.BeamApplication BeamFor(Transfer.InteractiveTransferSeams Seams) =>
+            Beam ??= Seams.NewBeam?.Invoke() ?? new CampertronLibrary.function.Transfer.Beam.Flow.BeamApplication(InContainer: Load.InContainer());
 
         // the console ends (any end): a receiver or a send is stopped and what it held is discarded. Once; never throws
         internal void EndBeam()
