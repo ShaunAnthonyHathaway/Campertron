@@ -16,11 +16,11 @@ namespace CampertronUnitTests.function.Beam.Network
         private static string Read(string Name) => File.ReadAllText(NetworkSources().Single(F => Path.GetFileName(F) == Name));
 
         [Test]
-        public void TheNetwork_HasItsFiveFiles_NoPublicType_AndNoStaticStateThatChanges()
+        public void TheNetwork_HasItsSixFiles_NoPublicType_AndNoStaticStateThatChanges()
         {
             Assert.That(NetworkSources().Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(new[]
             {
-                "BeamActivity.cs", "BeamListener.cs", "BeamNetwork.cs", "BeamSend.cs", "BeamTcpConnection.cs"
+                "BeamActivity.cs", "BeamContainer.cs", "BeamListener.cs", "BeamNetwork.cs", "BeamSend.cs", "BeamTcpConnection.cs"
             }));
             Type[] Types = typeof(BeamListener).Assembly.GetTypes().Where(T => T.Namespace == "CampertronLibrary.function.Transfer.Beam.Network").ToArray();
             Assert.That(Types.Select(T => T.Name), Does.Contain("BeamListener").And.Contain("BeamSend").And.Contain("BeamActivity").And.Contain("BeamTcpConnection"));
@@ -80,8 +80,15 @@ namespace CampertronUnitTests.function.Beam.Network
         [TestCase("ReusePort")]
         [TestCase("ExclusiveAddressUse")]
         [TestCase("SetSocketOption")]
-        [TestCase("IPAddress.Any")]
-        [TestCase("IPv6Any")]
+        [TestCase("IPAddress.None")]
+        [TestCase("IPv6None")]
+        [TestCase("GetHostAddresses")]
+        [TestCase("GetHostEntry")]
+        [TestCase("GetHostName")]
+        [TestCase("new Ping")]
+        [TestCase("PingReply")]
+        [TestCase("GatewayAddresses")]
+        [TestCase("AspNetCore")]
         [TestCase("Thread.Sleep")]
         [TestCase("Task.Delay")]
         [TestCase("DateTime.Now")]
@@ -116,6 +123,47 @@ namespace CampertronUnitTests.function.Beam.Network
                 }
                 Assert.That(Text, Does.Not.Contain(Word).IgnoreCase, Path.GetFileName(Source));
             }
+        }
+
+        // Since D188 (v0.6.1) the network layer names a wildcard address, in one place: the list a container's receiver binds
+        // (BeamAddresses.Wildcards), which only the container scope's resolve asks for, after the host said it runs in a
+        // container. No other file of the layer, and no other code of Beam, names one; the native scopes' rules still refuse one.
+        [Test]
+        public void AWildcardAddress_IsNamedOnce_ForTheContainerScopeOnly_AndNoOtherCodeAsksForIt()
+        {
+            foreach (string Source in NetworkSources())
+            {
+                string Text = Regex.Replace(File.ReadAllText(Source), @"//[^\n]*", "");
+                bool Rules = Path.GetFileName(Source) == "BeamNetwork.cs";
+                Assert.That(Text.Split("IPAddress.Any").Length - 1, Is.EqualTo(Rules ? 1 : 0), Path.GetFileName(Source));
+                Assert.That(Text.Split("IPv6Any").Length - 1, Is.EqualTo(Rules ? 1 : 0), Path.GetFileName(Source));
+            }
+            foreach (string Source in ProductSources().Except(NetworkSources()))
+            {
+                string Text = File.ReadAllText(Source);
+                Assert.That(Text, Does.Not.Contain("IPAddress.Any").And.Not.Contain("IPv6Any").And.Not.Contain("Wildcards(").And.Not.Contain("ResolveContainer("), Path.GetFileName(Source));
+            }
+            string Network = Regex.Replace(Read("BeamNetwork.cs"), @"//[^\n]*", "");
+            // both are in the list's own method, which takes what the system has and nothing from a caller
+            int List = Network.IndexOf("internal static IReadOnlyList<IPAddress> Wildcards(bool HasIPv4, bool HasIPv6)", StringComparison.Ordinal);
+            int After = Network.IndexOf("internal static", List + 20, StringComparison.Ordinal);
+            Assert.That(List, Is.GreaterThan(0));
+            Assert.That(Network.IndexOf("IPAddress.Any", StringComparison.Ordinal), Is.InRange(List, After));
+            Assert.That(Network.IndexOf("IPAddress.IPv6Any", StringComparison.Ordinal), Is.InRange(List, After));
+            // the list is asked for once, by the container scope's case; the container's resolve is reached once, from that case
+            Assert.That(Network.Split("BeamAddresses.Wildcards(").Length - 1, Is.EqualTo(1));
+            Assert.That(Network, Does.Contain("case BeamScope.Container:\n                    return ResolveContainer(Settings, BeamAddresses.Wildcards(), out Addresses);".Replace("\n", Network.Contains("\r\n") ? "\r\n" : "\n")));
+            Assert.That(Network.Split("ResolveContainer(").Length - 1, Is.EqualTo(2), "its declaration and its one call");
+            // and that case is behind the host's word: a scope that does not fit where Campertron runs is refused first
+            int Guard = Network.IndexOf("if (InContainer != (Settings.Scope == BeamScope.Container))", StringComparison.Ordinal);
+            Assert.That(Guard, Is.GreaterThan(0));
+            Assert.That(Guard, Is.LessThan(Network.IndexOf("case BeamScope.Container:", StringComparison.Ordinal)));
+            foreach (string Other in new[] { "BeamActivity.cs", "BeamListener.cs", "BeamSend.cs", "BeamTcpConnection.cs", "BeamContainer.cs" })
+            {
+                Assert.That(Read(Other), Does.Not.Contain("Wildcards(").And.Not.Contain("ResolveContainer("), Other);
+            }
+            // the container's address rules name no socket: the interfaces are read, nothing is opened
+            Assert.That(Read("BeamContainer.cs"), Does.Not.Contain("Socket").And.Not.Contain("AddressFamily").And.Not.Contain("Connect").And.Not.Contain("Bind("));
         }
 
         [Test]

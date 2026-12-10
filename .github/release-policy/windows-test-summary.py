@@ -54,8 +54,11 @@ EXCLUDED = {}
 BEAM_TREE = ("CampertronUnitTests", "function", "Beam")
 BEAM_NAMESPACE = "CampertronUnitTests.function.Beam"
 MIN_BEAM_CLASSES = 16
-# The one documented exclusion: the "Local network" case binds a real address only in an isolated Linux network namespace.
+# The documented exclusions: the "Local network" case binds a real address, and (since v0.6.1, D188) a container's receiver
+# binds the wildcards, only in an isolated Linux network namespace.
 EXCLUDED_BEAM = {
+    "CampertronUnitTests.function.Beam.Network.BeamContainerNamespaceTests":
+        "Linux only: a container's wildcard binds run only in an isolated Linux network namespace (unshare) and are ignored elsewhere (maintainer-procedures.md, Beam's network tests in a namespace)",
     "CampertronUnitTests.function.Beam.Network.BeamLanNamespaceTests":
         "Linux only: it runs only in an isolated Linux network namespace (unshare) and is ignored elsewhere (maintainer-procedures.md, Beam's network tests in a namespace)",
 }

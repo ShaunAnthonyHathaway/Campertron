@@ -98,6 +98,7 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordGK() => Record("gi_v0.6.0.md", "GK");
         internal static string RecordGL() => Record("gi_v0.6.0.md", "GL");
         internal static string RecordGM() => Record("gi_v0.6.0.md", "GM");
+        internal static string RecordGN() => Record("gi_v0.6.0.md", "GN");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -129,6 +130,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedGJ(string Title) => Moved(RecordGJ(), "§GJ", Title);
         internal static string MovedGL(string Title) => Moved(RecordGL(), "§GL", Title);
         internal static string MovedGM(string Title) => Moved(RecordGM(), "§GM", Title);
+        internal static string MovedGN(string Title) => Moved(RecordGN(), "§GN", Title);
 
         // every block a record moved is the text it says, with the bytes (its last line break counted), the hash and the number of
         // lines it gives; returns how many blocks it verified
@@ -415,20 +417,25 @@ namespace CampertronUnitTests.function.Base
             // since §GG the current state's list starts again after v0.6.0; since §GH it gives the records pull request's commits;
             // since §GJ the README's pull request's commits and the site's update, which names v0.6.0 and copies ss18; since §GL the
             // site's update's commits, its deployment recorded (§GK), and the Unraid milestone's records pull request; since §GM
-            // that one's commits and `v0.6.1`'s records and scope lock (D188)
+            // that one's commits and `v0.6.1`'s records and scope lock (D188); since §GN that one's commits and `v0.6.1`'s library
+            // pull request
             string Since = Section(Current(), "Changes on `master` since `v0.6.0`");
             Assert.That(Since, Does.StartWith("\nThe changes between `v0.5.0` and `v0.6.0`: `history/validation/gc_v0.6.0.md` §GG")
                 .And.Contain("- **`v0.6.0`'s publication records** (no decision; documents and tests only; no product, README, workflow or site change): PR #233 (`c77db44`, merged as `9e8483a`); §GG.")
                 .And.Contain("- **`v0.6.0`'s README publication-time edits** (no decision; the README's note and Docker command, the published-version example of two guides, the screenshot `ss18` recaptured, documents and tests; no product, workflow or site change): PR #234 (`0234d7c`, merged as `88a5246`); §GH.")
                 .And.Contain("- **The site's update for `v0.6.0`** (no decision; the site's current release and its copy of `ss18`, with PR #234's completion in §GI; site, tests and records; no product, README or workflow change): PR #235 (`1e24921`, merged as `f1ba09c`); §GJ.")
                 .And.Contain("- **The Unraid Community Applications milestone's read-only audit and scope lock** (D187; the audit's record, `unraid-ca-plan.md` and PR #235's completion in §GK; documents and tests only; no product, README, site, workflow or template change): PR #236 (`bfd43fd`, merged as `b53bd50`); §GL.")
-                .And.Contain("- **`v0.6.1`'s records and scope lock: container-aware Beam** (D188; the Unraid milestone's evidence since PR #236 and its corrected plan, `v0.6.1-plan.md`, ER-49 to ER-51 amended as approved rules, PR #236's completion; documents and tests only; no product, Dockerfile, README, site, workflow or template change): PR #237; §GM.")
-                .And.Contain("PR #235's, with its Pages deployment, in §GK; PR #236's in §GM; PR #237's is owed to the next record. The earlier ones: §GF to §GI.")
+                .And.Contain("- **`v0.6.1`'s records and scope lock: container-aware Beam** (D188; the Unraid milestone's evidence since PR #236 and its corrected plan, `v0.6.1-plan.md`, ER-49 to ER-51 amended as approved rules, PR #236's completion; documents and tests only; no product, Dockerfile, README, site, workflow or template change): PR #237 (`dbeda73`, merged as `4572250`); §GM.")
+                .And.Contain("- **`v0.6.1`'s library part: container-aware Beam receiving** (D188, no new decision;").And.Contain("no adapter, presentation, Dockerfile, workflow, README, site or template change): PR #238; §GN.")
+                .And.Contain("PR #235's, with its Pages deployment, in §GK; PR #236's in §GM; PR #237's in §GN; PR #238's is owed to the next record. The earlier ones: §GF to §GI.")
                 .And.Contain("since §GH the README names the published `v0.6.0` as the current release (its note, linked to its release page beside the latest release, and its Docker command's tag), and its screenshot `ss18`, recaptured from the release commit, shows `v0.6.0`'s words.")
                 .And.Contain("Since §GJ `site/` names `v0.6.0` too, in the hero's current-release line and the download buttons, which lead to its release page beside the Releases page (D170), and its copy of `ss18` is the README's byte for byte (D87); its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK).")
                 .And.Contain("PR #226 (§FZ) `v0.5.0`'s, and PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s.")
                 .And.Not.Contain("still names `v0.5.0`").And.Not.Contain("`v0.6.0`'s is owed").And.Not.Contain("the README still names").And.Not.Contain("PR #235's, with its Pages deployment, is owed")
                 .And.Not.Contain("are owed to the next record"));
+            // the same at §GM, as the current state said it until PR #237's completion (moved to §GN)
+            Assert.That(MovedGN("§Changes on `master` since `v0.6.0`: PR #237's line"), Does.EndWith("no product, Dockerfile, README, site, workflow or template change): PR #237; §GM."));
+            Assert.That(MovedGN("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #235's, with its Pages deployment, in §GK; PR #236's in §GM; PR #237's is owed to the next record."));
             // the same at §GL, as the current state said it until PR #236's completion (moved to §GM)
             Assert.That(MovedGM("§Changes on `master` since `v0.6.0`: PR #236's line"), Does.EndWith("no product, README, site, workflow or template change): PR #236; §GL."));
             Assert.That(MovedGM("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #234's in §GI; PR #235's, with its Pages deployment, in §GK; PR #236's is owed to the next record."));
@@ -448,19 +455,25 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("the README still names `v0.5.0` as the current release (its note and its Docker command's tag, RV17, §FY), and its screenshot `ss18` shows a sentence `v0.6.0`'s PR 3 changed; its publication-time edits for `v0.6.0` are owed, with their own approval.")
                 .And.Contain("`site/` still names `v0.5.0` (§FZ; Pages run #4, §GA); its update for `v0.6.0` is owed after them, with its own approval, and its merge publishes it (D170)."));
             Assert.That(Section(Current(), "Changes on `master` since `v0.5.0`"), Is.EqualTo("\nUntil `v0.6.0`'s publication: this section's list moved unchanged to `history/validation/gc_v0.6.0.md` §GG on 2026-12-08.\n"));
-            // what the current state authorizes since §GM: D188, its records and the amended texts only; the implementation, every
-            // image, candidate and release step, the template repository, Unraid and the portal stay closed
+            // what the current state authorizes since §GN: `v0.6.1`'s library pull request only; the adapters, every image, candidate
+            // and release step, the template repository, Unraid and the portal stay closed
             // (BeamContainerScopeTests reads the scope lock)
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*(?:\n  [^\n]*)*", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            Assert.That(Authorized.Value, Does.Contain("D188, record §GM, the approved amendments of ER-49 to ER-51 and of D148, D154 and D187 as text, `v0.6.1-plan.md`, the corrected `unraid-ca-plan.md`, their tests, and this pull request with its checks, merge, post-merge check and cleanup; then stop."));
+            Assert.That(Authorized.Value, Does.Contain("`v0.6.1`'s library pull request alone (`v0.6.1-plan.md` §The pull requests, in order: step 2), with its tests, record §GN, checks, merge, post-merge check and cleanup; then stop."));
             string NotAuthorized = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
-            Assert.That(NotAuthorized, Does.Contain("the implementation (the library, the web UI, the console, the desktop GUI), a Dockerfile, workflow, README, guide, example or site change, an image build, a candidate, a dispatch, a rerun, a tag, a release, a publication")
+            Assert.That(NotAuthorized, Does.Contain("the adapters and their presentation (the web UI, the interactive console, the desktop GUI), a Dockerfile, workflow, README, guide, example or site change, an image build, a candidate, a dispatch, a rerun, a tag, a release, a publication")
                 .And.Contain("a change of `campertron-unraid`, of the Unraid server, of the portal or of the GitHub App, a submission, a forum post")
                 .And.Contain("a hosted setting or ruleset, `v0.7.0` or later work and an announcement"));
-            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report, then the separate approval of the Campertron library pull request, the one next step (`v0.6.1-plan.md` §The pull requests, in order);")
+            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report, then the separate approval of the Campertron pull request for the adapters, the container metadata and the documentation, the one next step (`v0.6.1-plan.md` §The pull requests, in order: step 3);")
                 .And.Contain("The public announcement stays deferred (no version assigned, D169).").And.Not.Contain("it starts only after that review"));
+            // the same at §GM, as the current state said it until the library pull request (moved to §GN): D188's records only, the
+            // library pull request next
+            string PositionGM = MovedGN("Roadmap position: authorized now and next");
+            Assert.That(PositionGM, Does.Contain("D188, record §GM, the approved amendments of ER-49 to ER-51 and of D148, D154 and D187 as text, `v0.6.1-plan.md`, the corrected `unraid-ca-plan.md`, their tests, and this pull request with its checks, merge, post-merge check and cleanup; then stop.")
+                .And.Contain("Not authorized and not begun: the implementation (the library, the web UI, the console, the desktop GUI), a Dockerfile, workflow, README, guide, example or site change, an image build, a candidate")
+                .And.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report, then the separate approval of the Campertron library pull request, the one next step (`v0.6.1-plan.md` §The pull requests, in order);"));
             // the same at §GL, as the current state said it until D188 (moved to §GM): the audit's records only, the template
             // repository's creation next
             string PositionGL = MovedGM("Roadmap position: authorized now and next");

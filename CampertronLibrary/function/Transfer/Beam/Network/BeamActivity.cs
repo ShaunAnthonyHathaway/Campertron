@@ -63,7 +63,8 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
                 {
                     return (null, BeamProblem.ActivityRunning);
                 }
-                BeamProblem Problem = BeamBinding.Resolve(Settings, Options?.LocalAddresses ?? BeamAddresses.LocalNetwork, out IReadOnlyList<System.Net.IPAddress> Addresses);
+                // the host's word on the container (D188) decides which scopes exist here, before anything is bound
+                BeamProblem Problem = BeamBinding.Resolve(Settings, Options?.LocalAddresses ?? BeamAddresses.LocalNetwork, Options?.InContainer ?? false, out IReadOnlyList<System.Net.IPAddress> Addresses);
                 if (Problem != BeamProblem.None)
                 {
                     return (null, Problem);

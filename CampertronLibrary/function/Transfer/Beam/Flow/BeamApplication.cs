@@ -29,17 +29,46 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
     {
         private readonly BeamActivity Activity = new BeamActivity();
         private readonly Func<IReadOnlyList<BeamReceiveAddress>>? Addresses;
+        private readonly Func<IReadOnlyList<BeamAttachedSubnet>?>? Subnets;
 
         // Time: the clock of the 10 minutes, the second's pause, every step's limits and a received package's 15 minutes (the
         // system's unless a test gives one). Addresses: this computer's own "Local network" addresses (the system's unless a test
-        // gives a list).
-        internal BeamApplication(TimeProvider? Time = null, Func<IReadOnlyList<BeamReceiveAddress>>? Addresses = null)
+        // gives a list). InContainer (D188): whether this Campertron runs in its container, the application's own word (its
+        // start's detection, handed in here; Beam reads no environment): false unless it is given, so an application that does
+        // not say so can never bind a wildcard. Subnets: the subnets attached to the container's interfaces (the system's unless
+        // a test gives a list; null from it when they can't be read).
+        internal BeamApplication(TimeProvider? Time = null, Func<IReadOnlyList<BeamReceiveAddress>>? Addresses = null, bool InContainer = false,
+            Func<IReadOnlyList<BeamAttachedSubnet>?>? Subnets = null)
         {
             this.Time = Time ?? TimeProvider.System;
             this.Addresses = Addresses;
+            this.InContainer = InContainer;
+            this.Subnets = Subnets;
         }
 
         internal TimeProvider Time { get; }
+
+        // whether this application's Beam is a container's (D188): then its one receive is the published-port one
+        // (BeamReceiveFlow.StartInContainer), and the two native scopes are refused; otherwise the reverse
+        internal bool InContainer { get; }
+
+        // the subnets attached to the container's interfaces now, for the advertised host's rules; null when they can't be read
+        // (a list that can't be made counts as that). They go into no view
+        internal IReadOnlyList<BeamSubnet>? AttachedSubnets()
+        {
+            if (Subnets == null)
+            {
+                return BeamContainerAddresses.AttachedSubnets();
+            }
+            try
+            {
+                return Subnets()?.Select(S => S.Subnet).ToList();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return null;
+            }
+        }
 
         // whether a receiver or a send of this application has not ended
         internal bool Busy => Activity.Busy;

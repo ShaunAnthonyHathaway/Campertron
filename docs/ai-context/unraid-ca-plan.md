@@ -10,8 +10,8 @@ A plan and a status, not an authorization: the template repository, its template
 - **Phases D and E stopped** on 2026-12-09, on a proven container Beam defect (§The proven defect and its correction). They stopped cleanly: the test installation, its image, its templates and its folders were removed, and the server's recorded state equalled its start.
 - **The milestone is paused** until the patch release `v0.6.1` corrects the defect and the template carries the Beam receive port.
 - **A product release is required** (D188): a genuine container defect is proven, so D184's rule applies, and `v0.6.1` is its patch release. D187's "No product release is required" is superseded; it held only until contained testing proved a defect.
-- **Not done:** a Community Applications submission or listing; a forum topic; the documentation after the listing; the template's Beam port; `v0.6.1`'s implementation, which has not begun.
-- **The next gate:** Microsoft 365 Copilot's review of the records pull request (D188, §GM), then the separate approval of the Campertron library pull request (`v0.6.1-plan.md`).
+- **Not done:** a Community Applications submission or listing; a forum topic; the documentation after the listing; the template's Beam port; `v0.6.1`'s adapters, container metadata, documentation and release (its library part is merged since §GN and changes no shipped interface's behavior).
+- **The next gate:** Microsoft 365 Copilot's review of `v0.6.1`'s library pull request (§GN), then the separate approval of the Campertron pull request for the adapters, the container metadata and the documentation (`v0.6.1-plan.md`).
 
 ## The audit's conclusion
 
@@ -222,7 +222,7 @@ Gates to settle, not assumptions; no technical-debt item is opened for them.
 - Whether the moderators ask for a forum topic.
 - Whether the host-network container already holds a proposed port; since D188 that includes 8791.
 - The Unraid account's own 2FA state was not checked (the GitHub account's was read as a status only: enabled).
-- Receiving by Beam in a container is not implemented as D188 approves it and stays untested there; the IPv6 wildcard bind in a container remains to be implemented and tested; the corrected behavior on Unraid remains to be tested after `v0.6.1`. The interactive console inside the container stays untested and unadvertised.
+- Receiving by Beam in a container is implemented as D188 approves it in the library only (§GN: no application uses it yet) and stays untested in a container; the IPv6 wildcard bind ran only in an isolated network namespace and remains to be tested in a container; the corrected behavior on Unraid remains to be tested after `v0.6.1`. The interactive console inside the container stays untested and unadvertised.
 - Scan's verdict on a second `Port` entry is unknown until the template changes.
 - The update check was replayed against the current source and Campertron's live tag; Phase E must confirm the whole behavior on the installed Unraid 7.4.1. `updateUserTemplate()`'s behavior comes from the current source and its history; Phase E must confirm the saved template's result there.
 - The server's Docker update notification was seen as Never check and not changed; no controlled change of a digest was made during the read-only audit.

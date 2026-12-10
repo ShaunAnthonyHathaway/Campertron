@@ -145,7 +145,7 @@ namespace CampertronUnitTests.function.Beam
             string Flow = Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam", "Flow");
             Assert.That(Directory.EnumerateFiles(Flow, "*.cs").Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(new[]
             {
-                "BeamApplication.cs", "BeamFlowWording.cs", "BeamHandoff.cs", "BeamReceiveFlow.cs", "BeamSendFlow.cs"
+                "BeamAdvertised.cs", "BeamApplication.cs", "BeamFlowWording.cs", "BeamHandoff.cs", "BeamReceiveFlow.cs", "BeamSendFlow.cs"
             }));
             string All = string.Join("\n", Directory.EnumerateFiles(Flow, "*.cs").Select(File.ReadAllText));
             Assert.That(All, Does.Not.Contain("System.Net.Sockets").And.Not.Contain("Socket"));
