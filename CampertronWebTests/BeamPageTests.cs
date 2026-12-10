@@ -196,7 +196,8 @@ namespace CampertronWebTests
             }
         }
 
-        // Send settings by Beam… with the Export's choices (secrets as given), the receiver's address and port, the review
+        // Send settings by Beam… with the Export's choices (secrets as given), where the receiving Campertron is (since D189:
+        // Another computer, which takes any address a receiver shows), its address and port, the review
         internal static async Task<WebPage> SendToReview(Browser Owner, string ReceiverAddress, int Port, params string[] Secrets)
         {
             WebPage Choices = await Owner.Get(Address);
@@ -210,9 +211,18 @@ namespace CampertronWebTests
                 Choices = await Act(Owner, "beamsend");
             }
             Assert.That(FormOf(Choices, "choose"), Is.Not.Null, Choices.Body);
-            WebPage Target = await Act(Owner, "choose", Checked(Choices, "choose").Concat(Secrets.Select(S => ("secret", S))).Append(("action", "continue")).ToArray());
-            Assert.That(FormOf(Target, "beamtarget"), Is.Not.Null, Target.Body);
+            WebPage Where = await Act(Owner, "choose", Checked(Choices, "choose").Concat(Secrets.Select(S => ("secret", S))).Append(("action", "continue")).ToArray());
+            WebPage Target = await Destination(Owner, Where, TransferModel.DestinationAnotherComputer);
             return await Act(Owner, "beamtarget", ("address", ReceiverAddress), ("port", Port.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        // the destination's question answered (D189): This computer or Another computer; the page of what that choice needs
+        internal static async Task<WebPage> Destination(Browser Owner, WebPage Where, string Kind)
+        {
+            Assert.That(FormOf(Where, "beamdestination"), Is.Not.Null, Where.Body);
+            WebPage Target = await Act(Owner, "beamdestination", (TransferModel.DestinationField, Kind));
+            Assert.That(FormOf(Target, "beamtarget"), Is.Not.Null, Target.Body);
+            return Target;
         }
 
         // Send now from the review, with the code and the confirmation

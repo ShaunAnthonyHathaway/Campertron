@@ -115,7 +115,7 @@ namespace CampertronWebTests
     // title, a live region, the script's answer or a console line; and no address of the web host reaches Beam, whatever a request says.
     public partial class BeamPageTests
     {
-        private static readonly string[] Actions = { "beamsend", "beamtarget", "beamsendnow", "beamcancel", "beamreceive", "beamstart", "beamstop", "beamspell" };
+        private static readonly string[] Actions = { "beamsend", "beamdestination", "beamtarget", "beamsendnow", "beamcancel", "beamreceive", "beamstart", "beamstop", "beamspell" };
 
         [Test]
         public async Task EveryBeamAction_NeedsTheSignIn_TheFormsToken_TheOrigin_AndAnAllowedHost_ElseNothingStarts()
@@ -454,7 +454,7 @@ namespace CampertronWebTests
             await using SystemHost _ = S;
             using Browser __ = Owner;
             WebPage Choices = await Act(Owner, "beamsend");
-            WebPage Target = await Act(Owner, "choose", Checked(Choices, "choose").Append(("action", "continue")).ToArray());
+            WebPage Target = await BeamPageTests.Destination(Owner, await Act(Owner, "choose", Checked(Choices, "choose").Append(("action", "continue")).ToArray()), TransferModel.DestinationAnotherComputer);
             foreach ((string Address_, string Port, string Field, string Words) in new[]
             {
                 ("campground.example", "8791", "beam-address", BeamFlowRules.CheckSendAddress("campground.example")!),
@@ -468,7 +468,7 @@ namespace CampertronWebTests
                 Assert.That(Said(Refused, Field + "-error"), Is.EqualTo("Error: " + Words), Address_ + " " + Port);
                 Assert.That(Focused(Refused), Is.EqualTo(Field));
                 XElement Input = Refused.Xml().Descendants("input").Single(I => (string?)I.Attribute("id") == Field);
-                Assert.That(((string?)Input.Attribute("aria-invalid"), (string?)Input.Attribute("aria-describedby")), Is.EqualTo(("true", Field == "beam-address" ? "beam-address-help beam-address-error" : "beam-port-error")));
+                Assert.That(((string?)Input.Attribute("aria-invalid"), (string?)Input.Attribute("aria-describedby")), Is.EqualTo(("true", Field == "beam-address" ? "beam-address-help beam-address-error" : "beam-port-help beam-port-error")));
                 Assert.That(Notice(Refused), Is.Null, "said at its field");
             }
             WebPage Review = await Act(Owner, "beamtarget", ("address", "127.0.0.1"), ("port", "8791"));

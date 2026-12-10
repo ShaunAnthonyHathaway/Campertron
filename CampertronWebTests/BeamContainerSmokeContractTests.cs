@@ -83,6 +83,10 @@ namespace CampertronWebTests
             Assert.That(Constant("BEAM_DELIVERED"), Is.EqualTo(BeamFlowWording.SendStep(BeamSendStep.Delivered)));
             Assert.That(Constant("BEAM_STOPPED"), Is.EqualTo(BeamWording.ReceiverWords(BeamOutcome.Cancelled, BeamProblem.ReceiverStopped))
                 .And.EqualTo(BeamWording.ReceiverWords(BeamOutcome.Cancelled, BeamProblem.Cancelled)));
+            // since v0.6.1's Send correction (D189): the sender's destination question, its field and Another computer's value
+            Assert.That((Constant("BEAM_DESTINATION_QUESTION"), Constant("BEAM_DESTINATION_FIELD"), Constant("BEAM_DESTINATION_ANOTHER")),
+                Is.EqualTo((BeamFlowWording.DestinationQuestion, TransferModel.DestinationField, TransferModel.DestinationAnotherComputer)));
+            Assert.That(Harness(), Does.Contain("BEAM_DESTINATION_THIS_DISABLED = r'<input type=\"radio\" id=\"beam-destination-this\" name=\"" + TransferModel.DestinationField + "\" value=\"" + TransferModel.DestinationThisComputer + "\"[^>]* disabled=\"disabled\"'"));
             string[] Native = Tuple("BEAM_NATIVE_WORDS");
             Assert.That(Native, Has.Length.EqualTo(2));
             Assert.That(Native[0], Is.EqualTo(BeamFlowWording.ThisComputerOnly));
@@ -125,13 +129,16 @@ namespace CampertronWebTests
             Assert.That(Page, Does.Contain("<p class=\"beam-code-text\" id=\"beam-code\" aria-hidden=\"true\">@Code</p>"));
             string[] Handlers = Regex.Matches(Part, "(?:act|has_form)\\((?:[a-z_.()]+, )?\"([a-z]+)\"").Select(M => M.Groups[1].Value)
                 .Concat(Regex.Matches(Part, "\\?handler=([a-z]+)\"").Select(M => M.Groups[1].Value)).Distinct().ToArray();
-            Assert.That(Handlers, Is.EquivalentTo(new[] { "beamreceive", "beamstart", "beamstop", "beamsend", "choose", "beamtarget", "beamsendnow", "beamcancel", "select", "cancel" }));
+            Assert.That(Handlers, Is.EquivalentTo(new[] { "beamreceive", "beamstart", "beamstop", "beamsend", "choose", "beamdestination", "beamtarget", "beamsendnow", "beamcancel", "select", "cancel" }));
             foreach (string Handler in Handlers)
             {
                 Assert.That(Page, Does.Contain("<form method=\"post\" action=\"/settings/transfer?handler=" + Handler + "\" novalidate=\"novalidate\">"), Handler);
             }
             // the fields the smoke test sends: the receiver's two, the sender's four, the choices' button, and the password's
             foreach (string Field in new[] { "id=\"beam-receive-address\" name=\"address\"", "id=\"beam-receive-port\" name=\"port\"", "id=\"beam-address\" name=\"address\"",
+                "<input type=\"radio\" id=\"beam-destination-this\" name=\"@TransferModel.DestinationField\" value=\"@TransferModel.DestinationThisComputer\"",
+                "disabled=\"@(ThisUnavailable == null ? null : \"disabled\")\"",
+                "<input type=\"radio\" id=\"beam-destination-another\" name=\"@TransferModel.DestinationField\" value=\"@TransferModel.DestinationAnotherComputer\"",
                 "id=\"beam-port\" name=\"port\"", "id=\"beam-code\" name=\"code\"", "id=\"confirm-send\" name=\"confirm\" value=\"@TransferModel.ConfirmValue\"",
                 "name=\"action\" value=\"continue\"", "<input type=\"hidden\" name=\"state\" value=\"@State\" />" })
             {

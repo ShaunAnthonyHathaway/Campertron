@@ -145,8 +145,8 @@ namespace CampertronUnitTests.function.Beam
             string Flow = Path.Join(RepositoryRoot(), "CampertronLibrary", "function", "Transfer", "Beam", "Flow");
             Assert.That(Directory.EnumerateFiles(Flow, "*.cs").Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(new[]
             {
-                "BeamAdvertised.cs", "BeamApplication.cs", "BeamFlowWording.cs", "BeamHandoff.cs", "BeamReceiveFlow.cs", "BeamSendFlow.cs"
-            }));
+                "BeamAdvertised.cs", "BeamApplication.cs", "BeamFlowWording.cs", "BeamHandoff.cs", "BeamReceiveFlow.cs", "BeamSendDestination.cs", "BeamSendFlow.cs"
+            }), "since v0.6.1's Send correction (D189) Send's destination is the flow's own file");
             string All = string.Join("\n", Directory.EnumerateFiles(Flow, "*.cs").Select(File.ReadAllText));
             Assert.That(All, Does.Not.Contain("System.Net.Sockets").And.Not.Contain("Socket"));
             foreach (string Word in new[] { "TransferApply", "TransferImport.", "TransferPackageFile", "File.", "Directory.", "Path.", "Console", "Environment." })

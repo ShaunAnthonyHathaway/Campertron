@@ -231,6 +231,7 @@ namespace CampertronGUITests
             var (Window, _, Card) = Open();
             Press(Window, Card.SendBeamCommand);
             Press(Window, Card.ContinueToReceiverCommand);
+            Card.SendToAnotherComputer = true;
             Card.BeamAddress = "::1";
             Card.BeamPort = Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Card.PairingCode = Code.ToLowerInvariant();
@@ -265,7 +266,8 @@ namespace CampertronGUITests
 
             XDocument Choices = Web.Act("beamsend");
             Web.Act("choose", WebPeer.Checked(Choices, "choose").Append(("action", "continue")).ToArray());
-            Web.Act("beamtarget", ("address", "127.0.0.1"), ("port", Port.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            Web.Act("beamdestination", ("destination", "this"));
+            Web.Act("beamtarget", ("port", Port.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             Web.Act("beamsendnow", ("code", Code), ("confirm", "yes"));
             ImportWhatArrived(Window, Card);
             XDocument Delivered = Web.Settled();

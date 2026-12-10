@@ -202,8 +202,11 @@ namespace CampertronUnitTests.function.Base
             string Current = Read("docs", "ai-context", "current-state.md");
             // (until §GP the sentence ended "Readiness is not claimed."; since it the readiness is assessed, and still nothing is published)
             Assert.That(PublicationTests.MovedGP("Roadmap position: `v0.6.1`, none of it published"), Does.Contain("None of it is published: no candidate exists, `v0.6.0` stays the latest release and keeps the defect, `campertron-unraid` is unchanged and has no Beam port, the private Unraid validation and Phases D and E are pending, and no Community Applications submission occurred. Readiness is not claimed."));
-            Assert.That(Current, Does.Contain("None of it is published: no candidate exists, `v0.6.0` stays the latest release and keeps the defect, `campertron-unraid` is unchanged and has no Beam port, the private Unraid validation and Phases D and E are pending, and no Community Applications submission occurred. D187's \"no product release\" and \"no Beam port\" are superseded.")
-                .And.Contain("**Its readiness is assessed** (§GP; `v0.6.1-readiness.md`): ready for a separately approved candidate dispatch, on the evidence of one Linux x64 computer:")
+            // (from §GP until §GQ it said that no candidate existed; since §GQ candidate #240 is superseded, and still nothing is published)
+            Assert.That(PublicationTests.MovedGQ("Roadmap position: the readiness assessed, none of it published"), Does.Contain("None of it is published: no candidate exists, `v0.6.0` stays the latest release and keeps the defect, `campertron-unraid` is unchanged and has no Beam port, the private Unraid validation and Phases D and E are pending, and no Community Applications submission occurred. D187's \"no product release\" and \"no Beam port\" are superseded.")
+                .And.Contain("**Its readiness is assessed** (§GP; `v0.6.1-readiness.md`): ready for a separately approved candidate dispatch, on the evidence of one Linux x64 computer:"));
+            Assert.That(Current, Does.Contain("None of it is published: `v0.6.0` stays the latest release and keeps the defect, `campertron-unraid` is unchanged and has no Beam port, the private Unraid validation and Phases D and E are pending, and no Community Applications submission occurred. D187's \"no product release\" and \"no Beam port\" are superseded.")
+                .And.Contain("**Its candidate #240 is superseded** (D189, §GQ): Release dry run #240 on `fcb4e91` passed its automated validation and was accepted;")
                 .And.Contain("- **`v0.6.0`, Latest and immutable:**").And.Contain("No Community Applications submission occurred; the template still has no Beam port."));
             Assert.That(Stated(), Does.Contain("**Where `v0.6.1` stands** [V]: the library part (§GN) and the adapters, the image's metadata, the guides and the release smoke test (this record) are implemented, the second only once this pull request is merged.")
                 .And.Contain("No candidate exists; no workflow was dispatched; nothing of `v0.6.1` is tagged, released or published; `campertron-unraid` is unchanged and has no Beam port; the private Unraid validation and the combined Phases D and E are pending; nothing is submitted to Community Applications. Readiness is not claimed:"));
@@ -239,7 +242,8 @@ namespace CampertronUnitTests.function.Base
             }
             // §GN owed it, and the current state gives the short identities
             Assert.That(PublicationTests.RecordGN(), Does.Contain("to the next record (§GO)"));
-            Assert.That(Read("docs", "ai-context", "current-state.md"), Does.Contain("PR #238 (`f6f2607`, merged as `8de768f`); §GN.").And.Contain("PR #238's in §GO; PR #239's in §GP; PR #240's is owed to the next record."));
+            Assert.That(Read("docs", "ai-context", "current-state.md"), Does.Contain("PR #238 (`f6f2607`, merged as `8de768f`); §GN."));
+            Assert.That(PublicationTests.MovedGQ("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #238's in §GO; PR #239's in §GP; PR #240's is owed to the next record."), "as the current state said it until §GQ");
             Assert.That(PublicationTests.MovedGP("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #238's in §GO; PR #239's is owed to the next record."), "as the current state said it until §GP");
             Assert.That(Record_, Does.Contain("what happened to this pull request afterwards is owed to the next record (§GP)")
                 .And.Contain("**Owed** (each with its own approval where it needs one): this pull request's checks, merge, post-merge check and cleanup, to the next record (§GP);"));

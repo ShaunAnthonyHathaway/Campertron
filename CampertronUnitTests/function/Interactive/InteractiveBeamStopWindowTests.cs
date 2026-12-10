@@ -162,7 +162,7 @@ namespace CampertronUnitTests.function.Interactive
             int Port = ((IPEndPoint)Silent.LocalEndPoint!).Port;
             Task<Socket> Accepted = Silent.AcceptAsync();
             InteractiveTransfer.Seams = Seams(Poll: At == Moment.DuringTheFirstWait ? TimeSpan.FromSeconds(1) : null);
-            var Sending = new MenuTerminal(Script(IntoSend, new object[] { P(W.ContinueSend), L("127.0.0.1"), L(Port), L("QFE6-QP3J-8WF9"), Yes }));
+            var Sending = new MenuTerminal(Script(IntoSend, new object[] { P(W.ContinueSend), P(BF.DestinationAnotherComputer), L("127.0.0.1"), L(Port), L("QFE6-QP3J-8WF9"), Yes }));
             // the line of its first step: the step the flow has reached when the console first looks (SendStepLines)
             bool FirstStep(string Text) => SendStepLines.Contains(Text);
             SignalAt(Sending, At, Name, W.StopSendHow, W.StopSendHow, W.StopSendHow, FirstStep, () => Accepted.IsCompletedSuccessfully);

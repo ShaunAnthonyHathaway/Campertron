@@ -46,7 +46,15 @@ namespace CampertronWebTests
                 Found.Add(("the start", await Owner.Get(Address), null));
                 WebPage Choices = await Act(Owner, "beamsend");
                 Found.Add(("a send's choices", Choices, null));
-                WebPage Target = await Act(Owner, "choose", Checked(Choices, "choose").Append(("action", "continue")).ToArray());
+                WebPage Where = await Act(Owner, "choose", Checked(Choices, "choose").Append(("action", "continue")).ToArray());
+                Found.Add(("the destination's question", Where, null));
+                Found.Add(("the destination's question with its problem", await Act(Owner, "beamdestination"), null));
+                Found.Add(("This computer's fields", await BeamPageTests.Destination(Owner, Where, TransferModel.DestinationThisComputer), null));
+                Found.Add(("This computer's fields with their problem", await Act(Owner, "beamtarget", ("port", "80")), null));
+                Found.Add(("This computer's review", await Act(Owner, "beamtarget", ("port", "8791")), null));
+                await Act(Owner, "back");
+                await Act(Owner, "back");
+                WebPage Target = await BeamPageTests.Destination(Owner, Where, TransferModel.DestinationAnotherComputer);
                 Found.Add(("the receiver's fields", Target, null));
                 Found.Add(("the receiver's fields with their problems", await Act(Owner, "beamtarget", ("address", "camp.example"), ("port", "80")), null));
                 Found.Add(("the review", await Act(Owner, "beamtarget", ("address", "127.0.0.1"), ("port", "8791")), null));
@@ -54,8 +62,9 @@ namespace CampertronWebTests
                 Found.Add(("the review not confirmed", await Act(Owner, "beamsendnow", ("code", "AAAA-BBBB-CCCC")), null));
                 await Act(Owner, "back");
                 await Act(Owner, "back");
+                await Act(Owner, "back");
                 WebPage Again = await Owner.Get(Address);
-                await Act(Owner, "choose", Checked(Again, "choose").Append(("secret", "SmtpPassword")).Append(("action", "continue")).ToArray());
+                await BeamPageTests.Destination(Owner, await Act(Owner, "choose", Checked(Again, "choose").Append(("secret", "SmtpPassword")).Append(("action", "continue")).ToArray()), TransferModel.DestinationAnotherComputer);
                 Found.Add(("the review with a secret", await Act(Owner, "beamtarget", ("address", "::1"), ("port", "8791")), null));
                 int Silent = BeamPageTests.FreePort();
                 using (var Mute = new TcpListener(IPAddress.IPv6Loopback, Silent))
@@ -115,6 +124,12 @@ namespace CampertronWebTests
             await using SystemHost ____ = C;
             using Browser _____ = ContainerOwner;
             Found.Add(("a receiver's fields in a container", await Act(ContainerOwner, "beamreceive"), null));
+            await Act(ContainerOwner, "cancel");
+            WebPage ContainerChoices = await Act(ContainerOwner, "beamsend");
+            Found.Add(("the destination's question in a container", await Act(ContainerOwner, "choose", Checked(ContainerChoices, "choose").Append(("action", "continue")).ToArray()), null));
+            Found.Add(("the destination's question in a container, This computer refused", await Act(ContainerOwner, "beamdestination", (TransferModel.DestinationField, TransferModel.DestinationThisComputer)), null));
+            await Act(ContainerOwner, "cancel");
+            await Act(ContainerOwner, "beamreceive");
             Found.Add(("a receiver's fields in a container, with their problems", await Act(ContainerOwner, "beamstart", ("address", "tower"), ("port", "80")), null));
             Found.Add(("a receiver's fields in a container, with an address's warning", await Act(ContainerOwner, "beamstart", ("address", "172.17.0.9"), ("port", "8791")), null));
             foreach ((string What, WebPage Page, string? _) in Found)
@@ -129,7 +144,7 @@ namespace CampertronWebTests
         public async Task EveryBeamStep_IsWellFormed_Labelled_KeyboardUsable_SaysItsStateInWords_AndKeepsTheCodeOutOfTheAccessibilityTree()
         {
             List<(string What, WebPage Page, string? Code)> All = await Pages();
-            Assert.That(All, Has.Count.EqualTo(23));
+            Assert.That(All, Has.Count.EqualTo(30));
             foreach ((string What, WebPage Page, string? Code) in All)
             {
                 Assert.That(Page.Status, Is.EqualTo(HttpStatusCode.OK), What);
@@ -252,6 +267,9 @@ namespace CampertronWebTests
             }
             //where the focus goes after each step
             Assert.That(Focused(All.Single(P => P.What == "the receiver's fields with their problems").Page), Is.EqualTo("beam-address"));
+            Assert.That(Focused(All.Single(P => P.What == "the destination's question with its problem").Page), Is.EqualTo("beam-destination-this"));
+            Assert.That(Focused(All.Single(P => P.What == "This computer's fields with their problem").Page), Is.EqualTo("beam-port"));
+            Assert.That(Focused(All.Single(P => P.What == "the destination's question in a container, This computer refused").Page), Is.EqualTo("beam-destination-another"));
             Assert.That(Focused(All.Single(P => P.What == "the review with the code's problem").Page), Is.EqualTo("beam-code"));
             Assert.That(Focused(All.Single(P => P.What == "a receiver listening").Page), Is.EqualTo("status"));
             Assert.That(Focused(All.Single(P => P.What == "what arrived, the import's choices").Page), Is.EqualTo("status"));

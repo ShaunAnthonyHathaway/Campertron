@@ -70,6 +70,7 @@ namespace CampertronGUITests
                     Silent.Listen();
                     Press(Window, Card.SendBeamCommand);
                     Press(Window, Card.ContinueToReceiverCommand);
+                    Card.SendToAnotherComputer = true;
                     Card.BeamAddress = "127.0.0.1";
                     Card.BeamPort = ((IPEndPoint)Silent.LocalEndPoint!).Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     Card.PairingCode = "ABCD-EFGH-JKMN";

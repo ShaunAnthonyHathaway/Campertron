@@ -42,7 +42,7 @@ namespace CampertronWebTests
             Assert.That(Web, Has.Count.GreaterThan(20), "the web UI's own Beam words were read");
             Assert.That(Web.Intersect(Desktop, StringComparer.Ordinal), Is.Empty, "a sentence both UIs show belongs in BeamFlowWording");
             //what both show, from the flow
-            Assert.That((WebTransferWording.SendBeamHelp, WebTransferWording.ReceiveBeamHelp, WebTransferWording.SendNowLabel, WebTransferWording.ReceiverHeading),
+            Assert.That((WebTransferWording.SendBeamHelp, WebTransferWording.ReceiveBeamHelp, WebTransferWording.SendNowLabel, WebTransferWording.ReceiveResultHeading),
                 Is.EqualTo((BeamFlowWording.SendHelp, BeamFlowWording.ReceiveHelp, BeamFlowWording.SendNowLabel, BeamFlowWording.ReceiverHeading)));
             Assert.That(WebTransferWording.SendBeamLabel, Is.EqualTo(BeamFlowWording.Send + "…"));
             Assert.That(WebTransferWording.ReceiveBeamLabel, Is.EqualTo(BeamFlowWording.Receive + "…"));

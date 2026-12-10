@@ -631,7 +631,7 @@ namespace CampertronUnitTests.function.Interactive
                     NothingMarked[Path.GetFileName(File_)] = Count;
                 }
             }
-            Assert.That(Calls, Is.EqualTo(30), "the numbered choices of the interactive console");
+            Assert.That(Calls, Is.EqualTo(31), "the numbered choices of the interactive console (since D189 also the send's destination)");
             Assert.That(NothingMarked, Is.EquivalentTo(new Dictionary<string, int>
             {
                 //the form's choices while the file changed on disk (a conflict's resolution acts at once), a setting's value,
@@ -647,8 +647,9 @@ namespace CampertronUnitTests.function.Interactive
                 ["InteractiveTransfer.cs"] = 1,
                 ["InteractiveTransferExport.cs"] = 1,
                 ["InteractiveTransferImport.cs"] = 1,
-                //the network address Beam listens on: none is a default
-                ["InteractiveBeam.cs"] = 1
+                //the network address Beam listens on: none is a default; since D189 the send's destination in a container, where
+                //the first choice, This computer, is listed but unavailable (natively the first is marked, as D166 says)
+                ["InteractiveBeam.cs"] = 2
             }));
         }
 
