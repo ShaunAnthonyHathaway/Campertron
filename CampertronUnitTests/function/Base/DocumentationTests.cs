@@ -299,7 +299,9 @@ namespace CampertronUnitTests.function.Base
         {
             string Docker = Guide("docker.md");
             string Beam = Regex.Match(Docker, "### Beam in a container\n(.*?)\n## ", RegexOptions.Singleline).Groups[1].Value;
-            Assert.That(Beam, Does.Contain("Campertron publishes no port by itself").And.Contain("the container itself").And.Contain("--publish " + BeamNetwork.RecommendedPort));
+            // since v0.6.1 (D188, record §GO): a container's receiver is reached through the published port, on the container's
+            // port 8791; the guide's own tests are BeamContainerDocumentsTests'
+            Assert.That(Beam, Does.Contain("Campertron publishes no port by itself").And.Contain("the container itself").And.Contain("--publish " + BeamNetwork.ContainerPort + ":" + BeamNetwork.ContainerPort));
             Assert.That(Docker, Does.Contain("1654").And.Contain("/config").And.Contain("/cache").And.Contain("linux/amd64").And.Contain("linux/arm64"));
             Assert.That(Docker, Does.Contain("There is no Community Applications template"));
         }
@@ -722,7 +724,9 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(NotesFragment(), Does.Contain("Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console."));
             Assert.That(Read("README.md"), Does.Contain("It was not tested on macOS."));
-            Assert.That(Guide("transfer.md"), Does.Contain("Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving through a published port."));
+            // since v0.6.1 (D188, record §GO) the release checks receive through a container's published port on one computer;
+            // between a container and another computer nothing was tested
+            Assert.That(Guide("transfer.md"), Does.Contain("Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving from another computer (the release checks receive through a container's published port on one computer only)."));
             Assert.That(Guide("platforms.md"), Does.Contain("Not tested: macOS with another computer"));
             Assert.That(Guide("troubleshooting.md"), Does.Contain("Between two computers, Beam was tested only with Linux and Windows; not with macOS"));
             Assert.That(NotesFragment(), Does.Contain("**Beam between two computers was tested only between Linux and Windows:** not on macOS"));

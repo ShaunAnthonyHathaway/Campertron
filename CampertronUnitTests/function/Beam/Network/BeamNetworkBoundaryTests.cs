@@ -216,7 +216,7 @@ namespace CampertronUnitTests.function.Beam.Network
         // still no address of its host is Beam's: no mapped address names it (the web suite's endpoint test lists them all), no web
         // source holds Beam's port (the shared flow's RecommendedPort is shown), and Beam is named only by the web adapter's files
         [Test]
-        public void TheWebUIsHostAndImage_HaveNoBeamAddressOrPort()
+        public void TheWebUIsHost_HasNoBeamAddressOrPort_AndTheImageNamesBeamsPortWithoutPublishingIt()
         {
             string Root = RepositoryRoot();
             string[] Adapter =
@@ -242,10 +242,12 @@ namespace CampertronUnitTests.function.Beam.Network
                     Assert.That(Line, Does.Not.Contain("beam").IgnoreCase, Relative + ": a mapped address for Beam");
                 }
             }
-            // the image publishes the web UI's port only: Beam's is never published by Campertron
-            string Dockerfile = File.ReadAllText(Path.Join(Root, "CampertronConsole", "Dockerfile"));
-            Assert.That(Dockerfile, Does.Contain("EXPOSE 8790"));
-            Assert.That(Dockerfile, Does.Not.Contain("8791"));
+            // the image names two ports and publishes none: the web UI's and, since v0.6.1 (D188), a container's Beam receive
+            // port, which is the container scope's one port. Nothing but an EXPOSE instruction and its comments names Beam's
+            string[] Dockerfile = File.ReadAllLines(Path.Join(Root, "CampertronConsole", "Dockerfile"));
+            Assert.That(Dockerfile.Where(L => L.StartsWith("EXPOSE", StringComparison.Ordinal)), Is.EqualTo(new[] { "EXPOSE 8790", "EXPOSE " + BeamNetwork.ContainerPort }));
+            Assert.That(Dockerfile.Where(L => L.Contains("8791") && !L.StartsWith("#") && L != "EXPOSE 8791"), Is.Empty, "Beam's port only in its EXPOSE instruction");
+            Assert.That(Dockerfile.Where(L => Regex.IsMatch(L, @"^\s*(CMD|HEALTHCHECK|VOLUME|STOPSIGNAL)\b")), Is.Empty, "no default command and nothing that listens by itself");
         }
 
         [Test]

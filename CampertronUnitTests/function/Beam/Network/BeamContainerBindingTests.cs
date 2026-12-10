@@ -10,9 +10,11 @@ namespace CampertronUnitTests.function.Beam.Network
     // both loopback addresses, so that even with the rule under test broken a wildcard bind on that port would be refused by the
     // system, and no test could ever open a container's listener on this computer's network (ER-51). Where another program holds
     // the port, or the computer lacks the family, the bind would fail as well.
+    // Held is whether it holds the port at all: a test that counts on the system's refusal checks it first.
     internal sealed class ContainerPortShield : IDisposable
     {
         private readonly List<Socket> Held = new List<Socket>();
+        internal bool Holds => Held.Count > 0;
 
         internal ContainerPortShield()
         {
@@ -26,6 +28,9 @@ namespace CampertronUnitTests.function.Beam.Network
                         Holder.DualMode = false;
                     }
                     Holder.Bind(new IPEndPoint(LoopbackOnly.Check(Address), BeamNetwork.ContainerPort));
+                    // it listens: a socket that is only bound does not keep a wildcard off its port where the runtime lets
+                    // addresses be reused (Linux), a listening one does (found by v0.6.1's adapter tests, record §GO)
+                    Holder.Listen(1);
                     Held.Add(Holder);
                 }
                 catch (SocketException)

@@ -42,6 +42,10 @@ namespace CampertronUnitTests.function.Interactive
         private readonly List<BeamApplication> Apps = new();
         private ManualTime? Clock;
         private Func<IReadOnlyList<BeamReceiveAddress>>? Addresses;
+        // since v0.6.1 (D188): whether the console's Beam is told that Campertron runs in its container, and the container's own
+        // networks as a test gives them (InteractiveBeamTests.Container.cs)
+        private bool InContainer;
+        private Func<IReadOnlyList<BeamAttachedSubnet>?>? Subnets;
         private Action? AskToStop;
         private int Registered;
 
@@ -56,6 +60,8 @@ namespace CampertronUnitTests.function.Interactive
             Apps.Clear();
             Clock = null;
             Addresses = null;
+            InContainer = false;
+            Subnets = null;
             AskToStop = null;
             Registered = 0;
             InteractiveTransfer.Seams = Seams();
@@ -110,7 +116,7 @@ namespace CampertronUnitTests.function.Interactive
             },
             NewBeam = () =>
             {
-                var App = new BeamApplication(Clock, Addresses);
+                var App = new BeamApplication(Clock, Addresses, InContainer, Subnets);
                 lock (Apps)
                 {
                     Apps.Add(App);

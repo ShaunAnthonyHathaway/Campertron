@@ -105,11 +105,18 @@ namespace CampertronWebTests
             {
                 Directory.Delete(Peer, true);
             }
-            //a receiver's choices with no address of this computer, in a container
-            var (C, ContainerOwner) = await BeamPageTests.Scene(Addresses: new List<(IPAddress, string)>(), More: Settings => Settings.ContainerMode = true);
+            //a receiver's fields in Campertron's container (D188): as they start, with their problems, and with an address's warning.
+            //Nothing listens: the first is no start, the others are refused or wait for their check box
+            var (C, ContainerOwner) = await BeamPageTests.Scene(Addresses: new List<(IPAddress, string)>(), More: Settings =>
+            {
+                Settings.ContainerMode = true;
+                Settings.BeamSubnetList = () => new List<(IPAddress, int)> { (IPAddress.Parse("172.17.0.0"), 16) };
+            });
             await using SystemHost ____ = C;
             using Browser _____ = ContainerOwner;
-            Found.Add(("a receiver's choices in a container, with no address", await Act(ContainerOwner, "beamreceive"), null));
+            Found.Add(("a receiver's fields in a container", await Act(ContainerOwner, "beamreceive"), null));
+            Found.Add(("a receiver's fields in a container, with their problems", await Act(ContainerOwner, "beamstart", ("address", "tower"), ("port", "80")), null));
+            Found.Add(("a receiver's fields in a container, with an address's warning", await Act(ContainerOwner, "beamstart", ("address", "172.17.0.9"), ("port", "8791")), null));
             foreach ((string What, WebPage Page, string? _) in Found)
             {
                 AssertNoCanary(What, Page.Body);
@@ -122,7 +129,7 @@ namespace CampertronWebTests
         public async Task EveryBeamStep_IsWellFormed_Labelled_KeyboardUsable_SaysItsStateInWords_AndKeepsTheCodeOutOfTheAccessibilityTree()
         {
             List<(string What, WebPage Page, string? Code)> All = await Pages();
-            Assert.That(All, Has.Count.EqualTo(21));
+            Assert.That(All, Has.Count.EqualTo(23));
             foreach ((string What, WebPage Page, string? Code) in All)
             {
                 Assert.That(Page.Status, Is.EqualTo(HttpStatusCode.OK), What);
@@ -250,7 +257,11 @@ namespace CampertronWebTests
             Assert.That(Focused(All.Single(P => P.What == "what arrived, the import's choices").Page), Is.EqualTo("status"));
             Assert.That(Focused(All.Single(P => P.What == "what arrived, the preview").Page), Is.EqualTo("step-heading"));
             Assert.That(Focused(All.Single(P => P.What == "a receiver's choices with their problems").Page), Is.EqualTo("beam-receive-address"));
-            Assert.That(Said(All.Single(P => P.What == "a receiver's choices in a container, with no address").Page, "container-note"), Is.EqualTo(WebTransferWording.ContainerNote));
+            Assert.That(Said(All.Single(P => P.What == "a receiver's fields in a container").Page, "container-listens"), Is.EqualTo(BeamFlowWording.ContainerListens));
+            Assert.That(Focused(All.Single(P => P.What == "a receiver's fields in a container, with their problems").Page), Is.EqualTo("beam-receive-address"));
+            WebPage Warned = All.Single(P => P.What == "a receiver's fields in a container, with an address's warning").Page;
+            Assert.That(Focused(Warned), Is.EqualTo("beam-accept-address"));
+            Assert.That(Said(Warned, "beam-address-warning"), Is.EqualTo("Warning: " + BeamFlowWording.ContainerSubnetWarning), "the warning in words, with its severity");
             Assert.That(Said(All.Single(P => P.What == "what arrived, discarded unused").Page, "page-notice"), Is.EqualTo("Warning: " + BeamFlowWording.PackageExpired));
         }
     }
