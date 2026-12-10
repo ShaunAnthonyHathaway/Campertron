@@ -46,7 +46,7 @@ For monitoring around the clock, use the web UI, `CampertronConsole --monitor` o
 
 ## Export, Import and Beam
 
-**Settings** > **System** > **Export and Import** has **Export settings…**, **Import settings…**, **Send settings by Beam…** and **Receive settings by Beam…** ([Export, Import and Beam](transfer.md)). A pairing code you type is masked; the code your receiver shows is on the screen with **Spell the pairing code** and **Copy the pairing code**. Closing the app while Beam is on asks first, and closing stops it.
+**Settings** > **System** > **Export and Import** has **Export settings…**, **Import settings…**, **Send settings by Beam…** and **Receive settings by Beam…** ([Export, Import and Beam](transfer.md)). **Send settings by Beam…** asks **Where is the receiving Campertron?** (**This computer** or **Another computer**) before the address and port. A pairing code you type is masked; the code your receiver shows is on the screen with **Spell the pairing code** and **Copy the pairing code**. Closing the app while Beam is on asks first, and closing stops it.
 
 ## Theme and system
 

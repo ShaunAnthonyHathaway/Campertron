@@ -255,7 +255,8 @@ namespace CampertronUnitTests.function.Interactive
                 Do(() =>
                 {
                     string Code = (Typed ?? (C => C))(CodeOf(Receiving));
-                    Sending = new MenuTerminal(Script(IntoSend, SenderChoices, new object[] { L("127.0.0.1"), L(Port), L(Code), Yes }, OutToExit));
+                    // where the receiving Campertron is (D189): This computer, a separate console receiving with This computer only
+                    Sending = new MenuTerminal(Script(IntoSend, SenderChoices, new object[] { P(BF.DestinationThisComputer), L(Port), L(Code), Yes }, OutToExit));
                     SenderRun = Console_(Sending, Sender);
                 })
             }, ReceiverImport, OutToExit));
@@ -294,6 +295,12 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Sent.SecretReads, Is.EqualTo(1));
             Assert.That(Sent.Texts, Does.Contain(BF.SendSummary("127.0.0.1", Port, 4)).And.Contain(BF.SendNoSecret).And.Contain(BF.DeliveryOnly)
                 .And.Contain("Info: The receiver has the settings. They are applied only if the person at the receiver confirms them there."));
+            // where the receiving Campertron is (D189): the shared question, This computer first; no address asked for it; the
+            // summary names the destination and the roles
+            Assert.That(Sent.MenusOf(BF.DestinationQuestion).Single(), Is.EqualTo(new[] { BF.DestinationThisComputer, BF.DestinationAnotherComputer, W.BackToWhatToSend }));
+            Assert.That(Sent.Texts, Does.Contain(BF.DestinationThisComputer + ": " + BF.DestinationThisComputerHelp).And.Contain(BF.DestinationAnotherComputer + ": " + BF.DestinationAnotherComputerHelp)
+                .And.Contain(BF.ThisComputerInstruction).And.Contain("Destination: This computer. The receiving Campertron's address 127.0.0.1, port " + Port + ".").And.Contain(BF.SendRoles));
+            Assert.That(Sent.AllText, Does.Not.Contain(BF.ShownAddressField).And.Not.Contain(BF.AnotherComputerInstruction), "This computer asks for no address");
             Assert.That(Sent.Texts.Any(T => T.Contains(TransferImportWording.Applied) || T.Contains("What the import would change") || T.Contains("Restart")), Is.False, "the sender learns nothing of the receiver's import");
             // "applied" only in the fixed sentences that say a delivery applies nothing
             Assert.That(Sent.Texts.Where(T => T.Contains("appl", StringComparison.OrdinalIgnoreCase)), Is.EqualTo(new[]
@@ -445,7 +452,7 @@ namespace CampertronUnitTests.function.Interactive
             using (R)
             {
                 string Code = new string(R!.CopyCode()!);
-                var Sending = new MenuTerminal(Script(IntoSend, new object[] { P(TopicChoice), P(W.ContinueSend), L("::1"), L(Port), L(Code.ToLowerInvariant()), Yes }, OutToExit));
+                var Sending = new MenuTerminal(Script(IntoSend, new object[] { P(TopicChoice), P(W.ContinueSend), P(BF.DestinationAnotherComputer), L("::1"), L(Port), L(Code.ToLowerInvariant()), Yes }, OutToExit));
                 Assert.That(await Console_(Sending, Sender).WaitAsync(BeamTesting.Guard), Is.Zero);
                 await R.Completion.WaitAsync(BeamTesting.Guard);
                 TransferPackage Package = R.TakePackage()!.Use()!;
@@ -847,7 +854,7 @@ namespace CampertronUnitTests.function.Interactive
         {
             var Sending = new MenuTerminal(Script(IntoSend, new object[]
             {
-                P(W.ContinueSend), L("receiver.local"), L("127.0.0.1"), L("80"), L(""), L("ABCD-EFGH-JKM0"), TerminalInput.Escape, P(W.BackToExportAndImport)
+                P(W.ContinueSend), P(BF.DestinationAnotherComputer), L("receiver.local"), L("127.0.0.1"), L("80"), L(""), L("ABCD-EFGH-JKM0"), TerminalInput.Escape, P(W.BackToExportAndImport)
             }, OutToExit));
 
             Assert.That(InteractiveConsole.Run(Session(Sending, Sender)), Is.Zero);
@@ -855,14 +862,18 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Sending.Texts, Does.Contain("That is not a port to send to. Type the port the receiver shows."));
             Assert.That(Sending.Texts, Does.Contain("Error: That is not a pairing code: a code has 12 letters and digits, as the receiver shows it."));
             Assert.That(Sending.AllText.Contains("ABCD-EFGH-JKM0"), Is.False, "the code typed is never written back");
-            Assert.That(Apps.Count, Is.Zero, "nothing started: no Beam made");
+            Assert.That(Sending.Texts, Does.Contain(BF.AnotherComputerInstruction));
+            // since D189 the console's Beam is made to ask where the receiving Campertron is (whether This computer can be offered),
+            // and nothing of it is started: no receiver, no send, nothing connected
+            Assert.That(Apps, Has.Count.AtMost(1));
+            Assert.That(Apps.All(A => !A.Busy), Is.True, "nothing started");
         }
 
         [Test]
         public void ASendDeclined_SendsNothing_AndAReceiverStartDeclined_ListensNowhere()
         {
             int Port = Free();
-            var Sending = new MenuTerminal(Script(IntoSend, new object[] { P(W.ContinueSend), L("127.0.0.1"), L(Port), L("ABCD-EFGH-JKMN"), No, P(W.BackToExportAndImport) }, OutToExit));
+            var Sending = new MenuTerminal(Script(IntoSend, new object[] { P(W.ContinueSend), P(BF.DestinationAnotherComputer), L("127.0.0.1"), L(Port), L("ABCD-EFGH-JKMN"), No, P(W.BackToExportAndImport) }, OutToExit));
             Assert.That(InteractiveConsole.Run(Session(Sending, Sender)), Is.Zero);
             Assert.That(Sending.Texts, Does.Contain("Info: " + BF.NothingSent));
             var Receiving = new MenuTerminal(Script(IntoReceive, new object[] { P(BF.ThisComputerOnly), L(""), No, P(W.BackToExportAndImport) }, OutToExit));

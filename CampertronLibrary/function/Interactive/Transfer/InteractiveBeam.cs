@@ -15,10 +15,13 @@ namespace CampertronLibrary.function.Interactive.Transfer
     // BeamFlowWording and the core's own sentences they carry), the choices and the package (TransferExportChoices, TransferExportFlow.Package), and what
     // arrives goes through the same import as a package file (InteractiveTransferImport.ImportPackage: the core's preview, the
     // local confirmation, No by default, and the core's apply). No socket, protocol, cryptography, package or apply of its own.
-    //  - Send: the Export's numbered choices of files and secrets (each secret only by its own choice); the receiver's address,
-    //    its port (Enter keeps 8791) and the pairing code typed without echo; a summary that names the address, the port, the
-    //    files' count and each secret's kind; a y (No by default); then one line for each step and the receipt's sentence, which
-    //    says only that the receiver has the settings. Esc, Ctrl+C, the input's end and SIGTERM or SIGHUP stop the send.
+    //  - Send: the Export's numbered choices of files and secrets (each secret only by its own choice); since v0.6.1 (D189) where
+    //    the receiving Campertron is (This computer or Another computer, the shared question and selector; in the container This
+    //    computer is listed with its reason and can't be taken), then for Another computer the address it shows and for either
+    //    its port (Enter keeps 8791); the pairing code typed without echo; a summary that names the destination's kind, the
+    //    address, the port, the files' count and each secret's kind; a y (No by default); then one line for each step and the
+    //    receipt's sentence, which says only that the receiver has the settings. Esc, Ctrl+C, the input's end and SIGTERM or
+    //    SIGHUP stop the send. This computer's own addresses are never offered as a destination.
     //  - Receive: "This computer only" (first) or "Local network" and then one of this computer's addresses; the port (Enter
     //    keeps 8791); a y before it listens. While it listens the screen shows the addresses, the port, the code on a line of its
     //    own and the time left, and a line for each change (a sender connecting, a failed attempt with the attempts left, the
@@ -91,21 +94,13 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     InteractiveTransfer.Result(Prompts, Nothing.Message, MessageSeverity.Error);
                     continue;
                 }
-                PromptResult<string> Address = Prompts.Text(BF.SendAddressQuestion, true, BeamFlowRules.CheckSendAddress);
-                if (Address.End == PromptEnd.EndOfInput || Address.End == PromptEnd.Unavailable)
+                //since D189: where the receiving Campertron is, then what that choice needs; never this computer's own addresses
+                (bool InputEnded, BeamSendDestination? Destination) = AskDestination(Prompts, Session.BeamFor(Seams));
+                if (InputEnded)
                 {
                     return InteractiveStep.EndOfInput;
                 }
-                if (!Address.IsAnswered)
-                {
-                    continue;
-                }
-                (PromptEnd PortEnd, int Port) = AskPort(Prompts, true);
-                if (PortEnd == PromptEnd.EndOfInput || PortEnd == PromptEnd.Unavailable)
-                {
-                    return InteractiveStep.EndOfInput;
-                }
-                if (PortEnd != PromptEnd.Answered)
+                if (Destination == null)
                 {
                     continue;
                 }
@@ -118,9 +113,10 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 {
                     continue;
                 }
-                //the summary: the address and the port typed, the files' count and each secret's kind; never a value
+                //the summary: the destination's kind, the address and the port, the files' count and each secret's kind; never a value
                 Prompts.Heading(W.SendSummaryHeading);
-                Prompts.Say(BF.SendSummary(Address.Value!, Port, Choices.FilesChosenCount));
+                Prompts.Say(Destination.Review);
+                Prompts.Say(BF.SendSummary(Destination.Address, Destination.Port, Choices.FilesChosenCount));
                 if (Choices.Encrypted)
                 {
                     Prompts.Say(BF.SendSecrets(TransferExportChoices.Secrets.Where(Choices.IsChosen).Select(TransferWording.SecretWords).ToList()));
@@ -130,6 +126,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     Prompts.Say(BF.SendNoSecret);
                 }
                 Prompts.Say(BF.DeliveryOnly);
+                Prompts.Say(BF.SendRoles);
                 PromptResult<bool> Go = Prompts.Confirm(BF.SendQuestion, false);
                 if (Go.End == PromptEnd.EndOfInput || Go.End == PromptEnd.Unavailable)
                 {
@@ -140,14 +137,14 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     InteractiveTransfer.Result(Prompts, BF.NothingSent, MessageSeverity.Info);
                     continue;
                 }
-                return RunSend(Session, Settings, Seams, Choices.Selection(), Address.Value!, Port, Code.Value!);
+                return RunSend(Session, Settings, Seams, Choices.Selection(), Destination, Code.Value!);
             }
         }
 
         // the send, its lines and its keys, until it has ended; then its sentences. PT3's F-01: the keys are read as they are typed,
         // and SIGTERM and SIGHUP stop the send, from before it starts and before its first line until it has ended (a request that
         // comes before the flow exists stops it as it starts); only then do they end the console as anywhere else
-        private static InteractiveStep RunSend(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams, TransferExportSelection Selection, string Address, int Port, SecretText Code)
+        private static InteractiveStep RunSend(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams, TransferExportSelection Selection, BeamSendDestination Destination, SecretText Code)
         {
             InteractivePrompts Prompts = Session.Prompts;
             BeamApplication App = Session.BeamFor(Seams);
@@ -163,7 +160,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Volatile.Read(ref Flow)?.Cancel();
             }))
             {
-                (BeamSendFlow? Started, Refusal) = BeamSendFlow.Start(App, Settings, Selection, Address, Port, Code.Reveal());
+                (BeamSendFlow? Started, Refusal) = BeamSendFlow.Start(App, Settings, Selection, Destination, Code.Reveal());
                 if (Started != null)
                 {
                     Volatile.Write(ref Flow, Started);
@@ -264,10 +261,78 @@ namespace CampertronLibrary.function.Interactive.Transfer
             return new PromptResult<SecretText>(PromptEnd.Cancelled);
         }
 
+        // Where the receiving Campertron is (D189; BeamSendDestination): the two choices' words, then the shared question by the
+        // shared selector, This computer first and marked (D166: it asks a question next); in Campertron's container This computer
+        // is listed with its reason, nothing is marked, and taking it says why and asks again. Then what the choice needs: for
+        // Another computer the address and the port the receiving Campertron shows, for This computer the port; each judged by the
+        // shared rules, Enter keeping 8791 for the port. Esc in a field asks where again; Back, Esc or Ctrl+C at the question goes
+        // back to what to send (no destination). InputEnded: the input ended or the terminal is gone
+        private static (bool InputEnded, BeamSendDestination? Destination) AskDestination(InteractivePrompts Prompts, BeamApplication App)
+        {
+            bool ThisOffered = BeamSendDestinations.Offers(App, BeamDestinationKind.ThisComputer);
+            while (true)
+            {
+                Prompts.Say(BF.DestinationThisComputer + ": " + (ThisOffered ? BF.DestinationThisComputerHelp : BF.DestinationThisComputerUnavailable));
+                Prompts.Say(BF.DestinationAnotherComputer + ": " + BF.DestinationAnotherComputerHelp);
+                PromptResult<int> Where = Prompts.Choose(BF.DestinationQuestion,
+                    new[] { ThisOffered ? BF.DestinationThisComputer : BF.DestinationThisComputerInContainer, BF.DestinationAnotherComputer, W.BackToWhatToSend },
+                    ThisOffered ? ChoiceStart.FirstMarked : ChoiceStart.NothingMarked);
+                if (Where.End == PromptEnd.EndOfInput || Where.End == PromptEnd.Unavailable)
+                {
+                    return (true, null);
+                }
+                if (!Where.IsAnswered || Where.Value == 2)
+                {
+                    return (false, null);
+                }
+                BeamDestinationKind Kind = BeamSendDestinations.Kinds[Where.Value];
+                if (BeamSendDestinations.Unavailable(App, Kind) is string Unavailable)
+                {
+                    InteractiveTransfer.Result(Prompts, Unavailable, MessageSeverity.Warning);
+                    continue;
+                }
+                string? Address = null;
+                if (Kind == BeamDestinationKind.AnotherComputer)
+                {
+                    Prompts.Say(BF.AnotherComputerInstruction);
+                    PromptResult<string> Typed = Prompts.Text(BF.ShownAddressField, true, BeamFlowRules.CheckSendAddress);
+                    if (Typed.End == PromptEnd.EndOfInput || Typed.End == PromptEnd.Unavailable)
+                    {
+                        return (true, null);
+                    }
+                    if (!Typed.IsAnswered)
+                    {
+                        continue;
+                    }
+                    Address = Typed.Value;
+                }
+                else
+                {
+                    Prompts.Say(BF.ThisComputerInstruction);
+                }
+                (PromptEnd PortEnd, int Port) = AskPort(Prompts, true);
+                if (PortEnd == PromptEnd.EndOfInput || PortEnd == PromptEnd.Unavailable)
+                {
+                    return (true, null);
+                }
+                if (PortEnd != PromptEnd.Answered)
+                {
+                    continue;
+                }
+                (BeamSendDestination? Destination, BeamDestinationProblems Problems) = BeamSendDestination.Check(App, Kind, Address,
+                    Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (Destination != null)
+                {
+                    return (false, Destination);
+                }
+                InteractiveTransfer.Result(Prompts, Problems.Kind ?? Problems.Address ?? Problems.Port!, MessageSeverity.Error);
+            }
+        }
+
         // a port: Enter keeps the recommended one; the shared rules judge any other answer
         private static (PromptEnd End, int Port) AskPort(InteractivePrompts Prompts, bool Sender)
         {
-            PromptResult<string> Typed = Prompts.Text(Sender ? BF.SendPortQuestion : W.PortQuestion, false, Answer => BeamFlowRules.CheckPort(Answer, Sender, out _),
+            PromptResult<string> Typed = Prompts.Text(Sender ? BF.ShownPortField : W.PortQuestion, false, Answer => BeamFlowRules.CheckPort(Answer, Sender, out _),
                 EnterKeeps: BeamFlowRules.RecommendedPort.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if (!Typed.IsAnswered)
             {

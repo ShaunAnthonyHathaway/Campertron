@@ -248,6 +248,7 @@ namespace CampertronGUITests
             // and one made after the question was asked, before the send
             Press(Window, Card.SendBeamCommand);
             Press(Window, Card.ContinueToReceiverCommand);
+            Card.SendToAnotherComputer = true;
             Card.BeamAddress = "127.0.0.1";
             Card.BeamPort = "8791";
             Card.PairingCode = "ABCD-EFGH-JKMN";
@@ -353,6 +354,7 @@ namespace CampertronGUITests
                 Assert.That(Card.Secrets.All(S => !S.IsChecked), Is.True, "no secret by default");
                 Card.Secrets.Single(S => S.Label == "Ntfy's topic").IsChecked = true;
                 Press(Window, Card.ContinueToReceiverCommand);
+                Card.SendToAnotherComputer = true;
                 Card.BeamAddress = "::1";
                 Card.BeamPort = Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 Card.PairingCode = Code.ToLowerInvariant();
@@ -393,6 +395,7 @@ namespace CampertronGUITests
             var Other = new TransferViewModel(Sender, new TransferHostFacts(), new TransferSeams { NewBeam = NewBeam, Post = Job => Dispatcher.UIThread.Post(Job) });
             Other.SendBeamCommand.Execute(null);
             Other.ContinueToReceiverCommand.Execute(null);
+            Other.SendToAnotherComputer = true;
             Other.BeamAddress = "127.0.0.1";
             Other.BeamPort = Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Other.PairingCode = Code;
@@ -413,8 +416,8 @@ namespace CampertronGUITests
             CopyReceiver();
             var (Window, _, Card) = Open();
             (int Port, string Code) = Listen(Window, Card);
-            var Terminal = new ConsoleScript(new ConsolePick("Export and Import"), new ConsolePick(BF.Send), new ConsolePick("Continue with these choices"),
-                TerminalInput.Line("127.0.0.1"), TerminalInput.Line(Port.ToString(System.Globalization.CultureInfo.InvariantCulture)), TerminalInput.Line(Code), TerminalInput.Line("y"),
+            var Terminal = new ConsoleScript(new ConsolePick("Export and Import"), new ConsolePick(BF.Send), new ConsolePick("Continue with these choices"), new ConsolePick(BF.DestinationThisComputer),
+                TerminalInput.Line(Port.ToString(System.Globalization.CultureInfo.InvariantCulture)), TerminalInput.Line(Code), TerminalInput.Line("y"),
                 new ConsolePick("Back to the main menu"), new ConsolePick("Exit"));
             Task<int> Console_ = Task.Run(() => InteractiveConsole.Run(Session(Terminal, Sender)));
             ImportWhatArrived(Window, Card);
@@ -449,6 +452,7 @@ namespace CampertronGUITests
             WaitUntil(() => Volatile.Read(ref Started) && Terminal.ShownCode() != null, () => "the console listens: " + Terminal.AllText);
             Press(Window, Card.SendBeamCommand);
             Press(Window, Card.ContinueToReceiverCommand);
+            Card.SendToAnotherComputer = true;
             Card.BeamAddress = "127.0.0.1";
             Card.BeamPort = Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Card.PairingCode = Terminal.ShownCode()!;
@@ -474,6 +478,7 @@ namespace CampertronGUITests
             var (Window, _, Card) = Open();
             Press(Window, Card.SendBeamCommand);
             Press(Window, Card.ContinueToReceiverCommand);
+            Card.SendToAnotherComputer = true;
             Card.BeamAddress = "receiver.local";
             Card.BeamPort = "80";
             Card.PairingCode = "ABCD-EFGH-JKM0";
@@ -667,6 +672,7 @@ namespace CampertronGUITests
             int Port = ((IPEndPoint)Silent.LocalEndPoint!).Port;
             Press(Window, Card.SendBeamCommand);
             Press(Window, Card.ContinueToReceiverCommand);
+            Card.SendToAnotherComputer = true;
             Card.BeamAddress = "127.0.0.1";
             Card.BeamPort = Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Card.PairingCode = "ABCD-EFGH-JKMN";
@@ -734,7 +740,10 @@ namespace CampertronGUITests
                     Press(Window, Card.SendBeamCommand);
                     Press(Window, Card.ContinueToReceiverCommand);
                     Settle(Window);
-                    AssertInsideCard(Window, "BeamAddressBox", "BeamPortBox", "BeamCodeBox", "SendButton", "BackToSendChoicesButton", "TransferCancelButton");
+                    AssertInsideCard(Window, "BeamDestinationHeading", "SendToThisComputerRadio", "SendToThisComputerHelpText", "SendToAnotherComputerRadio", "SendToAnotherComputerHelpText");
+                    Card.SendToAnotherComputer = true;
+                    Settle(Window);
+                    AssertInsideCard(Window, "BeamDestinationInstructionText", "BeamAddressBox", "BeamPortBox", "BeamCodeBox", "SendButton", "BackToSendChoicesButton", "TransferCancelButton");
                     Press(Window, Card.CancelCommand);
                     Window.Close();
                 }
@@ -774,7 +783,11 @@ namespace CampertronGUITests
             Press(Window, Card.DoneCommand);
             Press(Window, Card.SendBeamCommand);
             Press(Window, Card.ContinueToReceiverCommand);
-            AssertInOrder(TabOrder(Window), "BeamAddressBox", "BeamPortBox", "BeamCodeBox", "SendButton", "BackToSendChoicesButton", "TransferCancelButton");
+            // where the receiving Campertron is (D189): its choices first, then what the choice needs
+            AssertInOrder(TabOrder(Window), "SendToThisComputerRadio", "SendButton", "BackToSendChoicesButton", "TransferCancelButton");
+            Card.SendToAnotherComputer = true;
+            Settle(Window);
+            AssertInOrder(TabOrder(Window), "SendToAnotherComputerRadio", "BeamAddressBox", "BeamPortBox", "BeamCodeBox", "SendButton", "BackToSendChoicesButton", "TransferCancelButton");
             Press(Window, Card.CancelCommand);
         }
 

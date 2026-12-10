@@ -96,13 +96,13 @@ namespace Campertron
         public const string ReceiveBeamLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.Receive + "…";
         public const string ReceiveBeamHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiveHelp;
         public const string ContinueLabel = "Continue";
-        public const string ReceiverHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiverHeading;
-        public const string AddressLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.AddressField;
-        public const string AddressHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.AddressFieldHelp;
-        public const string PortLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.PortField;
+        // since D189 the send's address and port are the receiving Campertron's, in the flow's words
+        public const string AddressLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ShownAddressField;
+        public const string AddressHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ShownAddressHelp;
+        public const string PortLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ShownPortField;
         public const string CodeLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CodeField;
         public const string CodeHelp = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.CodeFieldHelp;
-        public static string BeamSummaryWithoutReceiver(int Files) => "Send " + Files.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (Files == 1 ? " settings or search file" : " settings and search files") + " to the receiver you type above.";
+        public static string BeamSummaryWithoutDestination(int Files) => "Send " + Files.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (Files == 1 ? " settings or search file" : " settings and search files") + " to the receiving Campertron you give above.";
         public const string SendLabel = "Send…";
         public const string SendHelp = "Asks once more before anything is sent.";
         public const string SendConfirmHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendQuestion;

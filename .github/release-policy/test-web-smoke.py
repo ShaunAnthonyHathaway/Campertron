@@ -226,6 +226,11 @@ def transfer_page():
         inner += "".join('<input type="checkbox" id="search-%d" name="search" value="%s" checked="checked" /><label for="search-%d">%s</label>\n' % (i, n, i, n) for i, n in enumerate(searches))
         inner += '<input type="checkbox" id="secret-0" name="secret" value="SmtpPassword" checked="checked" disabled="disabled" />\n'
         return transfer_form("choose", inner, ' name="action" value="continue"') + cancel
+    if stage == "send-destination":
+        inner = ('<p>%s</p>\n<input type="radio" id="beam-destination-this" name="destination" value="this"%s />\n'
+                 '<input type="radio" id="beam-destination-another" name="destination" value="another" />\n') % (
+            "Where is the receiving Campertron?", "" if "beam-this-offered" in faults else ' disabled="disabled"')
+        return transfer_form("beamdestination", inner) + cancel
     if stage == "send-target":
         return transfer_form("beamtarget", '<input type="text" id="beam-address" name="address" value="" />\n<input type="text" id="beam-port" name="port" value="" />\n') + cancel
     if stage == "send-review":
@@ -255,7 +260,9 @@ def transfer_action(handler, first, every):
     elif handler == "beamsend" and stage == "start":
         web["stage"] = "send-choices"
     elif handler == "choose" and stage == "send-choices" and first("action") == "continue":
-        web.update(stage="send-target", sending=",".join(every("file") + every("search")))
+        web.update(stage="send-target" if "beam-no-destination" in faults else "send-destination", sending=",".join(every("file") + every("search")))
+    elif handler == "beamdestination" and stage == "send-destination" and first("destination") == "another":
+        web["stage"] = "send-target"
     elif handler == "beamtarget" and stage == "send-target" and first("address") == "127.0.0.1" and first("port").isdigit():
         web.update(stage="send-review", target=int(first("port")))
     elif handler == "beamsendnow" and stage == "send-review" and first("confirm") == "yes":
@@ -1559,6 +1566,12 @@ class ContainerBeam(ContainerBase):
 
     def test_a_receive_form_with_the_native_choices_fails(self):
         self.beam_fails("the container's receive", faults="beam-native-form")
+
+    def test_a_sender_that_does_not_ask_where_the_receiver_is_fails(self):
+        self.beam_fails("the sender does not ask where the receiving Campertron is", faults="beam-no-destination")
+
+    def test_a_container_sender_that_offers_this_computer_fails(self):
+        self.beam_fails("the container's sender offers This computer", faults="beam-this-offered")
 
     def test_an_internal_address_offered_by_itself_fails(self):
         self.beam_fails("does not start with an empty address and the host port 8791", faults="beam-internal-address")

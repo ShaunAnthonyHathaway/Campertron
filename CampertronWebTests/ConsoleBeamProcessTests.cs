@@ -195,10 +195,15 @@ namespace CampertronWebTests
             Answer(Sender, ref SenderPages, Choose, "9\r");
             Answer(Sender, ref SenderPages, "  3. Send settings by Beam", "3\r");
             AnswerChoice(Sender, ref SenderPages, "Continue with these choices");
-            Answer(Sender, ref SenderPages, "The receiver's address (the IP address it shows): ", "127.0.0.1\r");
-            Answer(Sender, ref SenderPages, "The receiver's port (Enter keeps 8791): ", Port + "\r");
+            // where the receiving Campertron is (D189): This computer, a separate Campertron program receiving with This computer
+            // only; no address is asked, the send goes to 127.0.0.1
+            AnswerChoice(Sender, ref SenderPages, "This computer");
+            Assert.That(Sender.Out, Does.Not.Contain("Address shown by the receiving Campertron"), "This computer asks for no address");
+            Answer(Sender, ref SenderPages, "Port shown by the receiving Campertron (Enter keeps 8791): ", Port + "\r");
             Answer(Sender, ref SenderPages, "The pairing code the receiver shows (not shown as you type): ", Code.ToLowerInvariant() + "\r");
             Answer(Sender, ref SenderPages, "Send these settings now? [y/N]: ", "y\r");
+            AssertShownWhole(Sender, "Destination: This computer. The receiving Campertron's address 127.0.0.1, port " + Port + ".");
+            AssertShownWhole(Sender, CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendRoles);
             // the delivery's sentence, waited for whole (two wrapped lines, each a write of its own; CI #468)
             AssertShownWhole(Sender, "Info: The receiver has the settings. They are applied only if the person at the receiver confirms them there.");
             Answer(Sender, ref SenderPages, "  5. Back to the main menu", "5\r", 2);

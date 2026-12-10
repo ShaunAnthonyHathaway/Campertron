@@ -97,6 +97,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
         internal const string SendSummaryHeading = "The send";
         internal const string PortQuestion = "Port";
         internal const string BackToScope = "Back to who may send";
+        // since D189: the destination's question goes back to the choices of what to send
+        internal const string BackToWhatToSend = "Back to what to send";
         internal const string ReceiverHeading = "Receiving";
         internal const string StopReceiverHow = "Press Esc or Ctrl+C to stop the receiver.";
         internal const string StopSendHow = "Press Esc or Ctrl+C to stop the send.";

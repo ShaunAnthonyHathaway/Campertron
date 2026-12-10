@@ -96,6 +96,21 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
             return (Flow, null);
         }
 
+        // A send to where the person said the receiving Campertron is (D189): the adapters' one way to send. A destination is made
+        // only by the shared rules (BeamSendDestination.Check); "This computer" is refused again here where this application can't
+        // offer it (in Campertron's container), before any socket, so no adapter can start a send that can't arrive. The one
+        // activity still decides the rest: a Campertron that receives can't send, to itself or anywhere.
+        internal static (BeamSendFlow? Flow, string? Refusal) Start(BeamApplication App, string ConfigFolder, TransferExportSelection Selection, BeamSendDestination Destination, ReadOnlySpan<char> Code, Action? Changed = null)
+        {
+            ArgumentNullException.ThrowIfNull(App);
+            ArgumentNullException.ThrowIfNull(Destination);
+            if (BeamSendDestinations.Unavailable(App, Destination.Kind) is string Unavailable)
+            {
+                return (null, Unavailable);
+            }
+            return Start(App, ConfigFolder, Selection, Destination.Address, Destination.Port, Code, Changed);
+        }
+
         internal Task<BeamSendOutcome> Completion
         {
             get

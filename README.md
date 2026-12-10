@@ -110,7 +110,7 @@ Under **Settings** > **System** in the desktop app, **Settings** > **System** > 
 
 - **Export** writes your saved settings files and the search files you choose into one settings package file.
 - **Import** reads a settings package, shows a preview of what it would change on this computer, and changes nothing until you confirm. It keeps a backup of every file it replaces and deletes nothing.
-- **Beam** sends the same settings straight to another Campertron that is receiving, on this computer or on your local network. You type the receiver's address, port and one-use pairing code; what arrives is imported only after the person at the receiver sees its preview and confirms it there.
+- **Beam** sends the same settings straight to another Campertron that is receiving, on this computer or on your local network. You say whether the receiving Campertron is on this computer or another, type the address and port it shows (on this computer, only the port) and its one-use pairing code; what arrives is imported only after the person at the receiver sees its preview and confirms it there.
 
 Secrets (the SMTP password, the ntfy access token and the ntfy topic) are left out unless you choose each one, and a package that holds one is encrypted with a passphrase you choose. A receiver listens on this computer only unless you choose a local network address; Campertron changes no firewall and never looks for other computers by itself.
 

@@ -212,7 +212,23 @@ namespace CampertronWebTests
             Assert.That(await B.Is("Array.from(document.querySelectorAll('input[name=secret]')).every(function (e) { return !e.checked; })"), Is.True, "no secret by default");
             await TabTo(B, "export-continue", 60);
             await Enter(B);
+            //where the receiving Campertron is (D189): nothing chosen first; Continue says so at the question, the focus on its first
+            //choice; an arrow key takes Another computer, as a radio group does
             await Focused(B, "step-heading");
+            Assert.That(await B.Is("!document.getElementById('beam-destination-this').checked && !document.getElementById('beam-destination-another').checked"), Is.True, "nothing chosen by itself");
+            Assert.That(await B.Is("document.getElementById('beam-address') === null"), Is.True, "no address field before Another computer is chosen");
+            await TabTo(B, "beam-destination-continue", 4);
+            await Enter(B);
+            await Focused(B, "beam-destination-this", "the question's problem takes the focus to its first choice");
+            Assert.That(await B.Text("document.getElementById('beam-destination-error').textContent"), Is.EqualTo("Error: " + BeamFlowWording.DestinationNotChosen));
+            await Key(B, "ArrowDown", "ArrowDown", 40);
+            await B.Until("document.getElementById('beam-destination-another').checked", "Another computer taken with an arrow key");
+            await TabTo(B, "beam-destination-continue", 4);
+            await Enter(B);
+            await Focused(B, "step-heading");
+            Assert.That(await B.Text("document.getElementById('beam-destination-instruction').textContent.trim()"), Is.EqualTo(BeamFlowWording.AnotherComputerInstruction));
+            Assert.That(await B.Text("document.querySelector('label[for=beam-address]').textContent.trim()"), Is.EqualTo(BeamFlowWording.ShownAddressField));
+            Assert.That(await B.Text("document.getElementById('beam-port').value"), Is.EqualTo("8791"), "the port starts at 8791");
             await TabTo(B, "beam-address");
             await Type(B, "camp.example");
             await TabTo(B, "beam-continue", 4);
@@ -273,6 +289,15 @@ namespace CampertronWebTests
             await B.Press("#beam-send-start");
             await B.Evaluate("document.getElementById('secret-SmtpPassword').checked = true");
             await B.Press("#export-continue");
+            await Check("the destination's question");
+            await B.Press("#beam-destination-continue");
+            await Check("the destination's question with its problem");
+            await B.Evaluate("document.getElementById('beam-destination-this').checked = true");
+            await B.Press("#beam-destination-continue");
+            await Check("This computer's fields");
+            await B.Press("#back");
+            await B.Evaluate("document.getElementById('beam-destination-another').checked = true");
+            await B.Press("#beam-destination-continue");
             await Check("the receiver's fields");
             await B.Evaluate("document.getElementById('beam-address').value = 'a-very-long-name-that-is-no-address.campground.example.invalid'");
             await B.Press("#beam-continue");
@@ -387,7 +412,9 @@ namespace CampertronWebTests
                 await B.Open(Sc.Root + "settings/transfer");
                 await B.Press("#beam-send-start");
                 await B.Press("#export-continue");
-                await B.Evaluate("document.getElementById('beam-address').value = '127.0.0.1'; document.getElementById('beam-port').value = '" + Port + "'");
+                await B.Evaluate("document.getElementById('beam-destination-this').checked = true");
+                await B.Press("#beam-destination-continue");
+                await B.Evaluate("document.getElementById('beam-port').value = '" + Port + "'");
                 await B.Press("#beam-continue");
                 await B.Evaluate("document.getElementById('beam-code').value = '" + Code + "'; document.getElementById('confirm-send').checked = true");
                 await B.Press("#beam-send-now");

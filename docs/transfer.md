@@ -69,8 +69,11 @@ The receiver is for one transfer. It stops by itself after one transfer, after 1
 ### At the sender
 
 1. Choose **Send settings by Beam…** and what to send: the same choices as Export, with no secret unless you choose it.
-2. Type the receiver's address (the IP address it shows, never a name), its port and its pairing code. The code is not shown as you type.
-3. Review and confirm.
+2. Answer **Where is the receiving Campertron?**
+   - **This computer**: another Campertron program on the same computer, receiving with **This computer only**. Type the port it shows; this Campertron connects to `127.0.0.1`. A Campertron can't send to itself, and in Campertron's container this choice is not available: there, this computer's own address reaches only the container.
+   - **Another computer**: a Campertron on another computer, or in a container. On the receiving Campertron, open **Receive settings by Beam**, then type the **address** (an IP address, never a name) and the **port** shown there: 8791 unless it shows another.
+3. Type the pairing code the receiver shows. The code is not shown as you type.
+4. Review and confirm. The review says where the settings go, the receiving Campertron's address and port and what will be sent; this Campertron sends, and nothing is sent until you confirm.
 
 The sender is told only that **the receiver has the settings**. Whether they are imported is decided by the person at the receiver, and the sender is never told. The settings travel encrypted; no passphrase is needed.
 
@@ -80,7 +83,7 @@ What arrived is shown as an import: the same choices, the same preview, the same
 
 ### What Beam is not
 
-- **It doesn't look for other computers.** Nothing is announced on your network, and you always type the receiver's address.
+- **It doesn't look for other computers.** Nothing is announced on your network, no address is suggested to the sender, and nothing about a receiver is remembered: for another computer you always type the address the receiver shows.
 - **It uses no service in between.** There is no account and no relay server: one Campertron connects straight to the other, at the address you type.
 - **It changes no firewall, router or container.** A firewall on the receiving computer may have to allow the port; you decide that ([Firewalls](#firewalls)).
 - **It can't make another computer import.** A sender only delivers.

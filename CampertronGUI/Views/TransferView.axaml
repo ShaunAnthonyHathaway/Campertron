@@ -194,31 +194,54 @@
 				</StackPanel>
 			</StackPanel>
 
-			<!-- ==== Beam's send: the receiver's address, port and code, the summary and the question ==== -->
+			<!-- ==== Beam's send (since D189): where the receiving Campertron is, then that choice's instruction and fields (for Another
+			     computer the address it shows, for either its port), the code, the summary and the question ==== -->
 			<StackPanel Name="BeamSendTargetPanel" Spacing="6" IsVisible="{Binding IsBeamSendTarget}">
-				<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.AddressLabel}" Target="{Binding #BeamAddressBox}" />
-				<TextBox Name="BeamAddressBox" Text="{Binding BeamAddress}" MaxLength="45"
-				         AutomationProperties.Name="{x:Static app:DesktopTransferWording.AddressLabel}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.AddressHelp}" />
-				<views:SeverityBlock Name="BeamAddressErrorBlock" Severity="Error">
-					<TextBlock Name="BeamAddressErrorText" Classes="body" Text="{Binding BeamAddressError}" IsVisible="{Binding HasBeamAddressError}" />
+				<TextBlock Name="BeamDestinationHeading" Classes="fieldLabel" Text="{x:Static vm:TransferViewModel.DestinationQuestion}" AutomationProperties.HeadingLevel="4" />
+				<RadioButton Name="SendToThisComputerRadio" GroupName="BeamDestination" IsChecked="{Binding SendToThisComputer}" IsEnabled="{Binding IsThisComputerOffered}"
+				             AutomationProperties.Name="{x:Static vm:TransferViewModel.DestinationThisComputer}" AutomationProperties.HelpText="{Binding ThisComputerHelpText}">
+					<TextBlock Text="{x:Static vm:TransferViewModel.DestinationThisComputer}" TextWrapping="Wrap" />
+				</RadioButton>
+				<TextBlock Name="SendToThisComputerHelpText" Classes="secondary body" Margin="28,0,0,0" Text="{Binding ThisComputerHelpText}" />
+				<RadioButton Name="SendToAnotherComputerRadio" GroupName="BeamDestination" IsChecked="{Binding SendToAnotherComputer}"
+				             AutomationProperties.Name="{x:Static vm:TransferViewModel.DestinationAnotherComputer}" AutomationProperties.HelpText="{x:Static vm:TransferViewModel.DestinationAnotherComputerHelp}">
+					<TextBlock Text="{x:Static vm:TransferViewModel.DestinationAnotherComputer}" TextWrapping="Wrap" />
+				</RadioButton>
+				<TextBlock Name="SendToAnotherComputerHelpText" Classes="secondary body" Margin="28,0,0,0" Text="{x:Static vm:TransferViewModel.DestinationAnotherComputerHelp}" />
+				<views:SeverityBlock Name="BeamDestinationErrorBlock" Severity="Error">
+					<TextBlock Name="BeamDestinationErrorText" Classes="body" Text="{Binding BeamDestinationError}" IsVisible="{Binding HasBeamDestinationError}" />
 				</views:SeverityBlock>
-				<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.PortLabel}" Target="{Binding #BeamPortBox}" />
-				<TextBox Name="BeamPortBox" Text="{Binding BeamPort}" MaxLength="5" MaxWidth="160" HorizontalAlignment="Left"
-				         AutomationProperties.Name="{x:Static app:DesktopTransferWording.PortLabel}" />
-				<views:SeverityBlock Name="BeamPortErrorBlock" Severity="Error">
-					<TextBlock Name="BeamPortErrorText" Classes="body" Text="{Binding BeamPortError}" IsVisible="{Binding HasBeamPortError}" />
-				</views:SeverityBlock>
-				<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.CodeLabel}" Target="{Binding #BeamCodeBox}" />
-				<views:SecretTextBox Name="BeamCodeBox" PasswordChar="&#x2022;" Text="{Binding PairingCode}" MaxLength="64"
-				                     AutomationProperties.Name="{x:Static app:DesktopTransferWording.CodeLabel}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.CodeHelp}" />
-				<views:SeverityBlock Name="BeamCodeErrorBlock" Severity="Error">
-					<TextBlock Name="BeamCodeErrorText" Classes="body" Text="{Binding BeamCodeError}" IsVisible="{Binding HasBeamCodeError}" />
-				</views:SeverityBlock>
+				<StackPanel Name="BeamDestinationDetailsPanel" Spacing="6" IsVisible="{Binding HasDestination}">
+					<TextBlock Name="BeamDestinationInstructionText" Classes="body" Text="{Binding DestinationInstruction}" Margin="0,6,0,0" />
+					<StackPanel Name="BeamAddressPanel" Spacing="6" IsVisible="{Binding SendToAnotherComputer}">
+						<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.AddressLabel}" Target="{Binding #BeamAddressBox}" />
+						<TextBox Name="BeamAddressBox" Text="{Binding BeamAddress}" MaxLength="45"
+						         AutomationProperties.Name="{x:Static app:DesktopTransferWording.AddressLabel}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.AddressHelp}" />
+						<TextBlock Name="BeamAddressHelpText" Classes="secondary body" Text="{x:Static app:DesktopTransferWording.AddressHelp}" />
+						<views:SeverityBlock Name="BeamAddressErrorBlock" Severity="Error">
+							<TextBlock Name="BeamAddressErrorText" Classes="body" Text="{Binding BeamAddressError}" IsVisible="{Binding HasBeamAddressError}" />
+						</views:SeverityBlock>
+					</StackPanel>
+					<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.PortLabel}" Target="{Binding #BeamPortBox}" />
+					<TextBox Name="BeamPortBox" Text="{Binding BeamPort}" MaxLength="5" MaxWidth="160" HorizontalAlignment="Left"
+					         AutomationProperties.Name="{x:Static app:DesktopTransferWording.PortLabel}" AutomationProperties.HelpText="{x:Static vm:TransferViewModel.ShownPortHelp}" />
+					<TextBlock Name="BeamPortHelpText" Classes="secondary body" Text="{x:Static vm:TransferViewModel.ShownPortHelp}" />
+					<views:SeverityBlock Name="BeamPortErrorBlock" Severity="Error">
+						<TextBlock Name="BeamPortErrorText" Classes="body" Text="{Binding BeamPortError}" IsVisible="{Binding HasBeamPortError}" />
+					</views:SeverityBlock>
+					<Label Classes="fieldLabel" Content="{x:Static app:DesktopTransferWording.CodeLabel}" Target="{Binding #BeamCodeBox}" />
+					<views:SecretTextBox Name="BeamCodeBox" PasswordChar="&#x2022;" Text="{Binding PairingCode}" MaxLength="64"
+					                     AutomationProperties.Name="{x:Static app:DesktopTransferWording.CodeLabel}" AutomationProperties.HelpText="{x:Static app:DesktopTransferWording.CodeHelp}" />
+					<views:SeverityBlock Name="BeamCodeErrorBlock" Severity="Error">
+						<TextBlock Name="BeamCodeErrorText" Classes="body" Text="{Binding BeamCodeError}" IsVisible="{Binding HasBeamCodeError}" />
+					</views:SeverityBlock>
+				</StackPanel>
 				<TextBlock Name="BeamSummaryText" Classes="body" Text="{Binding BeamSummary}" TextWrapping="Wrap" Margin="0,6,0,0" />
 				<TextBlock Name="BeamSummarySecretsText" Classes="body" Text="{Binding BeamSummarySecrets}" TextWrapping="Wrap" />
 				<views:SeverityBlock Name="BeamDeliveryOnlyBlock" Severity="Info">
 					<TextBlock Name="BeamDeliveryOnlyText" Classes="body" Text="{x:Static vm:TransferViewModel.BeamDeliveryOnly}" IsVisible="{Binding IsBeamSendTarget}" />
 				</views:SeverityBlock>
+				<TextBlock Name="BeamSendRolesText" Classes="body" Text="{x:Static vm:TransferViewModel.SendRoles}" TextWrapping="Wrap" />
 				<Border Name="SendConfirmation" Classes="card notice" IsVisible="{Binding IsConfirmingSend}">
 					<StackPanel Spacing="8">
 						<TextBlock Name="SendConfirmationHeading" Classes="sectionHeading" Margin="0" Text="{x:Static app:DesktopTransferWording.SendConfirmHeading}"

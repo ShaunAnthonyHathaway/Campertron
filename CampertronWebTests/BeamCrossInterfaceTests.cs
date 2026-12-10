@@ -88,8 +88,10 @@ namespace CampertronWebTests
             Answer(Sender, ref Pages, Choose, "9\r");
             Answer(Sender, ref Pages, "  3. Send settings by Beam", "3\r");
             AnswerChoice(Sender, ref Pages, "Continue with these choices");
-            Answer(Sender, ref Pages, "The receiver's address (the IP address it shows): ", "127.0.0.1\r");
-            Answer(Sender, ref Pages, "The receiver's port (Enter keeps 8791): ", Port + "\r");
+            // where the receiving Campertron is (D189): Another computer, with the address and port the web UI's receiver shows
+            AnswerChoice(Sender, ref Pages, "Another computer");
+            Answer(Sender, ref Pages, "Address shown by the receiving Campertron: ", "127.0.0.1\r");
+            Answer(Sender, ref Pages, "Port shown by the receiving Campertron (Enter keeps 8791): ", Port + "\r");
             Answer(Sender, ref Pages, "The pairing code the receiver shows (not shown as you type): ", Code + "\r");
             Answer(Sender, ref Pages, "Send these settings now? [y/N]: ", "y\r");
             Assert.That(Sender.WaitFor("Info: The receiver has the settings."), Is.True, Sender.Out);

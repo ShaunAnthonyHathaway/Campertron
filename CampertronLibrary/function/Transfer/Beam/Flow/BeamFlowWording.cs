@@ -18,7 +18,7 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         internal const string Note = "Beam sends the settings you choose straight to another Campertron that is receiving, or receives them from one; settings that arrive change nothing until you confirm them here.";
         internal const string ReceiveTitle = "Receive settings by Beam";
 
-        internal const string SendExplanation = "Beam sends the saved settings files and the search files you choose straight to a Campertron that is receiving, on this computer or on another computer of your network. Type the address, the port and the pairing code that the receiver shows. Only what is saved is sent.";
+        internal const string SendExplanation = "Beam sends the saved settings files and the search files you choose straight to another Campertron that is receiving, on this computer or on another computer of your network. You say where the receiving Campertron is and type what it shows: its port, for another computer its address, and its pairing code. Only what is saved is sent.";
         internal const string ReceiveExplanation = "Beam receives settings straight from another Campertron, for one transfer. The receiver shows an address, a port and a one-use pairing code to type at the sender; it stops by itself after one transfer or after 10 minutes. What arrives is shown here first, and nothing is changed until you confirm it here.";
         internal const string NeverSent = "Web.yaml (the web UI's settings), Camp.History, the campground data, backups and every other file are never sent.";
         internal const string SecretsExplanation = "Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you choose each one. Settings with a secret are encrypted for this one transfer: no passphrase is needed.";
@@ -160,10 +160,34 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
             _ => Failure.Message
         };
 
+        // ---- sending: where the receiving Campertron is (v0.6.1's Send correction, D189; BeamSendDestination): the question,
+        // its two choices in this order, their instructions, the fields and the review's line, written once here for every
+        // adapter (ER-37); an adapter lays them out. The sender never looks for a receiver: the person says where it is and types
+        // what it shows ----
+
+        internal const string DestinationQuestion = "Where is the receiving Campertron?";
+        internal const string DestinationThisComputer = "This computer";
+        internal const string DestinationAnotherComputer = "Another computer";
+        internal const string DestinationThisComputerHelp = "A separate Campertron program on the computer that runs this one, receiving with This computer only. A Campertron can't send to itself.";
+        internal const string DestinationAnotherComputerHelp = "A Campertron that shows an address of your network, on another computer or in a container. You enter the address and port it shows.";
+        // in Campertron's container the choice is shown and can't be taken: its loopback reaches the container alone
+        internal const string DestinationThisComputerUnavailable = "This computer is not available in Campertron's container: there, this computer's own address reaches only the container. To send to a Campertron on the computer that runs the container, choose Another computer.";
+        internal const string DestinationThisComputerInContainer = DestinationThisComputer + " (not available in Campertron's container)";
+        internal const string DestinationNotChosen = "Choose where the receiving Campertron is: This computer or Another computer.";
+        internal const string AnotherComputerInstruction = "On the receiving Campertron, open Receive settings by Beam. Enter the address and port shown there.";
+        internal const string ThisComputerInstruction = "In the other Campertron on this computer, open Receive settings by Beam and choose This computer only. Enter the port shown there; this Campertron connects to 127.0.0.1.";
+        internal const string ShownAddressField = "Address shown by the receiving Campertron";
+        internal const string ShownAddressHelp = "An IP address, such as 192.168.1.20; never a name. Campertron doesn't search your network for receivers.";
+        internal const string ShownPortField = "Port shown by the receiving Campertron";
+        internal static string ShownPortHelp => "The Beam port it shows, from " + BeamFlowRules.LowestPort.ToString(CultureInfo.InvariantCulture) + " to " + BeamFlowRules.HighestPort.ToString(CultureInfo.InvariantCulture) + "; " + BeamFlowRules.RecommendedPort.ToString(CultureInfo.InvariantCulture) + " unless it shows another. Never a web UI's port.";
+        internal static string DestinationName(BeamDestinationKind Kind) => Kind == BeamDestinationKind.ThisComputer ? DestinationThisComputer : DestinationAnotherComputer;
+        // the review's line, before anything is sent: the destination's kind, then the receiving Campertron's address and port
+        internal static string DestinationReview(BeamDestinationKind Kind, string Address, int Port) =>
+            "Destination: " + DestinationName(Kind) + ". The receiving Campertron's address " + Address + ", port " + Port.ToString(CultureInfo.InvariantCulture) + ".";
+        internal const string SendRoles = "This Campertron sends; the receiving Campertron shows what arrives. Nothing is sent until you confirm.";
+
         // ---- sending ----
 
-        internal const string SendAddressQuestion = "The receiver's address (the IP address it shows)";
-        internal const string SendPortQuestion = "The receiver's port";
         internal const string CodeQuestion = "The pairing code the receiver shows";
         internal static string SendSummary(string Address, int Port, int Files) =>
             "Send " + Count(Files, "settings or search file", "settings and search files") + " to " + Address + ", port " + Port.ToString(CultureInfo.InvariantCulture) + ".";
@@ -174,13 +198,11 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
 
         // ---- the fields and controls of a window or a page (since phase 23, D154: the desktop GUI's and the web UI's, written once) ----
 
-        internal const string SendHelp = "Choose what to send, then type the address, the port and the pairing code another Campertron's receiver shows. Nothing is sent until you confirm it.";
+        internal const string SendHelp = "Choose what to send and where the receiving Campertron is, then type what it shows. Nothing is sent until you confirm it.";
         internal const string ReceiveHelp = "Start a receiver for one transfer: it shows an address, a port and a pairing code to type at the sender. What arrives changes nothing until you confirm it.";
+        // a receiver's own end (never a send's step: since D189 a send names the receiving Campertron, never "the receiver" alone)
         internal const string ReceiverHeading = "The receiver";
         internal const string SendNowLabel = "Send now";
-        internal const string AddressField = "The receiver's address";
-        internal const string AddressFieldHelp = "The IP address the receiver shows, such as 192.168.1.20 or 127.0.0.1; never a name.";
-        internal const string PortField = "The receiver's port";
         internal const string CodeField = "Pairing code";
         internal const string CodeFieldHelp = "The 12 letters and digits the receiver shows; hyphens, spaces and letter case don't matter. It is not shown as you type.";
         internal const string ReceivePortField = "Port";

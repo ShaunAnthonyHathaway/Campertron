@@ -46,7 +46,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         // what would grant or claim a gated action: a candidate, a dispatch, a tag, a release or a publication as done or approved
-        private const string GrantsOrClaims =
+        internal const string GrantsOrClaims =
             @"\b(candidate|dispatch|tag|release|publication) (is|was|has been) (now )?(created|approved|authorized|pushed|published|accepted|dispatched)\b" +
             @"|\b(is|are) (hereby |now )?(approved|authorized) (to|for) (create|tag|publish|release|dispatch)\w*\b" +
             @"|\bauthorized now[^.\n]*\b(the candidate's dispatch|a candidate|the tag|a tag|the publication|a publication|a release)\b" +
@@ -76,14 +76,14 @@ namespace CampertronUnitTests.function.Base
         {
             string Draft_ = Draft();
             Assert.That(Draft_, Does.StartWith("# `v0.6.1` release notes: the draft\n\nAuthority: current, a **draft**.")
-                .And.Contain("It is not the curated fragment, not published and not approved for publication: `v0.6.1` is not released, no candidate of it exists,")
+                .And.Contain("It is not the curated fragment, not published and not approved for publication: `v0.6.1` is not released, no candidate of it can be released (candidate #240 is superseded, record §GQ),")
                 .And.Contain("is added only by its own pull request before the tag, or as the maintainer decides then (ER-25;"));
             string Notes = Fragment(Draft_);
             Assert.That(Notes, Does.StartWith("## What's new in 0.6.1\n"), "the fragment's first line, as the release policy wants it");
             Assert.That(Notes.EndsWith("It finds openings; you book them on recreation.gov.\n", StringComparison.Ordinal), Is.True, "one final newline after the last line");
             Assert.That(Regex.Matches(Notes, @"(?m)^#{2,3} [^\n]+$").Select(M => M.Value), Is.EqualTo(new[]
             {
-                "## What's new in 0.6.1", "### Receiving by Beam in a container", "### The container image", "### What stays as it is", "### Keep Beam on your home network", "### Documentation",
+                "## What's new in 0.6.1", "### Receiving by Beam in a container", "### Sending by Beam", "### The container image", "### What stays as it is", "### Keep Beam on your home network", "### Documentation",
                 "## How this version was checked", "## Known limitations", "## Questions and problems"
             }));
             // what the instruction requires the notes to explain, each in a user's words
@@ -100,7 +100,7 @@ namespace CampertronUnitTests.function.Base
                 "Neither is saved, and there is no setting, environment variable or command-line option for them.",
                 "The image now names port 8791, for Beam, beside the web UI's port 8790. Naming a port publishes nothing:",
                 "**Beam's protections are unchanged:** a one-use pairing code, one transfer for each receiver, a receiver that stops by itself after 10 minutes, and settings that arrive are shown first and change nothing until you confirm them.",
-                "**Outside a container Beam is unchanged.**",
+                "**Outside a container receiving is unchanged.**",
                 "Publish the Beam port only on a network you trust. **Never forward it from your router.**",
                 "**Receiving in a container from another computer was not part of the tests, and no test ran on Unraid.**",
                 "**There is no Unraid Community Applications template.**",
@@ -190,7 +190,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Plan_ = Plan();
             Assert.That(Plan_, Does.StartWith("# `v0.6.1`: the candidate validation and personal-test plan\n\nAuthority: current, a **plan**.")
-                .And.Contain("No item of it is passed, and the plan authorizes nothing: no candidate of `v0.6.1` exists,"));
+                .And.Contain("No item of it is passed, and the plan authorizes nothing: no candidate of `v0.6.1` exists that can still be released (candidate #240 is superseded, §Candidate #240),"));
             List<string[]> Gates = Rows(Part(Plan_, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             foreach (string[] Gate in Gates)
@@ -207,7 +207,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Checks.Select(Row => Row[0]), Is.EqualTo(Numbered("CB", 12)));
             Assert.That(Checks.Select(Row => Row[2]), Is.All.EqualTo("not run"));
             List<string[]> Tests = Rows(Part(Plan_, "The personal tests"), @"PT\d{2}");
-            Assert.That(Tests.Select(Row => Row[0]), Is.EqualTo(Numbered("PT", 7)));
+            Assert.That(Tests.Select(Row => Row[0]), Is.EqualTo(Numbered("PT", 8)), "since §GQ PT08, the Send step's destination (D189)");
             Assert.That(Tests.Select(Row => Row[3]), Is.All.EqualTo("not run"));
             Assert.That(Tests[3][1], Does.Contain("**A sender on another computer**").And.Contain("(the test no automation ran)"));
             Assert.That(Regex.Matches(Plan_, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the plan grants and claims nothing");
@@ -298,28 +298,28 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheCurrentState_AuthorizesTheReadinessAlone_AndNoCandidateDispatchTagOrPublication()
         {
+            // as the current state said it from §GP until the Send correction (§GQ moved each block; V061SendDestinationTests reads
+            // the state since)
             string Now = Current();
-            string Position = Part(Now, "Roadmap position");
+            string Position = string.Join("\n", new[] { "Roadmap position: the readiness assessed, none of it published", "Roadmap position: authorized now", "Roadmap position: next" }.Select(PublicationTests.MovedGQ));
             Assert.That(Position, Does.Contain("  **Its readiness is assessed** (§GP; `v0.6.1-readiness.md`): ready for a separately approved candidate dispatch, on the evidence of one Linux x64 computer: every release artifact built locally and never uploaded, and the image's receive through ports published on loopback only. None of it is published: no candidate exists, `v0.6.0` stays the latest release and keeps the defect,")
                 .And.Contain("- Authorized now (the maintainer's approval of 2026-12-10 UTC, after Microsoft 365 Copilot accepted PR #239): `v0.6.1`'s release-readiness preparation and final contained validation alone (the first part of `v0.6.1-plan.md` §The pull requests, in order: step 4), with its documents, tests, record §GP, checks, merge, post-merge check and cleanup; then stop before a candidate's dispatch.")
                 .And.Contain("  Not authorized and not begun: a candidate, a manual dispatch, a rerun, a tag, a release, a publication, a GHCR tag's move, a site change or deployment, the README's publication-time edits, a change of `campertron-unraid`, of the Unraid server, of the portal or of the GitHub App, Validate or Scan, a submission, a forum post, a hosted setting or ruleset, `v0.7.0` or later work and an announcement.")
                 .And.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report, then the maintainer's separate approval of the candidate's dispatch, the one next step (`v0.6.1-candidate-testing.md` §The gates, in order: G2;")
                 .And.Contain("each is its own approval. `v0.7.0` stays next after the Unraid milestone completes, and nothing later is pulled forward."));
             string Authorized = Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
-            Assert.That(Regex.IsMatch(Authorized, @"\b(tag|publication|publish|GHCR|release candidate|the candidate's dispatch is)\b", Loose), Is.False, "the authorized line names the readiness work only: " + Authorized);
+            Assert.That(Regex.IsMatch(Authorized, @"\b(tag|publication|publish|GHCR|release candidate|the candidate's dispatch is)\b", Loose), Is.False, "the authorized line named the readiness work only: " + Authorized);
             Assert.That(Authorized, Does.EndWith("then stop before a candidate's dispatch."));
-            Assert.That(Regex.Matches(Position, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the position grants and claims nothing");
+            Assert.That(Regex.Matches(Position, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the position granted and claimed nothing");
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
-            Assert.That(Part(Now, "Roadmap boundaries"), Does.Contain("its readiness assessed (§GP), no candidate made and nothing of it published; it renumbers no later version and redefines none."));
-            // the plans say the same
-            Assert.That(Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands"), Does.Contain("- **The readiness is assessed** (2026-12-10, §GP; the first part of §The pull requests, in order: step 4):").And.Contain("No candidate exists.")
-                .And.Contain("- **The next step:** Microsoft 365 Copilot's review of the readiness pull request's report, then the maintainer's separate approval of the candidate's dispatch (`v0.6.1-candidate-testing.md` §The gates, in order: G2). Nothing else is next."));
-            Assert.That(Part(Read("docs", "ai-context", "unraid-ca-plan.md"), "Where it stands"), Does.Contain("- **The next gate:** Microsoft 365 Copilot's review of `v0.6.1`'s readiness pull request (§GP), then the maintainer's separate approval of the candidate's dispatch (`v0.6.1-candidate-testing.md`)."));
+            Assert.That(PublicationTests.MovedGQ("Roadmap boundaries: `v0.6.1`"), Does.Contain("its readiness assessed (§GP), no candidate made and nothing of it published; it renumbers no later version and redefines none."));
+            // the plans say the readiness is assessed
+            Assert.That(Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands"), Does.Contain("- **The readiness is assessed** (2026-12-10, §GP; the first part of §The pull requests, in order: step 4):").And.Contain("No candidate existed then."));
             // the router sends a release operation and the v0.6.1 route to the three documents
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates, automated validation and personal tests: a plan) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §GQ, §GR and so on (in `history/validation/gp_v0.6.1.md`, started when `gi_v0.6.0.md` neared its size recommendation;"));
+                .And.Contain("validation records §GR, §GS and so on (in `history/validation/gp_v0.6.1.md`, started when `gi_v0.6.0.md` neared its size recommendation;"));
         }
 
         // ---- record §GP ----
@@ -390,13 +390,13 @@ namespace CampertronUnitTests.function.Base
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_400), "more margin below the cap than before this pull request (3,176), for the candidate's records after it");
             Assert.That(Total, Is.LessThan(122_824), "the readiness state was added to a core that ended smaller than it began");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             string Record = Record_();
             string First = Record.Split('\n').Single(L => L.StartsWith("**The core's headroom, first** [V]:", StringComparison.Ordinal));
             Assert.That(First, Does.Contain("At `5d9f96a` the core was 122,824 characters (`CLAUDE.md` 44,789, the router 49,731, `current-state.md` 28,304): 3,176 below the tests' cap of 126,000, 7,176 below the policy's warning at 130,000 and 17,176 below its limit of 140,000."));
             string After = Record.Split('\n').Single(L => L.StartsWith("**The core's headroom, after** [V]:", StringComparison.Ordinal));
-            Assert.That(After, Does.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain("That is " + Number(122_824 - Total) + " fewer than before").And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+            // (as §GP wrote it; since §GQ the core is what V061SendDestinationTests reads, and it stays below where §GP left it)
+            Assert.That(After, Does.Contain("is 122,333 after it (44,789, 49,829 and 27,715)")
+                .And.Contain("That is 491 fewer than before").And.Contain("3,667 below the tests' cap of 126,000, 7,667 below the policy's warning at 130,000 and 17,667 below its limit of 140,000"));
             // the blocks it moved or replaced are the text it says, each with its line, bytes and SHA-256 as it stood at 5d9f96a
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record), Is.EqualTo(14), "§GP holds ten blocks of the current state and four rows of the router");
             Assert.That(Regex.Matches(Record, @"(?m)^- \*\*[^\n]*; `\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(10));
@@ -408,7 +408,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGP("Roadmap position: `v0.6.1`, none of it published"), Does.Contain("Readiness is not claimed."));
             Assert.That(PublicationTests.MovedGP("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's approval of 2026-12-10 UTC, after Microsoft 365 Copilot accepted PR #238): `v0.6.1`'s pull request for the adapters, the container metadata, the documentation and the release Beam smoke test alone"));
             Assert.That(PublicationTests.MovedGP("Open risks: the Unraid milestone and container Beam"), Does.Contain("the `linux/arm64` image's receive before a release run, the IPv6 wildcard in a real container,"));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|until §GP): [^\n]*§GP\b", Loose).Count, Is.GreaterThanOrEqualTo(9), "each rewritten place names §GP");
+            // (counted in the lines §GQ moved: the current state as it stood from §GP until §GQ)
+            string AsItStood = string.Join("\n", PublicationTests.RecordGQ().Split('\n').Where(L => L.StartsWith("  > ", StringComparison.Ordinal)));
+            Assert.That(Regex.Matches(AsItStood, @"(Former (text|lines|line)|former text|until §GP): [^\n]*§GP\b", Loose).Count, Is.GreaterThanOrEqualTo(9), "each rewritten place named §GP");
             // the new documents are routed, not imported, and within their budgets
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("v0.6.1-readiness.md").And.Not.Contain("v0.6.1-candidate-testing.md").And.Not.Contain("v0.6.1-release-notes-draft.md"));
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-release-notes-draft.md", "v0.6.1-plan.md" })

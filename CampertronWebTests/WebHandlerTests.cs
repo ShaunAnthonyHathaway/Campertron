@@ -230,6 +230,7 @@ namespace CampertronWebTests
             ("settings/transfer", "POST", "Cancel", "transfer"),
             // Beam (D154): every POST with the page's own limit; a receiver's start and a send also with the key derivations'
             ("settings/transfer", "POST", "BeamSend", "transfer"),
+            ("settings/transfer", "POST", "BeamDestination", "transfer"),
             ("settings/transfer", "POST", "BeamTarget", "transfer"),
             ("settings/transfer", "POST", "BeamSendNow", "transfer passphrase"),
             ("settings/transfer", "POST", "BeamCancel", "transfer"),
