@@ -100,6 +100,8 @@ namespace CampertronWeb.Pages
         internal WebLiveView? Live { get; private set; }
         // Campertron runs in its container (D188): the page's Receive is the container's, the web UI's Beam's own word
         internal bool ContainerMode => _Beam.InContainer;
+        // why a Send destination's kind can't be chosen here (D189: This computer in the container), or null
+        internal string? DestinationUnavailable(BeamDestinationKind Kind) => _Beam.DestinationUnavailable(Kind);
 
         internal WebTransferSession Session { get; private set; } = null!;
         public string? FocusId { get; private set; }
@@ -234,8 +236,8 @@ namespace CampertronWeb.Pages
                 Session.ToExportStage(At);
                 return Done(null, Nothing.Message);
             }
-            //Beam's send goes on to the receiver's address and port (D154), the export to its review
-            Session.ToExportStage(At == WebTransferStage.BeamSendChoices ? WebTransferStage.BeamSendTarget : WebTransferStage.ExportReview);
+            //Beam's send goes on to where the receiving Campertron is (D154, D189), the export to its review
+            Session.ToExportStage(At == WebTransferStage.BeamSendChoices ? WebTransferStage.BeamSendDestination : WebTransferStage.ExportReview);
             return Done("step-heading");
         }
 
@@ -255,8 +257,11 @@ namespace CampertronWeb.Pages
                 case WebTransferStage.ImportPreview when Session.Selection != null:
                     Session.BackToImportChoices(Now);
                     return Done("step-heading");
-                case WebTransferStage.BeamSendTarget when Session.Choices != null:
+                case WebTransferStage.BeamSendDestination when Session.Choices != null:
                     Session.ToBeamStage(WebTransferStage.BeamSendChoices);
+                    return Done("step-heading");
+                case WebTransferStage.BeamSendTarget when Session.Choices != null:
+                    Session.ToBeamStage(WebTransferStage.BeamSendDestination);
                     return Done("step-heading");
                 case WebTransferStage.BeamSendReview when Session.Choices != null:
                     Session.ToBeamStage(WebTransferStage.BeamSendTarget);
@@ -598,6 +603,10 @@ namespace CampertronWeb.Pages
         internal const string ScopeField = "scope";
         internal const string ScopeThisComputer = "this";
         internal const string ScopeLocalNetwork = "network";
+        // Send's destination (D189): the question's field and its two values, in the shared order
+        internal const string DestinationField = "destination";
+        internal const string DestinationThisComputer = "this";
+        internal const string DestinationAnotherComputer = "another";
         // a container's receive (D188): the check box that goes with an address accepted only with a warning
         internal const string AcceptAddressField = "acceptAddress";
         private static string DefaultHostPort => BeamContainerRules.DefaultHostPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -631,8 +640,35 @@ namespace CampertronWeb.Pages
             return Done("step-heading");
         }
 
-        // Continue to the receiver: the receiver's address and port, each judged by the shared rules (their words at the field,
-        // the first field with a problem given the focus); then the review
+        // Continue from where the receiving Campertron is (D189): This computer or Another computer, judged by the shared rules
+        // (none chosen, or This computer where this web UI can't offer it, is said at the question, the focus on its first choice
+        // that can be taken); then what that choice needs. Nothing is looked for: this computer's own addresses are never read
+        public async Task<IActionResult> OnPostBeamDestinationAsync()
+        {
+            await Open();
+            if (Session.Stage != WebTransferStage.BeamSendDestination || Session.Choices == null || !Session.IsCurrent(Request.Form["state"]))
+            {
+                return Stale();
+            }
+            BeamDestinationKind? Kind = BeamSendDestinations.Parse(Request.Form[DestinationField], DestinationThisComputer, DestinationAnotherComputer);
+            string? Problem = Kind == null ? BeamFlowWording.DestinationNotChosen : _Beam.DestinationUnavailable(Kind.Value);
+            if (Problem != null)
+            {
+                Session.FieldErrors(new WebBeamFieldErrors { Destination = Problem });
+                Session.ToBeamStage(WebTransferStage.BeamSendDestination);
+                return Done(FirstDestinationId);
+            }
+            Session.Chosen(Kind);
+            Session.ToBeamStage(WebTransferStage.BeamSendTarget);
+            return Done("step-heading");
+        }
+
+        // the first choice of the destination's question that can be taken here: the focus of its problem
+        private string FirstDestinationId => _Beam.DestinationUnavailable(BeamDestinationKind.ThisComputer) == null ? "beam-destination-this" : "beam-destination-another";
+
+        // Continue to the review: what the destination needs (for Another computer the address the receiving Campertron shows, for
+        // either its port), judged by the shared rules (their words at the field, the first field with a problem given the focus);
+        // then the review. This computer's page sends no address: the one typed for Another computer stays for Back
         public async Task<IActionResult> OnPostBeamTargetAsync()
         {
             await Open();
@@ -640,22 +676,34 @@ namespace CampertronWeb.Pages
             {
                 return Stale();
             }
-            string Address = Typed("address");
+            BeamDestinationKind? Kind = Session.Destination;
+            bool Another = Kind == BeamDestinationKind.AnotherComputer;
+            string Address = Another ? Typed("address") : Session.BeamAddress;
             string PortText = Typed("port");
             Session.Typed(Address, PortText);
-            var Errors = new WebBeamFieldErrors
+            (BeamSendDestination? Destination, BeamDestinationProblems Problems) = _Beam.CheckDestination(Kind, Another ? Address : null, PortText);
+            if (Destination == null)
             {
-                Address = BeamFlowRules.CheckSendAddress(Address),
-                Port = BeamFlowRules.CheckPort(PortText, true, out _)
-            };
-            if (Errors.Any)
-            {
+                if (Problems.Kind != null)
+                {
+                    Session.FieldErrors(new WebBeamFieldErrors { Destination = Problems.Kind });
+                    Session.ToBeamStage(WebTransferStage.BeamSendDestination);
+                    return Done(FirstDestinationId);
+                }
+                var Errors = new WebBeamFieldErrors { Address = Problems.Address, Port = Problems.Port };
                 Session.FieldErrors(Errors);
                 Session.ToBeamStage(WebTransferStage.BeamSendTarget);
                 return Done(Errors.Address != null ? "beam-address" : "beam-port");
             }
             Session.ToBeamStage(WebTransferStage.BeamSendReview);
             return Done("step-heading");
+        }
+
+        // the destination the session holds, judged again by the shared rules (null: it no longer passes)
+        private BeamSendDestination? HeldDestination()
+        {
+            BeamDestinationKind? Kind = Session.Destination;
+            return _Beam.CheckDestination(Kind, Kind == BeamDestinationKind.AnotherComputer ? Session.BeamAddress : null, Session.BeamPort).Destination;
         }
 
         // Send now: the confirmation, the code (judged by the shared rules, never written back), the session's unsaved changes once
@@ -676,10 +724,9 @@ namespace CampertronWeb.Pages
             {
                 return Done(null, WebTransferWording.SendNotConfirmed);
             }
-            string Address = Session.BeamAddress.Trim();
-            if (BeamFlowRules.CheckSendAddress(Address) != null || BeamFlowRules.CheckPort(Session.BeamPort, true, out int Port) != null)
+            if (HeldDestination() is not BeamSendDestination Destination)
             {
-                Session.ToBeamStage(WebTransferStage.BeamSendTarget);
+                Session.ToBeamStage(Session.Destination == null ? WebTransferStage.BeamSendDestination : WebTransferStage.BeamSendTarget);
                 return Done("step-heading");
             }
             string Code = Request.Form["code"].ToString();
@@ -689,7 +736,7 @@ namespace CampertronWeb.Pages
                 Session.ToBeamStage(WebTransferStage.BeamSendReview);
                 return Done("beam-code");
             }
-            (string? Key, string? Refusal) = _Beam.StartSend(Owner, Choices.Selection(), Address, Port, Code);
+            (string? Key, string? Refusal) = _Beam.StartSend(Owner, Choices.Selection(), Destination, Code);
             Code = string.Empty;
             if (Key == null)
             {

@@ -105,14 +105,17 @@ namespace CampertronWeb
         internal const string BeamElsewhere = "Beam is in use by another browser session of this web UI: a receiver or a send is on there. Wait for it to end; nothing was done.";
         internal const string BeamElsewhereNote = "Beam is in use by another browser session of this web UI. Export, Import and Beam wait until it ends.";
         internal const string BeamOwnOn = "This browser session's receiver or send is still on. Stop it first; nothing was done.";
-        internal const string ContinueToReceiverLabel = "Continue to the receiver";
-        internal const string ReceiverHeading = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.ReceiverHeading;
+        // Send's steps since D189: what to send, where the receiving Campertron is, what it shows, the review
+        internal const string ContinueToDestinationLabel = "Continue to the destination";
+        internal const string ContinueWithDestinationLabel = "Continue with this destination";
+        internal const string ChangeDestinationLabel = "Change where the receiving Campertron is";
         internal const string ContinueToReviewLabel = "Continue to the review";
         internal const string ReceiveAddressHelp = "Only for Local network: the receiver listens on this one address. A device that can reach it can try to pair; the pairing code protects it.";
         internal const string NoAddressChosen = "Choose an address";
         internal const string ReviewSendHeading = "Review the send";
-        internal const string BackToReceiverLabel = "Back to the receiver";
-        internal const string ConfirmSendLabel = "Send these settings to this receiver now";
+        internal const string ChangeAddressOrPortLabel = "Change the address or port";
+        internal const string ChangePortLabel = "Change the port";
+        internal const string ConfirmSendLabel = "Send these settings to the receiving Campertron now";
         internal const string ConfirmSendHelp = "Not checked: nothing is sent.";
         internal const string SendNowLabel = CampertronLibrary.function.Transfer.Beam.Flow.BeamFlowWording.SendNowLabel;
         internal const string SendNotConfirmed = "Nothing was sent: check “" + ConfirmSendLabel + "” to send the settings.";

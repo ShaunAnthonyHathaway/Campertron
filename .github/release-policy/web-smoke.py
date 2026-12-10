@@ -95,6 +95,10 @@ BEAM_DELIVERED = "The receiver has the settings."
 BEAM_STOPPED = "Stopped. Nothing was changed."
 BEAM_CAME_BY_BEAM_ID = "came-by-beam"
 BEAM_NATIVE_WORDS = ("This computer only", "Local network")
+BEAM_DESTINATION_QUESTION = "Where is the receiving Campertron?"
+BEAM_DESTINATION_FIELD = "destination"
+BEAM_DESTINATION_ANOTHER = "another"
+BEAM_DESTINATION_THIS_DISABLED = r'<input type="radio" id="beam-destination-this" name="destination" value="this"[^>]* disabled="disabled"'
 BEAM_SETTLE_TIMEOUT = 60.0
 SMOKE_SEARCH = ("displayName: %s\nautoRun: false\ncampgroundID: '232447'\ntotalHumans: 2\nsearchBy: DaysOut\nsearchValue: 10\nsearchValueDates: []\n"
                 "showMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\nshowFriday: true\nshowSaturday: true\nshowSunday: true\n"
@@ -1343,13 +1347,20 @@ def has_form(page, handler):
 
 
 def send_by_beam(sender, port, code):
-    """Send settings by Beam… in the sender's web UI, to 127.0.0.1 and this host port with this code: the result's words."""
+    """Send settings by Beam… in the sender's web UI, to 127.0.0.1 and this host port with this code: the result's words. Since
+    v0.6.1's Send correction (decision D189) the sender is asked where the receiving Campertron is; in Campertron's container
+    This computer is shown but can't be taken, so the sender, which shares this computer's network namespace, gives Another
+    computer and the address and port the receiver's port is published on."""
     if not has_form(sender.page(), "beamsend"):
         sender.act("cancel")
     page = sender.act("beamsend")
     choices = form_of(page, TRANSFER_PATH + "?handler=choose")
     expect(choices is not None, "the sender does not offer what to send")
-    sender.act("choose", *checked_boxes(choices[1]), ("action", "continue"))
+    page = sender.act("choose", *checked_boxes(choices[1]), ("action", "continue"))
+    expect(has_form(page, "beamdestination") and BEAM_DESTINATION_QUESTION in page, "the sender does not ask where the receiving Campertron is")
+    expect(re.search(BEAM_DESTINATION_THIS_DISABLED, page) is not None, "the container's sender offers This computer, which reaches only the container")
+    page = sender.act("beamdestination", (BEAM_DESTINATION_FIELD, BEAM_DESTINATION_ANOTHER))
+    expect(has_form(page, "beamtarget"), "the sender refused Another computer")
     page = sender.act("beamtarget", ("address", "127.0.0.1"), ("port", str(port)))
     expect(has_form(page, "beamsendnow"), "the sender refused 127.0.0.1 and the published host port")
     sender.act("beamsendnow", ("code", code), ("confirm", CONFIRM_VALUE))

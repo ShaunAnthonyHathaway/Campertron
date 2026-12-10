@@ -163,7 +163,7 @@ string Id = "secret-" + Secret;
 }
 </fieldset>
 <div class="actions">
-<button type="submit" name="action" value="continue" id="export-continue">@(Beaming ? WebTransferWording.ContinueToReceiverLabel : WebTransferWording.ContinueExportLabel)</button>
+<button type="submit" name="action" value="continue" id="export-continue">@(Beaming ? WebTransferWording.ContinueToDestinationLabel : WebTransferWording.ContinueExportLabel)</button>
 </div>
 </form>
 </section>
@@ -455,32 +455,30 @@ WebTransferResult R = S.Result!;
 break;
 }
 
-case WebTransferStage.BeamSendTarget:
+case WebTransferStage.BeamSendDestination:
+{
+@* Send's destination (D189): where the receiving Campertron is, the shared question with its two choices in the shared order,
+   each with its words; none checked until the person chooses. In Campertron's container This computer is shown, disabled, with
+   its reason. Nothing is looked for: this computer's own addresses are never offered as a destination *@
+BeamDestinationKind? Chosen = S.Destination;
+string? ThisUnavailable = Model.DestinationUnavailable(BeamDestinationKind.ThisComputer);
+string? DestinationError = Errors?.Destination;
 <section aria-labelledby="step-heading">
-<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ReceiverHeading</h2>
-<p class="hint">@WebTransferWording.ProxyNote</p>
-<form method="post" action="/settings/transfer?handler=beamtarget" novalidate="novalidate">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@BeamFlowWording.SendTitle</h2>
+<form method="post" action="/settings/transfer?handler=beamdestination" novalidate="novalidate">
 @Html.AntiForgeryToken()
 <input type="hidden" name="state" value="@State" />
-<div class="field">
-<label for="beam-address">@BeamFlowWording.AddressField</label>
-<p class="hint" id="beam-address-help">@BeamFlowWording.AddressFieldHelp</p>
-@if (Errors?.Address != null)
+<fieldset role="radiogroup" id="beam-destination" aria-labelledby="beam-destination-legend" aria-invalid="@Invalid(DestinationError)" aria-describedby="@(DestinationError == null ? null : "beam-destination-error")">
+<legend id="beam-destination-legend">@BeamFlowWording.DestinationQuestion</legend>
+@if (DestinationError != null)
 {
-<p class="field-error" id="beam-address-error">@MessageSeverity.AccessibleText(Errors.Address, MessageSeverity.Error)</p>
+<p class="field-error" id="beam-destination-error">@MessageSeverity.AccessibleText(DestinationError, MessageSeverity.Error)</p>
 }
-<input type="text" id="beam-address" name="address" value="@V(S.BeamAddress)" maxlength="@Invariant(TransferModel.MaxTypedLength)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid="@Invalid(Errors?.Address)" aria-describedby="@Described("beam-address-help", Errors?.Address == null ? null : "beam-address-error")" autofocus="@Auto("beam-address")" />
-</div>
-<div class="field">
-<label for="beam-port">@BeamFlowWording.PortField</label>
-@if (Errors?.Port != null)
-{
-<p class="field-error" id="beam-port-error">@MessageSeverity.AccessibleText(Errors.Port, MessageSeverity.Error)</p>
-}
-<input type="text" id="beam-port" name="port" value="@V(S.BeamPort)" maxlength="@Invariant(TransferModel.MaxTypedLength)" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(Errors?.Port)" aria-describedby="@Described(Errors?.Port == null ? null : "beam-port-error")" autofocus="@Auto("beam-port")" />
-</div>
+<div class="theme-choice"><input type="radio" id="beam-destination-this" name="@TransferModel.DestinationField" value="@TransferModel.DestinationThisComputer" checked="@Check(ThisUnavailable == null && Chosen == BeamDestinationKind.ThisComputer)" disabled="@(ThisUnavailable == null ? null : "disabled")" aria-describedby="@Described("beam-destination-this-help", DestinationError == null ? null : "beam-destination-error")" autofocus="@Auto("beam-destination-this")" /><label for="beam-destination-this">@BeamFlowWording.DestinationThisComputer</label><p class="hint" id="beam-destination-this-help">@(ThisUnavailable ?? BeamFlowWording.DestinationThisComputerHelp)</p></div>
+<div class="theme-choice"><input type="radio" id="beam-destination-another" name="@TransferModel.DestinationField" value="@TransferModel.DestinationAnotherComputer" checked="@Check(Chosen == BeamDestinationKind.AnotherComputer)" aria-describedby="@Described("beam-destination-another-help", DestinationError == null ? null : "beam-destination-error")" autofocus="@Auto("beam-destination-another")" /><label for="beam-destination-another">@BeamFlowWording.DestinationAnotherComputer</label><p class="hint" id="beam-destination-another-help">@BeamFlowWording.DestinationAnotherComputerHelp</p></div>
+</fieldset>
 <div class="actions">
-<button type="submit" id="beam-continue">@WebTransferWording.ContinueToReviewLabel</button>
+<button type="submit" id="beam-destination-continue">@WebTransferWording.ContinueWithDestinationLabel</button>
 </div>
 </form>
 <form method="post" action="/settings/transfer?handler=back" novalidate="novalidate">
@@ -492,6 +490,56 @@ case WebTransferStage.BeamSendTarget:
 </form>
 </section>
 break;
+}
+
+case WebTransferStage.BeamSendTarget:
+{
+@* what the destination needs (D189): its instruction; for Another computer the address the receiving Campertron shows; for either
+   its port, the flow's recommended one to start with *@
+BeamDestinationKind Kind = S.Destination ?? BeamDestinationKind.AnotherComputer;
+bool Another = Kind == BeamDestinationKind.AnotherComputer;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@BeamFlowWording.SendTitle</h2>
+<p id="beam-destination-chosen">@BeamFlowWording.DestinationQuestion <strong>@BeamFlowWording.DestinationName(Kind)</strong></p>
+<p id="beam-destination-instruction">@(Another ? BeamFlowWording.AnotherComputerInstruction : BeamFlowWording.ThisComputerInstruction)</p>
+<form method="post" action="/settings/transfer?handler=beamtarget" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+@if (Another)
+{
+<div class="field">
+<label for="beam-address">@BeamFlowWording.ShownAddressField</label>
+<p class="hint" id="beam-address-help">@BeamFlowWording.ShownAddressHelp</p>
+@if (Errors?.Address != null)
+{
+<p class="field-error" id="beam-address-error">@MessageSeverity.AccessibleText(Errors.Address, MessageSeverity.Error)</p>
+}
+<input type="text" id="beam-address" name="address" value="@V(S.BeamAddress)" maxlength="@Invariant(TransferModel.MaxTypedLength)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid="@Invalid(Errors?.Address)" aria-describedby="@Described("beam-address-help", Errors?.Address == null ? null : "beam-address-error")" autofocus="@Auto("beam-address")" />
+</div>
+}
+<div class="field">
+<label for="beam-port">@BeamFlowWording.ShownPortField</label>
+<p class="hint" id="beam-port-help">@BeamFlowWording.ShownPortHelp</p>
+@if (Errors?.Port != null)
+{
+<p class="field-error" id="beam-port-error">@MessageSeverity.AccessibleText(Errors.Port, MessageSeverity.Error)</p>
+}
+<input type="text" id="beam-port" name="port" value="@V(S.BeamPort)" maxlength="@Invariant(TransferModel.MaxTypedLength)" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(Errors?.Port)" aria-describedby="@Described("beam-port-help", Errors?.Port == null ? null : "beam-port-error")" autofocus="@Auto("beam-port")" />
+</div>
+<div class="actions">
+<button type="submit" id="beam-continue">@WebTransferWording.ContinueToReviewLabel</button>
+</div>
+</form>
+<form method="post" action="/settings/transfer?handler=back" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="actions">
+<button type="submit" class="secondary" id="back">@WebTransferWording.ChangeDestinationLabel</button>
+</div>
+</form>
+</section>
+break;
+}
 
 case WebTransferStage.BeamSendReview:
 {
@@ -499,9 +547,12 @@ TransferExportChoices C = S.Choices!;
 List<string> Names = C.Files.Where(C.IsChosen).Select(TransferExportChoices.FileName).Concat(C.Searches.Where(C.IsChosen).Select(V)).ToList();
 List<string> Secrets = TransferExportChoices.Secrets.Where(C.IsChosen).Select(TransferModel.SecretLabel).ToList();
 int.TryParse(S.BeamPort.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int SendPort);
+BeamDestinationKind Kind = S.Destination ?? BeamDestinationKind.AnotherComputer;
+string SendAddress = Kind == BeamDestinationKind.ThisComputer ? BeamSendDestinations.ThisComputerAddress : S.BeamAddress.Trim();
 <section aria-labelledby="step-heading">
 <h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ReviewSendHeading</h2>
-<p id="beam-summary">@V(BeamFlowWording.SendSummary(S.BeamAddress.Trim(), SendPort, C.FilesChosenCount))</p>
+<p id="beam-destination-review">@V(BeamFlowWording.DestinationReview(Kind, SendAddress, SendPort))</p>
+<p id="beam-summary">@V(BeamFlowWording.SendSummary(SendAddress, SendPort, C.FilesChosenCount))</p>
 <h3>@WebTransferWording.WillHoldHeading</h3>
 <ul id="will-hold">
 @foreach (string Name in Names)
@@ -518,6 +569,7 @@ else
 <p id="beam-secrets">@BeamFlowWording.SendNoSecret</p>
 }
 <p class="hint" id="delivery-only">@BeamFlowWording.DeliveryOnly</p>
+<p id="beam-roles">@BeamFlowWording.SendRoles</p>
 <form method="post" action="/settings/transfer?handler=beamsendnow" novalidate="novalidate">
 @Html.AntiForgeryToken()
 <input type="hidden" name="state" value="@State" />
@@ -539,7 +591,7 @@ else
 @Html.AntiForgeryToken()
 <input type="hidden" name="state" value="@State" />
 <div class="actions">
-<button type="submit" class="secondary" id="back">@WebTransferWording.BackToReceiverLabel</button>
+<button type="submit" class="secondary" id="back">@(Kind == BeamDestinationKind.ThisComputer ? WebTransferWording.ChangePortLabel : WebTransferWording.ChangeAddressOrPortLabel)</button>
 </div>
 </form>
 </section>

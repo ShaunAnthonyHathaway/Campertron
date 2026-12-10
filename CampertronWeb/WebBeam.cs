@@ -166,6 +166,16 @@ namespace CampertronWeb
             }
         }
 
+        // Send's destination (D189): the shared rules judge where the receiving Campertron is and what was typed for it (the web
+        // host's container word, the one this web UI's Beam is given, decides whether "This computer" can be offered: not in
+        // Campertron's container). Nothing of Beam is made for it, nothing is resolved or probed, and this computer's own
+        // addresses are never read for it
+        internal (BeamSendDestination? Destination, BeamDestinationProblems Problems) CheckDestination(BeamDestinationKind? Kind, string? Address, string? Port) =>
+            BeamSendDestination.Check(InContainer, Kind, Address, Port);
+
+        // whether a destination's kind can be chosen in this web UI, and why not (null: it can)
+        internal string? DestinationUnavailable(BeamDestinationKind Kind) => BeamSendDestinations.Unavailable(InContainer, Kind);
+
         internal BeamAdvertisedHost CheckAdvertisedHost(string? Typed)
         {
             lock (_Lock)
@@ -238,12 +248,14 @@ namespace CampertronWeb
             }
         }
 
-        // A send of the saved folder's settings of Selection to the address and port the person typed, with the code the person typed
-        // (a .NET string, which can't be cleared: dropped after this call, as a passphrase is), owned by Owner: its key, or a refusal
-        internal (string? Key, string? Refusal) StartSend(string Owner, TransferExportSelection Selection, string Address, int Port, ReadOnlySpan<char> Code)
+        // A send of the saved folder's settings of Selection to the destination the person gave (D189: where the receiving
+        // Campertron is, with the address and port the shared rules accepted), with the code the person typed (a .NET string, which
+        // can't be cleared: dropped after this call, as a passphrase is), owned by Owner: its key, or a refusal
+        internal (string? Key, string? Refusal) StartSend(string Owner, TransferExportSelection Selection, BeamSendDestination Destination, ReadOnlySpan<char> Code)
         {
             ArgumentNullException.ThrowIfNull(Owner);
             ArgumentNullException.ThrowIfNull(Selection);
+            ArgumentNullException.ThrowIfNull(Destination);
             lock (_Lock)
             {
                 Activity? Started = Begin(Owner, WebBeamKind.Send);
@@ -251,7 +263,7 @@ namespace CampertronWeb
                 {
                     return (null, Refusal_(Owner));
                 }
-                (BeamSendFlow? Flow, string? Refusal) = BeamSendFlow.Start(AppLocked(), _Settings.SettingsFolder, Selection, Address, Port, Code);
+                (BeamSendFlow? Flow, string? Refusal) = BeamSendFlow.Start(AppLocked(), _Settings.SettingsFolder, Selection, Destination, Code);
                 if (Flow == null)
                 {
                     _Current = null;

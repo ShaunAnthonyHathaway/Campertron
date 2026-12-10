@@ -190,10 +190,12 @@ namespace CampertronWeb
         ImportChoices,
         ImportPreview,
         ImportResult,
-        // Beam (v0.4.0's phase 23, D154): a send's choices (the export's), the receiver's address and port, the review with the code
-        // and the confirmation, the send going on and its result; a receiver's choices, the receiver listening and its end when
-        // nothing arrived. What arrives goes on at ImportChoices, as an uploaded package's
+        // Beam (v0.4.0's phase 23, D154): a send's choices (the export's), where the receiving Campertron is (since D189: This
+        // computer or Another computer), what that choice needs (the port, and for Another computer the address the receiving
+        // Campertron shows), the review with the code and the confirmation, the send going on and its result; a receiver's choices,
+        // the receiver listening and its end when nothing arrived. What arrives goes on at ImportChoices, as an uploaded package's
         BeamSendChoices,
+        BeamSendDestination,
         BeamSendTarget,
         BeamSendReview,
         BeamSending,
@@ -206,12 +208,14 @@ namespace CampertronWeb
     // what a page shows once at a field of a Beam step: its problem, in the shared rules' fixed words (never the text typed)
     internal sealed class WebBeamFieldErrors
     {
+        // where the receiving Campertron is (D189): none chosen, or a choice this web UI can't offer
+        internal string? Destination { get; init; }
         internal string? Address { get; init; }
         internal string? Port { get; init; }
         internal string? Code { get; init; }
         internal string? ReceivePort { get; init; }
         internal string? ReceiveAddress { get; init; }
-        internal bool Any => Address != null || Port != null || Code != null || ReceivePort != null || ReceiveAddress != null;
+        internal bool Any => Destination != null || Address != null || Port != null || Code != null || ReceivePort != null || ReceiveAddress != null;
     }
 
     // an apply's or a refusal's result as the page shows it once the step has ended
@@ -272,6 +276,8 @@ namespace CampertronWeb
         // holds it (BeamReceivedPackage: its own 15 minutes without use), for the import steps that follow
         private string _BeamAddress = string.Empty;
         private string _BeamPort = string.Empty;
+        // where the receiving Campertron is, as chosen (D189; none until chosen, never saved)
+        private CampertronLibrary.function.Transfer.Beam.Flow.BeamDestinationKind? _Destination;
         private IReadOnlyList<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress> _LocalAddresses = Array.Empty<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress>();
         private bool _ReceiveOnLocalNetwork;
         private string _ReceiveAddress = string.Empty;
@@ -301,6 +307,7 @@ namespace CampertronWeb
         internal WebTransferResult? Result { get { lock (_Lock) { return _Result; } } }
         internal string BeamAddress { get { lock (_Lock) { return _BeamAddress; } } }
         internal string BeamPort { get { lock (_Lock) { return _BeamPort; } } }
+        internal CampertronLibrary.function.Transfer.Beam.Flow.BeamDestinationKind? Destination { get { lock (_Lock) { return _Destination; } } }
         internal IReadOnlyList<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress> LocalAddresses { get { lock (_Lock) { return _LocalAddresses; } } }
         internal bool ReceiveOnLocalNetwork { get { lock (_Lock) { return _ReceiveOnLocalNetwork; } } }
         internal string ReceiveAddress { get { lock (_Lock) { return _ReceiveAddress; } } }
@@ -512,6 +519,7 @@ namespace CampertronWeb
         {
             _BeamAddress = string.Empty;
             _BeamPort = string.Empty;
+            _Destination = null;
             _LocalAddresses = Array.Empty<CampertronLibrary.function.Transfer.Beam.Flow.BeamReceiveAddress>();
             _ReceiveOnLocalNetwork = false;
             _ReceiveAddress = string.Empty;
@@ -548,7 +556,16 @@ namespace CampertronWeb
             }
         }
 
-        // the receiver's address and port as typed (kept for the next page's fields; never the code)
+        // where the receiving Campertron is, as chosen (D189; kept for the next pages and for Back, never saved)
+        internal void Chosen(CampertronLibrary.function.Transfer.Beam.Flow.BeamDestinationKind? Kind)
+        {
+            lock (_Lock)
+            {
+                _Destination = Kind;
+            }
+        }
+
+        // the receiving Campertron's address and port as typed (kept for the next page's fields; never the code)
         internal void Typed(string Address, string Port)
         {
             lock (_Lock)
