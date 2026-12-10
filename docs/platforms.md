@@ -22,7 +22,7 @@ Which platforms Campertron is built for, what was actually run on each before a 
 | Windows, 32-bit | `win-x86` | yes | compatibility run as a 32-bit program on 64-bit Windows | compatibility run the same way | none of its own |
 | macOS, Apple silicon | `osx-arm64` | yes | started natively | started natively | none of its own |
 | macOS, Intel | `osx-x64` | yes | started natively | started natively | none of its own |
-| Container image, `linux/amd64` | image | yes | started natively: the Monitoring's start conditions and the web UI | not applicable | none of its own |
+| Container image, `linux/amd64` | image | yes | started natively: the Monitoring's start conditions, the web UI and one Beam receive through a published port on that computer | not applicable | none of its own |
 | Container image, `linux/arm64` | image | yes | started natively: the same | not applicable | none of its own |
 
 The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. This is compatibility evidence, not native-hardware testing.
@@ -32,7 +32,7 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - **macOS beyond the starts.** No workflow of the desktop app, the web UI or the interactive console was run on macOS by a person or by automation for this version: only the starts above, which don't show appearance, the terminal's keys, the automatic restart after a refresh or the window's icon. On Windows, a person used Beam in all three (next point).
 - **A screen reader**, on any platform.
 - **Browsers other than Chrome.** The web UI's pages are plain forms that also work without JavaScript, but Firefox and Safari were not part of the tests.
-- **Beam beyond Linux and Windows.** Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console, and its self-test runs on every platform above. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving through a published port ([What was tested](transfer.md#what-was-tested)).
+- **Beam beyond Linux and Windows.** Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console, and its self-test runs on every platform above. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving from another computer ([What was tested](transfer.md#what-was-tested)).
 - **Real email, ntfy and recreation.gov servers.** The automated tests use local stand-ins and never reach the network.
 - **32-bit systems.** `win-x86` was not run on 32-bit Windows, and `linux-arm` was not run on 32-bit ARM hardware. Avalonia, the desktop app's UI framework, supports 32-bit Windows commercially only and doesn't list 32-bit ARM Linux desktops.
 

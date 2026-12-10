@@ -51,6 +51,7 @@ Keep the folder readable by your own user account only. The container guide's si
 - **An import always shows its preview first** and changes nothing before you confirm. Read the preview of a package you didn't make yourself: its search files decide what your Monitoring checks.
 - **A Beam receiver is open for one transfer, for at most 10 minutes,** on this computer only unless you choose one of its network addresses. On a network address, every device that can reach it can try to pair; five wrong tries close it. The pairing code is the protection: give it only to the person who sends.
 - **Beam never changes a firewall, a router or a container, and never looks for other computers.** A sender can't make a receiver import.
+- **In a container, a Beam receiver listens on the container's port 8791 on every address of the container,** because only a published port can reach it; outside a container Campertron never listens that way for Beam. Who can reach it is decided by how you publish that port. Keep it on your trusted home network, and never forward it from your router. Nothing listens on it unless a receiver is on ([Docker](docker.md#beam-in-a-container)).
 - **A copied pairing code stays on the clipboard** until something replaces it. It works once.
 
 ## What is not protected
