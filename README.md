@@ -28,14 +28,19 @@ It runs on Windows, macOS and Linux as a desktop app, in a terminal, in your web
 
 Campertron has two downloads, `gui` and `console`, and a container image. They all use the same settings folder, the same checks and the same words, so you can mix them.
 
-| Interface | Start it | Best for |
-|---|---|---|
-| **Desktop app** | `CampertronGUI` | Setting everything up and monitoring on a computer with a desktop, while its window is open. [Guide](docs/desktop.md) |
-| **Web UI** | `CampertronConsole --web` | A computer or server that stays on, managed from a browser on your home network. [Guide](docs/web-ui.md) |
-| **Interactive console** | `CampertronConsole` in a terminal | Everything in a terminal, with numbered menus: for a computer without a desktop, or over SSH. [Guide](docs/console.md) |
-| **Unattended Monitoring** | `CampertronConsole --monitor` | The Monitoring alone, without a menu: for a service, a scheduled task or a container. It needs `outputTo: Email` or `Ntfy`. [Guide](docs/console.md#unattended-monitoring) |
-| **Classic console** | `CampertronConsole --classic` | A small menu to search now, or with `outputTo: Email` or `Ntfy` the Monitoring (also `CampertronConsole` without a terminal). [Guide](docs/console.md#the-classic-console) |
-| **Docker** | the `campertronconsole` image | Unattended monitoring or the web UI on a server. [Guide](docs/docker.md) |
+<table>
+<thead>
+<tr><th scope="col">Interface</th><th scope="col" width="35%">Start it</th><th scope="col">Best for</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Desktop app</strong></td><td><code>CampertronGUI</code></td><td>Setting everything up and monitoring on a computer with a desktop, while its window is open. <a href="docs/desktop.md">Guide</a></td></tr>
+<tr><td><strong>Web UI</strong></td><td><code>CampertronConsole --web</code></td><td>A computer or server that stays on, managed from a browser on your home network. <a href="docs/web-ui.md">Guide</a></td></tr>
+<tr><td><strong>Interactive console</strong></td><td><code>CampertronConsole</code> in a terminal</td><td>Everything in a terminal, with numbered menus: for a computer without a desktop, or over SSH. <a href="docs/console.md">Guide</a></td></tr>
+<tr><td><strong>Unattended Monitoring</strong></td><td><code>CampertronConsole --monitor</code></td><td>The Monitoring alone, without a menu: for a service, a scheduled task or a container. It needs <code>outputTo: Email</code> or <code>Ntfy</code>. <a href="docs/console.md#unattended-monitoring">Guide</a></td></tr>
+<tr><td><strong>Classic console</strong></td><td><code>CampertronConsole --classic</code></td><td>A small menu to search now, or with <code>outputTo: Email</code> or <code>Ntfy</code> the Monitoring (also <code>CampertronConsole</code> without a terminal). <a href="docs/console.md#the-classic-console">Guide</a></td></tr>
+<tr><td><strong>Docker</strong></td><td>the <code>campertronconsole</code> image</td><td>Unattended monitoring or the web UI on a server. <a href="docs/docker.md">Guide</a></td></tr>
+</tbody>
+</table>
 
 Every interface can edit your settings and searches, show Results, run the Monitoring, run the Guided setup and Export, Import and Beam your settings, except the classic console, which only searches, refreshes the campground data, shows its configuration and monitors. [What differs between them](docs/getting-started.md#what-differs-between-the-interfaces) is listed in the getting-started guide.
 

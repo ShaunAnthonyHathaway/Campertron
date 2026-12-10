@@ -328,7 +328,8 @@ namespace CampertronUnitTests.function.Base
             // deployment is that record's (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads it); no Pages run named
             string Current = Read("docs", "ai-context", "current-state.md");
             // (since §GO the account is one short sentence; the text it replaced is in §GO)
-            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GO."));
+            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GP."), "since §GR the merges recorded up to §GP are the earlier ones");
+            Assert.That(PublicationTests.MovedGR("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("The earlier ones: §GF to §GO."), "as the list said it from §GQ until §GR");
             Assert.That(PublicationTests.MovedGQ("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("The earlier ones: §GF to §GN."), "as the list said it from §GP until §GQ");
             // (until §GP the list named PR #235's merge and deployment record itself; §GP keeps that line)
             Assert.That(PublicationTests.MovedGP("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #235's, with its Pages deployment, in §GK;"));

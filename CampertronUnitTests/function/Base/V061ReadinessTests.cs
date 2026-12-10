@@ -207,9 +207,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Checks.Select(Row => Row[0]), Is.EqualTo(Numbered("CB", 12)));
             Assert.That(Checks.Select(Row => Row[2]), Is.All.EqualTo("not run"));
             List<string[]> Tests = Rows(Part(Plan_, "The personal tests"), @"PT\d{2}");
-            Assert.That(Tests.Select(Row => Row[0]), Is.EqualTo(Numbered("PT", 8)), "since §GQ PT08, the Send step's destination (D189)");
+            // since §GR five focused tests in place of the eight (V061RevalidationTests reads them)
+            Assert.That(Tests.Select(Row => Row[0]), Is.EqualTo(Numbered("PT", 5)), "since §GR the five focused tests");
             Assert.That(Tests.Select(Row => Row[3]), Is.All.EqualTo("not run"));
-            Assert.That(Tests[3][1], Does.Contain("**A sender on another computer**").And.Contain("(the test no automation ran)"));
+            Assert.That(Tests[1][1], Does.Contain("**Container Receive from another physical computer** (no automation ran it)"));
             Assert.That(Regex.Matches(Plan_, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the plan grants and claims nothing");
             // the rule sees a grant when one is written
             foreach (string Grant in new[] { "The candidate was created.", "The tag is approved.", "Authorized now: the candidate's dispatch.", "The release may now be published.", "The personal tests were waived.", "The publication has been approved." })
@@ -319,7 +320,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates, automated validation and personal tests: a plan) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §GR, §GS and so on (in `history/validation/gp_v0.6.1.md`, started when `gi_v0.6.0.md` neared its size recommendation;"));
+                .And.Contain("validation records §GS, §GT and so on (in `history/validation/gp_v0.6.1.md`, started when `gi_v0.6.0.md` neared its size recommendation;"), "since §GR the labels after it");
         }
 
         // ---- record §GP ----

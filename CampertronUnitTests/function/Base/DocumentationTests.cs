@@ -139,10 +139,13 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Readme, Does.Contain(Word), "README.md names " + Word);
             }
             //the table of interfaces gives each one's start in its own row (since D166 the start without arguments in a terminal,
-            //the unattended Monitoring's --monitor and the classic console's --classic among them), not just the word somewhere
-            foreach (string Row in new[] { "| **Desktop app** | `CampertronGUI` |", "| **Web UI** | `CampertronConsole --web` |",
-                "| **Interactive console** | `CampertronConsole` in a terminal |", "| **Unattended Monitoring** | `CampertronConsole --monitor` |",
-                "| **Classic console** | `CampertronConsole --classic` |" })
+            //the unattended Monitoring's --monitor and the classic console's --classic among them), not just the word somewhere;
+            //since §GR an HTML table (ReadmeInterfacesTableTests)
+            foreach (string Row in new[] { "<tr><td><strong>Desktop app</strong></td><td><code>CampertronGUI</code></td>",
+                "<tr><td><strong>Web UI</strong></td><td><code>CampertronConsole --web</code></td>",
+                "<tr><td><strong>Interactive console</strong></td><td><code>CampertronConsole</code> in a terminal</td>",
+                "<tr><td><strong>Unattended Monitoring</strong></td><td><code>CampertronConsole --monitor</code></td>",
+                "<tr><td><strong>Classic console</strong></td><td><code>CampertronConsole --classic</code></td>" })
             {
                 Assert.That(Readme, Does.Contain(Row), "README.md's table of interfaces has the row " + Row);
             }
