@@ -26,9 +26,17 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
     {
         internal BeamReceiveState State { get; init; }
         internal bool LocalNetwork { get; init; }
-        // where it listens: its own addresses' texts (127.0.0.1 and ::1 for "This computer only", else the one chosen)
+        // whether it is a container's receiver (D188): then Addresses and Port are its advertised endpoint
+        internal bool Container { get; init; }
+        // what a person types at the sender, and so what is displayed and copied. For the two native scopes the receiver's own
+        // addresses' texts (127.0.0.1 and ::1 for "This computer only", else the one chosen). For a container's receiver the
+        // advertised host alone: never where its listener is bound, and never an address of the container
         internal IReadOnlyList<string> Addresses { get; init; } = Array.Empty<string>();
+        // the port a person types at the sender: the receiver's own, or a container receiver's advertised host port
         internal int Port { get; init; }
+        // a container receiver's advertised host as the rules judged it: Accepted, or the state whose fixed warning an adapter
+        // shows with it (BeamFlowWording.AdvertisedHostWarning); Accepted for every native receiver
+        internal BeamAdvertisedHostState AdvertisedHost { get; init; } = BeamAdvertisedHostState.Accepted;
         internal TimeSpan TimeLeft { get; init; }
         internal bool CodeLive { get; init; }
         internal int FailedAttempts { get; init; }
@@ -56,44 +64,75 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         private readonly BeamListener Listener;
         private readonly BeamHandoff Handoff;
         private readonly TimeProvider Time;
+        // a container's receiver only: what is shown, copied and typed at the sender instead of the bound endpoints
+        private readonly BeamAdvertisedEndpoint? Advertised;
         private bool Taken;
 
-        private BeamReceiveFlow(BeamListener Listener, BeamHandoff Handoff, TimeProvider Time)
+        private BeamReceiveFlow(BeamListener Listener, BeamHandoff Handoff, TimeProvider Time, BeamAdvertisedEndpoint? Advertised)
         {
             this.Listener = Listener;
             this.Handoff = Handoff;
             this.Time = Time;
+            this.Advertised = Advertised;
         }
 
         // A receiver for one transfer, started now: "This computer only" (both loopback addresses where the computer has them) or
         // "Local network" on the one address the person chose, on the person's port. The flow when it listens, else no flow and
         // the refusal's fixed sentence (the port in use, an address that is not this computer's now, another send or receive of
         // this application, no encryption). Changed: told after every change, from any thread; the adapter posts it to its own.
+        // Since D188 an application that runs in a container has neither of these scopes: refused in fixed words, nothing bound.
         internal static (BeamReceiveFlow? Flow, string? Refusal) Start(BeamApplication App, bool LocalNetwork, BeamReceiveAddress? Address, int Port, Action? Changed = null)
         {
             ArgumentNullException.ThrowIfNull(App);
-            var Handoff = new BeamHandoff();
+            if (App.InContainer)
+            {
+                return (null, BeamFlowWording.ContainerScopeOnly);
+            }
             var Settings = new BeamReceiverSettings
             {
                 Scope = LocalNetwork ? BeamScope.LocalNetwork : BeamScope.ThisComputer,
                 Address = LocalNetwork ? Address?.Address : null,
                 Port = Port
             };
+            return Begin(App, Settings, null, Changed);
+        }
+
+        // A container's receiver for one transfer, started now (D188, ER-49, ER-50): only for an application that runs in
+        // Campertron's container. It listens inside the container on every interface of the container, on the fixed container
+        // port, and shows, copies and tells the sender only the advertised endpoint: the address and the host port given here,
+        // each judged here by the shared rules whatever the adapter judged before (BeamContainerRules.Endpoint). The advertised
+        // endpoint chooses nothing of the bind, is a value of this one receive and is saved nowhere. The flow when it listens,
+        // else no flow and the refusal's fixed sentence.
+        internal static (BeamReceiveFlow? Flow, string? Refusal) StartInContainer(BeamApplication App, string? Host, int HostPort, Action? Changed = null)
+        {
+            ArgumentNullException.ThrowIfNull(App);
+            (BeamAdvertisedEndpoint? Endpoint, string? Refusal) = BeamContainerRules.Endpoint(App, Host, HostPort);
+            if (Endpoint == null)
+            {
+                return (null, Refusal);
+            }
+            return Begin(App, new BeamReceiverSettings { Scope = BeamScope.Container, Port = BeamNetwork.ContainerPort }, Endpoint, Changed);
+        }
+
+        private static (BeamReceiveFlow? Flow, string? Refusal) Begin(BeamApplication App, BeamReceiverSettings Settings, BeamAdvertisedEndpoint? Advertised, Action? Changed)
+        {
+            var Handoff = new BeamHandoff();
             var Options = new BeamListenerOptions
             {
                 Time = App.Time,
                 // the transfer core's package limit, which is the protocol's: the same number, checked by the session and the reader
                 PackageLimit = (uint)TransferFormat.MaxPackageBytes,
                 Changed = Changed,
-                LocalAddresses = App.LocalAddressesForListener()
+                LocalAddresses = App.LocalAddressesForListener(),
+                InContainer = App.InContainer
             };
             (BeamListener? Listener, BeamProblem Problem) = App.Own.StartReceiver(Settings, Handoff.Judge, Options);
             if (Problem != BeamProblem.None)
             {
                 Listener?.Dispose();
-                return (null, BeamWording.ReceiverWords(BeamOutcome.Failed, Problem));
+                return (null, Advertised == null ? BeamWording.ReceiverWords(BeamOutcome.Failed, Problem) : BeamFlowWording.ContainerRefusal(Problem));
             }
-            return (new BeamReceiveFlow(Listener!, Handoff, App.Time), null);
+            return (new BeamReceiveFlow(Listener!, Handoff, App.Time, Advertised), null);
         }
 
         // completes when the receiver's end was published (every socket, connection and timer of it ended)
@@ -112,12 +151,15 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
                     EndWords.Add(Reader);
                 }
             }
+            (IReadOnlyList<string> Addresses, int Port) = Shown(S, Advertised);
             return new BeamReceiveView
             {
                 State = State,
                 LocalNetwork = S.Scope == BeamScope.LocalNetwork,
-                Addresses = S.Endpoints.Select(E => E.Address.ToString()).ToList(),
-                Port = S.Port,
+                Container = S.Scope == BeamScope.Container,
+                Addresses = Addresses,
+                Port = Port,
+                AdvertisedHost = S.Scope == BeamScope.Container && Advertised != null ? Advertised.HostState : BeamAdvertisedHostState.Accepted,
                 TimeLeft = S.TimeLeft(Time.GetUtcNow()),
                 CodeLive = S.CodeLive,
                 FailedAttempts = S.FailedProofs,
@@ -159,6 +201,18 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         {
             Listener.Dispose();
             Handoff.Discard();
+        }
+
+        // What a view shows of where a receiver is reached (ER-50): for the two native scopes the listener's own endpoints; for a
+        // container's receiver the advertised endpoint and nothing else, whatever the listener bound (without one, nothing:
+        // a bound endpoint of a container is never a fallback)
+        internal static (IReadOnlyList<string> Addresses, int Port) Shown(BeamListenerStatus S, BeamAdvertisedEndpoint? Advertised)
+        {
+            if (S.Scope == BeamScope.Container)
+            {
+                return Advertised == null ? (Array.Empty<string>(), 0) : (new[] { Advertised.Host }, Advertised.Port);
+            }
+            return (S.Endpoints.Select(E => E.Address.ToString()).ToList(), S.Port);
         }
 
         private static BeamReceiveState Map(BeamListenerStatus S) => S.State switch
