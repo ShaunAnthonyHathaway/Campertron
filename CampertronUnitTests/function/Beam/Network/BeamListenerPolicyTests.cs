@@ -28,8 +28,10 @@ namespace CampertronUnitTests.function.Beam.Network
             return Frame(BeamMessageType.Hello, new BeamHello(new ushort[] { 1 }, System.Security.Cryptography.RandomNumberGenerator.GetBytes(32), Key.PublicKey).Write());
         }
 
-        // a connection that sends some bytes and closes; returns once the receiver counted it and is listening again
-        private static async Task Cut(Rx R, byte[] Bytes, int Connections)
+        // a connection that sends some bytes and closes; returns once the receiver counted it and is listening again, its code
+        // kept, having judged and delivered nothing. The receiver may refuse the bytes by their header and close before this
+        // side's end: its end is then the peer's, and only that is taken (TD-88, BeamNet.EndSending)
+        internal static async Task Cut(Rx R, byte[] Bytes, int Connections)
         {
             using (Socket Client = await BeamNet.Connect(R.Endpoint))
             {
@@ -37,10 +39,13 @@ namespace CampertronUnitTests.function.Beam.Network
                 {
                     await Client.SendAsync(Bytes, SocketFlags.None).WaitAsync(Guard);
                 }
-                Client.Shutdown(SocketShutdown.Send);
+                BeamNet.EndSending(Client);
                 await BeamNet.ReadToEnd(Client);
             }
-            await R.Until(S => S.Connections == Connections && S.State == BeamListenerState.Listening, "connection " + Connections + " ended");
+            BeamListenerStatus S = await R.Until(S => S.Connections == Connections && S.State == BeamListenerState.Listening, "connection " + Connections + " ended");
+            Assert.That(S.Listens && S.CodeLive, Is.True, "still listening, the code kept");
+            Assert.That(R.Judgments, Is.EqualTo(0), "nothing judged");
+            Assert.That(R.Listener.TakeDelivered(), Is.Null, "nothing delivered");
         }
 
         [Test]
@@ -197,6 +202,18 @@ namespace CampertronUnitTests.function.Beam.Network
             Assert.That(S.Paused, Is.False);
             Assert.That(S.Connections, Is.EqualTo(4));
             Assert.That(await BeamNet.ReadToEnd(Slow), Is.Empty, "the slow connection was closed with nothing said");
+            // stopped, the start ends: its port released, nothing of it left running, nothing judged or delivered
+            IPEndPoint At = R.Endpoint;
+            Task<BeamListenerStatus> Stopping = R.Listener.StopAsync();
+            Assert.That(await BeamNet.Refuses(At), Is.True, "the port is released");
+            BeamListenerStatus End = await Stopping.WaitAsync(Guard);
+            Assert.That(End.State, Is.EqualTo(BeamListenerState.Cancelled));
+            Assert.That(End.Listens || End.Accepting || End.CodeLive, Is.False);
+            Assert.That(End.Connections, Is.EqualTo(4));
+            Assert.That(End.FailedProofs, Is.EqualTo(0));
+            Assert.That(R.Listener.TasksRunning, Is.EqualTo(0));
+            Assert.That(R.Judgments, Is.EqualTo(0));
+            Assert.That(R.Listener.TakeDelivered(), Is.Null);
         }
 
         [Test]

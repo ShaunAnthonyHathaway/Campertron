@@ -259,7 +259,9 @@ namespace CampertronUnitTests.function.Beam.Network
                     await Accepted.SendAsync(new byte[] { 2, 0, 0, 0, 3, 1, 2, 3 }, SocketFlags.None);
                     break;
             }
-            Accepted.Shutdown(SocketShutdown.Send);
+            // the sender may have refused the garbage by its header and closed first, the rest unread: its end is then the peer's
+            // (TD-88, the same order as CI #563's)
+            BeamNet.EndSending(Accepted);
             BeamResult Result = await Run.WaitAsync(Guard);
             Assert.That(Result.Completed, Is.False);
             Assert.That(Result.Problem, Is.EqualTo(Enum.Parse<BeamProblem>(Problem)), When);
