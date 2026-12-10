@@ -328,7 +328,9 @@ namespace CampertronUnitTests.function.Base
             // deployment is that record's (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads it); no Pages run named
             string Current = Read("docs", "ai-context", "current-state.md");
             // (since §GO the account is one short sentence; the text it replaced is in §GO)
-            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("PR #235's, with its Pages deployment, in §GK;"));
+            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GN."));
+            // (until §GP the list named PR #235's merge and deployment record itself; §GP keeps that line)
+            Assert.That(PublicationTests.MovedGP("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #235's, with its Pages deployment, in §GK;"));
             Assert.That(PublicationTests.MovedGO("§Changes on `master` since `v0.6.0`: README and site, and Website sync"), Does.Contain("Since §GJ `site/` names `v0.6.0` too"));
             Assert.That(Regex.IsMatch(Current, @"\bPages (run )?#([5-9]|\d{2,})\b"), Is.False, "no later Pages run named");
             Assert.That(Regex.IsMatch(Current, @"PR #235's?[^.;\n]*\bowed\b"), Is.False, "PR #235's deployment is no longer owed");

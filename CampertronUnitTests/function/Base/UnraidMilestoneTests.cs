@@ -59,7 +59,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("the decisions UCA-D1 to UCA-D8, the template's design, persistence, network, secrets and Beam, native image updates, installed templates, the staged testing plan (its Phases A to G), the gates, the blocker classes, the open questions; since D188 the proven defect, the phases' state, the portal and the GitHub App; its evidence: records §GL, §GM | `unraid-ca-plan.md` |")
                 .And.Contain("| The Unraid Community Applications milestone (D184, D187: the template repository `campertron-unraid`, its template, its tests on Unraid, its submission, the documentation after it) | `unraid-ca-plan.md` (complete); `v0.6.1-plan.md`;")
-                .And.Contain("New records take the next free label: decisions D189, technical debt TD-88, open questions #68, validation records §GP, §GQ and so on"));
+                .And.Contain("New records take the next free label: decisions D189, technical debt TD-88, open questions #68, validation records §GQ, §GR and so on"));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D187 | The Unraid Community Applications milestone's read-only audit accepted, its scope locked and its eight decisions taken")
                 .And.Contain("[D187](history/decision-log-d181.md#d187)").And.Contain("A new decision takes the next free ID, D189").And.Contain("| D188 |").And.Not.Contain("| D189 |"));
             Assert.That(D187(), Does.StartWith("**Decision:** **The Unraid Community Applications milestone's read-only audit is accepted, its scope is locked and its eight decisions are taken")
@@ -67,7 +67,7 @@ namespace CampertronUnitTests.function.Base
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GK | PR #235's completion (CI #547, the tested merge, merge, tree identity, post-merge CI #548, each identity in full)")
                 .And.Contain("| §GL, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | The Unraid Community Applications milestone's read-only audit and scope lock (D187, PR #236)")
-                .And.Contain("A new record takes the next free label: §GP, §GQ and so on; D189;").And.Contain("decisions D1 to D188"));
+                .And.Contain("A new record takes the next free label: §GQ, §GR and so on; D189;").And.Contain("decisions D1 to D188"));
             string Records = Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md");
             Assert.That(Records, Does.Contain("\n### GK. PR #235's completion: the site's update for `v0.6.0`, merged, deployed and checked live\n")
                 .And.Contain("\n### GL. The Unraid Community Applications milestone's read-only audit and scope lock (D187)\n").And.Contain("\n### GM. ").And.Contain("\n### GN. ").And.Contain("\n### GO. ").And.Not.Contain("\n### GP."));
@@ -124,7 +124,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Decisions, Does.Contain("- **UCA-D1, the repository:** owner `ShaunAnthonyHathaway`, name `campertron-unraid`: separate, public, narrow in purpose, made from the official starter. Created on 2026-12-09 with its own approval (§GM)."));
             Assert.That(Stated(Gl()), Does.Contain("no template repository (`ShaunAnthonyHathaway/campertron-unraid` answers 404)"));
             Assert.That(D187(), Does.Contain("its creation separately approved and not done;"), "D187's record is as it was written");
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The next gate:** Microsoft 365 Copilot's review of `v0.6.1`'s pull request for the adapters, the container metadata and the documentation (§GO), then the separate approval of `v0.6.1`'s readiness and release sequence (`v0.6.1-plan.md`).")
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The next gate:** Microsoft 365 Copilot's review of `v0.6.1`'s readiness pull request (§GP), then the maintainer's separate approval of the candidate's dispatch (`v0.6.1-candidate-testing.md`).")
                 .And.Contain("The template's change, the portal, the private validation and the combined Phases D and E come only after the corrected image is published."));
             // UCA-D2: provisional in D187, proven by Phases B and C with one condition, each thing D187 asked for
             Match User = Regex.Match(Decisions, @"- \*\*UCA-D2, the container's user:\*\*[^\n]*\n  [^\n]*");
