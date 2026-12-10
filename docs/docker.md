@@ -92,13 +92,13 @@ The image names both ports, which publishes neither. Nothing listens in the defa
 
 ### Beam in a container
 
-Sending by Beam from a container needs no port. Receiving needs a port you publish, because a sender on another computer can't reach the container itself:
+Sending by Beam from a container needs no port: choose **Another computer** and type the address and port the receiver shows (**This computer** is not available there, because this computer's own address reaches only the container). Receiving needs a port you publish, because a sender on another computer can't reach the container itself:
 
 1. Publish the Beam port when you start the container, for example `--publish 8791:8791` beside the web UI's port. Inside the container a receiver always listens on port 8791. The number before the colon is the host port, the one a sender uses; you can map another one, for example `--publish 9000:8791`.
 2. In the web UI, choose **Receive settings by Beam…**. In a container it asks two things:
    - **The address the sender types:** the address, on your network, of the computer that runs the container. On Unraid that is the Unraid server's address. It is never an address of the container itself. When you opened the web UI by that address, Campertron proposes it; otherwise the field is empty and you type it.
    - **The host port the sender types:** 8791, unless you mapped another host port. Then type that one: Campertron can't see the mapping.
-3. At the sender, type that address, that port and the pairing code.
+3. At the sender, choose **Another computer** under **Where is the receiving Campertron?**, then type that address, that port and the pairing code.
 
 The receiver shows, and copies, only the address and the port you gave it. It never offers an address of the container, such as one that begins with `172.17.`: a sender on another computer can't reach it. If you type one, Campertron warns you; for an address it can't check, it says so. Either way you decide whether to go on. Campertron doesn't test the address or the port, and it saves neither: you give them each time you receive.
 
