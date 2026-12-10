@@ -57,7 +57,9 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
     {
         internal BeamListenerState State { get; init; }
         internal BeamScope Scope { get; init; }
-        // where it listens or listened: its own addresses and the port
+        // where it listens or listened: the bound endpoints, its own addresses and the port. For the two native scopes they are
+        // also what a sender types. In the container scope (D188) they are the wildcards on the container's port: internal, and
+        // never what a person is shown or told to type (the flow's advertised endpoint is, ER-50)
         internal IReadOnlyList<IPEndPoint> Endpoints { get; init; } = Array.Empty<IPEndPoint>();
         internal int Port { get; init; }
         // whether its port is open now
@@ -95,13 +97,18 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
         internal Action? Changed { get; init; }
         // this computer's own addresses for "Local network" (BeamActivity's check); the system's when null
         internal Func<IReadOnlyList<BeamLocalAddress>>? LocalAddresses { get; init; }
+        // whether the host runs in Campertron's container (D188): a value the application hands down, never read here. Only with
+        // it may the container scope be made, and with it no other scope
+        internal bool InContainer { get; init; }
     }
 
     // One receiver start over TCP (v0.4.0's phase 21b; v0.4.0-beam.md §Listening and binding, §One transfer, one use, §Limits):
     // the library's own listener, beside any web host and never one of its addresses.
     //  - It binds only the addresses it is given (BeamBinding's: loopback by default, else the one chosen address), on one port,
     //    never a wildcard, multicast or broadcast address, with no address reuse of its own; it starts nothing by itself and is
-    //    never saved, so nothing survives the process.
+    //    never saved, so nothing survives the process. The one exception (D188, ER-49): the container scope, which exists only
+    //    when the host says it runs in a container, binds the wildcards of both families on the fixed container port and nothing
+    //    else; on a native host a wildcard is refused here as before, whoever asks.
     //  - One protocol session at a time (the core's BeamReceiver on the connection's socket); every other connection is answered
     //    "busy" after a valid Hello, or closed. Every connection counts once toward the 20 of a start; a wrong proof counts once
     //    toward the 5, and no accept is made for a second after it. Either cap ends the start.
@@ -161,13 +168,24 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
             {
                 throw new ArgumentException("A receiver listens on one or two addresses.", nameof(Addresses));
             }
+            bool Container = Scope == BeamScope.Container;
+            // the container's scope only in a container, and in a container no other (D188)
+            if (Container != Options.InContainer)
+            {
+                throw new ArgumentException("A receiver's scope must fit where Campertron runs.", nameof(Scope));
+            }
             foreach (IPAddress Address in Addresses)
             {
-                // never a wildcard, multicast, broadcast, mapped or zoned address, whoever asks
-                if (Address == null || BeamAddresses.CheckSendAddress(Address) != BeamProblem.None)
+                // never a wildcard, multicast, broadcast, mapped or zoned address, whoever asks; the container's scope binds the
+                // wildcards and nothing else, one of each family at most
+                if (Address == null || (Container ? !BeamAddresses.IsWildcard(Address) : BeamAddresses.CheckSendAddress(Address) != BeamProblem.None))
                 {
                     throw new ArgumentException("A receiver listens only on addresses of this computer.", nameof(Addresses));
                 }
+            }
+            if (Container && (Port != BeamNetwork.ContainerPort || Addresses.Select(A => A.AddressFamily).Distinct().Count() != Addresses.Count))
+            {
+                throw new ArgumentException("A container's receiver listens on its fixed port, once for each family.", nameof(Port));
             }
             if (Port != 0 && !BeamNetwork.IsPort(Port))
             {
@@ -357,8 +375,9 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
             Version = Version
         };
 
-        // binds each address on one port; "This computer only" leaves out a family whose loopback address the system lacks, and
-        // nothing else: a port in use, or any other failure, refuses the whole start (no fallback to another family or port)
+        // binds each address on one port; "This computer only" leaves out a family whose loopback address the system lacks, the
+        // container's scope a family whose wildcard the container can't bind, and nothing else: a port in use, or any other
+        // failure, refuses the whole start (no fallback to another family or port)
         private BeamProblem BindLocked()
         {
             int Want = RequestedPort;
@@ -370,7 +389,7 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
                     Listener = new Socket(Address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
                     if (Address.AddressFamily == AddressFamily.InterNetworkV6)
                     {
-                        // this one IPv6 address only, never IPv4 through it
+                        // this one IPv6 address only, never IPv4 through it (the container's IPv6 wildcard too: IPv4 has its own)
                         Listener.DualMode = false;
                     }
                     Listener.Bind(new IPEndPoint(Address, Want));
@@ -379,7 +398,7 @@ namespace CampertronLibrary.function.Transfer.Beam.Network
                 catch (SocketException ex)
                 {
                     Listener?.Dispose();
-                    if (Scope == BeamScope.ThisComputer && ex.SocketErrorCode is SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported or SocketError.ProtocolFamilyNotSupported)
+                    if (Scope != BeamScope.LocalNetwork && ex.SocketErrorCode is SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported or SocketError.ProtocolFamilyNotSupported)
                     {
                         continue;
                     }
