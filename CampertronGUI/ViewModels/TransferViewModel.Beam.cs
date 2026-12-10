@@ -38,8 +38,11 @@ namespace Campertron.ViewModels
     //  - The application owns Beam (one BeamApplication for the card, which lives as long as the window): leaving the tab stops
     //    nothing; the window's close asks first while a receiver is on, a send runs or settings that arrived wait (the window's
     //    Beam question, MainWindowViewModel), then stops it and discards what arrived; an apply is waited for as an Import's is.
-    //  - Send: the Export's check boxes (a secret only by its own box); the receiver's address, port (8791 to start with) and the
-    //    code in a masked box; Send… and its question (Don't send first); the steps' words and Cancel; the receipt, delivery only.
+    //  - Send: the Export's check boxes (a secret only by its own box); since v0.6.1 (D189) where the receiving Campertron is
+    //    (This computer or Another computer, two radio buttons, neither checked until chosen; the shared question, words and
+    //    rules), then that choice's instruction and fields: for Another computer the address it shows, for either its port (8791
+    //    to start with); the code in a masked box; Send… and its question (Don't send first); the steps' words and Cancel; the
+    //    receipt, delivery only. This computer's own addresses are never offered as a destination.
     //  - Receive: This computer only (checked) or Local network and one of this computer's addresses; the port; Start the receiver.
     //    While it listens: where, the port, the code (shown on screen; to assistive technology only through Spell the pairing code;
     //    copied only by Copy), the time left with the last minute's warning, a line for each change, Stop the receiver (Escape).
@@ -211,6 +214,7 @@ namespace Campertron.ViewModels
             _CancelAsked = false;
             IsConfirmingSend = false;
             PairingCode = string.Empty;
+            SendDestination = null;
             BeamAddress = string.Empty;
             BeamPort = BeamFlowRules.RecommendedPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
             ClearSendErrors();
@@ -263,7 +267,7 @@ namespace Campertron.ViewModels
             RaiseExportFacts();
         }
 
-        // Continue: the choices' problem first; then the receiver's address, port and code
+        // Continue: the choices' problem first; then where the receiving Campertron is (D189), what that choice needs and the code
         public void ContinueToReceiver()
         {
             if (!IsBeamSendChoices || !CanAct || _Choices == null)
@@ -296,10 +300,97 @@ namespace Campertron.ViewModels
             ChoicesChanged(null);
         }
 
+        // ---- where the receiving Campertron is (D189) ----
+
+        // the words the view binds for the question and its choices (x:Static needs public constants; the words are the flow's)
+        public const string DestinationQuestion = BF.DestinationQuestion;
+        public const string DestinationThisComputer = BF.DestinationThisComputer;
+        public const string DestinationAnotherComputer = BF.DestinationAnotherComputer;
+        public const string DestinationAnotherComputerHelp = BF.DestinationAnotherComputerHelp;
+        public const string ShownAddressField = BF.ShownAddressField;
+        public const string ShownAddressHelp = BF.ShownAddressHelp;
+        public const string ShownPortField = BF.ShownPortField;
+        public static string ShownPortHelp => BF.ShownPortHelp;
+        public const string SendRoles = BF.SendRoles;
+
+        private BeamDestinationKind? _SendDestination;
+        // the person's choice, none until made (never saved); the two radio buttons are its two views
+        private BeamDestinationKind? SendDestination
+        {
+            get => _SendDestination;
+            set
+            {
+                if (_SendDestination == value)
+                {
+                    return;
+                }
+                _SendDestination = value;
+                this.RaisePropertyChanged(nameof(SendToThisComputer));
+                this.RaisePropertyChanged(nameof(SendToAnotherComputer));
+                this.RaisePropertyChanged(nameof(HasDestination));
+                this.RaisePropertyChanged(nameof(DestinationInstruction));
+                BeamDestinationError = null;
+                RaiseSendSummary();
+            }
+        }
+        // a radio button's check sets the choice; its uncheck (the other one was checked) changes nothing
+        public bool SendToThisComputer
+        {
+            get => _SendDestination == BeamDestinationKind.ThisComputer;
+            set
+            {
+                if (value && IsThisComputerOffered)
+                {
+                    SendDestination = BeamDestinationKind.ThisComputer;
+                }
+            }
+        }
+        public bool SendToAnotherComputer
+        {
+            get => _SendDestination == BeamDestinationKind.AnotherComputer;
+            set
+            {
+                if (value)
+                {
+                    SendDestination = BeamDestinationKind.AnotherComputer;
+                }
+            }
+        }
+        public bool HasDestination => _SendDestination != null;
+        // whether this card may send to This computer: always, the desktop GUI being native (D188 (10): its Beam is told it is
+        // not in a container), by the flow's rule all the same; nothing of Beam is made to ask it (the card's Beam is made at its
+        // first use), and the flow refuses This computer again at the send were a Beam a container's
+        public bool IsThisComputerOffered => ThisComputerUnavailable == null;
+        public string ThisComputerHelpText => ThisComputerUnavailable ?? BF.DestinationThisComputerHelp;
+        private static string? ThisComputerUnavailable => BeamSendDestinations.Unavailable(InContainer: false, BeamDestinationKind.ThisComputer);
+        // what the chosen destination needs, in the flow's words
+        public string? DestinationInstruction => _SendDestination switch
+        {
+            BeamDestinationKind.ThisComputer => BF.ThisComputerInstruction,
+            BeamDestinationKind.AnotherComputer => BF.AnotherComputerInstruction,
+            _ => null
+        };
+
+        private string? _BeamDestinationError;
+        public string? BeamDestinationError
+        {
+            get => _BeamDestinationError;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _BeamDestinationError, value);
+                this.RaisePropertyChanged(nameof(HasBeamDestinationError));
+            }
+        }
+        public bool HasBeamDestinationError => BeamDestinationError != null;
+
+        // the destination as the shared rules judge the fields now (the address only for Another computer)
+        private (BeamSendDestination? Destination, BeamDestinationProblems Problems) CheckDestination() =>
+            BeamSendDestination.Check(InContainer: false, _SendDestination, _SendDestination == BeamDestinationKind.AnotherComputer ? BeamAddress : null, BeamPort);
+
         private string _BeamAddress = string.Empty;
         private string _BeamPort = BeamFlowRules.RecommendedPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         private string _PairingCode = string.Empty;
-        // the receiver's IP address as the person types it (never a name: nothing is resolved)
+        // the receiving Campertron's IP address as the person types it, for Another computer (never a name: nothing is resolved)
         public string BeamAddress
         {
             get => _BeamAddress;
@@ -361,19 +452,22 @@ namespace Campertron.ViewModels
 
         private void ClearSendErrors()
         {
+            BeamDestinationError = null;
             BeamAddressError = null;
             BeamPortError = null;
             BeamCodeError = null;
         }
 
-        // the send's summary: the address and port typed (when the rules accept them), the files' count, the secrets' words
+        // the send's summary: the destination's kind, address and port (when the rules accept them), the files' count, the secrets'
+        // words
         public string BeamSummary
         {
             get
             {
                 int Files = _Choices?.FilesChosenCount ?? 0;
-                bool PortUsable = BeamFlowRules.CheckPort(BeamPort, true, out int Shown) == null;
-                return PortUsable && BeamFlowRules.CheckSendAddress(BeamAddress) == null ? BF.SendSummary(BeamAddress.Trim(), Shown, Files) : W.BeamSummaryWithoutReceiver(Files);
+                return CheckDestination().Destination is BeamSendDestination Usable
+                    ? Usable.Review + " " + BF.SendSummary(Usable.Address, Usable.Port, Files)
+                    : W.BeamSummaryWithoutDestination(Files);
             }
         }
         public string BeamSummarySecrets => _Choices != null && _Choices.Encrypted
@@ -406,10 +500,13 @@ namespace Campertron.ViewModels
             {
                 return;
             }
-            BeamAddressError = BeamFlowRules.CheckSendAddress(BeamAddress);
-            BeamPortError = BeamFlowRules.CheckPort(BeamPort, true, out _);
-            BeamCodeError = BeamFlowRules.CheckCode(PairingCode);
-            string? First = HasBeamAddressError ? "BeamAddressBox" : HasBeamPortError ? "BeamPortBox" : HasBeamCodeError ? "BeamCodeBox" : null;
+            BeamDestinationProblems Problems = CheckDestination().Problems;
+            BeamDestinationError = Problems.Kind;
+            BeamAddressError = Problems.Address;
+            BeamPortError = Problems.Port;
+            BeamCodeError = HasBeamDestinationError ? null : BeamFlowRules.CheckCode(PairingCode);
+            string? First = HasBeamDestinationError ? (IsThisComputerOffered ? "SendToThisComputerRadio" : "SendToAnotherComputerRadio")
+                : HasBeamAddressError ? "BeamAddressBox" : HasBeamPortError ? "BeamPortBox" : HasBeamCodeError ? "BeamCodeBox" : null;
             if (First != null)
             {
                 if (HasBeamCodeError)
@@ -443,7 +540,7 @@ namespace Campertron.ViewModels
                 SetProblem(BF.SendUnsaved);
                 return;
             }
-            if (BeamFlowRules.CheckSendAddress(BeamAddress) != null || BeamFlowRules.CheckPort(BeamPort, true, out int Port) != null || BeamFlowRules.CheckCode(PairingCode) != null)
+            if (CheckDestination().Destination is not BeamSendDestination Target || BeamFlowRules.CheckCode(PairingCode) != null)
             {
                 AskToSend();
                 return;
@@ -451,7 +548,7 @@ namespace Campertron.ViewModels
             Action<Action> Post = _Seams.Post ?? UiPost();
             string Code = PairingCode;
             PairingCode = string.Empty;
-            (BeamSendFlow? Flow, string? Refusal) = BeamSendFlow.Start(BeamApp, ConfigPath, _Choices.Selection(), BeamAddress.Trim(), Port, Code, () => Post(RefreshSend));
+            (BeamSendFlow? Flow, string? Refusal) = BeamSendFlow.Start(BeamApp, ConfigPath, _Choices.Selection(), Target, Code, () => Post(RefreshSend));
             if (Flow == null)
             {
                 SetProblem(Refusal);
