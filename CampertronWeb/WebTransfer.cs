@@ -276,6 +276,11 @@ namespace CampertronWeb
         private bool _ReceiveOnLocalNetwork;
         private string _ReceiveAddress = string.Empty;
         private string _ReceivePort = string.Empty;
+        // a container's receive (D188): the address the rules accept only with a warning, as they wrote it, and the warning's
+        // fixed sentence, which the page shows with its check box until another address is sent; only a start that names the
+        // same address with the check box goes on
+        private string? _WarnedAddress;
+        private string? _WarnedWords;
         private string? _BeamKey;
         private WebTransferResult? _BeamWords;
         private WebBeamFieldErrors? _BeamErrors;
@@ -300,6 +305,8 @@ namespace CampertronWeb
         internal bool ReceiveOnLocalNetwork { get { lock (_Lock) { return _ReceiveOnLocalNetwork; } } }
         internal string ReceiveAddress { get { lock (_Lock) { return _ReceiveAddress; } } }
         internal string ReceivePort { get { lock (_Lock) { return _ReceivePort; } } }
+        internal string? WarnedAddress { get { lock (_Lock) { return _WarnedAddress; } } }
+        internal string? WarnedWords { get { lock (_Lock) { return _WarnedWords; } } }
         internal string? BeamKey { get { lock (_Lock) { return _BeamKey; } } }
         internal WebTransferResult? BeamWords { get { lock (_Lock) { return _BeamWords; } } }
         internal bool Spelled { get { lock (_Lock) { return _Spelled; } } }
@@ -509,6 +516,8 @@ namespace CampertronWeb
             _ReceiveOnLocalNetwork = false;
             _ReceiveAddress = string.Empty;
             _ReceivePort = string.Empty;
+            _WarnedAddress = null;
+            _WarnedWords = null;
             _BeamKey = null;
             _BeamWords = null;
             _BeamErrors = null;
@@ -593,6 +602,32 @@ namespace CampertronWeb
             }
         }
 
+        // Receive settings by Beam… in Campertron's container (D188): no address of the container is read or kept; the address
+        // field starts with the proposed address the rules offered (empty without one), the host port with the default one
+        internal void BeginContainerReceive(string Host, string Port)
+        {
+            lock (_Lock)
+            {
+                ClearLocked();
+                ClearBeam();
+                _Choices = null;
+                _ExportResult = null;
+                _ReceiveAddress = Host;
+                _ReceivePort = Port;
+                Move(WebTransferStage.BeamReceiveSetup);
+            }
+        }
+
+        // a container's receive: the address whose warning the page shows from now on, with the warning's sentence (null: none)
+        internal void Warned(string? Address, string? Words = null)
+        {
+            lock (_Lock)
+            {
+                _WarnedAddress = Address;
+                _WarnedWords = Address == null ? null : Words;
+            }
+        }
+
         // the receiver's choices as the page sent them (kept for the page when the start is refused)
         internal void ReceiveChosen(bool LocalNetwork, string Address, string Port)
         {
@@ -611,6 +646,8 @@ namespace CampertronWeb
             {
                 _BeamKey = Key;
                 _Spelled = false;
+                _WarnedAddress = null;
+                _WarnedWords = null;
                 Move(WebTransferStage.BeamListening);
             }
         }

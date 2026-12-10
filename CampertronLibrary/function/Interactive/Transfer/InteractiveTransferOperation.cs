@@ -22,8 +22,10 @@ namespace CampertronLibrary.function.Interactive.Transfer
         internal Func<Action, IDisposable> WhenAskedToStop { get; init; } = InteractiveCampgroundRefresh.RegisterStopSignals;
         internal Action<string> Begin { get; init; } = Name => { };
         // since v0.4.0's phase 22 (D150): this console's Beam (its one activity, the clock and this computer's addresses), made at
-        // its first use and disposed at the console's every end (InteractiveSession.EndBeam)
-        internal Func<BeamApplication> NewBeam { get; init; } = () => new BeamApplication();
+        // its first use and disposed at the console's every end (InteractiveSession.EndBeam). Null, the console's own: since
+        // v0.6.1 (D188) the session makes it and tells it whether Campertron runs in its container (InteractiveSession.BeamFor:
+        // Load.InContainer's word, the one the folders follow); this adapter and Beam ask nothing themselves. A test gives its own
+        internal Func<BeamApplication>? NewBeam { get; init; }
     }
 
     // A step of Export and Import that can't be cancelled once it began (v0.4.0's phase 17, D136; v0.4.0-settings-transfer.md

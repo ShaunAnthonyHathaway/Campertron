@@ -42,22 +42,32 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         internal const string StartQuestion = "Start the receiver now?";
         internal const string NotStarted = "The receiver was not started.";
 
-        // ---- receiving in Campertron's container (D188; the meanings every adapter shares, ER-37: an adapter lays them out) ----
+        // ---- receiving in Campertron's container (D188; the words every adapter shows, ER-37: an adapter lays them out) ----
 
+        // where Campertron listens, and how a sender reaches it: through the port the container publishes, on the computer that
+        // runs the container
+        internal static string ContainerListens => "Campertron runs in its container and listens there on port " + BeamContainerRules.ListenPort.ToString(CultureInfo.InvariantCulture) + ". A sender reaches it only through the host port that the container publishes for it, so the container must publish that port.";
+        internal const string ContainerSenderConnects = "The sender connects to the computer that runs the container, not to the container itself. On Unraid that is the Unraid server's address on your network.";
+        // the Beam port stays on the home network
+        internal const string ContainerTrustedNetwork = "Keep the Beam port on your trusted home network. Never forward it from your router.";
         // the address a person types at the sender, and its field's help: the computer that runs the container, never the container
         internal const string ContainerAddressField = "The address the sender types";
         internal const string ContainerAddressHelp = "The IP address of the computer that runs Campertron's container, as another computer on your network reaches it; never a name, and not the container's own address.";
         // the mapped host port a person types at the sender
         internal const string ContainerPortField = "The host port the sender types";
-        internal static string ContainerPortHelp => "The host port that is mapped to the container's Beam port, from " + BeamFlowRules.LowestPort.ToString(CultureInfo.InvariantCulture) + " to " + BeamFlowRules.HighestPort.ToString(CultureInfo.InvariantCulture) + ": " + BeamContainerRules.DefaultHostPort.ToString(CultureInfo.InvariantCulture) + " unless you mapped another one.";
-        // the container's own listener: where Campertron listens, which is not what the sender types
-        internal static string ContainerListens => "Campertron listens inside its container on port " + BeamContainerRules.ListenPort.ToString(CultureInfo.InvariantCulture) + ". A sender reaches it only through the host port that the container publishes for it.";
+        internal static string ContainerPortHelp => "The host port that is mapped to the container's Beam port, from " + BeamFlowRules.LowestPort.ToString(CultureInfo.InvariantCulture) + " to " + BeamFlowRules.HighestPort.ToString(CultureInfo.InvariantCulture) + ". It is " + BeamContainerRules.DefaultHostPort.ToString(CultureInfo.InvariantCulture) + " unless you mapped another host port; then type that one. Campertron can't see the mapping.";
         // a typed address inside a network of the container itself: accepted, with this
         internal const string ContainerSubnetWarning = "That address is on a network of the container itself, which other computers usually can't reach. Use it only if the container has its own address on your network.";
         // the container's networks could not be read, so a typed address could not be compared with them
-        internal const string ContainerAddressNotChecked = "Campertron could not read the container's networks, so it could not check that address against them.";
+        internal const string ContainerAddressNotChecked = "Campertron could not read the container's networks, so it could not check that address against them. It may not be an address that other computers can reach.";
+        // the deliberate step after either of them: a page's check box and its refusal without it, a terminal's question
+        internal const string ContainerUseAddressLabel = "Use this address anyway";
+        internal const string ContainerUseAddressQuestion = "Use this address anyway?";
+        internal const string ContainerAddressNotAccepted = "The receiver was not started. Check “" + ContainerUseAddressLabel + "” to use that address, or type another one.";
         internal const string ContainerAddressInvalid = "That is not an address a sender can type. Type the IP address of the computer that runs Campertron's container.";
         internal static string ContainerPortInvalid => "That is not a host port for Beam. Type the host port that is mapped to the container's Beam port, from " + BeamFlowRules.LowestPort.ToString(CultureInfo.InvariantCulture) + " to " + BeamFlowRules.HighestPort.ToString(CultureInfo.InvariantCulture) + ".";
+        // what the sender will type, said before a terminal's receiver starts
+        internal static string ContainerEndpoint(string Host, int Port) => "The sender will type the address " + Host + " and the port " + Port.ToString(CultureInfo.InvariantCulture) + ".";
         // the two guards: a container's receive asked for where Campertron is not in its container, and a native scope asked for in it
         internal const string ContainerOnly = "Receiving through a published port is only for Campertron in its container. The receiver was not started.";
         internal const string ContainerScopeOnly = "In its container Campertron receives only through the published Beam port. The receiver was not started.";
@@ -84,6 +94,8 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
         internal const string ReceiverOn = "The receiver is on. Type these at the sender:";
         internal static string Where(bool LocalNetwork, IReadOnlyList<string> Addresses) =>
             (LocalNetwork ? "Address: " : "Address (this computer only): ") + string.Join(" or ", Addresses);
+        // the same for a receiver's view: a container's receiver shows its advertised address alone, which is never "this computer only"
+        internal static string Where(BeamReceiveView View) => Where(View.LocalNetwork || View.Container, View.Addresses);
         internal static string Port(int Port) => "Port: " + Port.ToString(CultureInfo.InvariantCulture);
         internal const string CodeLabel = "Pairing code";
         internal const string CodeNote = "The pairing code works once, for this receiver only. Give it only to the person who sends.";

@@ -569,6 +569,53 @@ WebBeamShown? B = Model.Beam;
 break;
 }
 
+case WebTransferStage.BeamReceiveSetup when Model.ContainerMode:
+{
+@* Campertron's container (D188): the flow's container receive. No scope, no list of addresses and no address of the container:
+   the two fields are what the sender types, and neither chooses where Campertron listens. *@
+string? Warning = S.WarnedWords;
+<section aria-labelledby="step-heading">
+<h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@BeamFlowWording.ReceiveTitle</h2>
+<p>@BeamFlowWording.ReceiveExplanation</p>
+<p id="container-listens">@BeamFlowWording.ContainerListens</p>
+<p id="container-sender">@BeamFlowWording.ContainerSenderConnects</p>
+<p id="container-network">@BeamFlowWording.ContainerTrustedNetwork</p>
+<p class="hint">@WebTransferWording.ProxyNote</p>
+<form method="post" action="/settings/transfer?handler=beamstart" novalidate="novalidate">
+@Html.AntiForgeryToken()
+<input type="hidden" name="state" value="@State" />
+<div class="field">
+<label for="beam-receive-address">@BeamFlowWording.ContainerAddressField</label>
+<p class="hint" id="beam-receive-address-help">@BeamFlowWording.ContainerAddressHelp</p>
+@if (Errors?.ReceiveAddress != null)
+{
+<p class="field-error" id="beam-receive-address-error">@MessageSeverity.AccessibleText(Errors.ReceiveAddress, MessageSeverity.Error)</p>
+}
+<input type="text" id="beam-receive-address" name="address" value="@V(S.ReceiveAddress)" maxlength="@Invariant(TransferModel.MaxTypedLength)" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-invalid="@Invalid(Errors?.ReceiveAddress)" aria-describedby="@Described("beam-receive-address-help", Errors?.ReceiveAddress == null ? null : "beam-receive-address-error", Warning == null ? null : "beam-address-warning")" autofocus="@Auto("beam-receive-address")" />
+</div>
+@if (Warning != null)
+{
+<div class="message warning" id="beam-address-warning"><p>@MessageSeverity.AccessibleText(Warning, MessageSeverity.Warning)</p></div>
+<div class="field check"><input type="checkbox" id="beam-accept-address" name="@TransferModel.AcceptAddressField" value="@TransferModel.ConfirmValue" aria-describedby="beam-address-warning" autofocus="@Auto("beam-accept-address")" /><label for="beam-accept-address">@BeamFlowWording.ContainerUseAddressLabel</label></div>
+}
+<div class="field">
+<label for="beam-receive-port">@BeamFlowWording.ContainerPortField</label>
+<p class="hint" id="beam-receive-port-help">@BeamFlowWording.ContainerPortHelp</p>
+@if (Errors?.ReceivePort != null)
+{
+<p class="field-error" id="beam-receive-port-error">@MessageSeverity.AccessibleText(Errors.ReceivePort, MessageSeverity.Error)</p>
+}
+<input type="text" id="beam-receive-port" name="port" value="@V(S.ReceivePort)" maxlength="@Invariant(TransferModel.MaxTypedLength)" inputmode="numeric" autocomplete="off" aria-invalid="@Invalid(Errors?.ReceivePort)" aria-describedby="@Described("beam-receive-port-help", Errors?.ReceivePort == null ? null : "beam-receive-port-error")" autofocus="@Auto("beam-receive-port")" />
+</div>
+<div class="actions">
+<button type="submit" id="beam-start" aria-describedby="beam-start-help">@BeamFlowWording.StartReceiverLabel</button>
+</div>
+<p class="hint" id="beam-start-help">@BeamFlowWording.StartReceiverHelp</p>
+</form>
+</section>
+break;
+}
+
 case WebTransferStage.BeamReceiveSetup:
 {
 IReadOnlyList<BeamReceiveAddress> Addresses = S.LocalAddresses;
@@ -576,10 +623,6 @@ bool Network = S.ReceiveOnLocalNetwork;
 <section aria-labelledby="step-heading">
 <h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@BeamFlowWording.ReceiveTitle</h2>
 <p>@BeamFlowWording.ReceiveExplanation</p>
-@if (Model.ContainerMode)
-{
-<p class="hint" id="container-note">@WebTransferWording.ContainerNote</p>
-}
 <p class="hint">@WebTransferWording.ProxyNote</p>
 <form method="post" action="/settings/transfer?handler=beamstart" novalidate="novalidate">
 @Html.AntiForgeryToken()
@@ -655,9 +698,20 @@ if (B?.StopAsked != true && LastMinute)
 {
 <p>@BeamFlowWording.ReceiverOn</p>
 <ul class="beam-where">
-<li id="beam-where">@BeamFlowWording.Where(R.LocalNetwork, R.Addresses)</li>
+<li id="beam-where">@BeamFlowWording.Where(R)</li>
 <li id="beam-port-shown">@BeamFlowWording.Port(R.Port)</li>
 </ul>
+@if (R.Container)
+{
+@* a container's receiver: the advertised endpoint only (the view holds nothing else), its warning when it was accepted with one,
+   and where the sender connects *@
+@if (BeamFlowWording.AdvertisedHostWarning(R.AdvertisedHost) is string HostWarning)
+{
+<div class="message warning" id="beam-address-warning"><p>@MessageSeverity.AccessibleText(HostWarning, MessageSeverity.Warning)</p></div>
+}
+<p class="hint" id="container-sender">@BeamFlowWording.ContainerSenderConnects</p>
+<p class="hint" id="container-network">@BeamFlowWording.ContainerTrustedNetwork</p>
+}
 <div class="actions">
 <button type="button" class="secondary" id="beam-copy-address" data-copy-text="@(R.Addresses.FirstOrDefault() ?? string.Empty)" data-copied="@BeamFlowWording.Copied(BeamFlowWording.AddressName)" data-copy-failed="@WebTransferWording.CopyFailed" hidden="hidden">@BeamFlowWording.CopyAddressLabel</button>
 <button type="button" class="secondary" id="beam-copy-port" data-copy-text="@Invariant(R.Port)" data-copied="@BeamFlowWording.Copied(BeamFlowWording.PortName)" data-copy-failed="@WebTransferWording.CopyFailed" hidden="hidden">@BeamFlowWording.CopyPortLabel</button>

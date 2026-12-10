@@ -27,6 +27,12 @@ namespace CampertronLibrary.function.Interactive.Transfer
     //  - The receiver and the send live only while their screen is shown: every way out stops them first and waits for their end,
     //    so no listener, connection or task is left; the console's every end disposes this console's Beam too.
     //  - Nothing is written before the local confirmation, and nothing of the receiver goes back to a sender but the receipt.
+    //  - Since v0.6.1 (D188; ER-45, ER-50), in Campertron's container (the console's Beam says so, InteractiveSession.BeamFor)
+    //    Receive is the flow's container receive: no "This computer only" or "Local network", no list of this computer's
+    //    addresses and no address of the container. It asks for the address the sender types (the flow's rule judges it; an
+    //    address accepted only with a warning needs a y, No by default) and the host port the sender types (Enter keeps 8791),
+    //    says what the sender will type, and asks its y before it listens. While it listens the screen shows only that
+    //    advertised address and host port, never where the container's listener is bound. Nothing is saved.
     internal static class InteractiveBeam
     {
         // ---- send ----
@@ -287,6 +293,30 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Here.Show();
                 Prompts.Heading(BF.ReceiveTitle);
                 Prompts.Say(BF.ReceiveExplanation);
+                if (App.InContainer)
+                {
+                    //Campertron's container (D188): the one published-port receive; no scope and no address of the container
+                    (InteractiveStep? Ended, BeamAdvertisedHost? Host, int HostPort) = AskAdvertisedEndpoint(Prompts, App);
+                    if (Ended is InteractiveStep Out)
+                    {
+                        return Out;
+                    }
+                    if (Host == null)
+                    {
+                        continue;
+                    }
+                    (InteractiveStep AfterContainer, BeamReceivedPackage? Arrived_, string? Refused) = Listen(Prompts, Seams, () => BeamReceiveFlow.StartInContainer(App, Host.Text, HostPort));
+                    if (Refused != null)
+                    {
+                        InteractiveTransfer.Result(Prompts, Refused, MessageSeverity.Error);
+                        if (AfterContainer == InteractiveStep.Done)
+                        {
+                            continue;
+                        }
+                        return AfterContainer;
+                    }
+                    return Arrived_ == null ? AfterContainer : ImportReceived(Session, Settings, Seams, Arrived_);
+                }
                 PromptResult<int> Scope = Prompts.Choose(BF.ScopeQuestion, new[] { BF.ThisComputerOnly, BF.LocalNetwork, W.BackToExportAndImport }, ChoiceStart.FirstMarked);
                 if (Scope.End == PromptEnd.EndOfInput || Scope.End == PromptEnd.Unavailable)
                 {
@@ -357,38 +387,122 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 {
                     return After;
                 }
-                //settings arrived: a new screen without the code, then the same import as a package file's
-                InteractiveScreen Import = Prompts.Screen();
-                Import.Show();
+                return ImportReceived(Session, Settings, Seams, Received);
+            }
+        }
+
+        // settings arrived: a new screen without the code, then the same import as a package file's
+        private static InteractiveStep ImportReceived(InteractiveSession Session, string Settings, InteractiveTransferSeams Seams, BeamReceivedPackage Received)
+        {
+            InteractivePrompts Prompts = Session.Prompts;
+            InteractiveScreen Import = Prompts.Screen();
+            Import.Show();
+            Prompts.Heading(W.ReceivedTitle);
+            TransferPackage? Package = Received.Use();
+            if (Package == null)
+            {
+                InteractiveTransfer.Result(Prompts, BF.PackageExpired, MessageSeverity.Warning);
+                return InteractiveStep.Done;
+            }
+            Prompts.Heading(W.PackageHeading);
+            Prompts.Say(BF.CameByBeam);
+            Prompts.Say(TransferImportWording.PackageWords(Package));
+            //since D158 (PT3's HR-01): the screen's top, written again when a choice draws the screen again
+            TransferPackage Arrived = Package;
+            Action Top = () =>
+            {
                 Prompts.Heading(W.ReceivedTitle);
-                TransferPackage? Package = Received.Use();
-                if (Package == null)
-                {
-                    InteractiveTransfer.Result(Prompts, BF.PackageExpired, MessageSeverity.Warning);
-                    return InteractiveStep.Done;
-                }
                 Prompts.Heading(W.PackageHeading);
                 Prompts.Say(BF.CameByBeam);
-                Prompts.Say(TransferImportWording.PackageWords(Package));
-                //since D158 (PT3's HR-01): the screen's top, written again when a choice draws the screen again
-                TransferPackage Arrived = Package;
-                Action Top = () =>
-                {
-                    Prompts.Heading(W.ReceivedTitle);
-                    Prompts.Heading(W.PackageHeading);
-                    Prompts.Say(BF.CameByBeam);
-                    Prompts.Say(TransferImportWording.PackageWords(Arrived));
-                };
-                try
-                {
-                    return InteractiveTransferImport.ImportPackage(Session, Settings, Seams, Import, Package, Top, Received.Use, BF.PackageExpired);
-                }
-                finally
-                {
-                    //whatever the import's end: the package is discarded
-                    Received.Discard();
-                }
+                Prompts.Say(TransferImportWording.PackageWords(Arrived));
+            };
+            try
+            {
+                return InteractiveTransferImport.ImportPackage(Session, Settings, Seams, Import, Package, Top, Received.Use, BF.PackageExpired);
             }
+            finally
+            {
+                //whatever the import's end: the package is discarded
+                Received.Discard();
+            }
+        }
+
+        // A container's receive (D188): what the sender types. The address (the flow's rule, its words; an address accepted only
+        // with a warning is said and needs a y, No by default, else the address is asked again), the host port (Enter keeps the
+        // default; the flow's rule), then what the sender will type and the y before it listens. Ended: the console's step when
+        // the person went back or the input ended; else Host is null when the choices are asked again. No address of the
+        // container is listed, read for a choice or shown, and nothing is saved
+        private static (InteractiveStep? Ended, BeamAdvertisedHost? Host, int HostPort) AskAdvertisedEndpoint(InteractivePrompts Prompts, BeamApplication App)
+        {
+            Prompts.Say(BF.ContainerListens);
+            Prompts.Say(BF.ContainerSenderConnects);
+            Prompts.Say(BF.ContainerTrustedNetwork);
+            Prompts.Say(BF.ContainerAddressHelp);
+            BeamAdvertisedHost? Host = null;
+            for (int Tries = 0; Host == null; Tries++)
+            {
+                if (Tries >= InteractivePrompts.DefaultAttempts)
+                {
+                    Prompts.Say(InteractiveWording.TooManyAttempts);
+                    return (InteractiveStep.Done, null, 0);
+                }
+                PromptResult<string> Typed = Prompts.Text(BF.ContainerAddressField, true, Answer => BeamContainerRules.CheckHost(App, Answer) is { Usable: false } Refused ? Refused.Words : null);
+                if (Typed.End == PromptEnd.EndOfInput || Typed.End == PromptEnd.Unavailable)
+                {
+                    return (InteractiveStep.EndOfInput, null, 0);
+                }
+                if (!Typed.IsAnswered)
+                {
+                    return (InteractiveStep.Done, null, 0);
+                }
+                BeamAdvertisedHost Judged = BeamContainerRules.CheckHost(App, Typed.Value);
+                if (!Judged.Usable)
+                {
+                    continue;
+                }
+                if (Judged.Warns)
+                {
+                    InteractiveTransfer.Result(Prompts, Judged.Words!, MessageSeverity.Warning);
+                    PromptResult<bool> Anyway = Prompts.Confirm(BF.ContainerUseAddressQuestion, false);
+                    if (Anyway.End == PromptEnd.EndOfInput || Anyway.End == PromptEnd.Unavailable)
+                    {
+                        return (InteractiveStep.EndOfInput, null, 0);
+                    }
+                    if (!Anyway.IsAnswered || !Anyway.Value)
+                    {
+                        continue;
+                    }
+                }
+                Host = Judged;
+            }
+            Prompts.Say(BF.ContainerPortHelp);
+            string Default = BeamContainerRules.DefaultHostPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            PromptResult<string> PortTyped = Prompts.Text(BF.ContainerPortField, false, Answer => BeamContainerRules.CheckHostPort(Answer, out _), EnterKeeps: Default);
+            if (PortTyped.End == PromptEnd.EndOfInput || PortTyped.End == PromptEnd.Unavailable)
+            {
+                return (InteractiveStep.EndOfInput, null, 0);
+            }
+            if (!PortTyped.IsAnswered)
+            {
+                return (null, null, 0);
+            }
+            int HostPort = BeamContainerRules.DefaultHostPort;
+            if (PortTyped.Value!.Length > 0)
+            {
+                BeamContainerRules.CheckHostPort(PortTyped.Value, out HostPort);
+            }
+            Prompts.Say(BF.ContainerEndpoint(Host.Text, HostPort));
+            PromptResult<bool> Start = Prompts.Confirm(BF.StartQuestion, false);
+            if (Start.End == PromptEnd.EndOfInput || Start.End == PromptEnd.Unavailable)
+            {
+                return (InteractiveStep.EndOfInput, null, 0);
+            }
+            if (!Start.IsAnswered || !Start.Value)
+            {
+                InteractiveTransfer.Result(Prompts, BF.NotStarted, MessageSeverity.Info);
+                return (null, null, 0);
+            }
+            return (null, Host, HostPort);
         }
 
         // The receiver, started here (Start: the flow, or the refusal's sentence for the caller to say), and its screen while it is
@@ -426,7 +540,8 @@ namespace CampertronLibrary.function.Interactive.Transfer
                         BeamReceiveView First = Started.View();
                         Prompts.Heading(W.ReceiverHeading);
                         Lines.Say(BF.ReceiverOn);
-                        Lines.Say(BF.Where(First.LocalNetwork, First.Addresses));
+                        //a container's receiver: its view holds the advertised address and host port only (D188)
+                        Lines.Say(BF.Where(First));
                         Lines.Say(BF.Port(First.Port));
                         ShowCode(Lines, Started);
                         Lines.Say(BF.CodeNote);
@@ -434,6 +549,15 @@ namespace CampertronLibrary.function.Interactive.Transfer
                         if (First.LocalNetwork)
                         {
                             Lines.Say(BF.LocalNetworkNote);
+                        }
+                        if (First.Container)
+                        {
+                            if (BF.AdvertisedHostWarning(First.AdvertisedHost) is string HostWarning)
+                            {
+                                Lines.Say(HostWarning);
+                            }
+                            Lines.Say(BF.ContainerSenderConnects);
+                            Lines.Say(BF.ContainerTrustedNetwork);
                         }
                         Lines.Say(W.StopReceiverHow);
                         bool SaidStop = false;

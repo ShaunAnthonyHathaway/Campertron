@@ -15,8 +15,9 @@ namespace CampertronWeb
         // the cache folder (in a container /cache): the campground data's one-time repair (WebCampgroundData) and refresh
         // (WebRefresh) clear what it holds; null when not known
         public string? CachePath { get; set; }
-        // Campertron runs in its container (Load.GetFolders: /config and /cache): the campground data's refresh then
-        // downloads and extracts into the cache folder (D85 point 5, v0.3.0's PR 9)
+        // Campertron runs in its container (Load.GetFolders: /config and /cache, Load.InContainer's word): the campground data's
+        // refresh then downloads and extracts into the cache folder (D85 point 5, v0.3.0's PR 9), and since v0.6.1 (D188) the web
+        // UI's Beam is a container's: it receives only through the published Beam port (WebBeam)
         public bool ContainerMode { get; set; }
         // the address to listen on; null with ListenLocalhost false is every network interface
         public IPAddress? Listen { get; set; }
@@ -73,6 +74,9 @@ namespace CampertronWeb
         // system's list, read when a person opens Receive settings by Beam, unless a test gives one). Never a request's
         internal TimeProvider? BeamTime { get; set; }
         internal Func<IReadOnlyList<(IPAddress Address, string InterfaceName)>>? BeamAddressList { get; set; }
+        // the subnets attached to the container's interfaces, for a container's receive (D188): the system's, read when a person
+        // opens or starts one, unless a test gives a list (null from it: they can't be read). Never a request's, never shown
+        internal Func<IReadOnlyList<(IPAddress Address, int PrefixLength)>?>? BeamSubnetList { get; set; }
         // how long Stop and Cancel wait for a receiver's or a send's end before the page is shown again (its end is then the page's)
         internal TimeSpan BeamStopWait { get; set; } = TimeSpan.FromSeconds(5);
         // a test's view of the transfer's and Beam's lifecycle (CI run 461's investigation, D155): each fixed point as it passes, with a

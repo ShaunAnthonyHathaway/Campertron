@@ -57,6 +57,19 @@ namespace CampertronWeb.Pages
     //    import's); the live page's answer (?handler=progress) only looks and takes nothing. Every action is a POST with the step's
     //    token; Start the receiver and Send now count also with the key derivations (each leads to key derivations of 600,000
     //    iterations: a receiver's for each proof it checks, a send's own).
+    // Since v0.6.1 (D188; ER-38, ER-50; business-rules-settings §51) Receive in Campertron's container is the flow's container
+    // receive, and the page shows nothing of the native one: no scope, no list of addresses, no address of the container.
+    //  - Two fields: the address the sender types and the host port the sender types (the flow's default one to start with). The address field's
+    //    first text is proposed only from this owner's own POST of Receive settings by Beam…, after every request check (method,
+    //    Host, Origin, the rate limits, the sign-in, the antiforgery token): the request's Host as the checks left it (a trusted
+    //    proxy's forwarded Host only as the forwarded-headers step applied it; no header is read here), handed as a text to the
+    //    flow's rule, which offers it only when it is a private-use IP address outside the container's own networks. A name,
+    //    localhost and every other address leave the field empty; nothing is resolved, and what was refused is not shown.
+    //  - Start the receiver: both fields judged by the flow's rules (their words at the field, the focus on the first problem,
+    //    the typed texts kept); an address the rules accept only with a warning starts nothing until its check box, unchecked by
+    //    default, is sent with that same address. The receiver listens inside the container on the fixed port: neither field,
+    //    and no request, chooses where.
+    //  - While it listens the page shows, and Copy copies, only what the flow's view gives: the advertised address and host port.
     public sealed class TransferModel : PageModel
     {
         internal const string Address = "/settings/transfer";
@@ -85,7 +98,8 @@ namespace CampertronWeb.Pages
         internal WebBeamFieldErrors? FieldErrors { get; private set; }
         internal bool BeamElsewhere { get; private set; }
         internal WebLiveView? Live { get; private set; }
-        internal bool ContainerMode => _Settings.ContainerMode;
+        // Campertron runs in its container (D188): the page's Receive is the container's, the web UI's Beam's own word
+        internal bool ContainerMode => _Beam.InContainer;
 
         internal WebTransferSession Session { get; private set; } = null!;
         public string? FocusId { get; private set; }
@@ -584,6 +598,9 @@ namespace CampertronWeb.Pages
         internal const string ScopeField = "scope";
         internal const string ScopeThisComputer = "this";
         internal const string ScopeLocalNetwork = "network";
+        // a container's receive (D188): the check box that goes with an address accepted only with a warning
+        internal const string AcceptAddressField = "acceptAddress";
+        private static string DefaultHostPort => BeamContainerRules.DefaultHostPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         // the longest address or port text a page keeps to show it again in its field (an IP address is far shorter)
         internal const int MaxTypedLength = 64;
         private static string RecommendedPort => BeamFlowRules.RecommendedPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -712,8 +729,72 @@ namespace CampertronWeb.Pages
             {
                 return Done(null, BusyWords);
             }
+            if (_Beam.InContainer)
+            {
+                //in Campertron's container (D188): no address of the container is read; the address field starts with this
+                //request's own host when the flow's rule offers it, else empty
+                Session.BeginContainerReceive(_Beam.HostCandidate(RequestHostAddress()).Host, DefaultHostPort);
+                return Done("step-heading");
+            }
             Session.BeginBeamReceive(_Beam.LocalNetworkAddresses(), RecommendedPort);
             return Done("step-heading");
+        }
+
+        // The host this request was sent to, without its port and an IPv6 address's brackets, as a text for the flow's rule: the
+        // request's Host as the request checks left it (after the Host check, and after a trusted proxy's forwarded headers were
+        // applied by the forwarded-headers step, which alone reads them). A name stays a name, which the rule refuses; nothing is
+        // resolved. It proposes the address field's first text and is never where anything listens
+        private string? RequestHostAddress()
+        {
+            string? Host = CampertronLibrary.function.WebAccess.WebHosts.HostOnly(Request.Host.Value);
+            return Host != null && Host.Length > 2 && Host[0] == '[' && Host[^1] == ']' ? Host.Substring(1, Host.Length - 2) : Host;
+        }
+
+        // Start the receiver in Campertron's container (D188): the address and the host port the sender types, each judged by the
+        // flow's rules; an address accepted only with a warning needs its check box, sent with that same address; then the flow's
+        // container receive, owned by this session. Neither field chooses where it listens
+        private IActionResult StartContainerReceiver()
+        {
+            string AddressText = Typed("address");
+            string PortText = Typed("port");
+            Session.ReceiveChosen(false, AddressText, PortText);
+            BeamAdvertisedHost Host = _Beam.CheckAdvertisedHost(AddressText.Trim());
+            string? PortProblem = BeamContainerRules.CheckHostPort(PortText, out int HostPort);
+            if (!Host.Usable || PortProblem != null)
+            {
+                Session.Warned(null);
+                Session.FieldErrors(new WebBeamFieldErrors { ReceiveAddress = Host.Usable ? null : Host.Words, ReceivePort = PortProblem });
+                Session.ToBeamStage(WebTransferStage.BeamReceiveSetup);
+                return Done(Host.Usable ? "beam-receive-port" : "beam-receive-address");
+            }
+            if (Host.Warns)
+            {
+                bool Accepted = string.Equals(Request.Form[AcceptAddressField], ConfirmValue, StringComparison.Ordinal)
+                    && string.Equals(Session.WarnedAddress, Host.Text, StringComparison.Ordinal);
+                if (!Accepted)
+                {
+                    //the warning with its check box; when the page already showed it for this address, the refusal too
+                    bool Shown = string.Equals(Session.WarnedAddress, Host.Text, StringComparison.Ordinal);
+                    Session.Warned(Host.Text, Host.Words);
+                    Session.ToBeamStage(WebTransferStage.BeamReceiveSetup);
+                    return Shown ? Done("beam-accept-address", BeamFlowWording.ContainerAddressNotAccepted) : Done("beam-accept-address");
+                }
+            }
+            else
+            {
+                //another address, accepted as it is: an earlier address's warning is gone
+                Session.Warned(null);
+            }
+            (string? Key, string? Refusal) = _Beam.StartContainerReceiver(Owner, Host.Text, HostPort);
+            if (Key == null)
+            {
+                //another activity, web mode's stop, or the container's own listener (its port in use inside the container):
+                //none is a field's problem
+                Session.ToBeamStage(WebTransferStage.BeamReceiveSetup);
+                return Done(null, Refusal);
+            }
+            Session.Listening(Key);
+            return Done("status");
         }
 
         // Start the receiver: the scope (anything but Local network is This computer only), for Local network one of the addresses
@@ -725,6 +806,10 @@ namespace CampertronWeb.Pages
             if (Session.Stage != WebTransferStage.BeamReceiveSetup || !Session.IsCurrent(Request.Form["state"]))
             {
                 return Stale();
+            }
+            if (_Beam.InContainer)
+            {
+                return StartContainerReceiver();
             }
             bool LocalNetwork = string.Equals(Request.Form[ScopeField], ScopeLocalNetwork, StringComparison.Ordinal);
             string AddressText = Typed("address");
