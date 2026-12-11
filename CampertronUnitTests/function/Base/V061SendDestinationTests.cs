@@ -54,7 +54,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Index.Split('\n').Single(L => L.StartsWith("| " + Id + " |", StringComparison.Ordinal)).Split(" | ")[^3], Does.Contain(Id == "D188" ? "D189 (the Send step)" : "D189"), Id + " is changed by D189 for the Send step");
             }
             Assert.That(Index, Does.Contain("| refined (ER-50; D188, D189) | D156 (F-03, F-05); D188; D189 |"), "D154 is refined by D188's container scope and D189's Send step");
-            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D191").And.Not.Contain("| D191 |"));
+            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D192").And.Not.Contain("| D192 |"), "since §GU D191 is the last");
             string Log = Read("docs", "ai-context", "history", "decision-log-d181.md");
             string D189 = Regex.Match(Log, @"\n### D189\n(.*)$", RegexOptions.Singleline).Groups[1].Value;
             Assert.That(D189, Does.Contain("**Evidence:**").And.Contain("**Stated rationale:**").And.Contain("This computer").And.Contain("Another computer"));
@@ -66,14 +66,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Er50, Does.EndWith(" D189 (§GQ): Send asks where the receiver is; nothing listed or saved."));
             Assert.That(Er50.Length, Is.LessThanOrEqualTo(1_000));
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D190 and R1 to R8;"), "since D190");
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D191 and R1 to R8;"), "since D191");
             // the two rows as this pull request wrote them, moved unchanged to §GR when the revalidation replaced them; the labels
             // after §GR's
             Assert.That(PublicationTests.MovedGR("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GQ |"));
             Assert.That(PublicationTests.MovedGR("The router's task routing: `v0.6.1`"), Does.Contain("its library, its adapters, its readiness; D189's Send step)").And.Contain("§GQ (the Send step); decisions D148, D150, D151, D154, D184, D187 to D189;"));
-            Assert.That(Router, Does.Contain("New records take the next free label: decisions D191, technical debt TD-89, open questions #68, validation records §GU, §GV and so on"));
+            Assert.That(Router, Does.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GT in `validation/`").And.Contain("decisions D1 to D190 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GU, §GV and so on; D191;")
+            Assert.That(History, Does.Contain("§BA to §GU in `validation/`").And.Contain("decisions D1 to D191 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GV, §GW and so on; D192;")
                 .And.Contain("| §GQ, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced on 2026-12-10 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Contain("\n### GQ. `v0.6.1`'s Send settings by Beam correction: where the receiving Campertron is (D189), with PR #240's completion and candidate #240\n"));
             // the business rules and the plan say the Send step only: the receive and protocol 1 are unchanged
@@ -174,7 +174,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
             // (until §GT the release blocker of `v0.6.1` said so, moved unchanged there; since it candidate #242 is accepted in its place)
             Assert.That(PublicationTests.MovedGT("Release blockers: `v0.6.1`"), Does.Contain("- `v0.6.1`'s candidate #240 is superseded by D189's Send correction (§GQ): a new candidate is required."));
-            Assert.That(Part(Now, "Release blockers"), Does.Contain("candidate #242 is accepted (D190) in place of the superseded #240 (D189, §GQ)").And.Contain("a later candidate needs the maintainer's personal tests unless they are waived again, explicitly and for it."));
+            // (from §GT until §GU, moved unchanged to §GU; since it the console's defect and a new candidate)
+            Assert.That(PublicationTests.MovedGU("Release blockers: `v0.6.1`"), Does.Contain("candidate #242 is accepted (D190) in place of the superseded #240 (D189, §GQ)"));
+            Assert.That(Part(Now, "Release blockers"), Does.Contain("a later candidate needs the maintainer's personal tests unless they are waived again, explicitly and for it."));
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
             Assert.That(PublicationTests.MovedGR("Roadmap boundaries: `v0.6.1`"), Does.Contain("and D189's Send correction (§GQ) merged, its readiness assessed (§GP), its candidate #240 superseded, nothing of it published;"));
             Assert.That(PublicationTests.MovedGR("Open risks: the Unraid milestone and container Beam"), Does.Contain("D189's This computer: proven natively, refused in a container by a namespace probe, not tried in a bridge container; no person has used the corrected Send step."));
