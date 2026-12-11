@@ -172,12 +172,13 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGW("The router's authority map: technical debt"), Does.Contain("`technical-debt.md` (TD-01 to TD-88;"), "until §GW");
             Assert.That(PublicationTests.MovedGW("The router's task routing: Testing"), Does.Contain("§GS (TD-88, a Windows Beam test's race) | history/releases |"), "until §GW");
             Assert.That(Router, Does.Contain("`technical-debt.md` (TD-01 to TD-89;").And.Contain("§GS (TD-88, a Windows Beam test's race), §GW (TD-89, a killed browser's NetLog) | history/releases |").And.Contain("TD-79 (open, its stop rule: `v0.4.0-readiness.md`); TD-88 (resolved, §GT);")
-                .And.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
+                .And.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GY, §GZ and so on"));
+            Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("validation records §GX, §GY and so on"), "until §GX");
             // the rows as the router said them from §GS until §GT, moved unchanged to §GT
             Assert.That(PublicationTests.MovedGT("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GS |"));
             Assert.That(PublicationTests.MovedGT("The router's task routing: Release blocking"), Does.Contain("TD-79 (open, its stop rule: `v0.4.0-readiness.md`); TD-88 (open, §GS);"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GW in `validation/`").And.Contain("TD-01 to TD-89;").And.Contain("A new record takes the next free label: §GX, §GY and so on; D193; R9; TD-90;")
+            Assert.That(History, Does.Contain("§BA to §GX in `validation/`").And.Contain("TD-01 to TD-89;").And.Contain("A new record takes the next free label: §GY, §GZ and so on; D193; R9; TD-90;")
                 .And.Contain("| §GS, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GU."));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D193").And.Not.Contain("| D193 |"), "the correction takes no decision (since §GV D192 is the last)");
@@ -200,7 +201,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates[1][2], Does.EndWith("for candidate #242 done: Release dry run #242 on `8b251f5`"), "G2, the candidate's dispatch: until §GT not approved, not created; since it #242 (V061CandidateAcceptanceTests); since §GU again not approved for a new candidate");
             string[] Cb02 = Rows(Part(Plan, "Automated candidate validation"), "CB02").Single();
             Assert.That(Cb02[1], Does.Contain("since §GS: not met on `403966f`, whose post-merge CI #563 failed one Windows test at attempt 1, TD-88"));
-            Assert.That(Cb02[2], Does.StartWith("**passed**: CI #566 on `8b251f5`"), "until §GT not run; met on `8b251f5`, never on `403966f`");
+            Assert.That(Cb02[2], Does.EndWith("for #242 CI #566 on `8b251f5` (record §GT)"), "until §GT not run; met on `8b251f5`, never on `403966f`; since §GX also on `ae11feb` for candidate #245");
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands"), Does.Contain("- **PR #242's post-merge CI found TD-88** (2026-12-10, §GS; inside step 4):")
                 .And.Contain("- **TD-88 is resolved** (2026-12-11, §GT; inside step 4)"));
             foreach (string Text in new[] { Assessment, Plan })
@@ -236,8 +237,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGS("The router's task routing: Release blocking"), Does.Contain("TD-79 (open, its stop rule: `v0.4.0-readiness.md`); the resolved blockers"));
             Assert.That(PublicationTests.MovedGS("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GR |"));
             Assert.That(PublicationTests.MovedGS("Repository: the validation baseline"), Does.Contain("The .NET validation baseline since §GR: 7,615 tests (5,780 unit, 880 GUI, 955 web;"));
-            // (since §GU some name a range to §GT and then §GU instead)
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text): [^\n]*§G[S-U]\b", Loose).Count, Is.GreaterThanOrEqualTo(7), "each rewritten place names §GS or, since, a later record");
+            // (since §GU some name a range to §GT and then §GU instead; since §GX a range to §GW and then §GX)
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text): [^\n]*§G[S-X]\b", Loose).Count, Is.GreaterThanOrEqualTo(7), "each rewritten place names §GS or, since, a later record");
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md")), Is.LessThan(250_000));
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-plan.md" })
             {
