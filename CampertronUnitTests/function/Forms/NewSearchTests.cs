@@ -511,11 +511,11 @@ namespace CampertronUnitTests.function.Forms
         [Test]
         public void NewSearchsWords_SayItIsBlank()
         {
-            Assert.That(SearchesWording.NewSearchHelp, Is.EqualTo("The file is created in the settings folder with .yaml added, as a blank search to fill in, not enabled (autoRun: false)."));
+            Assert.That(SearchesWording.NewSearchHelp, Is.EqualTo("The file is created in the settings folder with .yaml added, as a blank search to fill in. It is not enabled yet."));
             Assert.That(SearchesWording.NewSearchNote, Is.EqualTo("A new search starts blank and is not enabled: the Results tab runs it when you select it, "
                 + "and the monitoring and the classic console's Search run it once you enable it and save. Search files are never deleted here."));
             Assert.That(SearchFiles.Create(Folder, "Trip", out _).Message, Is.EqualTo("Created Trip.yaml, a blank search: choose its campground, dates and number of people. "
-                + "It is not enabled (autoRun: false): the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
+                + "It is not enabled: the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
             Assert.That(SearchFiles.Create(Folder, "Menu", out _, SearchPlace.Menu).Message, Does.Contain("the Results menu runs it"));
             //the interactive console's guided setup (the desktop GUI's and the web UI's are pinned in their suites)
             Assert.That(CampertronLibrary.function.Interactive.GuidedSetup.InteractiveGuidedSetupWording.SearchHelp, Is.EqualTo("Campertron checks the searches that are Enabled (autoRun). "

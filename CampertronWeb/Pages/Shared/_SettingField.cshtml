@@ -46,11 +46,11 @@
 }
 @if (Email != null && Field.Key == "smtpPasswordFile" && Email.CanRemovePasswordFile)
 {
-<button type="submit" name="action" value="remove-password-file" class="secondary">Remove smtpPasswordFile</button>
+<button type="submit" name="action" value="remove-password-file" class="secondary">Stop using the password file</button>
 }
 @if (Ntfy != null && Field.Key == "tokenFile")
 {
-@if (Ntfy.CanRemoveTokenFile) {<button type="submit" name="action" value="remove-token-file" class="secondary">Remove tokenFile</button>}
+@if (Ntfy.CanRemoveTokenFile) {<button type="submit" name="action" value="remove-token-file" class="secondary">Stop using the token file</button>}
 }
 </div>
             break;

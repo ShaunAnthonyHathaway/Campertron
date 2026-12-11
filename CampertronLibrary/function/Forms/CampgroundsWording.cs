@@ -36,7 +36,7 @@ namespace CampertronLibrary.function.Forms
         public const string NoCampgroundSelected = "No campground selected";
         public const string DetailsName = "Campground details";
         public const string CampgroundIdLabel = "Campground ID";
-        public const string CampgroundIdNote = "Use this number as the campgroundID in a search file.";
+        public const string CampgroundIdNote = "A search can use this number as its campground ID.";
         public const string ContactHeading = "Contact";
         public const string PhoneLabel = "Phone";
         public const string EmailLabel = "Email";

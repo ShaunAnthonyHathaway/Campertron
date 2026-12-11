@@ -224,8 +224,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Text, Does.Not.Contain("campertron-console-0.6.1").And.Not.Contain("campertron-gui-0.6.1").And.Not.Contain("Pre-release version").And.Not.Contain("SHA256SUMS"));
             Assert.That(Read("docs", "ai-context", "engineering-rules.md"), Does.Contain("- A fourth recorded exception (D190, §GT): `v0.6.1`'s fragment was merged by the records pull request that recorded candidate #242's acceptance"));
             Assert.That(Read("CLAUDE.md"), Does.Contain("`v0.6.0`'s by D186's; `v0.6.1`'s by D190's); never edit a published body"));
-            Assert.That(Record(), Does.Contain("`.github/release-notes/v0.6.1.md`, " + Bytes.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " bytes, SHA-256 `"
-                + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Bytes)) + "`"), "§GT names the fragment's bytes");
+            // §GT names the fragment's bytes as D190 merged it; since §GV (D192) the fragment says more, and §GV names its bytes
+            // (V061WordingTests)
+            Assert.That(Record(), Does.Contain("`.github/release-notes/v0.6.1.md`, 7,441 bytes, SHA-256 `213fd603ae36ce9b25accf34e0b342feb3cea4aed4d4415ba699bfc68704b54d`"), "§GT names the fragment's bytes");
+            Assert.That(Bytes.Length, Is.Not.EqualTo(7_441), "since §GV the fragment is not §GT's");
         }
 
         [Test]
@@ -246,7 +248,7 @@ namespace CampertronUnitTests.function.Base
                 "**Receiving outside a container is unchanged.**",
                 "**Beam's protections are unchanged:** a one-use pairing code, one transfer for each receiver, a receiver that stops by itself after 10 minutes, and settings that arrive are shown first and change nothing until you confirm them.",
                 "Publish the web UI's port and the Beam port only on a network you trust. **Never forward either port from your router.**",
-                "**There is no Unraid Community Applications template.**" })
+                "**Campertron is not yet listed in Unraid Community Applications.** Until it is available there, you can install the container manually using the [Docker guide]" })
             {
                 Assert.That(Notes, Does.Contain(Point), Point);
             }
@@ -299,7 +301,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Rows(Part(CandidatePlan(), "Automated candidate validation"), @"CB\d\d").Select(R => R[2]), Is.All.StartWith("**passed**"));
             string Stands = Part(Plan(), "Where it stands");
             Assert.That(Stands, Does.Contain("- **TD-88 is resolved** (2026-12-11, §GT; inside step 4)").And.Contain("- **Candidate #242 is accepted and its personal-test gate closed with its limits** (2026-12-11, D190, §GT; inside step 4)")
-                .And.Contain("Until §GU it was the pre-tag dry run after candidate #242's records (§GT)."), "the next step as §GT left it, until §GU");
+                .And.Contain("until §GU the pre-tag dry run after candidate #242's records (§GT)."), "the next step as §GT left it, until §GU");
             Assert.That(Read("docs", "ai-context", "v0.6.1-release-notes-draft.md"), Does.Contain("**Since D190 (record §GT) the fragment exists:**"));
             foreach (string Text in new[] { Section, Part(CandidatePlan(), "Candidate #242"), Stands })
             {
@@ -353,18 +355,19 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordGT_D190_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            // (the authority row as §GT wrote it, moved unchanged to §GU; since §GU the range ends there and the labels follow it)
+            // (the authority row as §GT wrote it, moved unchanged to §GU; since §GU the range ends there and the labels follow it;
+            // §GU's rows moved unchanged to §GV, and since §GV the range ends there: V061WordingTests)
             Assert.That(PublicationTests.MovedGU("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GT |"));
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §GU |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
-                .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)")
-                .And.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on")
-                .And.Contain("`decisions.md` (the index of D1 to D191 and R1 to R8;"));
+            Assert.That(PublicationTests.MovedGV("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GU |"));
+            Assert.That(PublicationTests.MovedGV("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on"));
+            Assert.That(PublicationTests.MovedGV("The router's authority map: decisions"), Does.Contain("`decisions.md` (the index of D1 to D191 and R1 to R8;"));
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §GV |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
+                .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GU in `validation/`").And.Contain("decisions D1 to D191 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GV, §GW and so on; D192; R9; TD-89;")
-                .And.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));
+            Assert.That(History, Does.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GU."), "§GU starts its own file");
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D191 and").And.Contain("A new decision takes the next free ID, D192").And.Not.Contain("| D192 |"), "since §GU D191 is the last");
+            Assert.That(Index, Does.Contain("| D191 |").And.Contain("| D190 |"), "since §GV D192 is the last (V061WordingTests)");
             Assert.That(Record(), Does.Contain("what happened to this pull request afterwards is owed to the next record (§GU)").And.Contain("to the next record (§GU); Microsoft 365 Copilot's review;"));
         }
 
@@ -389,7 +392,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./README\.md`, the router\*\* \(").Count, Is.EqualTo(6));
             Assert.That(PublicationTests.MovedGT("Roadmap position: the readiness waits for TD-88"), Does.StartWith("  **Its readiness waits for TD-88's correction** (§GR, §GS; `v0.6.1-readiness.md`)"));
             Assert.That(PublicationTests.MovedGT("Release blockers: `v0.6.1`"), Does.Contain("- TD-88 (§GS): it blocks a new candidate's dispatch until its tests-only correction is merged"));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|the full list): [^\n]*§GT\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GT");
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|the full list): [^\n]*§G[T-V]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GT or, since, a later record");
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md")), Is.LessThan(250_000));
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-plan.md", "v0.6.1-release-notes-draft.md", "unraid-ca-plan.md" })
             {

@@ -642,11 +642,11 @@ namespace CampertronWebTests
             Console.Type("2\r");
             Assert.That(Console.WaitFor(Clean), Is.True, Told());
             Console.Type("1\r");
-            Assert.That(Console.WaitFor("Require a password (passwordProtection)? [Y/n]: "), Is.True, Told());
+            Assert.That(Console.WaitFor("Require a password? [Y/n]: "), Is.True, Told());
             Console.Type("\u0003");
             Assert.That(Console.WaitFor(Clean, 2), Is.True, Told());
             Console.Type("1\r");
-            Assert.That(Console.WaitFor("Require a password (passwordProtection)? [Y/n]: ", 2), Is.True, Told());
+            Assert.That(Console.WaitFor("Require a password? [Y/n]: ", 2), Is.True, Told());
             Console.Type("n\r");
             Assert.That(Console.WaitFor(Edited), Is.True, Told());
             Console.Type("6\r");
@@ -1154,7 +1154,7 @@ namespace CampertronWebTests
                         Console.Type("1\r");
                         //the long prompt: Ctrl+C as soon as its beginning shows (the form's own lines name the field too, never
                         //with the question's mark)
-                        Assert.That(Console.WaitFor(At == CtrlCAt.ALongPromptAsItBegins ? "Require a password (passwordProtection)?" : "Require a password (passwordProtection)? [Y/n]: "), Is.True, Console.Out);
+                        Assert.That(Console.WaitFor(At == CtrlCAt.ALongPromptAsItBegins ? "Require a password?" : "Require a password? [Y/n]: "), Is.True, Console.Out);
                         BackTo = WebForm;
                         break;
                 }

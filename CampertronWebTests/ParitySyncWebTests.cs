@@ -781,8 +781,8 @@ namespace CampertronWebTests
             Assert.That(SecretVariableWording.EmailLabel(SecretVariableWording.Web), Is.EqualTo("CAMPERTRON_EMAIL_PASSWORD set where this web UI runs"));
             Assert.That(SecretVariableWording.NtfyLabel(SecretVariableWording.Web), Is.EqualTo("CAMPERTRON_NTFY_TOKEN set where this web UI runs"));
             Assert.That((SecretVariableWording.Yes, SecretVariableWording.No), Is.EqualTo(("Yes", "No")));
-            Assert.That(SecretVariableWording.EmailNote, Is.EqualTo("Only whether it is set is shown, never its value. Email mode uses it when Email.yaml has no smtpPasswordFile, before the plain-text password."));
-            Assert.That(SecretVariableWording.NtfyNote, Is.EqualTo("Only whether it is set is shown, never its value. The monitoring uses it when Ntfy.yaml has no tokenFile."));
+            Assert.That(SecretVariableWording.EmailNote, Is.EqualTo("Only whether it is set is shown, never its value. The monitoring uses it when no password file is set, before the plain-text password."));
+            Assert.That(SecretVariableWording.NtfyNote, Is.EqualTo("Only whether it is set is shown, never its value. The monitoring uses it when no token file is set."));
             foreach (bool IsSet in new[] { false, true })
             {
                 if (IsSet)

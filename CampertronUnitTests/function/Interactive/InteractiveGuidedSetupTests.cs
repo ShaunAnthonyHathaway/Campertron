@@ -555,7 +555,7 @@ namespace CampertronUnitTests.function.Interactive
 
             var Terminal = new MenuTerminal(Script(new object[]
             {
-                P(Guided), P(ByEmail), P("Change Recipients (sendToAddressList)"), P("Add recipient"), L("to@example.invalid"), P("Done"),
+                P(Guided), P(ByEmail), P("Change Recipients"), P("Add recipient"), L("to@example.invalid"), P("Done"),
                 P(GW.SaveAndContinueLabel), Yes
             }, LeaveToExit));
             Assert.That(Run(Terminal), Is.EqualTo(0));
@@ -600,7 +600,7 @@ namespace CampertronUnitTests.function.Interactive
             {
                 P(Guided), P(ByEmail), P("Change SMTP port"), L("x"), P(GW.SaveAndContinueLabel), Yes,
                 Do(() => Assert.That(OnDisk("Email.yaml"), Is.EqualTo(Saved), "a value with its own error is never saved")),
-                P("Change SMTP port"), L("587"), P("Change Recipients (sendToAddressList)"), P("Add recipient"), L("to@example.invalid"), P("Done"),
+                P("Change SMTP port"), L("587"), P("Change Recipients"), P("Add recipient"), L("to@example.invalid"), P("Done"),
                 P(GW.SaveAndContinueLabel), Yes
             }, LeaveToExit));
             Assert.That(Run(Terminal), Is.EqualTo(0));
@@ -734,7 +734,7 @@ namespace CampertronUnitTests.function.Interactive
             DateTime? Written = null;
             var Terminal = new MenuTerminal(Script(new object[]
             {
-                P(Guided), P(ByEmail), P("Change Recipients (sendToAddressList)"), P("Add recipient"), L("to@example.invalid"), P("Done"), P(GW.SaveAndContinueLabel), Yes,
+                P(Guided), P(ByEmail), P("Change Recipients"), P("Add recipient"), L("to@example.invalid"), P("Done"), P(GW.SaveAndContinueLabel), Yes,
                 Do(() => Written = File.GetLastWriteTimeUtc(Email)), P(GW.BackLabel), P(GW.SaveAndContinueLabel)
             }, LeaveToExit));
             Assert.That(Run(Terminal), Is.EqualTo(0));
@@ -782,17 +782,17 @@ namespace CampertronUnitTests.function.Interactive
             var Terminal = new MenuTerminal(Script(new object[]
             {
                 P(Guided), P(SW.Plain(SW.NewSearchLabel)), L("Lake trip"), Yes,
-                P("Change Campground (campgroundID)"), P("Find a campground"), L("upper"), P(UpperPines.AccessibleName), P("Done"),
+                P("Change Campground"), P("Find a campground"), L("upper"), P(UpperPines.AccessibleName), P("Done"),
                 P("Change Enabled (autoRun)"), Yes, P(GW.SaveAndContinueLabel), Yes
             }, LeaveToExit));
             Assert.That(Run(Terminal), Is.EqualTo(0));
 
             List<string> Texts = Terminal.Texts.ToList();
-            const string Window = "  Days or months ahead (searchValue): ";
+            const string Window = "  Days or months ahead: ";
             Assert.That(Texts.First(T => T.StartsWith(Window, StringComparison.Ordinal)), Is.EqualTo(Window + "1"), "before any edit");
-            Assert.That(Texts.First(T => T.StartsWith("  Dates to search (searchBy): ", StringComparison.Ordinal)),
-                Is.EqualTo("  Dates to search (searchBy): DaysOut: from today, a number of days ahead"));
-            Assert.That(Texts.First(T => T.StartsWith("  People (totalHumans): ", StringComparison.Ordinal)), Is.EqualTo("  People (totalHumans): 1"));
+            Assert.That(Texts.First(T => T.StartsWith("  Dates to search: ", StringComparison.Ordinal)),
+                Is.EqualTo("  Dates to search: DaysOut: from today, a number of days ahead"));
+            Assert.That(Texts.First(T => T.StartsWith("  People: ", StringComparison.Ordinal)), Is.EqualTo("  People: 1"));
             Assert.That(Terminal.AllText, Does.Not.Contain("today is never matched"), "no today-only warning");
             string Saved = OnDisk("Lake trip.yaml")!.Replace("\r\n", "\n");
             Assert.That(Saved, Does.Contain("\nautoRun: true\ncampgroundID: 232447\ntotalHumans: 1\nsearchBy: DaysOut\nsearchValue: 1\n").And.Contain("\nconsecutiveDays: 1\n"));
@@ -817,9 +817,9 @@ namespace CampertronUnitTests.function.Interactive
             List<string> Page = Terminal.MenusOf("Trip.yaml").First();
             Assert.That(Page, Is.EqualTo(new[]
             {
-                "Change Name (displayName)", "Change Enabled (autoRun)", "Change Campground (campgroundID)", "Change People (totalHumans)",
-                "Change Dates to search (searchBy)", "Change Days or months ahead (searchValue)", "Change Dates (searchValueDates)",
-                "Change Consecutive nights (consecutiveDays)", "Change Stay at one campsite without moving (stayAtOneCampsite)", GW.SaveAndContinueLabel, "Reload from disk", GW.BackToSearches, GW.BackLabel, W.LeaveLabel
+                "Change Name", "Change Enabled (autoRun)", "Change Campground", "Change People",
+                "Change Dates to search", "Change Days or months ahead", "Change Dates",
+                "Change Consecutive nights", "Change Stay at one campsite without moving", GW.SaveAndContinueLabel, "Reload from disk", GW.BackToSearches, GW.BackLabel, W.LeaveLabel
             }), "the main settings, no days, filters or Save As");
             Assert.That(Page, Has.None.EqualTo("Change Days of the week").And.None.EqualTo("Change Campsite filters").And.None.EqualTo(SW.Plain(SW.SaveAsLabel)));
             Assert.That(Terminal.Texts, Does.Contain(GW.SearchNotReady), "not enabled yet: the flow's notice");
@@ -975,7 +975,7 @@ namespace CampertronUnitTests.function.Interactive
                 P(Guided), P(ByNtfy),
                 P("Change Enabled: send new openings with ntfy"), Yes, P(GW.SaveAndContinueLabel), Yes,
                 P(SW.Plain(SW.NewSearchLabel)), L(ParityGuided.SearchName), Yes,
-                P("Change Campground (campgroundID)"), P("Find a campground"), L("upper"), P(UpperPines.AccessibleName), P("Done"),
+                P("Change Campground"), P("Find a campground"), L("upper"), P(UpperPines.AccessibleName), P("Done"),
                 P("Change Enabled (autoRun)"), Yes, P(GW.SaveAndContinueLabel), Yes,
                 P(GW.TurnOnLabel(GuidedSetupMethod.Ntfy)), Yes
             }, LeaveToExit));
@@ -1039,7 +1039,7 @@ namespace CampertronUnitTests.function.Interactive
             File.WriteAllText(Email, EmailText(Recipient: false));
             var Terminal = new MenuTerminal(Script(new object[]
             {
-                P(Guided), P(ByEmail), P("Change Recipients (sendToAddressList)"), P("Add recipient"), L("to@example.invalid"), P("Done"),
+                P(Guided), P(ByEmail), P("Change Recipients"), P("Add recipient"), L("to@example.invalid"), P("Done"),
                 P(GW.SaveAndContinueLabel), Yes, P(W.LeaveLabel), P(Guided), P(W.LeaveLabel), P("Exit")
             }));
             Assert.That(Run(Terminal), Is.EqualTo(0));

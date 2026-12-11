@@ -381,7 +381,7 @@ namespace CampertronGUITests
             Assert.That(Save.IsEffectivelyEnabled, Is.False);
             Type(TokenFile, Path.Join(Folder, "secrets", "ntfy_token"));
             // D75: the token file doesn't exist on this computer: a warning while outputTo is Console, which never blocks Save
-            Assert.That(N.TokenFile.MessageText, Is.EqualTo("Warning: The unattended monitoring reads ntfy's access token from the file named by tokenFile when it starts. "
+            Assert.That(N.TokenFile.MessageText, Is.EqualTo("Warning: The monitoring reads ntfy's access token from the file named by tokenFile when it starts. "
                 + "tokenFile: ntfy_token doesn't exist on this computer, so the monitoring with ntfy on would refuse to start on this computer. If Campertron runs somewhere else, such as in a container, the file only has to exist there."));
             Assert.That(N.TokenFile.MessageText, Does.Not.Contain(Folder), "the path is never repeated in a message");
             Assert.That(Save.IsEffectivelyEnabled, Is.True);
@@ -602,20 +602,20 @@ namespace CampertronGUITests
         {
             var (Window, _, Settings, Editor) = ShowNtfy();
             TextBlock Mode = In<TextBlock>(Editor, "NtfyModeText");
-            Assert.That(Mode.Text, Does.StartWith("outputTo is Console: nothing is sent. ntfy is used only by the unattended monitoring"));
+            Assert.That(Mode.Text, Does.StartWith("Output is Console: nothing is sent. ntfy is used only by the monitoring"));
             Assert.That(In<TextBlock>(Editor, "NtfyModeHelp").Text, Does.Contain("restart it or its container"));
 
             ComboBox Output = In<ComboBox>(In<Control>(Named<SettingsView>(Window, "SettingsContent"), "GeneralEditor"), "OutputToComboBox");
             Choose(Output, OutputType.Email);
-            Assert.That(Mode.Text, Is.EqualTo("outputTo is Email: the unattended monitoring sends emails only, because Enabled is off."));
+            Assert.That(Mode.Text, Is.EqualTo("Output is Email: the monitoring sends emails only, because Enabled is off."));
             In<CheckBox>(Editor, "NtfyEnabledCheckBox").IsChecked = true;
             Dispatcher.UIThread.RunJobs();
-            Assert.That(Mode.Text, Is.EqualTo("outputTo is Email: the unattended monitoring sends emails and, while Enabled is on, ntfy notifications too."));
+            Assert.That(Mode.Text, Is.EqualTo("Output is Email: the monitoring sends emails and, while Enabled is on, ntfy notifications too."));
             Choose(Output, OutputType.Ntfy);
-            Assert.That(Mode.Text, Does.StartWith("outputTo is Ntfy: the unattended monitoring sends new openings with ntfy only."));
+            Assert.That(Mode.Text, Does.StartWith("Output is Ntfy: the monitoring sends new openings with ntfy only."));
             In<CheckBox>(Editor, "NtfyEnabledCheckBox").IsChecked = false;
             Dispatcher.UIThread.RunJobs();
-            Assert.That(Mode.Text, Does.StartWith("outputTo is Ntfy, which needs ntfy: turn Enabled on"));
+            Assert.That(Mode.Text, Does.StartWith("Output is Ntfy, which needs ntfy: turn Enabled on"));
 
             Click(In<Button>(Editor, "ShowGeneralButton"));
             Assert.That(Settings.IsGeneralSelected, Is.True);

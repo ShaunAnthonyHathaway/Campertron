@@ -36,7 +36,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(SearchesWording.FilesHeading, Is.EqualTo("Search files"));
             Assert.That(SearchesWording.NewSearchLabel, Is.EqualTo("_New search file"));
             Assert.That(SearchesWording.Plain(SearchesWording.NewSearchLabel), Is.EqualTo("New search file"));
-            Assert.That(SearchesWording.NewSearchHelp, Is.EqualTo("The file is created in the settings folder with .yaml added, as a blank search to fill in, not enabled (autoRun: false)."));
+            Assert.That(SearchesWording.NewSearchHelp, Is.EqualTo("The file is created in the settings folder with .yaml added, as a blank search to fill in. It is not enabled yet."));
             Assert.That(SearchesWording.NewSearchNote, Does.EndWith("Search files are never deleted here."));
             Assert.That(SearchesWording.SaveAsLabel, Is.EqualTo("Save as a ne_w search file"));
             Assert.That(SearchesWording.Plain(SearchesWording.CampgroundIdLabel), Is.EqualTo("Or enter a campground ID"));

@@ -311,7 +311,7 @@ namespace CampertronUnitTests.function.Interactive
                 P("Change SMTP password file (recommended)"), L(PasswordFile),
                 P("Change Password (plain text)"), L(NewPassword),
                 P("Change From address"), L("sender@example.invalid"),
-                P("Change Recipients (sendToAddressList)"),
+                P("Change Recipients"),
                     P("Add recipient"), L("two@example.invalid"),
                     P("Add recipient"), L("three@example.invalid"),
                     P("Move a recipient up"), P("Recipient 3: three@example.invalid"),
@@ -452,8 +452,8 @@ namespace CampertronUnitTests.function.Interactive
 
             Run(Terminal);
 
-            Assert.That(Terminal.Texts, Does.Contain("CAMPERTRON_EMAIL_PASSWORD set where this console runs: Yes. Only whether it is set is shown, never its value. Email mode uses it when Email.yaml has no smtpPasswordFile, before the plain-text password."));
-            Assert.That(Terminal.Texts, Does.Contain("CAMPERTRON_NTFY_TOKEN set where this console runs: No. Only whether it is set is shown, never its value. The monitoring uses it when Ntfy.yaml has no tokenFile."));
+            Assert.That(Terminal.Texts, Does.Contain("CAMPERTRON_EMAIL_PASSWORD set where this console runs: Yes. Only whether it is set is shown, never its value. The monitoring uses it when no password file is set, before the plain-text password."));
+            Assert.That(Terminal.Texts, Does.Contain("CAMPERTRON_NTFY_TOKEN set where this console runs: No. Only whether it is set is shown, never its value. The monitoring uses it when no token file is set."));
             AssertNoSecret(Terminal);
         }
 
@@ -582,7 +582,7 @@ namespace CampertronUnitTests.function.Interactive
         {
             Write(General, "outputTo: Console\n");
             Write(Email, EmailYaml());
-            var Terminal = new MenuTerminal(Script(IntoEmail, new object[] { P("Change SMTP server"), Esc, P("Change SMTP port"), CtrlC, P("Change Recipients (sendToAddressList)"), Esc }, OutToExit));
+            var Terminal = new MenuTerminal(Script(IntoEmail, new object[] { P("Change SMTP server"), Esc, P("Change SMTP port"), CtrlC, P("Change Recipients"), Esc }, OutToExit));
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
 

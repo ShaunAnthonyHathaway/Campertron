@@ -616,8 +616,8 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That((await Sent!.WaitAsync(BeamTesting.Guard)).Delivered, Is.True);
             ImportIntoCopy(Choices.Selection());
             Assert.That(Saved(Receiver), Is.EqualTo(Saved(Copy)), "the same as the core's own import");
-            Assert.That(Receiving.Texts.Any(T => T.Contains("outputTo's change to Email can't be applied", StringComparison.Ordinal)), Is.True);
-            Assert.That(File.ReadAllText(Path.Join(Receiver, "General.yaml")), Does.Contain("outputTo: Console"), "outputTo stays the receiver's");
+            Assert.That(Receiving.Texts.Any(T => T.Contains("Output's change to Email can't be applied", StringComparison.Ordinal)), Is.True);
+            Assert.That(File.ReadAllText(Path.Join(Receiver, "General.yaml")), Does.Contain("outputTo: Console"), "Output stays the receiver's");
             string Ntfy = File.ReadAllText(Path.Join(Receiver, "Ntfy.yaml"));
             Assert.That(Ntfy.Contains(TopicChosen ? TransferTestBase.TopicCanary : TransferApplyTestBase.ReceiverTopicCanary, StringComparison.Ordinal), Is.True);
             Assert.That(Ntfy.Contains(TopicChosen ? TransferApplyTestBase.ReceiverTopicCanary : TransferTestBase.TopicCanary, StringComparison.Ordinal), Is.False);

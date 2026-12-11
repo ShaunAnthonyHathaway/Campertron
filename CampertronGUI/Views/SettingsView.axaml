@@ -25,7 +25,7 @@
 					<RadioButton Name="EmailFileButton" GroupName="SettingsFile" Content="Email.yaml" IsChecked="{Binding IsEmailSelected}"
 					             AutomationProperties.Name="Email.yaml" />
 					<RadioButton Name="NtfyFileButton" GroupName="SettingsFile" Content="Ntfy.yaml" IsChecked="{Binding IsNtfySelected}"
-					             AutomationProperties.Name="Ntfy.yaml" ToolTip.Tip="ntfy push notifications of the unattended monitoring" />
+					             AutomationProperties.Name="Ntfy.yaml" ToolTip.Tip="ntfy push notifications of the monitoring" />
 					<RadioButton Name="WebFileButton" GroupName="SettingsFile" Content="Web.yaml" IsChecked="{Binding IsWebSelected}"
 					             AutomationProperties.Name="Web.yaml" ToolTip.Tip="the settings of Campertron's web UI (CampertronConsole --web)" />
 				</WrapPanel>

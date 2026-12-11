@@ -69,18 +69,18 @@ namespace CampertronUnitTests.function.Parity
             Assert.That((AutoRunWording.Enabled, AutoRunWording.NotEnabled, AutoRunWording.Label), Is.EqualTo(("Enabled (autoRun)", "Not enabled", "En_abled (autoRun)")), "V011-3 (D63): unchanged");
             Assert.That(AutoRunWording.Hint, Does.StartWith("Enabled searches run at every check of the monitoring, which reads the search files when it starts (restart it after a change), "
                 + "and each time you choose Search in the classic console. "));
-            Assert.That(AutoRunWording.EnabledNote, Is.EqualTo("The monitoring and the classic console's Search run it, and the Results tab selects it by default."));
-            Assert.That(AutoRunWording.NotEnabledNote, Is.EqualTo("The monitoring and the classic console's Search skip it; the Results tab runs it only when you select it."));
+            Assert.That(AutoRunWording.EnabledNote, Is.EqualTo("The monitoring and the classic console's Search run it, and Results selects it by default."));
+            Assert.That(AutoRunWording.NotEnabledNote, Is.EqualTo("The monitoring and the classic console's Search skip it; Results runs it only when you select it."));
             Assert.That(SearchesViewModel.NoSearchFilesNotice, Is.EqualTo("There is no search file. Create one with New search. While there is none, the classic console's Search creates "
                 + "and runs its example search the next time you choose it, and the monitoring stops with an error."));
             Assert.That(ConfigValidation.SearchFolderDiagnostic(0, false, OutputType.Console)!.Message, Is.EqualTo("There is no search file; the classic console's Search creates and runs its example search "
                 + "the next time it is chosen, and the monitoring stops with an error until there is an enabled search."));
-            Assert.That(ConfigValidation.SearchFolderDiagnostic(1, false, OutputType.Console)!.Message, Does.StartWith("No usable search file is enabled (autoRun: true), so the classic console's Search runs nothing."));
+            Assert.That(ConfigValidation.SearchFolderDiagnostic(1, false, OutputType.Console)!.Message, Does.StartWith("No usable search file is Enabled (autoRun), so the classic console's Search runs nothing."));
             Assert.That(InteractiveSearchesWording.SearchesNote, Does.EndWith("Where the search files' words name the classic console's Search, they mean the menu of CampertronConsole --classic."));
 
             //where a sentence is about one output alone it still names that output's mode
-            Assert.That(ConfigValidation.SearchFolderDiagnostic(1, false, OutputType.Email)!.Message, Does.Contain("so email mode stops with an error instead of checking"));
-            Assert.That(ConfigValidation.SearchFolderDiagnostic(1, false, OutputType.Ntfy)!.Message, Does.Contain("so ntfy mode stops with an error instead of checking"));
+            Assert.That(ConfigValidation.SearchFolderDiagnostic(1, false, OutputType.Email)!.Message, Does.Contain("so the monitoring stops with an error instead of checking"));
+            Assert.That(ConfigValidation.SearchFolderDiagnostic(1, false, OutputType.Ntfy)!.Message, Does.Contain("so the monitoring stops with an error instead of checking"));
         }
 
         // ---- PS-06: Email.yaml's sources, a new Ntfy.yaml's comment, the console's Help ----

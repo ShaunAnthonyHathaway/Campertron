@@ -225,7 +225,7 @@ namespace CampertronGUITests
             Assert.That(Said, Does.Contain("Preparing campground data…"));
             Assert.That(Said, Does.Contain(StartupRefreshViewModel.RunningHeading).And.Contain(StartupRefreshViewModel.Explanation));
             Assert.That(StartupRefreshViewModel.RunningHeading, Is.EqualTo("Refreshing the campground data automatically…"));
-            Assert.That(StartupRefreshViewModel.Explanation, Does.Contain("autoRefresh").And.Contain("about 570 MB").And.Contain("You can cancel until the new data is being installed"));
+            Assert.That(StartupRefreshViewModel.Explanation, Does.Contain("automatic refresh").And.Contain("about 570 MB").And.Contain("You can cancel until the new data is being installed"));
             Assert.That(Said, Has.None.StartWith("The first start unpacks"), "the first start's sentence is not this start's");
             TextBlock Stage = Named<TextBlock>(Status, "StartupRefreshStatus");
             Assert.That(Stage.Text, Is.EqualTo("Refreshing the campground data: starting."));

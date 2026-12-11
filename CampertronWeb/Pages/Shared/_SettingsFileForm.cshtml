@@ -52,7 +52,7 @@
 @if (Ntfy != null)
 {
 <p class="hint">@Ntfy.ModeText</p>
-<p class="hint">@Ntfy.ModeHelp <a href="/settings/general">Choose outputTo in General.yaml</a></p>
+<p class="hint">@Ntfy.ModeHelp <a href="/settings/general">Choose Output in General.yaml</a></p>
 }
 @if (Web != null)
 {
@@ -66,7 +66,7 @@
 {
     if (Email != null && Field.Key == "smtpPasswordFile")
     {
-<h3>Where email mode gets the SMTP password</h3>
+<h3>Where the monitoring gets the SMTP password</h3>
 <p class="hint pre-line">@Email.PasswordSources</p>
     }
     @await Html.PartialAsync("_SettingField", new SettingFieldView(F, Field, Focus))

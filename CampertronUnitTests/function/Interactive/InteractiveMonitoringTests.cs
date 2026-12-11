@@ -825,7 +825,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Run(Terminal, Console_), Is.EqualTo(0), "the console goes on after the failure and ends as usual");
             List<string> Last = Blocks(Terminal).Last();
             Assert.That(Last, Does.Contain("Error: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
-            Assert.That(Last, Does.Contain("  The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again."));
+            Assert.That(Last, Does.Contain("  The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
             Assert.That(Last, Does.Contain("  " + W.Host.NotificationFix));
             Assert.That(Last[0], Is.EqualTo("  Status: Not running: it stopped at " + When() + " because a check failed. It does not start again by itself."));
             Assert.That(Markers(), Is.Empty, "what was not delivered is not recorded");
@@ -904,7 +904,7 @@ namespace CampertronUnitTests.function.Interactive
                 List<string> Last = Blocks(Terminal).Last();
                 Assert.That(Last, Does.Contain("Error: the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
                 Assert.That(Last, Does.Contain("  The server has a problem: check it."));
-                Assert.That(Last, Does.Contain("  The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again."));
+                Assert.That(Last, Does.Contain("  The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
                 Assert.That(Last, Does.Contain("  " + W.Host.NotificationFix));
                 Assert.That(Last[0], Is.EqualTo("  Status: Not running: it stopped at " + When() + " because a check failed. It does not start again by itself."));
                 Assert.That(Terminal.AllText, Does.Not.Contain("restart policy").And.Not.Contain("start Campertron again"));
@@ -1053,7 +1053,7 @@ namespace CampertronUnitTests.function.Interactive
             var Terminal = new MenuTerminal(Script(StartIt, new object[]
             {
                 P(BackToMain), P("Settings"), P("General settings"), P("Change Refresh interval (days)"), L("9"), P("Save"), Yes, Do(Look),
-                P("Back to Settings"), P(BackToMain), P("Searches"), L("1"), P("Change People (totalHumans)"), L("3"), P("Save"), Yes, Do(Look),
+                P("Back to Settings"), P(BackToMain), P("Searches"), L("1"), P("Change People"), L("3"), P("Save"), Yes, Do(Look),
                 P("Back to Searches"), P(BackToMain), P(W.Monitoring), P(W.ShowLatest), P(BackToMain), P("Exit"), P(W.StopAndExit)
             }));
             Console_ = Session(Terminal);

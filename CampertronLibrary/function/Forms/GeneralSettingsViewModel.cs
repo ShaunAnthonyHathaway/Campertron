@@ -106,15 +106,15 @@ namespace CampertronLibrary.function.Forms
                 string Files = string.Join(" and ", _StartErrors.Select(D => D.FileName).Distinct());
                 string Problems = string.Join(" ", _StartErrors.Select(D => D.FileName + ": " + D.Message).Distinct());
                 Parts.Add(Changed
-                    ? "With outputTo: " + OutputToValue + ", Campertron would refuse to start because of " + Files + ". " + Problems + " Fix and save " + Files + " first, then save General.yaml."
-                    : "With outputTo: " + OutputToValue + ", Campertron refuses to start because of " + Files + " as saved. " + Problems + " Fix and save " + Files + ".");
+                    ? "With Output " + OutputToValue + ", Campertron would refuse to start because of " + Files + ". " + Problems + " Fix and save " + Files + " first, then save General.yaml."
+                    : "With Output " + OutputToValue + ", Campertron refuses to start because of " + Files + " as saved. " + Problems + " Fix and save " + Files + ".");
             }
             if (_SearchErrors.Count > 0)
             {
                 string Problems = string.Join(" ", _SearchErrors.Select(D => D.Message).Distinct());
                 string Lead = _StartErrors.Count > 0 ? "It also needs a search to check: "
-                    : Changed ? "With outputTo: " + OutputToValue + ", Campertron would refuse to start: "
-                    : "With outputTo: " + OutputToValue + ", Campertron refuses to start: ";
+                    : Changed ? "With Output " + OutputToValue + ", Campertron would refuse to start: "
+                    : "With Output " + OutputToValue + ", Campertron refuses to start: ";
                 Parts.Add(Lead + Problems + (Changed ? " Then save General.yaml." : string.Empty));
             }
             Parts.AddRange(_SecretFiles.Select(S => S.Text));
@@ -155,7 +155,7 @@ namespace CampertronLibrary.function.Forms
             if (Found == null)
             {
                 return Required
-                    ? ("Ntfy.yaml does not exist, and outputTo: Ntfy needs it: choose Ntfy.yaml above, turn Enabled on, enter the server and the topic, and save.", "Error")
+                    ? ("Ntfy.yaml does not exist, and Output Ntfy needs it: choose Ntfy.yaml above, turn Enabled on, enter the server and the topic, and save.", "Error")
                     : ("Ntfy.yaml does not exist, so ntfy is off. To add ntfy notifications, choose Ntfy.yaml above.", "Info");
             }
             List<ConfigDiagnostic> Problems = Found.Where(D => D.Severity == ConfigSeverity.Error || D.Severity == ConfigSeverity.Warning).ToList();
@@ -166,14 +166,14 @@ namespace CampertronLibrary.function.Forms
             }
             if (Found.Any(D => D.Code == ConfigCode.NtfyDisabled))
             {
-                return ("Ntfy.yaml: ntfy is off (enabled: false).", "Info");
+                return ("Ntfy.yaml: ntfy is off.", "Info");
             }
             bool InUse = OutputToValue is OutputType.Email or OutputType.Ntfy || SavedOutputToValue is OutputType.Email or OutputType.Ntfy;
             if (SecretFileMessages.ForNtfyLine(Folder, InUse) is (string Token, string Severity))
             {
                 return ("Ntfy.yaml: " + Severity + ": " + Token, Severity);
             }
-            return ("Ntfy.yaml: ntfy is on. With outputTo Email or Ntfy, Campertron also publishes new results to its topic (not shown here).", "Info");
+            return ("Ntfy.yaml: ntfy is on. With Output Email or Ntfy, Campertron also publishes new results to its topic (not shown here).", "Info");
         }
 
         // how the automatic refresh and its interval work together, in words

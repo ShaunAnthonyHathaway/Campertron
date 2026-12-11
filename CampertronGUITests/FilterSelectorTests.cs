@@ -131,7 +131,7 @@ namespace CampertronGUITests
             Assert.That(Items.Select(AutomationProperties.GetName), Does.Contain("Spelling Tent, 2 campsites, checked").And.Contain("RV, 1 campsite, not checked")
                 .And.Contain("Tent (2 spellings that differ only by case), 3 campsites, partly checked. Checking it adds every spelling; each spelling is its own value in the search."));
             Assert.That(List.GetVisualDescendants().OfType<CheckBox>().All(C => !C.Focusable && !C.IsTabStop && AutomationProperties.GetAccessibilityView(C) == AccessibilityView.Raw), Is.True);
-            Assert.That(AutomationProperties.GetName(List), Is.EqualTo("Include equipment (includeEquipment): equipment types of the campground"));
+            Assert.That(AutomationProperties.GetName(List), Is.EqualTo("Include equipment: equipment types of the campground"));
             Assert.That(AutomationProperties.GetName(Part<TextBox>(SelectorView(Window, "includeEquipment"), "CustomBox")), Is.EqualTo("Another value for includeEquipment"));
             Assert.That(AutomationProperties.GetName(Part<Button>(SelectorView(Window, "excludeEquipment"), "AddCustomButton")), Is.EqualTo("Add the value to excludeEquipment"));
         }
@@ -257,7 +257,7 @@ namespace CampertronGUITests
         {
             var (Window, _, Trip) = Open(Search("excludeCampsiteType: [GROUP]\n"));
             ComboBox Matching = Part<ComboBox>(Window, "MatchingComboBox");
-            Assert.That(Trip.Matching.Selected!.Label, Does.StartWith("Contains (not set in this file"));
+            Assert.That(Trip.Matching.Selected!.Label, Is.EqualTo("Contains (not set for this search)"));
             Assert.That(Trip.ExcludeCampsiteType.OtherValues.Single().Description,
                 Is.EqualTo("Not one of this campground's campsite types; with Contains matching it matches one of them: “GROUP STANDARD NONELECTRIC”."));
             Assert.That(Option(Trip.IncludeCampsiteType, "STANDARD NONELECTRIC").AlsoText, Is.EqualTo("With Contains matching it also matches “GROUP STANDARD NONELECTRIC”."));
@@ -454,7 +454,7 @@ namespace CampertronGUITests
         {
             var (Window, Searches, _) = Open(Search("includeEquipment: []\n", Extra: "filterMatching: 1\n"));
             SearchFileViewModel Trip = Searches.Files.Single(F => F.FileName == "Trip.yaml");
-            Assert.That(Trip.Matching.Selected!.Label, Is.EqualTo("Not Exact or Contains in the file (kept as it is until you choose)"));
+            Assert.That(Trip.Matching.Selected!.Label, Is.EqualTo("Not a valid choice in the search file (kept until you choose one)"));
             Assert.That(Trip.Matching.MessageText, Does.StartWith("Error: filterMatching must be Exact or Contains"));
             Assert.That(Trip.CanSave, Is.False);
             // "1" loads as Contains; choosing Contains writes it out over the refused text

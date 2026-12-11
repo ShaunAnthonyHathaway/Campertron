@@ -836,8 +836,8 @@ namespace CampertronGUITests
             ImportFrom(Window, Card, Made(false, General(GeneralConsole.Replace("outputTo: Console", "outputTo: Ntfy")), Search("Imported.yaml", ImportedSearch)));
             Preview(Window, Card);
             IReadOnlyList<string> OutputTo = Part(Card, W.OutputToPart);
-            Assert.That(OutputTo.Any(L => L.StartsWith("outputTo's change to Ntfy can't be applied, because the monitoring would refuse to start with it: ", StringComparison.Ordinal)
-                && L.EndsWith("outputTo stays Email.", StringComparison.Ordinal)), Is.True, string.Join("\n", OutputTo));
+            Assert.That(OutputTo.Any(L => L.StartsWith("Output's change to Ntfy can't be applied, because the monitoring would refuse to start with it: ", StringComparison.Ordinal)
+                && L.EndsWith("Output stays Email.", StringComparison.Ordinal)), Is.True, string.Join("\n", OutputTo));
             Assert.That(OutputTo, Does.Contain(TransferImportWording.OutputToResult(OutputType.Email)), "this computer's outputTo kept");
             Assert.That(Card.CanApply, Is.True, "the rest can be applied");
             Apply(Window, Card);

@@ -252,7 +252,7 @@ namespace CampertronGUITests
             Ended(ViewModel);
             Tab.Update();
             Settle(Window);
-            Assert.That(Tab.StartRefusedText, Is.EqualTo("the monitoring is not turned on: outputTo in General.yaml is not Email or Ntfy."));
+            Assert.That(Tab.StartRefusedText, Is.EqualTo("the monitoring is not turned on: Output in General.yaml is not Email or Ntfy."));
             Assert.That(SeverityOf(InTab<TextBlock>(Window, "MonitoringStartRefusedText")), Is.EqualTo("Info"));
             Assert.That(Prepared, Is.Zero, "nothing prepared without a monitoring");
             Window.Close();
@@ -422,7 +422,7 @@ namespace CampertronGUITests
             {
                 "the ntfy notification could not be sent: the ntfy server failed (HTTP 503).",
                 "The server has a problem: check it.",
-                "The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again.",
+                "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.",
                 DesktopMonitoringWording.Host.NotificationFix,
             }));
             Assert.That(DesktopMonitoringWording.Host.NotificationFix, Does.StartWith("The monitoring does not start again by itself: ").And.EndWith("then select Start."));
@@ -449,7 +449,7 @@ namespace CampertronGUITests
             Assert.That(Failed.ThisEnd!.Failed, Is.True);
             Assert.That(Tab.StateText, Does.StartWith("Not running: it stopped at 2026-11-26 09:30 because a check failed."));
             Assert.That(Tab.FailureText, Does.StartWith("the email could not be sent: "));
-            Assert.That(Tab.FailureText, Does.Contain("The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again."));
+            Assert.That(Tab.FailureText, Does.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
             Assert.That(Tab.FailureText, Does.EndWith(DesktopMonitoringWording.Host.NotificationFix));
             Assert.That(SeverityOf(InTab<TextBlock>(Window, "MonitoringFailureText")), Is.EqualTo("Error"));
             Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded (D76)");

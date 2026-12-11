@@ -375,8 +375,8 @@ namespace CampertronGUITests
                 Assert.That(In<SecretTextBox>(E, "SmtpPasswordBox").Text ?? string.Empty, Is.Empty, "the field edits smtpPassword only");
                 Assert.That(In<TextBox>(E, "SmtpPasswordFileBox").Text, Is.EqualTo(SecretFile), "D70: the path in its own field");
                 Assert.That(Settings.Email.SmtpPasswordFile.MessageText, Is.EqualTo(
-                    "Info: Email mode reads the SMTP password from the file named by smtpPasswordFile when it starts; smtpPassword is not used."));
-                Assert.That(Settings.Email.SmtpPassword.Hint, Does.Contain("smtpPasswordFile").And.Contain("CAMPERTRON_EMAIL_PASSWORD"));
+                    "Info: The monitoring reads the SMTP password from the file named by smtpPasswordFile when it starts; smtpPassword is not used."));
+                Assert.That(Settings.Email.SmtpPassword.Hint, Does.Contain("no password file is set").And.Contain("CAMPERTRON_EMAIL_PASSWORD"));
                 List<string> Texts = Exposed(Window);
                 Assert.That(Texts.Count, Is.GreaterThan(100), "the scan saw the window");
                 Assert.That(Texts.Where(T => T.Contains(FileCanary, StringComparison.Ordinal) || T.Contains(EnvCanary, StringComparison.Ordinal)), Is.Empty, "no password");
@@ -421,9 +421,9 @@ namespace CampertronGUITests
             ComboBox Output = In<ComboBox>(G, "OutputToComboBox");
             Output.SelectedItem = Output.Items.Cast<SettingChoice>().Single(c => c.Value.Equals(OutputType.Ntfy));
             Dispatcher.UIThread.RunJobs();
-            Assert.That(Status.Text, Does.StartWith("Ntfy.yaml does not exist, and outputTo: Ntfy needs it: choose Ntfy.yaml above"));
+            Assert.That(Status.Text, Does.StartWith("Ntfy.yaml does not exist, and Output Ntfy needs it: choose Ntfy.yaml above"));
             // D71: the monitoring's start would refuse outputTo: Ntfy without Ntfy.yaml, so General.yaml is not saved yet
-            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Error: With outputTo: Ntfy, Campertron would refuse to start because of Ntfy.yaml. "
+            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Error: With Output Ntfy, Campertron would refuse to start because of Ntfy.yaml. "
                 + "Ntfy.yaml: The file does not exist, and outputTo: Ntfy needs it with enabled: true, the server and the topic. Fix and save Ntfy.yaml first, then save General.yaml."));
             Assert.That(In<Button>(G, "SaveButton").IsEffectivelyEnabled, Is.False);
 
@@ -443,7 +443,7 @@ namespace CampertronGUITests
             Assert.That(Settings.General.OutputTo.HasMessage, Is.False, "a usable Ntfy.yaml: nothing to fix");
             Click(In<Button>(G, "SaveButton"));
             Assert.That(File.ReadAllText(General), Is.EqualTo(GeneralText.Replace("outputTo: Console", "outputTo: Ntfy")));
-            Assert.That(Status.Text, Is.EqualTo("Ntfy.yaml: ntfy is on. With outputTo Email or Ntfy, Campertron also publishes new results to its topic (not shown here)."));
+            Assert.That(Status.Text, Is.EqualTo("Ntfy.yaml: ntfy is on. With Output Email or Ntfy, Campertron also publishes new results to its topic (not shown here)."));
 
             // the Ntfy.yaml editor looks at the file (as showing the tab does) and shows its values; nothing else does
             Settings.CheckForExternalChanges();
@@ -469,7 +469,7 @@ namespace CampertronGUITests
             Assert.That(Status.Text, Does.Not.Contain(Topic));
             // D71: ntfy is on and its server can't be used, so outputTo: Email would not start either; another outputTo
             // without the monitoring can be saved, and no General.yaml save writes Ntfy.yaml
-            Assert.That(Settings.General.OutputTo.MessageText, Does.StartWith("Error: With outputTo: Email, Campertron would refuse to start because of Ntfy.yaml. Ntfy.yaml: server must be"));
+            Assert.That(Settings.General.OutputTo.MessageText, Does.StartWith("Error: With Output Email, Campertron would refuse to start because of Ntfy.yaml. Ntfy.yaml: server must be"));
             Assert.That(Settings.General.OutputTo.MessageText, Does.Not.Contain(Topic).And.Not.Contain("ntfy-gui.example.invalid"));
             Assert.That(In<Button>(G, "SaveButton").IsEffectivelyEnabled, Is.False);
             Settings.General.OutputTo.Selected = Settings.General.OutputTo.Choices.Single(c => c.Value.Equals(OutputType.Console));
@@ -527,7 +527,7 @@ namespace CampertronGUITests
             Assert.That(Settings.Email.SmtpPort.MessageText, Is.EqualTo("Error: smtpPort is not between 1 and 65535."));
             Assert.That(Settings.Email.SendFromAddress.MessageText, Is.EqualTo("Error: sendFromAddress is not a valid email address."));
             Assert.That(Settings.Email.Recipients.Rows[1].MessageText, Is.EqualTo("Error: sendToAddressList item 2 is not a valid email address."));
-            Assert.That(In<TextBlock>(E, "OutputExplanation").Text, Does.StartWith("These settings are used only when outputTo is Email"));
+            Assert.That(In<TextBlock>(E, "OutputExplanation").Text, Does.StartWith("These settings are used only when Output is Email"));
             Assert.That(In<Button>(E, "SaveButton").IsEffectivelyEnabled, Is.False, "values that are not valid block the save in every output");
 
             Type(In<TextBox>(E, "SmtpPortBox"), "587");
@@ -542,7 +542,7 @@ namespace CampertronGUITests
             Dispatcher.UIThread.RunJobs();
             Assert.That(Settings.Email.SmtpPort.MessageText, Is.EqualTo("Error: smtpPort is not between 1 and 65535."));
             Assert.That(Settings.Email.SendFromAddress.MessageText, Is.EqualTo("Error: sendFromAddress is empty."));
-            Assert.That(In<TextBlock>(E, "OutputExplanation").Text, Does.StartWith("outputTo is Email, so these settings are needed"));
+            Assert.That(In<TextBlock>(E, "OutputExplanation").Text, Does.StartWith("Output is Email, so these settings are needed"));
             Assert.That(In<Button>(E, "SaveButton").IsEffectivelyEnabled, Is.False);
 
             Type(In<TextBox>(E, "SmtpPortBox"), "port");

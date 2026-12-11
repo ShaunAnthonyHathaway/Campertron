@@ -19,7 +19,7 @@ namespace Campertron
         public const string ProblemsHeading = "There is a problem";
 
         // ---- step 1 ----
-        public const string MethodHint = "You can change this later: the last step saves your choice as outputTo in General.yaml, and Settings > Campertron changes it at any time. "
+        public const string MethodHint = "You can change this later: the last step saves your choice as Output in General.yaml, and Settings > Campertron changes it at any time. "
             + "Nothing is saved on this step.";
 
         // ---- step 2 ----
@@ -37,15 +37,15 @@ namespace Campertron
         public const string CampgroundDataLabel = "Show Settings > System";
 
         // ---- step 4 ----
-        public static string TurnOnHelp(GuidedSetupMethod Method) => "This saves outputTo: " + GuidedSetupStatus.OutputOf(Method) + " in General.yaml and changes nothing else: "
+        public static string TurnOnHelp(GuidedSetupMethod Method) => "This saves Output " + GuidedSetupStatus.OutputOf(Method) + " in General.yaml and changes nothing else: "
             + "it does not start the monitoring. The desktop app monitors only after you select Start the monitoring (the next step offers it) and only while it is open; "
             + "it then checks your enabled searches every minute and "
             + (Method == GuidedSetupMethod.Email ? "emails new openings (and sends them with ntfy too when Ntfy.yaml turns ntfy on)." : "sends new openings with ntfy.")
-            + " CampertronConsole's email and ntfy mode, its web mode and the container's headless monitoring start it by themselves with the same setting.";
+            + " The web UI, the container and the console's monitoring start it by themselves with the same setting.";
         public const string GeneralUnsaved = "Error: General.yaml has unsaved changes in Settings > Campertron, so nothing was saved here. Save or revert them there first.";
 
         // ---- done ----
-        public static string DoneText(GuidedSetupMethod Method) => "Your " + (Method == GuidedSetupMethod.Email ? "email" : "ntfy") + " settings, at least one enabled search and outputTo: "
+        public static string DoneText(GuidedSetupMethod Method) => "Your " + (Method == GuidedSetupMethod.Email ? "email" : "ntfy") + " settings, at least one enabled search and Output "
             + GuidedSetupStatus.OutputOf(Method) + " are saved, and the monitoring's checks of the files pass. "
             + "Campertron notifies each new opening once; it can't promise that a message arrives, so keep an eye on the monitoring's Status.";
         public const string MonitoringNotRunning = "The desktop app monitors only after you start it and only while it is open: closing Campertron stops it. "

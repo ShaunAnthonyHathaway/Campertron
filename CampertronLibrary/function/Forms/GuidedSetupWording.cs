@@ -94,7 +94,7 @@ namespace CampertronLibrary.function.Forms
 
         // ---- step 2: the notification settings ----
         public const string EmailHelp = "Enter your email provider's SMTP server and port, the user name and password it signs in with, the sender's address and at least one recipient, then save. "
-            + "For the password, a password file (smtpPasswordFile) or the CAMPERTRON_EMAIL_PASSWORD variable keeps it out of Email.yaml.";
+            + "For the password, a password file or the CAMPERTRON_EMAIL_PASSWORD variable keeps it out of Email.yaml.";
         public const string NtfyHelp = "Turn ntfy on (Enabled), enter the server (such as https://ntfy.sh) and a topic, then save. "
             + "Anyone who knows the topic of a public server can read its notifications, so generate a random topic, and subscribe to it in the ntfy app after saving.";
         public const string TestRecommended = "Recommended: send a test after saving, to see that it arrives. It is optional, and guided setup goes on without it.";
@@ -115,15 +115,15 @@ namespace CampertronLibrary.function.Forms
         // ---- step 4: review and turn on ----
         public const string ReviewHeading = "What the monitoring needs";
         public const string FilesRefused = "Error: the monitoring would refuse the saved files:";
-        public static string TurnOnLabel(GuidedSetupMethod Method) => "Turn the monitoring on (save outputTo: " + GuidedSetupStatus.OutputOf(Method) + " in General.yaml)";
-        public const string NoGeneralYet = "General.yaml does not exist yet: turning the monitoring on creates it with its default settings and outputTo set.";
+        public static string TurnOnLabel(GuidedSetupMethod Method) => "Turn the monitoring on (save Output " + GuidedSetupStatus.OutputOf(Method) + " in General.yaml)";
+        public const string NoGeneralYet = "General.yaml does not exist yet: turning the monitoring on creates it with its default settings and Output set.";
         public const string TurnOnNotReady = "Error: nothing was saved: the monitoring would refuse the saved files. Fix the problems listed first.";
-        public const string AlreadyOn = "Info: outputTo in General.yaml is already this method.";
+        public const string AlreadyOn = "Info: Output in General.yaml is already this method.";
 
         public static string NotificationsItem(GuidedSetupMethod Method, bool Ready) => (Method == GuidedSetupMethod.Email ? "Email settings (Email.yaml): " : "ntfy settings (Ntfy.yaml): ")
             + (Ready ? "ready." : "not ready.");
         public static string SearchItem(bool Ready) => "A search to check: " + (Ready ? "ready." : "not ready.");
-        public static string OutputItem(GuidedSetupMethod Method, OutputType? Saved) => "outputTo in General.yaml: "
+        public static string OutputItem(GuidedSetupMethod Method, OutputType? Saved) => "Output in General.yaml: "
             + (Saved == GuidedSetupStatus.OutputOf(Method) ? Saved + ", so the monitoring is turned on."
                 : Saved == null ? "not set yet (no General.yaml the monitoring could use)." : Saved + " now; the last step sets it to " + GuidedSetupStatus.OutputOf(Method) + ".");
 

@@ -67,7 +67,7 @@ namespace CampertronLibrary.function.Forms
         // the confirmation, up to what follows a successful refresh (each UI adds that)
         internal const string ConfirmationBasics = "Campertron will download Recreation.gov's RIDB export (about 570 MB, from ridb.recreation.gov) and build a new campground "
             + "database. This can take several minutes; you can cancel until the new data is being installed.";
-        internal const string SearchRunningReason = "Unavailable while a search runs in the Results tab. Refresh the campground data when the search has finished.";
+        internal const string SearchRunningReason = "Unavailable while a search runs in Results. Refresh the campground data when the search has finished.";
         // while this process applies an import (D132: a refresh is not started then): the desktop GUI's Settings > System since
         // D138 and the web UI's system page since D139
         internal const string ImportApplyingReason = "Unavailable while settings are being imported. Refresh the campground data when the import has finished.";

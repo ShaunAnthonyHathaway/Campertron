@@ -346,7 +346,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             if (!Notifications.IsMonitoring(Config.GeneralConfig?.OutputTo))
             {
                 return new MonitoringStartResult(MonitoringStartProblem.NotMonitoring,
-                    new[] { "the monitoring is not turned on: outputTo in General.yaml is not Email or Ntfy." }, null);
+                    new[] { "the monitoring is not turned on: Output in General.yaml is not Email or Ntfy." }, null);
             }
             //Email.yaml must hold what sending needs before anything is searched (TD-51, D41): the sample's empty server
             //and addresses used to fail only at the first send, after a whole search. Ntfy.yaml likewise when ntfy is

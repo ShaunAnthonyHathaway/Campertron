@@ -22,15 +22,15 @@ namespace CampertronLibrary.function.Forms
 
         internal WebSettingsViewModel(ConfigEditSession<WebConfig> Session) : base(Session)
         {
-            PasswordProtection = new BoolSettingField(WebAccessRule.PasswordKey, "_Require a password (passwordProtection)",
+            PasswordProtection = new BoolSettingField(WebAccessRule.PasswordKey, "_Require a password",
                 "On (the default): the web UI asks for its password before anything else. Off: everyone who can reach the web UI can use it and change Campertron's settings, searches and notifications. The password itself is never in Web.yaml: it is set and changed in the web UI.");
-            NetworkListening = new BoolSettingField(WebAccessRule.NetworkKey, "_Listen on the network (networkListening)",
+            NetworkListening = new BoolSettingField(WebAccessRule.NetworkKey, "_Listen on the network",
                 "On (the default): the web UI listens on every network interface of this computer, so other devices can reach it. Off: on this computer only (localhost). In a container leave it on and publish the port as -p 127.0.0.1:8790:8790 to keep the web UI to that computer: off would leave the published port unanswered.");
-            AllowedHosts = new ListSettingField("allowedHosts", "_Allowed host names (allowedHosts)",
+            AllowedHosts = new ListSettingField("allowedHosts", "_Allowed host names",
                 "Names the web UI answers to besides every IP address, localhost and this computer's own name: a name of your home network, or the name a reverse proxy serves it under. A host name only: no port, no http://, no wildcard.",
                 "host name", "A host name, such as campertron.example.com.", "One host name per row. Empty rows are ignored.");
-            TrustedProxies = new ListSettingField("trustedProxies", "_Trusted reverse proxies (trustedProxies)",
-                "The reverse proxies whose forwarded headers (X-Forwarded-For, X-Forwarded-Proto, X-Forwarded-Host) the web UI believes: an IP address, or a network such as 172.18.0.0/16. Without one no forwarded header is read. A proxy that serves HTTPS must be listed, and its name must be in allowedHosts.",
+            TrustedProxies = new ListSettingField("trustedProxies", "_Trusted reverse proxies",
+                "The reverse proxies whose forwarded headers (X-Forwarded-For, X-Forwarded-Proto, X-Forwarded-Host) the web UI believes: an IP address, or a network such as 172.18.0.0/16. Without one no forwarded header is read. A proxy that serves HTTPS must be listed, and its name must be under Allowed host names.",
                 "proxy", "An IP address, such as 172.18.0.2, or a network, such as 172.18.0.0/16.", "One proxy per row. Empty rows are ignored.", "No proxies.");
             Add(PasswordProtection);
             Add(NetworkListening);
@@ -54,9 +54,9 @@ namespace CampertronLibrary.function.Forms
         public bool IsNew => Session.IsNew;
 
         // what the file is and when a change applies (fixed text)
-        public string Explanation => "Web.yaml holds the settings of Campertron's web UI (CampertronConsole --web). Web mode reads it when it starts: after you save, restart web mode or its container. Without the file the web UI uses the defaults shown here.";
+        public string Explanation => "Web.yaml holds the settings of Campertron's web UI (CampertronConsole --web). The web UI reads it when it starts: after you save, restart the web UI or its container. Without the file the web UI uses the defaults shown here.";
         // which source decides (the command line first; business-rules-settings §31)
-        public string Precedence => "The command line decides first: --listen sets where web mode listens, whatever networkListening says, and --port sets its port (8790 without it). passwordProtection, allowedHosts and trustedProxies are set only here.";
+        public string Precedence => "The command line decides first: --listen sets where the web UI listens, whatever Listen on the network says, and --port sets its port (8790 without it). Require a password, Allowed host names and Trusted reverse proxies are set only here.";
 
         // Whether the web UI that shows this form listens beyond this computer because of its command line (--listen):
         // then networkListening does not decide for it (WebAccessRule). Null in the desktop GUI and without --listen

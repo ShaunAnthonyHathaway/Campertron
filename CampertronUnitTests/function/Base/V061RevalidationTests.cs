@@ -178,7 +178,8 @@ namespace CampertronUnitTests.function.Base
             string Changes = Part(Now, "Changes on `master` since `v0.6.0`");
             Assert.That(Changes, Does.Contain("PR #241 (`facffbb`, merged as `1ab5632`); §GQ.")
                 .And.Contain("- **`v0.6.1`'s readiness revalidated after D189** (no new decision; the README's table of interfaces, the readiness, the notes' draft and the candidate plan, PR #241's completion; documents and tests): PR #242 (`d973994`, merged as `403966f`); §GR.")
-                .And.Contain("PR #243's in §GT; PR #244's in §GU; PR #245's is owed to the next record."));
+                .And.Contain("PR #244's in §GU; PR #245's in §GV; PR #246's is owed to the next record."));
+            Assert.That(PublicationTests.MovedGV("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #243's in §GT; PR #244's in §GU; PR #245's is owed to the next record."));
             Assert.That(PublicationTests.MovedGU("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #242's in §GS; PR #243's in §GT; PR #244's is owed to the next record."));
             Assert.That(PublicationTests.MovedGT("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #241's in §GR; PR #242's in §GS; PR #243's is owed to the next record."));
             Assert.That(PublicationTests.MovedGS("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #240's in §GQ; PR #241's in §GR; PR #242's is owed to the next record."));
@@ -197,13 +198,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGT("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GS |"), "until §GT");
             Assert.That(PublicationTests.MovedGT("The router's task routing: `v0.6.1`"), Does.Contain("§GQ (the Send step), §GR (revalidated); decisions"), "until §GT");
             Assert.That(PublicationTests.MovedGU("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GT |"), "until §GU");
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §GU |").And.Contain("its library, adapters and readiness; D189's Send step; its revalidation; candidate #242; D191)")
-                .And.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on"));
+            Assert.That(PublicationTests.MovedGV("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GU |"), "until §GV");
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §GV |").And.Contain("its library, adapters and readiness; D189's Send step; its revalidation; candidate #242; D191; D192)")
+                .And.Contain("New records take the next free label: decisions D193, technical debt TD-89, open questions #68, validation records §GW, §GX and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GU in `validation/`").And.Contain("A new record takes the next free label: §GV, §GW and so on; D192;")
+            Assert.That(History, Does.Contain("§BA to §GV in `validation/`").And.Contain("A new record takes the next free label: §GW, §GX and so on; D193;")
                 .And.Contain("| §GR, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-10 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GU."));
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D192").And.Not.Contain("| D192 |"), "the revalidation takes no decision (since §GU D191 is the last)");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D193").And.Not.Contain("| D193 |"), "the revalidation takes no decision (since §GV D192 is the last)");
         }
 
         // ---- record §GR ----

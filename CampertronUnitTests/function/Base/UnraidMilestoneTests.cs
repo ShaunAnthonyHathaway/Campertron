@@ -59,15 +59,15 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("the decisions UCA-D1 to UCA-D8, the template's design, persistence, network, secrets and Beam, native image updates, installed templates, the staged testing plan (its Phases A to G), the gates, the blocker classes, the open questions; since D188 the proven defect, the phases' state, the portal and the GitHub App; its evidence: records §GL, §GM | `unraid-ca-plan.md` |")
                 .And.Contain("| The Unraid Community Applications milestone (D184, D187: the template repository `campertron-unraid`, its template, its tests on Unraid, its submission, the documentation after it) | `unraid-ca-plan.md` (complete); `v0.6.1-plan.md`;")
-                .And.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on"));
+                .And.Contain("New records take the next free label: decisions D193, technical debt TD-89, open questions #68, validation records §GW, §GX and so on"));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D187 | The Unraid Community Applications milestone's read-only audit accepted, its scope locked and its eight decisions taken")
-                .And.Contain("[D187](history/decision-log-d181.md#d187)").And.Contain("A new decision takes the next free ID, D192").And.Contain("| D188 |").And.Contain("| D189 |").And.Contain("| D191 |").And.Not.Contain("| D192 |"));
+                .And.Contain("[D187](history/decision-log-d181.md#d187)").And.Contain("A new decision takes the next free ID, D193").And.Contain("| D188 |").And.Contain("| D189 |").And.Contain("| D191 |").And.Contain("| D192 |").And.Not.Contain("| D193 |"));
             Assert.That(D187(), Does.StartWith("**Decision:** **The Unraid Community Applications milestone's read-only audit is accepted, its scope is locked and its eight decisions are taken")
                 .And.Contain("A records decision only: it creates no repository, template or asset and tests nothing.").And.Contain("**Evidence:**").And.Contain("**Stated rationale:**"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GK | PR #235's completion (CI #547, the tested merge, merge, tree identity, post-merge CI #548, each identity in full)")
                 .And.Contain("| §GL, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | The Unraid Community Applications milestone's read-only audit and scope lock (D187, PR #236)")
-                .And.Contain("A new record takes the next free label: §GV, §GW and so on; D192;").And.Contain("decisions D1 to D191"));
+                .And.Contain("A new record takes the next free label: §GW, §GX and so on; D193;").And.Contain("decisions D1 to D192"));
             string Records = Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md");
             Assert.That(Records, Does.Contain("\n### GK. PR #235's completion: the site's update for `v0.6.0`, merged, deployed and checked live\n")
                 .And.Contain("\n### GL. The Unraid Community Applications milestone's read-only audit and scope lock (D187)\n").And.Contain("\n### GM. ").And.Contain("\n### GN. ").And.Contain("\n### GO. ").And.Not.Contain("\n### GP."));
@@ -170,7 +170,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("(line 592)").And.Contain("\"Docker update notification\" **Never check**, read and not changed").And.Contain("Not confirmed on the installed Unraid 7.4.1"));
             Assert.That(Before("Roadmap position: the Unraid milestone"), Does.Contain("Unraid finds a new image by comparing the installed image's digest with `latest`'s, on Check for Updates or its scheduled Docker update notification (on the audited server: Never check, observed and not changed)"),
                 "the current state's summary of it, until §GM; the plan keeps the rule");
-            Assert.That(Current(), Does.Contain("Unraid 7.4.1's own image-update and saved-template behavior (Phase E)"), "still untested");
+            // (until §GV the risk's words; since §GV shorter, the same item)
+            Assert.That(PublicationTests.MovedGV("Open risks: the Unraid milestone, also untested"), Does.Contain("Unraid 7.4.1's own image-update and saved-template behavior (Phase E)"), "untested until §GV");
+            Assert.That(Current(), Does.Contain("Unraid 7.4.1's image updates and saved templates;"), "still untested");
             // no text claims that updates are checked by themselves on that server, or that the schedule was or will be changed
             List<string> Claims = Matches(Statements(), @"\b(checks?|detects?) (for updates |new images )?automatically\b|\bschedule (was|is|has been|will be) (changed|set|enabled)\b|\b(changed|set|enabled) the (update-check |Docker update )?schedule\b|\bautomatic(ally)? (background )?(update )?checks? (run|runs|is on|are on)\b");
             Assert.That(Claims, Is.Empty, string.Join("\n", Claims));
@@ -349,7 +351,7 @@ namespace CampertronUnitTests.function.Base
             string[] Files = Directory.GetFiles(DocumentationTests.Repo(), "*", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj|node_modules|\\.git|\\.claude)/"))
                 .Select(F => Path.GetRelativePath(DocumentationTests.Repo(), F).Replace('\\', '/')).ToArray();
             Assert.That(Files.Where(F => Regex.IsMatch(F, @"(^|/)(ca_profile\.xml|templates/[^/]+\.xml|images/campertron\.png|campertron\.xml)$", Loose)), Is.Empty, "no template, profile or icon derivative");
-            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("There is no Unraid Community Applications template."));
+            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("Campertron is not yet listed in Unraid Community Applications."));
             Assert.That(Read("README.md"), Does.Not.Contain("Community Applications"));
             Assert.That(File.ReadAllText(DocumentationTests.Repo("site", "index.html")), Does.Not.Contain("Unraid"));
             // nothing of the milestone's later work is called done: Phase D to G, the submission, the listing or the milestone

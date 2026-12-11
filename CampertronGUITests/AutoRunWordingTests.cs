@@ -120,7 +120,7 @@ namespace CampertronGUITests
             Assert.That(Searches.HasNoFiles, Is.True);
             // D73: with outputTo Email the notice is the monitoring start's own check (no search file)
             Assert.That(Searches.FolderNoticeText, Is.EqualTo("Warning: " + CampertronLibrary.function.Base.ConfigValidation.NeedsEnabledSearch + " There is no search file: in the Searches tab, create one with New search, "
-                + "choose its campground, check Enabled (autoRun) and save it. Until then, email mode (outputTo: Email) refuses to start. Searches can still be edited, saved and run in the Results tab."));
+                + "choose its campground, check Enabled (autoRun) and save it. Until then, the monitoring with email refuses to start. Searches can still be edited, saved and run in the Results tab."));
             Assert.That(AutomationProperties.GetLiveSetting(Named<SearchesView>(Window, "SearchesContent").GetVisualDescendants().OfType<TextBlock>()
                 .Single(t => t.Name == "FolderNoticeText")), Is.EqualTo(AutomationLiveSetting.Polite));
             Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
@@ -133,14 +133,14 @@ namespace CampertronGUITests
             Searches.NewSearchName = "Trip";
             Searches.NewSearchCommand.Execute(null);
             Settle(Window);
-            Assert.That(Searches.NewSearchMessage, Is.EqualTo("Created Trip.yaml, a blank search: choose its campground, dates and number of people. It is not enabled "
-                + "(autoRun: false): the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
+            Assert.That(Searches.NewSearchMessage, Is.EqualTo("Created Trip.yaml, a blank search: choose its campground, dates and number of people. It is not enabled: "
+                + "the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
             TextBlock Message = In<TextBlock>(Named<SearchesView>(Window, "SearchesContent"), "NewSearchMessage");
             Assert.That(AutomationProperties.GetLiveSetting(Message), Is.EqualTo(AutomationLiveSetting.Polite), "the result is announced");
             SearchFileViewModel Trip = Searches.SelectedFile!;
             Assert.That(Trip.AutoRun.IsChecked, Is.False);
             Assert.That(Trip.ListDetails, Does.Contain(" · Not enabled · "));
-            Assert.That(Trip.ListAccessibleName, Does.EndWith(". The monitoring and the classic console's Search skip it; the Results tab runs it only when you select it."));
+            Assert.That(Trip.ListAccessibleName, Does.EndWith(". The monitoring and the classic console's Search skip it; Results runs it only when you select it."));
 
             Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
             Settle(Window);
@@ -181,9 +181,9 @@ namespace CampertronGUITests
             SearchFileViewModel File(string Name) => Searches.Files.Single(F => F.FileName == Name);
 
             Assert.That(File("Alpha.yaml").ListAccessibleName, Does.StartWith("Alpha.yaml, Alpha · Enabled (autoRun) · ").And.Not.Contain("Has errors")
-                .And.EndWith(". The monitoring and the classic console's Search run it, and the Results tab selects it by default."));
+                .And.EndWith(". The monitoring and the classic console's Search run it, and Results selects it by default."));
             Assert.That(File("Beta.yaml").ListAccessibleName, Does.StartWith("Beta.yaml, Beta · Not enabled · ")
-                .And.EndWith(". The monitoring and the classic console's Search skip it; the Results tab runs it only when you select it."));
+                .And.EndWith(". The monitoring and the classic console's Search skip it; Results runs it only when you select it."));
             Assert.That(File("Beta.yaml").ListAccessibleName, Does.Not.Contain("error").And.Not.Contain("can't"), "not enabled is not unusable");
             Assert.That(File("Broken.yaml").ListAccessibleName, Does.Contain(" · Enabled (autoRun) · ").And.Contain("Has errors")
                 .And.EndWith(". It has errors, so it can't be searched until they are fixed."));
@@ -200,11 +200,11 @@ namespace CampertronGUITests
             Assert.That(AutomationProperties.GetHelpText(Box), Is.EqualTo(AutoRunWording.Hint));
             Assert.That(AutoRunWording.Hint, Does.Contain("each time you choose Search in the classic console").And.Contain("at every check of the monitoring")
                 .And.Contain("selects enabled searches by default").And.Contain("runs one that is not enabled when you select it")
-                .And.Contain("doesn't make the GUI search by itself"));
+                .And.Contain("starts no search by itself"));
             Searches.SelectedFile = File("Beta.yaml");
             Settle(Window);
             Assert.That(AutomationProperties.GetHelpText(In<CheckBox>(Named<SearchesView>(Window, "SearchesContent"), "AutoRunCheckBox")),
-                Does.StartWith("Info: Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search."));
+                Does.StartWith("Info: Not enabled: the monitoring and the classic console's Search skip this search."));
 
             // the Results tab: the choice for the files that can run, the setting alone for the one that can't
             Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
@@ -231,7 +231,7 @@ namespace CampertronGUITests
             Settle(Window);
 
             Assert.That(AutomationProperties.GetHelpText(In<CheckBox>(Named<SearchesView>(Window, "SearchesContent"), "AutoRunCheckBox")),
-                Is.EqualTo("Info: Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The Results tab runs it only when you select it, "
+                Is.EqualTo("Info: Not enabled: the monitoring and the classic console's Search skip this search. The Results tab runs it only when you select it, "
                     + "and checks it there as an enabled search, so some warnings shown here are errors there."));
             // with outputTo Email (these folders'), the folder notice is the monitoring start's check and ends with the Results tab
             Assert.That(Searches.FolderNoticeText, Does.EndWith(" Searches can still be edited, saved and run in the Results tab."));
@@ -296,7 +296,7 @@ namespace CampertronGUITests
             Texts.AddRange(TextsOf(Named<SearchesView>(Window, "SearchesContent")));
             Tabs(Window).SelectedIndex = MainWindow.ResultsTabIndex;
             Settle(Window);
-            Assert.That(Row(ViewModel.Results!, "Alpha.yaml").Reason, Is.EqualTo("Save or revert the changes in the Searches tab first."));
+            Assert.That(Row(ViewModel.Results!, "Alpha.yaml").Reason, Is.EqualTo("Save or revert its changes in Searches first."));
             Texts.AddRange(TextsOf(Named<ResultsView>(Window, "ResultsContent")));
             Texts.AddRange(ViewModel.Results!.Searches.SelectMany(R => new[] { R.Details, R.ChoiceText, R.SettingText, R.CheckBoxName, R.HelpText, R.AccessibleName, R.Reason }));
             Alpha.RevertCommand.Execute(null);

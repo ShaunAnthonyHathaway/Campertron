@@ -144,4 +144,4 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 - The programs aren't code-signed, the macOS programs aren't notarized, and there are no installers.
 - What was run on each platform is uneven: see [Platform support](platforms.md#what-that-leaves-untested). No screen reader was part of the tests.
 - The container's Monitoring mode has no health check.
-- There is no Unraid Community Applications template.
+- Campertron is not yet listed in Unraid Community Applications. Until it is, install the container yourself as the [Docker guide](docker.md#unraid) describes.

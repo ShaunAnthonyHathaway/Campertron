@@ -549,7 +549,7 @@ namespace CampertronWebTests
             File.WriteAllText(FileOf(Host, "Email.yaml"), ValidEmail(Password));
             File.WriteAllText(FileOf(Host, "Trip.yaml"), SearchesPageTests.Search("First trip"));
             WebPage Ready = await Owner.Get(Address);
-            Assert.That(Ready.Text(), Does.Contain(GuidedSetupWording.NoGeneralYet).And.Contain("outputTo in General.yaml: not set yet"));
+            Assert.That(Ready.Text(), Does.Contain(GuidedSetupWording.NoGeneralYet).And.Contain("Output in General.yaml: not set yet"));
 
             //General.yaml with the user's unsaved changes on its settings page: never saved along
             WebPage General = await Owner.Get("/settings/general");
@@ -642,7 +642,7 @@ namespace CampertronWebTests
         [Test]
         public void TheWebUIsOwnWords_SayWhatTheTurnOnSavesThatSkippingMarksNothing_AndPromiseNoMessage()
         {
-            Assert.That(WebGuidedSetupWording.TurnOnHelp(GuidedSetupMethod.Ntfy), Does.Contain("saves outputTo: Ntfy in General.yaml and changes nothing else"));
+            Assert.That(WebGuidedSetupWording.TurnOnHelp(GuidedSetupMethod.Ntfy), Does.Contain("saves Output Ntfy in General.yaml and changes nothing else"));
             Assert.That(WebGuidedSetupWording.SkipHint, Does.Contain("marks nothing"));
             Assert.That(WebGuidedSetupWording.DoneText(GuidedSetupMethod.Email), Does.Contain("can't promise that a message arrives"));
             Assert.That(WebGuidedSetupWording.Host.GeneralUnsaved, Is.EqualTo(WebGuidedSetupWording.GeneralUnsaved), "the web UI's sentence in the shared orchestration");

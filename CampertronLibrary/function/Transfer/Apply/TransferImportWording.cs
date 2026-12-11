@@ -127,8 +127,8 @@ namespace CampertronLibrary.function.Transfer.Apply
 
         internal static string SecretImported(TransferSecretKind Secret) => Secret switch
         {
-            TransferSecretKind.SmtpPassword => "The SMTP password will be imported into a new file of Campertron's that only you can read, and Email.yaml's smtpPasswordFile will name it; Email.yaml's plain-text smtpPassword is never written.",
-            TransferSecretKind.NtfyToken => "ntfy's access token will be imported into a new file of Campertron's that only you can read, and Ntfy.yaml's tokenFile will name it.",
+            TransferSecretKind.SmtpPassword => "The SMTP password will be imported into a new file of Campertron's that only you can read, and Email.yaml will name it as the SMTP password file; no plain-text password is written into Email.yaml.",
+            TransferSecretKind.NtfyToken => "ntfy's access token will be imported into a new file of Campertron's that only you can read, and Ntfy.yaml will name it as the access token file.",
             _ => "ntfy's topic will be imported into Ntfy.yaml, which only you can read."
         };
 
@@ -138,8 +138,8 @@ namespace CampertronLibrary.function.Transfer.Apply
 
         internal static string SourceBefore(TransferImportSecretSource Source, TransferSecretKind Secret) => Source switch
         {
-            TransferImportSecretSource.File => Secret == TransferSecretKind.SmtpPassword ? "the file smtpPasswordFile named" : "the file tokenFile named",
-            TransferImportSecretSource.VariableOrPlainText => "Email.yaml's plain-text smtpPassword (or " + SmtpPassword.EnvironmentVariable + ", where it is set)",
+            TransferImportSecretSource.File => Secret == TransferSecretKind.SmtpPassword ? "the password file set before" : "the token file set before",
+            TransferImportSecretSource.VariableOrPlainText => "Email.yaml's plain-text password (or " + SmtpPassword.EnvironmentVariable + ", where it is set)",
             TransferImportSecretSource.VariableOrNone => (Secret == TransferSecretKind.SmtpPassword ? SmtpPassword.EnvironmentVariable : NtfyToken.EnvironmentVariable) + ", where it is set",
             _ => "Ntfy.yaml's topic"
         };
@@ -160,14 +160,14 @@ namespace CampertronLibrary.function.Transfer.Apply
         internal const string NtfyIncomplete = "ntfy stays incomplete after the import: Ntfy.yaml has no topic, so nothing is published to ntfy until you enter one.";
 
         internal static string OutputToResult(OutputType Output) => Output == OutputType.Email || Output == OutputType.Ntfy
-            ? $"outputTo will be {Output}. With it, CampertronConsole --monitor, --classic or started without a terminal, a container that starts it so, and the web UI at its start monitor by themselves; the desktop app and the interactive console monitor only after you select Start."
-            : $"outputTo will be {Output}. With it, no start of Campertron monitors.";
+            ? $"Output will be {Output}. With it, CampertronConsole --monitor, --classic or started without a terminal, a container that starts it so, and the web UI at its start monitor by themselves; the desktop app and the interactive console monitor only after you select Start."
+            : $"Output will be {Output}. With it, no start of Campertron monitors.";
 
         internal static string OutputToExcluded(OutputType Package, OutputType Kept, IEnumerable<ConfigDiagnostic> Findings) =>
-            $"outputTo's change to {Package} can't be applied, because the monitoring would refuse to start with it: {Findings_(Findings)} The rest of this settings package can be imported, and outputTo stays {Kept}.";
+            $"Output's change to {Package} can't be applied, because the monitoring would refuse to start with it: {Findings_(Findings)} The rest of this settings package can be imported, and Output stays {Kept}.";
 
         internal static string OutputToWarning(OutputType Output, IEnumerable<ConfigDiagnostic> Findings) =>
-            $"With outputTo: {Output}, the monitoring would refuse to start after the import: {Findings_(Findings)}";
+            $"With Output {Output}, the monitoring would refuse to start after the import: {Findings_(Findings)}";
 
         private static string Findings_(IEnumerable<ConfigDiagnostic> Findings) => string.Join(" ", Findings.Select(D => D.FileName + ": " + D.Message).Distinct());
 
@@ -175,7 +175,7 @@ namespace CampertronLibrary.function.Transfer.Apply
         {
             "An import changes saved files only, so nothing has to restart. The editors show the saved files again afterwards.",
             "A monitoring that is running keeps the settings it started with and reads the new ones when it next starts; the import starts, stops and restarts no monitoring.",
-            "The web UI decides at its own start whether it monitors, so a changed outputTo takes effect when it next starts."
+            "The web UI decides at its own start whether it monitors, so a changed Output takes effect when it next starts."
         };
 
         internal const string BackupWords = "Before anything is written, Campertron keeps a backup of every file the import replaces, without passwords or topic, in the settings folder (" + TransferBackupSet.FolderName + "); nothing reads it.";

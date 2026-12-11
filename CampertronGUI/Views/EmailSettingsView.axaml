@@ -67,7 +67,7 @@
 
 				<!-- D70: where email mode takes the password from, then the recommended password file -->
 				<StackPanel Name="PasswordSourcesPanel" Spacing="4">
-					<TextBlock Classes="fieldLabel" Text="Where email mode gets the SMTP password" AutomationProperties.HeadingLevel="2" />
+					<TextBlock Classes="fieldLabel" Text="Where the monitoring gets the SMTP password" AutomationProperties.HeadingLevel="2" />
 					<TextBlock Name="PasswordSourcesText" Classes="secondary body" Text="{Binding PasswordSources}" />
 					<!-- D182 (PS-04): whether the variable is set where the desktop GUI runs, yes or no only, never its value;
 					     the words are the shared SecretVariableWording's, as the interactive console and the web UI say them -->
@@ -85,9 +85,9 @@
 						<TextBox Name="SmtpPasswordFileBox" Text="{Binding SmtpPasswordFile.Text}" IsEnabled="{Binding SmtpPasswordFile.IsEditable}"
 						         PlaceholderText="the password file's full path"
 						         AutomationProperties.Name="{Binding SmtpPasswordFile.AccessibleName}" AutomationProperties.HelpText="{Binding SmtpPasswordFile.HelpText}" />
-						<Button Name="RemovePasswordFileButton" Grid.Column="1" Margin="8,0,0,0" Content="Remove smtpPasswordFile" Command="{Binding RemovePasswordFileCommand}"
-						        IsVisible="{Binding CanRemovePasswordFile}" AutomationProperties.Name="Remove smtpPasswordFile from Email.yaml"
-						        ToolTip.Tip="Remove smtpPasswordFile from Email.yaml when you save: email mode then uses CAMPERTRON_EMAIL_PASSWORD if it is set, else the plain-text password" />
+						<Button Name="RemovePasswordFileButton" Grid.Column="1" Margin="8,0,0,0" Content="Stop using the password file" Command="{Binding RemovePasswordFileCommand}"
+						        IsVisible="{Binding CanRemovePasswordFile}" AutomationProperties.Name="Stop using the SMTP password file"
+						        ToolTip.Tip="Takes the password file out of Email.yaml when you save (the file itself is not deleted): the monitoring then uses CAMPERTRON_EMAIL_PASSWORD if it is set, else the plain-text password" />
 					</Grid>
 					<views:SeverityBlock IsError="{Binding SmtpPasswordFile.IsError}">
 						<TextBlock Name="SmtpPasswordFileMessage" Classes="body" Text="{Binding SmtpPasswordFile.MessageText}" IsVisible="{Binding SmtpPasswordFile.HasMessage}" />

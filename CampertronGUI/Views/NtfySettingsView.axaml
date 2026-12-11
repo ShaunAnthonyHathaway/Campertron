@@ -21,8 +21,8 @@
 			<SelectableTextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding FilePath}" IsTabStop="False" />
 			<TextBlock Name="NtfyModeText" Classes="body" Text="{Binding ModeText}" AutomationProperties.LiveSetting="Polite" />
 			<TextBlock Name="NtfyModeHelp" Classes="secondary body" Text="{Binding ModeHelp}" />
-			<Button Name="ShowGeneralButton" Content="Choose outputTo in General.yaml" Command="{Binding ShowGeneralCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
-			        ToolTip.Tip="Show General.yaml, where outputTo is chosen (this editor never changes it)" />
+			<Button Name="ShowGeneralButton" Content="Choose Output in General.yaml" Command="{Binding ShowGeneralCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+			        ToolTip.Tip="Show General.yaml, where Output is chosen (this editor never changes it)" />
 		</StackPanel>
 		<views:SettingsFileStatusView Name="NtfyFileStatus" />
 		<Border Name="NtfyForm" Classes="card" IsVisible="{Binding !IsMissing}">
@@ -85,9 +85,9 @@
 						<TextBox Name="NtfyTokenFileBox" Text="{Binding TokenFile.Text}" IsEnabled="{Binding TokenFile.IsEditable}"
 						         PlaceholderText="optional: the token file's full path"
 						         AutomationProperties.Name="{Binding TokenFile.AccessibleName}" AutomationProperties.HelpText="{Binding TokenFile.HelpText}" />
-						<Button Name="RemoveTokenFileButton" Grid.Column="1" Margin="8,0,0,0" Content="Remove tokenFile" Command="{Binding RemoveTokenFileCommand}"
-						        IsVisible="{Binding CanRemoveTokenFile}" AutomationProperties.Name="Remove tokenFile from Ntfy.yaml"
-						        ToolTip.Tip="Remove tokenFile from Ntfy.yaml when you save: the monitoring then uses CAMPERTRON_NTFY_TOKEN if it is set, else no token" />
+						<Button Name="RemoveTokenFileButton" Grid.Column="1" Margin="8,0,0,0" Content="Stop using the token file" Command="{Binding RemoveTokenFileCommand}"
+						        IsVisible="{Binding CanRemoveTokenFile}" AutomationProperties.Name="Stop using the access token file"
+						        ToolTip.Tip="Takes the token file out of Ntfy.yaml when you save (the file itself is not deleted): the monitoring then uses CAMPERTRON_NTFY_TOKEN if it is set, else no token" />
 					</Grid>
 					<views:SeverityBlock IsError="{Binding TokenFile.IsError}">
 						<TextBlock Name="TokenFileMessage" Classes="body" Text="{Binding TokenFile.MessageText}" IsVisible="{Binding TokenFile.HasMessage}" />

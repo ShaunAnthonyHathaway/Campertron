@@ -499,7 +499,7 @@ namespace CampertronUnitTests.function.Forms
             {
                 "the email could not be sent: the SMTP server refused an address of the email (SMTP 550).",
                 "Check sendFromAddress and sendToAddressList in Email.yaml.",
-                "The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again.",
+                "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.",
                 "HOST: test the notification, then start."
             }));
             Assert.That(Lines.Last(), Is.EqualTo("stopped because a check failed: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));

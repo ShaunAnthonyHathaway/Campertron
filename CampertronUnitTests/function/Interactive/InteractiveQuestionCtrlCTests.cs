@@ -23,7 +23,7 @@ namespace CampertronUnitTests.function.Interactive
         private StringWriter Err = null!;
 
         private const string WebText = "passwordProtection: true\nnetworkListening: true\n";
-        private const string YesNo = "Require a password (passwordProtection)? [Y/n]: ";
+        private const string YesNo = "Require a password? [Y/n]: ";
         private const string FormMenu = "Choose a number from 1 to 6: ";
 
         // what the console writes, character by character, with the terminal's Ctrl+C mode at each (Mode, set by the test), and a

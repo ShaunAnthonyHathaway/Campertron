@@ -187,8 +187,8 @@ namespace CampertronUnitTests.function.Base
         public void NothingClaimsAnUnraidListing_APublishedV061_ACorrectedTemplate_ASubmission_OrAFinishedPhase()
         {
             // what the guides say instead
-            Assert.That(Under(Docker(), "Unraid"), Does.StartWith("\nThere is no Community Applications template. Add the container yourself:"));
-            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("- There is no Unraid Community Applications template."));
+            Assert.That(Under(Docker(), "Unraid"), Does.StartWith("\nCampertron is not yet listed in Unraid Community Applications. Until it is, add the container yourself:"));
+            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("- Campertron is not yet listed in Unraid Community Applications."));
             foreach ((string Claim, string Pattern, string Example) in FalseStates)
             {
                 // (the Unraid plan's design says what the template will publish; where the template stands is said elsewhere)
@@ -205,7 +205,9 @@ namespace CampertronUnitTests.function.Base
             // (from §GP until §GQ it said that no candidate existed; since §GQ candidate #240 is superseded, and still nothing is published)
             Assert.That(PublicationTests.MovedGQ("Roadmap position: the readiness assessed, none of it published"), Does.Contain("None of it is published: no candidate exists, `v0.6.0` stays the latest release and keeps the defect, `campertron-unraid` is unchanged and has no Beam port, the private Unraid validation and Phases D and E are pending, and no Community Applications submission occurred. D187's \"no product release\" and \"no Beam port\" are superseded.")
                 .And.Contain("**Its readiness is assessed** (§GP; `v0.6.1-readiness.md`): ready for a separately approved candidate dispatch, on the evidence of one Linux x64 computer:"));
-            Assert.That(Current, Does.Contain("None of it is published: `v0.6.0` stays the latest release and keeps the defect, `campertron-unraid` is unchanged and has no Beam port, the private Unraid validation and Phases D and E are pending, and no Community Applications submission occurred. D187's \"no product release\" and \"no Beam port\" are superseded.")
+            // (from §GU until §GV the sentence named `campertron-unraid` and the submission too; since §GV the milestone's own line says them)
+            Assert.That(PublicationTests.MovedGV("Roadmap position: candidate #242"), Does.Contain("None of it is published: `v0.6.0` stays the latest release and keeps the defect, `campertron-unraid` is unchanged and has no Beam port, the private Unraid validation and Phases D and E are pending, and no Community Applications submission occurred. D187's \"no product release\" and \"no Beam port\" are superseded."));
+            Assert.That(Current, Does.Contain("None of it is published: `v0.6.0` stays the latest release and keeps the defect; the private Unraid validation and Phases D and E are pending. D187's \"no product release\" and \"no Beam port\" are superseded.")
                 .And.Contain("**Candidate #242 is accepted with its personal tests' limits (D190, §GT) and superseded for the release** (D191, §GU; `v0.6.1-readiness.md`):")
                 .And.Contain("- **`v0.6.0`, Latest and immutable:**").And.Contain("No Community Applications submission occurred; the template still has no Beam port."));
             // (from §GT until §GU it said candidate #242 was accepted; since §GU it is superseded for the release, and still nothing is published)

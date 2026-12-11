@@ -67,7 +67,7 @@ namespace CampertronWeb
         internal const string FilesPart = "Files";
         internal const string KeptPart = "Kept from this computer";
         internal const string SecretsPart = "Secrets";
-        internal const string OutputToPart = "outputTo";
+        internal const string OutputToPart = "Output";
         internal const string WarningsPart = "Warnings";
         internal const string RefusalsPart = "Why it can't be applied";
         internal const string BackupPart = "Backup";
@@ -89,7 +89,7 @@ namespace CampertronWeb
         internal const string Busy = "Another export or import step is running in this web UI. Wait a moment for it to end, then try again; nothing was done.";
         internal const string Stale = "This page was out of date (the export or import moved on in another tab, or the page was sent again), so nothing was done. The page shows where it is now.";
         internal const string Expired = "The uploaded settings package and its preview were kept for 15 minutes only and are gone now; nothing was imported. Upload the settings package again to import it.";
-        internal const string ShuttingDown = "Nothing was done: web mode is stopping.";
+        internal const string ShuttingDown = "Nothing was done: the web UI is stopping.";
         // a step that ended with an exception the core does not expect: its kind only, never its message
         internal static string Unexpected(string Kind) => "This step stopped because of an unexpected error (" + Kind + "), so its result is not known. "
             + "Look at the settings before you try again.";

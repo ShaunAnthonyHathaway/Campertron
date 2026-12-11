@@ -306,7 +306,7 @@ namespace CampertronUnitTests.function.Base
             // port 8791; the guide's own tests are BeamContainerDocumentsTests'
             Assert.That(Beam, Does.Contain("Campertron publishes no port by itself").And.Contain("the container itself").And.Contain("--publish " + BeamNetwork.ContainerPort + ":" + BeamNetwork.ContainerPort));
             Assert.That(Docker, Does.Contain("1654").And.Contain("/config").And.Contain("/cache").And.Contain("linux/amd64").And.Contain("linux/arm64"));
-            Assert.That(Docker, Does.Contain("There is no Community Applications template"));
+            Assert.That(Docker, Does.Contain("Campertron is not yet listed in Unraid Community Applications"));
         }
 
         // ---- linux-arm: the maintainer's sentence, word for word ----

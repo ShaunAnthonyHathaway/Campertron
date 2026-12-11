@@ -72,7 +72,7 @@ namespace Campertron
         public const string FilesPart = "Files";
         public const string KeptPart = "Kept from this computer";
         public const string SecretsPart = "Secrets";
-        public const string OutputToPart = "outputTo";
+        public const string OutputToPart = "Output";
         public const string WarningsPart = "Warnings";
         public const string RefusalsPart = "Why it can't be applied";
         public const string BackupPart = "Backup";

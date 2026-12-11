@@ -400,9 +400,9 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Form.PasswordSources, Does.EndWith("This window reads the password from its source only to send a test email when you ask for one, and never shows it or copies it into Email.yaml."));
             Assert.That(Form.SmtpPasswordFile.Hint, Does.Contain("this window opens it only to send a test email when you ask for one, and never shows the password"));
             Assert.That(Settings().Ntfy.TokenFile.Hint, Does.Contain("this window reads the token only to send a test notification when you ask for one"));
-            Assert.That(Settings().Ntfy.ModeHelp, Does.StartWith("The classic console's Search, HtmlFile and the desktop GUI's Results tab need no notification provider."));
+            Assert.That(Settings().Ntfy.ModeHelp, Does.StartWith("Searches you run yourself (Results, and the classic console's Search) need no notification provider."));
             Assert.That(Form.Test.Explanation, Does.Contain("The password is read only when you press the button, for this one email; it is never shown, kept or written.")
-                .And.Contain("records nothing in Camp.History and does not start, stop or change the monitoring"));
+                .And.Contain("marks nothing as notified and does not start, stop or change the monitoring"));
         }
 
         [Test]

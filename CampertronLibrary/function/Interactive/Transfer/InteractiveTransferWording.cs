@@ -81,7 +81,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
         internal const string FilesHeading = "Files";
         internal const string KeptHeading = "Kept from this computer";
         internal const string SecretsPreviewHeading = "Secrets";
-        internal const string OutputToHeading = "outputTo";
+        internal const string OutputToHeading = "Output";
         internal const string WarningsHeading = "Warnings";
         internal const string RefusalsHeading = "Why it can't be applied";
         internal const string BackupHeading = "Backup";

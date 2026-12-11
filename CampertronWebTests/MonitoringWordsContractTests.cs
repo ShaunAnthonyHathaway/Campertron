@@ -100,7 +100,7 @@ namespace CampertronWebTests
 
         private static readonly DateTime At = new DateTime(2026, 11, 23, 14, 5, 0);
         private const string Stopping = "Stopping: a check that is searching ends at its next step and sends nothing; a check that is sending finishes its notifications and records them first…";
-        private const string Undelivered = "The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again.";
+        private const string Undelivered = "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.";
         private const string NotificationFix = "The monitoring does not start again by itself: fix the problem (the settings pages send a test email and a test notification), then select Start.";
         private const string NothingDone = "Nothing was searched or sent.";
 
@@ -126,7 +126,7 @@ namespace CampertronWebTests
             var Expected = new Dictionary<string, string>
             {
                 ["Heading"] = "Monitoring",
-                ["Intro"] = "The monitoring checks the Enabled (autoRun) search files every minute and notifies new openings by email or ntfy, as outputTo in General.yaml says (Email or Ntfy), exactly as CampertronConsole's email and ntfy mode do: openings it notified are recorded in Camp.History and notified again only after a check has seen them unavailable. It belongs to this web UI, not to a browser: it goes on when you sign out or close the page, until it is stopped, a check fails or web mode stops, and it starts by itself when web mode starts.",
+                ["Intro"] = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email or ntfy, as Output in General.yaml says. It notifies an opening once, and again only after a check has seen it unavailable. It belongs to this web UI, not to a browser: it goes on when you sign out or close the page, until it is stopped, a check fails or the web UI stops, and it starts by itself when the web UI starts.",
                 ["LiveIntro"] = "While the monitoring runs, this page shows its status as it goes, in a browser that runs the web UI's own script; Show the latest status shows the page as it is now.",
                 ["LiveManual"] = "Select Show the latest status to see how the monitoring is going.",
                 ["LiveUpdating"] = "This page updates by itself while the monitoring runs. Last update: {time}.",
@@ -142,18 +142,18 @@ namespace CampertronWebTests
                 ["StartLabel"] = "Start",
                 ["StopLabel"] = "Stop",
                 ["RestartLabel"] = "Restart",
-                ["StartHelp"] = "Start reads General.yaml, Email.yaml, Ntfy.yaml and the search files now and checks them as email and ntfy mode's start does; then the monitoring checks the Enabled (autoRun) searches every minute.",
-                ["StopHelp"] = "Stop ends the monitoring until you start it again or web mode starts again: it saves nothing. A check that is searching ends at its next step and sends nothing; a check that is sending finishes its notifications and records them in Camp.History first.",
+                ["StartHelp"] = "Start reads your settings and search files now and checks them; then the monitoring checks the Enabled (autoRun) searches every minute.",
+                ["StopHelp"] = "Stop ends the monitoring until you start it again or the web UI starts again: it saves nothing. A check that is searching ends at its next step and sends nothing; a check that is sending finishes sending its notifications first.",
                 ["RestartHelp"] = "Restart stops the monitoring and starts it again, so that it reads the settings and the search files again.",
                 ["StartUnavailableRunning"] = "Start is unavailable while the monitoring runs: stop or restart it instead.",
                 ["StopUnavailableIdle"] = "Stop and Restart are available while the monitoring runs.",
                 ["UnavailableBusy"] = "Start, Stop and Restart are unavailable while the monitoring is starting or stopping, and available again once it has.",
-                ["UnavailableShuttingDown"] = "Start, Stop and Restart are unavailable: web mode is stopping.",
+                ["UnavailableShuttingDown"] = "Start, Stop and Restart are unavailable: the web UI is stopping.",
                 ["RestartUnavailableCooldown"] = "Restart is unavailable until then, because it starts the monitoring again.",
                 ["FilesChanged"] = "The search files changed since the monitoring started. It checks the searches it read when it started: select Restart to read them again.",
                 ["LastCheckHeading"] = "The last check",
                 ["NoCheckYet"] = "No check has finished since the monitoring started.",
-                ["LastCheckNote"] = "These are the new openings of the monitoring's last check: the openings it found that are not in Camp.History, which it notifies. An opening it notified is not shown or notified again while it stays available; once a check has seen it unavailable, it is notified again when it becomes available again. A stay of several nights is shown whole when any of its nights is new. They are the monitoring's own: the results page shows only the searches you run there, and neither replaces the other. Availability may have changed since then: the booking page shows what is available now.",
+                ["LastCheckNote"] = "These are the new openings of the monitoring's last check, the ones it notified. An opening it notified is not shown or notified again while it stays available; once a check has seen it unavailable, it is notified again when it becomes available again. A stay of several nights is shown whole when any of its nights is new. They are the monitoring's own: the results page shows only the searches you run there, and neither replaces the other. Availability may have changed since then: the booking page shows what is available now.",
                 ["NoNewOpening"] = "No new opening for this search at this check.",
                 ["ResultsOfName"] = "Searches of the last check",
                 ["NoNewOpeningShort"] = "no new opening",
@@ -161,7 +161,7 @@ namespace CampertronWebTests
                 ["BusyText"] = "Nothing was done: the monitoring is starting or stopping. Try again once it has.",
                 ["AlreadyRunningText"] = "Nothing was started: the monitoring is already running.",
                 ["NotRunningText"] = "Nothing was stopped: the monitoring is not running.",
-                ["ShuttingDownText"] = "Nothing was done: web mode is stopping.",
+                ["ShuttingDownText"] = "Nothing was done: the web UI is stopping.",
                 ["UnavailablePaused"] = "Start, Stop and Restart are unavailable while the campground data is refreshed (Settings > System). They are available again when the refresh has finished.",
                 ["PausedText"] = "Nothing was done: the campground data is being refreshed (Settings > System). The monitoring is paused until the refresh has finished.",
                 ["StartedLabel"] = "Started",
@@ -171,7 +171,7 @@ namespace CampertronWebTests
                 ["NextCheckLabel"] = "Next check",
                 ["NoFinishedCheck"] = "None yet",
                 ["AfterRefreshNote"] = " (again after the campground data's refresh)",
-                ["StartedWithHost"] = " (when web mode started)",
+                ["StartedWithHost"] = " (when the web UI started)",
             };
             Assert.That(FixedWords(), Is.EqualTo(Expected));
         }
@@ -183,7 +183,7 @@ namespace CampertronWebTests
             MonitoringStatus Started = new MonitoringStatus { State = MonitoringState.Waiting, StartedAt = At, CheckNumber = 3, LastCheckAt = At.AddMinutes(2), Searches = 2 };
             MonitoringStart Own = new MonitoringStart(2, true, MonitoringStartProblem.None, Array.Empty<string>(), At, false, 2, "Email");
             Assert.That(StartedText(View(Started, LastStart: Own)), Is.EqualTo("2026-11-23 14:05"));
-            Assert.That(StartedText(View(Started, LastStart: Own with { WithHost = true })), Is.EqualTo("2026-11-23 14:05 (when web mode started)"));
+            Assert.That(StartedText(View(Started, LastStart: Own with { WithHost = true })), Is.EqualTo("2026-11-23 14:05 (when the web UI started)"));
             Assert.That(StartedText(View(Started, LastStart: Own with { AfterRefresh = true })), Is.EqualTo("2026-11-23 14:05 (again after the campground data's refresh)"));
             Assert.That(StartedText(View(Started, LastStart: Own with { Generation = 1, WithHost = true })), Is.EqualTo("2026-11-23 14:05"), "an earlier start's note is not this one's");
             Assert.That(SearchesText(2), Is.EqualTo("2 (the Enabled (autoRun) searches it read when it started)"));
@@ -213,7 +213,7 @@ namespace CampertronWebTests
                 ("failed", View(Stopped, LastEnd: new MonitoringEnd(2, true, false, new[] { "x" }, At)), "Not running: it stopped at 2026-11-23 14:05 because a check failed. It does not start again by itself."),
                 ("stopped", View(Stopped, LastEnd: new MonitoringEnd(2, false, false, Array.Empty<string>(), At)), "Not running: it was stopped at 2026-11-23 14:05. It does not start again by itself: select Start to start it again."),
                 ("an earlier monitoring's end", View(Stopped, LastEnd: new MonitoringEnd(1, true, false, new[] { "x" }, At)), "Not running."),
-                ("refused with the host", View(Idle, LastStart: Start(2, false, true)), "Not running: it did not start when web mode started."),
+                ("refused with the host", View(Idle, LastStart: Start(2, false, true)), "Not running: it did not start when the web UI started."),
                 ("refused on request", View(Idle, LastStart: Start(2, false, false)), "Not running: the last start did not start it."),
                 ("an earlier refusal", View(Idle, LastStart: Start(1, false, true)), "Not running."),
                 ("started, no end yet", View(Stopped, LastStart: Start(2, true, false)), "Not running."),
@@ -230,7 +230,7 @@ namespace CampertronWebTests
         {
             const string Running = "Start is unavailable while the monitoring runs: stop or restart it instead.";
             const string Busy = "Start, Stop and Restart are unavailable while the monitoring is starting or stopping, and available again once it has.";
-            Assert.That(Unavailable(View(Waiting, ShuttingDown: true)), Is.EqualTo("Start, Stop and Restart are unavailable: web mode is stopping."));
+            Assert.That(Unavailable(View(Waiting, ShuttingDown: true)), Is.EqualTo("Start, Stop and Restart are unavailable: the web UI is stopping."));
             Assert.That(Unavailable(View(Waiting, Paused: true)), Is.EqualTo("Start, Stop and Restart are unavailable while the campground data is refreshed (Settings > System). They are available again when the refresh has finished."));
             Assert.That(Unavailable(View(Idle, MonitoringBusy.Starting)), Is.EqualTo(Busy));
             Assert.That(Unavailable(View(Status(MonitoringState.Waiting, 1, true))), Is.EqualTo(Busy));
@@ -245,7 +245,7 @@ namespace CampertronWebTests
             Assert.That(OutcomeText(MonitoringOutcome.NotRunning, null), Is.EqualTo("Nothing was stopped: the monitoring is not running."));
             Assert.That(OutcomeText(MonitoringOutcome.CoolingDown, null), Is.EqualTo("Nothing was started: recreation.gov limited Campertron's requests a few minutes ago."));
             Assert.That(OutcomeText(MonitoringOutcome.CoolingDown, "Start is available again in 4 minutes."), Is.EqualTo("Nothing was started: Start is available again in 4 minutes."));
-            Assert.That(OutcomeText(MonitoringOutcome.ShuttingDown, null), Is.EqualTo("Nothing was done: web mode is stopping."));
+            Assert.That(OutcomeText(MonitoringOutcome.ShuttingDown, null), Is.EqualTo("Nothing was done: the web UI is stopping."));
             Assert.That(OutcomeText(MonitoringOutcome.PausedForRefresh, null), Is.EqualTo("Nothing was done: the campground data is being refreshed (Settings > System). The monitoring is paused until the refresh has finished."));
         }
 
@@ -284,11 +284,11 @@ namespace CampertronWebTests
                 "Enter the SMTP server, its port, the sender and at least one recipient in Settings > Email.yaml and save it, then select Start.",
                 NothingDone
             }));
-            Assert.That(NoCacheFolder("ntfy mode"), Is.EqualTo(new[] { "ntfy mode can't start: Campertron couldn't find its cache folder.", "Restart web mode.", NothingDone }));
+            Assert.That(NoCacheFolder("ntfy mode"), Is.EqualTo(new[] { "ntfy mode can't start: Campertron couldn't find its cache folder.", "Restart the web UI or its container.", NothingDone }));
             Assert.That(NoCampgroundData("email mode"), Is.EqualTo(new[]
             {
                 "email mode can't start: Campertron couldn't read its campground data, so it can't prepare the searches' campsite details.",
-                "Restart web mode; if that does not help, check that the settings folder can be written.",
+                "Restart the web UI or its container; if that does not help, check that the settings folder can be written.",
                 NothingDone
             }));
 
@@ -382,7 +382,7 @@ namespace CampertronWebTests
             Assert.That(Failure(new AggregateException(new InvalidOperationException("detail")), false), Is.EqualTo(new[]
             {
                 "an unexpected problem stopped the monitoring (InvalidOperationException).",
-                "What a provider delivered before it is recorded in Camp.History; nothing else is.",
+                "What was delivered before it is marked as notified; nothing else is.",
                 "The monitoring does not start again by itself: select Start to start it again."
             }));
         }

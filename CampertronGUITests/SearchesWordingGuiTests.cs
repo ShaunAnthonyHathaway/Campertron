@@ -121,7 +121,7 @@ namespace CampertronGUITests
             Searches.NewSearch();
             Dispatcher.UIThread.RunJobs();
             Assert.That(Searches.NewSearchMessage, Is.EqualTo("Created Desktop weekends.yaml, a blank search: choose its campground, dates and number of people. "
-                + "It is not enabled (autoRun: false): the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
+                + "It is not enabled: the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
             Window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
             Assert.That(View.GetVisualDescendants().OfType<TextBlock>().Select(T => T.Text ?? string.Empty).Where(T => T.Contains("Results menu", StringComparison.Ordinal)), Is.Empty);

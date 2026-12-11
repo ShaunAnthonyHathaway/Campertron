@@ -142,7 +142,7 @@ namespace CampertronUnitTests.function.Forms
             // a file with unsaved changes in the Searches form can't be searched until they are saved or reverted
             Unsaved.Add("Charlie.yaml");
             Assert.That(Rescan(Rows, false, out _), Is.EqualTo(new[] { "Charlie.yaml" }));
-            Assert.That(Rows.Rows[2].Reason, Is.EqualTo("Save or revert the changes in the Searches tab first."));
+            Assert.That(Rows.Rows[2].Reason, Is.EqualTo("Save or revert its changes in Searches first."));
             Assert.That(Rows.Rows[2].IsRunnable, Is.False);
 
             // the three commands: enabled and runnable, everything runnable, nothing
@@ -458,7 +458,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Canceled.MonthsText, Is.EqualTo("No month was searched."));
             Assert.That(Canceled.EmptyText, Is.EqualTo("The search was canceled before it found anything. Months not checked are not shown as without availability."));
 
-            Assert.That(new ResultSearchViewModel(Result(SearchState.Skipped, Array.Empty<SearchOpening>()), false).StatusText, Is.EqualTo("Not searched: no campground is set (campgroundID)"));
+            Assert.That(new ResultSearchViewModel(Result(SearchState.Skipped, Array.Empty<SearchOpening>()), false).StatusText, Is.EqualTo("Not searched: no campground is set"));
             Assert.That(new ResultSearchViewModel(Result(SearchState.Invalid, Array.Empty<SearchOpening>()), false).StatusText, Is.EqualTo("Not searched: the file can't be searched"));
             Assert.That(new ResultSearchViewModel(Result(SearchState.Failed, Array.Empty<SearchOpening>()), false).StatusText, Is.EqualTo("Failed: no month could be checked"));
 

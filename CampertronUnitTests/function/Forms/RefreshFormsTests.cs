@@ -48,7 +48,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(RefreshRules.CanBegin(true, false, false, true, true), Is.False);
 
             Assert.That(RefreshRules.UnavailableReason(Running: false, FollowingUp: false, PathsAvailable: true, SearchRunning: true),
-                Is.EqualTo("Unavailable while a search runs in the Results tab. Refresh the campground data when the search has finished."));
+                Is.EqualTo("Unavailable while a search runs in Results. Refresh the campground data when the search has finished."));
             Assert.That(RefreshRules.UnavailableReason(false, false, false, true),
                 Is.EqualTo("Campertron couldn't find its cache folder, so it can't refresh the campground data. Restart Campertron."), "the folders first");
             Assert.That(RefreshRules.UnavailableReason(true, false, false, true), Is.Null, "while a refresh runs the card shows its progress instead");

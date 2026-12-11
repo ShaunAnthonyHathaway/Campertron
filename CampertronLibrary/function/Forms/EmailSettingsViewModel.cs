@@ -33,17 +33,17 @@ namespace CampertronLibrary.function.Forms
             SmtpUsername = new TextSettingField("smtpUsername", "_User name", "The user name Campertron signs in with.");
             //D70: the password file's path, the recommended source; the file itself is never opened here
             SmtpPasswordFile = new TextSettingField(PasswordFileKey, "SMTP password fi_le (recommended)",
-                "The full path of a file that holds only the SMTP password, such as /run/secrets/smtp_password (a Docker secret) or a file only you can read. Email mode reads it when it starts; this window opens it only to send a test email when you ask for one, and never shows the password. Clear the box to remove smtpPasswordFile from Email.yaml.");
+                "The full path of a file that holds only the SMTP password, such as /run/secrets/smtp_password (a Docker secret) or a file only you can read. The monitoring reads it when it starts; this window opens it only to send a test email when you ask for one, and never shows the password. Clear the box to stop using a password file.");
             //the password field shows and edits smtpPassword only: a password from smtpPasswordFile or CAMPERTRON_EMAIL_PASSWORD
             //(D66) is never read here, never shown and never written into Email.yaml; the validation's notices say which applies
             SmtpPassword = new TextSettingField("smtpPassword", "Pass_word (plain text)",
-                "The password stored as plain text in Email.yaml. Email mode uses it only when Email.yaml has no smtpPasswordFile and CAMPERTRON_EMAIL_PASSWORD is not set. Setting the password file does not change or clear it: clear it yourself once the password file works.",
+                "The password stored as plain text in Email.yaml. The monitoring uses it only when no password file is set and CAMPERTRON_EMAIL_PASSWORD is not set. Setting the password file does not change or clear it: clear it yourself once the password file works.",
                 IsSecret: true);
             SendFromAddress = new TextSettingField("sendFromAddress", "_From address", "The address the results are sent from.");
             RemovePasswordFileCommand = new RelayCommand(RemovePasswordFile, () => CanRemovePasswordFile);
             //D71: an empty row is ignored (never written), the others are written without the spaces around them; email mode
             //needs at least one recipient, and an address that is not valid blocks Save in every output
-            Recipients = new ListSettingField(RecipientsKey, "_Recipients (sendToAddressList)", "Email mode sends the new results to each of these addresses.",
+            Recipients = new ListSettingField(RecipientsKey, "_Recipients", "The addresses the results are sent to.",
                 "recipient", "An email address the results are sent to.", "One email address per row. Empty rows are ignored.");
             Add(SmtpServer);
             Add(SmtpPort);
@@ -79,10 +79,10 @@ namespace CampertronLibrary.function.Forms
 
         // D70: where email mode takes the SMTP password from (SmtpPassword's order, business-rules-settings §27)
         public string PasswordSources =>
-            "Email mode takes the SMTP password from the first of these that is set up, and never falls back to the next one when it can't be used:\n" +
-            "1. The SMTP password file (smtpPasswordFile), recommended: the password stays out of Email.yaml.\n" +
+            "The monitoring takes the SMTP password from the first of these that is set up, and never falls back to the next one when it can't be used:\n" +
+            "1. The SMTP password file, recommended: the password stays out of Email.yaml.\n" +
             "2. The environment variable CAMPERTRON_EMAIL_PASSWORD, set where the monitoring runs; it can't be set here. Whoever can inspect that process, its service manager or its container (for example with docker inspect) may see it.\n" +
-            "3. The plain-text password (smtpPassword), stored in Email.yaml.\n" +
+            "3. The plain-text password, stored in Email.yaml.\n" +
             "This window reads the password from its source only to send a test email when you ask for one, and never shows it or copies it into Email.yaml.";
 
         // The plain-text password's state in words, for a UI that never shows it back (the web UI, D82: write-only, Replace
@@ -121,10 +121,10 @@ namespace CampertronLibrary.function.Forms
         public RelayCommand RemovePasswordFileCommand { get; }
 
         public string OutputExplanation => _OutputShown
-            ? "outputTo is Email, so these settings are needed: problems block saving."
+            ? "Output is Email, so these settings are needed: problems block saving."
             : _OutputSaved
-            ? "outputTo is Email in the saved General.yaml, so these settings are needed until you save another outputTo there: problems block saving."
-            : "These settings are used only when outputTo is Email; until then a missing setting is a warning, but a value that is not valid still blocks saving.";
+            ? "Output is Email in the saved General.yaml, so these settings are needed until you save another Output there: problems block saving."
+            : "These settings are used only when Output is Email; until then a missing setting is a warning, but a value that is not valid still blocks saving.";
 
         // General.yaml's outputTo: Email as the General editor shows it (Shown) and as General.yaml has it on disk (Saved).
         // D71: either one makes what sending needs an error, so a save here never leaves an Email.yaml that the saved or the

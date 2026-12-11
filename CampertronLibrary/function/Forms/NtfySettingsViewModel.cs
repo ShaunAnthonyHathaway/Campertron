@@ -33,13 +33,13 @@ namespace CampertronLibrary.function.Forms
         internal NtfySettingsViewModel(ConfigEditSession<NtfyConfig> Session) : base(Session)
         {
             Enabled = new BoolSettingField("enabled", "_Enabled: send new openings with ntfy",
-                "On: the unattended monitoring (outputTo: Ntfy, or outputTo: Email) also sends each search's new openings to your ntfy topic. Off: it sends nothing to ntfy; the other settings below are kept.");
+                "On: the monitoring sends each search's new openings to your ntfy topic (with Output Ntfy, or alongside the emails with Output Email). Off: it sends nothing to ntfy; the other settings below are kept.");
             Server = new TextSettingField("server", "Ser_ver",
                 "The ntfy server's address only: https://ntfy.sh or your own server, such as https://ntfy.example.net:8443, without a path, topic, user name or password. Use https: with http the topic, the token and every message cross the network unencrypted.");
             Topic = new TextSettingField("topic", "_Topic",
                 "The topic Campertron publishes to and you subscribe to in the ntfy app: letters, digits, - and _, up to 64 characters. On a server without access control the topic works like a password: anyone who knows it can read your notifications, so choose a long random one. It is shown only here, never in a message, the current configuration or a log.");
             TokenFile = new TextSettingField(TokenFileKey, "Access token f_ile (optional)",
-                "The full path of a file that holds only an ntfy access token, such as /run/secrets/ntfy_token, for a server or topic that needs one. The monitoring reads the file when it starts; this window reads the token only to send a test notification when you ask for one, never shows it, and Ntfy.yaml never holds the token. Without tokenFile the monitoring uses the environment variable CAMPERTRON_NTFY_TOKEN if it is set where it runs (set it there), else no token.");
+                "The full path of a file that holds only an ntfy access token, such as /run/secrets/ntfy_token, for a server or topic that needs one. The monitoring reads the file when it starts; this window reads the token only to send a test notification when you ask for one, never shows it, and Ntfy.yaml never holds the token. Without a token file the monitoring uses the environment variable CAMPERTRON_NTFY_TOKEN if it is set where it runs (set it there), else no token.");
             Priority = new ChoiceSettingField("priority", "_Priority", "How noticeable the notification is on your phone or desktop.");
             Tags = new ListSettingField(TagsKey, "T_ags (optional)",
                 "ntfy tags, each 1 to 64 letters, digits, _, + or -. A tag that is an emoji short code, such as tent, shows as that emoji. Without the tags setting Campertron sends tent.",
@@ -114,23 +114,23 @@ namespace CampertronLibrary.function.Forms
                 bool On = Enabled.IsChecked;
                 if (_Output != OutputType.Ntfy && _SavedOutput == OutputType.Ntfy)
                 {
-                    return "outputTo is Ntfy in the saved General.yaml, which needs ntfy until you save another outputTo there, so its problems block saving.";
+                    return "Output is Ntfy in the saved General.yaml, which needs ntfy until you save another Output there, so its problems block saving.";
                 }
                 return _Output switch
                 {
                     OutputType.Ntfy => On
-                        ? "outputTo is Ntfy: the unattended monitoring sends new openings with ntfy only. ntfy is required, so its problems block saving."
-                        : "outputTo is Ntfy, which needs ntfy: turn Enabled on, or choose another outputTo in General.yaml. ntfy is required, so its problems block saving.",
+                        ? "Output is Ntfy: the monitoring sends new openings with ntfy only. ntfy is required, so its problems block saving."
+                        : "Output is Ntfy, which needs ntfy: turn Enabled on, or choose another Output in General.yaml. ntfy is required, so its problems block saving.",
                     OutputType.Email => On
-                        ? "outputTo is Email: the unattended monitoring sends emails and, while Enabled is on, ntfy notifications too."
-                        : "outputTo is Email: the unattended monitoring sends emails only, because Enabled is off.",
-                    _ => "outputTo is " + (_Output?.ToString() ?? "not known") + ": nothing is sent. ntfy is used only by the unattended monitoring, with outputTo: Ntfy (ntfy only) or outputTo: Email (email, and ntfy while Enabled is on).",
+                        ? "Output is Email: the monitoring sends emails and, while Enabled is on, ntfy notifications too."
+                        : "Output is Email: the monitoring sends emails only, because Enabled is off.",
+                    _ => "Output is " + (_Output?.ToString() ?? "not known") + ": nothing is sent. ntfy is used only by the monitoring, with Output Ntfy (ntfy only) or Email (email, and ntfy while Enabled is on).",
                 };
             }
         }
 
         // fixed text: where ntfy applies and when a change takes effect
-        public string ModeHelp => "The classic console's Search, HtmlFile and the desktop GUI's Results tab need no notification provider. The unattended monitoring reads Ntfy.yaml once, when it starts: after you save, restart it or its container. This editor never changes outputTo; choose it in General.yaml.";
+        public string ModeHelp => "Searches you run yourself (Results, and the classic console's Search) need no notification provider. The monitoring reads Ntfy.yaml once, when it starts: after you save, restart it or its container. This editor never changes Output; choose it in General.yaml.";
 
         // General.yaml's outputTo as the General editor shows it, and as General.yaml has it on disk (Saved). With Ntfy in
         // either, ntfy is required (D71), so a save here never leaves a Ntfy.yaml that the saved or the shown outputTo: Ntfy

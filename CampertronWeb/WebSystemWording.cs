@@ -20,13 +20,13 @@ namespace CampertronWeb
         // the confirmation, after the shared words: what the refresh does to the rest of the web UI and what follows it here
         internal const string ConfirmationAfter = "While it runs, no search can be started on the results page, and the monitoring, if it runs, pauses: it starts again by itself when the refresh has finished. "
             + "The refresh belongs to this web UI, not to this browser: it goes on if you sign out or close the page. "
-            + "This web UI can't restart itself: after a successful refresh, restart web mode (in a container, restart the container) so that every page uses the new data.";
+            + "This web UI can't restart itself: after a successful refresh, restart the web UI (in a container, restart the container) so that every page uses the new data.";
         // after an installed refresh: the web UI reloads nothing (D61) and can't restart (D84)
-        internal const string RestartNote = "Restart web mode (in a container, restart the container) so that every page uses the new data: until then the searches and results pages "
+        internal const string RestartNote = "Restart the web UI (in a container, restart the container) so that every page uses the new data: until then the searches and results pages "
             + "may still list the campgrounds they read before. This web UI can't restart itself.";
         internal const string MonitoringResumed = "The monitoring was paused for the refresh and has been started again; the monitoring page shows how it goes.";
         internal const string Pausing = RefreshWording.PausingMonitoring;
-        internal const string UnavailableShuttingDown = "Unavailable: web mode is stopping.";
+        internal const string UnavailableShuttingDown = "Unavailable: the web UI is stopping.";
         internal const string LastResultHeading = "The last refresh";
 
         // The theme (D110): the shared words (ThemeWording) and what only the web UI says: System follows the browser, the
@@ -52,7 +52,7 @@ namespace CampertronWeb
             WebRefreshOutcome.SearchRunning => "Nothing was started: " + RefreshWording.SearchRunningReason,
             WebRefreshOutcome.NoFolders => "Nothing was started: " + RefreshWording.NoFoldersReason,
             WebRefreshOutcome.TooLate => "Nothing was canceled: the refresh had already reached the installation, so it finishes. " + RefreshWording.FinishingText,
-            WebRefreshOutcome.ShuttingDown => "Nothing was done: web mode is stopping.",
+            WebRefreshOutcome.ShuttingDown => "Nothing was done: the web UI is stopping.",
             WebRefreshOutcome.ImportApplying => "Nothing was started: " + RefreshWording.ImportApplyingReason,
             _ => null
         };
