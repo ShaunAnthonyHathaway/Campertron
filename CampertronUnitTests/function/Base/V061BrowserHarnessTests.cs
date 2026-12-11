@@ -8,7 +8,9 @@ namespace CampertronUnitTests.function.Base
     // dispatch until its tests-only correction is merged and its own post-merge CI passes in both jobs at attempt 1; record §GW
     // holds PR #246's completion, #244's failure, the investigation, the correction, its controls and the text it moved out of the
     // core; the harness reads a log cut in its end and keeps TD-83's rule; the current state, the readiness and the plans say so and
-    // claim nothing gated; and the core keeps its headroom. Read-only; nothing is run, fetched or written.
+    // claim nothing gated; and the core keeps its headroom. Since record §GX TD-89 is resolved and its record history: what this
+    // class read as current until §GX it reads where §GX moved it (`PublicationTests.MovedGX`, `history/technical-debt.md`), and
+    // "TD-89 is resolved" is a false claim only of the text written before §GX. Read-only; nothing is run, fetched or written.
     public class V061BrowserHarnessTests
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline;
@@ -44,6 +46,9 @@ namespace CampertronUnitTests.function.Base
         private static List<string> Claims(string Text) =>
             FalseClaims.Where(C => Regex.IsMatch(Text, C.Pattern, Loose)).Select(C => C.What).ToList();
 
+        // the same rules for a text written since §GX, where TD-89 is resolved
+        private static List<string> ClaimsSinceGX(string Text) => Claims(Text).Where(W => W != "TD-89 is resolved").ToList();
+
         private static IEnumerable<(string Name, string Text)> State() => new[]
         {
             ("current-state.md", Current()), ("technical-debt.md", Debt()), ("v0.6.1-plan.md", Read("docs", "ai-context", "v0.6.1-plan.md")),
@@ -54,22 +59,26 @@ namespace CampertronUnitTests.function.Base
         // ---- TD-89 ----
 
         [Test]
-        public void TechnicalDebt89_IsAHarnessGap_NoProductDefect_OpenAndBlockingANewCandidatesDispatch()
+        public void TechnicalDebt89_WasAHarnessGap_NoProductDefect_AndSinceGXIsResolved_WithItsRecordHistory()
         {
             string Debt_ = Debt();
             Assert.That(Debt_, Does.Contain("the current authority for the technical debt TD-01 to TD-89:").And.Contain("a new item takes TD-90"));
             string[] Row = Rows(Debt_, "TD-89").Single();
             Assert.That(Row[1], Does.Contain("`BrowserGuardTests.AChromeKilledAtOnce_LeavesNothing_AndItsLogIsStillRead_WholeOrCut`").And.Contain("Release dry run #244's verify job failed")
                 .And.Contain("which the reader (`ChromeNetLog`) did not read").And.Contain("the same test passed in CI #571 and #572"));
-            Assert.That(Row[2], Does.StartWith("open (§GW, 2026-12-11; a test harness's gap, no product defect; #244 not rerun)")
-                .And.Contain("a log without a whole event, empty, missing or unreadable stays not observed and no kill explains it (TD-83)").And.Contain("no product, workflow or release-policy file changed"));
+            // until §GX: open, a trigger, blocking a new candidate's dispatch, its record current; since §GX resolved (V061Candidate245Tests)
+            Assert.That(Row[2], Does.StartWith("resolved (§GX, 2026-12-11; tests only): PR #247 merged as `ae11feb`;").And.Contain("TD-83's rule kept")
+                .And.Contain("#244 stays a failure, never rerun").And.Contain("no product, workflow or release-policy file changed; not TD-79"));
             Assert.That(string.Join("|", Row).Length, Is.LessThanOrEqualTo(1_000), "the index row fits a line");
-            Assert.That(Row[3], Is.EqualTo("open"), "the status");
-            Assert.That(Row[5], Is.EqualTo("a new candidate's dispatch"), "it blocks the dispatch");
-            Assert.That(Row[6], Is.EqualTo("PR #247 merged and its post-merge CI passed in both jobs at attempt 1"));
-            Assert.That(Row[8], Is.EqualTo("[TD-89](#td-89)"), "its record is current");
-            string Section = Part(Debt_, "Found by Release dry run #244 on PR #246 (2026-12-11, §GW)");
-            Assert.That(Section, Does.StartWith("\n### TD-89\n"));
+            Assert.That(Row[3], Is.EqualTo("resolved"), "the status");
+            Assert.That(Row[5], Is.EqualTo("no"), "it blocks nothing since §GX");
+            Assert.That(Row[8], Is.EqualTo("[TD-89](history/technical-debt.md#td-89)"), "its record is history since §GX");
+            Assert.That(Part(Debt_, "Found by Release dry run #244 on PR #246 (2026-12-11, §GW)").Trim(), Is.EqualTo("Resolved or closed items of this section: TD-89 (`history/technical-debt.md`)."));
+            // the record as §GW wrote it, moved unchanged to the history with its disposition after it
+            string Moved = Regex.Match(Read("docs", "ai-context", "history", "technical-debt.md"), @"\n### TD-89\n(.*?)(?=\n## |\n### |$)", RegexOptions.Singleline).Groups[1].Value;
+            int Disposition = Moved.IndexOf("**Disposition:** resolved (§GX", StringComparison.Ordinal);
+            Assert.That(Disposition, Is.GreaterThan(0));
+            string Section = Moved[..Disposition];
             foreach (string Fact in new[] { "Release dry run #244 (48839074433, `pull_request`, on PR #246's tested merge of `b2d3ccf`, attempt 1) failed its verify job (150173748990)",
                 "`< \"the browser's NetLog could not be read, so its network was not observed\" >`", "\"Failed: 1, Passed: 947, Skipped: 9, Total: 957\"",
                 "CI #571 (48839074006) had passed the same test on the same tree, contained, and post-merge CI #572 (48842929596) passed it again.",
@@ -79,7 +88,10 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Section, Does.Contain(Fact), Fact);
             }
-            Assert.That(Claims(Section + "\n" + string.Join("|", Row)), Is.Empty);
+            Assert.That(Claims(Section), Is.Empty, "the record as it was open");
+            Assert.That(Moved[Disposition..], Does.Contain("Release dry run #245 (48883179149, `workflow_dispatch`, on `ae11feb`, attempt 1) is the corrected reader's first run in a Release dry run's verify job")
+                .And.Contain("#244 stays a failure, never rerun; the failing test is unchanged, every assertion kept"));
+            Assert.That(ClaimsSinceGX(Moved[Disposition..] + "\n" + string.Join("|", Row)), Is.Empty, "its disposition and row since §GX");
             Assert.That(Section.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "TD-89's record");
         }
 
@@ -174,31 +186,31 @@ namespace CampertronUnitTests.function.Base
         // ---- the current state, the readiness and the plans ----
 
         [Test]
-        public void TheCurrentState_AuthorizesTd89sCorrectionAlone_Td89BlocksTheDispatch_AndNothingGatedIsClaimed()
+        public void TheCurrentStateUntilGX_AuthorizedTd89sCorrectionAlone_Td89BlockedTheDispatch_AndNothingGatedIsClaimed()
         {
-            string Now = Current();
-            string Position = Part(Now, "Roadmap position");
-            string Authorized = Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
-            Assert.That(Authorized, Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-11 UTC): TD-89's tests-only correction alone (the NetLog reader, its tests, record §GW, the status corrections), with its checks, merge, post-merge check and cleanup; then stop for Microsoft 365 Copilot's review."));
-            Assert.That(Regex.IsMatch(Authorized, @"\b(tag|publication|publish|GHCR|candidate|dispatch|deploy\w*|rerun)\b", Loose), Is.False, "the authorized line names nothing gated");
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
+            // the current state as §GW wrote it, which §GX moved unchanged out of the core (V061Candidate245Tests reads it since §GX)
+            string[] Authorized = PublicationTests.MovedGX("Roadmap position: authorized now").Split('\n');
+            Assert.That(Authorized[0], Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-11 UTC): TD-89's tests-only correction alone (the NetLog reader, its tests, record §GW, the status corrections), with its checks, merge, post-merge check and cleanup; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(Regex.IsMatch(Authorized[0], @"\b(tag|publication|publish|GHCR|candidate|dispatch|deploy\w*|rerun)\b", Loose), Is.False, "the authorized line named nothing gated");
+            Assert.That(Authorized[1], Does.StartWith("  Not authorized and not begun:"));
             foreach (string Closed in new[] { "a manual dispatch", "another candidate", "the pre-tag dry run", "a rerun", "a tag", "a release", "a publication", "a GHCR tag's move", "a site change or deployment",
                 "a Dockerfile, workflow, release-policy or README change", "a change of `campertron-unraid`", "a submission", "an announcement" })
             {
-                Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
+                Assert.That(Authorized[1], Does.Contain(Closed), Closed);
             }
-            string Blockers = Part(Now, "Release blockers");
-            Assert.That(Blockers, Does.Contain("TD-89 (§GW) blocks a new candidate's dispatch until PR #247's post-merge CI passes in both jobs at attempt 1."));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("TD-89 (§GW): a NetLog cut in its end, read since its tests-only correction, not yet run by a Release dry run."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.6.0`"), Does.Contain("PR #246 (`b2d3ccf`, merged as `789f199`); §GV.")
-                .And.Contain("- **TD-89's correction: a browser's NetLog cut in its end** (no new decision; PR #246's completion; tests and documents): PR #247; §GW.")
+            Assert.That(PublicationTests.MovedGX("Release blockers: `v0.6.1`"), Does.Contain("TD-89 (§GW) blocks a new candidate's dispatch until PR #247's post-merge CI passes in both jobs at attempt 1."));
+            Assert.That(PublicationTests.MovedGX("Open risks: the tests and the network"), Does.Contain("TD-89 (§GW): a NetLog cut in its end, read since its tests-only correction, not yet run by a Release dry run."));
+            string Changes = PublicationTests.MovedGX("§Changes on `master` since `v0.6.0`: the line of PR #247 and the merges line");
+            Assert.That(Changes, Does.StartWith("- **TD-89's correction: a browser's NetLog cut in its end** (no new decision; PR #246's completion; tests and documents): PR #247; §GW.")
                 .And.Contain("PR #245's in §GV; PR #246's in §GW; PR #247's is owed to the next record."));
-            Assert.That(Now, Does.Contain("Last verified: 2026-12-11 UTC (after TD-89's correction, §GW;"));
+            Assert.That(PublicationTests.MovedGX("The top: Last verified"), Does.StartWith("Last verified: 2026-12-11 UTC (after TD-89's correction, §GW;"));
+            // since §GX: PR #246's line keeps its commits; PR #247's names its own (V061Candidate245Tests)
+            string Now = Current();
+            Assert.That(Part(Now, "Changes on `master` since `v0.6.0`"), Does.Contain("PR #246 (`b2d3ccf`, merged as `789f199`); §GV.").And.Contain("PR #247 (`42a3616`, merged as `ae11feb`); §GW."));
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
-            Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
             foreach ((string Name, string Text) in State())
             {
-                Assert.That(Claims(Text), Is.Empty, Name);
+                Assert.That(Name == "§GW" ? Claims(Text) : ClaimsSinceGX(Text), Is.Empty, Name);
                 if (Name != "§GW")
                 {
                     Assert.That(V061RevalidationTests.FalseClaims.Where(C => Regex.IsMatch(Text, C.Pattern, Loose)).Select(C => C.What), Is.Empty, Name);
@@ -226,8 +238,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Part(Plan, "After candidate #242"), Does.Contain("Since §GW (TD-89) it is a Release dry run on `master`'s commit after PR #247, once that commit's own post-merge CI has passed in both jobs at attempt 1"));
             List<string[]> Gates = Rows(Part(Plan, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates[0][1], Does.Contain("since §GW of TD-89's correction's report"));
-            Assert.That(Gates[0][2], Does.Contain("§GT's to §GW's pending"), "G1");
-            Assert.That(Gates[1][2], Does.StartWith("**again, not approved**"), "G2: no new candidate");
+            // (until §GX: §GT's to §GW's pending, and G2 again not approved; since §GX candidate #245's, V061Candidate245Tests)
+            Assert.That(Gates[0][2], Does.Contain("§GT's to §GX's pending"), "G1");
+            Assert.That(Gates[1][2], Does.StartWith("**done for candidate #245**"), "G2: candidate #245, after PR #247");
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands"), Does.Contain("- **Release dry run #244 found TD-89, a test harness's gap** (2026-12-11, §GW; inside step 4):")
                 .And.Contain("Since §GW (TD-89) the dispatch is on `master` after PR #247, once its post-merge CI has passed in both jobs at attempt 1"));
             Assert.That(Part(Read("docs", "ai-context", "unraid-ca-plan.md"), "Where it stands"), Does.Contain("Since §GW the dispatch also waits for TD-89's tests-only correction (PR #247) and its post-merge CI."));
@@ -244,17 +257,22 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordGW_Td89_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`technical-debt.md` (TD-01 to TD-89;").And.Contain("D191, D192, TD-89; its evidence: records §GM to §GW |")
-                .And.Contain("| records §EU, §EV, §EX, §FC, §FR (TD-83), §GW (TD-89);").And.Contain("§GS (TD-88, a Windows Beam test's race), §GW (TD-89, a killed browser's NetLog) |")
-                .And.Contain("records §GT (D190), §GU (D191), §GV (D192), §GW (TD-89);").And.Contain("TD-88 (resolved, §GT); TD-89 (open, §GW); D191 (§GU)")
-                .And.Contain("D191; D192; TD-89) |").And.Contain("records §GM to §GW (each named in `v0.6.1-plan.md` §Where it stands)")
-                .And.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
+            Assert.That(Router, Does.Contain("`technical-debt.md` (TD-01 to TD-89;").And.Contain("§GS (TD-88, a Windows Beam test's race), §GW (TD-89, a killed browser's NetLog) |")
+                .And.Contain("records §GT (D190), §GU (D191), §GV (D192), §GW (TD-89),").And.Contain("TD-88 (resolved, §GT); TD-89 (resolved, §GX); D191 (§GU)"));
+            // the rows as §GW wrote them, which §GX replaced and moved unchanged out of the core (V061Candidate245Tests reads them since §GX)
+            Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("D191, D192, TD-89; its evidence: records §GM to §GW |"));
+            Assert.That(PublicationTests.MovedGX("The router's task routing: the test suites and the network"), Does.Contain("| records §EU, §EV, §EX, §FC, §FR (TD-83), §GW (TD-89);"));
+            Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("records §GT (D190), §GU (D191), §GV (D192), §GW (TD-89);"));
+            Assert.That(PublicationTests.MovedGX("The router's task routing: Release blocking"), Does.Contain("TD-88 (resolved, §GT); TD-89 (open, §GW); D191 (§GU)"));
+            Assert.That(PublicationTests.MovedGX("The router's task routing: `v0.6.1`"), Does.Contain("D191; D192; TD-89) |").And.Contain("records §GM to §GW (each named in `v0.6.1-plan.md` §Where it stands)"));
+            Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GW in `validation/`").And.Contain("TD-01 to TD-89; open questions").And.Contain("A new record takes the next free label: §GX, §GY and so on; D193; R9; TD-90;")
+            // (until §GX: §BA to §GW and the next free label §GX)
+            Assert.That(History, Does.Contain("§BA to §GX in `validation/`").And.Contain("TD-01 to TD-89; open questions").And.Contain("A new record takes the next free label: §GY, §GZ and so on; D193; R9; TD-90;")
                 .And.Contain("| TD-01 to TD-89 | the index and the open items")
                 .And.Contain("| §GW, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end")
                 .And.Contain("and §GW (TD-89's correction, with PR #246's completion and Release dry run #244, 2026-12-11) follows §GV"));
-            Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Not.Contain("\n### GX."));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GX."), "since §GX the next record follows §GW");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D193").And.Not.Contain("| D193 |"), "the correction takes no decision");
             Assert.That(Read("docs", "ai-context", "engineering-rules.md"), Does.Contain("  Since TD-89 (§GW) a log cut in its end, after the events' `]`"));
             Assert.That(Read("docs", "ai-context", "build-and-test.md"), Does.Contain("Since TD-89 a change of `ChromeNetLog`'s reading of a cut log also gets the controls TB01 to TB07"));
@@ -270,13 +288,13 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_850), "at least the margin §GS left (3,850)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             string Record_ = Record();
             string First = Record_.Split('\n').Single(L => L.StartsWith("**The core's headroom, first** [V]:", StringComparison.Ordinal));
             Assert.That(First, Does.Contain("At `789f199` the core was 122,093 characters (`CLAUDE.md` 44,915, the router 49,991, `current-state.md` 27,187): 3,907 below the tests' cap of 126,000"));
+            // (until §GX the core as it stood then; §GX changed it, V061Candidate245Tests)
             string After = Record_.Split('\n').Single(L => L.StartsWith("**The core's headroom, after** [V]:", StringComparison.Ordinal));
-            Assert.That(After, Does.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+            Assert.That(After, Does.Contain("is 122,131 after it (44,915, 50,103 and 27,113)")
+                .And.Contain("3,869 below the tests' cap of 126,000, 7,869 below the policy's warning at 130,000 and 17,869 below its limit of 140,000"));
             // the blocks it moved first are the text it says, each with its line, bytes and SHA-256 as it stood at 789f199
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(15), "§GW holds seven blocks of the current state and eight rows of the router");
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(7));
@@ -284,7 +302,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGW("Open risks: the Unraid milestone and container Beam"), Does.Contain("By hand (§GT): the Send step in a container's web UI passed;").And.Contain("The GitHub App stays installed for `campertron-unraid` only."));
             Assert.That(PublicationTests.MovedGW("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §GV: 7,768 tests (5,931 unit, 880 GUI, 957 web;"));
             Assert.That(PublicationTests.MovedGW("The router's maintenance: the next labels"), Does.Contain("technical debt TD-89, open questions #68, validation records §GW, §GX"));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|this line's former text): [^\n]*§GW\b", Loose).Count, Is.GreaterThanOrEqualTo(5), "each rewritten place names §GW");
+            // (since §GX some name a range to §GW and then §GX instead)
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|this line's former text): [^\n]*§G[W-X]\b", Loose).Count, Is.GreaterThanOrEqualTo(5), "each rewritten place names §GW or, since, a later record");
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md")), Is.LessThan(250_000));
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-plan.md", "unraid-ca-plan.md" })
             {

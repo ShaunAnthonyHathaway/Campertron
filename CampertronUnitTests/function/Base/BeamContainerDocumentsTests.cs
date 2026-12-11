@@ -208,7 +208,7 @@ namespace CampertronUnitTests.function.Base
             // (from §GU until §GV the sentence named `campertron-unraid` and the submission too; since §GV the milestone's own line says them)
             Assert.That(PublicationTests.MovedGV("Roadmap position: candidate #242"), Does.Contain("None of it is published: `v0.6.0` stays the latest release and keeps the defect, `campertron-unraid` is unchanged and has no Beam port, the private Unraid validation and Phases D and E are pending, and no Community Applications submission occurred. D187's \"no product release\" and \"no Beam port\" are superseded."));
             Assert.That(Current, Does.Contain("None of it is published: `v0.6.0` stays the latest release and keeps the defect; the private Unraid validation and Phases D and E are pending. D187's \"no product release\" and \"no Beam port\" are superseded.")
-                .And.Contain("**Candidate #242 is accepted with its personal tests' limits (D190, §GT) and superseded for the release** (D191, §GU; `v0.6.1-readiness.md`):")
+                .And.Contain("**Candidate #242 is accepted with its personal tests' limits (D190, §GT) and superseded for the release** (D191, §GU; `v0.6.1-readiness.md`)")
                 .And.Contain("- **`v0.6.0`, Latest and immutable:**").And.Contain("No Community Applications submission occurred; the template still has no Beam port."));
             // (from §GT until §GU it said candidate #242 was accepted; since §GU it is superseded for the release, and still nothing is published)
             Assert.That(PublicationTests.MovedGU("Roadmap position: candidate #242 accepted"), Does.StartWith("  **Candidate #242 is accepted and its personal-test gate closed with its limits** (D190, §GT; `v0.6.1-readiness.md`):"));

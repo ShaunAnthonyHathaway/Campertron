@@ -198,8 +198,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Part(CandidatePlan(), "Candidate #242"), Does.Contain("**The gate is closed with these limits** (D190)").And.Contain("no more personal testing is required"));
             string[] G4 = Rows(Part(CandidatePlan(), "The gates, in order"), "G4").Single();
             // until §GU the cell began "**closed with its limits** (D190)"; since D191 the gate is the maintainer's again for a new
-            // candidate, candidate #242's kept beside it (V061ConsoleScreenTests)
-            Assert.That(G4[2], Does.StartWith("**again, the maintainer's** for the new candidate; for candidate #242 closed with its limits (D190)"));
+            // candidate, candidate #242's kept beside it (V061ConsoleScreenTests); since §GX candidate #245's (V061Candidate245Tests)
+            Assert.That(G4[2], Does.StartWith("**the maintainer's** for candidate #245, run independently, none reported (§Candidate #245); for candidate #242 closed with its limits (D190)"));
             // nothing a session must not keep: no pairing or setup code, no address but loopback's and the wildcard, no host name
             Assert.That(Regex.IsMatch(Record_, "[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}"), Is.False, "no code");
             Assert.That(Regex.Matches(Record_, @"(?<![\d.])(\d{1,3}\.){3}\d{1,3}(?![\d.])").Select(M => M.Value).Distinct(), Is.SubsetOf(new[] { "127.0.0.1", "0.0.0.0" }), "no private address");
@@ -363,7 +363,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGV("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GU |"));
             Assert.That(PublicationTests.MovedGV("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on"));
             Assert.That(PublicationTests.MovedGV("The router's authority map: decisions"), Does.Contain("`decisions.md` (the index of D1 to D191 and R1 to R8;"));
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §GW |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
+            Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GW |"), "until §GX");
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §GX |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));

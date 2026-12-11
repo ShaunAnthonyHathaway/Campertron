@@ -195,7 +195,8 @@ namespace CampertronUnitTests.function.Base
             // until D190 no item of it was run or approved; since D190 (§GT) candidate #242's gates G2 to G6 are done and G7 onward
             // not approved (V061CandidateAcceptanceTests reads the states)
             Assert.That(Plan_, Does.StartWith("# `v0.6.1`: the candidate validation and personal-test plan\n\nAuthority: current, a **plan**.")
-                .And.Contain("The plan authorizes nothing. At its writing no item of it was passed and no candidate of `v0.6.1` could still be released (candidate #240 is superseded, §Candidate #240); since D190 candidate #242 is accepted (§Candidate #242), and since D191 it is superseded for the release, a new candidate needed (§After candidate #242)."));
+                .And.Contain("The plan authorizes nothing. At its writing no item of it was passed and no candidate of `v0.6.1` could still be released (candidate #240 is superseded, §Candidate #240); since D190 candidate #242 is accepted (§Candidate #242), and since D191 it is superseded for the release, a new candidate needed (§After candidate #242)")
+                .And.Contain("; since §GX candidate #245 is that candidate, its automated validation passed (§Candidate #245)."));
             List<string[]> Gates = Rows(Part(Plan_, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             foreach (string[] Gate in Gates.Skip(6))
@@ -326,8 +327,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGT("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates, automated validation and personal tests: a plan) and `v0.6.1-readiness.md`;"));
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
-                .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §GX, §GY and so on (in `history/validation/gu_v0.6.1.md`, started when `gp_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW");
+                .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidates #242's and #245's validation, #242's personal tests) and `v0.6.1-readiness.md`;")
+                .And.Contain("validation records §GY, §GZ and so on (in `history/validation/gu_v0.6.1.md`, started when `gp_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX");
+            Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;"), "until §GX");
         }
 
         // ---- record §GP ----
