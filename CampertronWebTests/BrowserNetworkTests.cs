@@ -217,6 +217,12 @@ namespace CampertronWebTests
                 string Head = Whole[..Whole.IndexOf(",\"events\":[", StringComparison.Ordinal)] + ",\n\"events\": [\n";
                 return Head + string.Concat(Events.Select(Event => JsonSerializer.Serialize(Event) + ",\n")) + Tail;
             }
+
+            // the log as Chrome ends it (TD-89): the comma after its last event replaced by the events' "]" (without events, the
+            // "]" after the head), then, when it has polled data, ",\n\"polledData\": " with it and a line's end, then the log's
+            // last "}" and a line's end
+            internal string Ended(string? PolledData) =>
+                (Events.Count == 0 ? OnDisk() : OnDisk()[..^2]) + "]" + (PolledData == null ? string.Empty : ",\n\"polledData\": " + PolledData + "\n") + "}\n";
         }
 
         [Test]
@@ -606,6 +612,70 @@ namespace CampertronWebTests
             Assert.That(async () => await BrowserGuardTests.KilledOnPurpose(() => { Closed = true; return Task.CompletedTask; }, Killed, "CampertronChrome-synthetic/netlog-0.json"), Throws.Nothing);
             Assert.That(Closed, Is.True);
             Assert.That(BrowserNetwork.Of(KilledLog), Is.Empty, "a synthetic instance is never in the run's record");
+        }
+
+        // ---- a log cut in its end (TD-89) ----
+
+        // polled data as Chrome's own ends: a list of objects, so its text ends with "}]" too
+        private const string PolledData = "[{\"socketPoolInfo\":{\"pools\":[{\"name\":\"direct\",\"idle\":0}]},\"spdyStatus\":{\"enable_http2\":true}}]";
+
+        // a log Chrome was ending when a kill cut it (TD-89; Release dry run #244): every event whole, the end cut anywhere from
+        // the events' "]" (with the line's end it was put before too) up to the log's last "}". Each is read as cut, with every
+        // event, and what it holds beyond loopback is found as in the whole log; before TD-89 one cut there could not be read
+        // and one right after the "]" was read without its last event
+        [Test]
+        public void ALogCutInItsEnd_IsReadWithEveryEvent_AndWhatItHoldsBeyondLoopbackStaysFound()
+        {
+            Log Written() => new Log().Request(1, "http://127.0.0.1:5000/", "1", 0).Add("TCP_CONNECT_ATTEMPT", 2, 1, new { address = "203.0.113.9:443" });
+            string[] Beyond = { "a TCP connect to 203.0.113.9:443" };
+            foreach (string? Polled in new[] { PolledData, "{}", null })
+            {
+                string Whole = Written().Ended(Polled);
+                ChromeNetLogReport Read = ChromeNetLog.Parse(Whole);
+                Assert.That((Read.Complete, Read.Violations), Is.EqualTo((true, Beyond)), "the whole log");
+                Assert.That(Read.Events, Is.EqualTo(3));
+                int Close = Written().OnDisk().Length - 2;
+                Assert.That(Whole[(Close - 1)..(Close + 1)], Is.EqualTo("}]"), "the events' end");
+                // from the "]" up to all but the log's last "}"; and the "]" over the comma with the line's end still after it
+                IEnumerable<string> Cuts = Enumerable.Range(Close + 1, Whole.Length - 2 - Close).Select(Length => Whole[..Length]).Append(Whole[..(Close + 1)] + "\n");
+                foreach (string Cut in Cuts)
+                {
+                    string What = (Polled ?? "no polled data") + ", cut after " + Cut.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " of " + Whole.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " characters";
+                    ChromeNetLogReport Of = ChromeNetLog.Parse(Cut);
+                    Assert.That((Of.Complete, Of.Events), Is.EqualTo((false, Read.Events)), What);
+                    Assert.That(Of.Violations, Is.EqualTo(Beyond), What);
+                    Assert.That(Of.Loopback, Has.Member("http 127.0.0.1:5000"), What);
+                }
+            }
+        }
+
+        // what only looks like the events' end is not taken for it: an event cut where its own text has "}]" (a list of objects
+        // in its parameters) is not read, the whole events before it are; and a log without events, ended and cut in its end,
+        // holds no event and was not observed, wherever it is cut, which no kill explains
+        [Test]
+        public void WhatOnlyLooksLikeTheEventsEnd_IsNotTakenForIt_AndALogWithoutEventsStaysNotObserved()
+        {
+            Log Loopback() => new Log().Request(1, "http://127.0.0.1:5000/", "1", 0);
+            const string Beyond = "{\"params\":{\"address_list\":[{\"address\":\"203.0.113.9:443\"}]";
+            foreach (string Tail in new[] { Beyond, Beyond + ",", Beyond + ",\"phase\":1}" })
+            {
+                ChromeNetLogReport Cut = ChromeNetLog.Parse(Loopback().OnDisk(Tail));
+                Assert.That((Cut.Complete, Cut.Events, Cut.Violations.Count), Is.EqualTo((false, 2, 0)), "cut in an event whose text has \"}]\": " + Tail);
+                Assert.That(Cut.Loopback, Has.Member("http 127.0.0.1:5000"));
+            }
+
+            string Ended = new Log().Ended(PolledData);
+            Assert.That(Ended, Does.Contain("\"events\": [\n],\n\"polledData\": "), "Chrome's end of a log without events");
+            Assert.That(ChromeNetLog.Parse(Ended).Violations, Is.EqualTo(new[] { "the browser's NetLog holds no events, " + NotObserved }));
+            int Close = new Log().OnDisk().Length;
+            for (int Length = Close + 1; Length < Ended.Length - 1; Length++)
+            {
+                ChromeNetLogReport Read = ChromeNetLog.Parse(Ended[..Length]);
+                Assert.That((Read.Complete, Read.Events), Is.EqualTo((false, 0)), Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " characters");
+                // unreadable, or (its polled data whole) read with no event: not observed either way
+                Assert.That(Read.Violations, Has.Count.EqualTo(1).And.All.EndsWith(NotObserved), Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " characters");
+                Assert.That(Unexplained(Read.Violations), Is.EqualTo(Read.Violations), "no kill explains it");
+            }
         }
 
         // ---- the sink of the processes the tests start ----
