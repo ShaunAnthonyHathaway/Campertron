@@ -85,6 +85,9 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
                 {
                     return End.Value;
                 }
+                //since D191: the folder created after its question, the guided setup starts its screen again where the
+                //terminal can draw it again, with what the creation said under its title
+                Entry.Redraw(() => Prompts.Heading(W.Title));
             }
             else
             {

@@ -610,6 +610,9 @@ namespace CampertronLibrary.function.Interactive.Settings
         {
             while (true)
             {
+                //since D191: each round of the list starts the form's screen again (drawn again where the terminal can, with what
+                //the last change said still on it), never one more copy of the rows and their choices below
+                FormScreen?.Show();
                 Prompts.Say(List.RowsHelp);
                 if (List.HasNoRows)
                 {

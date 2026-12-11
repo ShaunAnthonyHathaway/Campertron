@@ -236,8 +236,7 @@ namespace CampertronLibrary.function.Interactive.Results
         // a link or an ID alone on its line, never wrapped or indented, so the terminal copies it whole
         private static void Alone(InteractivePrompts Prompts, string Text)
         {
-            Prompts.Terminal.WriteLine(InteractiveResults.Safe(Text));
-            Prompts.Wrote();
+            Prompts.Alone(InteractiveResults.Safe(Text));
         }
     }
 }

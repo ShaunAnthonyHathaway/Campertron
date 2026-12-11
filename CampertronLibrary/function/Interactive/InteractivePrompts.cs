@@ -89,7 +89,7 @@ namespace CampertronLibrary.function.Interactive
             this.Terminal = Terminal ?? throw new ArgumentNullException(nameof(Terminal));
         }
 
-        // ---- the screen (since D130, PT1's console findings) ----
+        // ---- the screen (since D130, PT1's console findings; since D191 one current screen) ----
 
         // the screen drawn last; something written since the last answer that a new screen would take away; the input that
         // ended at "Press Enter to continue."; a notice for the next screen
@@ -98,27 +98,50 @@ namespace CampertronLibrary.function.Interactive
         private bool InputEnded;
         private string? Carried;
 
+        // Since D191 (the maintainer's finding on candidate #242: Results' Start search with the cache folder missing wrote the
+        // whole Results screen again below its error): what the screen shows now, as it was written through these prompts since
+        // it was last cleared (its lines, headings, questions and the answers typed after them; never a secret, which is never
+        // shown), so that a round or a question asked again can draw the screen again instead of writing one more copy below.
+        // Bounded: past MaxFrame entries nothing more is kept and the screen is not drawn again (it goes on below, as always)
+        internal enum Kind { Line, Heading, Error, Stopped, Prompt, Answer, Logo, Alone }
+        internal readonly record struct Entry(Kind Kind, string Text);
+        internal const int MaxFrame = 5000;
+        private List<Entry> Frame = new List<Entry>();
+        private bool FrameLost;
+        // where in Frame the last answer was read (what follows it is what the last action said), how many answers were read,
+        // and whether one was read since the screen was last drawn from its top
+        private int AnswerAt;
+        private int Answers;
+        private bool AnsweredSinceDrawn;
+        // what the last action said, to be written again on the screen drawn again: right before the round's question (its
+        // choices' heading, or its prompt) for a round that writes itself; right after Top for a screen drawn again with its top
+        private List<Entry>? Pending;
+
         // A screen of the console (the main menu, a menu, a form, a step): made when the user arrives at it, shown at the top
         // of each of its rounds. Main: the main menu, which shows the Campertron logo
         public InteractiveScreen Screen(bool Main = false) => new InteractiveScreen(this, Main);
 
-        // A screen's round begins. The same screen as last time goes on below (its question again after an action, what the
-        // action said still shown); arriving at another screen (a choice, a return, Esc) starts it on a cleared screen,
-        // after "Press Enter to continue." when something was written since the last answer that the user may not have read
-        // yet (a result, an error, a summary), never while a question is asked or an operation runs. A terminal that can't
-        // clear just goes on below. The main menu then shows the logo; a notice carried from the screen before follows
+        // A screen's round begins. Arriving at another screen (a choice, a return, Esc) starts it on a cleared screen, after
+        // "Press Enter to continue." when something was written since the last answer that the user may not have read yet (a
+        // result, an error, a summary), never while a question is asked or an operation runs. Since D191 the same screen's
+        // next round after an answer is drawn again whole where the terminal can (InteractiveTerminal.CanRedraw): the visible
+        // screen is cleared (never the scrollback), the round writes itself, and what its last action said (an error, a
+        // result, a notice) is written again right before the round's question, so the screen shows one current copy of
+        // itself with the message still on it, next to its choices; when that message is longer than half the screen, "Press
+        // Enter to continue."
+        // is asked first and the round is drawn without it. Elsewhere (redirected output, a dumb terminal, one without TERM,
+        // one whose size is not known) the round goes on below exactly as before. The main menu then shows the logo; a notice
+        // carried from the screen before follows
         internal void Show(InteractiveScreen Screen) => _ = Begin(Screen, null, false);
 
         // Since D158 (PT3's human review, HR-01): a round of the same screen after one of its own choices that stays on it (a
-        // choice included or left out, another part of a list, a day or a value checked) is drawn again whole instead of
-        // going on below, so a screen the user changes choice by choice never stacks a copy of itself after each one. Where
-        // the terminal can draw a screen again (InteractiveTerminal.CanRedraw) and nothing written since the last answer is
-        // still to be read, the visible screen is cleared (never the scrollback) and Top writes the screen's top again (its
-        // title and explanations: what its round does not write); a notice the choice carried (Carry: a secret that can't be
-        // chosen, a file chosen) follows it, and the round then writes the rest (its state, its choices, its question).
-        // Elsewhere (a dumb terminal, one without TERM, one whose size is not known) and after anything still to be read, the
-        // round goes on below exactly as Show's. Coming back to the screen from another (a part of it) is arriving, as Show's,
-        // with Top written again when the screen was cleared. True when the screen was drawn from its top (Top written)
+        // choice included or left out, another part of a list, a day or a value checked) is drawn again whole, Top writing
+        // the screen's top again (its title and explanations: what its round does not write), then what the choice said (since
+        // D191 also while it is still to be read) and a notice it carried (Carry: a secret that can't be chosen, a file
+        // chosen); the round then writes the rest (its state, its choices, its question). Where the terminal can't draw a
+        // screen again the round goes on below exactly as Show's. Coming back to the screen from another (a part of it) is
+        // arriving, as Show's, with Top written again when the screen was cleared. True when the screen was drawn from its
+        // top (Top written)
         internal bool Redraw(InteractiveScreen Screen, Action? Top) => Begin(Screen, Top, true);
 
         private bool Begin(InteractiveScreen Screen, Action? Top, bool Again)
@@ -126,6 +149,8 @@ namespace CampertronLibrary.function.Interactive
             bool Cleared = false;
             if (!ReferenceEquals(Shown, Screen))
             {
+                //what a round of the screen before was to show again, had it asked a question: below, to be read
+                Flush();
                 if (Unread && Shown != null)
                 {
                     Continue();
@@ -134,26 +159,50 @@ namespace CampertronLibrary.function.Interactive
                 if (!Cleared && Shown != null)
                 {
                     //the plain fallback: the new screen follows after an empty line
-                    Terminal.WriteLine(string.Empty);
+                    Line(string.Empty);
                 }
+                NewFrame();
                 Shown = Screen;
                 if (Screen.Main)
                 {
-                    foreach (string Line in InteractiveBranding.For(Terminal))
-                    {
-                        Terminal.WriteLogo(Line);
-                    }
+                    Logo();
                 }
                 Unread = false;
             }
-            else if (Again && !Unread && Terminal.CanRedraw)
+            else if (AnsweredSinceDrawn && Terminal.CanRedraw)
             {
-                //the same screen drawn again: one current copy, never one more below the last (D158)
+                //the same screen drawn again: one current copy, never one more below the last (D158, D191), with what the last
+                //action said kept on it, or read first where it would not fit
+                List<Entry> Said = SinceAnswer();
+                if (!Fits(Said))
+                {
+                    Continue();
+                    Said.Clear();
+                }
                 Cleared = Terminal.ClearScreen();
+                if (Cleared)
+                {
+                    NewFrame();
+                    if (Screen.Main)
+                    {
+                        Logo();
+                    }
+                    if (Carried != null)
+                    {
+                        Said.AddRange(ConsoleUi.Wrap(Carried, Terminal.Width, "  ").Select(Text => new Entry(Kind.Line, Text)));
+                        Carried = null;
+                    }
+                    Unread = false;
+                    if (Said.Count > 0)
+                    {
+                        Pending = Said;
+                    }
+                }
             }
-            if (Again && Cleared)
+            if (Again && Cleared && Top != null)
             {
-                Top?.Invoke();
+                Top();
+                Flush();
             }
             if (Carried != null)
             {
@@ -183,6 +232,8 @@ namespace CampertronLibrary.function.Interactive
                 Prompt(InteractiveWording.PressEnter);
                 Input = Terminal.ReadContinue();
             }
+            Record(Kind.Answer, string.Empty);
+            AnswerAt = Frame.Count;
             if (Input.Kind == TerminalInputKind.EndOfInput)
             {
                 InputEnded = true;
@@ -193,31 +244,47 @@ namespace CampertronLibrary.function.Interactive
         // an error or Stopped. written by the console itself (InteractiveConsole), counted as something to read
         public void Error(string Text)
         {
-            Terminal.WriteError(Text);
+            Put(Kind.Error, Text);
             Unread = true;
         }
         public void Stopped()
         {
-            Terminal.WriteStopped();
+            Put(Kind.Stopped, string.Empty);
             Unread = true;
         }
-        // a line written straight to the terminal by a screen (InteractiveResultsView): counted as something to read
-        internal void Wrote() => Unread = true;
+        // a line alone, never wrapped or indented, so the terminal copies it whole (InteractiveResultsView: a booking link, a
+        // campsite's ID); counted as something to read
+        internal void Alone(string Text)
+        {
+            Put(Kind.Alone, Text);
+            Unread = true;
+        }
 
         private void Prompt(string Text)
         {
-            Terminal.WritePrompt(Text);
+            //a question: what the round's last action said, to be shown again, comes right before it
+            Flush();
+            Put(Kind.Prompt, Text);
             Unread = true;
         }
 
-        // an answer: nothing is read once the input ended at a continuation; what was shown before it has been seen
-        private TerminalInput ReadAnswer(Func<TerminalInput> Read)
+        // an answer: nothing is read once the input ended at a continuation; what was shown before it has been seen. Hidden:
+        // a secret, of which nothing is kept (only the line it ended)
+        private TerminalInput ReadAnswer(Func<TerminalInput> Read, bool Hidden = false)
         {
             if (InputEnded)
             {
                 return TerminalInput.EndOfInput;
             }
             TerminalInput Input = Read();
+            if (Input.Kind != TerminalInputKind.Unavailable)
+            {
+                //the answer as the line editor wrote it back (KeyLineReader): what was typed, else only the line's end
+                Record(Kind.Answer, !Hidden && Input.Kind == TerminalInputKind.Line ? Input.Text : string.Empty);
+            }
+            AnswerAt = Frame.Count;
+            Answers++;
+            AnsweredSinceDrawn = true;
             Unread = false;
             return Input;
         }
@@ -225,9 +292,9 @@ namespace CampertronLibrary.function.Interactive
         // a plain line, wrapped at the terminal's width; a wrapped part starts with Indent
         public void Say(string Text, string Indent = "  ")
         {
-            foreach (string Line in ConsoleUi.Wrap(Text, Terminal.Width, Indent))
+            foreach (string Wrapped in ConsoleUi.Wrap(Text, Terminal.Width, Indent))
             {
-                Terminal.WriteLine(Line);
+                Line(Wrapped);
             }
             Unread = true;
         }
@@ -236,11 +303,170 @@ namespace CampertronLibrary.function.Interactive
         public void Heading(string Text)
         {
             Unread = true;
-            Terminal.WriteLine(string.Empty);
-            foreach (string Line in ConsoleUi.Wrap(Text, Terminal.Width, "  "))
+            Line(string.Empty);
+            foreach (string Wrapped in ConsoleUi.Wrap(Text, Terminal.Width, "  "))
             {
-                Terminal.WriteHeading(Line);
+                Put(Kind.Heading, Wrapped);
             }
+        }
+
+        // ---- what the screen shows (since D191) ----
+
+        // A place on the screen shown now: what it shows up to there, for a question or a loop of questions on one screen
+        // that is asked again after an answer (Again)
+        public sealed class ScreenPlace
+        {
+            internal InteractiveScreen? Screen { get; }
+            internal IReadOnlyList<Entry>? Above { get; }
+            internal int Answers { get; }
+
+            internal ScreenPlace(InteractiveScreen? Screen, IReadOnlyList<Entry>? Above, int Answers)
+            {
+                this.Screen = Screen;
+                this.Above = Above;
+                this.Answers = Answers;
+            }
+        }
+
+        public ScreenPlace Place() => new ScreenPlace(Shown, FrameLost ? null : Frame.ToList(), Answers);
+
+        // Since D191: a question, or a loop's question, asked again on the same screen after an answer (one it could not use,
+        // a path that could not be read, a destination not offered) draws the screen again where the terminal can: cleared
+        // (never the scrollback), what it showed up to At written again (the answers typed into it included, never a secret),
+        // then what was said since the last answer (why it is asked again), or, when that is longer than half the screen,
+        // after "Press Enter to continue." without it; the question then follows, never one more copy below the last.
+        // Elsewhere, and when nothing was answered since At, nothing happens: the question goes on below as before
+        public void Again(ScreenPlace At)
+        {
+            if (At.Above == null || Answers == At.Answers || FrameLost || !Terminal.CanRedraw)
+            {
+                return;
+            }
+            List<Entry> Said = SinceAnswer();
+            if (!Fits(Said))
+            {
+                Continue();
+                Said.Clear();
+            }
+            if (!Terminal.ClearScreen())
+            {
+                return;
+            }
+            NewFrame();
+            Shown = At.Screen;
+            foreach (Entry Above in At.Above)
+            {
+                Write(Above);
+            }
+            foreach (Entry Line in Said)
+            {
+                Write(Line);
+            }
+            Unread = Said.Count > 0;
+        }
+
+        // the screen was cleared (or a new one began): nothing of the last is shown
+        private void NewFrame()
+        {
+            Frame = new List<Entry>();
+            FrameLost = false;
+            AnswerAt = 0;
+            AnsweredSinceDrawn = false;
+            Pending = null;
+        }
+
+        // what was written since the last answer, but questions (the one being asked is not yet answered)
+        private List<Entry> SinceAnswer() =>
+            FrameLost ? new List<Entry>() : Frame.Skip(Math.Min(AnswerAt, Frame.Count)).Where(E => E.Kind != Kind.Prompt && E.Kind != Kind.Answer && E.Kind != Kind.Logo).ToList();
+
+        // whether what the last action said can stay on the screen drawn again: at most half the rows the terminal shows (a
+        // terminal that draws again but tells no height: always)
+        private bool Fits(List<Entry> Said) => Terminal.Height <= 0 || Rows(Said) <= Terminal.Height / 2;
+
+        // the rows these lines take at the terminal's width (an error's word before it counted)
+        private int Rows(IEnumerable<Entry> Lines)
+        {
+            int Width = Terminal.Width;
+            int Total = 0;
+            foreach (Entry E in Lines)
+            {
+                int Length = E.Text.Length + (E.Kind == Kind.Error ? 7 : E.Kind == Kind.Stopped ? 8 : 0);
+                Total += Width <= 0 || Width == int.MaxValue ? 1 : Math.Max(1, (Length + Width - 1) / Width);
+            }
+            return Total;
+        }
+
+        private void Flush()
+        {
+            if (Pending == null)
+            {
+                return;
+            }
+            List<Entry> Lines = Pending;
+            Pending = null;
+            foreach (Entry E in Lines)
+            {
+                Write(E);
+            }
+            Unread = true;
+        }
+
+        private void Line(string Text) => Put(Kind.Line, Text);
+
+        private void Logo()
+        {
+            foreach (string Text in InteractiveBranding.For(Terminal))
+            {
+                Write(new Entry(Kind.Logo, Text));
+            }
+        }
+
+        // a line of the round
+        private void Put(Kind Of, string Text) => Write(new Entry(Of, Text));
+
+        // written to the terminal, and kept as what the screen shows
+        private void Write(Entry E)
+        {
+            switch (E.Kind)
+            {
+                case Kind.Heading:
+                    Terminal.WriteHeading(E.Text);
+                    break;
+                case Kind.Error:
+                    Terminal.WriteError(E.Text);
+                    break;
+                case Kind.Stopped:
+                    Terminal.WriteStopped();
+                    break;
+                case Kind.Prompt:
+                    Terminal.WritePrompt(E.Text);
+                    break;
+                case Kind.Answer:
+                    Terminal.WriteAnswer(E.Text);
+                    break;
+                case Kind.Logo:
+                    Terminal.WriteLogo(E.Text);
+                    break;
+                default:
+                    Terminal.WriteLine(E.Text);
+                    break;
+            }
+            Record(E.Kind, E.Text);
+        }
+
+        private void Record(Kind Of, string Text)
+        {
+            if (FrameLost)
+            {
+                return;
+            }
+            if (Frame.Count >= MaxFrame)
+            {
+                FrameLost = true;
+                Frame = new List<Entry>();
+                return;
+            }
+            Frame.Add(new Entry(Of, Text));
         }
 
         // How many entries a part of a paged list shows (v0.6.0's PR 3, D182; PS-14). A list of the console is shown a part at
@@ -302,10 +528,14 @@ namespace CampertronLibrary.function.Interactive
                 throw new ArgumentException("A choice needs at least one option.", nameof(Options));
             }
             int Tries = 0;
+            //since D191: an answer it can't use draws the screen again (AskAgain), never one more copy of the choices below
+            ScreenPlace Before = Place();
             //Ctrl+C a key for the whole question, its retries included, from before its first character (D155)
             using IDisposable Asking = Terminal.Question();
             while (true)
             {
+                //what the round's last action said, to be shown again, comes right before its choices
+                Flush();
                 Heading(Title);
                 List<(string Text, string Indent)> Written = Numbered(Options);
                 foreach ((string Text, string Indent) in Written)
@@ -338,7 +568,7 @@ namespace CampertronLibrary.function.Interactive
                 {
                     return new PromptResult<int>(PromptEnd.Cancelled);
                 }
-                Say(Input.Text.Trim().Length == 0 ? InteractiveWording.NoChoice(Options.Count) : InteractiveWording.NotAChoice(Options.Count));
+                AskAgain(Before, Input.Text.Trim().Length == 0 ? InteractiveWording.NoChoice(Options.Count) : InteractiveWording.NotAChoice(Options.Count));
             }
         }
 
@@ -347,6 +577,8 @@ namespace CampertronLibrary.function.Interactive
         public PromptResult<bool> Confirm(string Question, bool DefaultAnswer, int Attempts = DefaultAttempts)
         {
             int Tries = 0;
+            //since D191: an answer it can't use draws the screen again (AskAgain), never one more question below
+            ScreenPlace Before = Place();
             //Ctrl+C a key for the whole question, its retries included, from before its first character (D155)
             using IDisposable Asking = Terminal.Question();
             while (true)
@@ -374,7 +606,7 @@ namespace CampertronLibrary.function.Interactive
                 {
                     return new PromptResult<bool>(PromptEnd.Cancelled);
                 }
-                Say(InteractiveWording.YesOrNo);
+                AskAgain(Before, InteractiveWording.YesOrNo);
             }
         }
 
@@ -387,6 +619,8 @@ namespace CampertronLibrary.function.Interactive
         public PromptResult<string> Text(string Question, bool Required, Func<string, string?>? Check = null, int Attempts = DefaultAttempts, bool Trim = true, string? EnterKeeps = null)
         {
             int Tries = 0;
+            //since D191: an answer it can't use draws the screen again (AskAgain), never one more question below
+            ScreenPlace Before = Place();
             //Ctrl+C a key for the whole question, its retries included, from before its first character (D155)
             using IDisposable Asking = Terminal.Question();
             while (true)
@@ -409,7 +643,7 @@ namespace CampertronLibrary.function.Interactive
                 {
                     return new PromptResult<string>(PromptEnd.Cancelled);
                 }
-                Say(Problem);
+                AskAgain(Before, Problem);
             }
         }
 
@@ -418,6 +652,8 @@ namespace CampertronLibrary.function.Interactive
         public PromptResult<SecretText> Secret(string Question, int Attempts = DefaultAttempts)
         {
             int Tries = 0;
+            //since D191: an answer it can't use draws the screen again (AskAgain), never one more question below
+            ScreenPlace Before = Place();
             //Ctrl+C a key for the whole question, its retries included, from before its first character (D155)
             using IDisposable Asking = Terminal.Question();
             while (true)
@@ -428,7 +664,7 @@ namespace CampertronLibrary.function.Interactive
                     return new PromptResult<SecretText>(PromptEnd.Unavailable);
                 }
                 Prompt(Question + InteractiveWording.SecretSuffix);
-                TerminalInput Input = ReadAnswer(Terminal.ReadSecret);
+                TerminalInput Input = ReadAnswer(Terminal.ReadSecret, Hidden: true);
                 if (Input.Kind == TerminalInputKind.Unavailable)
                 {
                     Say(InteractiveWording.SecretNeedsTerminal);
@@ -446,8 +682,16 @@ namespace CampertronLibrary.function.Interactive
                 {
                     return new PromptResult<SecretText>(PromptEnd.Cancelled);
                 }
-                Say(InteractiveWording.SecretEmpty);
+                AskAgain(Before, InteractiveWording.SecretEmpty);
             }
+        }
+
+        // since D191: why a question is asked again, on the screen drawn again as it was before the question where the
+        // terminal can (Again), else below the answer as always; the question then follows
+        private void AskAgain(ScreenPlace Start, string Problem)
+        {
+            Again(Start);
+            Say(Problem);
         }
 
         // one more unusable answer; true (and the reason said) when it was the last one allowed

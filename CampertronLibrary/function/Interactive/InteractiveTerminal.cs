@@ -64,6 +64,9 @@ namespace CampertronLibrary.function.Interactive
         public abstract void WriteStopped();
         // the text of a question, without a line break: the answer is typed after it
         public abstract void WritePrompt(string Text);
+        // since D191: an answer written again, as the line editor wrote it back when it was typed (KeyLineReader: the text,
+        // then the line's end), on a screen drawn again; never a secret's text (only the line's end)
+        public virtual void WriteAnswer(string Text) => WriteLine(Text);
         // the answer to a question, shown as it is typed
         public abstract TerminalInput ReadLine();
         // a secret, never shown as it is typed; Unavailable, with nothing read, where CanHideInput is false
@@ -226,6 +229,8 @@ namespace CampertronLibrary.function.Interactive
         public override void WriteError(string Text) => ConsoleUi.Error(Text);
         public override void WriteStopped() => ConsoleUi.Stopped();
         public override void WritePrompt(string Text) => ConsoleUi.Prompt(Text);
+        // the very bytes KeyLineReader wrote back: the text as typed (never a control character) and the line break of Enter
+        public override void WriteAnswer(string Text) => ConsoleUi.Echo(ConsoleUi.Printable(Text) + Environment.NewLine);
         public override TerminalInput ReadLine() => Read(false);
         public override TerminalInput ReadSecret() => CanHideInput ? Read(true) : TerminalInput.Unavailable;
 

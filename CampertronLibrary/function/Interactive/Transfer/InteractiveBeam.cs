@@ -243,8 +243,12 @@ namespace CampertronLibrary.function.Interactive.Transfer
         // no usable answer
         private static PromptResult<SecretText> AskCode(InteractivePrompts Prompts)
         {
+            //since D191: the code asked again draws the screen again where the terminal can (nothing typed is shown), never one
+            //more question below
+            InteractivePrompts.ScreenPlace Asking = Prompts.Place();
             for (int Tries = 0; Tries < InteractivePrompts.DefaultAttempts; Tries++)
             {
+                Prompts.Again(Asking);
                 PromptResult<SecretText> Typed = Prompts.Secret(BF.CodeQuestion);
                 if (!Typed.IsAnswered)
                 {
@@ -270,8 +274,12 @@ namespace CampertronLibrary.function.Interactive.Transfer
         private static (bool InputEnded, BeamSendDestination? Destination) AskDestination(InteractivePrompts Prompts, BeamApplication App)
         {
             bool ThisOffered = BeamSendDestinations.Offers(App, BeamDestinationKind.ThisComputer);
+            //since D191: where the receiver is, asked again, draws the screen again where the terminal can, never one more copy
+            //of the question below
+            InteractivePrompts.ScreenPlace Asking = Prompts.Place();
             while (true)
             {
+                Prompts.Again(Asking);
                 Prompts.Say(BF.DestinationThisComputer + ": " + (ThisOffered ? BF.DestinationThisComputerHelp : BF.DestinationThisComputerUnavailable));
                 Prompts.Say(BF.DestinationAnotherComputer + ": " + BF.DestinationAnotherComputerHelp);
                 PromptResult<int> Where = Prompts.Choose(BF.DestinationQuestion,
@@ -504,8 +512,11 @@ namespace CampertronLibrary.function.Interactive.Transfer
             Prompts.Say(BF.ContainerTrustedNetwork);
             Prompts.Say(BF.ContainerAddressHelp);
             BeamAdvertisedHost? Host = null;
+            //since D191: the address asked again draws the screen again where the terminal can, never one more question below
+            InteractivePrompts.ScreenPlace Asking = Prompts.Place();
             for (int Tries = 0; Host == null; Tries++)
             {
+                Prompts.Again(Asking);
                 if (Tries >= InteractivePrompts.DefaultAttempts)
                 {
                     Prompts.Say(InteractiveWording.TooManyAttempts);

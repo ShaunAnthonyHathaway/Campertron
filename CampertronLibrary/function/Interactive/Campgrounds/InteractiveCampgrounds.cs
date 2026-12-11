@@ -208,6 +208,9 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
             Catalog ??= Data(() => Source.Campgrounds(Folder));
             while (true)
             {
+                //since D191: each round of the find starts the screen again (drawn again where the terminal can, with what
+                //the last answer led to, No campgrounds match, still on it), never one more copy of the question below
+                Here.Show();
                 Prompts.Say(W.FindHow);
                 PromptResult<string> Typed = Prompts.Text(W.FindQuestion, false);
                 if (!Typed.IsAnswered)
@@ -378,6 +381,27 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
                 return ListEnd.Back;
             }
             var D = new CampgroundDetails(Facility, Context);
+            CampgroundFilterChoices? Values = null;
+            try
+            {
+                Values = Source.Campsites(Folder, Choice.FacilityID);
+            }
+            catch (Exception ex) when (IsReadProblem(ex))
+            {
+                //said below in fixed words
+            }
+            //since D191: the details are the screen's top, written again when it is drawn again after a list of its values
+            void Write()
+            {
+                WriteDetails(Prompts, D, Values);
+            }
+            Write();
+            return CampsiteValues(Prompts, Here, D, Values, Write);
+        }
+
+        // the details of a campground: its snapshot's texts, then how many campsites it has
+        private static void WriteDetails(InteractivePrompts Prompts, CampgroundDetails D, CampgroundFilterChoices? Values)
+        {
             Prompts.Heading(InteractiveCampgroundList.Safe(D.Name));
             if (D.HasContext)
             {
@@ -391,18 +415,8 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
             Section(Prompts, CW.DescriptionHeading, D.Description);
             Section(Prompts, CW.DirectionsHeading, D.Directions);
             Section(Prompts, CW.FeesHeading, D.Fees);
-            CampgroundFilterChoices? Values = null;
-            try
-            {
-                Values = Source.Campsites(Folder, Choice.FacilityID);
-            }
-            catch (Exception ex) when (IsReadProblem(ex))
-            {
-                //said below in fixed words
-            }
             Prompts.Say("  " + SW.CampsitesHeading);
             Prompts.Say("    " + (Values == null ? W.CampsitesUnreadable : W.CampsiteCount(Values.Campsites)), "      ");
-            return CampsiteValues(Prompts, D, Values);
         }
 
         // a heading of the details and its text, line by line as the data has them (blank lines kept, wrapped); a tab or a
@@ -424,7 +438,10 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
 
         // The campground's campsite values by kind (the search editors' filter values: equipment, campsite types, campsite
         // names, attributes), each kind a list to read, a part at a time, with the campsites that have each value
-        private static ListEnd CampsiteValues(InteractivePrompts Prompts, CampgroundDetails D, CampgroundFilterChoices? Values)
+        // values by kind. Since D191 a list of values is shown on the details' screen (each other part of it a screen of its own),
+        // and coming back from it draws the details again where the terminal can (Details: the screen's top), never their
+        // choices once more below the list
+        private static ListEnd CampsiteValues(InteractivePrompts Prompts, InteractiveScreen Here, CampgroundDetails D, CampgroundFilterChoices? Values, Action Details)
         {
             var Kinds = new List<(string Heading, IReadOnlyList<FilterChoice> Choices, bool IsName)>();
             if (Values != null)
@@ -435,14 +452,28 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
                 Kinds.Add((SW.AttributesHeading, Values.Attributes, false));
                 Kinds.RemoveAll(Kind => Kind.Choices.Count == 0);
             }
-            if (Kinds.Count > 0)
+            void Note()
             {
-                Prompts.Say("    " + W.ValuesNote, "      ");
+                if (Kinds.Count > 0)
+                {
+                    Prompts.Say("    " + W.ValuesNote, "      ");
+                }
             }
+            Note();
             List<string> Choices = Kinds.Select(Kind => W.Values(Kind.Heading, Kind.Choices.Count)).Append(W.BackToList).ToList();
             string Title = InteractiveCampgroundList.Safe(D.Name);
+            bool First = true;
             while (true)
             {
+                if (!First)
+                {
+                    Here.Redraw(() =>
+                    {
+                        Details();
+                        Note();
+                    });
+                }
+                First = false;
                 PromptResult<int> Picked = Prompts.Choose(Title, Choices, ChoiceStart.FirstMarked);
                 if (Picked.End == PromptEnd.EndOfInput || Picked.End == PromptEnd.Unavailable)
                 {
@@ -453,7 +484,7 @@ namespace CampertronLibrary.function.Interactive.Campgrounds
                     return ListEnd.Back;
                 }
                 (string Heading, IReadOnlyList<FilterChoice> Kind, bool IsName) = Kinds[Picked.Value];
-                var List = new InteractiveCampgroundList(Kind.Select(Choice => InteractiveCampgroundList.Safe(W.Value(FilterText.Display(Choice.Value), Choice.Campsites, IsName))).ToList());
+                var List = new InteractiveCampgroundList(Kind.Select(Choice => InteractiveCampgroundList.Safe(W.Value(FilterText.Display(Choice.Value), Choice.Campsites, IsName))).ToList()) { Screen = Here };
                 if (List.Show(Prompts, Title + ": " + Heading, false, W.Back).End == ListEnd.EndOfInput)
                 {
                     return ListEnd.EndOfInput;

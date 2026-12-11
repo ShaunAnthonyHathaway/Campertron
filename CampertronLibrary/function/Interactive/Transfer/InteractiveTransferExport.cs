@@ -152,19 +152,13 @@ namespace CampertronLibrary.function.Interactive.Transfer
 
         private static Next Choose(InteractivePrompts Prompts, InteractiveScreen Here, TransferExportChoices Choices, string Title, Action Top)
         {
-            bool Again = false;
             while (true)
             {
                 //since D158 (PT3's HR-01): a round after a choice that stays here (a file, the search files or a secret included
-                //or left out) is drawn again whole where the terminal can, never one more copy below the last
-                if (Again)
-                {
-                    Here.Redraw(Top);
-                }
-                else
-                {
-                    Here.Show();
-                }
+                //or left out) is drawn again whole where the terminal can, never one more copy below the last; since D191 every
+                //round (also after a step that came back here: a problem said, a question answered), Top first and what the last
+                //step said after it. A round right after the screen's top was written (nothing answered since) follows it
+                Here.Redraw(Top);
                 var Options = new List<string>();
                 var Actions = new List<Func<Next?>>();
                 foreach (TransferEntryKind File in Choices.Files)
@@ -220,7 +214,6 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 {
                     return Done;
                 }
-                Again = true;
             }
         }
 
@@ -248,8 +241,11 @@ namespace CampertronLibrary.function.Interactive.Transfer
         private static (Next, string, bool) AskPath(InteractivePrompts Prompts, string Settings)
         {
             Prompts.Say(W.PathHelp);
+            //since D191: a path asked again draws the screen again where the terminal can, never one more question below
+            InteractivePrompts.ScreenPlace Asking = Prompts.Place();
             while (true)
             {
+                Prompts.Again(Asking);
                 PromptResult<string> Typed = Prompts.Text(W.PathQuestion, true, Answer => TransferPackageFile.CheckDestination(Answer, Settings, out _, out _)?.Message);
                 if (Typed.End == PromptEnd.EndOfInput || Typed.End == PromptEnd.Unavailable)
                 {
@@ -292,8 +288,12 @@ namespace CampertronLibrary.function.Interactive.Transfer
         // what is typed, or no usable answer
         private static (Next, SecretText?) AskPassphrase(InteractivePrompts Prompts)
         {
+            //since D191: the passphrase asked again draws the screen again where the terminal can (nothing typed is shown),
+            //never one more pair of questions below
+            InteractivePrompts.ScreenPlace Asking = Prompts.Place();
             for (int Tries = 0; Tries < InteractivePrompts.DefaultAttempts; Tries++)
             {
+                Prompts.Again(Asking);
                 PromptResult<SecretText> First = Prompts.Secret(W.PassphraseQuestion);
                 if (First.End == PromptEnd.EndOfInput)
                 {
