@@ -156,7 +156,8 @@ namespace CampertronUnitTests.function.Base
         {
             string Now = Current();
             string Position = Part(Now, "Roadmap position");
-            string Authorized = Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
+            // the revalidation's authorized line, as the current state said it from §GR until TD-88 (moved to §GS)
+            string Authorized = PublicationTests.MovedGS("Roadmap position: authorized now").Split('\n')[0];
             Assert.That(Authorized, Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-10 UTC, after Microsoft 365 Copilot accepted PR #241): the README's table of interfaces and `v0.6.1`'s readiness revalidation alone, with their tests, documents, record §GR, checks, merge, post-merge check and cleanup; then stop before a new candidate's dispatch."));
             Assert.That(Regex.IsMatch(Authorized.Replace("then stop before a new candidate's dispatch.", string.Empty, StringComparison.Ordinal), @"\b(tag|publication|publish|GHCR|candidate|dispatch|deploy\w*)\b", Loose), Is.False, "the authorized line names the revalidation only");
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -165,12 +166,16 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
-            Assert.That(Position, Does.Contain("  **Its readiness is revalidated after D189** (§GR; `v0.6.1-readiness.md`): ready for a separately approved new candidate dispatch, on one Linux x64 computer's evidence. Candidate #240 stays superseded (D189, §GQ); a new candidate is required.")
-                .And.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report; then the maintainer's separate approval of a new candidate's dispatch, the one next step (`v0.6.1-candidate-testing.md` §The gates, in order: G2;"));
+            // the revalidation's classification and next step, as the current state said them from §GR until TD-88 (moved to §GS);
+            // since §GS the readiness waits for TD-88's correction (V061WindowsHarnessTests)
+            Assert.That(PublicationTests.MovedGS("Roadmap position: the readiness revalidated"), Does.StartWith("  **Its readiness is revalidated after D189** (§GR; `v0.6.1-readiness.md`): ready for a separately approved new candidate dispatch, on one Linux x64 computer's evidence. Candidate #240 stays superseded (D189, §GQ); a new candidate is required."));
+            Assert.That(PublicationTests.MovedGS("Roadmap position: next"), Does.StartWith("- Next: Microsoft 365 Copilot's review of this pull request's report; then the maintainer's separate approval of a new candidate's dispatch, the one next step (`v0.6.1-candidate-testing.md` §The gates, in order: G2;"));
+            Assert.That(Position, Does.Contain("  **Its readiness waits for TD-88's correction** (§GR, §GS; `v0.6.1-readiness.md`)").And.Not.Contain("**Its readiness is revalidated after D189**"));
             string Changes = Part(Now, "Changes on `master` since `v0.6.0`");
             Assert.That(Changes, Does.Contain("PR #241 (`facffbb`, merged as `1ab5632`); §GQ.")
-                .And.Contain("- **`v0.6.1`'s readiness revalidated after D189** (no new decision; the README's table of interfaces, the readiness, the notes' draft and the candidate plan, PR #241's completion; documents and tests): PR #242; §GR.")
-                .And.Contain("PR #240's in §GQ; PR #241's in §GR; PR #242's is owed to the next record."));
+                .And.Contain("- **`v0.6.1`'s readiness revalidated after D189** (no new decision; the README's table of interfaces, the readiness, the notes' draft and the candidate plan, PR #241's completion; documents and tests): PR #242 (`d973994`, merged as `403966f`); §GR.")
+                .And.Contain("PR #241's in §GR; PR #242's in §GS; PR #243's is owed to the next record."));
+            Assert.That(PublicationTests.MovedGS("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #240's in §GQ; PR #241's in §GR; PR #242's is owed to the next record."));
             Assert.That(Part(Now, "Release blockers"), Does.Contain("- `v0.6.1`'s candidate #240 is superseded by D189's Send correction (§GQ): a new candidate is required."));
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
             // nothing gated is claimed anywhere a session reads first (the instruction's controls 24 to 30)
@@ -181,12 +186,12 @@ namespace CampertronUnitTests.function.Base
             }
             // the routes and the labels
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("candidate plan; its evidence: records §GM to §GR |").And.Contain("§GQ (the Send step), §GR (revalidated); decisions").And.Contain("its library, adapters and readiness; D189's Send step; its revalidation)")
-                .And.Contain("New records take the next free label: decisions D190, technical debt TD-88, open questions #68, validation records §GS, §GT and so on"));
+            Assert.That(Router, Does.Contain("candidate plan; its evidence: records §GM to §GS |").And.Contain("§GQ (the Send step), §GR (revalidated); decisions").And.Contain("its library, adapters and readiness; D189's Send step; its revalidation)")
+                .And.Contain("New records take the next free label: decisions D190, technical debt TD-89, open questions #68, validation records §GT, §GU and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GR in `validation/`").And.Contain("A new record takes the next free label: §GS, §GT and so on; D190;")
+            Assert.That(History, Does.Contain("§BA to §GS in `validation/`").And.Contain("A new record takes the next free label: §GT, §GU and so on; D190;")
                 .And.Contain("| §GR, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-10 UTC at its end"));
-            Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GS."));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GT."));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D190").And.Not.Contain("| D190 |"), "the revalidation takes no decision");
         }
 
@@ -227,13 +232,13 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_695), "at least the margin §GQ left (3,695)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             string Record_ = Record();
             string First = Record_.Split('\n').Single(L => L.StartsWith("**The core's headroom, first** [V]:", StringComparison.Ordinal));
             Assert.That(First, Does.Contain("At `1ab5632` the core was 122,305 characters (`CLAUDE.md` 44,790, the router 49,896, `current-state.md` 27,619): 3,695 below the tests' cap of 126,000, 7,695 below the policy's warning at 130,000 and 17,695 below its limit of 140,000."));
             string After = Record_.Split('\n').Single(L => L.StartsWith("**The core's headroom, after** [V]:", StringComparison.Ordinal));
-            Assert.That(After, Does.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+            // §GR's own figures, as it wrote them at its end (since §GS the core is measured against §GS's after-line instead)
+            Assert.That(After, Does.Contain("is 122,218 after it (44,790, 49,954 and 27,474)")
+                .And.Contain("3,782 below the tests' cap of 126,000, 7,782 below the policy's warning at 130,000 and 17,782 below its limit of 140,000"));
             // the blocks it moved or replaced are the text it says, each with its line, bytes and SHA-256 as it stood at 1ab5632
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(15), "§GR holds twelve blocks of the current state and three rows of the router");
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(12));
@@ -241,7 +246,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGR("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-10 UTC, after candidate #240's personal test): `v0.6.1`'s Send settings by Beam correction alone (D189)"));
             Assert.That(PublicationTests.MovedGR("Roadmap position: steps 1 to 10"), Does.Contain("Phase 1 (PR #84), Phase 2 (PR #86), Phase 3 (PR #87), Phase 4 (PR #88) and Phase 5 (PR #89)"));
             Assert.That(PublicationTests.MovedGR("Open risks: `v0.6.0`"), Does.Contain("PS-16's evidence automated").And.Contain("The restart waits for Beam until the user ends it."));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|this line's|The full text): [^\n]*§GR\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GR");
+            // (since §GS some of them name §GS after §GR, and some §GS alone: V061WindowsHarnessTests counts those)
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|this line's|The full text): [^\n]*§G[RS]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GR or, since, §GS");
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-release-notes-draft.md", "v0.6.1-plan.md" })
             {
                 Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", Document)), Is.LessThan(60_000), Document);

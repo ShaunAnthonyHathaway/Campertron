@@ -110,6 +110,7 @@ namespace CampertronUnitTests.function.Base
         // v0.6.1's readiness revalidated after D189, with PR #241's completion, the README's table of interfaces and the text it
         // moved out of the core
         internal static string RecordGR() => Record("gp_v0.6.1.md", "GR");
+        internal static string RecordGS() => Record("gp_v0.6.1.md", "GS");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -146,6 +147,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedGP(string Title) => Moved(RecordGP(), "§GP", Title);
         internal static string MovedGQ(string Title) => Moved(RecordGQ(), "§GQ", Title);
         internal static string MovedGR(string Title) => Moved(RecordGR(), "§GR", Title);
+        internal static string MovedGS(string Title) => Moved(RecordGS(), "§GS", Title);
 
         // v0.5.0's open-risk line as it was spelled out until §GO: since §GO the section keeps a shorter one, and §GO keeps the
         // line it replaced
@@ -469,12 +471,16 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("- **`v0.6.1`'s adapters, container metadata, documentation and release Beam smoke test** (D188, no new decision;").And.Contain("the guides): PR #239 (`ac2571c`, merged as `5d9f96a`); §GO.")
                 .And.Contain("- **`v0.6.1`'s readiness** (D188, no new decision; documents and tests): PR #240 (`0278f13`, merged as `fcb4e91`); §GP.")
                 .And.Contain("- **`v0.6.1`'s Send settings by Beam correction** (D189; one shared destination question in the three interfaces, with candidate #240's outcome): PR #241 (`facffbb`, merged as `1ab5632`); §GQ.")
-                .And.Contain("- **`v0.6.1`'s readiness revalidated after D189** (no new decision; the README's table of interfaces, the readiness, the notes' draft and the candidate plan, PR #241's completion; documents and tests): PR #242; §GR.")
-                .And.Contain("PR #240's in §GQ; PR #241's in §GR; PR #242's is owed to the next record. The earlier ones: §GF to §GP. What each pull request above changed and left unchanged, as this list said it until §GR: §GP to §GR.")
+                .And.Contain("- **`v0.6.1`'s readiness revalidated after D189** (no new decision; the README's table of interfaces, the readiness, the notes' draft and the candidate plan, PR #241's completion; documents and tests): PR #242 (`d973994`, merged as `403966f`); §GR.")
+                .And.Contain("- **TD-88's correction: a Windows test helper's race** (no new decision; tests and documents, PR #242's completion): PR #243; §GS.")
+                .And.Contain("PR #241's in §GR; PR #242's in §GS; PR #243's is owed to the next record. The earlier ones: §GF to §GQ. What each pull request above changed and left unchanged, as this list said it until §GS: §GP to §GS.")
                 .And.Contain("README and site (D87): the README (§GH) and `site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release, and the site's copy of `ss18` is the README's byte for byte;")
                 .And.Contain("Website sync is met for every published release up to `v0.6.0` (PR #235, §GJ). Former text: §GG, §GH, §GJ, §GL, then §GO.")
                 .And.Not.Contain("still names `v0.5.0`").And.Not.Contain("`v0.6.0`'s is owed").And.Not.Contain("the README still names").And.Not.Contain("PR #235's, with its Pages deployment, is owed")
                 .And.Not.Contain("are owed to the next record"));
+            // (the revalidation's line and the merges line as the list said them from §GR until §GS)
+            Assert.That(MovedGS("§Changes on `master` since `v0.6.0`: the line of PR #242"), Is.EqualTo("- **`v0.6.1`'s readiness revalidated after D189** (no new decision; the README's table of interfaces, the readiness, the notes' draft and the candidate plan, PR #241's completion; documents and tests): PR #242; §GR."));
+            Assert.That(MovedGS("§Changes on `master` since `v0.6.0`: the merges line"), Does.StartWith("Each merge is recorded by the pull request after it, in the record after that pull request's own: PR #240's in §GQ; PR #241's in §GR; PR #242's is owed to the next record. The earlier ones: §GF to §GP."));
             // (the Send correction's line and the merges line as the list said them from §GQ until §GR)
             Assert.That(MovedGR("§Changes on `master` since `v0.6.0`: the line of PR #241"), Is.EqualTo("- **`v0.6.1`'s Send settings by Beam correction** (D189; one shared destination question in the three interfaces, with candidate #240's outcome): PR #241; §GQ."));
             Assert.That(MovedGR("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #239's in §GP; PR #240's in §GQ; PR #241's is owed to the next record. The earlier ones: §GF to §GO. What each pull request above changed and left unchanged, as this list said it until §GQ: §GP, §GQ."));
@@ -518,20 +524,23 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("the README still names `v0.5.0` as the current release (its note and its Docker command's tag, RV17, §FY), and its screenshot `ss18` shows a sentence `v0.6.0`'s PR 3 changed; its publication-time edits for `v0.6.0` are owed, with their own approval.")
                 .And.Contain("`site/` still names `v0.5.0` (§FZ; Pages run #4, §GA); its update for `v0.6.0` is owed after them, with its own approval, and its merge publishes it (D170)."));
             Assert.That(Section(Current(), "Changes on `master` since `v0.5.0`"), Is.EqualTo("\nUntil `v0.6.0`'s publication: this section's list moved unchanged to `history/validation/gc_v0.6.0.md` §GG on 2026-12-08.\n"));
-            // what the current state authorizes since §GR: the README's table and `v0.6.1`'s readiness revalidation only, then a stop
-            // before a new candidate's dispatch; every candidate and release step, the site, the template repository, Unraid and the
+            // what the current state authorizes since §GS: TD-88's tests-only correction only, then a stop before a new candidate's
+            // dispatch (since §GR until §GS: the README's table and `v0.6.1`'s readiness revalidation only, then the same stop); every candidate and release step, the site, the template repository, Unraid and the
             // portal stay closed
             // (BeamContainerScopeTests reads the scope lock)
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*(?:\n  [^\n]*)*", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            Assert.That(Authorized.Value, Does.Contain("the README's table of interfaces and `v0.6.1`'s readiness revalidation alone, with their tests, documents, record §GR, checks, merge, post-merge check and cleanup; then stop before a new candidate's dispatch."));
+            Assert.That(Authorized.Value, Does.Contain("TD-88's tests-only correction alone, with its regression tests, documents, record §GS, checks, merge, post-merge check and cleanup; then stop before a new candidate's dispatch."));
             string NotAuthorized = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
             Assert.That(NotAuthorized, Does.Contain("a candidate, a manual dispatch, a rerun, a tag, a release, a publication, a GHCR tag's move, a site change or deployment, the README's publication-time edits")
                 .And.Contain("a change of `campertron-unraid`, of the Unraid server, of the portal or of the GitHub App, Validate or Scan, a submission, a forum post")
                 .And.Contain("a hosted setting or ruleset, discovery, a saved receiver, name resolution, `v0.7.0` or later work and an announcement"));
-            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report; then the maintainer's separate approval of a new candidate's dispatch, the one next step (`v0.6.1-candidate-testing.md` §The gates, in order: G2;")
+            Assert.That(Position, Does.Contain("- Next: this pull request's post-merge CI passed in both jobs at attempt 1 (TD-88, CB02) and Microsoft 365 Copilot's review of its report; then the maintainer's separate approval of a new candidate's dispatch, the one next step (`v0.6.1-candidate-testing.md` §The gates, in order: G2;")
                 .And.Contain("The public announcement stays deferred (no version assigned, D169).").And.Not.Contain("it starts only after that review"));
+            // the same at §GR, as the current state said it until TD-88 (moved to §GS): the README's table and the revalidation only
+            Assert.That(MovedGS("Roadmap position: authorized now"), Does.Contain("the README's table of interfaces and `v0.6.1`'s readiness revalidation alone, with their tests, documents, record §GR, checks, merge, post-merge check and cleanup; then stop before a new candidate's dispatch."));
+            Assert.That(MovedGS("Roadmap position: next"), Does.StartWith("- Next: Microsoft 365 Copilot's review of this pull request's report; then the maintainer's separate approval of a new candidate's dispatch, the one next step (`v0.6.1-candidate-testing.md` §The gates, in order: G2;"));
             // the same at §GQ, as the current state said it until the revalidation (moved to §GR): the Send correction only
             Assert.That(MovedGR("Roadmap position: authorized now"), Does.Contain("`v0.6.1`'s Send settings by Beam correction alone (D189), with its tests, documents, record §GQ, checks, merge, post-merge check and cleanup; then stop."));
             Assert.That(MovedGR("Roadmap position: next"), Does.StartWith("- Next: Microsoft 365 Copilot's review of this pull request's report; then the readiness revalidated and the maintainer's separate approval of a new candidate's dispatch (`v0.6.1-candidate-testing.md` §The gates, in order: G1, G2;"));
@@ -926,7 +935,9 @@ namespace CampertronUnitTests.function.Base
             // (nor TD-87: §GB's, tests of the monitoring's held watcher that read the controller too early, found by Release dry
             // run #228 on v0.6.0's PR 2)
             Assert.That(Cells(Debt, "TD-87")[7], Does.Contain("§GB"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-88 |"), "PR 4 records no new item");
+            // (nor TD-88: §GS's, a Windows Beam test helper's race, found by PR #242's post-merge CI #563)
+            Assert.That(Cells(Debt, "TD-88")[7], Does.Contain("§GS"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-89 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");

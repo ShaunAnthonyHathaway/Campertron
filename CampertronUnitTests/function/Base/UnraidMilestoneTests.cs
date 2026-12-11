@@ -59,7 +59,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("the decisions UCA-D1 to UCA-D8, the template's design, persistence, network, secrets and Beam, native image updates, installed templates, the staged testing plan (its Phases A to G), the gates, the blocker classes, the open questions; since D188 the proven defect, the phases' state, the portal and the GitHub App; its evidence: records §GL, §GM | `unraid-ca-plan.md` |")
                 .And.Contain("| The Unraid Community Applications milestone (D184, D187: the template repository `campertron-unraid`, its template, its tests on Unraid, its submission, the documentation after it) | `unraid-ca-plan.md` (complete); `v0.6.1-plan.md`;")
-                .And.Contain("New records take the next free label: decisions D190, technical debt TD-88, open questions #68, validation records §GS, §GT and so on"));
+                .And.Contain("New records take the next free label: decisions D190, technical debt TD-89, open questions #68, validation records §GT, §GU and so on"));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D187 | The Unraid Community Applications milestone's read-only audit accepted, its scope locked and its eight decisions taken")
                 .And.Contain("[D187](history/decision-log-d181.md#d187)").And.Contain("A new decision takes the next free ID, D190").And.Contain("| D188 |").And.Contain("| D189 |").And.Not.Contain("| D190 |"));
             Assert.That(D187(), Does.StartWith("**Decision:** **The Unraid Community Applications milestone's read-only audit is accepted, its scope is locked and its eight decisions are taken")
@@ -67,7 +67,7 @@ namespace CampertronUnitTests.function.Base
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GK | PR #235's completion (CI #547, the tested merge, merge, tree identity, post-merge CI #548, each identity in full)")
                 .And.Contain("| §GL, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | The Unraid Community Applications milestone's read-only audit and scope lock (D187, PR #236)")
-                .And.Contain("A new record takes the next free label: §GS, §GT and so on; D190;").And.Contain("decisions D1 to D189"));
+                .And.Contain("A new record takes the next free label: §GT, §GU and so on; D190;").And.Contain("decisions D1 to D189"));
             string Records = Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md");
             Assert.That(Records, Does.Contain("\n### GK. PR #235's completion: the site's update for `v0.6.0`, merged, deployed and checked live\n")
                 .And.Contain("\n### GL. The Unraid Community Applications milestone's read-only audit and scope lock (D187)\n").And.Contain("\n### GM. ").And.Contain("\n### GN. ").And.Contain("\n### GO. ").And.Not.Contain("\n### GP."));
@@ -340,7 +340,9 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Questions, Does.Contain(Question), Question);
             }
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Contain("\n| TD-87 |").And.Not.Contain("\n| TD-88 |"), "no new technical-debt item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Contain("\n| TD-87 |").And.Not.Contain("\n| TD-89 |"), "no new technical-debt item");
+            // (TD-88 is §GS's, a Windows Beam test helper's race found by PR #242's post-merge CI, not the milestone's)
+            Assert.That(Read("docs", "ai-context", "technical-debt.md").Split('\n').Single(L => L.StartsWith("| TD-88 |", StringComparison.Ordinal)), Does.Contain("| D148, D149; TD-73; §GR, §GS |"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Contain("\n| #67 |").And.Not.Contain("\n| #68 |"), "no new open question");
             // no template, profile or icon derivative in this repository, nothing that says one exists, and the guides unchanged
             string[] Files = Directory.GetFiles(DocumentationTests.Repo(), "*", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj|node_modules|\\.git|\\.claude)/"))

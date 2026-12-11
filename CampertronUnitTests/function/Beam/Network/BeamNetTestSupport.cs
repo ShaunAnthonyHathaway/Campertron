@@ -117,6 +117,32 @@ namespace CampertronUnitTests.function.Beam.Network
             }
         }
 
+        // whether a socket's error is the peer's end of the connection: its reset (a receiver that refused a message by its header
+        // closes with the message's other bytes unread, and the system resets the connection) or the abort Windows may report for
+        // it. Nothing else is (TD-88): a time limit, a refusal, a connection never made, an unreachable address or any other
+        // error stays the failure it is.
+        internal static bool IsPeersEnd(SocketException Error) => Error.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted;
+
+        // ends a raw client's sending after the bytes it sent (its half close), also when the peer ended the connection first
+        // (TD-88, record §GS): Windows fails a shutdown after the peer's reset with that reset (10054, CI #563), and .NET on Linux
+        // takes the system's answer there as done. Either way it is this side's end, no failure; true when the peer's end was
+        // met. Every other error and every other exception goes on to the test.
+        internal static bool EndSending(Socket Client) => EndSending(() => Client.Shutdown(SocketShutdown.Send));
+
+        // the same around a given shutdown (the helper's own tests give it each error)
+        internal static bool EndSending(Action Shutdown)
+        {
+            try
+            {
+                Shutdown();
+                return false;
+            }
+            catch (SocketException Error) when (IsPeersEnd(Error))
+            {
+                return true;
+            }
+        }
+
         // reads until the peer's end (or its reset): the bytes that came first
         internal static async Task<byte[]> ReadToEnd(Socket From)
         {
@@ -129,7 +155,7 @@ namespace CampertronUnitTests.function.Beam.Network
                 {
                     Count = await From.ReceiveAsync(Buffer, SocketFlags.None).WaitAsync(Guard);
                 }
-                catch (SocketException ex) when (ex.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted)
+                catch (SocketException ex) when (IsPeersEnd(ex))
                 {
                     return All.ToArray();
                 }
