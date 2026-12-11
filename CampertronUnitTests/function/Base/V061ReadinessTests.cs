@@ -69,6 +69,9 @@ namespace CampertronUnitTests.function.Base
         private static List<string> Claims(string Text) =>
             ForbiddenClaims.Where(C => Regex.IsMatch(Text, C.Pattern, Loose)).Select(C => C.What).ToList();
 
+        // the same rules for another text (since D190 the curated fragment's, outside its one sentence on the tests by hand)
+        internal static List<string> NotesClaims(string Text) => Claims(Text);
+
         // ---- the release notes' draft ----
 
         [Test]
@@ -152,7 +155,7 @@ namespace CampertronUnitTests.function.Base
         public void NoFragmentTagOrProjectFileNamesV061_AndTheUserDocumentsStayWithThePublishedVersion()
         {
             string Root = DocumentationTests.RepositoryRoot();
-            Assert.That(File.Exists(Path.Combine(Root, ".github", "release-notes", "v0.6.1.md")), Is.False, "the fragment is its own pull request's, before the tag (ER-25)");
+            Assert.That(File.Exists(Path.Combine(Root, ".github", "release-notes", "v0.6.1.md")), Is.True, "the fragment is merged before the tag (ER-25): since D190 (§GT) with the records, ER-25's fourth recorded exception");
             Assert.That(File.Exists(Path.Combine(Root, ".github", "release-notes", "v0.6.0.md")), Is.True);
             // the version comes only from the tag: no project file, workflow, Dockerfile or policy script names it
             foreach (string Path_ in Directory.EnumerateFiles(Root, "*.csproj", SearchOption.AllDirectories).Where(P => !P.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !P.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
@@ -186,30 +189,31 @@ namespace CampertronUnitTests.function.Base
         // ---- the candidate plan ----
 
         [Test]
-        public void TheCandidatePlan_IsAPlan_InWhichNothingIsRunOrApproved_AndEveryGateIsTheMaintainers()
+        public void TheCandidatePlan_IsAPlan_EveryGateTheMaintainers_AndSinceD190OnlyTheAcceptedCandidatesGatesAreDone()
         {
             string Plan_ = Plan();
+            // until D190 no item of it was run or approved; since D190 (§GT) candidate #242's gates G2 to G6 are done and G7 onward
+            // not approved (V061CandidateAcceptanceTests reads the states)
             Assert.That(Plan_, Does.StartWith("# `v0.6.1`: the candidate validation and personal-test plan\n\nAuthority: current, a **plan**.")
-                .And.Contain("No item of it is passed, and the plan authorizes nothing: no candidate of `v0.6.1` exists that can still be released (candidate #240 is superseded, §Candidate #240),"));
+                .And.Contain("The plan authorizes nothing. At its writing no item of it was passed and no candidate of `v0.6.1` could still be released (candidate #240 is superseded, §Candidate #240); since D190 candidate #242 is accepted (§Candidate #242)."));
             List<string[]> Gates = Rows(Part(Plan_, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
-            foreach (string[] Gate in Gates)
+            foreach (string[] Gate in Gates.Skip(6))
             {
-                Assert.That(Regex.IsMatch(Gate[2], @"^(\*\*)?(pending|not approved|not run|not written)", Loose), Is.True, Gate[0] + " is not passed: " + Gate[2]);
+                Assert.That(Regex.IsMatch(Gate[2], @"^(\*\*)?(pending|next; not approved|not approved|not run|not written)", Loose), Is.True, Gate[0] + " is not passed: " + Gate[2]);
                 Assert.That(Regex.IsMatch(Gate[2], @"\b(passed|done|approved by|complete|accepted)\b", Loose) && !Gate[2].Contains("not approved", StringComparison.Ordinal), Is.False, Gate[0]);
             }
-            Assert.That(Gates[1][2], Is.EqualTo("**not approved, not created**"), "G2, the candidate's dispatch");
-            Assert.That(Gates[3][2], Does.StartWith("**not run; required** unless the maintainer waives them explicitly and for that candidate (D179)"), "G4, the personal tests");
+            Assert.That(Gates[1][2], Does.StartWith("**done**: approved, Release dry run #242 on `8b251f5`"), "G2, the candidate's dispatch (until D190 not approved, not created)");
+            Assert.That(Gates[3][2], Does.StartWith("**closed with its limits** (D190)"), "G4, the personal tests (until D190 not run, required unless waived explicitly for that candidate, D179)");
             Assert.That(Gates[7][2], Is.EqualTo("**not approved**"), "G8, the tag");
             Assert.That(Gates[10][2], Is.EqualTo("**not approved, not begun**"), "G11, the template");
             Assert.That(Gates[14][2], Is.EqualTo("**not approved**"), "G15, the submission");
             List<string[]> Checks = Rows(Part(Plan_, "Automated candidate validation"), @"CB\d{2}");
             Assert.That(Checks.Select(Row => Row[0]), Is.EqualTo(Numbered("CB", 12)));
-            Assert.That(Checks.Select(Row => Row[2]), Is.All.EqualTo("not run"));
+            Assert.That(Checks.Select(Row => Row[2]), Is.All.StartWith("**passed**"), "on candidate #242 (until D190 not run)");
             List<string[]> Tests = Rows(Part(Plan_, "The personal tests"), @"PT\d{2}");
             // since §GR five focused tests in place of the eight (V061RevalidationTests reads them)
             Assert.That(Tests.Select(Row => Row[0]), Is.EqualTo(Numbered("PT", 5)), "since §GR the five focused tests");
-            Assert.That(Tests.Select(Row => Row[3]), Is.All.EqualTo("not run"));
             Assert.That(Tests[1][1], Does.Contain("**Container Receive from another physical computer** (no automation ran it)"));
             Assert.That(Regex.Matches(Plan_, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the plan grants and claims nothing");
             // the rule sees a grant when one is written
@@ -316,11 +320,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGQ("Roadmap boundaries: `v0.6.1`"), Does.Contain("its readiness assessed (§GP), no candidate made and nothing of it published; it renumbers no later version and redefines none."));
             // the plans say the readiness is assessed
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands"), Does.Contain("- **The readiness is assessed** (2026-12-10, §GP; the first part of §The pull requests, in order: step 4):").And.Contain("No candidate existed then."));
-            // the router sends a release operation and the v0.6.1 route to the three documents
+            // the router sends a release operation and the v0.6.1 route to the three documents (the rows as they said it until §GT,
+            // moved unchanged there; since §GT the fragment beside them, V061CandidateAcceptanceTests)
+            Assert.That(PublicationTests.MovedGT("The router's authority map: `v0.6.1`"), Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan) |"));
+            Assert.That(PublicationTests.MovedGT("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates, automated validation and personal tests: a plan) and `v0.6.1-readiness.md`;"));
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan) |")
-                .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates, automated validation and personal tests: a plan) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §GT, §GU and so on (in `history/validation/gp_v0.6.1.md`, started when `gi_v0.6.0.md` neared its size recommendation;"), "since §GS the labels after it");
+            Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
+                .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;")
+                .And.Contain("validation records §GU, §GV and so on (in `history/validation/gp_v0.6.1.md`, started when `gi_v0.6.0.md` neared its size recommendation;"), "since §GS the labels after it");
         }
 
         // ---- record §GP ----

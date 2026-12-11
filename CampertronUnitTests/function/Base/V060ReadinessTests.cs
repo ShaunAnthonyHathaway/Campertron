@@ -344,8 +344,9 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void NoProjectFileNamesV060_ItsOnlyNotesFileIsTheFragment_AndTheUserDocumentsNameItOnlyAsPublished()
         {
-            // (since D186 the curated fragment exists, and it is the only file of 0.6.0 there)
-            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => N!.Contains("0.6")), Is.EqualTo(new[] { "v0.6.0.md" }), "the curated fragment of 0.6.0 only");
+            // (since D186 the curated fragment exists, and it is the only file of 0.6.0 there; since D190 0.6.1's is beside it)
+            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => N!.Contains("0.6.0")), Is.EqualTo(new[] { "v0.6.0.md" }), "the curated fragment of 0.6.0 only");
+            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => N!.Contains("0.6")).Order(StringComparer.Ordinal), Is.EqualTo(new[] { "v0.6.0.md", "v0.6.1.md" }));
             var Named = new List<string>();
             foreach (string Pattern in new[] { "*.csproj", "*.props", "*.targets", "*.yml", "Dockerfile", "global.json" })
             {
