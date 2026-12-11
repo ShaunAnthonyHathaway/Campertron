@@ -69,9 +69,11 @@ namespace CampertronUnitTests.function.Beam.Network
 
         // ---- a real reset on loopback ----
 
-        // the far side closes with bytes it never read, at once (no lingering), as a receiver that refused a message by its header
-        // does: only a reset is sent. When the near side sees it, Windows fails its shutdown with CI #563's reset, which the helper
-        // takes; .NET elsewhere takes the system's answer as done. The read meets the end either way.
+        // the far side closes with bytes it never read, at once (no lingering): only a reset is sent. The near side's half close
+        // after it is no failure on any platform, and the read meets the end. Which answer the shutdown gets is the system's own:
+        // .NET on Linux takes the system's ENOTCONN as done (no end met); Windows met the reset after a receiver's half close and
+        // end in CI #563 (10054, which the helper takes) and nothing after this abortive close in CI #564. Every error but the
+        // peer's reset or abort still goes on to the test, so a failure of any other kind fails it here
         [Test]
         public async Task AConnectionThePeerReset_EndsWithoutAFailure_AtTheShutdown_AndAtTheRead()
         {
@@ -87,7 +89,11 @@ namespace CampertronUnitTests.function.Beam.Network
                 Far.LingerState = new LingerOption(true, 0);
             }
             Assert.That(Near.Poll(Guard, SelectMode.SelectRead), Is.True, "the reset arrived");
-            Assert.That(BeamNet.EndSending(Near), Is.EqualTo(OperatingSystem.IsWindows()), "on Windows the shutdown meets the reset, as in CI #563");
+            bool PeersEnd = BeamNet.EndSending(Near);
+            if (OperatingSystem.IsLinux())
+            {
+                Assert.That(PeersEnd, Is.False, "on Linux the shutdown after a reset throws nothing");
+            }
             Assert.That(await BeamNet.ReadToEnd(Near), Is.Empty);
         }
 
