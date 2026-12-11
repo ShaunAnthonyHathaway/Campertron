@@ -148,11 +148,15 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Lines.Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)), Does.Contain("a product, Dockerfile, workflow, release-policy or other README change"));
-            Assert.That(Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)), Does.Contain("any other product change, a Dockerfile, workflow, release-policy or README change"));
+            // (from §GU until §GV "any other product change"; since §GV, beside the wording correction's notes, "any other change of the
+            // curated notes or the product")
+            Assert.That(PublicationTests.MovedGV("Roadmap position: not authorized"), Does.Contain("any other product change, a Dockerfile, workflow, release-policy or README change"));
+            Assert.That(Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)), Does.Contain("any other change of the curated notes or the product, a Dockerfile, workflow, release-policy or README change"));
             Assert.That(PublicationTests.MovedGT("Roadmap position: next"), Does.StartWith("- Next: this pull request's post-merge CI passed in both jobs at attempt 1 (TD-88, CB02) and Microsoft 365 Copilot's review of its report; then the maintainer's separate approval of a new candidate's dispatch, the one next step"));
             Assert.That(PublicationTests.MovedGT("§Changes on `master` since `v0.6.0`: the line of PR #243"), Is.EqualTo("- **TD-88's correction: a Windows test helper's race** (no new decision; tests and documents, PR #242's completion): PR #243; §GS."));
             Assert.That(PublicationTests.MovedGT("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #241's in §GR; PR #242's in §GS; PR #243's is owed to the next record."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.6.0`"), Does.Contain("PR #243 (`28afda2`, merged as `8b251f5`); §GS.").And.Contain("PR #243's in §GT;"));
+            Assert.That(Part(Now, "Changes on `master` since `v0.6.0`"), Does.Contain("PR #243 (`28afda2`, merged as `8b251f5`); §GS."));
+            Assert.That(PublicationTests.MovedGV("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #243's in §GT;"), "until §GV");
             Assert.That(PublicationTests.MovedGT("Release blockers: `v0.6.1`"), Does.Contain("- TD-88 (§GS): it blocks a new candidate's dispatch until its tests-only correction is merged and its post-merge CI passed in both jobs at attempt 1 (CB02); `403966f` does not meet it.")
                 .And.Contain("- `v0.6.1`'s candidate #240 is superseded by D189's Send correction (§GQ): a new candidate is required."));
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
@@ -165,15 +169,15 @@ namespace CampertronUnitTests.function.Base
             // the routes and the labels
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("`technical-debt.md` (TD-01 to TD-88;").And.Contain("§GS (TD-88, a Windows Beam test's race) | history/releases |").And.Contain("TD-79 (open, its stop rule: `v0.4.0-readiness.md`); TD-88 (resolved, §GT);")
-                .And.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on"));
+                .And.Contain("New records take the next free label: decisions D193, technical debt TD-89, open questions #68, validation records §GW, §GX and so on"));
             // the rows as the router said them from §GS until §GT, moved unchanged to §GT
             Assert.That(PublicationTests.MovedGT("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GS |"));
             Assert.That(PublicationTests.MovedGT("The router's task routing: Release blocking"), Does.Contain("TD-79 (open, its stop rule: `v0.4.0-readiness.md`); TD-88 (open, §GS);"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GU in `validation/`").And.Contain("TD-01 to TD-88;").And.Contain("A new record takes the next free label: §GV, §GW and so on; D192; R9; TD-89;")
+            Assert.That(History, Does.Contain("§BA to §GV in `validation/`").And.Contain("TD-01 to TD-88;").And.Contain("A new record takes the next free label: §GW, §GX and so on; D193; R9; TD-89;")
                 .And.Contain("| §GS, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GU."));
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D192").And.Not.Contain("| D192 |"), "the correction takes no decision (since §GU D191 is the last)");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D193").And.Not.Contain("| D193 |"), "the correction takes no decision (since §GV D192 is the last)");
         }
 
         [Test]

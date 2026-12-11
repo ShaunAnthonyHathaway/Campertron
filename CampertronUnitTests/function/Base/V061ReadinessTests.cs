@@ -327,7 +327,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §GV, §GW and so on (in `history/validation/gu_v0.6.1.md`, started when `gp_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file");
+                .And.Contain("validation records §GW, §GX and so on (in `history/validation/gu_v0.6.1.md`, started when `gp_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV");
         }
 
         // ---- record §GP ----
