@@ -117,8 +117,9 @@ namespace CampertronWebTests
             }
             catch (JsonException)
             {
-                // cut short: the events written so far (Chrome writes one event a line, each ending ","), up to the last whole one
-                JsonDocument? Read_ = Repaired(Text) ?? Repaired(Text[..Math.Max(0, Text.LastIndexOf(",\n", StringComparison.Ordinal))]);
+                // cut short: the events written so far (Chrome writes one event a line, each ending ","), up to the last whole one;
+                // or cut in the log's end, after its events were closed (TD-89): every event
+                JsonDocument? Read_ = Repaired(Text) ?? EventsClosed(Text) ?? Repaired(Text[..Math.Max(0, Text.LastIndexOf(",\n", StringComparison.Ordinal))]);
                 if (Read_ == null)
                 {
                     Report.Violations.Add("the browser's NetLog could not be read, so its network was not observed");
@@ -138,6 +139,40 @@ namespace CampertronWebTests
                 }
             }
             return Report;
+        }
+
+        // how Chrome ends its log (TD-89): a "]" put over the comma after its last event, then the polled data in a write of its
+        // own, then the log's last "}". A browser killed between those writes, as a network service still ending its log when the
+        // harness stops it, leaves every event whole and the end cut
+        internal const string EventsEnd = "}],\n\"polledData\": ";
+
+        // a log cut in its end: its events, closed by their own "]", and the log's "}". The events' "]" is the one after the last
+        // event's "}" that the polled data follows, or the cut does; inside an event a "}]" is never followed by a line's end (an
+        // event is one line), and a text cut there does not parse with one "}" added. A log without events is read, if at all,
+        // with none, which is not observed
+        private static JsonDocument? EventsClosed(string Text)
+        {
+            int At = Text.IndexOf(EventsEnd, StringComparison.Ordinal);
+            string Cut = Text.TrimEnd();
+            for (int Length = EventsEnd.Length - 1; At < 0 && Length >= 2; Length--)
+            {
+                if (Cut.EndsWith(EventsEnd[..Length], StringComparison.Ordinal))
+                {
+                    At = Cut.Length - Length;
+                }
+            }
+            if (At < 0)
+            {
+                return null;
+            }
+            try
+            {
+                return JsonDocument.Parse(Text[..(At + 2)] + "}");
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
 
         private static JsonDocument? Repaired(string Text)

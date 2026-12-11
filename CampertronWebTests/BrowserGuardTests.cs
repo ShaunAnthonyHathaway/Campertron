@@ -249,7 +249,8 @@ namespace CampertronWebTests
         // refusal or of its cancellation at the close (D153), so the judge finds it and the dispose fails; that alone may be
         // found in the killed browser's log, nothing in another, and the test takes back only that.
         // Since TD-83 a kill is judged only with its evidence, the killed browser's own log and the whole events it held
-        // before the kill (AwaitFirstNetLogEvent's): a log with a whole event is read up to its last one wherever it is cut, so a
+        // before the kill (AwaitFirstNetLogEvent's): a log with a whole event is read up to its last one wherever it is cut (since
+        // TD-89 in its end too, where a network service still ending its log when it is stopped cuts it), so a
         // log the judge could not observe (missing, unreadable or without an event) is never a kill's doing and is taken back
         // by nobody, and the evidence of one browser explains nothing in another's log
         internal static async Task KilledOnPurpose(Func<Task> Dispose, KillEvidence Kill, params string[] Others)
@@ -408,6 +409,61 @@ namespace CampertronWebTests
             Assert.That(Directory.Exists(Folder), Is.False);
             Assert.That(BrowserNetwork.Instances, Is.EqualTo(Read + 2), "both logs were read");
             Assert.That(BrowserNetwork.Incomplete, Is.GreaterThan(Cut), "the cut one too");
+        }
+
+        // the end a real Chrome writes, as its reader knows it (TD-89): a Chrome closed as the harness closes it (Restart keeps
+        // its folder, and so its first NetLog, whole) ends the log with the events' "]", its polled data on a line of its own and
+        // the log's last "}". Cut anywhere from its last event on, as a kill while its network service ends the log leaves it
+        // (the browser's own process killed first, as above; Release dry run #244), the log is read: in its last event without
+        // that event, from that event's "}" on with every event, judged as the whole log
+        [Test]
+        public async Task AClosedChromesLog_EndsAsItsReaderKnows_AndIsReadWithEveryEvent_WhereverAKillCutsItsEnd()
+        {
+            Chrome.Require();
+            Chrome B = await Chrome.Start();
+            string First = B.NetLog;
+            Chrome Again;
+            try
+            {
+                await B.Open("about:blank");
+                Again = await B.Restart();
+            }
+            catch
+            {
+                await EndAfterAFailure(B);
+                throw;
+            }
+            string Whole;
+            try
+            {
+                Whole = File.ReadAllText(First);
+            }
+            finally
+            {
+                await Again.DisposeAsync();
+            }
+            ChromeNetLogReport Read = ChromeNetLog.Parse(Whole);
+            Assert.That((Read.Complete, Read.Events > 1), Is.EqualTo((true, true)), "the closed browser's log is whole, with its events");
+            int End = Whole.IndexOf(ChromeNetLog.EventsEnd, StringComparison.Ordinal);
+            Assert.That(End, Is.GreaterThan(0), "the last event's \"}\", the events' \"]\", then the polled data on a line of its own");
+            Assert.That(Whole.IndexOf(ChromeNetLog.EventsEnd, End + 1, StringComparison.Ordinal), Is.EqualTo(-1), "once");
+            Assert.That(Whole, Does.EndWith("\n}\n"), "the log's last \"}\" on its own line");
+            Assert.That(Whole[(End + ChromeNetLog.EventsEnd.Length)..^3], Does.Not.Contain("\n"), "the polled data is one line");
+            int Close = End + 1;
+            int LastEvent = Whole.LastIndexOf('\n', Close) + 1;
+            for (int Length = LastEvent; Length < Whole.Length - 1; Length++)
+            {
+                ChromeNetLogReport Of = ChromeNetLog.Parse(Whole[..Length]);
+                string What = "cut after " + Length.ToString(CultureInfo.InvariantCulture) + " of " + Whole.Length.ToString(CultureInfo.InvariantCulture) + " characters";
+                Assert.That((Of.Complete, Of.Events), Is.EqualTo((false, Length >= Close ? Read.Events : Read.Events - 1)), What);
+                if (Length >= Close)
+                {
+                    Assert.That(Of.Violations, Is.EqualTo(Read.Violations), What);
+                }
+            }
+            // the events' "]" put over the comma, with the line's end that followed it still after it
+            ChromeNetLogReport Overwritten = ChromeNetLog.Parse(Whole[..(Close + 1)] + "\n");
+            Assert.That((Overwritten.Complete, Overwritten.Events, Overwritten.Violations), Is.EqualTo((false, Read.Events, Read.Violations)));
         }
 
         // a process's namespace of one kind (/proc/PID/ns/KIND: "net:[4026531840]"), or null when it ended
