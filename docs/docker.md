@@ -122,6 +122,6 @@ The image is built for `linux/amd64` and `linux/arm64`; both are started by the 
 
 ## Unraid
 
-There is no Community Applications template. Add the container yourself: the image above, a **Path** for `/config` and one for `/cache`, any secret files as read-only **Path**s, and for the web UI `--web` as **Post Arguments** (advanced view) and the port `8790`. To receive by Beam, add a TCP port that maps to the container's port `8791`, and type the server's address when you receive ([Beam in a container](#beam-in-a-container)); leave it out otherwise.
+Campertron is not yet listed in Unraid Community Applications. Until it is, add the container yourself: the image above, a **Path** for `/config` and one for `/cache`, any secret files as read-only **Path**s, and for the web UI `--web` as **Post Arguments** (advanced view) and the port `8790`. To receive by Beam, add a TCP port that maps to the container's port `8791`, and type the server's address when you receive ([Beam in a container](#beam-in-a-container)); leave it out otherwise.
 
 The container's user must be able to write to both folders and read the secrets. That is user ID 1654 as the image starts. With `--user 99:100` as **Extra Parameters** it is Unraid's own `nobody:users`, which fits the folders Unraid creates under `appdata`. Choose one before the first start: folders written by one are refused by the other until you change their owner, for example `chown -R 99:100` on the container's `appdata` folder.
