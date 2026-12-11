@@ -71,9 +71,9 @@ namespace CampertronUnitTests.function.Base
             // after §GR's
             Assert.That(PublicationTests.MovedGR("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GQ |"));
             Assert.That(PublicationTests.MovedGR("The router's task routing: `v0.6.1`"), Does.Contain("its library, its adapters, its readiness; D189's Send step)").And.Contain("§GQ (the Send step); decisions D148, D150, D151, D154, D184, D187 to D189;"));
-            Assert.That(Router, Does.Contain("New records take the next free label: decisions D193, technical debt TD-89, open questions #68, validation records §GW, §GX and so on"));
+            Assert.That(Router, Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GV in `validation/`").And.Contain("decisions D1 to D192 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GW, §GX and so on; D193;")
+            Assert.That(History, Does.Contain("§BA to §GW in `validation/`").And.Contain("decisions D1 to D192 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §GX, §GY and so on; D193;")
                 .And.Contain("| §GQ, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced on 2026-12-10 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Contain("\n### GQ. `v0.6.1`'s Send settings by Beam correction: where the receiving Campertron is (D189), with PR #240's completion and candidate #240\n"));
             // the business rules and the plan say the Send step only: the receive and protocol 1 are unchanged

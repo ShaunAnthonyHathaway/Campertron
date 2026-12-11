@@ -194,7 +194,8 @@ namespace CampertronUnitTests.function.Base
         {
             string Assessment = Readiness();
             string Section = Part(Assessment, "The console's one current screen and the release state");
-            Assert.That(Regex.Matches(Assessment, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value).First(), Is.EqualTo("d04cddc"), "the current classification is read first");
+            // (until §GW d04cddc was classified first; since §GW 789f199, TD-89, is: V061BrowserHarnessTests)
+            Assert.That(Regex.Matches(Assessment, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value).Take(2), Is.EqualTo(new[] { "789f199", "d04cddc" }), "the current classification is read first");
             Assert.That(Regex.Matches(Section, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value + ": " + M.Groups[2].Value),
                 Is.EqualTo(new[] { "d04cddc: not releasable, because candidate #242 and its commit hold the console's defect" }));
             Assert.That(Assessment, Does.Contain("**Superseded in part a fourth time** (2026-12-11, D191, record §GU)"));
@@ -207,7 +208,7 @@ namespace CampertronUnitTests.function.Base
             List<string[]> Gates = Rows(Part(CandidatePlan(), "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(G => G[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N)));
             // (until §GV "§GT's and §GU's pending"; since §GV the wording correction's report too: V061WordingTests)
-            Assert.That(Gates[0][2], Does.Contain("§GT's to §GV's pending"), "G1");
+            Assert.That(Gates[0][2], Does.Contain("§GT's to §GW's pending"), "G1");
             Assert.That(Gates[1][2], Does.StartWith("**again, not approved** (D191, §After candidate #242)"), "G2, a new candidate's dispatch");
             Assert.That(Gates[2][2], Does.StartWith("**again, owed** for the new candidate"), "G3");
             Assert.That(Gates[3][2], Does.StartWith("**again, the maintainer's** for the new candidate"), "G4");
@@ -250,7 +251,10 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
             Assert.That(Position, Does.Contain("- Next: this pull request's post-merge CI and Microsoft 365 Copilot's review of its report; then a new candidate and its gates, each with its own approval (`v0.6.1-candidate-testing.md` §After candidate #242, §The gates, in order)."));
-            Assert.That(Part(Now, "Release blockers"), Does.Contain("- `v0.6.1`: D191's console defect blocked it and is corrected on `master` by PR #245 (§GU); candidate #242, accepted (D190), holds it and is superseded for the release, so a new candidate is needed. Its dispatch, pre-tag dry run, tag and publication each need their own approval."));
+            // (as the blocker said it from §GU until §GW, which keeps it; since §GW TD-89 also blocks a new candidate's dispatch)
+            Assert.That(PublicationTests.MovedGW("Release blockers: `v0.6.1`"), Does.StartWith("- `v0.6.1`: D191's console defect blocked it and is corrected on `master` by PR #245 (§GU); candidate #242, accepted (D190), holds it and is superseded for the release, so a new candidate is needed. Its dispatch, pre-tag dry run, tag and publication each need their own approval."));
+            Assert.That(Part(Now, "Release blockers"), Does.Contain("- `v0.6.1`: D191's console defect blocked it and is corrected on `master` by PR #245 (§GU); candidate #242, accepted (D190), holds it and is superseded for the release, so a new candidate is needed.")
+                .And.Contain("Its dispatch, pre-tag dry run, tag and publication each need their own approval."));
             string Changes = Part(Now, "Changes on `master` since `v0.6.0`");
             Assert.That(Changes, Does.Contain("PR #244 (`7b6fba6`, merged as `d04cddc`); §GT.")
                 .And.Contain("- **`v0.6.1`'s interactive console: one current screen** (D191; candidate #242 superseded for the release, PR #244's completion; the library, tests and documents): PR #245 (`9feec80`, merged as `62abeec`); §GU."));
@@ -270,7 +274,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("records §Y, §AL, §DO (the interactive console, D121), §GU (its one current screen, D191) | business-rules-gui |")
-                .And.Contain("TD-88 (resolved, §GT); D191 (§GU);"));
+                .And.Contain("TD-88 (resolved, §GT); TD-89 (open, §GW); D191 (§GU);"));
             // the rows as §GU wrote them, moved unchanged to §GV; since §GV the ranges end there and the labels follow it (V061WordingTests)
             Assert.That(PublicationTests.MovedGV("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191; its evidence: records §GM to §GU |"));
             Assert.That(PublicationTests.MovedGV("The router's task routing: Release operation"), Does.Contain("records §GT (D190), §GU (D191);"));

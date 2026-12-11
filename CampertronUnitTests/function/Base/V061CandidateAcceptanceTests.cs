@@ -339,7 +339,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("- **`v0.6.1`'s candidate #242 accepted, its personal-test gate closed and its curated notes** (D190; TD-88 resolved, PR #243's completion; documents, tests and `.github/release-notes/v0.6.1.md`): PR #244 (`7b6fba6`, merged as `d04cddc`); §GT."));
             Assert.That(PublicationTests.MovedGU("§Changes on `master` since `v0.6.0`: the line of PR #244"), Is.EqualTo("- **`v0.6.1`'s candidate #242 accepted, its personal-test gate closed and its curated notes** (D190; TD-88 resolved, PR #243's completion; documents, tests and `.github/release-notes/v0.6.1.md`): PR #244; §GT."));
             Assert.That(PublicationTests.MovedGU("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #242's in §GS; PR #243's in §GT; PR #244's is owed to the next record."));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("By hand (§GT): the Send step in a container's web UI passed; candidate #242 in a temporary container on Unraid was reported to receive from another computer, without detail;"));
+            // (since §GW the Unraid risk says it shorter and points to §GW, which keeps the sentence)
+            Assert.That(PublicationTests.MovedGW("Open risks: the Unraid milestone and container Beam"), Does.Contain("By hand (§GT): the Send step in a container's web UI passed; candidate #242 in a temporary container on Unraid was reported to receive from another computer, without detail;"));
+            Assert.That(Part(Now, "Open risks"), Does.Contain("by hand only the Send step in a container's web UI and a receive on Unraid reported without detail (§GT)"));
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
             Assert.That(Regex.Matches(string.Join("\n", Lines), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "as §GT wrote it");
@@ -361,7 +363,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGV("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GU |"));
             Assert.That(PublicationTests.MovedGV("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on"));
             Assert.That(PublicationTests.MovedGV("The router's authority map: decisions"), Does.Contain("`decisions.md` (the index of D1 to D191 and R1 to R8;"));
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §GV |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §GW |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));

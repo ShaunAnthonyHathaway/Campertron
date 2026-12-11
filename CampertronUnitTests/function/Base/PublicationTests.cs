@@ -118,6 +118,9 @@ namespace CampertronUnitTests.function.Base
         // the desktop GUI's and the web UI's words (D192), with PR #245's completion, the notes' Unraid sentence and the text
         // it moved out of the core
         internal static string RecordGV() => Record("gu_v0.6.1.md", "GV");
+        // TD-89's correction: a killed browser's NetLog cut in its end, with PR #246's completion, Release dry run #244 and the text
+        // it moved out of the core
+        internal static string RecordGW() => Record("gu_v0.6.1.md", "GW");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -158,6 +161,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedGT(string Title) => Moved(RecordGT(), "§GT", Title);
         internal static string MovedGU(string Title) => Moved(RecordGU(), "§GU", Title);
         internal static string MovedGV(string Title) => Moved(RecordGV(), "§GV", Title);
+        internal static string MovedGW(string Title) => Moved(RecordGW(), "§GW", Title);
 
         // v0.5.0's open-risk line as it was spelled out until §GO: since §GO the section keeps a shorter one, and §GO keeps the
         // line it replaced
@@ -485,12 +489,16 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("- **TD-88's correction: a Windows test helper's race** (no new decision; tests and documents, PR #242's completion): PR #243 (`28afda2`, merged as `8b251f5`); §GS.")
                 .And.Contain("- **`v0.6.1`'s candidate #242 accepted, its personal-test gate closed and its curated notes** (D190; TD-88 resolved, PR #243's completion; documents, tests and `.github/release-notes/v0.6.1.md`): PR #244 (`7b6fba6`, merged as `d04cddc`); §GT.")
                 .And.Contain("- **`v0.6.1`'s interactive console: one current screen** (D191; candidate #242 superseded for the release, PR #244's completion; the library, tests and documents): PR #245 (`9feec80`, merged as `62abeec`); §GU.")
-                .And.Contain("- **`v0.6.1`'s desktop GUI and web UI words** (D192; the curated notes' Unraid sentence, PR #245's completion; the library, both applications, tests and documents): PR #246; §GV.")
-                .And.Contain("PR #244's in §GU; PR #245's in §GV; PR #246's is owed to the next record. The earlier ones: §GF to §GT. What each pull request above changed and left unchanged, as this list said it until §GV: §GP to §GV.")
+                .And.Contain("- **`v0.6.1`'s desktop GUI and web UI words** (D192; the curated notes' Unraid sentence, PR #245's completion; the library, both applications, tests and documents): PR #246 (`b2d3ccf`, merged as `789f199`); §GV.")
+                .And.Contain("- **TD-89's correction: a browser's NetLog cut in its end** (no new decision; PR #246's completion; tests and documents): PR #247; §GW.")
+                .And.Contain("PR #245's in §GV; PR #246's in §GW; PR #247's is owed to the next record. The earlier ones: §GF to §GU. What each pull request above changed and left unchanged, as this list said it until §GW: §GP to §GW.")
                 .And.Contain("README and site (D87): the README (§GH) and `site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release, and the site's copy of `ss18` is the README's byte for byte;")
                 .And.Contain("Website sync is met for every published release up to `v0.6.0` (PR #235, §GJ). Former text: §GG, §GH, §GJ, §GL, then §GO.")
                 .And.Not.Contain("still names `v0.5.0`").And.Not.Contain("`v0.6.0`'s is owed").And.Not.Contain("the README still names").And.Not.Contain("PR #235's, with its Pages deployment, is owed")
                 .And.Not.Contain("are owed to the next record"));
+            // (the wording correction's line and the merges line as the list said them from §GV until §GW)
+            Assert.That(MovedGW("§Changes on `master` since `v0.6.0`: the line of PR #246 and the merges line"), Does.StartWith("- **`v0.6.1`'s desktop GUI and web UI words** (D192; the curated notes' Unraid sentence, PR #245's completion; the library, both applications, tests and documents): PR #246; §GV.")
+                .And.EndWith("PR #244's in §GU; PR #245's in §GV; PR #246's is owed to the next record. The earlier ones: §GF to §GT. What each pull request above changed and left unchanged, as this list said it until §GV: §GP to §GV."));
             // (the console correction's line and the merges line as the list said them from §GU until §GV)
             Assert.That(MovedGV("§Changes on `master` since `v0.6.0`: the line of PR #245"), Is.EqualTo("- **`v0.6.1`'s interactive console: one current screen** (D191; candidate #242 superseded for the release, PR #244's completion; the library, tests and documents): PR #245; §GU."));
             Assert.That(MovedGV("§Changes on `master` since `v0.6.0`: the merges line"), Does.StartWith("Each merge is recorded by the pull request after it, in the record after that pull request's own: PR #243's in §GT; PR #244's in §GU; PR #245's is owed to the next record. The earlier ones: §GF to §GS. What each pull request above changed and left unchanged, as this list said it until §GU: §GP to §GU."));
@@ -554,8 +562,10 @@ namespace CampertronUnitTests.function.Base
             string Position = Section(Current(), "Roadmap position");
             Match Authorized = Regex.Match(Position, @"^- Authorized now \([^\n]*(?:\n  [^\n]*)*", RegexOptions.Multiline);
             Assert.That(Authorized.Success, Is.True);
-            // (from §GU until §GV the console correction alone, moved to §GV; since D192 the wording correction alone)
-            Assert.That(Authorized.Value, Does.Contain("this wording correction's pull request alone (the desktop GUI's and the web UI's words,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // (from §GU until §GV the console correction alone, moved to §GV; from D192 until §GW the wording correction alone, moved to
+            // §GW; since §GW TD-89's tests-only correction alone)
+            Assert.That(Authorized.Value, Does.Contain("TD-89's tests-only correction alone (the NetLog reader, its tests, record §GW, the status corrections),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedGW("Roadmap position: authorized now"), Does.Contain("this wording correction's pull request alone (the desktop GUI's and the web UI's words,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedGV("Roadmap position: authorized now"), Does.Contain("this correction's pull request alone (the interactive console's one current screen,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
             Assert.That(NotAuthorized, Does.Contain("a manual dispatch, another candidate, the pre-tag dry run, a rerun, more personal testing, a tag, a release, a publication, a GHCR tag's move, a site change or deployment, the README's publication-time edits")
@@ -973,7 +983,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Cells(Debt, "TD-87")[7], Does.Contain("§GB"), "PR 4 records no new item");
             // (nor TD-88: §GS's, a Windows Beam test helper's race, found by PR #242's post-merge CI #563)
             Assert.That(Cells(Debt, "TD-88")[7], Does.Contain("§GS"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-89 |"), "PR 4 records no new item");
+            // (nor TD-89: §GW's, a browser-guard test's NetLog cut in its end, found by Release dry run #244)
+            Assert.That(Cells(Debt, "TD-89")[7], Does.Contain("§GW"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-90 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
