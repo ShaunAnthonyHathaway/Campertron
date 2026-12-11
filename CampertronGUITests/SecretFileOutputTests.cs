@@ -299,7 +299,7 @@ namespace CampertronGUITests
             Select(Window, Settings, "General");
             Choose(Window, Settings, OutputType.Email);
             string Message = Settings.General.OutputTo.MessageText;
-            Assert.That(Message, Does.StartWith("Error: With outputTo: Email, Campertron would refuse to start: Campertron needs at least one enabled search"),
+            Assert.That(Message, Does.StartWith("Error: With Output Email, Campertron would refuse to start: Campertron needs at least one enabled search"),
                 "D73's check comes first, as before");
             Assert.That(Message, Does.EndWith("Email.yaml: " + Said("smtpPasswordFile", "smtp_password", "password", "missing")), "the file after it");
             Assert.That(SaveButton(Window, "GeneralEditor").IsEffectivelyEnabled, Is.False, "no search to check still blocks (D73)");
@@ -311,7 +311,7 @@ namespace CampertronGUITests
             File.WriteAllText(Path.Join(Folder, "Email.yaml"), EmailText + "smtpPasswordFile: secrets/smtp_password\n" + Recipients);
             Settings.CheckForExternalChanges();
             Settle(Window);
-            Assert.That(Settings.General.OutputTo.MessageText, Does.StartWith("Error: With outputTo: Email, Campertron would refuse to start because of Email.yaml."));
+            Assert.That(Settings.General.OutputTo.MessageText, Does.StartWith("Error: With Output Email, Campertron would refuse to start because of Email.yaml."));
             Assert.That(Settings.General.OutputTo.MessageText, Does.Not.Contain("doesn't exist on this computer"));
             Assert.That(SaveButton(Window, "GeneralEditor").IsEffectivelyEnabled, Is.False);
             Window.Close();
@@ -360,7 +360,7 @@ namespace CampertronGUITests
             Select(Window, Settings, "General");
             Assert.That(SeverityOf(NtfyLine(Window)), Is.EqualTo("Info"), "no Ntfy.yaml: ntfy is off");
             Choose(Window, Settings, OutputType.Ntfy);
-            Assert.That(NtfyLine(Window).Text, Does.StartWith("Ntfy.yaml does not exist, and outputTo: Ntfy needs it"));
+            Assert.That(NtfyLine(Window).Text, Does.StartWith("Ntfy.yaml does not exist, and Output Ntfy needs it"));
             Assert.That(SeverityOf(NtfyLine(Window)), Is.EqualTo("Error"), "the start would refuse it");
             Choose(Window, Settings, OutputType.Console);
 

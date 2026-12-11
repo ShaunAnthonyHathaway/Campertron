@@ -17,8 +17,8 @@ namespace CampertronLibrary.function.Forms
 
         public const string Yes = "Yes";
         public const string No = "No";
-        public const string EmailNote = "Only whether it is set is shown, never its value. Email mode uses it when Email.yaml has no smtpPasswordFile, before the plain-text password.";
-        public const string NtfyNote = "Only whether it is set is shown, never its value. The monitoring uses it when Ntfy.yaml has no tokenFile.";
+        public const string EmailNote = "Only whether it is set is shown, never its value. The monitoring uses it when no password file is set, before the plain-text password.";
+        public const string NtfyNote = "Only whether it is set is shown, never its value. The monitoring uses it when no token file is set.";
 
         public static string EmailLabel(string Program) => SmtpPassword.EnvironmentVariable + " set where " + Program + " runs";
         public static string NtfyLabel(string Program) => NtfyToken.EnvironmentVariable + " set where " + Program + " runs";

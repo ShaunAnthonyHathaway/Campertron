@@ -50,12 +50,12 @@ namespace CampertronGUITests
             Assert.That((AutomationProperties.GetName(Cancel), ToolTip.GetTip(Cancel)),
                 Is.EqualTo(("Cancel search", "Stop the running search; searches that already finished keep their results")));
             Assert.That(AutomationProperties.GetName(Find<ScrollViewer>("SearchChoicesScroll")), Is.EqualTo("Search files to run"));
-            Assert.That(Find<TextBlock>("NoSearchesText").Text, Is.EqualTo("There are no search files in the settings folder. Create one in the Searches tab."));
+            Assert.That(Find<TextBlock>("NoSearchesText").Text, Is.EqualTo("There are no search files in the settings folder. Create one in Searches."));
             Button Enabled = Find<Button>("SelectEnabledButton");
             Assert.That((Enabled.Content, AutomationProperties.GetName(Enabled), AutomationProperties.GetHelpText(Enabled), ToolTip.GetTip(Enabled)),
                 Is.EqualTo(("Select enabled", "Select the enabled searches",
-                    "Selects the enabled searches (autoRun: true) that can be searched now and clears the others: the default choice. Nothing runs until Start.",
-                    "Select the enabled searches (autoRun: true) that can be searched now and clear the others: the default choice")));
+                    "Selects the Enabled (autoRun) searches that can be searched now and clears the others: the default choice. Nothing runs until Start.",
+                    "Select the Enabled (autoRun) searches that can be searched now and clear the others: the default choice")));
             Button All = Find<Button>("SelectAllButton");
             Assert.That((All.Content, AutomationProperties.GetHelpText(All), ToolTip.GetTip(All)),
                 Is.EqualTo(("Select all that can run", "Selects every search that can be searched now, enabled or not. Nothing runs until Start.",

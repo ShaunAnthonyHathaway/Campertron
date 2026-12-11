@@ -1341,7 +1341,7 @@ namespace CampertronLibrary.function.Base
                 return new ConfigEditResult(false, SettingsFileError.InWords(ex, Name));
             }
             FileName = Name;
-            return new ConfigEditResult(true, $"Created {Name}, a blank search: choose its campground, dates and number of people. It is not enabled (autoRun: false): the {(Place ?? SearchPlace.Tab).Results} runs it when you select it, "
+            return new ConfigEditResult(true, $"Created {Name}, a blank search: choose its campground, dates and number of people. It is not enabled: the {(Place ?? SearchPlace.Tab).Results} runs it when you select it, "
                 + "and the monitoring and the classic console's Search run it once you enable it and save.");
         }
     }

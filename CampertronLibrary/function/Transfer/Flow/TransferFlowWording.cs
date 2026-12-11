@@ -15,7 +15,7 @@ namespace CampertronLibrary.function.Transfer.Flow
         // ---- export ----
 
         internal const string ExportExplanation = "Export writes the saved settings files and the search files you choose into one settings package file, which Import reads on another computer (or on this one). Only what is saved is exported: an unsaved change never is.";
-        internal const string NeverExported = "Web.yaml (the web UI's settings), Camp.History, the campground data, backups and every other file are never exported.";
+        internal const string NeverExported = "Web.yaml (the web UI's settings), the record of notified openings, the campground data, backups and every other file are never exported.";
         internal const string SecretsExplanation = "Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you choose each one. A package with a secret is encrypted with a passphrase you choose.";
         internal const string ExportUnsaved = "Save or discard your unsaved changes to the settings or search files first; nothing was exported.";
         internal const string NothingToExport = "There is nothing to export: the settings folder has no settings file and no search file.";
@@ -40,7 +40,7 @@ namespace CampertronLibrary.function.Transfer.Flow
 
         // ---- import ----
 
-        internal const string ImportExplanation = "Import reads a settings package, shows what it would change on this computer, and writes nothing until you confirm. A search file the package does not hold is never deleted, and Web.yaml, Camp.History, the campground data and the monitoring are never changed.";
+        internal const string ImportExplanation = "Import reads a settings package, shows what it would change on this computer, and writes nothing until you confirm. A search file the package does not hold is never deleted, and Web.yaml, the record of notified openings, the campground data and the monitoring are never changed.";
         internal const string Encrypted = "This settings package is encrypted. Type the passphrase it was exported with; Campertron can't recover a forgotten one.";
         internal const string Unlocking = "Checking the passphrase. This takes a moment.";
         internal const string StillUnlocking = "The passphrase is being checked and can't be cancelled now; it ends in a moment.";

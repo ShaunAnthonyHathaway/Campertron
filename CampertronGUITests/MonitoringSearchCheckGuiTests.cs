@@ -31,7 +31,7 @@ namespace CampertronGUITests
         private const string NoFile = Needs + " There is no search file: in the Searches tab, create one with New search, choose its campground, check Enabled (autoRun) and save it.";
         private static string Refused(string File) =>
             "The search file " + File + " can't be used, and the monitoring stops at its start with that file's error. Open it in the Searches tab, fix it and save it first.";
-        private static string Mode(OutputType Output) => Output == OutputType.Ntfy ? "ntfy mode (outputTo: Ntfy)" : "email mode (outputTo: Email)";
+        private static string Mode(OutputType Output) => Output == OutputType.Ntfy ? "the monitoring with ntfy" : "the monitoring with email";
         private static string Notice(OutputType Output, string Message) =>
             "Warning: " + Message + " Until then, " + Mode(Output) + " refuses to start. Searches can still be edited, saved and run in the Results tab.";
         private static string EditorWarning(OutputType Output, string Message) =>
@@ -201,7 +201,7 @@ namespace CampertronGUITests
             Assert.That(Settings.General.OutputTo.HasMessage, Is.False, "HtmlFile: nothing to say");
 
             Choose(Settings, Output);
-            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Error: With outputTo: " + Output + ", Campertron would refuse to start: " + Expected(State) + " Then save General.yaml."));
+            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Error: With Output " + Output + ", Campertron would refuse to start: " + Expected(State) + " Then save General.yaml."));
             Assert.That(Settings.General.OutputTo.IsError, Is.True);
             Assert.That(AutomationProperties.GetHelpText(In<ComboBox>(G, "OutputToComboBox")), Is.EqualTo(Settings.General.OutputTo.MessageText), "screen readers get it");
             Assert.That(In<Button>(G, "SaveButton").IsEffectivelyEnabled, Is.False, "Save is blocked");
@@ -233,7 +233,7 @@ namespace CampertronGUITests
             var (Window, ViewModel) = Show(SettingsTab);
             SettingsViewModel Settings = ViewModel.Settings!;
             Control G = GeneralEditor(Window);
-            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Warning: With outputTo: " + Output + ", Campertron refuses to start: " + NoneEnabled));
+            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Warning: With Output " + Output + ", Campertron refuses to start: " + NoneEnabled));
             Assert.That(Settings.General.OutputTo.IsError, Is.False);
             TextBlock Message = G.GetVisualDescendants().OfType<TextBlock>().Single(T => T.Text == Settings.General.OutputTo.MessageText);
             Assert.That(Message.IsEffectivelyVisible, Is.True);
@@ -294,7 +294,7 @@ namespace CampertronGUITests
             Assert.That(Warning.IsVisible, Is.False, "saved: the folder notice says it now");
             Assert.That(Searches.FolderNoticeText, Is.EqualTo(Notice(Output, NoneEnabled)));
             ToTab(Window, SettingsTab);
-            Assert.That(ViewModel.Settings!.General.OutputTo.MessageText, Is.EqualTo("Warning: With outputTo: " + Output + ", Campertron refuses to start: " + NoneEnabled));
+            Assert.That(ViewModel.Settings!.General.OutputTo.MessageText, Is.EqualTo("Warning: With Output " + Output + ", Campertron refuses to start: " + NoneEnabled));
 
             ToTab(Window, SearchesTab);
             Trip.AutoRun.IsChecked = true;
@@ -367,7 +367,7 @@ namespace CampertronGUITests
             Settle(Window);
             Assert.That(ViewModel.Searches.FolderNoticeText, Is.EqualTo(Notice(Output, NoFile)));
             ToTab(Window, SettingsTab);
-            Assert.That(ViewModel.Settings!.General.OutputTo.MessageText, Is.EqualTo("Warning: With outputTo: " + Output + ", Campertron refuses to start: " + NoFile));
+            Assert.That(ViewModel.Settings!.General.OutputTo.MessageText, Is.EqualTo("Warning: With Output " + Output + ", Campertron refuses to start: " + NoFile));
             Window.Close();
         }
 

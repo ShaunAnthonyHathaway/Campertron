@@ -60,7 +60,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Listed(Trip), Is.EqualTo(new[]
             {
                 "CampgroundId|campgroundID|0|" + SearchesWording.CampgroundIdName + ": " + Trip.Campground.TypedIdMessage,
-                "Field|totalHumans|0|People (totalHumans): Enter a number of people, such as 2.",
+                "Field|totalHumans|0|People: Enter a number of people, such as 2.",
                 "OtherValue|includeEquipment|0|includeEquipment: includeEquipment item 1 is empty, which stops the search when a campsite is checked.",
                 "CustomValue|includeEquipment|0|" + Equipment.CustomName + ": Type a value first.",
             }));

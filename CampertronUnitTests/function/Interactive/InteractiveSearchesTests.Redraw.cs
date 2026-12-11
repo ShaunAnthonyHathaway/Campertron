@@ -60,7 +60,7 @@ namespace CampertronUnitTests.function.Interactive
             string List = Equipment.AccessibleName;
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Campsite filters"), P("Change Include equipment (includeEquipment)"),
+                P("Change Campsite filters"), P("Change Include equipment"),
                 P(W.CheckValues), P("Tent, 14 campsites, not checked"), P("RV, 3 campsites, not checked"), P("Done"),
                 P("Add the value to includeEquipment"), L("Kayak"),
                 P("Done"), P("Done"), End
@@ -110,7 +110,7 @@ namespace CampertronUnitTests.function.Interactive
             string NoMatch = Oracle_.Campground.MatchSummary;
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Campground (campgroundID)"), P("Find a campground"), L("zion"), P(Watchman.AccessibleName),
+                P("Change Campground"), P("Find a campground"), L("zion"), P(Watchman.AccessibleName),
                 P("Or enter a campground ID"), L("999999"),
                 P("Find a campground"), L("nothing like it"),
                 P("Done"), End

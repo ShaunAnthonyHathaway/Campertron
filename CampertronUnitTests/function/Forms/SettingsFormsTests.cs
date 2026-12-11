@@ -213,7 +213,7 @@ namespace CampertronUnitTests.function.Forms
             List<ConfigDiagnostic> Start = ConfigValidation.MonitoringStartErrors(Folder, OutputType.Email, Now);
             Assert.That(Start, Is.Not.Empty);
             string Problems = string.Join(" ", Start.Select(D => D.FileName + ": " + D.Message).Distinct());
-            Assert.That(Form.OutputTo.MessageText, Is.EqualTo("Error: With outputTo: Email, Campertron would refuse to start because of Email.yaml. " + Problems
+            Assert.That(Form.OutputTo.MessageText, Is.EqualTo("Error: With Output Email, Campertron would refuse to start because of Email.yaml. " + Problems
                 + " Fix and save Email.yaml first, then save General.yaml."));
             Assert.That(Form.IsDirty, Is.True);
             Assert.That(Form.CanSave, Is.False, "an error beyond the file blocks Save (D71)");
@@ -224,7 +224,7 @@ namespace CampertronUnitTests.function.Forms
             // an outputTo the file already has gets the same message as a warning: saving another setting is not blocked
             Write(General, GeneralText.Replace("outputTo: Console", "outputTo: Email"));
             GeneralSettingsViewModel Saved = Settings().General;
-            Assert.That(Saved.OutputTo.MessageText, Is.EqualTo("Warning: With outputTo: Email, Campertron refuses to start because of Email.yaml as saved. " + Problems
+            Assert.That(Saved.OutputTo.MessageText, Is.EqualTo("Warning: With Output Email, Campertron refuses to start because of Email.yaml as saved. " + Problems
                 + " Fix and save Email.yaml."));
             Saved.AutoRefresh.IsChecked = true;
             Assert.That(Saved.CanSave, Is.True);
@@ -240,7 +240,7 @@ namespace CampertronUnitTests.function.Forms
             Form.OutputTo.Selected = Choice(Form.OutputTo, OutputType.Email);
             string Problems = string.Join(" ", ConfigValidation.MonitoringSearchErrors(Folder, OutputType.Email).Select(D => D.Message).Distinct());
             Assert.That(Problems, Does.StartWith(ConfigValidation.NeedsEnabledSearch));
-            Assert.That(Form.OutputTo.MessageText, Is.EqualTo("Error: With outputTo: Email, Campertron would refuse to start: " + Problems + " Then save General.yaml."));
+            Assert.That(Form.OutputTo.MessageText, Is.EqualTo("Error: With Output Email, Campertron would refuse to start: " + Problems + " Then save General.yaml."));
             Assert.That(Form.HasMonitoringSearchProblem, Is.True);
             Assert.That(Form.CanSave, Is.False);
 
@@ -255,7 +255,7 @@ namespace CampertronUnitTests.function.Forms
             Write(Ntfy, NtfyText);
             Write(General, GeneralText.Replace("outputTo: Console", "outputTo: Ntfy"));
             GeneralSettingsViewModel Saved = Settings().General;
-            Assert.That(Saved.OutputTo.MessageText, Is.EqualTo("Warning: With outputTo: Ntfy, Campertron refuses to start: "
+            Assert.That(Saved.OutputTo.MessageText, Is.EqualTo("Warning: With Output Ntfy, Campertron refuses to start: "
                 + string.Join(" ", ConfigValidation.MonitoringSearchErrors(Folder, OutputType.Ntfy).Select(D => D.Message).Distinct())));
         }
 
@@ -296,18 +296,18 @@ namespace CampertronUnitTests.function.Forms
             Form.PropertyChanged += (_, e) => Raised.Add(e.PropertyName);
             Form.OutputTo.Selected = Choice(Form.OutputTo, OutputType.Ntfy);
             Assert.That(Raised, Does.Contain(nameof(GeneralSettingsViewModel.NtfyStatus)).And.Contain(nameof(GeneralSettingsViewModel.NtfyStatusSeverity)));
-            Assert.That(Form.NtfyStatus, Is.EqualTo("Ntfy.yaml does not exist, and outputTo: Ntfy needs it: choose Ntfy.yaml above, turn Enabled on, enter the server and the topic, and save."));
+            Assert.That(Form.NtfyStatus, Is.EqualTo("Ntfy.yaml does not exist, and Output Ntfy needs it: choose Ntfy.yaml above, turn Enabled on, enter the server and the topic, and save."));
             Assert.That(Form.NtfyStatusSeverity, Is.EqualTo("Error"));
             Form.Revert();
 
             Write(Ntfy, NtfyText.Replace("enabled: true", "enabled: false"));
             Form.RefreshMonitoringCheck();
-            Assert.That(Form.NtfyStatus, Is.EqualTo("Ntfy.yaml: ntfy is off (enabled: false)."));
+            Assert.That(Form.NtfyStatus, Is.EqualTo("Ntfy.yaml: ntfy is off."));
             Assert.That(Form.NtfyStatusSeverity, Is.EqualTo("Info"));
 
             Write(Ntfy, NtfyText);
             Form.RefreshMonitoringCheck();
-            Assert.That(Form.NtfyStatus, Is.EqualTo("Ntfy.yaml: ntfy is on. With outputTo Email or Ntfy, Campertron also publishes new results to its topic (not shown here)."));
+            Assert.That(Form.NtfyStatus, Is.EqualTo("Ntfy.yaml: ntfy is on. With Output Email or Ntfy, Campertron also publishes new results to its topic (not shown here)."));
             Assert.That(Form.NtfyStatus, Does.Not.Contain("formLayerTopic").And.Not.Contain("ntfy.example.invalid"), "never the topic or the server");
 
             // a problem of Ntfy.yaml: the file's name, the severity and the validation's message
@@ -324,11 +324,11 @@ namespace CampertronUnitTests.function.Forms
             Write(General, GeneralText);
             Write(Email, EmailText.Replace("smtpServer: smtp.example.invalid\n", string.Empty));
             SettingsViewModel All = Settings();
-            Assert.That(All.Email.OutputExplanation, Is.EqualTo("These settings are used only when outputTo is Email; until then a missing setting is a warning, but a value that is not valid still blocks saving."));
+            Assert.That(All.Email.OutputExplanation, Is.EqualTo("These settings are used only when Output is Email; until then a missing setting is a warning, but a value that is not valid still blocks saving."));
             Assert.That(All.Email.SmtpServer.IsWarning, Is.True, All.Email.SmtpServer.MessageText);
 
             All.General.OutputTo.Selected = Choice(All.General.OutputTo, OutputType.Email);
-            Assert.That(All.Email.OutputExplanation, Is.EqualTo("outputTo is Email, so these settings are needed: problems block saving."));
+            Assert.That(All.Email.OutputExplanation, Is.EqualTo("Output is Email, so these settings are needed: problems block saving."));
             Assert.That(All.Email.SmtpServer.IsError, Is.True, "what sending needs is an error while outputTo: Email is shown (D71)");
 
             All.General.Revert();
@@ -337,7 +337,7 @@ namespace CampertronUnitTests.function.Forms
             Write(General, GeneralText.Replace("outputTo: Console", "outputTo: Email"));
             SettingsViewModel Saved = Settings();
             Saved.General.OutputTo.Selected = Choice(Saved.General.OutputTo, OutputType.Console);
-            Assert.That(Saved.Email.OutputExplanation, Is.EqualTo("outputTo is Email in the saved General.yaml, so these settings are needed until you save another outputTo there: problems block saving."));
+            Assert.That(Saved.Email.OutputExplanation, Is.EqualTo("Output is Email in the saved General.yaml, so these settings are needed until you save another Output there: problems block saving."));
             Assert.That(Saved.Email.SmtpServer.IsError, Is.True, "the saved outputTo: Email still needs them");
         }
 
@@ -348,15 +348,15 @@ namespace CampertronUnitTests.function.Forms
             SettingsViewModel All = Settings();
             NtfySettingsViewModel Form = All.Ntfy;
             Assert.That(Form.IsNew, Is.True, "no Ntfy.yaml: a new file, written only by Save");
-            Assert.That(Form.ModeText, Is.EqualTo("outputTo is Console: nothing is sent. ntfy is used only by the unattended monitoring, with outputTo: Ntfy (ntfy only) or outputTo: Email (email, and ntfy while Enabled is on)."));
+            Assert.That(Form.ModeText, Is.EqualTo("Output is Console: nothing is sent. ntfy is used only by the monitoring, with Output Ntfy (ntfy only) or Email (email, and ntfy while Enabled is on)."));
 
             All.General.OutputTo.Selected = Choice(All.General.OutputTo, OutputType.Email);
-            Assert.That(Form.ModeText, Is.EqualTo("outputTo is Email: the unattended monitoring sends emails only, because Enabled is off."));
+            Assert.That(Form.ModeText, Is.EqualTo("Output is Email: the monitoring sends emails only, because Enabled is off."));
             Form.Enabled.IsChecked = true;
-            Assert.That(Form.ModeText, Is.EqualTo("outputTo is Email: the unattended monitoring sends emails and, while Enabled is on, ntfy notifications too."));
+            Assert.That(Form.ModeText, Is.EqualTo("Output is Email: the monitoring sends emails and, while Enabled is on, ntfy notifications too."));
 
             All.General.OutputTo.Selected = Choice(All.General.OutputTo, OutputType.Ntfy);
-            Assert.That(Form.ModeText, Is.EqualTo("outputTo is Ntfy: the unattended monitoring sends new openings with ntfy only. ntfy is required, so its problems block saving."));
+            Assert.That(Form.ModeText, Is.EqualTo("Output is Ntfy: the monitoring sends new openings with ntfy only. ntfy is required, so its problems block saving."));
             Assert.That(File.Exists(Ntfy), Is.False, "nothing is written until Save");
             Assert.That(Form.Priority.Choices.Select(C => C.Label), Is.EqualTo(new[]
             {

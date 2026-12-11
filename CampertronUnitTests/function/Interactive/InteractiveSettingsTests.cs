@@ -224,8 +224,8 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Written, Does.Contain(("heading", "General settings (General.yaml)")));
             Assert.That(Terminal.Written, Does.Contain(("heading", "Web UI settings (Web.yaml)")));
             Assert.That(Terminal.Texts, Does.Contain("Warning: General.yaml does not exist."), "the form's own state");
-            Assert.That(Terminal.Texts, Does.Contain("  Require a password (passwordProtection): on"), "a new Web.yaml shows the defaults");
-            Assert.That(Terminal.Texts, Does.Contain("  Listen on the network (networkListening): on"));
+            Assert.That(Terminal.Texts, Does.Contain("  Require a password: on"), "a new Web.yaml shows the defaults");
+            Assert.That(Terminal.Texts, Does.Contain("  Listen on the network: on"));
             AssertNoSecret(Terminal);
             AssertNothingSentOrStarted();
         }
@@ -462,7 +462,7 @@ namespace CampertronUnitTests.function.Interactive
             Run(Terminal);
 
             Assert.That(Terminal.Texts, Does.Contain("    Info: Ntfy.yaml does not exist, so ntfy is off. To add ntfy notifications, choose Ntfy.yaml above."), "outputTo: Console");
-            Assert.That(Terminal.Texts, Does.Contain("    Error: Ntfy.yaml does not exist, and outputTo: Ntfy needs it: choose Ntfy.yaml above, turn Enabled on, enter the server and the topic, and save."));
+            Assert.That(Terminal.Texts, Does.Contain("    Error: Ntfy.yaml does not exist, and Output Ntfy needs it: choose Ntfy.yaml above, turn Enabled on, enter the server and the topic, and save."));
             Assert.That(Terminal.Texts, Does.Contain("Error: Nothing was saved: fix the errors shown first."));
             Assert.That(Text(General), Is.EqualTo(GeneralText));
             Assert.That(File.Exists(Ntfy), Is.False, "the General form never writes another file");
@@ -481,7 +481,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Run(Terminal);
 
-            const string Expected = "With outputTo: Ntfy, Campertron would refuse to start: Campertron needs at least one enabled search before it can monitor. "
+            const string Expected = "With Output Ntfy, Campertron would refuse to start: Campertron needs at least one enabled search before it can monitor. "
                 + "Enable or create a search first. There is no search file: in the Searches menu, create one with New search file, choose its campground, "
                 + "check Enabled (autoRun) and save it. Then save General.yaml.";
             string Shown = string.Join(" ", Terminal.Texts.Select(T => T.Trim()));
@@ -509,7 +509,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Run(Terminal);
 
-            string Error = "With outputTo: Email, Campertron would refuse to start because of Email.yaml.";
+            string Error = "With Output Email, Campertron would refuse to start because of Email.yaml.";
             //the form's choices (since phase 10, D126, the main menu has eight choices too: found after the form's heading)
             int Form = Terminal.Written.FindIndex(W => W.Kind == "heading" && W.Text == "General settings");
             Assert.That(StateBefore(Terminal, "General settings", "Choose a number from 1 to 8: ", Form).Any(T => T.Contains(Error, StringComparison.Ordinal)), Is.True, "before the change on disk");
@@ -612,8 +612,8 @@ namespace CampertronUnitTests.function.Interactive
                 "AtTheChoices" => Script(IntoGeneral, new object[] { P("Change Refresh interval (days)"), L("9"), End }),
                 "AtAFieldsQuestion" => Script(IntoGeneral, new object[] { P("Change Refresh interval (days)"), L("9"), P("Change Output"), End }),
                 "AtSavesQuestion" => Script(IntoGeneral, new object[] { P("Change Refresh interval (days)"), L("9"), P("Save"), End }),
-                "AtTheLeaveQuestion" => Script(IntoWeb, new object[] { P("Change Listen on the network (networkListening)"), No, P("Back to Settings"), End }),
-                _ => Script(IntoWeb, new object[] { P("Change Require a password (passwordProtection)"), No, P("Save"), Yes, End }),
+                "AtTheLeaveQuestion" => Script(IntoWeb, new object[] { P("Change Listen on the network"), No, P("Back to Settings"), End }),
+                _ => Script(IntoWeb, new object[] { P("Change Require a password"), No, P("Save"), Yes, End }),
             };
             var Terminal = new MenuTerminal(Steps);
 
@@ -656,7 +656,7 @@ namespace CampertronUnitTests.function.Interactive
             Write(General, GeneralText);
             var Terminal = new MenuTerminal(Script(IntoWeb, new object[]
             {
-                P("Change Allowed host names (allowedHosts)"), P("Add host name"), L("campertron.example.invalid"), P("Done"),
+                P("Change Allowed host names"), P("Add host name"), L("campertron.example.invalid"), P("Done"),
                 (Action)(() => Assert.That(File.Exists(Web), Is.False, "nothing is written while editing")),
                 P("Save"), Yes
             }, OutToExit));
@@ -686,14 +686,14 @@ namespace CampertronUnitTests.function.Interactive
             WriteWebUIsOwnFiles();
             var Terminal = new MenuTerminal(Script(IntoWeb, new object[]
             {
-                P("Change Listen on the network (networkListening)"), No,
-                P("Change Allowed host names (allowedHosts)"),
+                P("Change Listen on the network"), No,
+                P("Change Allowed host names"),
                     P("Add host name"), L("home.example.invalid"),
                     P("Change a host name"), P("Host name 1: campertron.example.invalid"), L("campertron.home.invalid"),
                     P("Move a host name up"), P("Host name 2: home.example.invalid"),
                     P("Done"),
-                P("Change Trusted reverse proxies (trustedProxies)"), P("Add proxy"), L("172.18.0.0/16"), P("Add proxy"), L("172.18.0.2"), P("Remove a proxy"), P("Proxy 1: 172.18.0.0/16"), P("Done"),
-                P("Change Require a password (passwordProtection)"), Yes,
+                P("Change Trusted reverse proxies"), P("Add proxy"), L("172.18.0.0/16"), P("Add proxy"), L("172.18.0.2"), P("Remove a proxy"), P("Proxy 1: 172.18.0.0/16"), P("Done"),
+                P("Change Require a password"), Yes,
                 P("Show the changes Save would write"),
                 P("Save"), Yes
             }, OutToExit));
@@ -732,8 +732,8 @@ namespace CampertronUnitTests.function.Interactive
             Dictionary<string, string> Before = Fingerprint();
             var Terminal = new MenuTerminal(Script(IntoWeb, new object[]
             {
-                P("Change Allowed host names (allowedHosts)"), P("Add host name"), L("http://bad.example.invalid:8790"), P("Done"),
-                P("Change Trusted reverse proxies (trustedProxies)"), P("Add proxy"), L("999.18.0.2"), P("Done"),
+                P("Change Allowed host names"), P("Add host name"), L("http://bad.example.invalid:8790"), P("Done"),
+                P("Change Trusted reverse proxies"), P("Add proxy"), L("999.18.0.2"), P("Done"),
                 P("Save"), Yes, P("Revert changes"), Yes
             }, OutToExit));
 
@@ -761,7 +761,7 @@ namespace CampertronUnitTests.function.Interactive
             var Shared = new SettingsViewModel(Folder, () => Now).Web;
             var Terminal = new MenuTerminal(Script(IntoWeb, new object[]
             {
-                P("Change Require a password (passwordProtection)"), No,
+                P("Change Require a password"), No,
                 P("Save"), Yes, P(Shared.CancelConfirmationLabel),
                 (Action)(() => Assert.That(Text(Web), Is.EqualTo(WebText), "Don't save writes nothing")),
                 P("Save"), Yes, Esc,
@@ -770,7 +770,7 @@ namespace CampertronUnitTests.function.Interactive
                 P("Save"), Yes, L("x"), L("3"), L(""), L("0"), L("-1"),
                 (Action)(() => Assert.That(Text(Web), Is.EqualTo(WebText), "Ctrl+C and five unusable answers write nothing")),
                 P("Save"), Yes, P(Shared.ConfirmLabel),
-                P("Change Allowed host names (allowedHosts)"), P("Add host name"), L("home.example.invalid"), P("Done"),
+                P("Change Allowed host names"), P("Add host name"), L("home.example.invalid"), P("Done"),
                 P("Save"), Yes
             }, OutToExit));
 
@@ -796,8 +796,8 @@ namespace CampertronUnitTests.function.Interactive
             Write(Web, WebText);
             var Terminal = new MenuTerminal(Script(IntoWeb, new object[]
             {
-                P("Change Listen on the network (networkListening)"), No,
-                P("Change Require a password (passwordProtection)"), No,
+                P("Change Listen on the network"), No,
+                P("Change Require a password"), No,
                 P("Save"), Yes
             }, OutToExit));
 
@@ -814,7 +814,7 @@ namespace CampertronUnitTests.function.Interactive
             Write(Web, WebText);
             WriteWebUIsOwnFiles();
             Dictionary<string, string> Before = Fingerprint();
-            var Terminal = new MenuTerminal(Script(IntoWeb, new object[] { P("Change Require a password (passwordProtection)"), Esc }, OutToExit));
+            var Terminal = new MenuTerminal(Script(IntoWeb, new object[] { P("Change Require a password"), Esc }, OutToExit));
 
             Run(Terminal);
 
@@ -834,9 +834,9 @@ namespace CampertronUnitTests.function.Interactive
             string Theirs = WebText + "trustedProxies:\n- 172.18.0.2\n";
             var Terminal = new MenuTerminal(Script(IntoWeb, new object[]
             {
-                P("Change Listen on the network (networkListening)"), No,
+                P("Change Listen on the network"), No,
                 (Action)(() => Write(Web, Theirs)),
-                P("Change Require a password (passwordProtection)"), Esc,
+                P("Change Require a password"), Esc,
                 P("Discard my changes and use the file on disk"), No,
                 P("Discard my changes and use the file on disk"), Yes
             }, OutToExit));
@@ -861,15 +861,15 @@ namespace CampertronUnitTests.function.Interactive
                 (Action)(() => { }),
                 P("Change Refresh interval (days)"), L("9"),
                 P("Revert changes"), Yes, P("Back to Settings"),
-                P("Web UI settings"), P("Change Listen on the network (networkListening)"), No,
+                P("Web UI settings"), P("Change Listen on the network"), No,
                 P("Revert changes"), Yes
             }, OutToExit));
 
             Run(Terminal);
 
             string[] GeneralFields = { "Change Output", "Change Refresh the campground data automatically", "Change Refresh interval (days)", "Change Last refresh (UTC)" };
-            string[] WebFields = { "Change Require a password (passwordProtection)", "Change Listen on the network (networkListening)",
-                "Change Allowed host names (allowedHosts)", "Change Trusted reverse proxies (trustedProxies)" };
+            string[] WebFields = { "Change Require a password", "Change Listen on the network",
+                "Change Allowed host names", "Change Trusted reverse proxies" };
             string[] Edited = { "Show the changes Save would write", "Save", "Revert changes", "Back to Settings" };
             string[] Clean = { "Reload from disk", "Back to Settings" };
             List<List<string>> Shown = Terminal.Written.Select((W, i) => (W, i)).Where(X => X.W.Kind == "heading" && (X.W.Text == "General.yaml" || X.W.Text == "Web.yaml"))

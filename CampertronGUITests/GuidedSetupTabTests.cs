@@ -544,7 +544,7 @@ namespace CampertronGUITests
             var (Window, ViewModel) = ShowWindow();
             GuidedSetupViewModel Guided = ShowGuided(Window, ViewModel);
             Assert.That(Guided.Step, Is.EqualTo(GuidedSetupStep.TurnOn), "ready: the last step");
-            Assert.That(Guided.TurnOnLabel, Is.EqualTo("Turn the monitoring on (save outputTo: Email in General.yaml)"));
+            Assert.That(Guided.TurnOnLabel, Is.EqualTo("Turn the monitoring on (save Output Email in General.yaml)"));
             Assert.That(Guided.TurnOnHelp, Is.EqualTo(DesktopGuidedSetupWording.TurnOnHelp(GuidedSetupMethod.Email)));
             Assert.That(InGuided<Button>(Window, "GuidedTurnOnButton").IsEffectivelyEnabled, Is.True);
             string Email = File.ReadAllText(Folders.In("Email.yaml"));

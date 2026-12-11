@@ -11,23 +11,22 @@ namespace Campertron
     // a recipient, a topic, a password, a token, an address or a path.
     public static class DesktopMonitoringWording
     {
-        public const string Intro = "The monitoring checks the Enabled (autoRun) search files every minute and notifies new openings by email or ntfy, as outputTo "
-            + "in General.yaml says (Email or Ntfy), exactly as CampertronConsole's email and ntfy mode do: openings it notified are recorded in Camp.History and "
-            + "notified again only after a check has seen them unavailable. It starts only when you select Start, and it belongs to Campertron, not to this tab: "
+        public const string Intro = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email or ntfy, as Output in General.yaml says. "
+            + "It notifies an opening once, and again only after a check has seen it unavailable. It starts only when you select Start, and it belongs to Campertron, not to this tab: "
             + "it goes on while you use the other tabs, until it is stopped, a check fails or you close Campertron. It never starts by itself when Campertron "
             + "starts, except after the restart that follows a refresh of the campground data that paused it.";
         public const string StopHelp = "Stop ends the monitoring until you start it again: it saves nothing. A check that is searching ends at its next step "
-            + "and sends nothing; a check that is sending finishes its notifications and records them in Camp.History first.";
-        public const string LastCheckNote = "These are the new openings of the monitoring's last check: the openings it found that are not in Camp.History, "
-            + "which it notifies. An opening it notified is not shown or notified again while it stays available; once a check has seen it unavailable, it is "
+            + "and sends nothing; a check that is sending finishes sending its notifications first.";
+        public const string LastCheckNote = "These are the new openings of the monitoring's last check, the ones it notified. "
+            + "An opening it notified is not shown or notified again while it stays available; once a check has seen it unavailable, it is "
             + "notified again when it becomes available again. A stay of several nights is shown whole when any of its nights is new. They are the monitoring's "
             + "own: the Results tab shows only the searches you run there, and neither replaces the other. Availability may have changed since then: the "
             + "booking page shows what is available now.";
         // the window's close while the monitoring is on (D115): the user cancels the close, or stops the monitoring and closes
         public const string CloseHeading = "Campertron is monitoring";
         public const string CloseText = "Closing Campertron stops the monitoring: no new openings are checked or notified until you open Campertron and select "
-            + "Start again. A check that is searching ends at its next step and sends nothing; a check that is sending finishes its notifications and records "
-            + "them in Camp.History first.";
+            + "Start again. A check that is searching ends at its next step and sends nothing; a check that is sending finishes sending "
+            + "its notifications first.";
         public const string KeepOpenLabel = "Keep Campertron open";
         public const string KeepOpenHelp = "Close this and leave the monitoring running (Escape)";
         public const string StopAndCloseLabel = "Stop the monitoring and close";

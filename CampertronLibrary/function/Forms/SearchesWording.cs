@@ -16,7 +16,7 @@ namespace CampertronLibrary.function.Forms
         public const string NewSearchLabel = "_New search file";
         public const string NewSearchPlaceholder = "A name, such as Yosemite weekends";
         public const string NewSearchName = "New search file name";
-        public const string NewSearchHelp = "The file is created in the settings folder with .yaml added, as a blank search to fill in, not enabled (autoRun: false).";
+        public const string NewSearchHelp = "The file is created in the settings folder with .yaml added, as a blank search to fill in. It is not enabled yet.";
         public const string CreateSearch = "Create search";
         // since D138 it names the host's own Results place (SearchPlace: the Results tab by default, the interactive console's
         // Results menu, given by SearchesViewModel.NewSearchNoteText), only that word differing
@@ -47,7 +47,7 @@ namespace CampertronLibrary.function.Forms
         // ---- the groups of the editor ----
         public const string DatesHeading = "Dates and people";
         public const string WeekdaysHeading = "Days of the week";
-        public const string WeekdaysNote = "Openings are shown only on the days checked (showMonday to showSunday).";
+        public const string WeekdaysNote = "Openings are shown only on the days checked.";
         public const string FiltersHeading = "Campsite filters";
         public const string FiltersExplanation = "An include list keeps a campsite that matches any of its values; an exclude list leaves out a campsite that matches any of its values. Empty lists filter nothing. The values to check come from the chosen campground's data; a value it does not have is kept in the list and shown under the list.";
         public const string RetryChoices = "Read the campground's values again";

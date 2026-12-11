@@ -16,7 +16,7 @@ namespace CampertronWeb
         internal const string SkipHint = "Skipping or leaving saves and marks nothing. The start page offers guided setup again whenever you want it.";
 
         // ---- step 1 ----
-        internal const string MethodHint = "You can change this later: the last step saves your choice as outputTo in General.yaml, and the settings pages change it at any time. Nothing is saved on this step.";
+        internal const string MethodHint = "You can change this later: the last step saves your choice as Output in General.yaml, and the settings pages change it at any time. Nothing is saved on this step.";
 
         // ---- step 2 ----
         internal const string SaveAndContinueHint = "Save and continue saves your changes (nothing when there are none) and goes to the next step once the saved file is ready. "
@@ -34,17 +34,17 @@ namespace CampertronWeb
         internal const string TabMeansPage = "Where these words name the Searches tab, in this web UI they mean its Searches page.";
 
         // ---- step 4 ----
-        internal static string TurnOnHelp(GuidedSetupMethod Method) => "This saves outputTo: " + GuidedSetupStatus.OutputOf(Method) + " in General.yaml and changes nothing else. "
-            + "From then on web mode starts the monitoring by itself whenever it starts: it checks your enabled searches every minute and "
+        internal static string TurnOnHelp(GuidedSetupMethod Method) => "This saves Output " + GuidedSetupStatus.OutputOf(Method) + " in General.yaml and changes nothing else. "
+            + "From then on the web UI starts the monitoring by itself whenever it starts: it checks your enabled searches every minute and "
             + (Method == GuidedSetupMethod.Email ? "emails new openings (and sends them with ntfy too when Ntfy.yaml turns ntfy on)." : "sends new openings with ntfy.")
-            + " The console's email and ntfy mode and the container's headless monitoring use the same setting.";
+            + " The container and the console's monitoring use the same setting.";
         internal const string GeneralUnsaved = "Error: General.yaml has unsaved changes on its settings page, so nothing was saved here. Save or revert them there first.";
 
         // ---- done ----
-        internal static string DoneText(GuidedSetupMethod Method) => "Your " + (Method == GuidedSetupMethod.Email ? "email" : "ntfy") + " settings, at least one enabled search and outputTo: "
+        internal static string DoneText(GuidedSetupMethod Method) => "Your " + (Method == GuidedSetupMethod.Email ? "email" : "ntfy") + " settings, at least one enabled search and Output "
             + GuidedSetupStatus.OutputOf(Method) + " are saved, and the monitoring's checks of the files pass. "
             + "Campertron notifies each new opening once; it can't promise that a message arrives, so keep an eye on the monitoring page.";
-        internal const string MonitoringNotRunning = "It starts by itself whenever web mode starts. To start it now, select Start the monitoring; the monitoring page shows how it goes.";
+        internal const string MonitoringNotRunning = "It starts by itself whenever the web UI starts. To start it now, select Start the monitoring; the monitoring page shows how it goes.";
         internal const string MonitoringRunningChanged = "It runs with the settings and search files it read when it started: select Restart on the monitoring page so that it reads your changes.";
         internal const string MonitoringPage = "Go to the monitoring page";
         internal const string StartPage = "Go to the start page";

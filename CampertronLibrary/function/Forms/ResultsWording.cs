@@ -21,11 +21,11 @@ namespace CampertronLibrary.function.Forms
         public const string CancelName = "Cancel search";
         public const string CancelHelp = "Stop the running search; searches that already finished keep their results";
         public const string SearchFilesName = "Search files to run";
-        public const string NoSearchFiles = "There are no search files in the settings folder. Create one in the Searches tab.";
+        public const string NoSearchFiles = "There are no search files in the settings folder. Create one in Searches.";
         public const string SelectEnabledLabel = "Select enabled";
         public const string SelectEnabledName = "Select the enabled searches";
-        public const string SelectEnabledHelp = "Selects the enabled searches (autoRun: true) that can be searched now and clears the others: the default choice. Nothing runs until Start.";
-        public const string SelectEnabledTip = "Select the enabled searches (autoRun: true) that can be searched now and clear the others: the default choice";
+        public const string SelectEnabledHelp = "Selects the Enabled (autoRun) searches that can be searched now and clears the others: the default choice. Nothing runs until Start.";
+        public const string SelectEnabledTip = "Select the Enabled (autoRun) searches that can be searched now and clear the others: the default choice";
         public const string SelectAllLabel = "Select all that can run";
         public const string SelectAllHelp = "Selects every search that can be searched now, enabled or not. Nothing runs until Start.";
         public const string SelectAllTip = "Select every search that can be searched now, enabled or not";

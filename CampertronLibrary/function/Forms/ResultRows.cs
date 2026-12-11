@@ -112,7 +112,7 @@ namespace CampertronLibrary.function.Forms
             if (Unsaved)
             {
                 IsRunnable = false;
-                Reason = "Save or revert the changes in the Searches tab first.";
+                Reason = "Save or revert its changes in Searches first.";
             }
             else if (Entry == null)
             {
@@ -210,7 +210,7 @@ namespace CampertronLibrary.function.Forms
                 ResultKind.Incomplete => "Incomplete: some months were not checked" + (Openings > 0 ? "; " + Count(Openings, "opening", "openings") + " found in the others" : string.Empty),
                 ResultKind.Blocked => "Stopped: recreation.gov limited the requests before every month was checked" + (Openings > 0 ? "; " + Count(Openings, "opening", "openings") + " found before that" : string.Empty),
                 ResultKind.Canceled => "Canceled before it finished" + (Openings > 0 ? "; " + Count(Openings, "opening", "openings") + " found before that" : string.Empty),
-                ResultKind.NotSearched => Result.State == SearchState.Skipped ? "Not searched: no campground is set (campgroundID)" : "Not searched: the file can't be searched",
+                ResultKind.NotSearched => Result.State == SearchState.Skipped ? "Not searched: no campground is set" : "Not searched: the file can't be searched",
                 _ => "Failed: no month could be checked",
             };
             var Place = new List<string>();

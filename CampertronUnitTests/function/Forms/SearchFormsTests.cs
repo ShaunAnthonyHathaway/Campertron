@@ -64,9 +64,9 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(AutoRunWording.Label, Is.EqualTo("En_abled (autoRun)"));
             Assert.That(AutoRunWording.Hint, Is.EqualTo("Enabled searches run at every check of the monitoring, which reads "
                 + "the search files when it starts (restart it after a change), and each time you choose Search in the classic console. The Results tab selects enabled searches by default and runs one that is "
-                + "not enabled when you select it. Enabling a search doesn't make the GUI search by itself, and saving never runs a search."));
-            Assert.That(AutoRunWording.EnabledNote, Is.EqualTo("The monitoring and the classic console's Search run it, and the Results tab selects it by default."));
-            Assert.That(AutoRunWording.NotEnabledNote, Is.EqualTo("The monitoring and the classic console's Search skip it; the Results tab runs it only when you select it."));
+                + "not enabled when you select it. Enabling a search starts no search by itself, and saving never runs a search."));
+            Assert.That(AutoRunWording.EnabledNote, Is.EqualTo("The monitoring and the classic console's Search run it, and Results selects it by default."));
+            Assert.That(AutoRunWording.NotEnabledNote, Is.EqualTo("The monitoring and the classic console's Search skip it; Results runs it only when you select it."));
             Assert.That(AutoRunWording.HasErrorsNote, Is.EqualTo("It has errors, so it can't be searched until they are fixed."));
             foreach (string Words in new[] { AutoRunWording.Hint, AutoRunWording.EnabledNote, AutoRunWording.NotEnabledNote, SearchesViewModel.NoSearchFilesNotice, SearchesViewModel.EnableNotice })
             {
@@ -139,7 +139,7 @@ namespace CampertronUnitTests.function.Forms
                 "DaysOut: from today, a number of days ahead", "MonthsOut: from today, a number of months ahead", "SpecificDates: the dates listed",
                 "Until: from today until the first date listed", "StartEndDate: from the first date listed to the second",
             }));
-            Assert.That(File_.Matching.Selected!.Label, Is.EqualTo("Contains (not set in this file: a search file without filterMatching uses Contains)"));
+            Assert.That(File_.Matching.Selected!.Label, Is.EqualTo("Contains (not set for this search)"));
             Assert.That(File_.AutoRun.Label, Is.EqualTo(AutoRunWording.Label));
             Assert.That(File_.AutoRun.Hint, Is.EqualTo(AutoRunWording.Hint));
         }
@@ -159,7 +159,7 @@ namespace CampertronUnitTests.function.Forms
             Menu.Show();
             SearchFileViewModel TabFile = Tab.Files.Single();
             SearchFileViewModel MenuFile = Menu.Files.Single();
-            static string Disabled(string Place) => "Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The " + Place
+            static string Disabled(string Place) => "Not enabled: the monitoring and the classic console's Search skip this search. The " + Place
                 + " runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.";
             static object Identity(ConfigEditNotice N) => (N.Severity, N.Source, N.Code, N.Key, N.Index);
 
@@ -188,8 +188,8 @@ namespace CampertronUnitTests.function.Forms
             // with the monitoring's outputTo: the notice's last sentence (D73)
             Tab.SetOutput(OutputType.Console, OutputType.Ntfy);
             Menu.SetOutput(OutputType.Console, OutputType.Ntfy);
-            Assert.That(Tab.FolderNotice, Does.EndWith(" Until then, ntfy mode (outputTo: Ntfy) refuses to start. Searches can still be edited, saved and run in the Results tab."));
-            Assert.That(Menu.FolderNotice, Does.EndWith(" Until then, ntfy mode (outputTo: Ntfy) refuses to start. Searches can still be edited, saved and run in the Results menu."));
+            Assert.That(Tab.FolderNotice, Does.EndWith(" Until then, the monitoring with ntfy refuses to start. Searches can still be edited, saved and run in the Results tab."));
+            Assert.That(Menu.FolderNotice, Does.EndWith(" Until then, the monitoring with ntfy refuses to start. Searches can still be edited, saved and run in the Results menu."));
             Assert.That(Menu.FolderNotice!.Replace("run in the Results menu.", "run in the Results tab."),
                 Is.EqualTo(Tab.FolderNotice!.Replace("the Searches tab", "the Searches menu").Replace("with New search,", "with New search file,")));
             Assert.That(SearchesViewModel.MonitoringNotice(OutputType.Email, Array.Empty<ConfigDiagnostic>()), Is.EqualTo(SearchesViewModel.MonitoringNotice(OutputType.Email, Array.Empty<ConfigDiagnostic>(), SearchPlace.Tab)));
@@ -213,10 +213,10 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Form.MonitoringOutput, Is.EqualTo(OutputType.Ntfy));
             Assert.That(Form.FolderNoticeText, Is.EqualTo("Warning: "
                 + string.Join(" ", ConfigValidation.MonitoringSearchErrors(Folder, OutputType.Ntfy).Select(D => D.Message).Distinct())
-                + " Until then, ntfy mode (outputTo: Ntfy) refuses to start. Searches can still be edited, saved and run in the Results tab."));
+                + " Until then, the monitoring with ntfy refuses to start. Searches can still be edited, saved and run in the Results tab."));
             Form.SetOutput(OutputType.Email, OutputType.Ntfy);
             Assert.That(Form.MonitoringOutput, Is.EqualTo(OutputType.Email), "the shown outputTo first");
-            Assert.That(Form.FolderNoticeText, Does.Contain("email mode (outputTo: Email) refuses to start"));
+            Assert.That(Form.FolderNoticeText, Does.Contain("the monitoring with email refuses to start"));
 
             Write(In("Alpha.yaml"), Search("First trip", true));
             Form.CheckForExternalChanges();
@@ -236,7 +236,7 @@ namespace CampertronUnitTests.function.Forms
             File_.AutoRun.IsChecked = false;
             string After = string.Join(" ", ConfigValidation.MonitoringSearchErrors(Folder, OutputType.Email,
                 P => Path.GetFileName(P) == "Alpha.yaml" ? File_.Session.Candidate : null).Select(D => D.Message).Distinct());
-            Assert.That(File_.MonitoringWarningText, Is.EqualTo("Warning: With this change saved, email mode (outputTo: Email) would refuse to start. " + After
+            Assert.That(File_.MonitoringWarningText, Is.EqualTo("Warning: With this change saved, the monitoring with email would refuse to start. " + After
                 + " This warning doesn't block saving."));
             Assert.That(File_.CanSave, Is.True);
 

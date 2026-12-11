@@ -20,7 +20,7 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
 
         internal const string SendExplanation = "Beam sends the saved settings files and the search files you choose straight to another Campertron that is receiving, on this computer or on another computer of your network. You say where the receiving Campertron is and type what it shows: its port, for another computer its address, and its pairing code. Only what is saved is sent.";
         internal const string ReceiveExplanation = "Beam receives settings straight from another Campertron, for one transfer. The receiver shows an address, a port and a one-use pairing code to type at the sender; it stops by itself after one transfer or after 10 minutes. What arrives is shown here first, and nothing is changed until you confirm it here.";
-        internal const string NeverSent = "Web.yaml (the web UI's settings), Camp.History, the campground data, backups and every other file are never sent.";
+        internal const string NeverSent = "Web.yaml (the web UI's settings), the record of notified openings, the campground data, backups and every other file are never sent.";
         internal const string SecretsExplanation = "Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you choose each one. Settings with a secret are encrypted for this one transfer: no passphrase is needed.";
         // since phase 22b (D151) shared by both UIs: a send refused before its choices, and a stop under way
         internal const string SendUnsaved = "Save or discard your unsaved changes to the settings or search files first; nothing was sent.";

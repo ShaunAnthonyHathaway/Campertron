@@ -42,7 +42,7 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Expected, Is.Not.Empty);
             Assert.That(Preview.OutputTo.Findings.Select(F => F.Message), Is.EqualTo(Expected.Select(F => F.Message)), "the start's own check and words");
             string Words = Preview.OutputTo.Words.First();
-            Assert.That(Words, Does.StartWith("outputTo's change to Email can't be applied").And.Contain(Expected[0].Message).And.EndWith("outputTo stays Console."));
+            Assert.That(Words, Does.StartWith("Output's change to Email can't be applied").And.Contain(Expected[0].Message).And.EndWith("Output stays Console."));
             Assert.That(Preview.Kept, Does.Contain(("General.yaml", "outputTo")));
             Applied(Preview);
             GeneralConfig G = Yaml.LoadSettingsText<GeneralConfig>(Read_("General.yaml"))!;
@@ -70,7 +70,7 @@ namespace CampertronUnitTests.function.Transfer
             Write("General.yaml", EmailOutput);
             TransferPreview Preview = PreviewOf(ImportPackage(General("outputTo: HtmlFile\nrefreshRidbDataDayInterval: 30\nautoRefresh: false\n")));
             Assert.That(Preview.OutputTo.Decision, Is.EqualTo(TransferOutputToDecision.Accepted));
-            Assert.That(Preview.OutputTo.Words, Is.EqualTo(new[] { "outputTo will be HtmlFile. With it, no start of Campertron monitors." }));
+            Assert.That(Preview.OutputTo.Words, Is.EqualTo(new[] { "Output will be HtmlFile. With it, no start of Campertron monitors." }));
         }
 
         [Test]
@@ -83,7 +83,7 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Preview.OutputTo.Findings, Is.Empty);
             Assert.That(Preview.OutputTo.ResultFindings, Is.Not.Empty, "no search to check: a warning");
             Assert.That(Preview.CanApply, Is.True, "a warning never refuses the import");
-            Assert.That(Preview.OutputTo.Words, Has.Some.StartWith("With outputTo: Email, the monitoring would refuse to start after the import: "));
+            Assert.That(Preview.OutputTo.Words, Has.Some.StartWith("With Output Email, the monitoring would refuse to start after the import: "));
 
             TransferPreview NotCarried = PreviewOf(ImportPackage(Email(PackageEmail.Replace("587", "2525"))));
             Assert.That(NotCarried.OutputTo.Decision, Is.EqualTo(TransferOutputToDecision.NotCarried));

@@ -23,15 +23,15 @@ namespace CampertronGUITests
     {
         private const int SettingsTab = MainWindow.SettingsTabIndex;
         private const string Sources =
-            "Email mode takes the SMTP password from the first of these that is set up, and never falls back to the next one when it can't be used:\n" +
-            "1. The SMTP password file (smtpPasswordFile), recommended: the password stays out of Email.yaml.\n" +
+            "The monitoring takes the SMTP password from the first of these that is set up, and never falls back to the next one when it can't be used:\n" +
+            "1. The SMTP password file, recommended: the password stays out of Email.yaml.\n" +
             "2. The environment variable CAMPERTRON_EMAIL_PASSWORD, set where the monitoring runs; it can't be set here. Whoever can inspect that process, its service manager or its container (for example with docker inspect) may see it.\n" +
-            "3. The plain-text password (smtpPassword), stored in Email.yaml.\n" +
+            "3. The plain-text password, stored in Email.yaml.\n" +
             // v0.3.0's PR 5 (D88): the test email reads the password from its source, on the user's action only
             "This window reads the password from its source only to send a test email when you ask for one, and never shows it or copies it into Email.yaml.";
         private const string NotAbsolute = "Error: smtpPasswordFile is not an absolute path: Campertron reads the password file only by its full path, never relative to another folder.";
         private const string NotUsed = "Warning: smtpPassword is not used, because smtpPasswordFile is set: clear smtpPassword, so the password is not also kept in Email.yaml as plain text.";
-        private const string FileSet = "Info: Email mode reads the SMTP password from the file named by smtpPasswordFile when it starts; smtpPassword is not used.";
+        private const string FileSet = "Info: The monitoring reads the SMTP password from the file named by smtpPasswordFile when it starts; smtpPassword is not used.";
         private static readonly DateTime Stamp = new(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc);
 
         private string Folder = string.Empty;

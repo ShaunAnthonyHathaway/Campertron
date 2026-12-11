@@ -208,7 +208,7 @@ namespace CampertronUnitTests.function.Base
             {
                 "the ntfy notification could not be sent: the ntfy server failed (HTTP 503).",
                 "The server has a problem: check it.",
-                "The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again.",
+                "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.",
                 Host.NotificationFix,
             }));
             Assert.That(Host.NotificationFix, Does.StartWith("The monitoring does not start again by itself: "));

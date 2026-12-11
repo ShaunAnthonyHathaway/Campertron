@@ -140,7 +140,7 @@ namespace CampertronUnitTests.function.Base
 
             Assert.That(Result.Succeeded, Is.True, Result.Message);
             Assert.That(Result.Message, Is.EqualTo("Created Yosemite weekends.yaml, a blank search: choose its campground, dates and number of people. "
-                + "It is not enabled (autoRun: false): the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
+                + "It is not enabled: the Results tab runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
             Assert.That(Created, Is.EqualTo("Yosemite weekends.yaml"));
             //D138: the interactive console's place names its Results menu, only that word differing; the desktop GUI's and the web UI's
             //is the default
@@ -290,10 +290,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Session.IsEnabledAndUsable, Is.False, "autoRun: false");
             ConfigDiagnostic Off = ConfigValidation.SearchFolderDiagnostic(1, Session.IsEnabledAndUsable, OutputType.Email)!;
             Assert.That((Off.Code, Off.Severity), Is.EqualTo((ConfigCode.NoEnabledSearch, ConfigSeverity.Warning)));
-            Assert.That(Off.Message, Is.EqualTo("No usable search file is enabled (autoRun: true), so email mode stops with an error instead of checking, until a search "
-                + "is enabled and email mode is started again. The Results tab still runs a search that is not enabled when you select it."));
+            Assert.That(Off.Message, Is.EqualTo("No usable search file is Enabled (autoRun), so the monitoring stops with an error instead of checking, until a search "
+                + "is enabled and the monitoring is started again. The Results tab still runs a search that is not enabled when you select it."));
             Assert.That(ConfigValidation.ValidateFolder(Folder, Now).Single(D => D.Code == ConfigCode.NoEnabledSearch).Message,
-                Is.EqualTo("No usable search file is enabled (autoRun: true), so the classic console's Search runs nothing. The Results tab still runs a search that is not enabled when you select it."));
+                Is.EqualTo("No usable search file is Enabled (autoRun), so the classic console's Search runs nothing. The Results tab still runs a search that is not enabled when you select it."));
 
             Session.Set("autoRun", true);
             Assert.That(Session.IsEnabledAndUsable, Is.False, "not saved yet: the file on disk counts");
@@ -390,8 +390,8 @@ namespace CampertronUnitTests.function.Base
             Words.AddRange(ConfigValidation.ValidateFolder(Folder, Now).Where(D => D.FileKind == ConfigFileKind.Search).Select(D => D.Message));
             string[] Retired = { "startup", "at start", "next start", "when campertron starts", "does not run", "this search does not run", "until you enable it (autorun)" };
             Assert.That(Words.Where(W => Retired.Any(R => W.Contains(R, StringComparison.OrdinalIgnoreCase))), Is.Empty);
-            Assert.That(Words[3], Does.StartWith("Not enabled (autoRun: false): "));
-            Assert.That(Words.Skip(1).Take(2), Has.All.StartWith("No usable search file is enabled (autoRun: true), so ")
+            Assert.That(Words[3], Does.StartWith("Not enabled: "));
+            Assert.That(Words.Skip(1).Take(2), Has.All.StartWith("No usable search file is Enabled (autoRun), so ")
                 .And.All.EndWith(" The Results tab still runs a search that is not enabled when you select it."));
         }
     }

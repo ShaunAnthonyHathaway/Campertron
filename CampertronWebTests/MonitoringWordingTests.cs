@@ -26,7 +26,7 @@ namespace CampertronWebTests
             AssertSafe(Lines);
             Assert.That(Lines[0], Is.EqualTo("the email could not be sent: the SMTP server refused the sign-in or wants a secure connection first (SMTP 535)."));
             Assert.That(Lines[1], Is.EqualTo("Check the server, port, user name and password in Email.yaml."));
-            Assert.That(Lines, Does.Contain("The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again."));
+            Assert.That(Lines, Does.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
             Assert.That(Lines.Last(), Does.StartWith("The monitoring does not start again by itself"));
             //wrapped as Parallel.ForEach or a send wraps it
             IReadOnlyList<string> Wrapped = MonitoringWording.Failure(new AggregateException(new InvalidOperationException(Secret, new SmtpException(SmtpStatusCode.MailboxUnavailable, Secret))), false, null, WebMonitoringWording.Host);
@@ -54,7 +54,7 @@ namespace CampertronWebTests
             Assert.That(Lines[0], Is.EqualTo("the notifications could not be sent: both the email and the ntfy notification failed."));
             Assert.That(Lines[1], Is.EqualTo("Email: the email could not be sent: the SMTP server did not take the email for now (SMTP 421)."));
             Assert.That(Lines[2], Is.EqualTo("ntfy: the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
-            Assert.That(Lines, Does.Contain("The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again."));
+            Assert.That(Lines, Does.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
         }
 
         [Test]
@@ -77,7 +77,7 @@ namespace CampertronWebTests
             IReadOnlyList<string> Unexpected = MonitoringWording.Failure(new InvalidOperationException(Secret), false, null, WebMonitoringWording.Host);
             AssertSafe(Unexpected);
             Assert.That(Unexpected[0], Is.EqualTo("an unexpected problem stopped the monitoring (InvalidOperationException)."));
-            Assert.That(Unexpected[1], Is.EqualTo("What a provider delivered before it is recorded in Camp.History; nothing else is."));
+            Assert.That(Unexpected[1], Is.EqualTo("What was delivered before it is marked as notified; nothing else is."));
         }
 
         [Test]

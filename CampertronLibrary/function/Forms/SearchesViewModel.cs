@@ -332,7 +332,7 @@ namespace CampertronLibrary.function.Forms
             string.Join(" ", Errors.Select(D => D.Message).Distinct()) + " Until then, " + ModeName(Monitoring)
             + " refuses to start. Searches can still be edited, saved and run in the " + (Place ?? SearchPlace.Tab).Results + ".";
 
-        internal static string ModeName(OutputType Monitoring) => Monitoring == OutputType.Ntfy ? "ntfy mode (outputTo: Ntfy)" : "email mode (outputTo: Email)";
+        internal static string ModeName(OutputType Monitoring) => Monitoring == OutputType.Ntfy ? "the monitoring with ntfy" : "the monitoring with email";
 
         public void NewSearch()
         {

@@ -237,7 +237,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(GuidedSetupWording.StepOf(GuidedSetupStep.TurnOn), Is.EqualTo("Step 4 of 4"));
             Assert.That(GuidedSetupWording.Steps(GuidedSetupMethod.Ntfy), Is.EqualTo(new[] { "How you are notified", "ntfy settings", "A search to check", "Review and turn on" }));
             Assert.That(GuidedSetupWording.Steps(GuidedSetupMethod.Email)[1], Is.EqualTo("Email settings"));
-            Assert.That(GuidedSetupWording.TurnOnLabel(GuidedSetupMethod.Email), Is.EqualTo("Turn the monitoring on (save outputTo: Email in General.yaml)"));
+            Assert.That(GuidedSetupWording.TurnOnLabel(GuidedSetupMethod.Email), Is.EqualTo("Turn the monitoring on (save Output Email in General.yaml)"));
             Assert.That(GuidedSetupWording.TestRecommended, Does.Contain("optional"), "a test is recommended, never required (D86)");
             //since v0.4.0's phase 3 the turn-on's help, the skip hint and the done page's text name the web UI's pages and web
             //mode, so they are the web UI's words (WebGuidedSetupWording, GuidedSetupPageTests checks them)

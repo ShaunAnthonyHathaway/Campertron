@@ -101,8 +101,8 @@ namespace CampertronUnitTests.function.Transfer
             TransferPreview Preview = PreviewOf(WithSecrets());
             Assert.That(Preview.Secrets.Single(S => S.Kind == TransferSecretKind.SmtpPassword).Before, Is.EqualTo(TransferImportSecretSource.VariableOrPlainText));
             Assert.That(Preview.Secrets.Single(S => S.Kind == TransferSecretKind.NtfyToken).Before, Is.EqualTo(TransferImportSecretSource.File));
-            Assert.That(Preview.Lines(), Does.Contain("The SMTP password then comes from that new file instead of Email.yaml's plain-text smtpPassword (or CAMPERTRON_EMAIL_PASSWORD, where it is set)."));
-            Assert.That(Preview.Lines(), Does.Contain("Ntfy's access token then comes from that new file instead of the file tokenFile named."));
+            Assert.That(Preview.Lines(), Does.Contain("The SMTP password then comes from that new file instead of Email.yaml's plain-text password (or CAMPERTRON_EMAIL_PASSWORD, where it is set)."));
+            Assert.That(Preview.Lines(), Does.Contain("Ntfy's access token then comes from that new file instead of the token file set before."));
             Assert.That(Preview.Warnings, Does.Contain(TransferImportWording.PathIsThisComputers));
             AssertShowsNoSecretOrPath(Preview);
         }

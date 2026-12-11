@@ -47,7 +47,7 @@ namespace CampertronGUITests
             SelectCampground(Named<ComboBox>(Window, "ParkCampgroundComboBox"), GuiTestEnvironment.TwinUtahID);
             Dispatcher.UIThread.RunJobs();
             List<string> Texts = Details(Window, 0).GetVisualDescendants().OfType<TextBlock>().Select(T => T.Text ?? string.Empty).ToList();
-            Assert.That(Texts, Is.SupersetOf(new[] { "Campground ID", "Use this number as the campgroundID in a search file.", "Contact", "Phone", "Email", "Description", "Directions", "Fees" }));
+            Assert.That(Texts, Is.SupersetOf(new[] { "Campground ID", "A search can use this number as its campground ID.", "Contact", "Phone", "Email", "Description", "Directions", "Fees" }));
             Assert.That(Named<ScrollViewer>(Details(Window, 0), "DetailsScrollViewer").GetValue(Avalonia.Automation.AutomationProperties.NameProperty), Is.EqualTo("Campground details"));
             Assert.That(Details(Window, 0).DataContext, Is.InstanceOf<CampgroundDetails>(), "the shared form layer's snapshot");
 

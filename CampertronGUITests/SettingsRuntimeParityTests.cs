@@ -268,7 +268,7 @@ namespace CampertronGUITests
             Show(Window, Settings, "General");
             Control G = Editor(Window, "GeneralEditor");
             Choose(Settings, OutputType.Email);
-            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Error: With outputTo: Email, Campertron would refuse to start because of Email.yaml. "
+            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Error: With Output Email, Campertron would refuse to start because of Email.yaml. "
                 + "Email.yaml: sendToAddressList item 2 is not a valid email address. Fix and save Email.yaml first, then save General.yaml."));
             Assert.That(AutomationProperties.GetHelpText(In<ComboBox>(G, "OutputToComboBox")), Is.EqualTo(Settings.General.OutputTo.MessageText));
             Assert.That(In<Button>(G, "SaveButton").IsEffectivelyEnabled, Is.False);
@@ -291,7 +291,7 @@ namespace CampertronGUITests
             File.WriteAllText(Email, EmailText.Replace("smtpPort: 587", "smtpPort: 70000"));
             Settings.CheckForExternalChanges();
             Dispatcher.UIThread.RunJobs();
-            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Warning: With outputTo: Email, Campertron refuses to start because of Email.yaml as saved. "
+            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Warning: With Output Email, Campertron refuses to start because of Email.yaml as saved. "
                 + "Email.yaml: smtpPort is not between 1 and 65535. Fix and save Email.yaml."));
             Settings.General.AutoRefresh.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
@@ -301,7 +301,7 @@ namespace CampertronGUITests
             // outputTo: Ntfy needs Ntfy.yaml with ntfy on: created and saved in its editor, then General can be saved
             File.WriteAllText(Email, EmailText);
             Choose(Settings, OutputType.Ntfy);
-            Assert.That(Settings.General.OutputTo.MessageText, Does.StartWith("Error: With outputTo: Ntfy, Campertron would refuse to start because of Ntfy.yaml. Ntfy.yaml: The file does not exist"));
+            Assert.That(Settings.General.OutputTo.MessageText, Does.StartWith("Error: With Output Ntfy, Campertron would refuse to start because of Ntfy.yaml. Ntfy.yaml: The file does not exist"));
             Assert.That(In<Button>(G, "SaveButton").IsEffectivelyEnabled, Is.False);
             Show(Window, Settings, "Ntfy");
             NtfySettingsViewModel N = Settings.Ntfy;
@@ -333,7 +333,7 @@ namespace CampertronGUITests
             Choose(Settings, OutputType.Console);
             Show(Window, Settings, "Email");
             Control EmailEditor = Editor(Window, "EmailEditor");
-            Assert.That(In<TextBlock>(EmailEditor, "OutputExplanation").Text, Does.StartWith("outputTo is Email in the saved General.yaml"));
+            Assert.That(In<TextBlock>(EmailEditor, "OutputExplanation").Text, Does.StartWith("Output is Email in the saved General.yaml"));
             SetRecipients(Settings.Email);
             Assert.That(Settings.Email.Recipients.MessageText, Does.StartWith("Error: " + NoAddress));
             Assert.That(In<Button>(EmailEditor, "SaveButton").IsEffectivelyEnabled, Is.False);
@@ -349,7 +349,7 @@ namespace CampertronGUITests
             Settings.Ntfy.Enabled.IsChecked = false;
             Dispatcher.UIThread.RunJobs();
             Assert.That(Settings.Ntfy.Enabled.MessageText, Does.StartWith("Error: enabled is false, and outputTo: Ntfy needs ntfy"));
-            Assert.That(In<TextBlock>(NtfyEditor, "NtfyModeText").Text, Does.StartWith("outputTo is Ntfy in the saved General.yaml"));
+            Assert.That(In<TextBlock>(NtfyEditor, "NtfyModeText").Text, Does.StartWith("Output is Ntfy in the saved General.yaml"));
             Assert.That(In<Button>(NtfyEditor, "SaveButton").IsEffectivelyEnabled, Is.False);
             Assert.That(MonitoringStart(), Is.Null, "the saved files still start");
             Window.Close();
@@ -366,7 +366,7 @@ namespace CampertronGUITests
             File.WriteAllText(Email, Broken);
             var (Window, Settings) = ShowSettings();
             Show(Window, Settings, "General");
-            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Warning: With outputTo: Email, Campertron refuses to start because of Email.yaml as saved. "
+            Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Warning: With Output Email, Campertron refuses to start because of Email.yaml as saved. "
                 + "Email.yaml: sendToAddressList item 2 is empty. Fix and save Email.yaml."));
             Show(Window, Settings, "Email");
             EmailSettingsViewModel E = Settings.Email;
@@ -396,7 +396,7 @@ namespace CampertronGUITests
             Show(Window, Settings, "Email");
             Control EmailEditor = Editor(Window, "EmailEditor");
             Assert.That(In<TextBlock>(EmailEditor, "RecipientsHelp").Text, Is.EqualTo("One email address per row. Empty rows are ignored."));
-            Assert.That(Settings.Email.Recipients.Label, Is.EqualTo("_Recipients (sendToAddressList)"));
+            Assert.That(Settings.Email.Recipients.Label, Is.EqualTo("_Recipients"));
             Button AddRecipient = In<Button>(EmailEditor, "AddRecipientButton");
             Assert.That(AutomationProperties.GetName(AddRecipient), Is.EqualTo("Add recipient"));
             Assert.That(AutomationProperties.GetHelpText(AddRecipient), Is.EqualTo("Adds an empty row at the end and moves the focus to it. One email address per row. Empty rows are ignored."));

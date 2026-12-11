@@ -681,7 +681,7 @@ namespace CampertronUnitTests.function.Interactive
             Dictionary<string, string> Before = Snapshot(Receiver);
 
             Assert.That(Run(Terminal, Receiver), Is.Zero);
-            const string Menu = "Trip.yaml: Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The Results menu runs it only when you select it, "
+            const string Menu = "Trip.yaml: Not enabled: the monitoring and the classic console's Search skip this search. The Results menu runs it only when you select it, "
                 + "and checks it there as an enabled search, so some warnings shown here are errors there.";
             Assert.That(Expected.Lines(), Has.One.EqualTo(Menu));
             Assert.That(Others.Lines(), Has.One.EqualTo(Menu.Replace("The Results menu runs it", "The Results tab runs it")), "the desktop GUI's and the web UI's words");
@@ -985,7 +985,7 @@ namespace CampertronUnitTests.function.Interactive
             var Terminal = new MenuTerminal(Script(IntoImport, new object[] { L(Package_), P(W.ShowPreview), P(W.ApplyChoice), Yes }, OutToExit));
 
             Assert.That(Run(Terminal, Receiver), Is.Zero);
-            Assert.That(Terminal.Texts.Any(T => T.StartsWith("  outputTo's change to Ntfy can't be applied", StringComparison.Ordinal)), Is.True);
+            Assert.That(Terminal.Texts.Any(T => T.StartsWith("  Output's change to Ntfy can't be applied", StringComparison.Ordinal)), Is.True);
             Assert.That(Terminal.Texts, Does.Contain("Info: " + TransferImportWording.Applied));
             Assert.That(File.ReadAllText(Path.Join(Receiver, "General.yaml")), Does.Contain("outputTo: Console"), "this computer's outputTo kept: never another one chosen");
         }

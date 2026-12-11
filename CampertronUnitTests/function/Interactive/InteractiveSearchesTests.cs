@@ -236,9 +236,9 @@ namespace CampertronUnitTests.function.Interactive
 
         private static readonly string[] FormChoices =
         {
-            "Change Name (displayName)", "Change Enabled (autoRun)", "Change Campground (campgroundID)", "Change People (totalHumans)",
-            "Change Dates to search (searchBy)", "Change Days or months ahead (searchValue)", "Change Dates (searchValueDates)",
-            "Change Consecutive nights (consecutiveDays)", "Change Stay at one campsite without moving (stayAtOneCampsite)", "Change Days of the week", "Change Campsite filters"
+            "Change Name", "Change Enabled (autoRun)", "Change Campground", "Change People",
+            "Change Dates to search", "Change Days or months ahead", "Change Dates",
+            "Change Consecutive nights", "Change Stay at one campsite without moving", "Change Days of the week", "Change Campsite filters"
         };
 
         // ---- entering Searches and the list ----
@@ -354,7 +354,7 @@ namespace CampertronUnitTests.function.Interactive
             //the web UI's composition: the General form's outputTo handed to the Searches form (D73)
             SearchesViewModel Oracle_ = Form(Folder);
             Assert.That(Oracle_.HasFolderNotice && Oracle_.FolderNoticeIsWarning, Is.True);
-            Assert.That(Oracle_.FolderNoticeText, Does.Contain("email mode (outputTo: Email) refuses to start"));
+            Assert.That(Oracle_.FolderNoticeText, Does.Contain("the monitoring with email refuses to start"));
             //PT1: the console's own words for where the search files are edited, its Searches menu and New search file, and since
             //D137 where saved searches are run on request, its Results menu; the same notice otherwise
             SearchesViewModel Console_ = Form(Folder);
@@ -380,7 +380,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
 
-            const string Menu = "Info: Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The Results menu runs it only when you select it, "
+            const string Menu = "Info: Not enabled: the monitoring and the classic console's Search skip this search. The Results menu runs it only when you select it, "
                 + "and checks it there as an enabled search, so some warnings shown here are errors there.";
             SearchesViewModel Console_ = Form(Folder);
             Console_.UseSearchPlace(SearchPlace.Menu);
@@ -407,15 +407,15 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText);
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Campground (campgroundID)"), P("Find a campground"), L("pines"), P("Or enter a campground ID"), L("232445"), P("Done"),
-                P("Change Campsite filters"), P("Change Include equipment (includeEquipment)"), P("Done"), P("Done")
+                P("Change Campground"), P("Find a campground"), L("pines"), P("Or enter a campground ID"), L("232445"), P("Done"),
+                P("Change Campsite filters"), P("Change Include equipment"), P("Done"), P("Done")
             }, BackToExit));
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
 
             Assert.That((CampgroundReads, ChoiceReads), Is.EqualTo((0, 0)), "nothing reads a database that is not there");
             Assert.That(Terminal.Texts.Count(T => T == InteractiveSearchesWording.DataMissing), Is.GreaterThanOrEqualTo(3), "the list, the campground and the filters say where it comes from");
-            Assert.That(Terminal.Texts, Does.Contain("  Campground (campgroundID): ID 232447 (the campground data can't be read to name it)."));
+            Assert.That(Terminal.Texts, Does.Contain("  Campground: ID 232447 (the campground data can't be read to name it)."));
             Assert.That(Terminal.Texts, Does.Contain("Campertron couldn't read its campground data, so campgrounds can't be listed or checked here."), "the picker's own words");
             Assert.That(Terminal.Texts, Does.Contain("Error: The campground data can't be read, so the ID can't be checked."));
             Assert.That(Terminal.Texts, Does.Contain("Campertron couldn't read this campground's values from its campground data."), "the selectors' own words");
@@ -460,7 +460,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts, Does.Contain(SearchesWording.NewSearchHelp).And.Contain(SearchesWording.NewSearchNoteIn(SearchPlace.Menu)));
             //D138: New search's note and result name this console's Results menu; the desktop GUI's and the web UI's say the Results tab
             Assert.That(Terminal.Texts, Does.Contain("Info: Created Yosemite weekends.yaml, a blank search: choose its campground, dates and number of people. "
-                + "It is not enabled (autoRun: false): the Results menu runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
+                + "It is not enabled: the Results menu runs it when you select it, and the monitoring and the classic console's Search run it once you enable it and save."));
             Assert.That(SearchesWording.NewSearchNoteIn(SearchPlace.Menu), Is.EqualTo(SearchesWording.NewSearchNote.Replace("the Results tab runs it", "the Results menu runs it")));
             Assert.That(Terminal.Texts.Where(T => T.Contains("Results tab", StringComparison.Ordinal)), Is.Empty);
             AssertNoSecret(Terminal);
@@ -517,7 +517,7 @@ namespace CampertronUnitTests.function.Interactive
         {
             WriteSettings();
             var Terminal = new MenuTerminal(P("Searches"), P("New search file"), L("First"), Yes,
-                P("Change Name (displayName)"), L("First trip"), P("Change People (totalHumans)"), L("5"), P("Save"), Yes,
+                P("Change Name"), L("First trip"), P("Change People"), L("5"), P("Save"), Yes,
                 P("Back to Searches"), P("New search file"), L("Second"), Yes, P("Back to Searches"), P("Back to the main menu"), P("Exit"));
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
@@ -535,10 +535,10 @@ namespace CampertronUnitTests.function.Interactive
         public void NewSearch_ShowsOnePerson_SavesItUntouched_AndRevertReloadAndReopeningKeepIt()
         {
             WriteSettings();
-            const string People = "  People (totalHumans): ";
+            const string People = "  People: ";
             var Terminal = new MenuTerminal(P("Searches"), P("New search file"), L("Lake trip"), Yes,
-                P("Change Name (displayName)"), L("Lake trip"), P("Save"), Yes,
-                P("Change People (totalHumans)"), L("6"), P("Revert changes"), Yes,
+                P("Change Name"), L("Lake trip"), P("Save"), Yes,
+                P("Change People"), L("6"), P("Revert changes"), Yes,
                 P("Reload from disk"), P("Back to Searches"), P("Back to the main menu"), P("Exit"));
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
@@ -572,11 +572,11 @@ namespace CampertronUnitTests.function.Interactive
         public void NewSearch_ShowsDaysOutOne_SavesItUntouched_AndRevertReloadAndReopeningKeepIt()
         {
             WriteSettings();
-            const string Window = "  Days or months ahead (searchValue): ";
+            const string Window = "  Days or months ahead: ";
             const string Warned = "searchValue is 0: the search looks at today only, and today is never matched.";
             var Terminal = new MenuTerminal(P("Searches"), P("New search file"), L("Lake trip"), Yes,
-                P("Change Name (displayName)"), L("Lake trip"), P("Save"), Yes,
-                P("Change Days or months ahead (searchValue)"), L("0"), P("Revert changes"), Yes,
+                P("Change Name"), L("Lake trip"), P("Save"), Yes,
+                P("Change Days or months ahead"), L("0"), P("Revert changes"), Yes,
                 P("Reload from disk"), P("Back to Searches"), P("Back to the main menu"), P("Exit"));
 
             Assert.That(Run(Terminal), Is.EqualTo(0));
@@ -590,9 +590,9 @@ namespace CampertronUnitTests.function.Interactive
             int Changed = Texts.IndexOf(Window + "0 (changed)");
             Assert.That(Texts.Take(Changed).Where(T => T.Contains(Warned, StringComparison.Ordinal)), Is.Empty, "no today-only warning before the user's own 0");
             Assert.That(Texts.Skip(Changed).Any(T => T.Contains(Warned, StringComparison.Ordinal)), Is.True, "a user's own 0 is warned, as before");
-            Assert.That(Texts.First(T => T.StartsWith("  Dates to search (searchBy): ", StringComparison.Ordinal)),
-                Is.EqualTo("  Dates to search (searchBy): DaysOut: from today, a number of days ahead"));
-            Assert.That(Texts.First(T => T.StartsWith("  People (totalHumans): ", StringComparison.Ordinal)), Is.EqualTo("  People (totalHumans): 1"), "D177's one person kept");
+            Assert.That(Texts.First(T => T.StartsWith("  Dates to search: ", StringComparison.Ordinal)),
+                Is.EqualTo("  Dates to search: DaysOut: from today, a number of days ahead"));
+            Assert.That(Texts.First(T => T.StartsWith("  People: ", StringComparison.Ordinal)), Is.EqualTo("  People: 1"), "D177's one person kept");
             string Saved = Text(In("Lake trip.yaml"));
             Assert.That(Saved, Is.EqualTo(Yaml.BlankSearchText().Replace("displayName:\n", "displayName: Lake trip\n")), "only the name changed; searchValue: 1 as created");
             Assert.That(Saved.Replace("\r\n", "\n"), Does.Contain("\ntotalHumans: 1\nsearchBy: DaysOut\nsearchValue: 1\n").And.Contain("\nconsecutiveDays: 1\n"));
@@ -638,26 +638,26 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(State, Is.EqualTo(new[]
             {
                 "First trip",
-                "  Name (displayName): First trip",
+                "  Name: First trip",
                 "  Enabled (autoRun): on",
-                "  Campground (campgroundID): " + UpperPines.Label + " — park Yosemite National Park",
-                "  People (totalHumans): 2",
-                "  Dates to search (searchBy): DaysOut: from today, a number of days ahead",
-                "  Days or months ahead (searchValue): 7",
-                "  Dates (searchValueDates): No dates.",
-                "  Consecutive nights (consecutiveDays): 1",
-                "  Stay at one campsite without moving (stayAtOneCampsite): off",
+                "  Campground: " + UpperPines.Label + " — park Yosemite National Park",
+                "  People: 2",
+                "  Dates to search: DaysOut: from today, a number of days ahead",
+                "  Days or months ahead: 7",
+                "  Dates: No dates.",
+                "  Consecutive nights: 1",
+                "  Stay at one campsite without moving: off",
                 "  Days of the week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday",
                 "  Campsite filters:",
-                "    Matching (filterMatching): Contains (not set in this file: a search file without filterMatching uses Contains)",
-                "    Include equipment (includeEquipment): (empty)",
-                "    Exclude equipment (excludeEquipment): (empty)",
-                "    Include campsites (includeSites): (empty)",
-                "    Exclude campsites (excludeSites): (empty)",
-                "    Include campsite types (includeCampsiteType): (empty)",
-                "    Exclude campsite types (excludeCampsiteType): (empty)",
-                "    Include attributes (includeAttributes): (empty)",
-                "    Exclude attributes (excludeAttributes): (empty)"
+                "    Matching: Contains (not set for this search)",
+                "    Include equipment: (empty)",
+                "    Exclude equipment: (empty)",
+                "    Include campsites: (empty)",
+                "    Exclude campsites: (empty)",
+                "    Include campsite types: (empty)",
+                "    Exclude campsite types: (empty)",
+                "    Include attributes: (empty)",
+                "    Exclude attributes: (empty)"
             }), string.Join("\n", State));
             Assert.That(Terminal.LastChoices, Is.EqualTo(FormChoices.Concat(new[] { "Reload from disk", "Save as a new search file", "Back to Searches" })),
                 "every field of the form, Stay at one campsite without moving among them (TD-65, D160); no delete, rename, run, results or monitoring option");
@@ -674,7 +674,7 @@ namespace CampertronUnitTests.function.Interactive
         {
             WriteSettings();
             Write(Alpha, AlphaText);
-            string Setting = "Change Stay at one campsite without moving (stayAtOneCampsite)";
+            string Setting = "Change Stay at one campsite without moving";
             string AfterRevert = string.Empty;
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
@@ -686,9 +686,9 @@ namespace CampertronUnitTests.function.Interactive
 
             Run(Terminal);
 
-            Assert.That(Terminal.Prompts, Does.Contain("Stay at one campsite without moving (stayAtOneCampsite)? [y/N]: "), "off until a yes");
+            Assert.That(Terminal.Prompts, Does.Contain("Stay at one campsite without moving? [y/N]: "), "off until a yes");
             Assert.That(string.Join(" ", Terminal.Texts.Select(T => T.Trim())), Does.Contain(StayWording.OneCampsiteHint), "the explanation of the choice, as both UIs show it");
-            Assert.That(Terminal.Texts, Does.Contain("  Stay at one campsite without moving (stayAtOneCampsite): on (changed)"), "the form drawn again keeps the answer");
+            Assert.That(Terminal.Texts, Does.Contain("  Stay at one campsite without moving: on (changed)"), "the form drawn again keeps the answer");
             Assert.That(Terminal.Texts, Does.Contain("Info: Your changes to Alpha.yaml were reverted."));
             Assert.That(AfterRevert, Is.EqualTo(AlphaText), "Revert writes nothing");
             string Other = Oracle("Alpha.yaml", F => F.StayAtOneCampsite.IsChecked = true, ("Alpha.yaml", AlphaText));
@@ -696,7 +696,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Text(Alpha), Does.Contain("stayAtOneCampsite: true\n"));
             Assert.That(Yaml.LoadSettingsFile<CampertronConfig>(Alpha).StayAtOneCampsite, Is.True);
             Assert.That(StateBefore(Terminal, "First trip", "Choose a number from 1 to 14: ", Terminal.Written.FindLastIndex(W => W.Text == "First trip (Alpha.yaml)")),
-                Does.Contain("  Stay at one campsite without moving (stayAtOneCampsite): on"), "opened again: as saved");
+                Does.Contain("  Stay at one campsite without moving: on"), "opened again: as saved");
             AssertNoSecret(Terminal);
             AssertNothingSentOrStarted();
         }
@@ -708,19 +708,19 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText);
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Name (displayName)"), L("  Weekend trip  "),
+                P("Change Name"), L("  Weekend trip  "),
                 P("Change Enabled (autoRun)"), No,
-                P("Change People (totalHumans)"), L(" 4 "),
-                P("Change Dates to search (searchBy)"), P("SpecificDates: the dates listed"),
-                P("Change Dates (searchValueDates)"), P("Add date"), L("2099-07-04"), P("Add date"), L("2099-07-05"), P("Done"),
-                P("Change Days or months ahead (searchValue)"), L("14"),
-                P("Change Consecutive nights (consecutiveDays)"), L("2"),
+                P("Change People"), L(" 4 "),
+                P("Change Dates to search"), P("SpecificDates: the dates listed"),
+                P("Change Dates"), P("Add date"), L("2099-07-04"), P("Add date"), L("2099-07-05"), P("Done"),
+                P("Change Days or months ahead"), L("14"),
+                P("Change Consecutive nights"), L("2"),
                 P("Change Days of the week"), P("Sunday: checked"), P("Monday: checked"), P("Done"),
-                P("Change Campground (campgroundID)"), P("Find a campground"), L("zion"), P(Watchman.AccessibleName), P("Done"),
-                P("Change Campsite filters"), P("Change Matching (filterMatching)"), P("Exact: a value must equal the campsite's value"),
-                P("Change Include equipment (includeEquipment)"), P("Check or uncheck values"), P("SMALL TENT, 1 campsite, not checked"), P("Done"), P("Done"),
-                P("Change Exclude campsites (excludeSites)"), P("Add the value to excludeSites"), L(" B 7 "), P("Done"),
-                P("Change Include attributes (includeAttributes)"), P("Check or uncheck values"), P("Shade: Yes, 1 campsite, not checked"), P("Done"), P("Done"),
+                P("Change Campground"), P("Find a campground"), L("zion"), P(Watchman.AccessibleName), P("Done"),
+                P("Change Campsite filters"), P("Change Matching"), P("Exact match"),
+                P("Change Include equipment"), P("Check or uncheck values"), P("SMALL TENT, 1 campsite, not checked"), P("Done"), P("Done"),
+                P("Change Exclude campsites"), P("Add the value to excludeSites"), L(" B 7 "), P("Done"),
+                P("Change Include attributes"), P("Check or uncheck values"), P("Shade: Yes, 1 campsite, not checked"), P("Done"), P("Done"),
                 P("Done"),
                 P("Save"), Yes
             }, BackToExit));
@@ -778,16 +778,16 @@ namespace CampertronUnitTests.function.Interactive
             string? AfterOpening = null;
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                new Action(() => AfterOpening = Text(Alpha)), P("Change Consecutive nights (consecutiveDays)"), L("1"), P("Save"), Yes
+                new Action(() => AfterOpening = Text(Alpha)), P("Change Consecutive nights"), L("1"), P("Save"), Yes
             }, BackToExit));
 
             Run(Terminal);
 
-            Assert.That(Terminal.Texts, Does.Contain("  Consecutive nights (consecutiveDays): " + Shown));
+            Assert.That(Terminal.Texts, Does.Contain("  Consecutive nights: " + Shown));
             Assert.That(Terminal.Texts.Count(T => T.Trim() == Warning), Is.GreaterThanOrEqualTo(1), "the shared form's warning, at the field");
             Assert.That(AfterOpening, Is.EqualTo(Written), "opening the search writes nothing");
             Assert.That(Text(Alpha), Is.EqualTo(Line == null ? Written + "consecutiveDays: 1\n" : Written.Replace(Line + "\n", "consecutiveDays: 1\n")), "only the user's change is written");
-            Assert.That(Terminal.Texts, Does.Contain("  Consecutive nights (consecutiveDays): 1"));
+            Assert.That(Terminal.Texts, Does.Contain("  Consecutive nights: 1"));
         }
 
         [Test]
@@ -799,7 +799,7 @@ namespace CampertronUnitTests.function.Interactive
             MenuTerminal? Seen = null;
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change People (totalHumans)"), L("two"), P("Change Consecutive nights (consecutiveDays)"), L("1.5"),
+                P("Change People"), L("two"), P("Change Consecutive nights"), L("1.5"),
                 new Action(() => WithErrors = Seen!.LastChoices), P("Revert changes"), No, P("Revert changes"), Yes
             }, BackToExit));
             Seen = Terminal;
@@ -823,7 +823,7 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText);
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Days or months ahead (searchValue)"), L("999999999"), P("Save"), Yes
+                P("Change Days or months ahead"), L("999999999"), P("Save"), Yes
             }, new object[] { P("Back to Searches"), Yes, P("Back to the main menu"), P("Exit") }));
 
             Run(Terminal);
@@ -874,7 +874,7 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText);
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Reload from disk"), P("Change Name (displayName)"), L("Changed"), P("Back to Searches"), No, Esc, Yes, P(Label("Alpha.yaml")), End
+                P("Reload from disk"), P("Change Name"), L("Changed"), P("Back to Searches"), No, Esc, Yes, P(Label("Alpha.yaml")), End
             }));
 
             Run(Terminal);
@@ -885,7 +885,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Text(Alpha), Is.EqualTo(AlphaText));
             Assert.That(Terminal.Written.Count(W => W.Kind == "heading" && W.Text == "First trip (Alpha.yaml)"), Is.EqualTo(2), "opened again: its name as saved");
             Assert.That(StateBefore(Terminal, "First trip", "Choose a number from 1 to 14: ", Terminal.Written.FindLastIndex(W => W.Text == "First trip (Alpha.yaml)")),
-                Does.Contain("  Name (displayName): First trip"), "leaving kept nothing that was not saved");
+                Does.Contain("  Name: First trip"), "leaving kept nothing that was not saved");
         }
 
         // ---- changes on disk ----
@@ -897,8 +897,8 @@ namespace CampertronUnitTests.function.Interactive
             string Theirs = AlphaText.Replace("totalHumans: 2", "totalHumans: 6");
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                new Action(() => Write(Alpha, Theirs)), P("Change Name (displayName)"), Esc,
-                P("Change Name (displayName)"), L("Mine"), new Action(() => Write(Alpha, Theirs.Replace("searchValue: 7", "searchValue: 9"))),
+                new Action(() => Write(Alpha, Theirs)), P("Change Name"), Esc,
+                P("Change Name"), L("Mine"), new Action(() => Write(Alpha, Theirs.Replace("searchValue: 7", "searchValue: 9"))),
                 P("Change Enabled (autoRun)"), Esc,
                 P("Apply my changes to the new version"), P("Save"), Yes
             }, BackToExit));
@@ -916,8 +916,8 @@ namespace CampertronUnitTests.function.Interactive
         {
             Write(Alpha, AlphaText);
             Write(Bravo, BravoText);
-            var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[] { new Action(() => File.Delete(Alpha)), P("Change Name (displayName)"), Esc },
-                new object[] { P(Label("Bravo.yaml")), P("Change Name (displayName)"), L("Kept"), new Action(() => File.Delete(Bravo)), P("Change Enabled (autoRun)"), Esc,
+            var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[] { new Action(() => File.Delete(Alpha)), P("Change Name"), Esc },
+                new object[] { P(Label("Bravo.yaml")), P("Change Name"), L("Kept"), new Action(() => File.Delete(Bravo)), P("Change Enabled (autoRun)"), Esc,
                     P("Create the file again with my changes"), Yes, P("Back to Searches"), P("Back to the main menu"), P("Exit") }));
 
             Run(Terminal);
@@ -935,7 +935,7 @@ namespace CampertronUnitTests.function.Interactive
                 "totalHumans: 2\nsearchBy: DaysOut\nsearchValue: 7\nshowMonday: true\nshowTuesday: true\nshowWednesday: true\nshowThursday: true\n" +
                 "showFriday: true\nshowSaturday: true\nshowSunday: true\nconsecutiveDays: 1\nincludeSites:\n  - '001'   # first\n  - 'not a campsite here'\n";
             Write(Alpha, Text_);
-            var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[] { P("Change People (totalHumans)"), L("3"), P("Save"), Yes }, BackToExit));
+            var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[] { P("Change People"), L("3"), P("Save"), Yes }, BackToExit));
 
             Run(Terminal);
 
@@ -976,7 +976,7 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText);
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Name (displayName)"), L("Copied trip"), P("Save as a new search file"), L("alpha"), Yes,
+                P("Change Name"), L("Copied trip"), P("Save as a new search file"), L("alpha"), Yes,
                 P("Save as a new search file"), L("Copy of alpha"), No,
                 P("Save as a new search file"), Esc,
                 P("Save as a new search file"), L("Copy of alpha"), Yes
@@ -1015,16 +1015,16 @@ namespace CampertronUnitTests.function.Interactive
         public void TheEndOfTheInput_AnywhereInAForm_EndsTheConsole_SavingNothing(string Where)
         {
             Write(Alpha, AlphaText);
-            object[] Before = { P("Change Name (displayName)"), L("Changed") };
+            object[] Before = { P("Change Name"), L("Changed") };
             object[] At = Where switch
             {
-                "name" => new object[] { P("Change Name (displayName)"), End },
-                "campground" => new object[] { P("Change Campground (campgroundID)"), P("Find a campground"), End },
-                "filter" => new object[] { P("Change Campsite filters"), P("Change Include equipment (includeEquipment)"), P("Check or uncheck values"), End },
+                "name" => new object[] { P("Change Name"), End },
+                "campground" => new object[] { P("Change Campground"), P("Find a campground"), End },
+                "filter" => new object[] { P("Change Campsite filters"), P("Change Include equipment"), P("Check or uncheck values"), End },
                 "days" => new object[] { P("Change Days of the week"), End },
                 "save" => new object[] { P("Save"), End },
                 "saveas" => new object[] { P("Save as a new search file"), L("Other"), End },
-                _ => new object[] { P("Change Dates (searchValueDates)"), P("Add date"), End }
+                _ => new object[] { P("Change Dates"), P("Add date"), End }
             };
             Dictionary<string, string> Fingerprint_ = Fingerprint();
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), Before, At));
@@ -1041,10 +1041,10 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText);
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Name (displayName)"), Esc, P("Change Name (displayName)"), CtrlC,
-                P("Change Campground (campgroundID)"), P("Find a campground"), Esc, CtrlC,
+                P("Change Name"), Esc, P("Change Name"), CtrlC,
+                P("Change Campground"), P("Find a campground"), Esc, CtrlC,
                 P("Change Days of the week"), P("Monday: checked"), Esc,
-                P("Change Campsite filters"), P("Change Include equipment (includeEquipment)"), CtrlC, Esc,
+                P("Change Campsite filters"), P("Change Include equipment"), CtrlC, Esc,
                 P("Save"), Esc, P("Save"), CtrlC, End
             }));
 
@@ -1065,7 +1065,7 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText);
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Campground (campgroundID)"),
+                P("Change Campground"),
                 P("Find a campground"), L("pines yosemite"), Esc,
                 P("Find a campground"), L("nothing like it"),
                 P("Or enter a campground ID"), L(" 232445"),
@@ -1083,7 +1083,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts, Does.Contain("Error: Remove the spaces before or after the ID. No reservable, enabled campground in Campertron's campground data has exactly this ID."));
             Assert.That(Terminal.Texts, Does.Contain("Error: No reservable, enabled campground in Campertron's campground data has exactly this ID."), "no partial match");
             Assert.That(Terminal.Texts, Does.Contain("Info: Chosen: " + NorthPines.Label + "."));
-            Assert.That(Terminal.Texts, Does.Contain("  Campground (campgroundID): " + NorthPines.Label + " — park Yosemite National Park (changed)"));
+            Assert.That(Terminal.Texts, Does.Contain("  Campground: " + NorthPines.Label + " — park Yosemite National Park (changed)"));
             Assert.That(Terminal.Texts, Does.Contain(SearchesWording.FindCampgroundHelp));
             Assert.That(Text(Alpha), Is.EqualTo(AlphaText), "nothing saved");
         }
@@ -1096,7 +1096,7 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText.Replace("consecutiveDays: 1\n", "consecutiveDays: 1\nincludeEquipment:\n- Tent\n- Kayak\n"));
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Campsite filters"), P("Change Include equipment (includeEquipment)"),
+                P("Change Campsite filters"), P("Change Include equipment"),
                 P("Add the value to includeEquipment"), L("Tent"),
                 P("Add the value to includeEquipment"), L("   "),
                 P("Add the value to includeEquipment"), L(" Tent "),
@@ -1110,7 +1110,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts, Does.Contain("Error: The list already holds exactly this value."));
             Assert.That(Terminal.Texts, Does.Contain("Error: Type a value first."));
             Assert.That(Terminal.Texts, Does.Contain("Info: Added as typed."));
-            Assert.That(Terminal.Texts, Does.Contain("    Include equipment (includeEquipment): RV, “ Tent ” (with spaces at its start or end) (changed)"));
+            Assert.That(Terminal.Texts, Does.Contain("    Include equipment: RV, “ Tent ” (with spaces at its start or end) (changed)"));
             Assert.That(Terminal.Texts, Does.Contain("3 equipment types at this campground, 1 checked."));
             Assert.That(Terminal.Texts, Does.Contain(SearchesWording.FiltersExplanation));
             Assert.That(Terminal.Texts, Does.Contain("  Equipment:").And.Contain("  Campsites:").And.Contain("  Campsite types:").And.Contain("  Attributes:"));
@@ -1123,7 +1123,7 @@ namespace CampertronUnitTests.function.Interactive
             Write(Alpha, AlphaText);
             var Terminal = new MenuTerminal(Script(Into("Alpha.yaml"), new object[]
             {
-                P("Change Campsite filters"), P("Change Include campsites (includeSites)"), P("Check or uncheck values"),
+                P("Change Campsite filters"), P("Change Include campsites"), P("Check or uncheck values"),
                 P("Find campsite names (includeSites)"), L("0"), P("Select all shown"),
                 P("Find campsite names (includeSites)"), L("014"), P("Clear shown"), P("Done"),
                 P("Done"), P("Done"), P("Save"), Yes
@@ -1142,7 +1142,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Yaml.LoadSettingsFile<CampertronConfig>(Alpha).IncludeSites, Is.EqualTo(Enumerable.Range(1, 13).Select(N => N.ToString("000", System.Globalization.CultureInfo.InvariantCulture)).ToArray()));
             Assert.That(Terminal.Texts, Does.Contain("14 campsite names at this campground, 0 checked. 14 shown."));
             Assert.That(Terminal.Texts, Does.Contain("14 campsite names at this campground, 14 checked. 1 shown."));
-            Assert.That(Terminal.Texts, Does.Contain("    Include campsites (includeSites): 001, 002, 003, 004, 005, 006, 007, 008, and 5 more (changed)"),
+            Assert.That(Terminal.Texts, Does.Contain("    Include campsites: 001, 002, 003, 004, 005, 006, 007, 008, and 5 more (changed)"),
                 "the summary names the first values and is never narrowed by a find");
         }
 
@@ -1174,7 +1174,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts, Does.Contain("    Campertron couldn't read this campground's values from its campground data."));
             Assert.That(ChoiceReads, Is.EqualTo(2), "read once, then once again on Retry");
             Assert.That(Terminal.Texts, Does.Contain("  Equipment:"));
-            Assert.That(Terminal.Texts.Count(T => T.Contains("3 equipment types") || T.Contains("Include equipment (includeEquipment): (empty)")), Is.GreaterThan(0));
+            Assert.That(Terminal.Texts.Count(T => T.Contains("3 equipment types") || T.Contains("Include equipment: (empty)")), Is.GreaterThan(0));
             AssertNoSecret(Terminal);
         }
 
@@ -1189,7 +1189,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Run(Terminal);
 
-            Assert.That(Terminal.Texts.Any(T => T.StartsWith("Warning: With this change saved, email mode (outputTo: Email) would refuse to start.", StringComparison.Ordinal)), Is.True);
+            Assert.That(Terminal.Texts.Any(T => T.StartsWith("Warning: With this change saved, the monitoring with email would refuse to start.", StringComparison.Ordinal)), Is.True);
             Assert.That(Yaml.LoadSettingsFile<CampertronConfig>(Alpha).AutoRun, Is.False, "saved: a warning never blocks Save");
             AssertNothingSentOrStarted();
             AssertNoSecret(Terminal);
@@ -1206,7 +1206,7 @@ namespace CampertronUnitTests.function.Interactive
             }
             string Odd = "Odd\u001b[31m.yaml";
             Write(In(Odd), AlphaText.Replace("displayName: First trip", "displayName: \"Bell\\aand\\e[2J\""));
-            var Terminal = new MenuTerminal(P("Searches"), P(InteractiveSettingsFormVisible(Label(Odd))), P("Change Name (displayName)"), Esc, End);
+            var Terminal = new MenuTerminal(P("Searches"), P(InteractiveSettingsFormVisible(Label(Odd))), P("Change Name"), Esc, End);
 
             Run(Terminal);
 

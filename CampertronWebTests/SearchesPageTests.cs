@@ -241,7 +241,7 @@ namespace CampertronWebTests
             Assert.That(List, Does.Contain("The Results tab still runs a search that is not enabled when you select it. To enable a search, check Enabled (autoRun) and save it."));
             Assert.That(List, Does.Contain("Where the words below name the Results tab, in this web UI they mean its Results page."));
             string Page = (await Owner.Get("/searches/Bravo.yaml")).Text();
-            Assert.That(Page, Does.Contain("Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. The Results tab runs it only when you select it, "
+            Assert.That(Page, Does.Contain("Not enabled: the monitoring and the classic console's Search skip this search. The Results tab runs it only when you select it, "
                 + "and checks it there as an enabled search, so some warnings shown here are errors there."));
             Assert.That(List + Page, Does.Not.Contain("Results menu"));
             //D138: autoRun's hint and New search's note name the Results tab too (the interactive console's say its Results menu)
@@ -326,7 +326,7 @@ namespace CampertronWebTests
             Assert.That(File.ReadAllText(FileOf(Host, "Weekend trips (2).yaml")), Is.EqualTo(Yaml.BlankSearchText()), "the blank search, not enabled (TD-66, D161)");
             WebPage Opened = await Owner.Get(Created.Location!);
             XElement Said = SettingsForm.Element(Opened, "created")!;
-            Assert.That(Said.Value, Does.StartWith("Info: Created Weekend trips (2).yaml, a blank search: choose its campground, dates and number of people. It is not enabled (autoRun: false)"));
+            Assert.That(Said.Value, Does.StartWith("Info: Created Weekend trips (2).yaml, a blank search: choose its campground, dates and number of people. It is not enabled: "));
             Assert.That(Said.Attribute("autofocus")?.Value, Is.EqualTo("autofocus"));
             Assert.That(SettingsForm.Element(await Owner.Get(Created.Location!), "created"), Is.Null, "said once");
 
@@ -534,7 +534,7 @@ namespace CampertronWebTests
             Assert.That((string?)Box.Attribute("type"), Is.EqualTo("checkbox"));
             Assert.That(Box.Attribute("checked"), Is.Null, "a file without the key");
             string Id = (string)Box.Attribute("id")!;
-            Assert.That(Page.Xml().Descendants("label").Single(L => (string?)L.Attribute("for") == Id).Value, Is.EqualTo("Stay at one campsite without moving (stayAtOneCampsite)"));
+            Assert.That(Page.Xml().Descendants("label").Single(L => (string?)L.Attribute("for") == Id).Value, Is.EqualTo("Stay at one campsite without moving"));
             Assert.That(Page.Text(), Does.Contain(StayWording.OneCampsiteHint).And.Contain(StayWording.ConsecutiveNightsHint));
             string? DescribedBy = (string?)Box.Attribute("aria-describedby");
             Assert.That(DescribedBy, Is.Not.Null, "the check box is described by its explanation");
@@ -577,7 +577,7 @@ namespace CampertronWebTests
             using Browser Owner = await Host.SignedIn();
             WebPage Page = await Owner.Get("/searches/Alpha.yaml");
             WebPage Warned = await Owner.Post("/searches/Alpha.yaml", SearchForm.Fields(Page, "check").Where(F => F.Item1 != "f.autoRun").ToArray());
-            Assert.That(SettingsForm.Element(Warned, "monitoring-warning")!.Value, Does.StartWith("Warning: With this change saved, email mode (outputTo: Email) would refuse to start."));
+            Assert.That(SettingsForm.Element(Warned, "monitoring-warning")!.Value, Does.StartWith("Warning: With this change saved, the monitoring with email would refuse to start."));
             WebPage Saved = await Owner.Post("/searches/Alpha.yaml", SearchForm.Fields(Warned, "save").ToArray());
             Assert.That(Saved.Text(), Does.Contain("Saved Alpha.yaml."), "a warning only (D73)");
             WebPage Created = await Owner.Post("/searches?handler=create", SearchForm.Fields(await Owner.Get("/searches"), "create", ("new.name", "Second")).ToArray());

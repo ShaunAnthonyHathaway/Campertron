@@ -43,14 +43,14 @@ namespace CampertronLibrary.function.Forms
         internal SearchFileViewModel(ConfigEditSession<CampertronConfig> Session, CampgroundCatalog Catalog, FilterChoiceSource? ChoiceSource) : base(Session)
         {
             _ChoiceSource = ChoiceSource;
-            DisplayName = new TextSettingField("displayName", "_Name (displayName)", "The search's name in the results.");
+            DisplayName = new TextSettingField("displayName", "_Name", "The search's name in the results.");
             AutoRun = new BoolSettingField("autoRun", AutoRunWording.Label, AutoRunWording.Hint);
-            Campground = new CampgroundSettingField("campgroundID", "Campground (campgroundID)", "The campground the search looks at, identified by its ID.", Catalog);
-            TotalHumans = new TextSettingField("totalHumans", "_People (totalHumans)", "How many people the campsite must allow.");
-            SearchBy = new ChoiceSettingField("searchBy", "_Dates to search (searchBy)", "Which dates the search looks at.");
-            SearchValue = new TextSettingField("searchValue", "Days or _months ahead (searchValue)", "Used by DaysOut and MonthsOut: how many days or months from today.");
-            SearchValueDates = new ListSettingField("searchValueDates", "Dat_es (searchValueDates)", "Used by SpecificDates, Until and StartEndDate. Write dates as yyyy-MM-dd, such as 2026-07-04.", "date", "A date, written as yyyy-MM-dd.");
-            ConsecutiveDays = new TextSettingField("consecutiveDays", "_Consecutive nights (consecutiveDays)", StayWording.ConsecutiveNightsHint);
+            Campground = new CampgroundSettingField("campgroundID", "Campground", "The campground the search looks at, identified by its ID.", Catalog);
+            TotalHumans = new TextSettingField("totalHumans", "_People", "How many people the campsite must allow.");
+            SearchBy = new ChoiceSettingField("searchBy", "_Dates to search", "Which dates the search looks at.");
+            SearchValue = new TextSettingField("searchValue", "Days or _months ahead", "Used by DaysOut and MonthsOut: how many days or months from today.");
+            SearchValueDates = new ListSettingField("searchValueDates", "Dat_es", "Used by SpecificDates, Until and StartEndDate. Write dates as yyyy-MM-dd, such as 2026-07-04.", "date", "A date, written as yyyy-MM-dd.");
+            ConsecutiveDays = new TextSettingField("consecutiveDays", "_Consecutive nights", StayWording.ConsecutiveNightsHint);
             //TD-65 (D160): unchecked, and in a file without the key, a stay may require changing campsites between nights
             StayAtOneCampsite = new BoolSettingField("stayAtOneCampsite", StayWording.OneCampsiteLabel, StayWording.OneCampsiteHint);
             Weekdays = new List<BoolSettingField>
@@ -63,23 +63,23 @@ namespace CampertronLibrary.function.Forms
                 new BoolSettingField("showSaturday", "Saturday", "Show openings on Saturdays."),
                 new BoolSettingField("showSunday", "Sunday", "Show openings on Sundays."),
             };
-            Matching = new ChoiceSettingField("filterMatching", "_Matching (filterMatching)",
-                "How the include and exclude lists below match a campsite: Exact (a value equals the campsite's value) or Contains (the matching of searches written before 0.1.0-preview.2). Case, spaces and punctuation count either way.");
-            IncludeEquipment = Selector("includeEquipment", "Include equipment (includeEquipment)", "Only campsites that allow at least one of the checked equipment types.",
+            Matching = new ChoiceSettingField("filterMatching", "_Matching",
+                "How the values checked in the include and exclude lists below are matched with a campsite's values. Exact match: the whole value must be the same. Contains: part of a value is enough (a campsite type that includes the checked type, or a checked equipment or attribute value that includes the campsite's). Campsite names always match exactly. Capital letters, spaces and punctuation count either way.");
+            IncludeEquipment = Selector("includeEquipment", "Include equipment", "Only campsites that allow at least one of the checked equipment types.",
                 FilterField.Equipment, true, "equipment type", "equipment types");
-            ExcludeEquipment = Selector("excludeEquipment", "Exclude equipment (excludeEquipment)", "Leave out campsites that allow any of the checked equipment types.",
+            ExcludeEquipment = Selector("excludeEquipment", "Exclude equipment", "Leave out campsites that allow any of the checked equipment types.",
                 FilterField.Equipment, false, "equipment type", "equipment types");
-            IncludeSites = Selector("includeSites", "Include campsites (includeSites)", "Only the checked campsites, by their name (names always match exactly).",
+            IncludeSites = Selector("includeSites", "Include campsites", "Only the checked campsites, by their name (names always match exactly).",
                 FilterField.Sites, true, "campsite name", "campsite names");
-            ExcludeSites = Selector("excludeSites", "Exclude campsites (excludeSites)", "Leave out the checked campsites, by their name (names always match exactly).",
+            ExcludeSites = Selector("excludeSites", "Exclude campsites", "Leave out the checked campsites, by their name (names always match exactly).",
                 FilterField.Sites, false, "campsite name", "campsite names");
-            IncludeAttributes = Selector("includeAttributes", "Include attributes (includeAttributes)", "Only campsites with at least one of the checked attributes (each written Name:Value in the file).",
+            IncludeAttributes = Selector("includeAttributes", "Include attributes", "Only campsites with at least one of the checked attributes (each shown as Name:Value).",
                 FilterField.Attributes, true, "attribute value", "attribute values");
-            ExcludeAttributes = Selector("excludeAttributes", "Exclude attributes (excludeAttributes)", "Leave out campsites with any of the checked attributes (each written Name:Value in the file).",
+            ExcludeAttributes = Selector("excludeAttributes", "Exclude attributes", "Leave out campsites with any of the checked attributes (each shown as Name:Value).",
                 FilterField.Attributes, false, "attribute value", "attribute values");
-            IncludeCampsiteType = Selector("includeCampsiteType", "Include campsite types (includeCampsiteType)", "Only campsites of at least one of the checked types.",
+            IncludeCampsiteType = Selector("includeCampsiteType", "Include campsite types", "Only campsites of at least one of the checked types.",
                 FilterField.CampsiteType, true, "campsite type", "campsite types");
-            ExcludeCampsiteType = Selector("excludeCampsiteType", "Exclude campsite types (excludeCampsiteType)", "Leave out campsites of any of the checked types.",
+            ExcludeCampsiteType = Selector("excludeCampsiteType", "Exclude campsite types", "Leave out campsites of any of the checked types.",
                 FilterField.CampsiteType, false, "campsite type", "campsite types");
             Selectors = new List<FilterSelectorField> { IncludeEquipment, ExcludeEquipment, IncludeSites, ExcludeSites, IncludeAttributes, ExcludeAttributes, IncludeCampsiteType, ExcludeCampsiteType };
             RetryChoicesCommand = new RelayCommand(RetryChoices, () => Selectors.Any(S => S.Status == FilterChoicesStatus.Failed));
@@ -241,13 +241,13 @@ namespace CampertronLibrary.function.Forms
         {
             bool InFile = Session.InFile("filterMatching");
             object? Current = Session.Value("filterMatching");
-            var Exact = new SettingChoice(FilterMatchMode.Exact, "Exact: a value must equal the campsite's value");
-            var Contains = new SettingChoice(FilterMatchMode.Contains, "Contains: a value matches when it contains (or, for campsite types, is part of) the campsite's value");
+            var Exact = new SettingChoice(FilterMatchMode.Exact, "Exact match");
+            var Contains = new SettingChoice(FilterMatchMode.Contains, "Contains");
             var Choices = new List<SettingChoice>();
             SettingChoice? NotSet = null;
             if (!InFile)
             {
-                NotSet = new SettingChoice(MatchingNotSet, "Contains (not set in this file: a search file without filterMatching uses Contains)");
+                NotSet = new SettingChoice(MatchingNotSet, "Contains (not set for this search)");
                 Choices.Add(NotSet);
             }
             Choices.Add(Exact);
@@ -266,7 +266,7 @@ namespace CampertronLibrary.function.Forms
             }
             else
             {
-                Selected = new SettingChoice(MatchingInvalid, "Not Exact or Contains in the file (kept as it is until you choose)");
+                Selected = new SettingChoice(MatchingInvalid, "Not a valid choice in the search file (kept until you choose one)");
                 Choices.Add(Selected);
             }
             Matching.Fill(Choices, Selected);
@@ -582,11 +582,11 @@ namespace CampertronLibrary.function.Forms
         // UI's Results tab, the default; the interactive console's Results menu), only that word differing
         internal static string HintIn(SearchPlace Place) => "Enabled searches run at every check of the monitoring, which reads "
             + "the search files when it starts (restart it after a change), and each time you choose Search in the classic console. The " + Place.Results + " selects enabled searches by default and runs one that is "
-            + "not enabled when you select it. Enabling a search doesn't make the GUI search by itself, and saving never runs a search.";
+            + "not enabled when you select it. Enabling a search starts no search by itself, and saving never runs a search.";
         internal static string Hint => HintIn(SearchPlace.Tab);
         // the list of search files, after its state (a screen reader's and the tooltip's whole entry)
-        internal const string EnabledNote = "The monitoring and the classic console's Search run it, and the Results tab selects it by default.";
-        internal const string NotEnabledNote = "The monitoring and the classic console's Search skip it; the Results tab runs it only when you select it.";
+        internal const string EnabledNote = "The monitoring and the classic console's Search run it, and Results selects it by default.";
+        internal const string NotEnabledNote = "The monitoring and the classic console's Search skip it; Results runs it only when you select it.";
         internal const string HasErrorsNote = "It has errors, so it can't be searched until they are fixed.";
     }
 }

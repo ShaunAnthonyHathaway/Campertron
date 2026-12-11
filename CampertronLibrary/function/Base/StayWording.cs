@@ -10,7 +10,7 @@ namespace CampertronLibrary.function.Base
     {
         // the setting
         public const string OneCampsite = "Stay at one campsite without moving";
-        public const string OneCampsiteLabel = "Stay at one campsite _without moving (stayAtOneCampsite)";
+        public const string OneCampsiteLabel = "Stay at one campsite _without moving";
         public const string OneCampsiteHint = "Select this to show only stays where one campsite is open for every night. "
             + "When it is not selected, Campertron may find a consecutive stay that requires changing campsites between nights. "
             + "It applies when Consecutive nights is 2 or more.";

@@ -293,7 +293,7 @@ namespace CampertronGUITests
             ShowResultsTab(Window);
             ResultsViewModel Results = ViewModel.Results!;
             Assert.That(Row(Results, "Alpha.yaml").IsRunnable || Row(Results, "Alpha.yaml").IsSelected, Is.False);
-            Assert.That(Row(Results, "Alpha.yaml").Reason, Is.EqualTo("Save or revert the changes in the Searches tab first."));
+            Assert.That(Row(Results, "Alpha.yaml").Reason, Is.EqualTo("Save or revert its changes in Searches first."));
             Assert.That(Row(Results, "Beta.yaml").IsRunnable && Row(Results, "Beta.yaml").IsSelected, Is.True, "per file: Beta runs");
             Assert.That(File.ReadAllText(Folders.In("Alpha.yaml")), Is.EqualTo(AlphaOnDisk), "not saved by the Results tab");
             Assert.That(Alpha.IsDirty, Is.True, "not discarded by the Results tab");

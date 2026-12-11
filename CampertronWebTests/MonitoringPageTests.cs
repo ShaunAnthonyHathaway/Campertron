@@ -369,8 +369,8 @@ namespace CampertronWebTests
             M.Monitoring.Controller.StartWithHost();
             using Browser Owner = await M.Host.SignedIn();
             WebPage Page = await Until(Owner, P => Element(P, "not-started") != null, "the start's words");
-            Assert.That(State(Page), Is.EqualTo("Not running: it did not start when web mode started."));
-            Assert.That(Said(Page, "not-started"), Is.EqualTo("Info: the monitoring is not turned on: outputTo in General.yaml is not Email or Ntfy."));
+            Assert.That(State(Page), Is.EqualTo("Not running: it did not start when the web UI started."));
+            Assert.That(Said(Page, "not-started"), Is.EqualTo("Info: the monitoring is not turned on: Output in General.yaml is not Email or Ntfy."));
             Assert.That(M.Host.Lines, Is.Empty, "a web UI without a monitoring says nothing about it on the console");
             Assert.That(Snapshot(M.Folder), Is.EqualTo(Before), "nothing created");
             Assert.That(Requested, Is.Empty);
@@ -586,7 +586,7 @@ namespace CampertronWebTests
                 return Said(Page, "not-started")!;
             }
             //no General.yaml: no monitoring is turned on (and General.yaml is not created)
-            Assert.That(await Refused(), Is.EqualTo("Info: the monitoring is not turned on: outputTo in General.yaml is not Email or Ntfy."));
+            Assert.That(await Refused(), Is.EqualTo("Info: the monitoring is not turned on: Output in General.yaml is not Email or Ntfy."));
             //a General.yaml that is no valid YAML: its name and position, before the mode is known
             File.WriteAllText(M.In("General.yaml"), "outputTo: [Email\n");
             Assert.That(await Refused(), Does.StartWith("Error: the monitoring can't start: General.yaml can't be read: it is not valid YAML (line "));
@@ -788,7 +788,7 @@ namespace CampertronWebTests
             string Failure = Said(Page, "failure")!;
             Assert.That(Failure, Does.StartWith("Error: the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
             Assert.That(Failure, Does.Contain("The server has a problem: check it.")
-                .And.Contain("The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again.")
+                .And.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.")
                 .And.Contain(WebMonitoringWording.Host.NotificationFix));
             Assert.That(Page.Body, Does.Not.Contain("restart policy").And.Not.Contain("start Campertron again").And.Not.Contain("monitoring-page-topic-9b1d"));
             Assert.That(M.Markers(), Is.Empty, "what was not delivered is not recorded");
@@ -816,7 +816,7 @@ namespace CampertronWebTests
             string Failure = Said(Page, "failure")!;
             Assert.That(Failure, Does.StartWith("Error: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
             Assert.That(Failure, Does.Contain("Check sendFromAddress and sendToAddressList in Email.yaml.")
-                .And.Contain("The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again.")
+                .And.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.")
                 .And.Contain("The monitoring does not start again by itself"));
             Assert.That(Page.Body, Does.Not.Contain("s3cret-server-answer").And.Not.Contain("someone@example.invalid").And.Not.Contain(Sentinel).And.Not.Contain(M.Folder)
                 .And.Not.Contain("SmtpException").And.Not.Contain("   at "));

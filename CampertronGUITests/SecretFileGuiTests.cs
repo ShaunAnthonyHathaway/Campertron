@@ -22,8 +22,8 @@ namespace CampertronGUITests
     public class SecretFileGuiTests
     {
         private const int SettingsTab = MainWindow.SettingsTabIndex;
-        private const string PasswordSet = "Email mode reads the SMTP password from the file named by smtpPasswordFile when it starts; smtpPassword is not used.";
-        private const string TokenSet = "The unattended monitoring reads ntfy's access token from the file named by tokenFile when it starts.";
+        private const string PasswordSet = "The monitoring reads the SMTP password from the file named by smtpPasswordFile when it starts; smtpPassword is not used.";
+        private const string TokenSet = "The monitoring reads ntfy's access token from the file named by tokenFile when it starts.";
         private const string Topic = "secretFileTopic0123456789ab";
         private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 

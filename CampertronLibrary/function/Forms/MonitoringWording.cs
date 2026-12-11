@@ -54,7 +54,7 @@ namespace CampertronLibrary.function.Forms
         public const string StartLabel = "Start";
         public const string StopLabel = "Stop";
         public const string RestartLabel = "Restart";
-        public const string StartHelp = "Start reads General.yaml, Email.yaml, Ntfy.yaml and the search files now and checks them as email and ntfy mode's start does; then the monitoring checks the Enabled (autoRun) searches every minute.";
+        public const string StartHelp = "Start reads your settings and search files now and checks them; then the monitoring checks the Enabled (autoRun) searches every minute.";
         public const string RestartHelp = "Restart stops the monitoring and starts it again, so that it reads the settings and the search files again.";
         internal const string StartUnavailableRunning = "Start is unavailable while the monitoring runs: stop or restart it instead.";
         internal const string StopUnavailableIdle = "Stop and Restart are available while the monitoring runs.";
@@ -379,12 +379,12 @@ namespace CampertronLibrary.function.Forms
             if (Notification != null)
             {
                 Lines.AddRange(Notification);
-                Lines.Add("The openings that were not delivered are not recorded in Camp.History, so the next monitoring notifies them again.");
+                Lines.Add("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.");
                 Lines.Add(Host.NotificationFix);
                 return Lines;
             }
             Lines.Add("an unexpected problem stopped the monitoring (" + Unwrap(Error).GetType().Name + ").");
-            Lines.Add("What a provider delivered before it is recorded in Camp.History; nothing else is.");
+            Lines.Add("What was delivered before it is marked as notified; nothing else is.");
             Lines.Add("The monitoring does not start again by itself: select Start to start it again.");
             return Lines;
         }

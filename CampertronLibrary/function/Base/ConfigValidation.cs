@@ -511,10 +511,10 @@ namespace CampertronLibrary.function.Base
             {
                 return Make(ConfigCode.NoEnabledSearch, ConfigSeverity.Warning, ConfigFileKind.Search, ConfigFiles.SearchPattern, null, null, null,
                     (Output == OutputType.Email
-                        ? "No usable search file is enabled (autoRun: true), so email mode stops with an error instead of checking, until a search is enabled and email mode is started again."
+                        ? "No usable search file is Enabled (autoRun), so the monitoring stops with an error instead of checking, until a search is enabled and the monitoring is started again."
                         : Output == OutputType.Ntfy
-                        ? "No usable search file is enabled (autoRun: true), so ntfy mode stops with an error instead of checking, until a search is enabled and ntfy mode is started again."
-                        : "No usable search file is enabled (autoRun: true), so the classic console's Search runs nothing.")
+                        ? "No usable search file is Enabled (autoRun), so the monitoring stops with an error instead of checking, until a search is enabled and the monitoring is started again."
+                        : "No usable search file is Enabled (autoRun), so the classic console's Search runs nothing.")
                     + " The " + Where.Results + " still runs a search that is not enabled when you select it.");
             }
             return null;
@@ -941,7 +941,7 @@ namespace CampertronLibrary.function.Base
                 else
                 {
                     Add(ConfigCode.PasswordFileSet, ConfigSeverity.Info, SmtpPassword.FileKey, null,
-                        "Email mode reads the SMTP password from the file named by smtpPasswordFile when it starts; smtpPassword is not used.");
+                        "The monitoring reads the SMTP password from the file named by smtpPasswordFile when it starts; smtpPassword is not used.");
                 }
                 if (!string.IsNullOrEmpty(E.SmtpPassword))
                 {
@@ -953,7 +953,7 @@ namespace CampertronLibrary.function.Base
             {
                 Add(ConfigCode.CredentialsMissing, ConfigSeverity.Warning, string.IsNullOrWhiteSpace(E.SmtpUsername) ? "smtpUsername" : "smtpPassword", null,
                     "smtpUsername or the password is empty (Email.yaml has neither smtpPasswordFile nor a smtpPassword): unless " + SmtpPassword.EnvironmentVariable +
-                    " is set where email mode runs, Campertron then signs in without them, which most SMTP servers refuse.");
+                    " is set where the monitoring runs, Campertron then signs in without them, which most SMTP servers refuse.");
             }
             return Out;
         }
@@ -1095,7 +1095,7 @@ namespace CampertronLibrary.function.Base
                 else
                 {
                     Add(ConfigCode.NtfyTokenFileSet, ConfigSeverity.Info, NtfyToken.FileKey, null,
-                        "The unattended monitoring reads ntfy's access token from the file named by tokenFile when it starts.");
+                        "The monitoring reads ntfy's access token from the file named by tokenFile when it starts.");
                 }
             }
             return Out;
@@ -1191,7 +1191,7 @@ namespace CampertronLibrary.function.Base
                 Out.Add(Make(Code, Severity, ConfigFileKind.Search, FileName, Key, Index, Where, Message));
             if (!C.AutoRun)
             {
-                Add(ConfigCode.SearchDisabled, ConfigSeverity.Info, "autoRun", null, "Not enabled (autoRun: false): the monitoring and the classic console's Search skip this search. "
+                Add(ConfigCode.SearchDisabled, ConfigSeverity.Info, "autoRun", null, "Not enabled: the monitoring and the classic console's Search skip this search. "
                     + "The " + (Place ?? SearchPlace.Tab).Results + " runs it only when you select it, and checks it there as an enabled search, so some warnings shown here are errors there.");
             }
             if (string.IsNullOrWhiteSpace(C.DisplayName))

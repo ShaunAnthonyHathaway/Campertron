@@ -28,7 +28,7 @@ namespace Campertron.ViewModels
 
         // the startup card's words while it runs
         public const string RunningHeading = "Refreshing the campground data automatically…";
-        public const string Explanation = "General.yaml's autoRefresh is on and the campground data is due for a refresh, so Campertron downloads Recreation.gov's export "
+        public const string Explanation = "The automatic refresh of the campground data is on and the data is due for a refresh, so Campertron downloads Recreation.gov's export "
             + "(about 570 MB) and builds a new campground database before it opens. This can take several minutes. You can cancel until the new data is being installed; "
             + "Campertron then opens with the campground data it has.";
         public const string CancelName = "Cancel the automatic refresh";
