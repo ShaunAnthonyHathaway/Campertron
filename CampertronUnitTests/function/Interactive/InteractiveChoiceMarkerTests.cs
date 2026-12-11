@@ -107,6 +107,9 @@ namespace CampertronUnitTests.function.Interactive
         private string Transcript => Regex.Replace(Written, MarkWrite, string.Empty);
         private string Words => Regex.Replace(Transcript, @"\s+", " ");
         private static int Sequences(string Text) => Text.Count(C => C == '\u001b');
+        // since D191 a question asked again draws the screen again where the terminal can (the visible screen's clear): every
+        // other control sequence is a mark
+        private static int Marks(string Text) => Sequences(Text.Replace(ConsoleUi.ClearSequence, string.Empty));
 
         // ---- the same choice, either way ----
 
@@ -160,7 +163,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Assert.That(Result.Value, Is.EqualTo(1));
             Assert.That(Written, Does.Contain(InteractiveWording.NoChoice(5)));
-            Assert.That(Sequences(Written), Is.Zero, "no arrow pressed: nothing but the plain choice");
+            Assert.That(Marks(Written), Is.Zero, "no arrow pressed: nothing but the plain choice");
         }
 
         [Test]
@@ -299,7 +302,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Out.GetStringBuilder().Clear();
             Choose(Terminal(new[] { Down, Enter, Char('1'), Enter }, Height: () => 6), Five);
-            Assert.That(Sequences(Written), Is.Zero, "five choices and the question need six rows: one less than a screen of six would scroll");
+            Assert.That(Marks(Written), Is.Zero, "five choices and the question need six rows: one less than a screen of six would scroll");
 
             Out.GetStringBuilder().Clear();
             Choose(Terminal(new[] { Down, Enter }, Height: () => 7), Five);
@@ -312,7 +315,7 @@ namespace CampertronUnitTests.function.Interactive
             PromptResult<int> Result = Choose(Terminal(new[] { Down, Enter, Char('2'), Enter }), new[] { "Plain", "東京.yaml" });
 
             Assert.That(Result.Value, Is.EqualTo(1));
-            Assert.That(Sequences(Written), Is.Zero);
+            Assert.That(Marks(Written), Is.Zero);
             Assert.That(InteractiveChoiceMarker.SingleWidth("Crème brûlée (2).yaml"), Is.True, "Latin letters are one column");
             Assert.That(InteractiveChoiceMarker.SingleWidth("é"), Is.False, "a combining mark");
             Assert.That(InteractiveChoiceMarker.SingleWidth("\U0001F3D5"), Is.False, "an emoji");
@@ -340,7 +343,7 @@ namespace CampertronUnitTests.function.Interactive
             }, () => false, V => { }, () => Queue.Count > 0, () => Columns, () => 40);
             Result = Choose(T, Five);
 
-            Assert.That(Regex.Matches(Written, Regex.Escape(Esc + "[")).Count, Is.EqualTo(3), "the first mark only (one move: up, down, column)");
+            Assert.That(Regex.Matches(Written.Replace(ConsoleUi.ClearSequence, string.Empty), Regex.Escape(Esc + "[")).Count, Is.EqualTo(3), "the first mark only (one move: up, down, column)");
             Assert.That(Written, Does.Contain(InteractiveWording.NoChoice(5)), "given up: Enter alone chose nothing");
             Assert.That(Result.Value, Is.EqualTo(4));
         }
@@ -369,7 +372,7 @@ namespace CampertronUnitTests.function.Interactive
             //"Choose a number from 1 to 5: " is 29 characters: on 29 columns the cursor waits at the edge
             Choose(Terminal(new[] { Down, Enter, Char('1'), Enter }, Caps(Width: 29), Width: () => 29), Five);
 
-            Assert.That(Sequences(Written), Is.Zero);
+            Assert.That(Marks(Written), Is.Zero);
         }
 
         [Test]
@@ -525,15 +528,15 @@ namespace CampertronUnitTests.function.Interactive
 
             Out.GetStringBuilder().Clear();
             First(Terminal(new[] { Enter, Char('1'), Enter }, Height: () => 6), Five);
-            Assert.That(Sequences(Written), Is.Zero, "a list taller than the screen");
+            Assert.That(Marks(Written), Is.Zero, "a list taller than the screen");
 
             Out.GetStringBuilder().Clear();
             First(Terminal(new[] { Enter, Char('1'), Enter }), new[] { "東京.yaml", "Plain" });
-            Assert.That(Sequences(Written), Is.Zero, "text whose width on the screen is not certain");
+            Assert.That(Marks(Written), Is.Zero, "text whose width on the screen is not certain");
 
             Out.GetStringBuilder().Clear();
             First(Terminal(new[] { Enter, Char('1'), Enter }, Caps(Width: 29), Width: () => 29), Five);
-            Assert.That(Sequences(Written), Is.Zero, "a question ending exactly at the edge");
+            Assert.That(Marks(Written), Is.Zero, "a question ending exactly at the edge");
         }
 
         [Test]
@@ -834,7 +837,7 @@ namespace CampertronUnitTests.function.Interactive
             (ListEnd End, int Index) = ShowTheList(Terminal(new[] { Down, Down, Enter, Up, Char('3'), Enter }, Height: () => Height));
 
             Assert.That((End, Index), Is.EqualTo((ListEnd.Chosen, 2)), "the number typed, not what the arrows would have reached");
-            Assert.That(Sequences(Written), Is.Zero, "no mark was written");
+            Assert.That(Marks(Written), Is.Zero, "no mark was written");
             Assert.That(Written, Does.Contain(InteractiveCampgroundsWording.Shown(1, 25, 30)), "25 entries, as before");
             Assert.That(Regex.Matches(Written, Regex.Escape(InteractiveWording.NoChoice(FullPartChoices))).Count, Is.EqualTo(1), "Enter after the arrows chose nothing: the number is asked for");
         }

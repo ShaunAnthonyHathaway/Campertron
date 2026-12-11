@@ -453,7 +453,10 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Menus(Written).Skip(3).Take(3), Has.All.Contain("Save"), "the change was there to save, after each cancelled question too");
             Assert.That((Times(All, InteractiveSettingsWording.SaveQuestion("General.yaml")), Times(All, InteractiveSettingsWording.LeaveQuestion("General.yaml"))), Is.EqualTo((2, 1)),
                 "Save's question twice, and Esc at the form asked before it left the change");
-            Assert.That(Times(All, InteractiveWording.NothingToCancel), Is.EqualTo(1), "Esc at the main menu");
+            //since D191: said below the Esc, then kept on the main menu drawn again after it: one copy on the screen
+            Assert.That(Times(All, InteractiveWording.NothingToCancel), Is.EqualTo(2), "Esc at the main menu");
+            Assert.That(Written.Split(ConsoleUi.ClearSequence).Count(Drawing => Times(Drawing, InteractiveWording.NothingToCancel) == 1), Is.EqualTo(2),
+                "each drawing that shows it shows it once: the one the Esc was answered on, and the main menu drawn again");
             Assert.That(Saved(), Is.EqualTo(Before), "nothing saved, no backup, no other file");
             if (Expected == InteractiveConsole.ExitCodeStopped)
             {
@@ -597,7 +600,8 @@ namespace CampertronUnitTests.function.Interactive
                 "the mark is the two characters at the row's start, with or without color");
             Assert.That(Plain, Does.Contain("\r> 3. Settings" + Esc + "["), "the arrows still mark with NO_COLOR");
             Assert.That(PlainError, Is.EqualTo(ColoredError), "standard error: the same bytes");
-            Assert.That(Regex.Replace(PlainError, @"\s+", " "), Is.EqualTo("Error: " + InteractiveWording.ChoiceFailed(nameof(InvalidOperationException)) + " "), "an error by its word");
+            //since D191 the error is said, then kept on the main menu drawn again after it (standard error both times)
+            Assert.That(Regex.Replace(PlainError, @"\s+", " "), Is.EqualTo(string.Concat(Enumerable.Repeat("Error: " + InteractiveWording.ChoiceFailed(nameof(InvalidOperationException)) + " ", 2))), "an error by its word");
             Assert.That(Words(Plain), Does.Contain("Info: "), "a note of the form by its severity's word");
         }
     }

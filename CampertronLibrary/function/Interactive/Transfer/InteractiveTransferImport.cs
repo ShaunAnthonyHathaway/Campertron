@@ -54,6 +54,13 @@ namespace CampertronLibrary.function.Interactive.Transfer
             {
                 return InteractiveStep.Done;
             }
+            //since D191: the package read, the screen starts again from its title where the terminal can draw it again (the
+            //path and the passphrase answered, what reading it said kept after the explanation), then the package's words
+            Here.Redraw(() =>
+            {
+                Prompts.Heading(W.ImportTitle);
+                Prompts.Say(F.ImportExplanation);
+            });
             Prompts.Heading(W.PackageHeading);
             Prompts.Say(TransferImportWording.PackageWords(Package));
             //since D158 (PT3's HR-01): the screen's top, written again when a choice draws the screen again (not the package's
@@ -161,8 +168,12 @@ namespace CampertronLibrary.function.Interactive.Transfer
         private static (Next, TransferPackage?, InteractiveStep) AskPackage(InteractivePrompts Prompts, InteractiveTransferSeams Seams)
         {
             Prompts.Say(W.ImportPathHelp);
+            //since D191: a path or a passphrase asked again draws the screen again where the terminal can, never one more
+            //question below
+            InteractivePrompts.ScreenPlace Asking = Prompts.Place();
             while (true)
             {
+                Prompts.Again(Asking);
                 PromptResult<string> Typed = Prompts.Text(W.ImportPathQuestion, true, Answer => TransferPackageFile.CheckSource(Answer, out _)?.Message);
                 if (Typed.End == PromptEnd.EndOfInput || Typed.End == PromptEnd.Unavailable)
                 {
@@ -194,8 +205,10 @@ namespace CampertronLibrary.function.Interactive.Transfer
                     continue;
                 }
                 Prompts.Say(F.Encrypted);
+                InteractivePrompts.ScreenPlace Unlocking = Prompts.Place();
                 for (int Tries = 0; Tries < InteractivePrompts.DefaultAttempts; Tries++)
                 {
+                    Prompts.Again(Unlocking);
                     PromptResult<SecretText> Passphrase = Prompts.Secret(W.PassphraseImportQuestion);
                     if (Passphrase.End == PromptEnd.EndOfInput)
                     {
@@ -229,17 +242,13 @@ namespace CampertronLibrary.function.Interactive.Transfer
         // again whole where the terminal can, Top first, never one more copy below the last
         private static Next Choose(InteractivePrompts Prompts, InteractiveScreen Here, TransferImportSelection Selection, Action Top)
         {
-            bool Again = false;
             while (true)
             {
-                if (Again)
-                {
-                    Here.Redraw(Top);
-                }
-                else
-                {
-                    Here.Show();
-                }
+                //since D158 (PT3's HR-01): a round after a choice that stays here (a file, the search files or a secret included
+                //or left out) is drawn again whole where the terminal can, never one more copy below the last; since D191 every
+                //round (also after a step that came back here: a problem said, a question answered), Top first and what the last
+                //step said after it. A round right after the screen's top was written (nothing answered since) follows it
+                Here.Redraw(Top);
                 var Options = new List<string>();
                 var Actions = new List<Func<Next?>>();
                 foreach (TransferEntryKind File in Selection.Files)
@@ -297,7 +306,6 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 {
                     return Done;
                 }
-                Again = true;
             }
         }
 

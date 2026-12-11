@@ -195,7 +195,7 @@ namespace CampertronUnitTests.function.Base
             // until D190 no item of it was run or approved; since D190 (§GT) candidate #242's gates G2 to G6 are done and G7 onward
             // not approved (V061CandidateAcceptanceTests reads the states)
             Assert.That(Plan_, Does.StartWith("# `v0.6.1`: the candidate validation and personal-test plan\n\nAuthority: current, a **plan**.")
-                .And.Contain("The plan authorizes nothing. At its writing no item of it was passed and no candidate of `v0.6.1` could still be released (candidate #240 is superseded, §Candidate #240); since D190 candidate #242 is accepted (§Candidate #242)."));
+                .And.Contain("The plan authorizes nothing. At its writing no item of it was passed and no candidate of `v0.6.1` could still be released (candidate #240 is superseded, §Candidate #240); since D190 candidate #242 is accepted (§Candidate #242), and since D191 it is superseded for the release, a new candidate needed (§After candidate #242)."));
             List<string[]> Gates = Rows(Part(Plan_, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             foreach (string[] Gate in Gates.Skip(6))
@@ -203,8 +203,8 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Regex.IsMatch(Gate[2], @"^(\*\*)?(pending|next; not approved|not approved|not run|not written)", Loose), Is.True, Gate[0] + " is not passed: " + Gate[2]);
                 Assert.That(Regex.IsMatch(Gate[2], @"\b(passed|done|approved by|complete|accepted)\b", Loose) && !Gate[2].Contains("not approved", StringComparison.Ordinal), Is.False, Gate[0]);
             }
-            Assert.That(Gates[1][2], Does.StartWith("**done**: approved, Release dry run #242 on `8b251f5`"), "G2, the candidate's dispatch (until D190 not approved, not created)");
-            Assert.That(Gates[3][2], Does.StartWith("**closed with its limits** (D190)"), "G4, the personal tests (until D190 not run, required unless waived explicitly for that candidate, D179)");
+            Assert.That(Gates[1][2], Does.EndWith("for candidate #242 done: Release dry run #242 on `8b251f5`"), "G2, the candidate's dispatch (until D190 not approved, not created; since D191 again not approved, for a new candidate)");
+            Assert.That(Gates[3][2], Does.Contain("for candidate #242 closed with its limits (D190)"), "G4, the personal tests (until D190 not run, required unless waived explicitly for that candidate, D179; since D191 the maintainer's again)");
             Assert.That(Gates[7][2], Is.EqualTo("**not approved**"), "G8, the tag");
             Assert.That(Gates[10][2], Is.EqualTo("**not approved, not begun**"), "G11, the template");
             Assert.That(Gates[14][2], Is.EqualTo("**not approved**"), "G15, the submission");
@@ -327,7 +327,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §GU, §GV and so on (in `history/validation/gp_v0.6.1.md`, started when `gi_v0.6.0.md` neared its size recommendation;"), "since §GS the labels after it");
+                .And.Contain("validation records §GV, §GW and so on (in `history/validation/gu_v0.6.1.md`, started when `gp_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file");
         }
 
         // ---- record §GP ----

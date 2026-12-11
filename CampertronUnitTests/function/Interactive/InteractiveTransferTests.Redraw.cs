@@ -12,8 +12,9 @@ namespace CampertronUnitTests.function.Interactive
     // included or left out by a number, drew one more copy of their screen below the last after every choice. Now, on a terminal
     // that can draw a screen again (MenuTerminal.Redraws: one that clears and knows its size), each choice that stays on the
     // screen clears it once and draws it whole: its title and explanations, a notice the choice carried, its states and its
-    // question, one copy. Continue and Back leave without one more; the screen they reach keeps how it is entered (D130). A
-    // terminal that can't goes on below exactly as before. Judged by the terminal's recorded clears and lines.
+    // question, one copy. Continue and Back leave without one more; the screen they reach keeps how it is entered (D130). Since
+    // D191 an answer the choice can't use draws it again too. A terminal that can't goes on below exactly as before. Judged by
+    // the terminal's recorded clears and lines.
     public partial class InteractiveTransferTests
     {
         private const string ExportMenu = W.ChooseWhatToExport;
@@ -143,17 +144,24 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(ReadBack(Package_).Entries.Select(E => E.Name), Does.Not.Contain("Email.yaml"));
         }
 
+        // since D191 (the maintainer's finding on candidate #242): an answer the choice can't use draws the screen again, its top,
+        // then why it is asked again, then the one copy of its choices; never the choices once more below the answer
         [Test]
-        public void D158_AnInvalidNumber_IsToldOnTheScreenAndAskedAgain_WithoutADrawing()
+        public void D191_AnInvalidNumber_DrawsTheScreenAgain_WithWhyItIsAskedAgain_AndOneCopyOfTheChoices()
         {
             SenderFiles();
             var Terminal = new MenuTerminal(Script(IntoExport, new object[] { L("99"), P("Email.yaml: included"), P(W.BackToExportAndImport) }, OutToExit)) { Redraws = true };
 
             Assert.That(Run(Terminal, Sender), Is.Zero);
             List<List<(string Kind, string Text)>> Drawn = Terminal.ScreensOf(ExportMenu);
-            Assert.That(Drawn, Has.Count.EqualTo(2), "only the valid choice draws the screen again");
-            Assert.That(Drawn[0].Any(E => E.Text == InteractiveWording.NotAChoice(9)), Is.True, "the validation stays on the screen it was said on");
-            Assert.That(Drawn[1].Any(E => E.Text == InteractiveWording.NotAChoice(9)), Is.False);
+            string Why = InteractiveWording.NotAChoice(9);
+            Assert.That(Drawn, Has.Count.EqualTo(3), "arriving, the answer it can't use, the valid choice");
+            AssertConsecutive(Terminal, ExportMenu);
+            AssertExportTop(Drawn[1], "asked again");
+            Assert.That(Drawn[1].IndexOf(("out", Why)), Is.InRange(Drawn[1].IndexOf(("heading", W.ExportTitle)), Drawn[1].IndexOf(("heading", ExportMenu))), "why, above the choices");
+            Assert.That(Drawn[0].Any(E => E.Text == Why), Is.False, "never said below the answer first");
+            Assert.That(Drawn[2].Any(E => E.Text == Why), Is.False, "gone once a choice was taken");
+            Assert.That(Terminal.Texts.Count(T => T == Why), Is.EqualTo(1), "said once");
         }
 
         [Test]
