@@ -199,7 +199,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Files, Is.EqualTo(UnchangedFiles.Select(F => F.File).Append("index.html").Append("img/ss18.png").OrderBy(F => F, StringComparer.Ordinal)), "the site's files: none added or removed");
             byte[] Shot = File.ReadAllBytes(DocumentationTests.Repo("site", "img", "ss18.png"));
             Assert.That(System.Convert.ToHexString(SHA256.HashData(Shot)).ToLowerInvariant(), Is.EqualTo(Ss18).And.Not.EqualTo(Ss18Former), "site/img/ss18.png is the recapture, not phase 25's file");
-            Assert.That(Shot, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", "ss18.png"))), "site/img/ss18.png is the README's docs/ss18.png byte for byte");
+            // (from §GJ to §HC the README's docs/ss18.png byte for byte; since the README's edits for the published 0.6.1, §HC, the
+            // README's is a later recapture and the site keeps §GH's until its own update)
+            Assert.That(Shot, Is.Not.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", "ss18.png"))), "site/img/ss18.png is §GH's recapture; the README's is §HC's");
             foreach ((string File_, string Sha256) in UnchangedFiles)
             {
                 Assert.That(System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(DocumentationTests.Repo(("site/" + File_).Split('/'))))).ToLowerInvariant(), Is.EqualTo(Sha256),
@@ -328,8 +330,10 @@ namespace CampertronUnitTests.function.Base
             // deployment is that record's (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads it); no Pages run named
             string Current = Read("docs", "ai-context", "current-state.md");
             // (since §GO the account is one short sentence; the text it replaced is in §GO)
-            // (since §HB the README and the site name v0.6.0 one release behind, their edits owed: G10; the merges up to §HA the earlier ones)
-            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) still name `v0.6.0` as the current release, one release behind since §HB").And.Contain("The earlier ones: §GF to §HA."));
+            // (from §HB until §HC the README and the site named v0.6.0 one release behind, their edits owed: G10, the merges up to §HA
+            // the earlier ones; since §HC the README names v0.6.1 and the site still v0.6.0, its update owed, the merges up to §HB)
+            Assert.That(PublicationTests.MovedHC("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("`site/` (§GJ; deployed and matched live, §GK) still name `v0.6.0` as the current release, one release behind since §HB").And.Contain("The earlier ones: §GF to §HA."));
+            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) still names `v0.6.0` and keeps its former copies of `ss14`, `ss18` and `ss21`").And.Contain("The earlier ones: §GF to §HB."));
             Assert.That(PublicationTests.ChangesSinceV060UntilHB(), Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GY."), "since §GX the merges recorded up to §GV are the earlier ones; since §GY up to §GW; since §GZ up to §GX; from §HA until §HB up to §GY");
             Assert.That(PublicationTests.MovedGZ("§Changes on `master` since `v0.6.0`: the line of PR #249 and the merges line"), Does.Contain("The earlier ones: §GF to §GW."), "from §GY until §GZ, up to §GW");
             Assert.That(PublicationTests.MovedGX("§Changes on `master` since `v0.6.0`: the line of PR #247 and the merges line"), Does.Contain("The earlier ones: §GF to §GU."), "from §GV until §GX, up to §GU");
@@ -554,8 +558,17 @@ namespace CampertronUnitTests.function.Base
             return (Big(16), Big(20), Chunks);
         }
 
+        // the site's copies the README's files had before §HC, the README's edits for the published 0.6.1, which recaptured them;
+        // the site keeps them until its own update for 0.6.1 (D87, D170)
+        private static readonly Dictionary<string, string> KeptUntilTheUpdate = new()
+        {
+            ["ss14.png"] = "5f270ba7402f4660e33f8ee06e92797aa9a2091a021e82089a235ef8a683343d",
+            ["ss18.png"] = Ss18,
+            ["ss21.png"] = "555f7722cd7095257122b46905492c2817af621ff7b87332730c07ccd905d876",
+        };
+
         [Test]
-        public void TheSite_ShowsTheReadmesCurrentScreenshots_ByteForByte_WithTheirSizesAndDescriptions()
+        public void TheSite_ShowsTheReadmesScreenshots_ByteForByte_ButThreeUntilItsUpdate_WithTheirSizesAndDescriptions()
         {
             string Html = Page();
             var Images = Regex.Matches(Html, @"<img\s([^>]*)>").Select(M => M.Groups[1].Value).ToList();
@@ -571,8 +584,19 @@ namespace CampertronUnitTests.function.Base
             {
                 byte[] Copy = File.ReadAllBytes(Path.Join(Folder, Src));
                 // (from the README's edits, §GH, to the site's update, §GJ, the site kept phase 25's ss18 while the README's was
-                // the recapture; since §GJ every copy is the README's again)
-                Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + " is the README's file byte for byte");
+                // the recapture; from §GJ to §HC every copy was the README's; since §HC, until the site's update for 0.6.1, the
+                // site keeps the files of ss14, ss18 and ss21 the README showed before, and its other copies are the README's)
+                if (KeptUntilTheUpdate.TryGetValue(Src, out string? Kept))
+                {
+                    Assert.That(System.Convert.ToHexString(SHA256.HashData(Copy)).ToLowerInvariant(), Is.EqualTo(Kept), Src + ": the site's copy is the file before §HC");
+                    Assert.That(Copy, Is.Not.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + ": the README's file is recaptured, the site's copy not yet");
+                    Assert.That(PngInfo(Copy).Width, Is.EqualTo(PngInfo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))).Width), Src + ": the recapture keeps the width");
+                    Assert.That(PngInfo(Copy).Height, Is.EqualTo(PngInfo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))).Height), Src + ": and the height");
+                }
+                else
+                {
+                    Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + " is the README's file byte for byte");
+                }
                 (int Width, int Height, List<string> Chunks) = PngInfo(Copy);
                 Assert.That(Chunks.Distinct(), Is.EquivalentTo(new[] { "IHDR", "IDAT", "IEND" }), Src + " carries no metadata");
                 Assert.That(Regex.Match(Attributes, @"width=""(\d+)""").Groups[1].Value, Is.EqualTo(Width.ToString()), Src + "'s width");

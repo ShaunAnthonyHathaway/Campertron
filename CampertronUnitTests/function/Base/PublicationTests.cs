@@ -21,6 +21,8 @@ namespace CampertronUnitTests.function.Base
     // release page and its image's tag, the screenshot ss18 is recaptured with v0.6.0's words while the site keeps the former
     // copy, the site's update is owed with its own approval, the Unraid milestone is not begun and nothing is announced; the
     // text of the current state those edits replaced is read where it moved, in §GH.
+    // Since the README's publication-time edits for v0.6.1 (record §HC, G10's README part) the same for the published v0.6.1:
+    // its release page and its image's tag, while the site keeps v0.6.0 and its former copies until its own update.
     // Read-only on the repository; nothing is run, fetched or written.
     public class PublicationTests
     {
@@ -133,6 +135,8 @@ namespace CampertronUnitTests.function.Base
         // since §HB the records are in a new file, hb_v0.6.1.md (gu_v0.6.1.md neared its size recommendation with §HA): PR #251's
         // completion, and v0.6.1's pre-tag dry run #246, tag, publication and the records after it
         internal static string RecordHB() => Record("hb_v0.6.1.md", "HB");
+        // PR #252's completion, and v0.6.1's README publication-time edits (G10's README part) with four screenshots recaptured
+        internal static string RecordHC() => Record("hb_v0.6.1.md", "HC");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -179,6 +183,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedGZ(string Title) => Moved(RecordGZ(), "§GZ", Title);
         internal static string MovedHA(string Title) => Moved(RecordHA(), "§HA", Title);
         internal static string MovedHB(string Title) => Moved(RecordHB(), "§HB", Title);
+        internal static string MovedHC(string Title) => Moved(RecordHC(), "§HC", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -240,12 +245,13 @@ namespace CampertronUnitTests.function.Base
         internal static string ChangesSince050() => Moved("§Changes on `master` since `v0.5.0`: its list");
 
         // what a user reads: the README, the guides, the examples (every text file) and the published notes' fragments (since
-        // §FY v0.5.0's is published too, since §GG v0.6.0's)
+        // §FY v0.5.0's is published too, since §GG v0.6.0's, since §HB v0.6.1's, read here since §HC)
         private static List<(string Name, string Text)> UserTexts()
         {
             string Root = DocumentationTests.RepositoryRoot();
             var Files = new List<string> { DocumentationTests.Repo("README.md"), DocumentationTests.Repo(".github", "release-notes", "v0.4.0.md"),
-                DocumentationTests.Repo(".github", "release-notes", "v0.5.0.md"), DocumentationTests.Repo(".github", "release-notes", "v0.6.0.md") };
+                DocumentationTests.Repo(".github", "release-notes", "v0.5.0.md"), DocumentationTests.Repo(".github", "release-notes", "v0.6.0.md"),
+                DocumentationTests.Repo(".github", "release-notes", "v0.6.1.md") };
             Files.AddRange(Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly));
             Files.AddRange(Directory.GetFiles(DocumentationTests.Repo("examples"), "*", SearchOption.AllDirectories).Where(F => !F.EndsWith(".png", StringComparison.Ordinal)));
             return Files.OrderBy(F => F, StringComparer.Ordinal)
@@ -267,22 +273,23 @@ namespace CampertronUnitTests.function.Base
 
         // ---- the README and the guides ----
 
-        // (since §GH, the README's publication-time edits, it names the published 0.6.0, with its stable links, and no earlier or
-        // later version; from §FY to §GH it named the published 0.5.0)
+        // (since §HC, the README's publication-time edits for v0.6.1, it names the published 0.6.1, with its stable links, and no
+        // earlier or later version; from §GH to §HC it named the published 0.6.0, from §FY to §GH 0.5.0)
         [Test]
         public void TheReadme_NamesThePublishedReleaseAsCurrent_WithStableLinks()
         {
             string Readme = Read("README.md");
-            Assert.That(Readme, Does.Contain("**Current release:** [Campertron 0.6.0](" + Repository + "/releases/tag/v0.6.0), the [latest release](" + Repository + "/releases/latest)."),
+            Assert.That(Readme, Does.Contain("**Current release:** [Campertron 0.6.1](" + Repository + "/releases/tag/v0.6.1), the [latest release](" + Repository + "/releases/latest)."),
                 "the current release, by its tag's immutable release page, beside the latest release");
-            Assert.That(Readme, Does.Not.Contain("[Campertron 0.6.0](" + Repository + "/releases/latest)"), "the version's own link is never the moving latest release");
+            Assert.That(Readme, Does.Not.Contain("[Campertron 0.6.1](" + Repository + "/releases/latest)"), "the version's own link is never the moving latest release");
             Assert.That(Regex.Matches(Readme, @"\[latest release\]\(" + Regex.Escape(Repository) + @"/releases/latest\)").Count, Is.EqualTo(2),
                 "the general link to the latest release is kept: the note's and the download step's");
             // the note of the time before the publication is gone, and no earlier version is named as current or as the latest
-            Assert.That(Regex.Matches(Readme, @"being prepared as version|Until 0\.[56]\.0 is released|\bis 0\.[45]\.0\b|/(blob|tree)/v0\.[0-5]\.\d|releases/tag/v0\.[0-5]\.\d|(?<![\d.])v?0\.[0-5]\.\d\b(?!\.\d)", Loose)
+            Assert.That(Regex.Matches(Readme, @"being prepared as version|Until 0\.6\.[01] is released|\bis 0\.[45]\.0\b|/(blob|tree)/v0\.(?:[0-5]\.\d|6\.0)|releases/tag/v0\.(?:[0-5]\.\d|6\.0)|(?<![\d.])v?0\.(?:[0-5]\.\d|6\.0)\b(?!\.\d)", Loose)
                 .Select(M => M.Value), Is.Empty, "the README names no earlier version");
-            Assert.That(Regex.IsMatch("the latest release is 0.5.0", @"(?<![\d.])v?0\.[0-5]\.\d\b(?!\.\d)"), Is.True);
-            Assert.That(Regex.IsMatch("http://127.0.0.1:8790", @"(?<![\d.])v?0\.[0-5]\.\d\b(?!\.\d)"), Is.False, "an address is no version");
+            Assert.That(Regex.IsMatch("the latest release is 0.5.0", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.0)\b(?!\.\d)"), Is.True);
+            Assert.That(Regex.IsMatch("the latest release is 0.6.0", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.0)\b(?!\.\d)"), Is.True, "since §HC 0.6.0 is an earlier version too");
+            Assert.That(Regex.IsMatch("http://127.0.0.1:8790", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.0)\b(?!\.\d)"), Is.False, "an address is no version");
             // the README gives no upgrade or rollback guidance and no announcement (the release notes and the site are what change)
             string Guidance = @"\bupgrad\w*|\broll(ing|ed)? ?back\b|\bdowngrad\w*|\bannounc\w*|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b";
             Assert.That(Regex.Matches(Readme, Guidance, Loose).Select(M => M.Value), Is.Empty, "no upgrade, rollback or announcement wording");
@@ -293,7 +300,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Unstable, Is.Empty, string.Join("\n", Unstable));
             List<string> Releases = Matches(UserTexts(), Regex.Escape(Repository) + @"/releases[^)\s`""]*");
             Assert.That(Releases.Select(R => R.Substring(R.IndexOf(": ", StringComparison.Ordinal) + 2)).Distinct(),
-                Is.SubsetOf(new[] { Repository + "/releases/latest", Repository + "/releases/tag/v0.6.0" }), string.Join("\n", Releases));
+                Is.SubsetOf(new[] { Repository + "/releases/latest", Repository + "/releases/tag/v0.6.1" }), string.Join("\n", Releases));
             // the versioned link is the immutable tag's page: the latest release's address stands only where the latest is meant
             Assert.That(Regex.Matches(Readme, Regex.Escape(Repository) + @"/releases/latest\)").Count, Is.EqualTo(Regex.Matches(Readme, @"\[latest release\]\(").Count),
                 "every link to the latest release says so");
@@ -304,11 +311,12 @@ namespace CampertronUnitTests.function.Base
         {
             List<string> References = Matches(UserTexts(), @"ghcr\.io/[^\s`""')]+");
             Assert.That(References, Is.Not.Empty);
-            List<string> Other = References.Where(R => !Regex.IsMatch(R, @": ghcr\.io/shaunanthonyhathaway/campertronconsole(:(0\.6\.0|<version>))?$")).ToList();
+            // (since §HC the published 0.6.1's tag; from §GH to §HC 0.6.0's)
+            List<string> Other = References.Where(R => !Regex.IsMatch(R, @": ghcr\.io/shaunanthonyhathaway/campertronconsole(:(0\.6\.1|<version>))?$")).ToList();
             Assert.That(Other, Is.Empty, "only the supported package, with the published version or the placeholder:\n" + string.Join("\n", Other));
-            Assert.That(Read("README.md"), Does.Contain("ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.0 --web"), "the README's command uses the published tag");
-            Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.0`"));
-            Assert.That(Read("examples", "notifications", "README.md"), Does.Contain("- `<version>` in `compose.yaml`: the image's version, such as `0.6.0`."));
+            Assert.That(Read("README.md"), Does.Contain("ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.1 --web"), "the README's command uses the published tag");
+            Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.1`"));
+            Assert.That(Read("examples", "notifications", "README.md"), Does.Contain("- `<version>` in `compose.yaml`: the image's version, such as `0.6.1`."));
         }
 
         // claims of a signature, a notarization or a person's test on macOS; a sentence that denies one is no claim
@@ -612,8 +620,10 @@ namespace CampertronUnitTests.function.Base
             // §GW; from §GW until §GX TD-89's tests-only correction alone, moved to §GX; from §GX until §GY candidate #245's one
             // dispatch, its validation, builds and records, moved to §GY; from §GY until §GZ TD-90's tests-only correction alone, moved
             // to §GZ; from §GZ until §HA TD-90's final record alone, moved to §HA; from §HA until §HB D193's records and one pre-tag dry
-            // run, moved to §HB; since §HB the maintainer's G8: the tag, its publication, its verification and these records)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's G8 instruction of 2026-12-12 UTC): the tag `v0.6.1` on `72b4f3d`, pushed once,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // run, moved to §HB; from §HB until §HC the maintainer's G8: the tag, its publication, its verification and these records,
+            // moved to §HC; since §HC the maintainer's G10: the README's edits, with the guides, screenshots and records they need)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's G10 instruction of 2026-12-12 UTC): the README's publication-time edits for the published `v0.6.1`,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHC("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G8 instruction of 2026-12-12 UTC): the tag `v0.6.1` on `72b4f3d`, pushed once,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHB("Roadmap position: authorized now, not authorized and next"), Does.Contain("D193's records (§HA) and their merge, then one pre-tag dry run (G7) on it and its checks;").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHA("Roadmap position: authorized now"), Does.Contain("TD-90's final record (§GZ) alone,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedGZ("Roadmap position: authorized now"), Does.Contain("TD-90's tests-only correction alone (its tests, TD-90, record §GY),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -1644,6 +1654,8 @@ namespace CampertronUnitTests.function.Base
         // ss18 recaptured from the release commit with v0.6.0's words, and phase 25's file, which the site keeps until its update
         private const string Ss18 = "c376bcfcffa2bcda97e73ff0f38b227a0605e548ac1c0094331b0572de25ffc0";
         private const string Ss18Former = "6234c3454883734bf176df5b641ec5cb7374262d1a7459578be6c7babf31aa3b";
+        // since §HC the README's ss18 is the recapture for the published 0.6.1 (V061ReadmeTests)
+        private const string Ss18HC = "bf667aa16f7dfe7ab64a6bd328028582cfcfdee0262d3f15cfed9e23cd4b1317";
 
         // what a user reads names no internal identifier, run, candidate, runner or recovery of the publication
         internal const string InternalWords = @"\b(PS|TD|RL|RV|RP|RF|SA|PA|PX|DC|SF|CV|ER|WS|MX|PT)-\d{2}\b|\bD\d{2,3}\b|§[A-Z]{1,2}\b|\bcandidates? #?\d+|\b(dry run|Release run|CI|Pages run) #\d+"
@@ -1657,19 +1669,22 @@ namespace CampertronUnitTests.function.Base
         {
             // the screenshot: the recapture, not the former image; its size; shown with its path, width and description by
             // the README and the desktop guide; the site's copy the former image until the site's update (D87, D170)
+            // (since §HC the README's file is the recapture for the published 0.6.1, and §GH's recapture is the site's copy until
+            // the site's update for it: V061ReadmeTests and WebsiteTests read both)
             byte[] Shot = File.ReadAllBytes(DocumentationTests.Repo("docs", "ss18.png"));
-            Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Shot)), Is.EqualTo(Ss18).And.Not.EqualTo(Ss18Former), "docs/ss18.png is the recapture");
+            Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Shot)), Is.EqualTo(Ss18HC).And.Not.EqualTo(Ss18).And.Not.EqualTo(Ss18Former), "docs/ss18.png is §HC's recapture");
             Assert.That(PngSize(Shot), Is.EqualTo((1574, 1424)), "phase 25's size and cut");
-            // (the site's copy stayed the former image until the site's update; since it, §GJ, it is the recapture: WebsiteTests)
+            // (the site's copy stayed the former image until the site's update; since it, §GJ, it is §GH's recapture: WebsiteTests)
             Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(DocumentationTests.Repo("site", "img", "ss18.png")))), Is.EqualTo(Ss18),
-                "since the site's update (§GJ) the site's copy is the recapture");
+                "since the site's update (§GJ) the site's copy is §GH's recapture");
             foreach ((string Name, string Text, string Src) in new[] { ("README.md", Read("README.md"), "docs/ss18.png"), ("docs/desktop.md", Read("docs", "desktop.md"), "ss18.png") })
             {
                 Match Img = Regex.Match(Text, @"<img src=""" + Regex.Escape(Src) + @""" width=""787"" alt=""([^""]+)"">");
                 Assert.That(Img.Success, Is.True, Name + " shows ss18 by its path, with its width and description");
                 Assert.That(Img.Groups[1].Value, Does.StartWith("The desktop app in the dark theme with its five tabs").And.Contain("a new search starts blank and is not enabled"), Name + ": the description says what it shows");
             }
-            Assert.That(Read("docs", "ai-context", "v0.4.0-documentation.md"), Does.Contain("| `docs/ss18.png` | 1574×1424 | 209,434 | `" + Ss18 + "` |"), "the screenshot's record");
+            // (§GH's record of the file until §HC, which replaced the row: the row is now §HC's file's, and §GH's hash its own)
+            Assert.That(Read("docs", "ai-context", "v0.4.0-documentation.md"), Does.Contain("| `docs/ss18.png` | 1574×1424 | 205,202 | `" + Ss18HC + "` |").And.Contain("`ss18` §GH's, SHA-256 `c376bcfc…`"), "the screenshot's record");
             // the README: no internal identifier, run, candidate or recovery; its features name no version; no claim that the
             // site shows the new release, that a Community Applications template exists, or an announcement
             string Readme = Read("README.md");

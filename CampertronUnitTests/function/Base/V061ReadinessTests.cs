@@ -170,13 +170,23 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Regex.IsMatch(File.ReadAllText(Path_), @"(?<!v)0\.6\.1(?![\w.])"), Is.False, Path.GetFileName(Path_));
                 Assert.That(Regex.IsMatch("-p:Version=0.6.1", @"(?<!v)0\.6\.1(?![\w.])"), Is.True);
             }
-            // the README, the site and the guides name no unpublished version (D87, D170)
-            Assert.That(Read("README.md"), Does.Not.Contain("0.6.1"));
-            Assert.That(Read("site", "index.html"), Does.Not.Contain("0.6.1"));
+            // the README, the site and the guides name no unpublished version (D87, D170): until §HB 0.6.1 was one, and until the
+            // README's edits for it (§HC) none named it; since §HC the README names the published 0.6.1 only in its note and its
+            // Docker command, the Docker guide and the examples page only as the example of a published version, and the site,
+            // until its own update for it, nowhere
+            Assert.That(Regex.Matches(Read("README.md"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
+            {
+                "> **Current release:** [Campertron 0.6.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).",
+                "ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.1 --web",
+            }), "the README names 0.6.1 only as the published release");
+            Assert.That(Read("site", "index.html"), Does.Not.Contain("0.6.1"), "the site until its update");
             foreach (string Guide in Directory.EnumerateFiles(Path.Combine(Root, "docs"), "*.md"))
             {
-                Assert.That(File.ReadAllText(Guide), Does.Not.Contain("0.6.1"), Path.GetFileName(Guide));
+                List<string> Lines = Regex.Matches(File.ReadAllText(Guide), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()).ToList();
+                Assert.That(Lines, Is.EqualTo(Path.GetFileName(Guide) == "docker.md" ? new[] { Lines.FirstOrDefault(L => L.EndsWith("replace `<version>` with a published version, such as `0.6.1`.", StringComparison.Ordinal)) ?? "(missing)" } : Array.Empty<string>()),
+                    Path.GetFileName(Guide) + " names 0.6.1 only as the example of a published version");
             }
+            Assert.That(Regex.Matches(Read("examples", "notifications", "README.md"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[] { "- `<version>` in `compose.yaml`: the image's version, such as `0.6.1`." }));
         }
 
         [Test]
@@ -203,8 +213,10 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("; since §GX candidate #245 is that candidate, its automated validation passed (§Candidate #245)."));
             List<string[]> Gates = Rows(Part(Plan_, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
-            // (until §HB G7 to G15; since §HB G7 passed, G8 and G9 done: V061PublicationTests reads them)
-            foreach (string[] Gate in Gates.Skip(9))
+            // (until §HB G7 to G15; since §HB G7 passed, G8 and G9 done: V061PublicationTests reads them; since §HC G10's README
+            // part done and its site part not approved, which V061ReadmeTests reads, so G11 to G15 here)
+            Assert.That(Gates[9][2], Does.StartWith("**the README's part done** (record §HC)").And.EndWith("the site's update **not approved**"), "G10");
+            foreach (string[] Gate in Gates.Skip(10))
             {
                 Assert.That(Regex.IsMatch(Gate[2], @"^(\*\*)?(pending|next; not approved|not approved|not run|not written|authorized\*\* \(""approved"", 2026-12-12; D193)", Loose), Is.True, Gate[0] + " is not passed: " + Gate[2]);
                 Assert.That(Regex.IsMatch(Gate[2], @"\b(passed|done|approved by|complete|accepted)\b", Loose) && !Gate[2].Contains("not approved", StringComparison.Ordinal), Is.False, Gate[0]);
@@ -334,7 +346,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidates #242's and #245's validation, #242's personal tests) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §HC, §HD and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file");
+                .And.Contain("validation records §HD, §HE and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file");
             Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;"), "until §GX");
         }
 

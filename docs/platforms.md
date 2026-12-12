@@ -5,7 +5,7 @@ Which platforms Campertron is built for, what was actually run on each before a 
 ## What each word means
 
 - **Built:** the release workflow produces the download for this platform from the same source.
-- **Started natively:** before publishing, the release workflow runs the download on a machine of that platform: the version, a clean first start that prepares the campground data, the web UI on this computer only (its answers, its pages behind the password, its health check and its stop), and two self-tests of the settings package's encryption and of Beam on this computer only. The desktop app opens its real window, looks at its data and closes. These checks don't sign in, search, monitor or send anything.
+- **Started natively:** before publishing, the release workflow runs the download on a machine of that platform: the version, a clean first start that prepares the campground data, the web UI on this computer only (its answers, its pages behind the password, its health check and its stop), and two self-tests of the settings package's encryption and of Beam on this computer only. The desktop app opens its real window, looks at its data and closes. These checks don't search, monitor or send anything, and they sign in only in the container images, to receive by Beam.
 - **Compatibility run:** started the same way, but not on a machine of that platform.
 - **Emulated:** run under an emulator, not on the processor it is built for.
 - **Automated tests:** Campertron's full test suites, which exercise the features themselves.
@@ -32,7 +32,7 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - **macOS beyond the starts.** No workflow of the desktop app, the web UI or the interactive console was run on macOS by a person or by automation for this version: only the starts above, which don't show appearance, the terminal's keys, the automatic restart after a refresh or the window's icon. On Windows, a person used Beam in all three (next point).
 - **A screen reader**, on any platform.
 - **Browsers other than Chrome.** The web UI's pages are plain forms that also work without JavaScript, but Firefox and Safari were not part of the tests.
-- **Beam beyond Linux and Windows.** Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console, and its self-test runs on every platform above. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving from another computer ([What was tested](transfer.md#what-was-tested)).
+- **Beam beyond Linux and Windows.** Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console, and its self-test runs on every platform above. By hand, settings were also received from another computer into a container on an Unraid server. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks and a VPN ([What was tested](transfer.md#what-was-tested)).
 - **Real email, ntfy and recreation.gov servers.** The automated tests use local stand-ins and never reach the network.
 - **32-bit systems.** `win-x86` was not run on 32-bit Windows, and `linux-arm` was not run on 32-bit ARM hardware. Avalonia, the desktop app's UI framework, supports 32-bit Windows commercially only and doesn't list 32-bit ARM Linux desktops.
 
