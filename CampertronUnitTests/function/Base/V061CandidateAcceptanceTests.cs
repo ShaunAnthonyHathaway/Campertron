@@ -199,7 +199,8 @@ namespace CampertronUnitTests.function.Base
             string[] G4 = Rows(Part(CandidatePlan(), "The gates, in order"), "G4").Single();
             // until §GU the cell began "**closed with its limits** (D190)"; since D191 the gate is the maintainer's again for a new
             // candidate, candidate #242's kept beside it (V061ConsoleScreenTests); since §GX candidate #245's (V061Candidate245Tests)
-            Assert.That(G4[2], Does.StartWith("**the maintainer's** for candidate #245, run independently, none reported (§Candidate #245); for candidate #242 closed with its limits (D190)"));
+            // (until §HA "**the maintainer's** for candidate #245, run independently, none reported (§Candidate #245)"; since §HA passed, D193)
+            Assert.That(G4[2], Does.StartWith("**passed for candidate #245**, as the maintainer reported it (\"passed\", 2026-12-12; D193, record §HA), run independently, not itemized; for candidate #242 closed with its limits (D190)"));
             // nothing a session must not keep: no pairing or setup code, no address but loopback's and the wildcard, no host name
             Assert.That(Regex.IsMatch(Record_, "[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}"), Is.False, "no code");
             Assert.That(Regex.Matches(Record_, @"(?<![\d.])(\d{1,3}\.){3}\d{1,3}(?![\d.])").Select(M => M.Value).Distinct(), Is.SubsetOf(new[] { "127.0.0.1", "0.0.0.0" }), "no private address");
@@ -295,7 +296,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates[2][2], Does.EndWith("for candidate #242 passed (record §GT)"), "G3");
             Assert.That(Gates[4][2], Does.Contain("candidate #242 accepted (D190, record §GT)"), "G5");
             Assert.That(Gates[5][2], Does.StartWith("**written**: `.github/release-notes/v0.6.1.md`"), "G6");
-            Assert.That(Gates[6][2], Does.StartWith("**not approved**"), "G7, the pre-tag dry run");
+            Assert.That(Gates[6][2], Does.StartWith("**authorized**"), "G7, the pre-tag dry run (until §HA not approved; since §HA authorized, D193, and not run)");
             Assert.That(Gates[7][2], Is.EqualTo("**not approved**"), "G8, the tag");
             Assert.That(Gates.Skip(8).Select(G => G[2]), Is.All.Contains("not approved"), "G9 to G15");
             Assert.That(Rows(Part(CandidatePlan(), "Automated candidate validation"), @"CB\d\d").Select(R => R[2]), Is.All.StartWith("**passed**"));
@@ -323,7 +324,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Authorized, Does.StartWith("- Authorized now (Microsoft 365 Copilot's and the maintainer's instruction of 2026-12-11 UTC, D190): this records pull request alone (record §GT,").And.EndWith("; then stop before the pre-tag dry run."));
             Assert.That(Regex.IsMatch(Authorized.Replace("then stop before the pre-tag dry run.", string.Empty, StringComparison.Ordinal), @"\b(pre-tag|tag|publication|publish\w*|GHCR|dispatch\w*|deploy\w*|rerun)\b", Loose), Is.False, "the authorized line names the records only");
             // the closed list as §GT wrote it and as it is since §GU (both keep each item)
-            foreach (string NotAuthorized in new[] { Lines.Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)), Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)) })
+            foreach (string NotAuthorized in new[] { Lines.Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)), PublicationTests.MovedHA("Roadmap position: authorized now").Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal)) })
             {
                 foreach (string Closed in new[] { "a manual dispatch", "the pre-tag dry run", "a rerun", "another candidate", "a tag", "a release", "a publication", "a GHCR tag's move", "a site change or deployment",
                     "a change of `campertron-unraid`", "of the Unraid server, of the portal or of the GitHub App", "a submission", "more personal testing", "`v0.7.0` or later work", "an announcement" })
@@ -341,7 +342,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGU("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #242's in §GS; PR #243's in §GT; PR #244's is owed to the next record."));
             // (since §GW the Unraid risk says it shorter and points to §GW, which keeps the sentence)
             Assert.That(PublicationTests.MovedGW("Open risks: the Unraid milestone and container Beam"), Does.Contain("By hand (§GT): the Send step in a container's web UI passed; candidate #242 in a temporary container on Unraid was reported to receive from another computer, without detail;"));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("by hand only the Send step in a container's web UI and a receive on Unraid reported without detail (§GT)"));
+            // (from §GW until §HA, moved unchanged to §HA; since §HA candidate #245's tests beside it)
+            Assert.That(PublicationTests.MovedHA("Open risks: the Unraid milestone and container Beam"), Does.Contain("by hand only the Send step in a container's web UI and a receive on Unraid reported without detail (§GT)"));
+            Assert.That(Part(Now, "Open risks"), Does.Contain("by hand the Send step in a container's web UI and, reported without detail, a receive on Unraid (§GT) and candidate #245's tests (§HA);"));
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
             Assert.That(Regex.Matches(string.Join("\n", Lines), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "as §GT wrote it");
@@ -365,7 +368,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGV("The router's authority map: decisions"), Does.Contain("`decisions.md` (the index of D1 to D191 and R1 to R8;"));
             Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GW |"), "until §GX");
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GY |"), "until §GZ");
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §GZ |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
+            Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GZ |"), "until §HA");
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §HA |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));

@@ -59,19 +59,19 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("the decisions UCA-D1 to UCA-D8, the template's design, persistence, network, secrets and Beam, native image updates, installed templates, the staged testing plan (its Phases A to G), the gates, the blocker classes, the open questions; since D188 the proven defect, the phases' state, the portal and the GitHub App; its evidence: records §GL, §GM | `unraid-ca-plan.md` |")
                 .And.Contain("| The Unraid Community Applications milestone (D184, D187: the template repository `campertron-unraid`, its template, its tests on Unraid, its submission, the documentation after it) | `unraid-ca-plan.md` (complete); `v0.6.1-plan.md`;")
-                .And.Contain("New records take the next free label: decisions D193, technical debt TD-91, open questions #68, validation records §HA, §HB and so on"));
+                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HB, §HC and so on"));
             // (from §GW until §GX §GX was next, the router's line moved unchanged to §GX)
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             // (from §GV until §GW TD-89 and §GW were next, the router's line moved unchanged to §GW)
             Assert.That(PublicationTests.MovedGW("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-89, open questions #68, validation records §GW, §GX and so on"));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D187 | The Unraid Community Applications milestone's read-only audit accepted, its scope locked and its eight decisions taken")
-                .And.Contain("[D187](history/decision-log-d181.md#d187)").And.Contain("A new decision takes the next free ID, D193").And.Contain("| D188 |").And.Contain("| D189 |").And.Contain("| D191 |").And.Contain("| D192 |").And.Not.Contain("| D193 |"));
+                .And.Contain("[D187](history/decision-log-d181.md#d187)").And.Contain("A new decision takes the next free ID, D194").And.Contain("| D188 |").And.Contain("| D189 |").And.Contain("| D191 |").And.Contain("| D192 |").And.Not.Contain("| D194 |"));
             Assert.That(D187(), Does.StartWith("**Decision:** **The Unraid Community Applications milestone's read-only audit is accepted, its scope is locked and its eight decisions are taken")
                 .And.Contain("A records decision only: it creates no repository, template or asset and tests nothing.").And.Contain("**Evidence:**").And.Contain("**Stated rationale:**"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GK | PR #235's completion (CI #547, the tested merge, merge, tree identity, post-merge CI #548, each identity in full)")
                 .And.Contain("| §GL, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | The Unraid Community Applications milestone's read-only audit and scope lock (D187, PR #236)")
-                .And.Contain("A new record takes the next free label: §HA, §HB and so on; D193;").And.Contain("decisions D1 to D192"));
+                .And.Contain("A new record takes the next free label: §HB, §HC and so on; D194;").And.Contain("decisions D1 to D193"));
             string Records = Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md");
             Assert.That(Records, Does.Contain("\n### GK. PR #235's completion: the site's update for `v0.6.0`, merged, deployed and checked live\n")
                 .And.Contain("\n### GL. The Unraid Community Applications milestone's read-only audit and scope lock (D187)\n").And.Contain("\n### GM. ").And.Contain("\n### GN. ").And.Contain("\n### GO. ").And.Not.Contain("\n### GP."));
@@ -178,7 +178,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGV("Open risks: the Unraid milestone, also untested"), Does.Contain("Unraid 7.4.1's own image-update and saved-template behavior (Phase E)"), "untested until §GV");
             // (until §GX the risk named it in the core; since §GX it names its untested parts in §GX, where that line moved unchanged)
             Assert.That(PublicationTests.MovedGX("Open risks: the Unraid milestone and container Beam"), Does.Contain("Unraid 7.4.1's image updates and saved templates;"), "still untested");
-            Assert.That(Current(), Does.Contain("Untested: the corrected template and what the full text names.").And.Contain("The full text: §GX."), "still untested, its full text in §GX");
+            Assert.That(Current(), Does.Contain("Untested: the corrected template and what the full text names.").And.Contain("The full text: §GX; former text: §HA."), "still untested, its full text in §GX (since §HA the line's former text in §HA)");
             // no text claims that updates are checked by themselves on that server, or that the schedule was or will be changed
             List<string> Claims = Matches(Statements(), @"\b(checks?|detects?) (for updates |new images )?automatically\b|\bschedule (was|is|has been|will be) (changed|set|enabled)\b|\b(changed|set|enabled) the (update-check |Docker update )?schedule\b|\bautomatic(ally)? (background )?(update )?checks? (run|runs|is on|are on)\b");
             Assert.That(Claims, Is.Empty, string.Join("\n", Claims));
