@@ -139,6 +139,7 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHC() => Record("hb_v0.6.1.md", "HC");
         // PR #253's completion, and the site's update for the published v0.6.1 (G10's site part) with three screenshots copied
         internal static string RecordHD() => Record("hb_v0.6.1.md", "HD");
+        internal static string RecordHE() => Record("hb_v0.6.1.md", "HE");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -187,6 +188,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHB(string Title) => Moved(RecordHB(), "§HB", Title);
         internal static string MovedHC(string Title) => Moved(RecordHC(), "§HC", Title);
         internal static string MovedHD(string Title) => Moved(RecordHD(), "§HD", Title);
+        internal static string MovedHE(string Title) => Moved(RecordHE(), "§HE", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -625,8 +627,10 @@ namespace CampertronUnitTests.function.Base
             // to §GZ; from §GZ until §HA TD-90's final record alone, moved to §HA; from §HA until §HB D193's records and one pre-tag dry
             // run, moved to §HB; from §HB until §HC the maintainer's G8: the tag, its publication, its verification and these records,
             // moved to §HC; from §HC until §HD the maintainer's G10: the README's edits, with the guides, screenshots and records they
-            // need, moved to §HD; since §HD the maintainer's G10 website instruction: the site's update and its deployment)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the site's update for the published `v0.6.1` (G10's site part),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // need, moved to §HD; from §HD until §HE the maintainer's G10 website instruction: the site's update and its deployment,
+            // moved to §HE; since §HE the deployment's record)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the record of the site's deployment and its live check (§HE),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHE("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the site's update for the published `v0.6.1` (G10's site part),"));
             Assert.That(MovedHD("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G10 instruction of 2026-12-12 UTC): the README's publication-time edits for the published `v0.6.1`,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHC("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G8 instruction of 2026-12-12 UTC): the tag `v0.6.1` on `72b4f3d`, pushed once,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHB("Roadmap position: authorized now, not authorized and next"), Does.Contain("D193's records (§HA) and their merge, then one pre-tag dry run (G7) on it and its checks;").And.Contain("; then stop for Microsoft 365 Copilot's review."));
