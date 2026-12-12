@@ -15,6 +15,7 @@ A plan and a status, not an authorization: the template repository, its template
 - **The next gate:** a new candidate of `v0.6.1` with the console's correction, its dispatch with the maintainer's separate approval, after Microsoft 365 Copilot's review of that correction (D191, §GU; `v0.6.1-candidate-testing.md` G2). Until §GU it was the pre-tag dry run after candidate #242's records (§GT); until §GT it was the review of the Send correction (D189, §GQ), the readiness's revalidation and a new candidate's dispatch. The template's change, the portal, the private validation and the combined Phases D and E come only after the corrected image is published. Since §GV the review is also of the wording correction (D192), whose notes say that Campertron is not yet listed in Community Applications. Since §GW the dispatch also waits for TD-89's tests-only correction (PR #247) and its post-merge CI. Since §GX the new candidate exists, #245, its automated validation passed; its personal tests and acceptance come next.
   Since §GY a Beam test's timing gap (TD-90, tests only) holds the pre-tag dry run until its correction's post-merge CI passes.
   Since §GZ it no longer does: TD-90 is resolved (PR #249's post-merge CI #578 passed), and the pre-tag dry run waits for candidate #245's acceptance and its own approval.
+  Since §HA (D193) candidate #245 is accepted and the pre-tag dry run authorized; the tag and the publication need their own approvals, and no gate of this milestone changed.
 
 ## The audit's conclusion
 
