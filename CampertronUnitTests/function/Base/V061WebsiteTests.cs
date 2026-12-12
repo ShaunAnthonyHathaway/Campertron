@@ -78,7 +78,8 @@ namespace CampertronUnitTests.function.Base
         public void RecordHD_FollowsHC_InItsFile_WithItsLabel_AndHasNoPlaceholderOrPrivateValue()
         {
             string File_ = Read("docs", "ai-context", "history", "validation", "hb_v0.6.1.md");
-            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HB", "HC", "HD" }), "§HD follows §HC in its file");
+            // (since §HE §HE follows §HD: V061SiteDeploymentTests)
+            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value).Take(3), Is.EqualTo(new[] { "HB", "HC", "HD" }), "§HD follows §HC in its file");
             Assert.That(File_, Does.Contain("\n### HD. PR #253's completion, and the site's update for the published `v0.6.1` (G10's site part) with three screenshots copied from the README\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File_), Is.LessThan(250_000), "the file stays under its size recommendation");
             Assert.That(File_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no line over 1,000 characters");
@@ -194,8 +195,9 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void NothingOfTheDeployment_IsCalledDone_NorAnythingAnnouncedListedOrChanged()
         {
-            foreach ((string Name, string Text) in new[] { ("§HD", Written()), ("current-state.md", Current()), ("v0.6.1-plan.md", Read("docs", "ai-context", "v0.6.1-plan.md")),
-                ("v0.6.1-readiness.md", Part(Read("docs", "ai-context", "v0.6.1-readiness.md"), "The publication")), ("v0.6.1-candidate-testing.md", Read("docs", "ai-context", "v0.6.1-candidate-testing.md")) })
+            // (until §HE also the current state, the plan, the readiness and the gates; since §HE they record the deployment, and
+            // V061SiteDeploymentTests reads them, so §HD's own text, written before its merge, here)
+            foreach ((string Name, string Text) in new[] { ("§HD", Written()) })
             {
                 Assert.That(Found(Text, NotYet), Is.Empty, Name);
                 Assert.That(V061PublicationTests.Claims(Text).Where(C => C != "the site names v0.6.1"), Is.Empty, Name);
@@ -219,17 +221,18 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheCurrentState_NamesTheSitesUpdate_ItsDeploymentOwed_AndAuthorizesG10sSitePart()
         {
+            // (from §HD until §HE the current state's lines; since §HE read where §HE keeps them, the current ones V061SiteDeploymentTests's)
             string Now = Current();
-            Assert.That(Now, Does.Contain("Last verified: 2026-12-12 UTC (after the site's update for `v0.6.1`, §HD;"));
-            Assert.That(Now, Does.Contain("plus its publication's records (§HB), the README's publication-time edits (§HC) and the site's update (§HD); no product file changed."));
+            Assert.That(PublicationTests.MovedHE("The top: Last verified"), Does.StartWith("Last verified: 2026-12-12 UTC (after the site's update for `v0.6.1`, §HD;"));
+            Assert.That(PublicationTests.MovedHE("Repository: `master`"), Does.Contain("plus its publication's records (§HB), the README's publication-time edits (§HC) and the site's update (§HD); no product file changed."));
             string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
-            Assert.That(Changes, Does.Contain("- **The site's update for `v0.6.1` (G10's site part, with three screenshots copied from the README):** PR #254; §HD.")
-                .And.Contain("PR #253's merge is recorded in §HD; PR #254's, with its Pages deployment, is owed to the next record. The earlier ones: §GF to §HC.")
+            Assert.That(Changes, Does.Contain("- **The site's update for `v0.6.1` (G10's site part, with three screenshots copied from the README):** PR #254; §HD."));
+            Assert.That(PublicationTests.MovedHE("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("PR #253's merge is recorded in §HD; PR #254's, with its Pages deployment, is owed to the next record. The earlier ones: §GF to §HC.")
                 .And.Contain("Since §HD `site/` names it too, in its four places, with the Docker card's ports and its copies of `ss14`, `ss18` and `ss21` the README's again; its merge deploys it (D87), and its deployment's record is owed to the next record."));
             // (no Pages run is named in the current state: the run its merge starts is the next record's; WebsiteTests reads the rest)
             Assert.That(Regex.IsMatch(Now, @"\bPages (run )?#\d"), Is.False);
             string Position = Part(Now, "Roadmap position");
-            Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
+            Assert.That(PublicationTests.MovedHE("Roadmap position: authorized now"), Is.EqualTo(
                 "- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the site's update for the published `v0.6.1` (G10's site part), with the screenshot copies, validation and records it needs (§HD), its pull request and its merge, whose push deploys the site through `pages.yml`, then the deployment's verification and its record; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
             foreach (string Closed in new[] { "a rerun", "another dispatch", "publication recovery", "another candidate or version", "a change of the notes or the product",
@@ -250,7 +253,8 @@ namespace CampertronUnitTests.function.Base
             string Gates = Read("docs", "ai-context", "v0.6.1-candidate-testing.md");
             List<string[]> Rows_ = Rows(Part(Gates, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Rows_.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
-            Assert.That(Rows_[9][2], Is.EqualTo("**the README's part done** (record §HC): approved by the maintainer's G10 instruction of 2026-12-12, the README with the guides, the examples page and the four screenshots it needed; **the site's update approved** by the maintainer's G10 website instruction of 2026-12-12 (record §HD), its merge's Pages deployment and its verification owed to the next record"), "G10");
+            // (until §HE its deployment and verification owed to the next record; since §HE done: V061SiteDeploymentTests)
+            Assert.That(Rows_[9][2], Does.StartWith("**the README's part done** (record §HC): approved by the maintainer's G10 instruction of 2026-12-12, the README with the guides, the examples page and the four screenshots it needed; **the site's update approved** by the maintainer's G10 website instruction of 2026-12-12 (record §HD),"), "G10");
             Assert.That(Rows_.Skip(10).Select(Row => Row[2]), Is.All.Contain("not approved"), "G11 to G15");
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-readiness.md"), "The publication"), Does.Contain("  Since §HD (2026-12-12) the site's update is approved and made (G10's site part): the site names the published `v0.6.1`, its Docker card the Beam port to publish only to receive, and its copies of `ss14`, `ss18` and `ss21` are the README's; its merge's Pages deployment and its verification are owed to the next record. G11 to G15 stay not authorized."));
             Assert.That(Read("docs", "ai-context", "v0.6.1-plan.md"), Does.Contain("  Since §HD the site's update is made (G10's site part, with the maintainer's approval), its Pages deployment owed to the next record; then Microsoft 365 Copilot's review, then the template's Beam receive port (G11), with its own approval.")
@@ -265,14 +269,15 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHD_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it; its evidence: records §GM to §HD |")
-                .And.Contain("§GJ (the site after `v0.6.0`: its version and its copy of `ss18`), §HD (the site after `v0.6.1`); test-coverage (`WebsiteTests`)")
-                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HE, §HF and so on (in `history/validation/hb_v0.6.1.md`,"));
+            // (§HD's authority row and line of labels, which since §HE say §HE, read where §HE keeps them)
+            Assert.That(PublicationTests.MovedHE("Authority map: `v0.6.1`"), Does.Contain("D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it; its evidence: records §GM to §HD |"));
+            Assert.That(Router, Does.Contain("§GJ (the site after `v0.6.0`: its version and its copy of `ss18`), §HD (the site after `v0.6.1`); test-coverage (`WebsiteTests`)"));
+            Assert.That(PublicationTests.MovedHE("The router's maintenance: the next labels"), Does.Contain("validation records §HE, §HF and so on (in `history/validation/hb_v0.6.1.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HD in `validation/`").And.Contain("A new record takes the next free label: §HE, §HF and so on; D194; R9; TD-91;")
-                .And.Contain("| §HD, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
+            // (from §HD until §HE the labels ended at §HD, §HE the next; since §HE: V061SiteDeploymentTests)
+            Assert.That(History, Does.Contain("| §HD, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HD (PR #253's completion, and the site's update for the published `v0.6.1`, 2026-12-12) follows §HC; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HE or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HF or later"), "since §HE; from §HD until it §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D194 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
@@ -286,11 +291,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_850), "at least the margin §GS left (3,850)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             string Headroom = Paragraph("**The core's headroom** [V]");
             Assert.That(Headroom, Does.Contain("At `0205675` the core was 119,582 characters (`CLAUDE.md` 44,915, the router 50,642, `current-state.md` 24,025): 6,418 below the tests' cap of 126,000")
-                .And.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+                .And.Contain("is 119,897 after it (44,915, 50,688 and 24,294)")
+                .And.Contain("6,103 below the tests' cap of 126,000, 10,103 below the policy's warning at 130,000 and 20,103 below its limit of 140,000"), "as the core was after §HD's pull request; since §HE V061SiteDeploymentTests reads it");
             // the blocks it moved first are the text it says, each with its line, bytes and SHA-256 as it stood at 0205675
             string Record_ = Record();
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(8), "§HD holds five blocks of the current state and three rows of the router");

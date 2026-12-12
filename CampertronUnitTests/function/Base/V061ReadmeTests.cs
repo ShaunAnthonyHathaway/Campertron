@@ -239,11 +239,11 @@ namespace CampertronUnitTests.function.Base
             Assert.That(NotAuthorized, Does.Not.Contain("the README's or the site's edits"), "since §HC the README's edits are authorized");
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of the README's report; then the site's update (G10's site part; its merge publishes it), then `campertron-unraid`'s Beam receive port"));
             // the current documents claim nothing a gate keeps (the template, a listing, a rerun; until §HD the site's update too,
-            // which since §HD is made)
+            // which since §HD is made, and until §HE its deployment, which since §HE is recorded)
             foreach ((string Name, string Text) in new[] { ("current-state.md", Now), ("v0.6.1-plan.md", Read("docs", "ai-context", "v0.6.1-plan.md")),
                 ("v0.6.1-readiness.md", Part(Read("docs", "ai-context", "v0.6.1-readiness.md"), "The publication")), ("v0.6.1-candidate-testing.md", Read("docs", "ai-context", "v0.6.1-candidate-testing.md")) })
             {
-                Assert.That(V061PublicationTests.Claims(Text).Where(C => C != "the site names v0.6.1"), Is.Empty, Name);
+                Assert.That(V061PublicationTests.Claims(Text).Where(C => C is not ("the site names v0.6.1" or "the site was deployed")), Is.Empty, Name);
             }
             Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Position), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
         }
@@ -281,7 +281,7 @@ namespace CampertronUnitTests.function.Base
             // (until §HD the index's labels ended at §HC, §HD the next; since §HD: V061WebsiteTests)
             Assert.That(History, Does.Contain("| §HC, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HC (PR #252's completion, and `v0.6.1`'s README publication-time edits with four screenshots recaptured, 2026-12-12) follows §HB; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HE or later"), "since §HD; until it §HD");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HF or later"), "since §HE; from §HC §HD, from §HD §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D194 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
