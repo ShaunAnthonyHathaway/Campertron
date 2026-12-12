@@ -176,11 +176,11 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.RecordGX(), Does.Contain("ae11febf7acc03b1c8878197da0eda29c2af20dd"));
             string Plan = Read("docs", "ai-context", "v0.6.1-candidate-testing.md");
             List<string[]> Gates = Rows(Part(Plan, "The gates, in order"), @"G\d{1,2}");
-            Assert.That(Gates[0][1], Does.EndWith("since §GY of TD-90's correction's report; since §GZ of TD-90's final record's report"), "G1");
-            Assert.That(Gates[0][2], Does.Contain("§GT's to §GZ's pending"), "G1");
-            Assert.That(Gates[3][2], Does.StartWith("**the maintainer's** for candidate #245, run independently, none reported"), "G4 unchanged");
-            Assert.That(Gates[4][2], Does.StartWith("**owed** for candidate #245, after G4 unless waived"), "G5 unchanged");
-            Assert.That(Gates[6][2], Is.EqualTo("**not approved**; after candidate #245's acceptance; TD-90's trigger is met (record §GZ: PR #249 merged as `ca803a2`, its post-merge CI #578 passed in both jobs at attempt 1)"), "G7");
+            Assert.That(Gates[0][1], Does.Contain("since §GY of TD-90's correction's report; since §GZ of TD-90's final record's report"), "G1 (until §HA its end)");
+            Assert.That(Gates[0][2], Does.Contain("§GT's to §HA's pending"), "G1 (until §HA to §GZ's)");
+            Assert.That(Gates[3][2], Does.StartWith("**passed for candidate #245**, as the maintainer reported it (\"passed\", 2026-12-12; D193, record §HA), run independently, not itemized"), "G4 (until §HA the maintainer's, none reported)");
+            Assert.That(Gates[4][2], Does.StartWith("**done for candidate #245**: accepted by the maintainer (\"approved\", 2026-12-12; D193, record §HA)"), "G5 (until §HA owed)");
+            Assert.That(Gates[6][2], Does.StartWith("**authorized** (\"approved\", 2026-12-12; D193, record §HA): one manual dispatch on `master` after D193's records pull request").And.EndWith("TD-90's trigger is met (record §GZ)"), "G7 (until §HA not approved, TD-90's trigger met)");
             Assert.That(Gates.Skip(7).Select(G => G[2]), Is.All.Contain("not approved"), "G8 to G15");
             Assert.That(Part(Plan, "Candidate #245"), Does.Contain("Since §GZ: TD-90 is resolved: PR #249 was merged as `ca803a2` and its post-merge CI #578 passed in both jobs at attempt 1; CI #576 stays a failure. Candidate #245's source and binaries are unchanged; G4 unless waived, G5 and G7 stay owed, each with its own approval."));
             Assert.That(Read(".github", "release-notes", "v0.6.1.md"), Does.Not.Contain("TD-90").And.Not.Contain("#249").And.Not.Contain("#250"), "the curated notes are unchanged");
@@ -193,28 +193,32 @@ namespace CampertronUnitTests.function.Base
         {
             string Now = Current();
             string Position = Part(Now, "Roadmap position");
-            string Authorized = Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
+            // the current state as §GZ wrote it, which §HA moved unchanged out of the core (V061Candidate245AcceptanceTests reads it since §HA)
+            string Authorized = PublicationTests.MovedHA("Roadmap position: authorized now").Split('\n')[0];
             Assert.That(Authorized, Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-12 UTC): TD-90's final record (§GZ) alone, with its checks, merge, post-merge check and cleanup; then stop for Microsoft 365 Copilot's review."));
             Assert.That(Regex.IsMatch(Authorized, @"\b(tag|publication|publish|GHCR|candidate|dispatch|deploy\w*|rerun|pre-tag)\b", Loose), Is.False, "the authorized line names nothing gated");
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
+            string NotAuthorized = PublicationTests.MovedHA("Roadmap position: authorized now").Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
             foreach (string Closed in new[] { "a rerun (CI #576's included)", "a manual dispatch", "another candidate", "the pre-tag dry run", "more personal testing", "a tag", "a release", "a publication", "a GHCR tag's move",
                 "a site change or deployment", "a change of `campertron-unraid`", "a submission", "a hosted setting or ruleset", "an announcement" })
             {
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
-            Assert.That(Part(Now, "Release blockers").Split('\n'), Has.Exactly(1).EqualTo("- `v0.6.1`: no blocker is open; TD-90 is resolved (§GZ). Its personal tests unless waived, acceptance, pre-tag dry run, tag and publication each need their own approval. Former text: §GQ, §GS to §GU, §GW to §GY, then §GZ."));
+            Assert.That(PublicationTests.MovedHA("Release blockers: `v0.6.1`").Split('\n'), Has.Exactly(1).EqualTo("- `v0.6.1`: no blocker is open; TD-90 is resolved (§GZ). Its personal tests unless waived, acceptance, pre-tag dry run, tag and publication each need their own approval. Former text: §GQ, §GS to §GU, §GW to §GY, then §GZ."));
             string Changes = Part(Now, "Changes on `master` since `v0.6.0`");
-            Assert.That(Changes, Does.Contain("- **TD-90's correction: a Beam test's timing** (no new decision; PR #248's completion; tests and documents): PR #249 (`032d087`, merged as `ca803a2`); §GY.\n- **TD-90 resolved** (no new decision; PR #249's completion; documents and tests): PR #250; §GZ.\n")
+            Assert.That(Changes, Does.Contain("- **TD-90's correction: a Beam test's timing** (no new decision; PR #248's completion; tests and documents): PR #249 (`032d087`, merged as `ca803a2`); §GY.\n"));
+            // (PR #250's line and the merges line as §GZ wrote them, moved unchanged to §HA; since §HA PR #250's commits, V061Candidate245AcceptanceTests)
+            Assert.That(PublicationTests.MovedHA("§Changes on `master` since `v0.6.0`: the line of PR #250"), Does.Contain("- **TD-90 resolved** (no new decision; PR #249's completion; documents and tests): PR #250; §GZ.\n")
                 .And.Contain("PR #248's in §GY; PR #249's in §GZ; PR #250's is owed to the next record. The earlier ones: §GF to §GX."));
-            Assert.That(Now, Does.Contain("Last verified: 2026-12-12 UTC (after TD-90's resolution, §GZ; earlier ones: §GY back to §DE; former text: §GZ)."));
-            Assert.That(Position, Does.Contain("candidate #245 (§GX) holds every correction and passed its automated validation."));
+            Assert.That(PublicationTests.MovedHA("The top: Last verified"), Does.Contain("Last verified: 2026-12-12 UTC (after TD-90's resolution, §GZ; earlier ones: §GY back to §DE; former text: §GZ)."));
+            Assert.That(PublicationTests.MovedHA("Roadmap position: the candidates"), Does.Contain("candidate #245 (§GX) holds every correction and passed its automated validation."));
             Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("Tag `v0.6.1`"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
             foreach ((string Name, string Text) in State())
             {
                 Assert.That(Text, Is.Not.Empty, Name);
                 Assert.That(Claims(Text), Is.Empty, Name);
-                Assert.That(V061Candidate245Tests.FalseClaims.Where(C => Regex.IsMatch(Text, C.Pattern, Loose)).Select(C => C.What), Is.Empty, Name);
+                // (since §HA candidate #245's personal tests passed and it is accepted, D193: the documents say so)
+                Assert.That(V061Candidate245Tests.FalseClaims.Where(C => Regex.IsMatch(Text, C.Pattern, Loose)).Select(C => C.What).Where(W => !V061Candidate245Tests.TrueSinceHA.Contains(W)), Is.Empty, Name);
                 if (Name != "current-state.md")
                 {
                     Assert.That(Regex.Matches(Text, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, Name);
@@ -227,7 +231,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Assessment = Read("docs", "ai-context", "v0.6.1-readiness.md");
             string Section = Part(Assessment, "TD-90's resolution");
-            Assert.That(Regex.Matches(Assessment, @"(?m)^## (.+)$").Select(M => M.Groups[1].Value).Take(3), Is.EqualTo(new[] { "TD-90's resolution", "PR #248's post-merge CI and TD-90", "Candidate #245 and the release state" }), "read first");
+            Assert.That(Regex.Matches(Assessment, @"(?m)^## (.+)$").Select(M => M.Groups[1].Value).Skip(1).Take(3), Is.EqualTo(new[] { "TD-90's resolution", "PR #248's post-merge CI and TD-90", "Candidate #245 and the release state" }), "read first (until §HA)");
             Assert.That(Regex.Matches(Section, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value + ": " + M.Groups[2].Value), Is.EqualTo(new[] { "ca803a2: no correction is owed before the pre-tag dry run" }));
             Assert.That(Regex.Matches(Assessment, @"\*\*Classification of `([0-9a-f]{7})`: ").Select(M => M.Groups[1].Value).Take(2), Is.EqualTo(new[] { "ca803a2", "9f11240" }), "the current classification first, §GY's kept");
             Assert.That(Assessment, Does.Contain("**Superseded in part a ninth time** (2026-12-12, TD-90 resolved, record §GZ): PR #249 is merged and its post-merge CI #578 passed in both jobs at attempt 1."));
@@ -253,19 +257,22 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordGZ_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("(TD-01 to TD-90;").And.Contain("D191, D192, TD-89, candidate #245, TD-90; its evidence: records §GM to §GZ |")
-                .And.Contain("§GW (TD-89), §GX (candidate #245), §GY, §GZ (TD-90);").And.Contain("TD-89 (resolved, §GX); D191 (§GU); TD-90 (resolved, §GZ);")
-                .And.Contain("TD-89; candidate #245; TD-90) |").And.Contain("| records §GM to §GZ (each named")
-                .And.Contain("New records take the next free label: decisions D193, technical debt TD-91, open questions #68, validation records §HA, §HB and so on"));
+            // (§GZ's rows, moved unchanged to §HA; since §HA they name §HA and D193)
+            Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("D191, D192, TD-89, candidate #245, TD-90; its evidence: records §GM to §GZ |"));
+            Assert.That(PublicationTests.MovedHA("The router's task routing: `v0.6.1`"), Does.Contain("| records §GM to §GZ (each named"));
+            Assert.That(Router, Does.Contain("(TD-01 to TD-90;").And.Contain("D191, D192, TD-89, candidate #245, TD-90, D193; its evidence: records §GM to §HA |")
+                .And.Contain("§GW (TD-89), §GX (candidate #245), §GY, §GZ (TD-90), §HA (D193);").And.Contain("TD-89 (resolved, §GX); D191 (§GU); TD-90 (resolved, §GZ);")
+                .And.Contain("TD-89; candidate #245; TD-90) |").And.Contain("| records §GM to §HA (each named")
+                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HB, §HC and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GZ in `validation/`").And.Contain("TD-01 to TD-90; open questions #1 to #67;").And.Contain("A new record takes the next free label: §HA, §HB and so on; D193; R9; TD-91;")
+            Assert.That(History, Does.Contain("§BA to §HA in `validation/`").And.Contain("TD-01 to TD-90; open questions #1 to #67;").And.Contain("A new record takes the next free label: §HB, §HC and so on; D194; R9; TD-91;")
                 .And.Contain("| §GZ, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
-                .And.Contain("§GZ (TD-90 resolved, with PR #249's completion and its post-merge CI #578, 2026-12-12) follows §GY; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GZ. TD-90 resolved: PR #249's completion, its post-merge CI #578 and the release's readiness\n").And.Not.Contain("\n### HA."));
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D193").And.Not.Contain("| D193 |"), "the resolution takes no decision");
+                .And.Contain("§GZ (TD-90 resolved, with PR #249's completion and its post-merge CI #578, 2026-12-12) follows §GY;"));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GZ. TD-90 resolved: PR #249's completion, its post-merge CI #578 and the release's readiness\n").And.Not.Contain("\n### HB."));
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D194").And.Not.Contain("| D194 |"), "the resolution takes no decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Debt(), Does.Not.Contain("| TD-91 |"), "no new item");
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HA or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HB or later"));
         }
 
         // ---- the core ----
@@ -278,20 +285,20 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_850), "at least the margin §GS left (3,850)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             string Record_ = Record();
             string First = Record_.Split('\n').Single(L => L.StartsWith("**The core's headroom, first** [V]:", StringComparison.Ordinal));
             Assert.That(First, Does.Contain("At `ca803a2` the core was 122,145 characters (`CLAUDE.md` 44,915, the router 50,285, `current-state.md` 26,945): 3,855 below the tests' cap of 126,000"));
             string After = Record_.Split('\n').Single(L => L.StartsWith("**The core's headroom, after** [V]:", StringComparison.Ordinal));
-            Assert.That(After, Does.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+            // (until §HA the core as it stood then; §HA changed it, V061Candidate245AcceptanceTests)
+            Assert.That(After, Does.Contain("is 122,145 after it (44,915, 50,294 and 26,936)")
+                .And.Contain("3,855 below the tests' cap of 126,000, 7,855 below the policy's warning at 130,000 and 17,855 below its limit of 140,000"));
             // the blocks it moved first are the text it says, each with its line, bytes and SHA-256 as it stood at ca803a2
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(10), "§GZ holds five blocks of the current state and five rows of the router");
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(5));
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./README\.md`, the router\*\* \(").Count, Is.EqualTo(5));
             Assert.That(PublicationTests.MovedGZ("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §GY: 7,846 tests (6,006 unit, 880 GUI, 960 web;"));
             Assert.That(PublicationTests.MovedGZ("The router's maintenance: the next labels"), Does.Contain("validation records §GZ, §HA and so on"));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|this line's former text): [^\n]*§GZ\b", Loose).Count, Is.GreaterThanOrEqualTo(3), "each rewritten place names §GZ");
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|this line's former text): [^\n]*§(GZ|HA)\b", Loose).Count, Is.GreaterThanOrEqualTo(3), "each rewritten place names §GZ or, since, a later record");
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md")), Is.LessThan(250_000));
         }
 

@@ -162,7 +162,8 @@ namespace CampertronUnitTests.function.Base
             string Authorized = PublicationTests.MovedGS("Roadmap position: authorized now").Split('\n')[0];
             Assert.That(Authorized, Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-10 UTC, after Microsoft 365 Copilot accepted PR #241): the README's table of interfaces and `v0.6.1`'s readiness revalidation alone, with their tests, documents, record §GR, checks, merge, post-merge check and cleanup; then stop before a new candidate's dispatch."));
             Assert.That(Regex.IsMatch(Authorized.Replace("then stop before a new candidate's dispatch.", string.Empty, StringComparison.Ordinal), @"\b(tag|publication|publish|GHCR|candidate|dispatch|deploy\w*)\b", Loose), Is.False, "the authorized line names the revalidation only");
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
+            // (the line as it stood until §HA, moved unchanged there; since §HA one dispatch is authorized, V061Candidate245AcceptanceTests)
+            string NotAuthorized = PublicationTests.MovedHA("Roadmap position: authorized now").Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
             // ("a candidate," until §GT; since it "another candidate,", beside candidate #242 accepted)
             foreach (string Closed in new[] { "another candidate,", "a manual dispatch", "a rerun", "a tag", "a release", "a publication", "a GHCR tag's move", "a site change or deployment", "a change of `campertron-unraid`",
                 "of the Unraid server, of the portal or of the GitHub App", "Validate or Scan", "a submission", "a forum post", "`v0.7.0` or later work and an announcement" })
@@ -178,7 +179,8 @@ namespace CampertronUnitTests.function.Base
             string Changes = Part(Now, "Changes on `master` since `v0.6.0`");
             Assert.That(Changes, Does.Contain("PR #241 (`facffbb`, merged as `1ab5632`); §GQ.")
                 .And.Contain("- **`v0.6.1`'s readiness revalidated after D189** (no new decision; the README's table of interfaces, the readiness, the notes' draft and the candidate plan, PR #241's completion; documents and tests): PR #242 (`d973994`, merged as `403966f`); §GR.")
-                .And.Contain("PR #248's in §GY; PR #249's in §GZ; PR #250's is owed to the next record."));
+                .And.Contain("PR #249's in §GZ; PR #250's in §HA; PR #251's is owed to the next record."));
+            Assert.That(PublicationTests.MovedHA("§Changes on `master` since `v0.6.0`: the line of PR #250 and the merges line"), Does.Contain("PR #248's in §GY; PR #249's in §GZ; PR #250's is owed to the next record."), "until §HA");
             Assert.That(PublicationTests.MovedGY("§Changes on `master` since `v0.6.0`: the line of PR #248 and the merges line"), Does.Contain("PR #246's in §GW; PR #247's in §GX; PR #248's is owed to the next record."));
             Assert.That(PublicationTests.MovedGZ("§Changes on `master` since `v0.6.0`: the line of PR #249 and the merges line"), Does.Contain("PR #247's in §GX; PR #248's in §GY; PR #249's is owed to the next record."), "until §GZ");
             Assert.That(PublicationTests.MovedGX("§Changes on `master` since `v0.6.0`: the line of PR #247 and the merges line"), Does.Contain("PR #245's in §GV; PR #246's in §GW; PR #247's is owed to the next record."));
@@ -204,13 +206,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGV("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GU |"), "until §GV");
             Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GW |"), "until §GX");
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GY |"), "until §GZ");
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §GZ |").And.Contain("its library, adapters and readiness; D189's Send step; its revalidation; candidate #242; D191; D192; TD-89; candidate #245; TD-90)")
-                .And.Contain("New records take the next free label: decisions D193, technical debt TD-91, open questions #68, validation records §HA, §HB and so on"));
+            Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GZ |"), "until §HA");
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §HA |").And.Contain("its library, adapters and readiness; D189's Send step; its revalidation; candidate #242; D191; D192; TD-89; candidate #245; TD-90)")
+                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HB, §HC and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GZ in `validation/`").And.Contain("A new record takes the next free label: §HA, §HB and so on; D193;")
+            Assert.That(History, Does.Contain("§BA to §HA in `validation/`").And.Contain("A new record takes the next free label: §HB, §HC and so on; D194;")
                 .And.Contain("| §GR, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-10 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GU."));
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D193").And.Not.Contain("| D193 |"), "the revalidation takes no decision (since §GV D192 is the last)");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D194").And.Not.Contain("| D194 |"), "the revalidation takes no decision (since §GV D192 is the last)");
         }
 
         // ---- record §GR ----
