@@ -57,7 +57,7 @@ What counts as a stay depends on **Stay at one campsite without moving (`stayAtO
 | not checked (`false`, or the key missing) | A stay when **every night has at least one open campsite** that passes your filters. Different campsites may cover different nights, so the stay is marked **"May require changing campsites between nights."** |
 | checked (`true`) | Only stays where **one campsite is open every night**. |
 
-<img src="ss20.png" width="787" alt="The desktop app's search form in the dark theme: Consecutive nights (consecutiveDays) set to 3 with its hint, the unchecked box Stay at one campsite without moving (stayAtOneCampsite) with its explanation, and People (totalHumans) set to 2">
+<img src="ss20.png" width="787" alt="The desktop app's search form in the dark theme: Consecutive nights set to 3 with its hint, the unchecked box Stay at one campsite without moving with its explanation, and People set to 2">
 
 For example, with 3 consecutive nights from Friday to Sunday night, where site A003 is open on Friday and Saturday and site A005 on Saturday and Sunday:
 

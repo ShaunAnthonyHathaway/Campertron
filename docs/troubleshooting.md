@@ -124,7 +124,7 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 **Transfers**
 
 - An import that is interrupted by a crash or a power cut leaves each file complete, old or new, but nothing repairs the set afterwards. The backup folder helps you put it right by hand.
-- Between two computers, Beam was tested only with Linux and Windows; not with macOS, two Linux or two Windows computers, a router between networks, a VPN or a container receiving from another computer.
+- Between two computers, Beam was tested only with Linux and Windows, and by receiving from another computer into a container on an Unraid server; not with macOS, two Linux or two Windows computers, a router between networks or a VPN.
 - In a container, Campertron can't see which host port is mapped to its Beam port and doesn't test the address you give a receiver: a wrong one shows only when the sender can't connect.
 - The receiving computer's firewall must allow Beam's port; Campertron never changes a firewall.
 - Beam needs an IP address you type; it doesn't find receivers and doesn't use names.

@@ -150,4 +150,4 @@ A ping proves little either way: many firewalls don't answer one, and a firewall
 
 Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console as sender and receiver, on a local network. Each time the settings arrived, the receiver showed the preview, and the settings were applied only after the confirmation there. The sender was told only that they were delivered, and the receiver stopped listening afterwards.
 
-Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving from another computer (the release checks receive through a container's published port on one computer only). **Export and Import always work as the fallback.**
+In a container, the release checks receive through a published port on one computer, and by hand settings were received from another computer into a container on an Unraid server. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks and a VPN. **Export and Import always work as the fallback.**

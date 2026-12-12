@@ -1,6 +1,6 @@
 # Docker
 
-The console is published on the [GitHub Container Registry](https://github.com/ShaunAnthonyHathaway/Campertron/pkgs/container/campertronconsole) as `ghcr.io/shaunanthonyhathaway/campertronconsole`, for `linux/amd64` and `linux/arm64`. In the commands below, replace `<version>` with a published version, such as `0.6.0`.
+The console is published on the [GitHub Container Registry](https://github.com/ShaunAnthonyHathaway/Campertron/pkgs/container/campertronconsole) as `ghcr.io/shaunanthonyhathaway/campertronconsole`, for `linux/amd64` and `linux/arm64`. In the commands below, replace `<version>` with a published version, such as `0.6.1`.
 
 The container has two modes:
 
@@ -104,7 +104,7 @@ The receiver shows, and copies, only the address and the port you gave it. It ne
 
 The rest is Beam as everywhere: one transfer, a pairing code, at most ten minutes, and nothing is changed until you look at what arrived and confirm it. The interactive console in a container (started with `--interactive` and a terminal, `docker run -it`) asks for the same address and port.
 
-Keep the Beam port on your trusted home network, and never forward it from your router. Campertron publishes no port by itself and changes no firewall, router or container. A reverse proxy in front of the web UI doesn't carry Beam. The release checks receive by Beam through a published port on one computer only; between a container and another computer it was not part of the tests. If it doesn't work on your network, [export](transfer.md#export) a settings package and upload it in the web UI instead.
+Keep the Beam port on your trusted home network, and never forward it from your router. Campertron publishes no port by itself and changes no firewall, router or container. A reverse proxy in front of the web UI doesn't carry Beam. The release checks receive by Beam through a published port on one computer only; by hand, settings were received from another computer into a container on an Unraid server. If it doesn't work on your network, [export](transfer.md#export) a settings package and upload it in the web UI instead.
 
 ## Stopping and restarting
 

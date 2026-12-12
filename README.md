@@ -12,7 +12,7 @@ Popular campgrounds are booked months ahead, but people cancel, and those openin
 
 It runs on Windows, macOS and Linux as a desktop app, in a terminal, in your web browser or as a Docker container. Campertron is free and open source (MIT license). It is not affiliated with Recreation.gov, and it doesn't book anything: you book on recreation.gov.
 
-> **Current release:** [Campertron 0.6.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
+> **Current release:** [Campertron 0.6.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
 
 ## What it does
 
@@ -148,10 +148,10 @@ docker run -d --name campertron \
   --volume ~/campertron/config:/config \
   --volume ~/campertron/cache:/cache \
   --publish 8790:8790 \
-  ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.0 --web
+  ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.1 --web
 ```
 
-Read the setup code with `docker logs campertron`. [The Docker guide](docs/docker.md) covers the folders and their permissions, Docker Compose, secrets, the health check, image tags, a Beam port (never published unless you publish it) and Unraid.
+Read the setup code with `docker logs campertron`. To receive settings by Beam in the container, also publish its Beam port, for example `--publish 8791:8791`, and keep it on your home network: the sender types this computer's address and that host port. [The Docker guide](docs/docker.md) covers the folders and their permissions, Docker Compose, secrets, the health check, image tags, [Beam in a container](docs/docker.md#beam-in-a-container) and Unraid.
 
 ## Platform support
 
@@ -162,11 +162,11 @@ Read the setup code with `docker logs campertron`. [The Docker guide](docs/docke
 | Windows ARM64, macOS (Intel and Apple silicon), Linux ARM64 | started natively | started natively |
 | Windows x86 (32-bit) | started as a 32-bit program on 64-bit Windows | started the same way |
 | Linux ARM (32-bit) | emulated only | built, not started |
-| Container images (`linux/amd64`, `linux/arm64`) | started; the web UI answers | not applicable |
+| Container images (`linux/amd64`, `linux/arm64`) | started; the web UI answers and receives settings by Beam once | not applicable |
 
 The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. This is compatibility evidence, not native-hardware testing.
 
-"Started" means the release checks start the program, check its answers and stop it; they don't sign in, search or send notifications there. [Platform support](docs/platforms.md) has the details.
+"Started" means the release checks start the program, check its answers and stop it; they don't search or send notifications there, and they sign in only in the container images, to receive by Beam. [Platform support](docs/platforms.md) has the details.
 
 ## Important limitations
 
@@ -174,7 +174,7 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - It relies on recreation.gov's public data, which can change at any time, and on a copy of the campground list that gets older until you refresh it.
 - The web UI has one password and no HTTPS of its own.
 - The desktop app and the interactive console monitor only while they are open; for monitoring around the clock use the web UI, the classic console or the container.
-- Beam needs an IP address you type and a firewall that lets the receiver accept its port. Between two computers it was tested only with Linux and Windows: not with macOS, across a router or VPN, or with a container.
+- Beam needs an IP address you type and a firewall that lets the receiver accept its port; in a container, a published port. Between two computers it was tested with Linux and Windows, and by receiving from another computer into a container on an Unraid server: not with macOS or across a router or VPN.
 - Email and ntfy are the only notifications.
 - The programs aren't code-signed, the macOS programs aren't notarized, and there are no installers.
 
