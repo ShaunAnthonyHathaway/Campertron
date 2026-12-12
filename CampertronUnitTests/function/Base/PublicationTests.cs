@@ -137,6 +137,8 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHB() => Record("hb_v0.6.1.md", "HB");
         // PR #252's completion, and v0.6.1's README publication-time edits (G10's README part) with four screenshots recaptured
         internal static string RecordHC() => Record("hb_v0.6.1.md", "HC");
+        // PR #253's completion, and the site's update for the published v0.6.1 (G10's site part) with three screenshots copied
+        internal static string RecordHD() => Record("hb_v0.6.1.md", "HD");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -184,6 +186,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHA(string Title) => Moved(RecordHA(), "§HA", Title);
         internal static string MovedHB(string Title) => Moved(RecordHB(), "§HB", Title);
         internal static string MovedHC(string Title) => Moved(RecordHC(), "§HC", Title);
+        internal static string MovedHD(string Title) => Moved(RecordHD(), "§HD", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -484,13 +487,13 @@ namespace CampertronUnitTests.function.Base
         // ---- the website ----
 
         [Test]
-        public void TheSite_NamesV060_AndItsUpdateIsDeployed_WithOnlyTheUnraidMilestonesRecordsAuthorized()
+        public void TheSite_NamesV061_AndItsEarlierUpdatesAreDeployed_WithOnlyTheUnraidMilestonesRecordsAuthorized()
         {
             // D170: the site names the current published release and no other version (an address such as 127.0.0.1 is none);
-            // since §GJ v0.6.0, after v0.5.0 (§FZ) and v0.4.0 (§FN); WebsiteTests reads where it names it
+            // since §HD v0.6.1, after v0.6.0 (§GJ), v0.5.0 (§FZ) and v0.4.0 (§FN); WebsiteTests reads where it names it
             List<string> Versions = Matches(SiteTexts().Select(T => (T.Name, Regex.Replace(T.Text, @"\b\d{1,3}(\.\d{1,3}){3}\b", " "))), @"\bv?\d+\.\d+\.\d+\b|\bversion \d", Loose);
-            Assert.That(Versions.Where(V => !V.EndsWith(": 0.6.0", StringComparison.Ordinal) && !V.EndsWith(": v0.6.0", StringComparison.Ordinal)), Is.Empty,
-                "the site names no version but 0.6.0 (D170):\n" + string.Join("\n", Versions));
+            Assert.That(Versions.Where(V => !V.EndsWith(": 0.6.1", StringComparison.Ordinal) && !V.EndsWith(": v0.6.1", StringComparison.Ordinal)), Is.Empty,
+                "the site names no version but 0.6.1 (D170):\n" + string.Join("\n", Versions));
             Assert.That(Versions, Is.Not.Empty, "the site names the release it was written for");
             // the list of the changes between v0.5.0 and v0.6.0, as the current state kept it until the publication, moved to §GG:
             // since §GA the site's deployment is recorded; since §GE v0.6.0's PR 4 has its identities and the candidate's records
@@ -621,8 +624,10 @@ namespace CampertronUnitTests.function.Base
             // dispatch, its validation, builds and records, moved to §GY; from §GY until §GZ TD-90's tests-only correction alone, moved
             // to §GZ; from §GZ until §HA TD-90's final record alone, moved to §HA; from §HA until §HB D193's records and one pre-tag dry
             // run, moved to §HB; from §HB until §HC the maintainer's G8: the tag, its publication, its verification and these records,
-            // moved to §HC; since §HC the maintainer's G10: the README's edits, with the guides, screenshots and records they need)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's G10 instruction of 2026-12-12 UTC): the README's publication-time edits for the published `v0.6.1`,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // moved to §HC; from §HC until §HD the maintainer's G10: the README's edits, with the guides, screenshots and records they
+            // need, moved to §HD; since §HD the maintainer's G10 website instruction: the site's update and its deployment)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the site's update for the published `v0.6.1` (G10's site part),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHD("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G10 instruction of 2026-12-12 UTC): the README's publication-time edits for the published `v0.6.1`,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHC("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G8 instruction of 2026-12-12 UTC): the tag `v0.6.1` on `72b4f3d`, pushed once,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHB("Roadmap position: authorized now, not authorized and next"), Does.Contain("D193's records (§HA) and their merge, then one pre-tag dry run (G7) on it and its checks;").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHA("Roadmap position: authorized now"), Does.Contain("TD-90's final record (§GZ) alone,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -1674,9 +1679,10 @@ namespace CampertronUnitTests.function.Base
             byte[] Shot = File.ReadAllBytes(DocumentationTests.Repo("docs", "ss18.png"));
             Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Shot)), Is.EqualTo(Ss18HC).And.Not.EqualTo(Ss18).And.Not.EqualTo(Ss18Former), "docs/ss18.png is §HC's recapture");
             Assert.That(PngSize(Shot), Is.EqualTo((1574, 1424)), "phase 25's size and cut");
-            // (the site's copy stayed the former image until the site's update; since it, §GJ, it is §GH's recapture: WebsiteTests)
-            Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(DocumentationTests.Repo("site", "img", "ss18.png")))), Is.EqualTo(Ss18),
-                "since the site's update (§GJ) the site's copy is §GH's recapture");
+            // (the site's copy stayed the former image until the site's update; from it, §GJ, to the site's update for 0.6.1, §HD, it
+            // was §GH's recapture, and since §HD it is §HC's, the README's again: WebsiteTests)
+            Assert.That(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(DocumentationTests.Repo("site", "img", "ss18.png")))), Is.EqualTo(Ss18HC),
+                "since the site's update for 0.6.1 (§HD) the site's copy is §HC's recapture");
             foreach ((string Name, string Text, string Src) in new[] { ("README.md", Read("README.md"), "docs/ss18.png"), ("docs/desktop.md", Read("docs", "desktop.md"), "ss18.png") })
             {
                 Match Img = Regex.Match(Text, @"<img src=""" + Regex.Escape(Src) + @""" width=""787"" alt=""([^""]+)"">");

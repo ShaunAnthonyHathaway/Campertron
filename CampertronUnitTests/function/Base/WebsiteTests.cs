@@ -5,8 +5,8 @@ using CampertronLibrary.function.Base;
 
 namespace CampertronUnitTests.function.Base
 {
-    // The campertron.com landing page (site/) after v0.4.0's publication (D170, record §FN), since §FZ after v0.5.0's and since
-    // §GJ after v0.6.0's, read as files of the repository.
+    // The campertron.com landing page (site/) after v0.4.0's publication (D170, record §FN), since §FZ after v0.5.0's, since §GJ
+    // after v0.6.0's and since §HD after v0.6.1's, read as files of the repository.
     // What is checked is what a visitor would be misled by, not how the page is laid out: the current release and its stable
     // links, each interface as the product has it, consecutive stays in the product's words, Beam as it is and as far as it was
     // tested, the receiving computer's firewall without a firewall turned off, the web UI's network facts, no signature,
@@ -19,11 +19,13 @@ namespace CampertronUnitTests.function.Base
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
         private const string Repository = "https://github.com/ShaunAnthonyHathaway/Campertron";
-        // the release the site describes: v0.6.0 since its own, separately approved update (§GJ; D87, D170), before it v0.5.0
-        // (§FZ), whose page is the one this page differs from only by the version, and v0.4.0 (§FN)
-        private const string PublishedVersion = "0.6.0";
-        private const string EarlierVersion = "0.5.0";
+        // the release the site describes: v0.6.1 since its own, separately approved update (§HD; D87, D170), before it v0.6.0
+        // (§GJ), whose page is the one this page differs from only by the version and three sentences, v0.5.0 (§FZ) and v0.4.0 (§FN)
+        private const string PublishedVersion = "0.6.1";
+        private const string EarlierVersion = "0.6.0";
         private const string Release = Repository + "/releases/tag/v" + PublishedVersion;
+        // v0.6.0's release page, which the site named from §GJ to §HD and §GJ and §GK record
+        private const string V060Release = Repository + "/releases/tag/v" + EarlierVersion;
         private const string Releases = Repository + "/releases";
         private const string Documents = Repository + "/blob/master/";
         private const string Site_ = "https://campertron.com/";
@@ -142,17 +144,39 @@ namespace CampertronUnitTests.function.Base
             Assert.That(VersionsIn("v0.5.0-beta.1"), Does.Contain("0.5.0"));
         }
 
-        // ---- the site's update for the published v0.6.0 (record §GJ; before it v0.5.0's, §FZ) ----
+        // ---- the site's update for the published v0.6.1 (record §HD; before it v0.6.0's, §GJ, and v0.5.0's, §FZ) ----
 
-        // site/index.html as v0.5.0's update made it and Pages run #4 deployed it (§FZ, §GA; before it D170's, bacb4423…, §FN,
-        // §FO), and every other file of site/ then but ss18; the update for v0.6.0 changed the page's version and the site's copy
-        // of ss18, nothing else (the update for v0.5.0 changed the version only)
+        // site/index.html as v0.6.0's update made it and Pages run #5 deployed it (§GJ, §GK); the update for v0.6.1 changed the
+        // page's version, the three sentences below and the site's copies of ss14, ss18 and ss21, nothing else (the update for
+        // v0.6.0 changed the version and ss18; the update for v0.5.0 the version only)
+        private const string V060PageSha256 = "62dd1170e2988b262b549b7ecc18fd66e816869abc04a7d4862a8f2687912616";
+        // site/index.html as v0.5.0's update made it and Pages run #4 deployed it (§FZ, §GA; before it D170's, bacb4423…, §FN, §FO)
         private const string EarlierPageSha256 = "f279d0b1682149b3705c49d16d3e4b316e5430e646412aa319e07ec69d0fbf5d";
         // the page before §FZ's update, which named 0.4.0
         private const string V040PageSha256 = "bacb4423459155debebf7c09fff56b8c68a1a9a8ee48d87bc65f0f867f058607";
-        // the site's copy of ss18: since §GJ the README's recapture (§GH) byte for byte; until it phase 25's file (§FH)
+        // the site's copy of ss18 from §GJ to §HD: the README's recapture of §GH byte for byte; until §GJ phase 25's file (§FH)
         private const string Ss18 = "c376bcfcffa2bcda97e73ff0f38b227a0605e548ac1c0094331b0572de25ffc0";
         private const string Ss18Former = "6234c3454883734bf176df5b641ec5cb7374262d1a7459578be6c7babf31aa3b";
+        // the site's copies the update for v0.6.1 replaced by the README's recaptures of §HC: the files Pages run #5 served
+        private static readonly Dictionary<string, string> FormerCopies = new()
+        {
+            ["ss14.png"] = "5f270ba7402f4660e33f8ee06e92797aa9a2091a021e82089a235ef8a683343d",
+            ["ss18.png"] = Ss18,
+            ["ss21.png"] = "555f7722cd7095257122b46905492c2817af621ff7b87332730c07ccd905d876",
+        };
+        // the three sentences the update for v0.6.1 changed, each as the page had it and as it has it: the Docker card names the
+        // web UI's port and the Beam port to publish only to receive (D188); Beam's evidence says what was done in a container
+        // (the release checks' receive and the receive by hand, as the published notes say it, without naming the server's
+        // system, which the site never names); and the release checks sign in only in the container images, to receive by Beam
+        internal static readonly (string Before, string After)[] SentencesOfTheUpdate =
+        {
+            (@"It monitors unattended, or runs the web UI with <code class=""nowrap"">--web</code>. Your settings stay in a folder you mount at <code>/config</code>, beside one for <code>/cache</code>, and only the ports you publish are reachable: no Beam port is published unless you publish it yourself.</p>",
+             @"It monitors unattended, or runs the web UI with <code class=""nowrap"">--web</code> on port 8790. Your settings stay in a folder you mount at <code>/config</code>, beside one for <code>/cache</code>, and only the ports you publish are reachable: no Beam port is published unless you publish it yourself. To receive settings by Beam in the container, also publish its Beam port, normally 8791, and keep it on your home network.</p>"),
+            ("Not tested: Beam on macOS with another computer, Campertron in a container on Windows, a container receiving through a published port, a router between two networks, or a VPN.",
+             "In a container, the release checks receive through a published port on one computer, and by hand settings were received from another computer into a container on a Linux server. Not tested: Beam on macOS with another computer, Campertron in a container on Windows, a router between two networks, or a VPN."),
+            ("check their answers and stop them; they don't sign in, search or send notifications there.",
+             "check their answers and stop them; they don't search or send notifications there, and they sign in only in the container images, to receive by Beam."),
+        };
         private static readonly (string File, string Sha256)[] UnchangedFiles =
         {
             ("404.html", "297fe7523ffabc9dcb5eeda3fcd2b03805a56839f8af8fceb019c8255973073e"),
@@ -160,10 +184,8 @@ namespace CampertronUnitTests.function.Base
             ("favicon.png", "170764b32db92c2d3927d79118c64295570bb4f0f2aa9602a3926fe5037d20ed"),
             ("img/icon.svg", "0aaeaebc4a5d75c88f114d6433fcf167c2ff1c47a8cbcf6de2f0c3a4a5609bdb"),
             ("img/logo.jpg", "60f58d6c67fd103c90c972972c3a89d9f24c35ff4f815147ca6eb058aa78f2dd"),
-            ("img/ss14.png", "5f270ba7402f4660e33f8ee06e92797aa9a2091a021e82089a235ef8a683343d"),
             ("img/ss17.png", "841a79e7cd20b8d8b922db027e9ba20efe593875b61111e09c591470549b3249"),
             ("img/ss19.png", "3815777293877abb32cb924e08c96ae95ca331f9a9701c00551cd2463673ae9b"),
-            ("img/ss21.png", "555f7722cd7095257122b46905492c2817af621ff7b87332730c07ccd905d876"),
             ("style.css", "0c295a897c26b75227059e1a781ca08b1d1659ecd281142b5d98087adf8af8d5"),
         };
 
@@ -173,11 +195,12 @@ namespace CampertronUnitTests.function.Base
                 @"<a class=""button button-primary""[^>]*>.*?</a>", " ", RegexOptions.Singleline);
 
         // D170: the version only in the hero's current-release line and the download buttons, each leading to the release's own
-        // page; the title, the metadata, the canonical address and the general copy name none; and the update changed nothing but
-        // the version and ss18: the page is v0.5.0's with the version replaced, the site's ss18 is the README's recapture byte for
-        // byte, and every other file of site/ is the one deployed before
+        // page; the title, the metadata, the canonical address and the general copy name none; and the update for v0.6.1 changed
+        // nothing but the version, three sentences and three screenshots: the page is v0.6.0's with the version and those
+        // sentences replaced, the site's ss14, ss18 and ss21 are the README's recaptures byte for byte, and every other file of
+        // site/ is the one deployed before
         [Test]
-        public void TheSite_NamesTheVersionOnlyInItsCurrentReleaseLineAndDownloadButtons_AndTheUpdateChangedNothingElseButSs18()
+        public void TheSite_NamesTheVersionOnlyInItsCurrentReleaseLineAndDownloadButtons_AndTheUpdateChangedOnlyThreeSentencesAndThreeScreenshots()
         {
             string Html = Page();
             Assert.That(Regex.Matches(Html, @"<p class=""release"">.*?</p>", RegexOptions.Singleline).Select(M => M.Value),
@@ -190,18 +213,29 @@ namespace CampertronUnitTests.function.Base
             // the one other link to the release's page is the download guide's "current release on GitHub", whose words name no version
             Assert.That(Links(Rest).Where(L => L.Href == Release).Select(L => L.Text), Is.EqualTo(new[] { "current release on GitHub" }));
             Assert.That(Links(Html).Where(L => L.Href == Releases).Select(L => L.Text), Is.EqualTo(new[] { "All releases" }), "All releases stays, to the Releases page");
-            // the update: v0.5.0's page with its version replaced, byte for byte, ss18 the README's, and every other file as it was
+            // the update: v0.6.0's page with its version and three sentences replaced, byte for byte, ss14, ss18 and ss21 the
+            // README's, and every other file as it was
             string Earlier = Html.Replace("/releases/tag/v" + PublishedVersion, "/releases/tag/v" + EarlierVersion).Replace("Campertron " + PublishedVersion + "<", "Campertron " + EarlierVersion + "<");
-            Assert.That(System.Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Earlier))).ToLowerInvariant(), Is.EqualTo(EarlierPageSha256),
-                "the page differs from v0.5.0's only by its version");
+            foreach ((string Before, string After) in SentencesOfTheUpdate)
+            {
+                Assert.That(Regex.Matches(Earlier, Regex.Escape(After)).Count, Is.EqualTo(1), "the page has the sentence once: " + After);
+                Earlier = Earlier.Replace(After, Before);
+            }
+            Assert.That(System.Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Earlier))).ToLowerInvariant(), Is.EqualTo(V060PageSha256),
+                "the page differs from v0.6.0's only by its version and the three sentences");
             string[] Files = Directory.GetFiles(DocumentationTests.Repo("site"), "*", SearchOption.AllDirectories)
                 .Select(F => Path.GetRelativePath(DocumentationTests.Repo("site"), F).Replace('\\', '/')).OrderBy(F => F, StringComparer.Ordinal).ToArray();
-            Assert.That(Files, Is.EqualTo(UnchangedFiles.Select(F => F.File).Append("index.html").Append("img/ss18.png").OrderBy(F => F, StringComparer.Ordinal)), "the site's files: none added or removed");
-            byte[] Shot = File.ReadAllBytes(DocumentationTests.Repo("site", "img", "ss18.png"));
-            Assert.That(System.Convert.ToHexString(SHA256.HashData(Shot)).ToLowerInvariant(), Is.EqualTo(Ss18).And.Not.EqualTo(Ss18Former), "site/img/ss18.png is the recapture, not phase 25's file");
-            // (from §GJ to §HC the README's docs/ss18.png byte for byte; since the README's edits for the published 0.6.1, §HC, the
-            // README's is a later recapture and the site keeps §GH's until its own update)
-            Assert.That(Shot, Is.Not.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", "ss18.png"))), "site/img/ss18.png is §GH's recapture; the README's is §HC's");
+            Assert.That(Files, Is.EqualTo(UnchangedFiles.Select(F => F.File).Concat(new[] { "index.html", "img/ss14.png", "img/ss18.png", "img/ss21.png" }).OrderBy(F => F, StringComparer.Ordinal)),
+                "the site's files: none added or removed");
+            // (from §GJ to §HC the site's ss18 was the README's docs/ss18.png byte for byte; from §HC to §HD the README's ss14, ss18
+            // and ss21 were later recaptures and the site kept the files before them; since §HD the site's copies are the
+            // README's again, and never the files Pages run #5 served)
+            foreach ((string Shot, string Former) in FormerCopies)
+            {
+                byte[] Copy = File.ReadAllBytes(DocumentationTests.Repo("site", "img", Shot));
+                Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Shot))), "site/img/" + Shot + " is the README's recapture byte for byte");
+                Assert.That(System.Convert.ToHexString(SHA256.HashData(Copy)).ToLowerInvariant(), Is.Not.EqualTo(Former).And.Not.EqualTo(Ss18Former), "site/img/" + Shot + " is not the former copy");
+            }
             foreach ((string File_, string Sha256) in UnchangedFiles)
             {
                 Assert.That(System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(DocumentationTests.Repo(("site/" + File_).Split('/'))))).ToLowerInvariant(), Is.EqualTo(Sha256),
@@ -241,7 +275,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("e59ec8c7c1111f306d9f079d70b16aac0bebe77b").And.Contain("91bb99eefcf23edd455461cd2436c8cfc81288fd").And.Contain("9031ba05f70bec737ec5596e103903be69cc5f34")
                 .And.Contain("CI #523 (47720483181").And.Contain("CI #524 (47721558648"));
             Assert.That(Paragraph("**The site before** [V]"), Does.Contain("933bc45194066fc5179389c24e8b425bed2d5dfc").And.Contain(V040PageSha256).And.Contain("byte for byte"));
-            Assert.That(Paragraph("**The site's update** [V]"), Does.Contain("f279d0b1682149b3705c49d16d3e4b316e5430e646412aa319e07ec69d0fbf5d").And.Contain("`https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v" + EarlierVersion + "`")
+            Assert.That(Paragraph("**The site's update** [V]"), Does.Contain("f279d0b1682149b3705c49d16d3e4b316e5430e646412aa319e07ec69d0fbf5d").And.Contain("`https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.5.0`")
                 .And.Contain("\"All releases\"").And.Contain("never `/releases/latest`"));
             Assert.That(Line("**Owed**"), Does.Contain("Pages deployment").And.Contain("the next record (§GA)"));
             // nothing of the deployment is called done, nothing announced, and no Cloudflare, DNS, Pages or hosted setting changed
@@ -301,9 +335,9 @@ namespace CampertronUnitTests.function.Base
             // every version reference classified: the four places D170 allows, nothing historical, nothing else
             Assert.That(Paragraph("**The references to `v0.5.0`** [V]"), Does.Contain("Line 55").And.Contain("Line 57").And.Contain("Line 218").And.Contain("Line 221")
                 .And.Contain("no immutable historical reference"));
-            string PageSha256 = System.Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(DocumentationTests.Repo("site", "index.html")))).ToLowerInvariant();
-            Assert.That(Paragraph("**The site's update** [V]"), Does.Contain("`" + Release + "`").And.Contain("\"All releases\"").And.Contain("never `/releases/latest`")
-                .And.Contain(PageSha256).And.Contain(Ss18).And.Contain("1574×1424").And.Contain("209,434 bytes").And.Contain("byte for byte"));
+            // (the page §GJ made, which Pages run #5 deployed; since §HD the page is v0.6.1's)
+            Assert.That(Paragraph("**The site's update** [V]"), Does.Contain("`" + V060Release + "`").And.Contain("\"All releases\"").And.Contain("never `/releases/latest`")
+                .And.Contain(V060PageSha256).And.Contain(Ss18).And.Contain("1574×1424").And.Contain("209,434 bytes").And.Contain("byte for byte"));
             Assert.That(Line("**Owed**"), Does.Contain("Pages deployment").And.Contain("the next record (§GK)").And.Contain("the Unraid Community Applications milestone (D184)"));
             // nothing of the deployment is called done, nothing announced, no Unraid work, and no Cloudflare, DNS, Pages or hosted
             // setting changed
@@ -333,7 +367,8 @@ namespace CampertronUnitTests.function.Base
             // (from §HB until §HC the README and the site named v0.6.0 one release behind, their edits owed: G10, the merges up to §HA
             // the earlier ones; since §HC the README names v0.6.1 and the site still v0.6.0, its update owed, the merges up to §HB)
             Assert.That(PublicationTests.MovedHC("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("`site/` (§GJ; deployed and matched live, §GK) still name `v0.6.0` as the current release, one release behind since §HB").And.Contain("The earlier ones: §GF to §HA."));
-            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) still names `v0.6.0` and keeps its former copies of `ss14`, `ss18` and `ss21`").And.Contain("The earlier ones: §GF to §HB."));
+            // (from §HC until §HD; since §HD the site names v0.6.1, its deployment owed to the record after §HD: V061WebsiteTests)
+            Assert.That(PublicationTests.MovedHD("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("`site/` (§GJ; deployed and matched live, §GK) still names `v0.6.0` and keeps its former copies of `ss14`, `ss18` and `ss21`").And.Contain("The earlier ones: §GF to §HB."));
             Assert.That(PublicationTests.ChangesSinceV060UntilHB(), Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GY."), "since §GX the merges recorded up to §GV are the earlier ones; since §GY up to §GW; since §GZ up to §GX; from §HA until §HB up to §GY");
             Assert.That(PublicationTests.MovedGZ("§Changes on `master` since `v0.6.0`: the line of PR #249 and the merges line"), Does.Contain("The earlier ones: §GF to §GW."), "from §GY until §GZ, up to §GW");
             Assert.That(PublicationTests.MovedGX("§Changes on `master` since `v0.6.0`: the line of PR #247 and the merges line"), Does.Contain("The earlier ones: §GF to §GU."), "from §GV until §GX, up to §GU");
@@ -363,8 +398,11 @@ namespace CampertronUnitTests.function.Base
                 @"\bguided setup\b", @"\bMonitoring while the window is open\b", @"\bexport, import or beam\b" }),
             ("Web UI", "docs/web-ui.md", new[] { @"\bCampertronConsole\b", @"--web\b", @"\bpassword\b", @"\bsettings and searches\b", @"\bresults\b", @"\bMonitoring\b",
                 @"\bguided setup\b", @"\bexport, import or beam\b", @"\bwhere it listens\b" }),
-            ("Docker", "docs/docker.md", new[] { @"ghcr\.io/shaunanthonyhathaway/campertronconsole\b", @"--web\b", @"/config\b", @"\bonly the ports you publish\b",
-                @"\bno Beam port is published unless you publish it yourself\b" }),
+            // (since §HD, v0.6.1's container Beam receive: the web UI's port 8790, and the Beam port, normally 8791, published only
+            // to receive and kept on the home network)
+            ("Docker", "docs/docker.md", new[] { @"ghcr\.io/shaunanthonyhathaway/campertronconsole\b", @"--web on port 8790\b", @"/config\b", @"\bonly the ports you publish\b",
+                @"\bno Beam port is published unless you publish it yourself\b", @"\bTo receive settings by Beam in the container, also publish its Beam port, normally 8791, and keep it on your home network\.",
+                @"(?s)\A(?!.*\bforward)" }),
         };
 
         [Test]
@@ -434,7 +472,18 @@ namespace CampertronUnitTests.function.Base
             Says(Tested, "the evidence", @"\ba Linux computer and a Windows computer\b", @"\bin both directions\b",
                 @"\bevery pairing of the interactive console, the desktop app and the web UI as sender and receiver\b");
             string NotTested = Sentences.Single(S => S.StartsWith("Not tested:", StringComparison.Ordinal));
-            Says(NotTested, "what was not tested", @"\bmacOS\b", @"\bcontainer on Windows\b", @"\bpublished port\b", @"\brouter\b", @"\bVPN\b");
+            Says(NotTested, "what was not tested", @"\bmacOS\b", @"\bcontainer on Windows\b", @"\brouter\b", @"\bVPN\b");
+            // since §HD (v0.6.1) a container's receive through a published port is no longer untested: the release checks run it on
+            // one computer, and by hand settings were received from another computer into a container (on an Unraid server, the
+            // published notes say; the site names the server's system only as Linux, because it never names Unraid). Nothing
+            // says a send from a container was tried.
+            Assert.That(NotTested, Does.Not.Contain("published port").And.Not.Contain("receiving"), "a container's receive is no longer untested");
+            string Container = Sentences.Single(S => S.StartsWith("In a container,", StringComparison.Ordinal));
+            Assert.That(Container, Is.EqualTo("In a container, the release checks receive through a published port on one computer, and by hand settings were received from another computer into a container on a Linux server."));
+            Assert.That(Read(".github", "release-notes", "v0.6.1.md"), Does.Contain("received settings by Beam from another computer into a test container on an Unraid server"), "the published notes' evidence, which the sentence follows");
+            const string SendTried = @"\b(?:send(?:ing|s)?|sent)\b[^.\n]{0,60}?\bfrom (?:a|the|inside a|inside the) container\b[^.\n]*\b(?:tested|tried|worked)\b|\b(?:tested|tried)\b[^.\n]*\b(?:send(?:ing|s)?|sent)\b[^.\n]{0,60}?\bfrom (?:a|the|inside a|inside the) container\b";
+            Assert.That(Regex.Matches(Readable(Page()), SendTried, Loose).Select(M => M.Value), Is.Empty, "no send from a container is claimed tried");
+            Assert.That(Regex.IsMatch("Sending settings from a container was tested by hand too.", SendTried, Loose), Is.True, "the check sees the claim");
             Says(Beam, "the fallback", @"\bExport and Import always work as the fallback\b");
             // macOS's limit is said where the platforms are, too
             Says(Visible(Section(Page(), "platforms")), "the platforms", @"\bOn macOS only those release checks ran\b", @"\bno screen reader\b");
@@ -558,17 +607,8 @@ namespace CampertronUnitTests.function.Base
             return (Big(16), Big(20), Chunks);
         }
 
-        // the site's copies the README's files had before §HC, the README's edits for the published 0.6.1, which recaptured them;
-        // the site keeps them until its own update for 0.6.1 (D87, D170)
-        private static readonly Dictionary<string, string> KeptUntilTheUpdate = new()
-        {
-            ["ss14.png"] = "5f270ba7402f4660e33f8ee06e92797aa9a2091a021e82089a235ef8a683343d",
-            ["ss18.png"] = Ss18,
-            ["ss21.png"] = "555f7722cd7095257122b46905492c2817af621ff7b87332730c07ccd905d876",
-        };
-
         [Test]
-        public void TheSite_ShowsTheReadmesScreenshots_ByteForByte_ButThreeUntilItsUpdate_WithTheirSizesAndDescriptions()
+        public void TheSite_ShowsTheReadmesCurrentScreenshots_ByteForByte_WithTheirSizesAndDescriptions()
         {
             string Html = Page();
             var Images = Regex.Matches(Html, @"<img\s([^>]*)>").Select(M => M.Groups[1].Value).ToList();
@@ -584,19 +624,9 @@ namespace CampertronUnitTests.function.Base
             {
                 byte[] Copy = File.ReadAllBytes(Path.Join(Folder, Src));
                 // (from the README's edits, §GH, to the site's update, §GJ, the site kept phase 25's ss18 while the README's was
-                // the recapture; from §GJ to §HC every copy was the README's; since §HC, until the site's update for 0.6.1, the
-                // site keeps the files of ss14, ss18 and ss21 the README showed before, and its other copies are the README's)
-                if (KeptUntilTheUpdate.TryGetValue(Src, out string? Kept))
-                {
-                    Assert.That(System.Convert.ToHexString(SHA256.HashData(Copy)).ToLowerInvariant(), Is.EqualTo(Kept), Src + ": the site's copy is the file before §HC");
-                    Assert.That(Copy, Is.Not.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + ": the README's file is recaptured, the site's copy not yet");
-                    Assert.That(PngInfo(Copy).Width, Is.EqualTo(PngInfo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))).Width), Src + ": the recapture keeps the width");
-                    Assert.That(PngInfo(Copy).Height, Is.EqualTo(PngInfo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))).Height), Src + ": and the height");
-                }
-                else
-                {
-                    Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + " is the README's file byte for byte");
-                }
+                // the recapture; from §GJ to §HC every copy was the README's; from §HC to the site's update for 0.6.1, §HD, the site
+                // kept the files of ss14, ss18 and ss21 the README showed before; since §HD every copy is the README's again)
+                Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + " is the README's file byte for byte");
                 (int Width, int Height, List<string> Chunks) = PngInfo(Copy);
                 Assert.That(Chunks.Distinct(), Is.EquivalentTo(new[] { "IHDR", "IDAT", "IEND" }), Src + " carries no metadata");
                 Assert.That(Regex.Match(Attributes, @"width=""(\d+)""").Groups[1].Value, Is.EqualTo(Width.ToString()), Src + "'s width");
@@ -829,7 +859,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Deployment 8407632477").And.Contain("commit `f1ba09c1d77ef570199dbc79c632e7896dfdf947`").And.Contain("`success` at 11:17:55 UTC").And.Contain("`https://campertron.com/`"));
             string LiveGk = string.Join("\n", Gk.SkipWhile(L => !L.StartsWith("**The live site** [V]", StringComparison.Ordinal)).TakeWhile(L => L.Length > 0));
             Assert.That(LiveGk, Does.Contain("all 12 files of the merged `site/` are served byte for byte").And.Contain("12 of 12").And.Contain("only in its four permitted places")
-                .And.Contain("`" + Release + "`").And.Contain("The \"All releases\" link is kept, nothing leads to `/releases/latest`").And.Contain("name no version")
+                .And.Contain("`" + V060Release + "`").And.Contain("The \"All releases\" link is kept, nothing leads to `/releases/latest`").And.Contain("name no version")
                 .And.Contain(Ss18).And.Contain("A missing page answers 404").And.Contain("redirect (301) to `https://campertron.com/`").And.Contain("no unexpected file was found")
                 .And.Contain("Cloudflare and DNS are unchanged within these inspection limits"));
             string PublishedGk = string.Join("\n", Gk.SkipWhile(L => !L.StartsWith("**The published state after its merge** [V]", StringComparison.Ordinal)).TakeWhile(L => L.Length > 0));
@@ -839,7 +869,11 @@ namespace CampertronUnitTests.function.Base
             // (since §GO the current state says it in one short sentence; the text it replaced is in §GO)
             // (until §HB, which moved the list; since §HB the site is one release behind, its edits owed: G10)
             Assert.That(PublicationTests.ChangesSinceV060UntilHB(), Does.Contain("`site/` (§GJ; deployed and matched live, §GK)").And.Contain("Website sync is met for every published release up to `v0.6.0` (PR #235, §GJ)."));
-            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK)").And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
+            // (until §HD the current state named §GK's deployment of the site; since §HD it names the site's update for v0.6.1, whose
+            // deployment is owed to the record after §HD, and the text it replaced is in §HD)
+            Assert.That(Current, Does.Contain("Since §HD `site/` names it too, in its four places,").And.Contain("its deployment's record is owed to the next record")
+                .And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
+            Assert.That(PublicationTests.MovedHD("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("`site/` (§GJ; deployed and matched live, §GK)"));
             Assert.That(PublicationTests.MovedGO("§Changes on `master` since `v0.6.0`: README and site, and Website sync"), Does.Contain("its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK)").And.Contain("PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s."));
         }
     }

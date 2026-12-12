@@ -361,19 +361,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.6.0");
             // since the README's publication-time edits for the published 0.6.1 (§HC) the README, the guides and the examples name
             // 0.6.0 nowhere (from §GH to §HC the README named it as the published release, in its note and its Docker command, and
-            // a guide and the examples page as the example of a published version); the site, since its own update (§GJ; D87,
-            // D170) and until its update for 0.6.1, names it only in its current-release line, its download buttons and its link
-            // to the current release (WebsiteTests reads them); nothing a user reads names the internal name Parity Sync
-            var Allowed = new Dictionary<string, string[]>
-            {
-                ["site/index.html"] = new[]
-                {
-                    "<p class=\"release\">Current release: <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">Campertron 0.6.0</a></p>",
-                    "<a class=\"button button-primary\" href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">Download Campertron 0.6.0</a>",
-                    "<p>Open the <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class=\"nowrap\">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>",
-                    "<a class=\"button button-primary\" href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">Download Campertron 0.6.0</a>",
-                },
-            };
+            // a guide and the examples page as the example of a published version); from its own update (§GJ; D87, D170) to its
+            // update for 0.6.1 (§HD) the site named it in its current-release line, its download buttons and its link to the current
+            // release, and since §HD it names it nowhere (WebsiteTests reads its 0.6.1); nothing a user reads names Parity Sync
             var Texts = new List<(string Name, string Text)> { ("README.md", Read("README.md")), ("examples/0.1/README.md", Read("examples", "0.1", "README.md")),
                 ("examples/notifications/README.md", Read("examples", "notifications", "README.md")), ("site/index.html", File.ReadAllText(DocumentationTests.Repo("site", "index.html"))) };
             Texts.AddRange(Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly).Select(F => ("docs/" + Path.GetFileName(F), File.ReadAllText(F).Replace("\r\n", "\n"))));
@@ -381,7 +371,7 @@ namespace CampertronUnitTests.function.Base
             {
                 // (a line that names 0.6.1, the published version since §HC, names no 0.6.0: V061ReadmeTests reads those lines)
                 List<string> Lines = Regex.Matches(Text, @"[^\n]*\bv?0\.6(\.0)?\b(?!\.1)[^\n]*").Select(M => M.Value.Trim()).ToList();
-                Assert.That(Lines, Is.EqualTo(Allowed.TryGetValue(Name, out string[]? Kept) ? Kept : Array.Empty<string>()), Name + " names 0.6.0 only where the site names the published release until its update");
+                Assert.That(Lines, Is.Empty, Name + " names 0.6.0 nowhere");
                 Assert.That(Regex.Matches(Text, @"\bParity Sync\b").Select(M => M.Value), Is.Empty, Name + " names no internal name");
             }
             Assert.That(Regex.Matches(Read("README.md"), @"\b0\.6\.0\b").Count, Is.EqualTo(0), "since §HC the README names 0.6.0 nowhere");

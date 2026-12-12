@@ -172,14 +172,20 @@ namespace CampertronUnitTests.function.Base
             }
             // the README, the site and the guides name no unpublished version (D87, D170): until §HB 0.6.1 was one, and until the
             // README's edits for it (§HC) none named it; since §HC the README names the published 0.6.1 only in its note and its
-            // Docker command, the Docker guide and the examples page only as the example of a published version, and the site,
-            // until its own update for it, nowhere
+            // Docker command, the Docker guide and the examples page only as the example of a published version; the site named it
+            // nowhere until its own update for it (§HD), and since it names it only as the published release in its four places
             Assert.That(Regex.Matches(Read("README.md"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
             {
                 "> **Current release:** [Campertron 0.6.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).",
                 "ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.1 --web",
             }), "the README names 0.6.1 only as the published release");
-            Assert.That(Read("site", "index.html"), Does.Not.Contain("0.6.1"), "the site until its update");
+            Assert.That(Regex.Matches(Read("site", "index.html"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
+            {
+                "<p class=\"release\">Current release: <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">Campertron 0.6.1</a></p>",
+                "<a class=\"button button-primary\" href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">Download Campertron 0.6.1</a>",
+                "<p>Open the <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class=\"nowrap\">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>",
+                "<a class=\"button button-primary\" href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">Download Campertron 0.6.1</a>",
+            }), "since §HD the site names 0.6.1 only as the published release, in its four places");
             foreach (string Guide in Directory.EnumerateFiles(Path.Combine(Root, "docs"), "*.md"))
             {
                 List<string> Lines = Regex.Matches(File.ReadAllText(Guide), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()).ToList();
@@ -214,8 +220,9 @@ namespace CampertronUnitTests.function.Base
             List<string[]> Gates = Rows(Part(Plan_, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             // (until §HB G7 to G15; since §HB G7 passed, G8 and G9 done: V061PublicationTests reads them; since §HC G10's README
-            // part done and its site part not approved, which V061ReadmeTests reads, so G11 to G15 here)
-            Assert.That(Gates[9][2], Does.StartWith("**the README's part done** (record §HC)").And.EndWith("the site's update **not approved**"), "G10");
+            // part done, which V061ReadmeTests reads, its site part not approved until §HD and approved since, which
+            // V061WebsiteTests reads, so G11 to G15 here)
+            Assert.That(Gates[9][2], Does.StartWith("**the README's part done** (record §HC)").And.Contain("**the site's update approved**"), "G10");
             foreach (string[] Gate in Gates.Skip(10))
             {
                 Assert.That(Regex.IsMatch(Gate[2], @"^(\*\*)?(pending|next; not approved|not approved|not run|not written|authorized\*\* \(""approved"", 2026-12-12; D193)", Loose), Is.True, Gate[0] + " is not passed: " + Gate[2]);
@@ -346,7 +353,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidates #242's and #245's validation, #242's personal tests) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §HD, §HE and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file");
+                .And.Contain("validation records §HE, §HF and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file");
             Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;"), "until §GX");
         }
 

@@ -56,7 +56,8 @@ namespace CampertronUnitTests.function.Base
 
         // what no current document may claim after the publication, each by a rule a sentence says it is seen by (from §HB until
         // §HC also that the README names v0.6.1 or that its edits are done; since §HC, G10's README part, that is true, and only
-        // the site's stays a false claim: V061ReadmeTests reads the README's edits)
+        // the site's stays a false claim: V061ReadmeTests reads the README's edits; since §HD, G10's site part, the site's is true
+        // too, and its readers leave it out, while its deployment stays unclaimed until the next record: V061WebsiteTests)
         internal static readonly (string What, string Pattern)[] FalseClaims =
         {
             ("the site names v0.6.1", @"\b(the )?site('s)? (now )?(names?|shows?|says?) `?v?0\.6\.1`?\b|\b(the )?site('s)? (edits?|update) (for `v0\.6\.1` )?(is|are|was|were|has been|have been) (done|made|merged|deployed|published)\b"),
@@ -101,8 +102,9 @@ namespace CampertronUnitTests.function.Base
             string File_ = Read("docs", "ai-context", "history", "validation", "hb_v0.6.1.md");
             Assert.That(File_, Does.StartWith("# Validation records from §HB: `v0.6.1`'s publication\n\n> **Historical record — not current authority.**"));
             Assert.That(File_, Does.Contain("\n### HB. PR #251's completion, and `v0.6.1`'s pre-tag dry run #246, tag, publication and the records after it\n"));
-            // (until §HC the file held §HB alone; since §HC §HB and §HC, in that order: V061ReadmeTests)
-            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HB", "HC" }), "the file holds §HB, then §HC");
+            // (until §HC the file held §HB alone; since §HC §HB and §HC, in that order: V061ReadmeTests; since §HD §HD after them:
+            // V061WebsiteTests)
+            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HB", "HC", "HD" }), "the file holds §HB, then §HC and §HD");
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Not.Contain("\n### HB."), "§HB is not in the file of §GU to §HA");
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File_), Is.LessThan(250_000));
             Assert.That(File_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no line over 1,000 characters");
@@ -129,9 +131,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Unchanged, Does.Contain("No rerun, no second dispatch, no recovery, no release, asset, image or tag made, moved or edited by hand; the site was neither changed nor deployed; `campertron-unraid` stays at `20b2584`;")
                 .And.Contain("no Community Applications submission; nothing was announced."));
             Assert.That(Written(), Does.Contain("Documents and record tests only; no product code, project file, workflow, Dockerfile, dependency, release note or package; no README, site, Pages, Cloudflare, DNS, ruleset or hosted-setting change; no announcement."));
+            // (since §HD, G10's site part, the site names v0.6.1 and its update is made: V061WebsiteTests reads what stays false)
             foreach ((string Name, string Text) in State())
             {
-                Assert.That(Claims(Text), Is.Empty, Name);
+                Assert.That(Claims(Text).Where(C => C != "the site names v0.6.1"), Is.Empty, Name);
             }
         }
 
@@ -273,7 +276,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates[6][2], Does.StartWith("**passed**: Release dry run #246 (48970229747) on `72b4f3d`").And.EndWith("its outcome record §HB)"), "G7");
             Assert.That(Gates[7][2], Does.StartWith("**done**: approved by the maintainer's instruction of 2026-12-12; the tag object `6376b3cb…` on `72b4f3d`, pushed once;"), "G8");
             Assert.That(Gates[8][2], Does.StartWith("**done**: verified, with G8's approval (record §HB);"), "G9");
-            Assert.That(Gates.Skip(9).Select(G => G[2]), Is.All.Contain("not approved"), "G10 to G15");
+            Assert.That(Gates.Skip(10).Select(G => G[2]), Is.All.Contain("not approved"), "G11 to G15 (until §HD G10 to G15; since §HD G10's site part approved)");
             string Plan = Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands");
             Assert.That(Plan, Does.Contain("- **`v0.6.1` is published** (2026-12-12, §HB; §The pull requests, in order: steps 4 and 5):").And.Contain("The publication was verified; nothing was rerun or recovered.")
                 .And.Contain("Since §HB the next step is Microsoft 365 Copilot's review of the publication's report, then the README's and the site's edits (G10) and the template's Beam receive port (G11), each with its own approval."));
@@ -288,16 +291,17 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHB_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("D193, the pre-tag dry run #246, the tag and the publication, the README's edits after it; its evidence: records §GM to §HC |")
+            // (§HC's authority row and line of labels, which since §HD say §HD: V061WebsiteTests)
+            Assert.That(Router, Does.Contain("D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it; its evidence: records §GM to §HD |")
                 .And.Contain("§HA (D193), §HB (the pre-tag dry run #246, the tag and the publication);").And.Contain("TD-89; candidate #245; TD-90; published) |")
                 .And.Contain("| records §GM to §HB (each named in `v0.6.1-plan.md` §Where it stands); decisions D148, D150, D151, D154, D184, D187 to D193;")
-                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HD, §HE and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"));
+                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HE, §HF and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HC in `validation/`").And.Contain("A new record takes the next free label: §HD, §HE and so on; D194; R9; TD-91;")
+            Assert.That(History, Does.Contain("§BA to §HD in `validation/`").And.Contain("A new record takes the next free label: §HE, §HF and so on; D194; R9; TD-91;")
                 .And.Contain("| §GU to §HA | `validation/gu_v0.6.1.md` (§Validation record index) | historical |").And.Contain("| §HB and after it | `validation/hb_v0.6.1.md` (§Validation record index) | historical |")
                 .And.Contain("| §HB, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("so §HB (PR #251's completion, and `v0.6.1`'s pre-tag dry run #246, tag, publication and the records after it, 2026-12-12) starts a new file, `validation/hb_v0.6.1.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HD or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HE or later"), "since §HD; from §HC until it §HD");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D194").And.Not.Contain("| D194 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");

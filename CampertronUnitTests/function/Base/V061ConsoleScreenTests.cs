@@ -221,7 +221,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates[3][2], Does.StartWith("**passed for candidate #245**"), "G4 (until §HA the maintainer's)");
             Assert.That(Gates[4][2], Does.StartWith("**done for candidate #245**").And.Contain("superseded for the release (D191, record §GU)"), "G5");
             Assert.That(Gates[6][2], Does.StartWith("**passed**: Release dry run #246 (48970229747) on `72b4f3d`"), "G7, the pre-tag dry run: until §GX after a new candidate's acceptance; since §GY also TD-90's trigger; since §HA authorized (D193); since §HB passed");
-            Assert.That(Gates.Skip(9).Select(G => G[2]), Has.All.Contains("not approved"), "G10 to G15 (until §HB G8 to G15; since §HB G8 and G9 done)");
+            Assert.That(Gates.Skip(10).Select(G => G[2]), Has.All.Contains("not approved"), "G11 to G15 (until §HB G8 to G15; since §HB G8 and G9 done; since §HD G10's site part approved)");
             string Stands = Part(Plan(), "Where it stands");
             Assert.That(Stands, Does.Contain("- **The interactive console's one current screen is corrected, and candidate #242 is superseded for the release** (2026-12-11, D191, §GU; inside step 4)")
                 // (as §GU wrote the next step it held until §GV; since §GV the review of the wording correction first)
