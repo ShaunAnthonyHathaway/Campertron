@@ -364,7 +364,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGV("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on"));
             Assert.That(PublicationTests.MovedGV("The router's authority map: decisions"), Does.Contain("`decisions.md` (the index of D1 to D191 and R1 to R8;"));
             Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GW |"), "until §GX");
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §GY |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
+            Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GY |"), "until §GZ");
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §GZ |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));
@@ -395,7 +396,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./README\.md`, the router\*\* \(").Count, Is.EqualTo(6));
             Assert.That(PublicationTests.MovedGT("Roadmap position: the readiness waits for TD-88"), Does.StartWith("  **Its readiness waits for TD-88's correction** (§GR, §GS; `v0.6.1-readiness.md`)"));
             Assert.That(PublicationTests.MovedGT("Release blockers: `v0.6.1`"), Does.Contain("- TD-88 (§GS): it blocks a new candidate's dispatch until its tests-only correction is merged"));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|the full list): [^\n]*§G[T-V]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GT or, since, a later record");
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|the full list): [^\n]*§G[T-Z]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GT or, since, a later record");
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md")), Is.LessThan(250_000));
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-plan.md", "v0.6.1-release-notes-draft.md", "unraid-ca-plan.md" })
             {

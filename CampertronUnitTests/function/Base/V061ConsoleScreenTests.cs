@@ -198,8 +198,8 @@ namespace CampertronUnitTests.function.Base
             string Assessment = Readiness();
             string Section = Part(Assessment, "The console's one current screen and the release state");
             // (until §GW d04cddc was classified first; since §GW 789f199, TD-89, is: V061BrowserHarnessTests; since §GY 9f11240, TD-90,
-            // is: V061BeamTimingTests)
-            Assert.That(Regex.Matches(Assessment, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value).Take(3), Is.EqualTo(new[] { "9f11240", "789f199", "d04cddc" }), "the current classification is read first");
+            // is: V061BeamTimingTests; since §GZ ca803a2, TD-90 resolved, is: V061Td90ResolvedTests)
+            Assert.That(Regex.Matches(Assessment, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value).Take(4), Is.EqualTo(new[] { "ca803a2", "9f11240", "789f199", "d04cddc" }), "the current classification is read first");
             Assert.That(Regex.Matches(Section, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value + ": " + M.Groups[2].Value),
                 Is.EqualTo(new[] { "d04cddc: not releasable, because candidate #242 and its commit hold the console's defect" }));
             Assert.That(Assessment, Does.Contain("**Superseded in part a fourth time** (2026-12-11, D191, record §GU)"));
@@ -215,7 +215,7 @@ namespace CampertronUnitTests.function.Base
             // (until §GX G2 to G5 started again for a new candidate, "again, not approved" and "again, owed"; since §GX candidate #245's,
             // V061Candidate245Tests)
             // (since §GY to §GY's)
-            Assert.That(Gates[0][2], Does.Contain("§GT's to §GY's pending"), "G1");
+            Assert.That(Gates[0][2], Does.Contain("§GT's to §GZ's pending"), "G1 (until §GZ to §GY's)");
             Assert.That(Gates[1][2], Does.StartWith("**done for candidate #245**").And.EndWith("for candidate #242 done: Release dry run #242 on `8b251f5`"), "G2, a new candidate's dispatch");
             Assert.That(Gates[2][2], Does.StartWith("**passed for candidate #245**"), "G3");
             Assert.That(Gates[3][2], Does.StartWith("**the maintainer's** for candidate #245"), "G4");
@@ -326,7 +326,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./\.\./\.\./CLAUDE\.md`\*\* \(").Count, Is.EqualTo(1));
             Assert.That(PublicationTests.MovedGU("The invariant index: ER-45"), Does.StartWith("- ER-45 The interactive console (D121):").And.Contain("(D130: one clear, logo; D158: a toggle redraws)").And.Not.Contain("D191"));
             Assert.That(PublicationTests.MovedGU("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §GT: 7,691 tests (5,856 unit, 880 GUI, 955 web;"));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|the full list): [^\n]*§G[U-V]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GU or, since, a later record");
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|the full list): [^\n]*§G[U-Z]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GU or, since, a later record");
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-plan.md", "unraid-ca-plan.md" })
             {
                 Assert.That(Read("docs", "ai-context", Document).Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), Document);
