@@ -371,7 +371,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GW |"), "until §GX");
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GY |"), "until §GZ");
             Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GZ |"), "until §HA");
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §HB |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §HC |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));

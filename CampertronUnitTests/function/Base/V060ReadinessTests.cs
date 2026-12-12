@@ -359,18 +359,13 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Named, Is.Empty, "no project file, workflow or Dockerfile names 0.6.0");
-            // since the README's publication-time edits (§GH) the README names 0.6.0 only as the published release (its note and
-            // its Docker command) and a guide only as the example of a published version; the examples page names it nowhere, and
-            // the site, since its own update (§GJ; D87, D170), only in its current-release line, its download buttons and its link
+            // since the README's publication-time edits for the published 0.6.1 (§HC) the README, the guides and the examples name
+            // 0.6.0 nowhere (from §GH to §HC the README named it as the published release, in its note and its Docker command, and
+            // a guide and the examples page as the example of a published version); the site, since its own update (§GJ; D87,
+            // D170) and until its update for 0.6.1, names it only in its current-release line, its download buttons and its link
             // to the current release (WebsiteTests reads them); nothing a user reads names the internal name Parity Sync
             var Allowed = new Dictionary<string, string[]>
             {
-                ["README.md"] = new[]
-                {
-                    "> **Current release:** [Campertron 0.6.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).",
-                    "ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.0 --web",
-                },
-                ["examples/notifications/README.md"] = new[] { "- `<version>` in `compose.yaml`: the image's version, such as `0.6.0`." },
                 ["site/index.html"] = new[]
                 {
                     "<p class=\"release\">Current release: <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0\">Campertron 0.6.0</a></p>",
@@ -384,18 +379,14 @@ namespace CampertronUnitTests.function.Base
             Texts.AddRange(Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly).Select(F => ("docs/" + Path.GetFileName(F), File.ReadAllText(F).Replace("\r\n", "\n"))));
             foreach ((string Name, string Text) in Texts)
             {
-                List<string> Lines = Regex.Matches(Text, @"[^\n]*\bv?0\.6(\.0)?\b[^\n]*").Select(M => M.Value.Trim()).ToList();
-                if (Name == "docs/docker.md")
-                {
-                    Assert.That(Lines, Has.Count.EqualTo(1).And.All.Contain("replace `<version>` with a published version, such as `0.6.0`."), Name + " names 0.6.0 only as the example of a published version");
-                }
-                else
-                {
-                    Assert.That(Lines, Is.EqualTo(Allowed.TryGetValue(Name, out string[]? Kept) ? Kept : Array.Empty<string>()), Name + " names 0.6.0 only as the published release");
-                }
+                // (a line that names 0.6.1, the published version since §HC, names no 0.6.0: V061ReadmeTests reads those lines)
+                List<string> Lines = Regex.Matches(Text, @"[^\n]*\bv?0\.6(\.0)?\b(?!\.1)[^\n]*").Select(M => M.Value.Trim()).ToList();
+                Assert.That(Lines, Is.EqualTo(Allowed.TryGetValue(Name, out string[]? Kept) ? Kept : Array.Empty<string>()), Name + " names 0.6.0 only where the site names the published release until its update");
                 Assert.That(Regex.Matches(Text, @"\bParity Sync\b").Select(M => M.Value), Is.Empty, Name + " names no internal name");
             }
-            Assert.That(Regex.Matches(Read("README.md"), @"\b0\.6\.0\b").Count, Is.EqualTo(2), "the README's note and its Docker command");
+            Assert.That(Regex.Matches(Read("README.md"), @"\b0\.6\.0\b").Count, Is.EqualTo(0), "since §HC the README names 0.6.0 nowhere");
+            Assert.That(Regex.IsMatch("such as `0.6.0`.", @"[^\n]*\bv?0\.6(\.0)?\b(?!\.1)[^\n]*"), Is.True, "the rule sees 0.6.0");
+            Assert.That(Regex.IsMatch("such as `0.6.1`.", @"[^\n]*\bv?0\.6(\.0)?\b(?!\.1)[^\n]*"), Is.False, "and not 0.6.1");
         }
 
         // ---- the curated fragment (D186) ----

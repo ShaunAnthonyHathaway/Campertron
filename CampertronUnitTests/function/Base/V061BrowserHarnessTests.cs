@@ -270,7 +270,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (until §GX: §BA to §GW and the next free label §GX)
-            Assert.That(History, Does.Contain("§BA to §HB in `validation/`").And.Contain("TD-01 to TD-90; open questions").And.Contain("A new record takes the next free label: §HC, §HD and so on; D194; R9; TD-91;")
+            Assert.That(History, Does.Contain("§BA to §HC in `validation/`").And.Contain("TD-01 to TD-90; open questions").And.Contain("A new record takes the next free label: §HD, §HE and so on; D194; R9; TD-91;")
                 .And.Contain("| TD-01 to TD-90 | the index and the open items")
                 .And.Contain("| §GW, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end")
                 .And.Contain("and §GW (TD-89's correction, with PR #246's completion and Release dry run #244, 2026-12-11) follows §GV"));

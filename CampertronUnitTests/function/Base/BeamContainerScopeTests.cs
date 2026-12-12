@@ -138,11 +138,11 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90; its evidence: records §GM to §GY |"), "until §GZ");
             Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90; its evidence: records §GM to §GZ |"), "until §HA");
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D193 and R1 to R8;")
-                .And.Contain("| `v0.6.1`, container-aware Beam (D188): the proven container Beam defect, the approved design").And.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90, D193, the pre-tag dry run #246, the tag and the publication; its evidence: records §GM to §HB | `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
+                .And.Contain("| `v0.6.1`, container-aware Beam (D188): the proven container Beam defect, the approved design").And.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90, D193, the pre-tag dry run #246, the tag and the publication, the README's edits after it; its evidence: records §GM to §HC | `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("| `v0.6.1`: container-aware Beam (D188; the container receive scope, the advertised endpoint, the image's port 8791, the template's Beam receive port;").And.Contain("| `v0.6.1-plan.md` (complete); `v0.6.1-readiness.md`; ER-49 to ER-51 (their D188, D189 paragraphs);")
-                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HC, §HD and so on (in `history/validation/hb_v0.6.1.md`,"));
+                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HD, §HE and so on (in `history/validation/hb_v0.6.1.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HB in `validation/`").And.Contain("decisions D1 to D193 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HC, §HD and so on; D194;")
+            Assert.That(History, Does.Contain("§BA to §HC in `validation/`").And.Contain("decisions D1 to D193 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HD, §HE and so on; D194;")
                 .And.Contain("| §GM, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | `v0.6.1`'s records and scope lock, container-aware Beam (D188, PR #237):"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md"), Does.Contain("\n### GM. `v0.6.1`'s records and scope lock: container-aware Beam (D188), with PR #236's completion and the Unraid milestone's evidence since it\n").And.Contain("\n### GN. `v0.6.1`'s library pull request: container-aware Beam receiving (D188), with PR #237's completion\n")
                 .And.Contain("\n### GO. `v0.6.1`'s adapters, container metadata, documentation and release Beam smoke test (D188), with PR #238's completion\n").And.Not.Contain("\n### GP."));
@@ -480,21 +480,32 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(File.ReadAllText(Project), Does.Not.Contain("0.6.1"), Path.GetFileName(Project));
             }
-            // the guides describe master and name no version (BeamContainerDocumentsTests reads what they say); the README and
-            // the site are unchanged, their corrections following the publication
+            // the guides describe master and name no version but a published one as an example (BeamContainerDocumentsTests reads
+            // what they say); no user document names an internal term; until §HB 0.6.1 was unpublished and no user document named
+            // it, and since the README's edits for the published 0.6.1 (§HC) the README names it only as the published release, the
+            // Docker guide and the examples page only as the example of a published version (V061ReadinessTests reads those lines)
             var User = new List<string> { DocumentationTests.Repo("README.md"), DocumentationTests.Repo("site", "index.html") };
             User.AddRange(Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md", SearchOption.TopDirectoryOnly));
             User.AddRange(Directory.GetFiles(DocumentationTests.Repo("examples"), "*", SearchOption.AllDirectories).Where(F => !F.EndsWith(".png", StringComparison.Ordinal)));
+            string[] NamesThePublished = { "README.md", "docs/docker.md", "examples/notifications/README.md" };
             foreach (string Document in User)
             {
-                Assert.That(Regex.Matches(File.ReadAllText(Document), @"0\.6\.1|EXPOSE 8791|advertised (endpoint|host)", Loose).Select(M => M.Value), Is.Empty, Path.GetFileName(Document) + " names no unpublished version and no internal term");
+                Assert.That(Regex.Matches(File.ReadAllText(Document), @"EXPOSE 8791|advertised (endpoint|host)", Loose).Select(M => M.Value), Is.Empty, Path.GetFileName(Document) + " names no internal term");
+                if (!NamesThePublished.Contains(Path.GetRelativePath(DocumentationTests.RepositoryRoot(), Document).Replace('\\', '/')))
+                {
+                    Assert.That(Regex.Matches(File.ReadAllText(Document), @"0\.6\.1", Loose).Select(M => M.Value), Is.Empty, Path.GetFileName(Document) + " names no version 0.6.1");
+                }
             }
-            foreach (string Unchanged in new[] { DocumentationTests.Repo("README.md"), DocumentationTests.Repo("site", "index.html") })
-            {
-                Assert.That(Regex.Matches(File.ReadAllText(Unchanged), @"host port the sender types|address the sender types|Beam receive port|--publish 8791", Loose).Select(M => M.Value), Is.Empty, Path.GetFileName(Unchanged) + " is unchanged: it follows the publication");
-            }
+            // the site is unchanged, its correction following the publication with its own approval (until §HC the README too)
+            Assert.That(Regex.Matches(Read("site", "index.html"), @"host port the sender types|address the sender types|Beam receive port|--publish 8791", Loose).Select(M => M.Value), Is.Empty, "index.html is unchanged: it follows the publication");
+            // since §HC the README's Docker section publishes the Beam port only to receive, on the home network, and leads to the guide
+            Assert.That(Read("README.md"), Does.Contain("To receive settings by Beam in the container, also publish its Beam port, for example `--publish 8791:8791`, and keep it on your home network: the sender types this computer's address and that host port.")
+                .And.Contain("[Beam in a container](docs/docker.md#beam-in-a-container)").And.Not.Contain("a Beam port (never published unless you publish it)"));
+            Assert.That(Regex.Matches(Read("README.md"), @"--publish 8791").Count, Is.EqualTo(1), "the README's run example publishes only the web UI's port");
+            // (until §HC the Docker guide said that between a container and another computer Beam was not part of the tests; since
+            // §HC, as the published notes do, that by hand settings were received from another computer into a container on Unraid)
             Assert.That(Read("docs", "docker.md"), Does.Contain("--publish 8791:8791")
-                .And.Contain("The release checks receive by Beam through a published port on one computer only; between a container and another computer it was not part of the tests."), "the Docker guide is corrected, and says what was not tested");
+                .And.Contain("The release checks receive by Beam through a published port on one computer only; by hand, settings were received from another computer into a container on an Unraid server."), "the Docker guide is corrected, and says what was tried by hand");
             Assert.That(Read("site", "index.html"), Does.Contain("no Beam port is published unless you publish it yourself"), "the site is unchanged, its correction owed");
             Assert.That(Part(Plan(), "The documents and the site to correct later"), Does.Contain("none is changed by the records pull request, and none may describe the behavior as available before it is implemented and released.")
                 .And.Contain("Since §GO the guides, the web example, `v0.4.0-beam.md`, the business rules and the architecture are corrected (the guides describe `master` and name no version, as always); still owed, after the publication and each with its own approval: the README's publication-time edits (its Docker section's words hold for `v0.6.0` and were left), the Unraid listing's mention once it exists, and the site.")

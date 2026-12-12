@@ -249,9 +249,9 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
-            // what the rule keeps: the current release named (since its README's edits, record §GH, the published 0.6.0; before
-            // them 0.5.0, §FY, and 0.4.0, §FM), and a warning that prevents a real harm
-            Assert.That(Read("README.md"), Does.Contain("**Current release:** [Campertron 0.6.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0)"));
+            // what the rule keeps: the current release named (since its README's edits, record §HC, the published 0.6.1; from §GH
+            // to §HC 0.6.0, before them 0.5.0, §FY, and 0.4.0, §FM), and a warning that prevents a real harm
+            Assert.That(Read("README.md"), Does.Contain("**Current release:** [Campertron 0.6.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1)"));
             Assert.That(Guide("security.md"), Does.Contain("Backups made by versions before 0.3.0"), "the backup that can still hold a password");
             // the patterns see what they must
             foreach (string Sentence in new[] { "## Upgrading from 0.3.0", "Upgrade to the new version.", "Going back to 0.3.0 needs this.", "This is the console of earlier versions.",
@@ -340,8 +340,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
         }
 
-        // nothing leads to a download, a tag, a page or an image of a version that is not published (since record §GH, the
-        // README's edits for the published 0.6.0, it is; before them 0.5.0, §FY, and 0.4.0, §FM; any later version is not)
+        // nothing leads to a download, a tag, a page or an image of a version that is not published (since record §HC, the
+        // README's edits for the published 0.6.1, it is; from §GH 0.6.0, before them 0.5.0, §FY, and 0.4.0, §FM; any later
+        // version is not)
         private const string Unpublished = @"(?:0\.(?:[7-9]|[1-9]\d)|[1-9]\d*\.\d+)";
 
         [Test]
@@ -360,6 +361,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch("releases/tag/v0.7.0", Pattern), Is.True);
             Assert.That(Regex.IsMatch("releases/tag/v0.10.0", Pattern), Is.True);
             Assert.That(Regex.IsMatch("releases/tag/v1.0.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("campertronconsole:0.6.1 and releases/tag/v0.6.1", Pattern), Is.False);
             Assert.That(Regex.IsMatch("campertronconsole:0.6.0 and releases/tag/v0.6.0", Pattern), Is.False);
             Assert.That(Regex.IsMatch("campertronconsole:0.5.0 and releases/tag/v0.5.0", Pattern), Is.False);
             Assert.That(Regex.IsMatch("campertronconsole:0.4.0 and releases/tag/v0.4.0", Pattern), Is.False);
@@ -383,7 +385,8 @@ namespace CampertronUnitTests.function.Base
         private static readonly string[] ApprovedLinks =
         {
             "https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest",
-            "https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0",
+            // (since the README's edits for the published 0.6.1, §HC, its release page; from §GH to §HC 0.6.0's)
+            "https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1",
             "https://github.com/ShaunAnthonyHathaway/Campertron/issues",
             "https://github.com/ShaunAnthonyHathaway/Campertron/pkgs/container/campertronconsole",
             "https://campertron.com/",
@@ -719,7 +722,7 @@ namespace CampertronUnitTests.function.Base
         private const string BeamPairs = "between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console";
 
         [Test]
-        public void TheBeamEvidence_IsLinuxAndWindowsBothWays_AndMacOSAndTheContainerStayUntested()
+        public void TheBeamEvidence_IsLinuxAndWindowsBothWays_AReceiveIntoAContainerOnUnraid_AndMacOSStaysUntested()
         {
             foreach ((string Name, string Text) in new[] { ("README.md", Read("README.md")), ("docs/transfer.md", Guide("transfer.md")), ("docs/platforms.md", Guide("platforms.md")) })
             {
@@ -728,10 +731,22 @@ namespace CampertronUnitTests.function.Base
             Assert.That(NotesFragment(), Does.Contain("Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console."));
             Assert.That(Read("README.md"), Does.Contain("It was not tested on macOS."));
             // since v0.6.1 (D188, record §GO) the release checks receive through a container's published port on one computer;
-            // between a container and another computer nothing was tested
-            Assert.That(Guide("transfer.md"), Does.Contain("Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks, a VPN, and a container receiving from another computer (the release checks receive through a container's published port on one computer only)."));
-            Assert.That(Guide("platforms.md"), Does.Contain("Not tested: macOS with another computer"));
-            Assert.That(Guide("troubleshooting.md"), Does.Contain("Between two computers, Beam was tested only with Linux and Windows; not with macOS"));
+            // since the README's edits for the published 0.6.1 (record §HC) the documents say, as the published notes do, that by
+            // hand settings were received from another computer into a container on an Unraid server (reported passed, §GT), and
+            // claim nothing of a send from a container (until §HC: "a container receiving from another computer" not tested)
+            Assert.That(Guide("transfer.md"), Does.Contain("In a container, the release checks receive through a published port on one computer, and by hand settings were received from another computer into a container on an Unraid server. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks and a VPN."));
+            Assert.That(Guide("platforms.md"), Does.Contain("By hand, settings were also received from another computer into a container on an Unraid server. Not tested: macOS with another computer"));
+            Assert.That(Guide("troubleshooting.md"), Does.Contain("Between two computers, Beam was tested only with Linux and Windows, and by receiving from another computer into a container on an Unraid server; not with macOS"));
+            Assert.That(Guide("docker.md"), Does.Contain("The release checks receive by Beam through a published port on one computer only; by hand, settings were received from another computer into a container on an Unraid server."));
+            Assert.That(Read("README.md"), Does.Contain("Between two computers it was tested with Linux and Windows, and by receiving from another computer into a container on an Unraid server: not with macOS or across a router or VPN."));
+            Assert.That(Read(".github", "release-notes", "v0.6.1.md"), Does.Contain("received settings by Beam from another computer into a test container on an Unraid server"), "the published notes' words, which the documents follow");
+            var Untested = new List<string>();
+            foreach (string Document in UserDocuments())
+            {
+                Untested.AddRange(Regex.Matches(File.ReadAllText(Document), @"a container receiving from another computer|or with a container\b|between a container and another computer it was not part of the tests|\b(?:send(?:ing|s)?|sent)\b[^.\n]{0,60}?\bfrom (?:a|the|inside a|inside the) container\b[^.\n]*\b(?:tested|tried|worked)\b|\b(?:tested|tried)\b[^.\n]*\b(?:send(?:ing|s)?|sent)\b[^.\n]{0,60}?\bfrom (?:a|the|inside a|inside the) container\b", RegexOptions.IgnoreCase)
+                    .Select(M => Relative(Document) + ": " + M.Value));
+            }
+            Assert.That(Untested, Is.Empty, "no document says a container's receive from another computer was untested, or claims a send from a container:\n" + string.Join("\n", Untested));
             Assert.That(NotesFragment(), Does.Contain("**Beam between two computers was tested only between Linux and Windows:** not on macOS"));
             // the same-computer limitation is gone everywhere a user reads
             var Stale = new List<string>();
