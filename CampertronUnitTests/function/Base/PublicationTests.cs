@@ -127,6 +127,8 @@ namespace CampertronUnitTests.function.Base
         // TD-90's correction: PR #248's completion, its post-merge CI #576, the investigation, the correction, its controls and the
         // text it moved out of the core
         internal static string RecordGY() => Record("gu_v0.6.1.md", "GY");
+        // TD-90 resolved: PR #249's completion, its post-merge CI #578, the readiness and the text it moved out of the core
+        internal static string RecordGZ() => Record("gu_v0.6.1.md", "GZ");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -170,6 +172,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedGW(string Title) => Moved(RecordGW(), "§GW", Title);
         internal static string MovedGX(string Title) => Moved(RecordGX(), "§GX", Title);
         internal static string MovedGY(string Title) => Moved(RecordGY(), "§GY", Title);
+        internal static string MovedGZ(string Title) => Moved(RecordGZ(), "§GZ", Title);
 
         // v0.5.0's open-risk line as it was spelled out until §GO: since §GO the section keeps a shorter one, and §GO keeps the
         // line it replaced
@@ -482,7 +485,7 @@ namespace CampertronUnitTests.function.Base
             // that one's commits and `v0.6.1`'s records and scope lock (D188); since §GN that one's commits and `v0.6.1`'s library
             // pull request; since §GO that one's commits and the adapters' pull request, with the README and site account short
             // (its former text in §GO); since §GX PR #247's commits and candidate #245's records pull request; since §GY that one's
-            // commits and TD-90's correction pull request
+            // commits and TD-90's correction pull request; since §GZ that one's commits and TD-90's final record pull request
             string Since = Section(Current(), "Changes on `master` since `v0.6.0`");
             Assert.That(Since, Does.StartWith("\nThe changes between `v0.5.0` and `v0.6.0`: `history/validation/gc_v0.6.0.md` §GG")
                 .And.Contain("- **`v0.6.0`'s publication records:** PR #233 (`c77db44`, merged as `9e8483a`); §GG.")
@@ -501,12 +504,16 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("- **`v0.6.1`'s desktop GUI and web UI words** (D192; the curated notes' Unraid sentence, PR #245's completion; the library, both applications, tests and documents): PR #246 (`b2d3ccf`, merged as `789f199`); §GV.")
                 .And.Contain("- **TD-89's correction: a browser's NetLog cut in its end** (no new decision; PR #246's completion; tests and documents): PR #247 (`42a3616`, merged as `ae11feb`); §GW.")
                 .And.Contain("- **`v0.6.1`'s candidate #245 and TD-89's resolution** (no new decision; PR #247's completion; documents and tests): PR #248 (`73cac7d`, merged as `9f11240`); §GX.")
-                .And.Contain("- **TD-90's correction: a Beam test's timing** (no new decision; PR #248's completion; tests and documents): PR #249; §GY.")
-                .And.Contain("PR #247's in §GX; PR #248's in §GY; PR #249's is owed to the next record. The earlier ones: §GF to §GW. What each pull request above changed and left unchanged, as this list said it until §GY: §GP to §GY.")
+                .And.Contain("- **TD-90's correction: a Beam test's timing** (no new decision; PR #248's completion; tests and documents): PR #249 (`032d087`, merged as `ca803a2`); §GY.")
+                .And.Contain("- **TD-90 resolved** (no new decision; PR #249's completion; documents and tests): PR #250; §GZ.")
+                .And.Contain("PR #248's in §GY; PR #249's in §GZ; PR #250's is owed to the next record. The earlier ones: §GF to §GX. What each pull request above changed and left unchanged, as this list said it until §GZ: §GP to §GZ.")
                 .And.Contain("README and site (D87): the README (§GH) and `site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release, and the site's copy of `ss18` is the README's byte for byte;")
                 .And.Contain("Website sync is met for every published release up to `v0.6.0` (PR #235, §GJ). Former text: §GG, §GH, §GJ, §GL, then §GO.")
                 .And.Not.Contain("still names `v0.5.0`").And.Not.Contain("`v0.6.0`'s is owed").And.Not.Contain("the README still names").And.Not.Contain("PR #235's, with its Pages deployment, is owed")
                 .And.Not.Contain("are owed to the next record"));
+            // (TD-90's correction's line and the merges line as the list said them from §GY until §GZ)
+            Assert.That(MovedGZ("§Changes on `master` since `v0.6.0`: the line of PR #249 and the merges line"), Does.StartWith("- **TD-90's correction: a Beam test's timing** (no new decision; PR #248's completion; tests and documents): PR #249; §GY.")
+                .And.EndWith("PR #247's in §GX; PR #248's in §GY; PR #249's is owed to the next record. The earlier ones: §GF to §GW. What each pull request above changed and left unchanged, as this list said it until §GY: §GP to §GY."));
             // (the wording correction's line and the merges line as the list said them from §GV until §GW)
             Assert.That(MovedGW("§Changes on `master` since `v0.6.0`: the line of PR #246 and the merges line"), Does.StartWith("- **`v0.6.1`'s desktop GUI and web UI words** (D192; the curated notes' Unraid sentence, PR #245's completion; the library, both applications, tests and documents): PR #246; §GV.")
                 .And.EndWith("PR #244's in §GU; PR #245's in §GV; PR #246's is owed to the next record. The earlier ones: §GF to §GT. What each pull request above changed and left unchanged, as this list said it until §GV: §GP to §GV."));
@@ -575,8 +582,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Authorized.Success, Is.True);
             // (from §GU until §GV the console correction alone, moved to §GV; from D192 until §GW the wording correction alone, moved to
             // §GW; from §GW until §GX TD-89's tests-only correction alone, moved to §GX; from §GX until §GY candidate #245's one
-            // dispatch, its validation, builds and records, moved to §GY; since §GY TD-90's tests-only correction alone)
-            Assert.That(Authorized.Value, Does.Contain("TD-90's tests-only correction alone (its tests, TD-90, record §GY),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // dispatch, its validation, builds and records, moved to §GY; from §GY until §GZ TD-90's tests-only correction alone, moved
+            // to §GZ; since §GZ TD-90's final record alone)
+            Assert.That(Authorized.Value, Does.Contain("TD-90's final record (§GZ) alone,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedGZ("Roadmap position: authorized now"), Does.Contain("TD-90's tests-only correction alone (its tests, TD-90, record §GY),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedGY("Roadmap position: authorized now"), Does.Contain("candidate #245's one dispatch, validation, Windows x64 and Linux x64 builds and records (§GX),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedGY("Roadmap position: not authorized"), Does.Contain("a manual dispatch beyond #245's, another candidate, the pre-tag dry run, a rerun, more personal testing, a tag, a release, a publication, a GHCR tag's move, a site change or deployment, the README's publication-time edits"));
             Assert.That(MovedGX("Roadmap position: authorized now"), Does.Contain("TD-89's tests-only correction alone (the NetLog reader, its tests, record §GW, the status corrections),").And.Contain("; then stop for Microsoft 365 Copilot's review.")

@@ -328,7 +328,8 @@ namespace CampertronUnitTests.function.Base
             // deployment is that record's (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads it); no Pages run named
             string Current = Read("docs", "ai-context", "current-state.md");
             // (since §GO the account is one short sentence; the text it replaced is in §GO)
-            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GW."), "since §GX the merges recorded up to §GV are the earlier ones; since §GY up to §GW");
+            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GX."), "since §GX the merges recorded up to §GV are the earlier ones; since §GY up to §GW; since §GZ up to §GX");
+            Assert.That(PublicationTests.MovedGZ("§Changes on `master` since `v0.6.0`: the line of PR #249 and the merges line"), Does.Contain("The earlier ones: §GF to §GW."), "from §GY until §GZ, up to §GW");
             Assert.That(PublicationTests.MovedGX("§Changes on `master` since `v0.6.0`: the line of PR #247 and the merges line"), Does.Contain("The earlier ones: §GF to §GU."), "from §GV until §GX, up to §GU");
             Assert.That(PublicationTests.MovedGV("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("The earlier ones: §GF to §GS."), "from §GU until §GV, up to §GS");
             Assert.That(PublicationTests.MovedGU("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("The earlier ones: §GF to §GR."), "from §GT until §GU, up to §GR");

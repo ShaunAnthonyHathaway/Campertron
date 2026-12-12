@@ -237,15 +237,15 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGY("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GY, §GZ and so on"));
             Assert.That(Router, Does.Contain("§FR (TD-83), §GW, §GX (TD-89);").And.Contain("| records §GX (candidate #245), §GT (candidate #242), §GE")
                 .And.Contain("TD-88 (resolved, §GT); TD-89 (resolved, §GX);")
-                .And.Contain("New records take the next free label: decisions D193, technical debt TD-91, open questions #68, validation records §GZ, §HA and so on"));
+                .And.Contain("New records take the next free label: decisions D193, technical debt TD-91, open questions #68, validation records §HA, §HB and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §GY in `validation/`").And.Contain("A new record takes the next free label: §GZ, §HA and so on; D193; R9; TD-91;")
+            Assert.That(History, Does.Contain("§BA to §GZ in `validation/`").And.Contain("A new record takes the next free label: §HA, §HB and so on; D193; R9; TD-91;")
                 .And.Contain("| §GX, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end")
                 .And.Contain("§GX (`v0.6.1`'s candidate #245, with PR #247's completion and TD-89 resolved, 2026-12-11) follows §GW"));
             // (until §GY no record after §GX; since §GY its record follows, V061BeamTimingTests)
-            Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GY. TD-90's correction").And.Not.Contain("\n### GZ."));
+            Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GY. TD-90's correction").And.Not.Contain("\n### HA."));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D193").And.Not.Contain("| D193 |"), "the candidate takes no decision");
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §GZ or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HA or later"));
         }
 
         // ---- the core ----
@@ -272,7 +272,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("Open risks: the Unraid milestone and container Beam"), Does.Contain("Untested: the corrected template; SQLite and the lock on the FUSE appdata path; Unraid 7.4.1's image updates and saved templates; the feed's fields; the 2FA acknowledgement."));
             Assert.That(PublicationTests.MovedGX("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §GW: 7,796 tests (5,956 unit, 880 GUI, 960 web;"));
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("validation records §GX, §GY and so on"));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|this line's former text): [^\n]*§GX\b", Loose).Count, Is.GreaterThanOrEqualTo(7), "each rewritten place names §GX");
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|this line's former text): [^\n]*§G[X-Z]\b", Loose).Count, Is.GreaterThanOrEqualTo(7), "each rewritten place names §GX or, since, a later record");
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md")), Is.LessThan(250_000));
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-plan.md", "unraid-ca-plan.md" })
             {
