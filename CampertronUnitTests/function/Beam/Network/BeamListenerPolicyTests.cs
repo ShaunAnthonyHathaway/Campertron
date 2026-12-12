@@ -64,7 +64,13 @@ namespace CampertronUnitTests.function.Beam.Network
             using Socket Twentieth = await BeamNet.Connect(R.Endpoint);
             BeamListenerStatus S = await R.Until(S => S.Connections == 20 && !S.Listens, "the twentieth connection");
             Assert.That(S.State, Is.EqualTo(BeamListenerState.Pairing));
+            // the status says the port closed once the receiver decided it, and the port closes just after that; the accept loop
+            // ends only after the close, so once the twentieth's session alone runs, the port is closed (TD-90, record §GY: a
+            // twenty-first connection made between the two met the closing port, CI #576)
+            S = await R.UntilTasksRunning(1, "the twentieth's session alone");
+            Assert.That(S.State, Is.EqualTo(BeamListenerState.Pairing), "the one that runs is the twentieth's session");
             Assert.That(await BeamNet.Refuses(R.Endpoint), Is.True, "no twenty-first connection");
+            Assert.That(R.Status.Connections, Is.EqualTo(20), "nor counted");
             // it pairs and delivers: the cap closed the port, not the transfer
             var Peer = new RawPeer();
             var Connection = new BeamTcpConnection(Twentieth);
