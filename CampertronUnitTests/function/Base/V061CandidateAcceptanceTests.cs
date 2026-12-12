@@ -299,7 +299,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates[5][2], Does.StartWith("**written**: `.github/release-notes/v0.6.1.md`"), "G6");
             Assert.That(Gates[6][2], Does.StartWith("**passed**: Release dry run #246 (48970229747) on `72b4f3d`"), "G7, the pre-tag dry run (until §HA not approved; since §HA authorized, D193, and not run); since §HB passed");
             Assert.That(Gates[7][2], Does.StartWith("**done**: approved by the maintainer's instruction of 2026-12-12;"), "G8, the tag (until §HB not approved; since §HB done)");
-            Assert.That(Gates.Skip(9).Select(G => G[2]), Is.All.Contains("not approved"), "G9 to G15");
+            Assert.That(Gates.Skip(10).Select(G => G[2]), Is.All.Contains("not approved"), "G11 to G15 (until §HD G10 to G15; since §HD G10's site part approved)");
             Assert.That(Rows(Part(CandidatePlan(), "Automated candidate validation"), @"CB\d\d").Select(R => R[2]), Is.All.StartWith("**passed**"));
             string Stands = Part(Plan(), "Where it stands");
             Assert.That(Stands, Does.Contain("- **TD-88 is resolved** (2026-12-11, §GT; inside step 4)").And.Contain("- **Candidate #242 is accepted and its personal-test gate closed with its limits** (2026-12-11, D190, §GT; inside step 4)")
@@ -371,7 +371,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GW |"), "until §GX");
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GY |"), "until §GZ");
             Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GZ |"), "until §HA");
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §HC |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
+            Assert.That(Router, Does.Contain("its evidence: records §GM to §HD |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));
