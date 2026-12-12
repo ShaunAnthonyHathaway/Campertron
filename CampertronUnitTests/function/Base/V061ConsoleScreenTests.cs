@@ -215,13 +215,13 @@ namespace CampertronUnitTests.function.Base
             // (until §GX G2 to G5 started again for a new candidate, "again, not approved" and "again, owed"; since §GX candidate #245's,
             // V061Candidate245Tests)
             // (since §GY to §GY's)
-            Assert.That(Gates[0][2], Does.Contain("§GT's to §HA's pending"), "G1 (until §GZ to §GY's, until §HA to §GZ's)");
+            Assert.That(Gates[0][2], Does.Contain("§GT's to §HB's pending"), "G1 (until §GZ to §GY's, until §HA to §GZ's)");
             Assert.That(Gates[1][2], Does.StartWith("**done for candidate #245**").And.EndWith("for candidate #242 done: Release dry run #242 on `8b251f5`"), "G2, a new candidate's dispatch");
             Assert.That(Gates[2][2], Does.StartWith("**passed for candidate #245**"), "G3");
             Assert.That(Gates[3][2], Does.StartWith("**passed for candidate #245**"), "G4 (until §HA the maintainer's)");
             Assert.That(Gates[4][2], Does.StartWith("**done for candidate #245**").And.Contain("superseded for the release (D191, record §GU)"), "G5");
-            Assert.That(Gates[6][2], Does.StartWith("**authorized**"), "G7, the pre-tag dry run: until §GX after a new candidate's acceptance; since §GY also TD-90's trigger; since §HA authorized (D193)");
-            Assert.That(Gates.Skip(7).Select(G => G[2]), Has.All.Contains("not approved"), "G8 to G15");
+            Assert.That(Gates[6][2], Does.StartWith("**passed**: Release dry run #246 (48970229747) on `72b4f3d`"), "G7, the pre-tag dry run: until §GX after a new candidate's acceptance; since §GY also TD-90's trigger; since §HA authorized (D193); since §HB passed");
+            Assert.That(Gates.Skip(9).Select(G => G[2]), Has.All.Contains("not approved"), "G10 to G15 (until §HB G8 to G15; since §HB G8 and G9 done)");
             string Stands = Part(Plan(), "Where it stands");
             Assert.That(Stands, Does.Contain("- **The interactive console's one current screen is corrected, and candidate #242 is superseded for the release** (2026-12-11, D191, §GU; inside step 4)")
                 // (as §GU wrote the next step it held until §GV; since §GV the review of the wording correction first)
@@ -232,8 +232,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Read(".github", "release-notes", "v0.6.1.md"), Does.Not.Contain("D191").And.Contain("- **The interactive console keeps one current screen.**"), "since §GV the fragment names it");
             foreach ((string Name, string Text) in State().Where(T => T.Name != "§GU"))
             {
-                Assert.That(Regex.Matches(Text, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, Name);
-                Assert.That(ClaimsSinceGX(Text), Is.Empty, Name);
+                Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Text), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, Name);
+                Assert.That(ClaimsSinceGX(V061ReadinessTests.WithoutG8(Text)), Is.Empty, Name);
             }
         }
 
@@ -249,7 +249,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("Roadmap position: candidate #242"), Does.Contain("  **Candidate #242 is accepted with its personal tests' limits (D190, §GT) and superseded for the release** (D191, §GU; `v0.6.1-readiness.md`): it holds the console's defect, corrected on `master` by PR #245; a new candidate is needed."));
             // (from §GX until §HA, moved unchanged to §HA; since §HA candidate #245 is accepted, D193)
             Assert.That(PublicationTests.MovedHA("Roadmap position: the candidates"), Does.Contain("  **Candidate #242 is accepted with its personal tests' limits (D190, §GT) and superseded for the release** (D191, §GU; `v0.6.1-readiness.md`); candidate #245 (§GX) holds every correction and passed its automated validation."));
-            Assert.That(Position, Does.Contain("  **Candidate #245 is accepted** (D193, §HA): validated (§GX), its personal tests reported passed. Candidate #242 is superseded (D191)."));
+            // (from §HA until §HB, moved unchanged to §HB; since §HB "Candidate #245 was accepted", beside the publication)
+            Assert.That(PublicationTests.MovedHB("Roadmap position: the Unraid milestone, `v0.6.1` and its candidate"), Does.Contain("  **Candidate #245 is accepted** (D193, §HA): validated (§GX), its personal tests reported passed. Candidate #242 is superseded (D191)."));
+            Assert.That(Position, Does.Contain("  **Candidate #245 was accepted** (D193, §HA)"));
             string[] Lines = PublicationTests.MovedGV("Roadmap position: authorized now").Split('\n').Concat(PublicationTests.MovedGV("Roadmap position: not authorized").Split('\n')).ToArray();
             string Authorized = Lines.Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
             Assert.That(Authorized, Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-11 UTC, D191): this correction's pull request alone (the interactive console's one current screen, its tests, record §GU, the status corrections), with its checks, merge, post-merge check and cleanup; then stop for Microsoft 365 Copilot's review."));
@@ -265,21 +267,23 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("Roadmap position: authorized now"), Does.Contain("- Next: this pull request's post-merge CI and Microsoft 365 Copilot's review of its report; then a new candidate and its gates, each with its own approval (`v0.6.1-candidate-testing.md` §After candidate #242, §The gates, in order)."));
             // (from §GX until §HA candidate #245's later gates, moved unchanged to §HA; since §HA the pre-tag dry run, D193)
             Assert.That(PublicationTests.MovedHA("Roadmap position: authorized now"), Does.Contain("- Next: this pull request's post-merge CI and Microsoft 365 Copilot's review of its report; then candidate #245's later gates, each with its own approval (`v0.6.1-candidate-testing.md` §Candidate #245, §The gates, in order)."));
-            Assert.That(Position, Does.Contain("- Next: the pre-tag dry run (G7) on this pull request's merge and Microsoft 365 Copilot's review; then the tag (G8) and the later gates, each with its own approval (`v0.6.1-candidate-testing.md` §The gates, in order)."));
+            // (from §HA until §HB, moved unchanged to §HB)
+            Assert.That(PublicationTests.MovedHB("Roadmap position: authorized now, not authorized and next"), Does.Contain("- Next: the pre-tag dry run (G7) on this pull request's merge and Microsoft 365 Copilot's review; then the tag (G8) and the later gates, each with its own approval (`v0.6.1-candidate-testing.md` §The gates, in order)."));
             // (as the blocker said it from §GU until §GW, which keeps it; since §GW TD-89 also blocks a new candidate's dispatch)
             Assert.That(PublicationTests.MovedGW("Release blockers: `v0.6.1`"), Does.StartWith("- `v0.6.1`: D191's console defect blocked it and is corrected on `master` by PR #245 (§GU); candidate #242, accepted (D190), holds it and is superseded for the release, so a new candidate is needed. Its dispatch, pre-tag dry run, tag and publication each need their own approval."));
             Assert.That(PublicationTests.MovedGX("Release blockers: `v0.6.1`"), Does.Contain("- `v0.6.1`: D191's console defect blocked it and is corrected on `master` by PR #245 (§GU); candidate #242, accepted (D190), holds it and is superseded for the release, so a new candidate is needed.")
                 .And.Contain("Its dispatch, pre-tag dry run, tag and publication each need their own approval."));
-            string Changes = Part(Now, "Changes on `master` since `v0.6.0`");
+            string Changes = PublicationTests.ChangesSinceV060UntilHB();
             Assert.That(Changes, Does.Contain("PR #244 (`7b6fba6`, merged as `d04cddc`); §GT.")
                 .And.Contain("- **`v0.6.1`'s interactive console: one current screen** (D191; candidate #242 superseded for the release, PR #244's completion; the library, tests and documents): PR #245 (`9feec80`, merged as `62abeec`); §GU."));
             Assert.That(PublicationTests.MovedGV("§Changes on `master` since `v0.6.0`: the line of PR #245"), Is.EqualTo("- **`v0.6.1`'s interactive console: one current screen** (D191; candidate #242 superseded for the release, PR #244's completion; the library, tests and documents): PR #245; §GU."));
             Assert.That(PublicationTests.MovedGV("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("PR #243's in §GT; PR #244's in §GU; PR #245's is owed to the next record."));
             Assert.That(PublicationTests.MovedGV("Open risks: seen on Linux only"), Does.Contain("D166's start, D167's order and D191's one current screen;"));
-            Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
-            Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
+            // (until §HB, which moved the section at `v0.6.1`'s publication; V061PublicationTests reads it since)
+            Assert.That(PublicationTests.StateUntilHB(), Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
+            Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Position), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
             Assert.That(Regex.Matches(string.Join("\n", Lines), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "as §GU wrote it");
-            Assert.That(ClaimsSinceGX(Now), Is.Empty, "since §GX candidate #245 exists");
+            Assert.That(ClaimsSinceGX(V061ReadinessTests.WithoutG8(Now)), Is.Empty, "since §GX candidate #245 exists");
             Assert.That(Claims(string.Join("\n", Lines)), Is.Empty, "as §GU wrote it");
         }
 
@@ -298,7 +302,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGV("The router's authority map: decisions"), Does.Contain("`decisions.md` (the index of D1 to D191 and R1 to R8;"));
             Assert.That(PublicationTests.MovedGV("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D192, technical debt TD-89, open questions #68, validation records §GV, §GW and so on (in `history/validation/gu_v0.6.1.md`, started when `gp_v0.6.1.md` neared its size recommendation;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("| §GU and after it | `validation/gu_v0.6.1.md`")
+            Assert.That(History, Does.Contain("| §GU to §HA | `validation/gu_v0.6.1.md`")
                 .And.Contain("| §GU, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced"));
             // (until §GV the file ended with §GU; since §GV it follows §GU in the same file)
             string File_ = Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md");

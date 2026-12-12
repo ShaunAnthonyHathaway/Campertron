@@ -328,7 +328,9 @@ namespace CampertronUnitTests.function.Base
             // deployment is that record's (TheRecords_SayTheSitesDeploymentOnlyWhereItIsRecorded reads it); no Pages run named
             string Current = Read("docs", "ai-context", "current-state.md");
             // (since §GO the account is one short sentence; the text it replaced is in §GO)
-            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GY."), "since §GX the merges recorded up to §GV are the earlier ones; since §GY up to §GW; since §GZ up to §GX; since §HA up to §GY");
+            // (since §HB the README and the site name v0.6.0 one release behind, their edits owed: G10; the merges up to §HA the earlier ones)
+            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK) still name `v0.6.0` as the current release, one release behind since §HB").And.Contain("The earlier ones: §GF to §HA."));
+            Assert.That(PublicationTests.ChangesSinceV060UntilHB(), Does.Contain("`site/` (§GJ; deployed and matched live, §GK) name the published `v0.6.0` as the current release").And.Contain("The earlier ones: §GF to §GY."), "since §GX the merges recorded up to §GV are the earlier ones; since §GY up to §GW; since §GZ up to §GX; from §HA until §HB up to §GY");
             Assert.That(PublicationTests.MovedGZ("§Changes on `master` since `v0.6.0`: the line of PR #249 and the merges line"), Does.Contain("The earlier ones: §GF to §GW."), "from §GY until §GZ, up to §GW");
             Assert.That(PublicationTests.MovedGX("§Changes on `master` since `v0.6.0`: the line of PR #247 and the merges line"), Does.Contain("The earlier ones: §GF to §GU."), "from §GV until §GX, up to §GU");
             Assert.That(PublicationTests.MovedGV("§Changes on `master` since `v0.6.0`: the merges line"), Does.Contain("The earlier ones: §GF to §GS."), "from §GU until §GV, up to §GS");
@@ -811,7 +813,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("`sha256:5d5dcad211729a990763395a4be3d97fdff3de055fdc3cdf02de4da255e94b58`").And.Contain("no manual dispatch or rerun").And.Contain("No Unraid work was done with it, and nothing was announced."));
             Assert.That(string.Join("\n", Gk), Does.Contain("the negative controls WJ01 to WJ23 (§GJ) were each detected").And.Contain("is deleted locally and remotely and the references pruned"));
             // (since §GO the current state says it in one short sentence; the text it replaced is in §GO)
-            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK)").And.Contain("Website sync is met for every published release up to `v0.6.0` (PR #235, §GJ)."));
+            // (until §HB, which moved the list; since §HB the site is one release behind, its edits owed: G10)
+            Assert.That(PublicationTests.ChangesSinceV060UntilHB(), Does.Contain("`site/` (§GJ; deployed and matched live, §GK)").And.Contain("Website sync is met for every published release up to `v0.6.0` (PR #235, §GJ)."));
+            Assert.That(Current, Does.Contain("`site/` (§GJ; deployed and matched live, §GK)").And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
             Assert.That(PublicationTests.MovedGO("§Changes on `master` since `v0.6.0`: README and site, and Website sync"), Does.Contain("its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK)").And.Contain("PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s."));
         }
     }

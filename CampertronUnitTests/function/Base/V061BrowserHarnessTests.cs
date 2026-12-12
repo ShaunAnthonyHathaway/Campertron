@@ -206,8 +206,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The top: Last verified"), Does.StartWith("Last verified: 2026-12-11 UTC (after TD-89's correction, §GW;"));
             // since §GX: PR #246's line keeps its commits; PR #247's names its own (V061Candidate245Tests)
             string Now = Current();
-            Assert.That(Part(Now, "Changes on `master` since `v0.6.0`"), Does.Contain("PR #246 (`b2d3ccf`, merged as `789f199`); §GV.").And.Contain("PR #247 (`42a3616`, merged as `ae11feb`); §GW."));
-            Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
+            Assert.That(PublicationTests.ChangesSinceV060UntilHB(), Does.Contain("PR #246 (`b2d3ccf`, merged as `789f199`); §GV.").And.Contain("PR #247 (`42a3616`, merged as `ae11feb`); §GW."));
+            // (until §HB, which moved the section at `v0.6.1`'s publication; V061PublicationTests reads it since)
+            Assert.That(PublicationTests.StateUntilHB(), Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
             foreach ((string Name, string Text) in State())
             {
                 Assert.That(Name == "§GW" ? Claims(Text) : ClaimsSinceGX(Text), Is.Empty, Name);
@@ -240,7 +241,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates[0][1], Does.Contain("since §GW of TD-89's correction's report"));
             // (until §GX: §GT's to §GW's pending, and G2 again not approved; since §GX candidate #245's, V061Candidate245Tests)
             // (since §GY to §GY's; since §GZ to §GZ's)
-            Assert.That(Gates[0][2], Does.Contain("§GT's to §HA's pending"), "G1 (until §HA to §GZ's)");
+            Assert.That(Gates[0][2], Does.Contain("§GT's to §HB's pending"), "G1 (until §HA to §GZ's)");
             Assert.That(Gates[1][2], Does.StartWith("**done for candidate #245**"), "G2: candidate #245, after PR #247");
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands"), Does.Contain("- **Release dry run #244 found TD-89, a test harness's gap** (2026-12-11, §GW; inside step 4):")
                 .And.Contain("Since §GW (TD-89) the dispatch is on `master` after PR #247, once its post-merge CI has passed in both jobs at attempt 1"));
@@ -248,7 +249,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Read(".github", "release-notes", "v0.6.1.md"), Does.Not.Contain("TD-89").And.Not.Contain("NetLog"), "the curated notes are unchanged: nothing a user sees changed");
             foreach (string Text in new[] { Assessment, Plan })
             {
-                Assert.That(Regex.Matches(Text, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
+                Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Text), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
             }
         }
 
@@ -269,7 +270,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (until §GX: §BA to §GW and the next free label §GX)
-            Assert.That(History, Does.Contain("§BA to §HA in `validation/`").And.Contain("TD-01 to TD-90; open questions").And.Contain("A new record takes the next free label: §HB, §HC and so on; D194; R9; TD-91;")
+            Assert.That(History, Does.Contain("§BA to §HB in `validation/`").And.Contain("TD-01 to TD-90; open questions").And.Contain("A new record takes the next free label: §HC, §HD and so on; D194; R9; TD-91;")
                 .And.Contain("| TD-01 to TD-90 | the index and the open items")
                 .And.Contain("| §GW, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end")
                 .And.Contain("and §GW (TD-89's correction, with PR #246's completion and Release dry run #244, 2026-12-11) follows §GV"));
