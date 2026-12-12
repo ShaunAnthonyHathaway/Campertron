@@ -62,7 +62,7 @@ namespace CampertronUnitTests.function.Base
         public void TechnicalDebt89_WasAHarnessGap_NoProductDefect_AndSinceGXIsResolved_WithItsRecordHistory()
         {
             string Debt_ = Debt();
-            Assert.That(Debt_, Does.Contain("the current authority for the technical debt TD-01 to TD-89:").And.Contain("a new item takes TD-90"));
+            Assert.That(Debt_, Does.Contain("the current authority for the technical debt TD-01 to TD-90:").And.Contain("a new item takes TD-91"));
             string[] Row = Rows(Debt_, "TD-89").Single();
             Assert.That(Row[1], Does.Contain("`BrowserGuardTests.AChromeKilledAtOnce_LeavesNothing_AndItsLogIsStillRead_WholeOrCut`").And.Contain("Release dry run #244's verify job failed")
                 .And.Contain("which the reader (`ChromeNetLog`) did not read").And.Contain("the same test passed in CI #571 and #572"));
@@ -239,7 +239,8 @@ namespace CampertronUnitTests.function.Base
             List<string[]> Gates = Rows(Part(Plan, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates[0][1], Does.Contain("since §GW of TD-89's correction's report"));
             // (until §GX: §GT's to §GW's pending, and G2 again not approved; since §GX candidate #245's, V061Candidate245Tests)
-            Assert.That(Gates[0][2], Does.Contain("§GT's to §GX's pending"), "G1");
+            // (since §GY to §GY's)
+            Assert.That(Gates[0][2], Does.Contain("§GT's to §GY's pending"), "G1");
             Assert.That(Gates[1][2], Does.StartWith("**done for candidate #245**"), "G2: candidate #245, after PR #247");
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands"), Does.Contain("- **Release dry run #244 found TD-89, a test harness's gap** (2026-12-11, §GW; inside step 4):")
                 .And.Contain("Since §GW (TD-89) the dispatch is on `master` after PR #247, once its post-merge CI has passed in both jobs at attempt 1"));
@@ -257,7 +258,7 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordGW_Td89_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`technical-debt.md` (TD-01 to TD-89;").And.Contain("§GS (TD-88, a Windows Beam test's race), §GW (TD-89, a killed browser's NetLog) |")
+            Assert.That(Router, Does.Contain("`technical-debt.md` (TD-01 to TD-90;").And.Contain("§GS (TD-88, a Windows Beam test's race), §GW (TD-89, a killed browser's NetLog)")
                 .And.Contain("records §GT (D190), §GU (D191), §GV (D192), §GW (TD-89),").And.Contain("TD-88 (resolved, §GT); TD-89 (resolved, §GX); D191 (§GU)"));
             // the rows as §GW wrote them, which §GX replaced and moved unchanged out of the core (V061Candidate245Tests reads them since §GX)
             Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("D191, D192, TD-89; its evidence: records §GM to §GW |"));
@@ -268,8 +269,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (until §GX: §BA to §GW and the next free label §GX)
-            Assert.That(History, Does.Contain("§BA to §GX in `validation/`").And.Contain("TD-01 to TD-89; open questions").And.Contain("A new record takes the next free label: §GY, §GZ and so on; D193; R9; TD-90;")
-                .And.Contain("| TD-01 to TD-89 | the index and the open items")
+            Assert.That(History, Does.Contain("§BA to §GY in `validation/`").And.Contain("TD-01 to TD-90; open questions").And.Contain("A new record takes the next free label: §GZ, §HA and so on; D193; R9; TD-91;")
+                .And.Contain("| TD-01 to TD-90 | the index and the open items")
                 .And.Contain("| §GW, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end")
                 .And.Contain("and §GW (TD-89's correction, with PR #246's completion and Release dry run #244, 2026-12-11) follows §GV"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GX."), "since §GX the next record follows §GW");
