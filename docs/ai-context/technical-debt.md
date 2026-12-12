@@ -356,6 +356,7 @@ Resolved or closed items of this section: TD-78 (`history/technical-debt.md`).
 **After the readiness audit** [V] (2026-12-05, §FL, §FM): no occurrence in the contained local runs of candidate #208, of the pre-tag dry run #209 or of the published release, nor in the required CI runs since; the item stays open with its stop rule.
 **After `v0.5.0`'s publication** [V] (2026-12-06, §FY): no occurrence in the contained local runs of the pre-tag dry run #224 or of the published release, nor in Release run #225's logs or in the required CI runs of PR #224 (CI #521, #522); the item stays open with its stop rule.
 **After `v0.6.0`'s publication** [V] (2026-12-08, §GG): no occurrence in the contained local runs of the pre-tag dry run #235 or of the published release, nor in Release dry run #235's or Release run #236's logs or in the required CI runs of PR #232 (CI #541, #542); the item stays open with its stop rule.
+**After `v0.6.1`'s publication** [V] (2026-12-12, §HB): no occurrence in the contained local runs of the published release, nor in Release dry run #246's or Release run #247's logs or in the required CI runs of PR #251 (CI #581, #582); the item stays open with its stop rule.
 
 ## Recorded by `v0.5.0`'s PR 2 (2026-12-05, D172, §FP)
 Resolved or closed items of this section: TD-82 (`history/technical-debt.md`).

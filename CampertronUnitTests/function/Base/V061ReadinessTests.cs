@@ -46,6 +46,10 @@ namespace CampertronUnitTests.function.Base
         }
 
         // what would grant or claim a gated action: a candidate, a dispatch, a tag, a release or a publication as done or approved
+        // a text without the current state's line of the maintainer's G8 instruction (since §HB: the tag, its publication, its
+        // verification and its records, approved and done; V061PublicationTests reads it)
+        internal static string WithoutG8(string Text) => string.Join("\n", Text.Split('\n').Where(L => !L.Contains("the maintainer's G8 instruction", StringComparison.Ordinal)));
+
         internal const string GrantsOrClaims =
             @"\b(candidate|dispatch|tag|release|publication) (is|was|has been) (now )?(created|approved|authorized|pushed|published|accepted|dispatched)\b" +
             @"|\b(is|are) (hereby |now )?(approved|authorized) (to|for) (create|tag|publish|release|dispatch)\w*\b" +
@@ -199,14 +203,15 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("; since §GX candidate #245 is that candidate, its automated validation passed (§Candidate #245)."));
             List<string[]> Gates = Rows(Part(Plan_, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
-            foreach (string[] Gate in Gates.Skip(6))
+            // (until §HB G7 to G15; since §HB G7 passed, G8 and G9 done: V061PublicationTests reads them)
+            foreach (string[] Gate in Gates.Skip(9))
             {
                 Assert.That(Regex.IsMatch(Gate[2], @"^(\*\*)?(pending|next; not approved|not approved|not run|not written|authorized\*\* \(""approved"", 2026-12-12; D193)", Loose), Is.True, Gate[0] + " is not passed: " + Gate[2]);
                 Assert.That(Regex.IsMatch(Gate[2], @"\b(passed|done|approved by|complete|accepted)\b", Loose) && !Gate[2].Contains("not approved", StringComparison.Ordinal), Is.False, Gate[0]);
             }
             Assert.That(Gates[1][2], Does.EndWith("for candidate #242 done: Release dry run #242 on `8b251f5`"), "G2, the candidate's dispatch (until D190 not approved, not created; since D191 again not approved, for a new candidate)");
             Assert.That(Gates[3][2], Does.Contain("for candidate #242 closed with its limits (D190)"), "G4, the personal tests (until D190 not run, required unless waived explicitly for that candidate, D179; since D191 the maintainer's again)");
-            Assert.That(Gates[7][2], Is.EqualTo("**not approved**"), "G8, the tag");
+            Assert.That(Gates[7][2], Does.StartWith("**done**: approved by the maintainer's instruction of 2026-12-12;"), "G8, the tag (until §HB not approved; since §HB done)");
             Assert.That(Gates[10][2], Is.EqualTo("**not approved, not begun**"), "G11, the template");
             Assert.That(Gates[14][2], Is.EqualTo("**not approved**"), "G15, the submission");
             List<string[]> Checks = Rows(Part(Plan_, "Automated candidate validation"), @"CB\d{2}");
@@ -317,7 +322,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch(Authorized, @"\b(tag|publication|publish|GHCR|release candidate|the candidate's dispatch is)\b", Loose), Is.False, "the authorized line named the readiness work only: " + Authorized);
             Assert.That(Authorized, Does.EndWith("then stop before a candidate's dispatch."));
             Assert.That(Regex.Matches(Position, GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the position granted and claimed nothing");
-            Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
+            // (until §HB, which moved the section at `v0.6.1`'s publication; V061PublicationTests reads it since)
+            Assert.That(PublicationTests.StateUntilHB(), Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
             Assert.That(PublicationTests.MovedGQ("Roadmap boundaries: `v0.6.1`"), Does.Contain("its readiness assessed (§GP), no candidate made and nothing of it published; it renumbers no later version and redefines none."));
             // the plans say the readiness is assessed
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-plan.md"), "Where it stands"), Does.Contain("- **The readiness is assessed** (2026-12-10, §GP; the first part of §The pull requests, in order: step 4):").And.Contain("No candidate existed then."));
@@ -328,7 +334,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidates #242's and #245's validation, #242's personal tests) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §HB, §HC and so on (in `history/validation/gu_v0.6.1.md`, started when `gp_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ");
+                .And.Contain("validation records §HC, §HD and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file");
             Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;"), "until §GX");
         }
 

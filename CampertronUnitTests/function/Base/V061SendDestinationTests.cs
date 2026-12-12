@@ -71,9 +71,9 @@ namespace CampertronUnitTests.function.Base
             // after §GR's
             Assert.That(PublicationTests.MovedGR("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GQ |"));
             Assert.That(PublicationTests.MovedGR("The router's task routing: `v0.6.1`"), Does.Contain("its library, its adapters, its readiness; D189's Send step)").And.Contain("§GQ (the Send step); decisions D148, D150, D151, D154, D184, D187 to D189;"));
-            Assert.That(Router, Does.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HB, §HC and so on"));
+            Assert.That(Router, Does.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HC, §HD and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HA in `validation/`").And.Contain("decisions D1 to D193 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HB, §HC and so on; D194;")
+            Assert.That(History, Does.Contain("§BA to §HB in `validation/`").And.Contain("decisions D1 to D193 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HC, §HD and so on; D194;")
                 .And.Contain("| §GQ, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced on 2026-12-10 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Contain("\n### GQ. `v0.6.1`'s Send settings by Beam correction: where the receiving Campertron is (D189), with PR #240's completion and candidate #240\n"));
             // the business rules and the plan say the Send step only: the receive and protocol 1 are unchanged
@@ -132,7 +132,8 @@ namespace CampertronUnitTests.function.Base
             const string Ready = @"\bcandidate #240\b[^.\n]{0,60}\b(is|was) (ready|release-ready|releasable|to be (tagged|published))\b|\b#240\b[^.\n]{0,40}\bready for (the |a )?(tag|publication|release)\b";
             Assert.That(Claims(State(), Ready), Is.Empty);
             Assert.That(Regex.IsMatch("Candidate #240 is ready for the tag.", Ready, Loose), Is.True);
-            Assert.That(Claims(State(), V061ReadinessTests.GrantsOrClaims), Is.Empty, "nothing grants or claims a gated action");
+            // (since §HB the current state records the maintainer's G8 approval of the tag and its publication, done: V061PublicationTests)
+            Assert.That(Claims(State().Select(T => (T.Name, string.Join("\n", T.Text.Split('\n').Where(L => !L.Contains("G8 instruction", StringComparison.Ordinal))))), V061ReadinessTests.GrantsOrClaims), Is.Empty, "nothing grants or claims a gated action");
             const string NewCandidate = @"\b(a |the )?new candidate\b[^.\n;]{0,40}\b(is|was|has been) (now )?(approved|authorized|created|dispatched)\b";
             Assert.That(Claims(State(), NewCandidate), Is.Empty);
             Assert.That(Regex.IsMatch("A new candidate is authorized.", NewCandidate, Loose), Is.True);
@@ -171,13 +172,14 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(PublicationTests.MovedGR("Roadmap position: candidate #240 superseded"), Does.Contain("  **Its candidate #240 is superseded** (D189, §GQ):").And.Contain("in its personal test the container's receive form passed and the Send settings by Beam step failed its usability review, which stopped the test (PT02 onward not run). D189 corrects that step in all three interfaces; a new candidate is required."));
             Assert.That(PublicationTests.MovedGR("Roadmap position: next"), Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report; then the readiness revalidated and the maintainer's separate approval of a new candidate's dispatch"));
-            Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
+            Assert.That(Regex.Matches(string.Join("\n", Position.Split('\n').Where(L => !L.Contains("G8 instruction", StringComparison.Ordinal))), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "but G8's, since §HB");
             // (until §GT the release blocker of `v0.6.1` said so, moved unchanged there; since it candidate #242 is accepted in its place)
             Assert.That(PublicationTests.MovedGT("Release blockers: `v0.6.1`"), Does.Contain("- `v0.6.1`'s candidate #240 is superseded by D189's Send correction (§GQ): a new candidate is required."));
             // (from §GT until §GU, moved unchanged to §GU; since it the console's defect and a new candidate)
             Assert.That(PublicationTests.MovedGU("Release blockers: `v0.6.1`"), Does.Contain("candidate #242 is accepted (D190) in place of the superseded #240 (D189, §GQ)"));
             Assert.That(Part(Now, "Release blockers"), Does.Contain("a later candidate needs the maintainer's personal tests unless they are waived again, explicitly and for it."));
-            Assert.That(Now, Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
+            // (until §HB, which moved the section at `v0.6.1`'s publication; V061PublicationTests reads it since)
+            Assert.That(PublicationTests.StateUntilHB(), Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("v0.6.1` is published").And.Not.Contain("Tag `v0.6.1`"));
             Assert.That(PublicationTests.MovedGR("Roadmap boundaries: `v0.6.1`"), Does.Contain("and D189's Send correction (§GQ) merged, its readiness assessed (§GP), its candidate #240 superseded, nothing of it published;"));
             Assert.That(PublicationTests.MovedGR("Open risks: the Unraid milestone and container Beam"), Does.Contain("D189's This computer: proven natively, refused in a container by a namespace probe, not tried in a bridge container; no person has used the corrected Send step."));
         }
@@ -203,7 +205,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./README\.md`, the router\*\* \(").Count, Is.EqualTo(2));
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./\.\./\.\./CLAUDE\.md`\*\* \(").Count, Is.EqualTo(1));
             // (since §GR a place may name a range that holds §GQ, such as "§GM to §GQ")
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|this line's|this section's former text): [^\n]*(§GQ\b|§G[A-P] to §G[Q-Z]\b)", Loose).Count, Is.GreaterThanOrEqualTo(7), "each rewritten place names §GQ");
+            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|this line's|this section's former text): [^\n]*(§GQ\b|§G[A-P] to §G[Q-Z]\b)", Loose).Count, Is.GreaterThanOrEqualTo(6), "each rewritten place names §GQ (since §HB six: the list of the changes since v0.6.0 moved)");
             // (the eighth, the top's Last verified, names §GR since it, and §GR keeps it as it named §GQ)
             Assert.That(PublicationTests.MovedGR("The top: Last verified"), Does.Contain("former text: §GQ)."));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md")), Is.LessThan(250_000));
