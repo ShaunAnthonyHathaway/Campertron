@@ -406,6 +406,24 @@ namespace CampertronUnitTests.function.Beam.Network
 
         internal Task<BeamListenerStatus> UntilState(BeamListenerState State) => Until(S => S.State == State, State.ToString());
 
+        // completes once Count of the receiver's own tasks still run, with its status read after that (TD-90, record §GY). The
+        // status says the port closed as soon as the receiver decided it, under its gate; the port itself closes just after the
+        // gate, on the accept loop's own path, and that loop ends only after the close. Its end makes no change a host is told
+        // of, so the test looks until it holds, within the guard (as UntilArmed does)
+        internal async Task<BeamListenerStatus> UntilTasksRunning(int Count, string What)
+        {
+            DateTime Deadline = DateTime.UtcNow + Guard;
+            while (Listener.TasksRunning != Count)
+            {
+                if (DateTime.UtcNow > Deadline)
+                {
+                    throw new TimeoutException("The receiver's tasks did not come to " + Count + " (" + What + "): " + Listener.TasksRunning + " run; " + Describe(Listener.Status()));
+                }
+                await Task.Yield();
+            }
+            return Listener.Status();
+        }
+
         internal Task<BeamListenerStatus> Ended() => Listener.Completion.WaitAsync(Guard);
 
         internal static string Describe(BeamListenerStatus S) =>

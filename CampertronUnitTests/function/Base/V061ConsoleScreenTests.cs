@@ -197,8 +197,9 @@ namespace CampertronUnitTests.function.Base
         {
             string Assessment = Readiness();
             string Section = Part(Assessment, "The console's one current screen and the release state");
-            // (until §GW d04cddc was classified first; since §GW 789f199, TD-89, is: V061BrowserHarnessTests)
-            Assert.That(Regex.Matches(Assessment, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value).Take(2), Is.EqualTo(new[] { "789f199", "d04cddc" }), "the current classification is read first");
+            // (until §GW d04cddc was classified first; since §GW 789f199, TD-89, is: V061BrowserHarnessTests; since §GY 9f11240, TD-90,
+            // is: V061BeamTimingTests)
+            Assert.That(Regex.Matches(Assessment, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value).Take(3), Is.EqualTo(new[] { "9f11240", "789f199", "d04cddc" }), "the current classification is read first");
             Assert.That(Regex.Matches(Section, @"\*\*Classification of `([0-9a-f]{7})`: ([^*]+)\.\*\*").Select(M => M.Groups[1].Value + ": " + M.Groups[2].Value),
                 Is.EqualTo(new[] { "d04cddc: not releasable, because candidate #242 and its commit hold the console's defect" }));
             Assert.That(Assessment, Does.Contain("**Superseded in part a fourth time** (2026-12-11, D191, record §GU)"));
@@ -213,12 +214,13 @@ namespace CampertronUnitTests.function.Base
             // (until §GV "§GT's and §GU's pending"; since §GV the wording correction's report too: V061WordingTests)
             // (until §GX G2 to G5 started again for a new candidate, "again, not approved" and "again, owed"; since §GX candidate #245's,
             // V061Candidate245Tests)
-            Assert.That(Gates[0][2], Does.Contain("§GT's to §GX's pending"), "G1");
+            // (since §GY to §GY's)
+            Assert.That(Gates[0][2], Does.Contain("§GT's to §GY's pending"), "G1");
             Assert.That(Gates[1][2], Does.StartWith("**done for candidate #245**").And.EndWith("for candidate #242 done: Release dry run #242 on `8b251f5`"), "G2, a new candidate's dispatch");
             Assert.That(Gates[2][2], Does.StartWith("**passed for candidate #245**"), "G3");
             Assert.That(Gates[3][2], Does.StartWith("**the maintainer's** for candidate #245"), "G4");
             Assert.That(Gates[4][2], Does.StartWith("**owed** for candidate #245").And.Contain("superseded for the release (D191, record §GU)"), "G5");
-            Assert.That(Gates[6][2], Is.EqualTo("**not approved**; after candidate #245's acceptance"), "G7, the pre-tag dry run: until §GX after a new candidate's acceptance");
+            Assert.That(Gates[6][2], Does.StartWith("**not approved**; after candidate #245's acceptance"), "G7, the pre-tag dry run: until §GX after a new candidate's acceptance; since §GY also TD-90's trigger");
             Assert.That(Gates.Skip(7).Select(G => G[2]), Has.All.Contains("not approved"), "G8 to G15");
             string Stands = Part(Plan(), "Where it stands");
             Assert.That(Stands, Does.Contain("- **The interactive console's one current screen is corrected, and candidate #242 is superseded for the release** (2026-12-11, D191, §GU; inside step 4)")
