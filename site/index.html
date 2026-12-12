@@ -52,9 +52,9 @@
           <h1>Campertron</h1>
           <p class="lead">Get notified when a campsite opens up on Recreation.gov.</p>
           <p>Popular campgrounds are booked months ahead, but people cancel, and those openings are usually gone again within minutes. Campertron checks Recreation.gov for the campgrounds and dates you choose, shows you what is open right now, and tells you by email or with a push notification when a matching campsite opens up. You book it on Recreation.gov yourself.</p>
-          <p class="release">Current release: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0">Campertron 0.6.0</a></p>
+          <p class="release">Current release: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1">Campertron 0.6.1</a></p>
           <p class="actions">
-            <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0">Download Campertron 0.6.0</a>
+            <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1">Download Campertron 0.6.1</a>
             <a class="button button-secondary" href="https://github.com/ShaunAnthonyHathaway/Campertron">See the source code on GitHub</a>
           </p>
           <p class="note">Free, open source and self-hosted: it runs on your own computer or home server. For Windows, macOS and Linux, in a terminal, as a desktop app, in your browser or as a Docker container.</p>
@@ -96,7 +96,7 @@
           </div>
           <div class="card">
             <h3>Docker</h3>
-            <p>The console as a container image on the GitHub Container Registry, <code>ghcr.io/<wbr>shaunanthonyhathaway/<wbr>campertronconsole</code>, for 64-bit Intel or AMD and ARM systems. It monitors unattended, or runs the web UI with <code class="nowrap">--web</code>. Your settings stay in a folder you mount at <code>/config</code>, beside one for <code>/cache</code>, and only the ports you publish are reachable: no Beam port is published unless you publish it yourself.</p>
+            <p>The console as a container image on the GitHub Container Registry, <code>ghcr.io/<wbr>shaunanthonyhathaway/<wbr>campertronconsole</code>, for 64-bit Intel or AMD and ARM systems. It monitors unattended, or runs the web UI with <code class="nowrap">--web</code> on port 8790. Your settings stay in a folder you mount at <code>/config</code>, beside one for <code>/cache</code>, and only the ports you publish are reachable: no Beam port is published unless you publish it yourself. To receive settings by Beam in the container, also publish its Beam port, normally 8791, and keep it on your home network.</p>
             <p class="more"><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md">The Docker guide</a></p>
           </div>
         </div>
@@ -185,7 +185,7 @@
           <li><strong>It does nothing behind your back.</strong> Beam never looks for other computers, never changes a firewall or router, isn't carried by a reverse proxy in front of the web UI, and publishes no container port by itself.</li>
         </ul>
         <h3>What was tested</h3>
-        <p>Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the interactive console, the desktop app and the web UI as sender and receiver. Not tested: Beam on macOS with another computer, Campertron in a container on Windows, a container receiving through a published port, a router between two networks, or a VPN. Export and Import always work as the fallback.</p>
+        <p>Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the interactive console, the desktop app and the web UI as sender and receiver. In a container, the release checks receive through a published port on one computer, and by hand settings were received from another computer into a container on a Linux server. Not tested: Beam on macOS with another computer, Campertron in a container on Windows, a router between two networks, or a VPN. Export and Import always work as the fallback.</p>
         <h3>The receiving computer's firewall</h3>
         <ul class="points">
           <li>The receiving computer must allow inbound TCP connections on the port its receiver shows, normally 8791. The sending computer needs nothing.</li>
@@ -215,10 +215,10 @@
     <section id="download" class="band">
       <div class="wrap">
         <h2>Get started</h2>
-        <p>Open the <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class="nowrap">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>
+        <p>Open the <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class="nowrap">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>
         <p>There are downloads for Windows, macOS and Linux, for Intel or AMD and for ARM processors: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#which-file-do-i-need">which file do I need?</a> Your computer may warn you the first time you start a program: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#if-your-computer-blocks-the-program">if your computer blocks the program</a> explains what to do.</p>
         <p class="actions">
-          <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.0">Download Campertron 0.6.0</a>
+          <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1">Download Campertron 0.6.1</a>
           <a class="button button-secondary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases">All releases</a>
         </p>
         <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/getting-started.md">Getting started</a> walks through the first start, the settings folder and the guided setup in each interface. For a server, <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md">the Docker guide</a> covers the folders, the ports and the web UI in a container.</p>
@@ -228,7 +228,7 @@
     <section id="platforms">
       <div class="wrap">
         <h2>Platforms and limitations</h2>
-        <p>There are downloads for Windows (64-bit Intel or AMD, ARM and 32-bit), macOS (Apple silicon and Intel) and Linux (64-bit Intel or AMD, 64-bit ARM and 32-bit ARM), and container images for <code>linux/amd64</code> and <code>linux/arm64</code>. Before a release, its checks start the downloads and the images on machines of their own platforms, check their answers and stop them; they don't sign in, search or send notifications there. The exceptions: the 32-bit Windows downloads are started as 32-bit programs on 64-bit Windows, and the 32-bit ARM Linux desktop app is built but not started.</p>
+        <p>There are downloads for Windows (64-bit Intel or AMD, ARM and 32-bit), macOS (Apple silicon and Intel) and Linux (64-bit Intel or AMD, 64-bit ARM and 32-bit ARM), and container images for <code>linux/amd64</code> and <code>linux/arm64</code>. Before a release, its checks start the downloads and the images on machines of their own platforms, check their answers and stop them; they don't search or send notifications there, and they sign in only in the container images, to receive by Beam. The exceptions: the 32-bit Windows downloads are started as 32-bit programs on 64-bit Windows, and the 32-bit ARM Linux desktop app is built but not started.</p>
         <p>The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. This is compatibility evidence, not native-hardware testing.</p>
         <p>Campertron's full automated tests run on Linux, and its settings, transfer and Beam tests also on Windows. On macOS only those release checks ran, and no screen reader was part of the tests. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/platforms.md">Platform support</a> says what was run on each platform and how to verify a download.</p>
         <h3>Good to know</h3>
