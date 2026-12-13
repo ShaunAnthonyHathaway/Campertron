@@ -881,28 +881,34 @@ No Release dry run (its path filter) and no Pages run: PR #257 changed no file o
   `CampertronUnitTests`' `MonitoringControllerTests` two new tests (32 tests, 36 cases): a refused start's lines in another host's words, each host sentence in its place; two refreshes pausing one controller, the pause ending only with the last. And `CampertronUnitTests`' new class `V070HostedWebTests` (11 tests, 11 cases): this record, D196, ER-54, the documents and the code they name; the earlier record classes changed without a change of their number (`test-coverage.md`). No test removed, ignored or made explicit.
 
 **The negative controls** [V] (VB01 to VB16; each a change of one file of a scratch worktree of this branch's commits, never of the repository; the suites built in Debug and run inside `.github/test-network/run-contained.sh` with a new temporary `XDG_DATA_HOME`, `check-docs.sh` beside the documentation ones; then the file restored from the bytes read before it and its SHA-256 checked; none committed).
-  The run without a change first, and each control: in the worktree, the web suite's `WebInterfaceHostTests` and `WebStartTests` (a code control after a Debug build of both test projects) and the unit suite's `MonitoringControllerTests` with every class of `function/Base`, inside the script; each run 0 packets beyond loopback and 0 DNS packets.
+  The run without a change first, and each control: in the worktree, the web suite's `WebInterfaceHostTests` and `WebStartTests` (a code control after a whole Debug build of both test projects) and the unit suite's `MonitoringControllerTests` with every class of `function/Base`, inside the script.
+  The run without a change: 2,527 passed and 23 skipped of 2,550 in the unit suite, 57 of 57 in the web suite, `check-docs.sh` 0 errors, with this record's paragraph of the local validation and the table's last column a draft in the worktree. Each of the 27 runs: 0 packets beyond loopback, 0 DNS packets, nothing left running or listening; each file restored with its SHA-256 matched.
+  A first pass restored each file with its old modification time, so an incremental build kept a control's defect in the next ones' binaries (VB06's in every later unit run, VB05's in VB06's web run); the restore was corrected (a new modification time, a whole build after each code control) and every control run again: the numbers below are the second pass's, each control seen only by its own tests.
 
 | Control | The deliberate defect | Seen as |
 |---|---|---|
-| VB01 | The hosted build keeps the console lifetime (`CampertronWebHost.Build` without its swap) | 0 failed (draft) |
-| VB02 | The hosted setup code also written as web mode's two lines, to the application's line sink | 0 failed (draft) |
-| VB03 | The host's stop shuts down the controller it borrowed (`WebMonitoring.Owned` ignored) | 0 failed (draft) |
-| VB04 | The hosted start listens on every interface when `Web.yaml`'s `networkListening` is true | 0 failed (draft) |
-| VB05 | A port in use falls back to the next port instead of a refusal | 0 failed (draft) |
-| VB06 | The controller's refresh pauses not counted: the first refresh's end resumes the monitoring | 0 failed (draft) |
-| VB07 | Web mode's refusal words changed (`WebStartWords.Console`'s "web mode can't start: ") | 0 failed (draft) |
-| VB08 | A second start taken while the web UI starts or runs | 0 failed (draft) |
-| VB09 | The hosted setup page sends the user to the console for the setup code | 0 failed (draft) |
-| VB10 | The router's next labels back to D196 and §HH | 0 failed (draft) |
-| VB11 | One character of a block §HH moved (its date) | 0 failed (draft) |
-| VB12 | The current state authorizes PR C beside PR B | 0 failed (draft) |
-| VB13 | ER-54 without its paragraph on the setup code | 0 failed (draft) |
-| VB14 | `ci.yml`'s Windows job without the `MonitoringControllerTests` line | 0 failed (draft) |
-| VB15 | The decisions' index without D196's row | 0 failed (draft) |
-| VB16 | The plan's status names PR C as merged | 0 failed (draft) |
+| VB01 | The hosted build keeps the console lifetime (`CampertronWebHost.Build` without its swap) | 2 failed: `WebInterfaceHostTests`' lifetime test (the hosted build's lifetime the console's) and `V070HostedWebTests`' lifetime test (the source without the swap) |
+| VB02 | The hosted setup code also written as web mode's two lines, to the application's line sink | 1 failed: `WebInterfaceHostTests`' setup-code test (the code in the application's line sink) |
+| VB03 | The host's stop shuts down the controller it borrowed (`WebMonitoring.Owned` ignored) | 3 failed: `WebInterfaceHostTests`' borrowed-monitoring, refresh and start-and-stop-cycles tests (the application's monitoring stopped by the host's stop) |
+| VB04 | The hosted start listens on every interface when `Web.yaml`'s `networkListening` is true | 8 failed: the `WebInterfaceHostTests` that start with `networkListening: true` (where it listens, the one chosen address, the pages' words, the request checks, the setup code, the monitoring, the cycles, a failing callback) |
+| VB05 | A port in use falls back to the next port instead of a refusal | 1 failed: `WebInterfaceHostTests`' port-in-use test |
+| VB06 | The controller's refresh pauses not counted: the first refresh's end resumes the monitoring | 1 failed: `MonitoringControllerTests`' two-refreshes test |
+| VB07 | Web mode's refusal words changed (`WebStartWords.Console`'s "web mode can't start: ") | 7 failed: web mode's refusals in `WebStartTests` (`Web.yaml`, the password file three times, the keys, a taken port, an address this computer does not have) |
+| VB08 | A second start taken while the web UI starts or runs | 1 failed: `WebInterfaceHostTests`' second-start test |
+| VB09 | The hosted setup page sends the user to the console for the setup code | 2 failed: `WebInterfaceHostTests`' setup-code test and its words test |
+| VB10 | The router's next labels back to D196 and §HH | 15 failed: the labels tests of 15 record classes; and `check-docs.sh`'s two `id.next-free` errors |
+| VB11 | One character of a block §HH moved (its date) | 2 failed: `V070HostedWebTests`' core test (the block's hash) and `V070PlanTests`' current-state test, which reads the block |
+| VB12 | The current state authorizes PR C beside PR B | 2 failed: `V070HostedWebTests`' current-state and core tests; and `check-docs.sh`'s `state.marker` error |
+| VB13 | ER-54 without its paragraph on the setup code | 1 failed: `V070HostedWebTests`' ER-54 test; and `check-docs.sh`'s `state.marker` error |
+| VB14 | `ci.yml`'s Windows job without the `MonitoringControllerTests` line | 1 failed: `V070HostedWebTests`' code test |
+| VB15 | The decisions' index without D196's row | 1 failed: `V070HostedWebTests`' D196 test; and `check-docs.sh`'s 53 errors (`id.undefined`, `id.range`, `id.next-free`, `id.index`, `state.marker`) |
+| VB16 | The plan's status names PR C as merged | 2 failed: `V070HostedWebTests`' plan status test and `V070PlanTests`' plan test |
 
-**The local validation of this branch** [V]: draft
+**The local validation of this branch** [V] (on `a8a6208`, then the unit suite again on `91e72aa`; .NET SDK 11.0.100 on Linux x64; each suite inside `.github/test-network/run-contained.sh` with a new temporary `XDG_DATA_HOME`, each run 0 packets beyond loopback, 0 DNS packets, nothing left running or listening):
+- Whole Release and Debug builds of `Campertron.sln`: 0 errors, 43 warnings at 43 sites, 32 identities, as at `d354037`.
+- `CampertronGUITests` 880 passed of 880; `CampertronWebTests` 996 passed and 5 skipped of 1,001.
+- `CampertronUnitTests`: the first whole run, on `a8a6208`, failed one test, `BeamNetworkBoundaryTests`' rule that only the web adapter's files name Beam, which a comment of `WebInterfaceHost.cs` broke (the controls' filtered runs do not hold that class). The comment was reworded (`91e72aa`; no behavior changed) and the suite run again: 6,113 passed and 44 skipped of 6,157; `WebInterfaceHostTests` and `WebStartTests` again on that commit, 57 of 57.
+- `run-contained.sh --self-test` passed; `test-release-policy.sh` 958 passed, 0 failed; `test-check-docs.sh` 109 passed; `check-docs.sh` 0 errors and 88 warnings (72 at `d354037`: the 16 more are the budgets of the files that grew and the registered known defects' `id.next-free` notices, now that D196, §HH and ER-54 are taken).
 
 **The core's headroom** [V] (characters, as the documentation policy counts them): At `d354037` the core was 122,047 characters (`CLAUDE.md` 44,962, the router 51,452, `current-state.md` 25,633): 3,953 below the tests' cap of 126,000, 7,953 below the policy's warning at 130,000 and 17,953 below its limit of 140,000. This pull request first moved the 12 blocks below out of it, unchanged, and then wrote what replaced them, ER-54's index line and the new line of the changes; it is 122,103 after it (45,247, 51,503 and 25,353): 3,897 below the tests' cap of 126,000, 7,897 below the policy's warning at 130,000 and 17,897 below its limit of 140,000, more than the margin §GS left (3,850).
 
