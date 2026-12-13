@@ -52,9 +52,32 @@ namespace CampertronWeb
             StaleText = StaleText
         };
 
+        // The sentences of a web UI an application hosts in its own process (v0.7.0's PR B; WebHostWords.Desktop): the monitoring
+        // it shows is the application's (BorrowedMonitoring), so restarting means Campertron, and the host's stop is Campertron
+        // closing; a start with the host never happens (the borrowed controller's owner never starts it with itself, D115)
+        internal static readonly MonitoringHostWords Desktop = new MonitoringHostWords
+        {
+            EmailMissingFix = Host.EmailMissingFix,
+            NoCacheFolderFix = "Restart Campertron.",
+            NoCampgroundDataFix = "Restart Campertron; if that does not help, check that the settings folder can be written.",
+            RefusedFileFix = Host.RefusedFileFix,
+            InvalidYamlFix = Host.InvalidYamlFix,
+            UnreadableFileFix = Host.UnreadableFileFix,
+            BlockedFix = "Start is available again after five minutes; until then the results page and Campertron's Results tab wait too.",
+            NotificationFix = Host.NotificationFix,
+            NotStartedWithHost = "the last start did not start it.",
+            UnavailableShuttingDown = "Start, Stop and Restart are unavailable: Campertron is closing.",
+            ShuttingDownText = "Nothing was done: Campertron is closing.",
+            StaleText = StaleText
+        };
+
         // the shared words of the page's state, its unavailable actions and an action's notice, with the web UI's sentences
         internal static string StateText(MonitoringControlView View) => MonitoringWording.StateText(View, Host);
         internal static string Unavailable(MonitoringControlView View) => MonitoringWording.Unavailable(View, Host);
         internal static string? Outcome(MonitoringControlOutcome Outcome, string? Cooldown) => MonitoringWording.Outcome(Outcome, Cooldown, Host);
+        // the same with a host's own sentences (v0.7.0's PR B: Host for web mode, Desktop for the desktop GUI's web UI)
+        internal static string StateText(MonitoringControlView View, MonitoringHostWords Words) => MonitoringWording.StateText(View, Words);
+        internal static string Unavailable(MonitoringControlView View, MonitoringHostWords Words) => MonitoringWording.Unavailable(View, Words);
+        internal static string? Outcome(MonitoringControlOutcome Outcome, string? Cooldown, MonitoringHostWords Words) => MonitoringWording.Outcome(Outcome, Cooldown, Words);
     }
 }

@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace CampertronWeb
@@ -121,6 +122,14 @@ namespace CampertronWeb
             IServiceCollection Services = Builder.Services;
             Services.Configure<HostOptions>(Options => Options.ShutdownTimeout = TimeSpan.FromSeconds(5));
             Services.Configure<ConsoleLifetimeOptions>(Options => Options.SuppressStatusMessages = true);
+            //the empty builder registers the console's lifetime (ConsoleLifetime: the process's Ctrl+C, SIGINT, SIGQUIT and SIGTERM, and
+            //its exit, stop the web UI). Web mode keeps it. A web UI an application hosts in its own process (v0.7.0's PR B) takes none
+            //of the process's signals: the application alone stops it (WebHostedLifetime)
+            if (Settings.Hosted != null)
+            {
+                Services.RemoveAll<IHostLifetime>();
+                Services.AddSingleton<IHostLifetime, WebHostedLifetime>();
+            }
 
             var Lines = new WebConsoleLines(Settings);
             var Passwords = new WebPasswordFile(Settings.SettingsFolder);
@@ -314,7 +323,8 @@ namespace CampertronWeb
             //order is this one
             //Since D139 no export or import step begins once web mode stops, and an apply that runs is waited for to its end (it
             //ends applied or rolled back, never abandoned), last. Since D154 a Beam receiver or send is stopped first, right after no
-            //step may begin (its port closed, what arrived discarded), never waited for beyond its own end
+            //step may begin (its port closed, what arrived discarded), never waited for beyond its own end. Since v0.7.0's PR B a
+            //monitoring this web UI borrowed (WebMonitoring.Owned false) is its application's: never stopped here
             App.Lifetime.ApplicationStopping.Register(() =>
             {
                 Settings.Diagnostics?.Invoke(WebDiagnosticPoint.HostStoppingBegan, -1);
@@ -322,7 +332,10 @@ namespace CampertronWeb
                 Beam.Shutdown();
                 Refresh.BeginShutdown();
                 Runs.Stop();
-                Monitoring.Controller.Shutdown();
+                if (Monitoring.Owned)
+                {
+                    Monitoring.Controller.Shutdown();
+                }
                 Refresh.Shutdown();
                 Transfer.Shutdown();
                 Settings.Diagnostics?.Invoke(WebDiagnosticPoint.HostStoppingEnded, -1);

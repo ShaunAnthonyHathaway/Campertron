@@ -49,8 +49,16 @@ namespace CampertronWeb
         private const string WebFile = "Web.yaml";
 
         // the one-time setup code: on a line of its own, between two fixed marks, so it is found in a container's log
+        // The one-time setup code: web mode writes it as two lines; a web UI an application hosts in its own process (v0.7.0's PR
+        // B, D195 M7) hands it only to that application's callback (WebHostedParts.SetupCode), never to a line, an output or a log.
+        // The start's code, a new one the setup page asks for and the one after a password that could not be saved all come here
         internal void SetupCode(string Code)
         {
+            if (_Settings.Hosted is WebHostedParts Hosted)
+            {
+                Hosted.SetupCode(Code);
+                return;
+            }
             _Settings.Line("Web UI: no password is set yet. Enter this one-time setup code in the browser to set it (valid for "
                 + (int)WebSetupCode.Lifetime.TotalMinutes + " minutes, for one use):");
             _Settings.Line("Web UI setup code: >>> " + Code + " <<<");

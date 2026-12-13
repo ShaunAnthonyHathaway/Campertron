@@ -27,6 +27,11 @@
     bool Failed = WebMonitoringLive.Failed(V);
     bool StartedOnce = WebMonitoringLive.StartedOnce(V);
     WebLiveView? Live = Model.Live;
+    //the host's own words (v0.7.0's PR B, WebHostWords): web mode's, or those of a web UI an application hosts, whose monitoring
+    //is that application's (borrowed); a start's and an end's lines are said in them (LinesFor)
+    WebHostWords Words = Model.Words;
+    IReadOnlyList<string> EndLines = End?.LinesFor(Words.Monitoring) ?? Array.Empty<string>();
+    IReadOnlyList<string> StartLines = Start?.LinesFor(Words.Monitoring) ?? Array.Empty<string>();
 }
 @section Head {
 @if (Live != null)
@@ -35,7 +40,7 @@
 }
 }
 <h1>@MonitoringWording.Heading</h1>
-<p>@WebMonitoringWording.Intro</p>
+<p>@Words.MonitoringIntro</p>
 <p>@WebMonitoringWording.LiveIntro</p>
 @if (Live != null)
 {
@@ -48,7 +53,7 @@
 }
 <section aria-labelledby="status-heading" id="@WebMonitoringLive.StatusPart" data-part="@WebMonitoringLive.StatusSignature(V)">
 <h2 id="status-heading">@MonitoringWording.StatusHeading</h2>
-<p class="status" id="status" role="@(Live == null ? "status" : null)" tabindex="-1" autofocus="@Auto("status")">@WebMonitoringWording.StateText(V)</p>
+<p class="status" id="status" role="@(Live == null ? "status" : null)" tabindex="-1" autofocus="@Auto("status")">@WebMonitoringWording.StateText(V, Words.Monitoring)</p>
 @if (StartedOnce)
 {
 <dl class="facts" id="facts">
@@ -91,18 +96,18 @@
 @if (Failed)
 {
 <div class="message error" id="failure">
-@for (int i = 0; i < End!.Lines.Count; i++)
+@for (int i = 0; i < EndLines.Count; i++)
 {
-<p>@(i == 0 ? "Error: " : "")@Model.WithoutFolder(End.Lines[i])</p>
+<p>@(i == 0 ? "Error: " : "")@Model.WithoutFolder(EndLines[i])</p>
 }
 </div>
 }
 @if (NotStarted)
 {
 <div class="message @(Start!.Problem == MonitoringStartProblem.NotMonitoring ? "info" : "error")" id="not-started">
-@for (int i = 0; i < Start.Lines.Count; i++)
+@for (int i = 0; i < StartLines.Count; i++)
 {
-<p>@(i == 0 ? (Start.Problem == MonitoringStartProblem.NotMonitoring ? "Info: " : "Error: ") : "")@Model.WithoutFolder(Start.Lines[i])</p>
+<p>@(i == 0 ? (Start.Problem == MonitoringStartProblem.NotMonitoring ? "Info: " : "Error: ") : "")@Model.WithoutFolder(StartLines[i])</p>
 }
 </div>
 }
@@ -116,7 +121,7 @@
 }
 <p><a href="/monitoring" id="show-latest">@WebMonitoringWording.ShowLatest</a></p>
 </section>
-<section aria-labelledby="actions-heading" id="@WebMonitoringLive.ActionsPart" data-part="@WebMonitoringLive.ActionsSignature(V)">
+<section aria-labelledby="actions-heading" id="@WebMonitoringLive.ActionsPart" data-part="@WebMonitoringLive.ActionsSignature(V, Words.Monitoring)">
 <h2 id="actions-heading">@MonitoringWording.ActionsHeading</h2>
 <form method="post" action="/monitoring?handler=start" novalidate="novalidate">
 @Html.AntiForgeryToken()
@@ -126,9 +131,9 @@
 <button type="submit" id="stop-button" formaction="/monitoring?handler=stop" class="secondary" disabled="@Off(V.CanStop)" aria-describedby="@Described("stop-help", V.CanStop ? null : "actions-unavailable")">@MonitoringWording.StopLabel</button>
 <button type="submit" id="restart-button" formaction="/monitoring?handler=restart" class="secondary" disabled="@Off(V.CanRestart)" aria-describedby="@Described("restart-help", V.CanRestart ? null : "actions-unavailable")">@MonitoringWording.RestartLabel</button>
 </div>
-<p class="hint" id="actions-unavailable">@WebMonitoringWording.Unavailable(V)</p>
+<p class="hint" id="actions-unavailable">@WebMonitoringWording.Unavailable(V, Words.Monitoring)</p>
 <p class="hint" id="start-help">@MonitoringWording.StartHelp</p>
-<p class="hint" id="stop-help">@WebMonitoringWording.StopHelp</p>
+<p class="hint" id="stop-help">@Words.MonitoringStopHelp</p>
 <p class="hint" id="restart-help">@MonitoringWording.RestartHelp</p>
 </form>
 </section>

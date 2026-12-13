@@ -16,6 +16,9 @@ namespace CampertronWeb.Pages
     [EnableRateLimiting(CampertronWebHost.CredentialsPolicy)]
     public sealed class SignInModel : PageModel
     {
+        // the words of the program that runs this web UI (v0.7.0's PR B, WebHostWords): a forgotten password's hint
+        internal WebHostWords Words => HttpContext.RequestServices.GetRequiredService<WebHostSettings>().Words;
+
         internal const string WrongPassword = "That password is not right. Enter the password of Campertron's web UI.";
 
         [BindProperty]

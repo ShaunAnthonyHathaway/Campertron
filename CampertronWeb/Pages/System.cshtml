@@ -142,7 +142,7 @@ else if (Model.Confirming)
 <section aria-labelledby="confirm-heading" class="confirmation" id="confirmation">
 <h3 id="confirm-heading" tabindex="-1" autofocus="@Auto("confirm-heading")">@RefreshWording.ConfirmationHeading</h3>
 <p>@RefreshWording.ConfirmationBasics</p>
-<p>@WebSystemWording.ConfirmationAfter</p>
+<p>@Model.Words.RefreshConfirmationAfter</p>
 <form method="post" action="/settings/system?handler=start" novalidate="novalidate">
 @Html.AntiForgeryToken()
 <input type="hidden" name="state" value="@V.Token" />
@@ -166,7 +166,7 @@ else
 <p>@MessageSeverity.AccessibleText(RefreshWording.Finished(Words, ResultText.Elapsed(V.Elapsed)), ResultSeverity)</p>
 @if (Ended.Installed && Ended.Succeeded)
 {
-<p>@WebSystemWording.RestartNote</p>
+<p>@Model.Words.RefreshRestartNote</p>
 }
 @if (Last!.ResumedMonitoring)
 {

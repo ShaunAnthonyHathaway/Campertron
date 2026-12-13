@@ -20,6 +20,8 @@ namespace CampertronWeb.Pages
     //  - The second form writes a new code to the console, only when the last one is used or expired, so that nobody can
     //    make the owner's current code worthless.
     // The code and the passwords are never put back into the page, a redirect or a message.
+    // Since v0.7.0's PR B a web UI an application hosts in its own process says where the code is in that application's words
+    // (WebHostWords: its window, never the console's output) and hands every new code to it alone (WebConsoleLines.SetupCode).
     [AllowAnonymous]
     [EnableRateLimiting(CampertronWebHost.CredentialsPolicy)]
     public sealed class SetupModel : PageModel
@@ -42,6 +44,9 @@ namespace CampertronWeb.Pages
 
         public string? ErrorFor(string Field) => Errors.Where(Problem => Problem.Field == Field).Select(Problem => Problem.Text).FirstOrDefault();
 
+        // the words of the program that runs this web UI (web mode's are the constants above)
+        internal WebHostWords Words => HttpContext.RequestServices.GetRequiredService<WebHostSettings>().Words;
+
         public IActionResult OnGet() => Elsewhere() ?? Page();
 
         public IActionResult OnPost()
@@ -63,7 +68,7 @@ namespace CampertronWeb.Pages
                 {
                     Lines.FailedSignIn(HttpContext.Connection.RemoteIpAddress);
                 }
-                Errors.Add(("code", Checked == WebSetupCodeResult.Expired ? ExpiredCode : WrongCode));
+                Errors.Add(("code", Checked == WebSetupCodeResult.Expired ? Words.ExpiredCode : Words.WrongCode));
                 return Page();
             }
             if (WebPasswordHash.CheckNew(Entered, Again) is string Problem)
@@ -74,7 +79,7 @@ namespace CampertronWeb.Pages
             if (Setup.Use(EnteredCode) != WebSetupCodeResult.Accepted)
             {
                 //another request used the code between the check and here
-                Errors.Add(("code", ExpiredCode));
+                Errors.Add(("code", Words.ExpiredCode));
                 return Page();
             }
             WebHostSettings Settings = Services.GetRequiredService<WebHostSettings>();
@@ -85,7 +90,7 @@ namespace CampertronWeb.Pages
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
                 Lines.SetupCode(Setup.New());
-                Errors.Add(("password", NotSaved));
+                Errors.Add(("password", Words.NotSaved));
                 return Page();
             }
             //created here, or by another setup in the same moment: either way a password is set now
@@ -103,11 +108,11 @@ namespace CampertronWeb.Pages
             WebSetupCode Setup = HttpContext.RequestServices.GetRequiredService<WebSetupCode>();
             if (Setup.IsCurrent)
             {
-                Notice = CodeStillValid;
+                Notice = Words.CodeStillValid;
                 return Page();
             }
             HttpContext.RequestServices.GetRequiredService<WebConsoleLines>().SetupCode(Setup.New());
-            Notice = NewCodeWritten;
+            Notice = Words.NewCodeWritten;
             return Page();
         }
 

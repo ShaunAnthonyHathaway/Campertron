@@ -45,6 +45,9 @@ namespace CampertronWeb.Pages
 
         private readonly WebHostSettings _Settings;
 
+        // the words of the program that runs this web UI (v0.7.0's PR B, WebHostWords): what follows a refresh
+        internal WebHostWords Words => _Settings.Words;
+
         public SystemModel(WebHostSettings Settings)
         {
             _Settings = Settings;

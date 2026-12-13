@@ -36,6 +36,14 @@ namespace CampertronWeb
         public Action<string> Warning { get; set; } = ConsoleUi.Warning;
         public Action<string, string[]> Error { get; set; } = (Text, Details) => ConsoleUi.Error(Text, Details);
 
+        // ---- a web UI an application runs in its own process (v0.7.0's PR B, D195; WebInterfaceHost) ----
+
+        // null: CampertronConsole's web mode, alone or in its container. Set only by WebInterfaceHost, which also makes the lines
+        // above write nothing: the hosted web UI's state is the façade's, and its setup code goes only to the application
+        internal WebHostedParts? Hosted { get; set; }
+        // the words that name the program that runs this web UI (WebHostWords)
+        internal WebHostWords Words => Hosted == null ? WebHostWords.Console : WebHostWords.Desktop;
+
         // ---- seams for tests ----
 
         internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
