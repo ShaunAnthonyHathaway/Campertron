@@ -886,6 +886,11 @@ namespace CampertronGUITests
             Assert.That(App.StopWebInterface(Card.Host, TimeSpan.FromSeconds(30), Quiet), Is.True, "already stopped");
             Assert.That(App.StopWebInterface(null, TimeSpan.Zero, Quiet), Is.True, "no web interface: nothing to wait for");
             Assert.That(Quiet.ToString(), Is.Empty);
+            // Program.Run, after the window closed: the web interface's stop first, then the monitoring's (D195 M5)
+            List<string> Run = ReferencedMembers(typeof(Program).GetMethod("Run", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!);
+            int Web = Run.IndexOf("Campertron.App::StopWebInterface");
+            int Monitoring = Run.IndexOf("Campertron.App::StopMonitoring");
+            Assert.That((Web >= 0, Monitoring > Web), Is.EqualTo((true, true)), string.Join(", ", Run));
         }
 
         [AvaloniaTest]
