@@ -140,12 +140,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGY("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245; its evidence: records §GM to §GX |"), "until §GY");
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90; its evidence: records §GM to §GY |"), "until §GZ");
             Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90; its evidence: records §GM to §GZ |"), "until §HA");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D196 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D197 and R1 to R8;")
                 .And.Contain("| `v0.6.1`, container-aware Beam (D188): the proven container Beam defect, the approved design").And.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90, D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it and the site's deployment; its evidence: records §GM to §HE | `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("| `v0.6.1`: container-aware Beam (D188; the container receive scope, the advertised endpoint, the image's port 8791, the template's Beam receive port;").And.Contain("| `v0.6.1-plan.md` (complete); `v0.6.1-readiness.md`; ER-49 to ER-51 (their D188, D189 paragraphs);")
-                .And.Contain("New records take the next free label: decisions D197, technical debt TD-91, open questions #68, validation records §HI, §HJ and so on (in `history/validation/hb_v0.6.1.md`,"));
+                .And.Contain("New records take the next free label: decisions D198, technical debt TD-91, open questions #68, validation records §HJ, §HK and so on (in `history/validation/hi_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HH in `validation/`").And.Contain("decisions D1 to D196 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HI, §HJ and so on; D197;")
+            Assert.That(History, Does.Contain("§BA to §HI in `validation/`").And.Contain("decisions D1 to D197 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HJ, §HK and so on; D198;")
                 .And.Contain("| §GM, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | `v0.6.1`'s records and scope lock, container-aware Beam (D188, PR #237):"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md"), Does.Contain("\n### GM. `v0.6.1`'s records and scope lock: container-aware Beam (D188), with PR #236's completion and the Unraid milestone's evidence since it\n").And.Contain("\n### GN. `v0.6.1`'s library pull request: container-aware Beam receiving (D188), with PR #237's completion\n")
                 .And.Contain("\n### GO. `v0.6.1`'s adapters, container metadata, documentation and release Beam smoke test (D188), with PR #238's completion\n").And.Not.Contain("\n### GP."));
@@ -827,7 +827,8 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("untested: a container receiving from another computer, the `linux/arm64` image's receive before a release run, the IPv6 wildcard in a real container, an advertised address that is wrong (never verified), and the corrected behavior on Unraid."));
             // (since §GR a place may name a range that holds §GO, such as "§GM to §GQ")
             // (since §HH a place it rewrote names §HH alone, and §HH keeps the line it replaced, with the records that line named)
-            Assert.That(Regex.Matches(Now + "\n" + PublicationTests.StateUntilHH(), @"(Former (text|lines|line)|former text|full text): [^\n]*(§GO\b|§G[A-N] to §G[O-Z]\b)", Loose).Count, Is.GreaterThanOrEqualTo(12), "each rewritten or shortened place names §GO");
+            // (since §HI likewise: §HI keeps the lines it replaced)
+            Assert.That(Regex.Matches(Now + "\n" + PublicationTests.StateUntilHH() + "\n" + PublicationTests.StateUntilHI(), @"(Former (text|lines|line)|former text|full text): [^\n]*(§GO\b|§G[A-N] to §G[O-Z]\b)", Loose).Count, Is.GreaterThanOrEqualTo(12), "each rewritten or shortened place names §GO");
             // the text §GN moved is the text it says, and §GN's headroom is as it wrote it (the state it describes is read in §GO's
             // replaced lines below)
             string RecordGn = Gn();

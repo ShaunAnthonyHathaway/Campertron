@@ -308,7 +308,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch(InScope, @"v0\.[7-9]\.0|desktop-managed|installer|backup|notification provider", Loose), Is.False, "nothing of a later version is in the scope");
             // the programs: the desktop GUI still starts no web UI (v0.7.0's work), and Beam has no setting, variable or argument
             string Root = DocumentationTests.RepositoryRoot();
-            Assert.That(File.ReadAllText(Path.Combine(Root, "CampertronGUI", "CampertronGUI.csproj")), Does.Not.Contain("CampertronWeb"), "the desktop GUI references no web host");
+            // (until v0.7.0's PR C, D197, §HI, which made the desktop GUI the web UI's host; the reference is that one, so nothing of it
+            // came before: V070DesktopWebTests reads it)
+            Assert.That(Regex.Matches(File.ReadAllText(Path.Combine(Root, "CampertronGUI", "CampertronGUI.csproj")), @"<!-- v0\.7\.0's PR C \(D195 M1, D197\)[^>]*-->\s*<ProjectReference Include=""\.\.\\CampertronWeb\\CampertronWeb\.csproj"" />").Count, Is.EqualTo(1), "the desktop GUI references the web host only since D197");
             string Arguments = File.ReadAllText(Path.Combine(Root, "CampertronLibrary", "function", "Interactive", "ConsoleArguments.cs"));
             Assert.That(Regex.IsMatch(Arguments, @"""--beam-(host|port|address|listen)""", Loose), Is.False, "no command-line option for Beam's address or port");
             foreach (string Path_ in Directory.EnumerateFiles(Path.Combine(Root, "CampertronLibrary", "function", "Transfer", "Beam"), "*.cs", SearchOption.AllDirectories)
@@ -351,7 +353,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidates #242's and #245's validation, #242's personal tests) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §HI, §HJ and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file; since §HG after §HG");
+                .And.Contain("validation records §HJ, §HK and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file; since §HG after §HG");
             Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;"), "until §GX");
         }
 
