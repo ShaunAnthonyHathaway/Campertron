@@ -30,12 +30,22 @@ namespace CampertronWeb
         private readonly object _Lock = new object();
         private readonly DataOperationGate _Gate = new DataOperationGate();
         private readonly BlockHold _Hold;
+        // a hosted web UI's (v0.7.0's PR C, D197): the application is told when a search of this web UI began its hold
+        private readonly Action? _HoldBegun;
         private WebResultsRun? _Current;
         private long _NextId;
 
         internal WebResultsRuns(TimeProvider Time)
         {
             _Hold = new BlockHold(Time);
+        }
+
+        // A web UI an application hosts (v0.7.0's PR C, D197): the application's own hold after a block, lent with its monitoring
+        // (BorrowedMonitoring.Hold), so a block of either interface's search or of the monitoring holds the searches of both
+        internal WebResultsRuns(BlockHold Shared, Action? HoldBegun)
+        {
+            _Hold = Shared;
+            _HoldBegun = HoldBegun;
         }
 
         // this web UI's own random name (D108): a run's key is it and the run's number, so a page of a run of an earlier
@@ -105,6 +115,23 @@ namespace CampertronWeb
                 {
                     _Hold.Begin();
                 }
+            }
+            if (Blocked)
+            {
+                Begun();
+            }
+        }
+
+        // the application that lent its hold is told (it only posts to its UI thread); its failure is its own
+        private void Begun()
+        {
+            try
+            {
+                _HoldBegun?.Invoke();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                //the hold is begun either way
             }
         }
 
