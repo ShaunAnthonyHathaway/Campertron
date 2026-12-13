@@ -122,6 +122,12 @@ The image is built for `linux/amd64` and `linux/arm64`; both are started by the 
 
 ## Unraid
 
-Campertron is not yet listed in Unraid Community Applications. Until it is, add the container yourself: the image above, a **Path** for `/config` and one for `/cache`, any secret files as read-only **Path**s, and for the web UI `--web` as **Post Arguments** (advanced view) and the port `8790`. To receive by Beam, add a TCP port that maps to the container's port `8791`, and type the server's address when you receive ([Beam in a container](#beam-in-a-container)); leave it out otherwise.
+Campertron is in Unraid's Community Applications ([its listing](https://ca.unraid.net/apps/campertron-0z9097h0yswtsh)): in Unraid's **Apps** tab, search for Campertron and install it. Its template runs the web UI (`--web`) with bridge networking, as Unraid's own `nobody:users` (`--user 99:100` as **Extra Parameters**), and sets:
 
-The container's user must be able to write to both folders and read the secrets. That is user ID 1654 as the image starts. With `--user 99:100` as **Extra Parameters** it is Unraid's own `nobody:users`, which fits the folders Unraid creates under `appdata`. Choose one before the first start: folders written by one are refused by the other until you change their owner, for example `chown -R 99:100` on the container's `appdata` folder.
+- **Web UI port** `8790`, required. After the first start, read the setup code in the container's log.
+- **Beam receiving** `8791`, optional: only to receive settings by Beam from another computer ([Beam in a container](#beam-in-a-container)). Campertron listens on it only while a receiver is on, and needs it for nothing else. To leave it out, choose **Remove** beside it before you apply; a field left empty still maps `8791`. If you map another host port, type that one when you receive.
+- **Settings folder** `/mnt/user/appdata/campertron/config` for `/config`, and **Cache folder** `/mnt/user/appdata/campertron/cache` for `/cache`.
+
+The template sets no password or token variable: enter the SMTP password in the web UI, or use a password or token file ([Secrets and environment variables](#secrets-and-environment-variables)). Keep both ports on your trusted home network, and never forward them from your router. [The template's guide](https://github.com/ShaunAnthonyHathaway/campertron-unraid#readme) has the rest, such as updates.
+
+Both folders, and everything already in them, must be writable for user 99 and group 100, which fits the folders Unraid creates under `appdata`. Folders written as the image's own user, 1654, are refused until you change their owner, for example `chown -R 99:100` on Campertron's own `appdata` folder, never on `appdata` itself. To add the container yourself instead, use the image above with the same folders and ports, `--web` as **Post Arguments** (advanced view) and `--user 99:100` as **Extra Parameters**.
