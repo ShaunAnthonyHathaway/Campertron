@@ -286,7 +286,9 @@ jobs:
   # pseudo-terminal tests being Linux-only: CampertronWebTests, util-linux script), and since Beam's native validation (TD-73)
   # every Beam test class (CampertronUnitTests.function.Beam, recursively: the protocol core's known answers, sessions and
   # transport, the network layer's TCP on loopback, binding, attempts, lifecycle and sender, and the release self-test; the
-  # "Local network" case only in a Linux namespace, a documented exclusion). The tests use their own temporary folders. LocalApplicationData can't be redirected
+  # "Local network" case only in a Linux namespace, a documented exclusion), and since v0.7.0's PR B (D196) the shared
+  # monitoring controller's tests, MonitoringControllerTests, with the counted pauses of two hosts and a host's own words (the
+  # hosted web UI's tests are CampertronWebTests', Linux-only here). The tests use their own temporary folders. LocalApplicationData can't be redirected
   # on Windows, so the job checks that the runner user's CampertronConfig and CampertronCache never appear. Read-only:
   # it uploads, publishes and pushes nothing (build-and-test.md §AE).
   windows-settings-files:
@@ -380,6 +382,7 @@ jobs:
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringLockTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringServiceTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringConsoleTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Forms.MonitoringControllerTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferApplyBoundaryTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferApplyTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferBackupAndPermissionTests'

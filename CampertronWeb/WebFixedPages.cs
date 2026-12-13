@@ -21,16 +21,24 @@ namespace CampertronWeb
             StatusCodes.Status405MethodNotAllowed => ("The request was not accepted", "Campertron's web UI does not accept this kind of request."),
             StatusCodes.Status413PayloadTooLarge => ("The request was too large", "Campertron's web UI does not accept a request of this size."),
             StatusCodes.Status429TooManyRequests => ("Too many requests", "Campertron received too many requests from this address. Wait a minute, then try again."),
-            StatusCodes.Status500InternalServerError => ("Something went wrong",
-                "Campertron could not show this page because of an unexpected error. Nothing was changed. Campertron's console output says more."),
+            StatusCodes.Status500InternalServerError => ("Something went wrong", UnexpectedText),
             _ => ("The request was not accepted", "Campertron's web UI could not answer this request.")
         };
+
+        // an unexpected failure's text in web mode (the console's line names the failure's type); a web UI an application hosts
+        // writes no line, so its own says nothing of one (v0.7.0's PR B, WebHostWords)
+        internal const string UnexpectedText = "Campertron could not show this page because of an unexpected error. Nothing was changed. Campertron's console output says more.";
 
         internal const string HostTitle = "Campertron does not answer to this name";
         internal const string HostText = "Campertron's web UI answers to this computer's IP address, to localhost, to this computer's own name and to the names listed under allowedHosts in Web.yaml in its settings folder. Open it by the IP address, or add the name there and restart the web UI.";
         internal const string OriginText = "Campertron accepts a change only from its own pages, and this request did not say that it came from one. Open Campertron's web UI in the browser and try again from there. Behind a reverse proxy, list the proxy under trustedProxies and its name under allowedHosts in Web.yaml, and let the proxy pass the Host header on.";
 
-        internal static Task Write(HttpContext Context, int Status) => Write(Context, Status, For(Status).Title, For(Status).Text);
+        internal static Task Write(HttpContext Context, int Status) => Write(Context, Status, For(Status).Title, Status == StatusCodes.Status500InternalServerError
+            ? HostWords(Context).Unexpected : For(Status).Text);
+
+        // the words of the program that runs this web UI (v0.7.0's PR B): web mode's unless the request's host says otherwise
+        private static WebHostWords HostWords(HttpContext Context) =>
+            (Context.RequestServices?.GetService(typeof(WebHostSettings)) as WebHostSettings)?.Words ?? WebHostWords.Console;
 
         internal static async Task Write(HttpContext Context, int Status, string Title, string Text)
         {

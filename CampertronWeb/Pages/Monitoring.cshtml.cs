@@ -32,6 +32,9 @@ namespace CampertronWeb.Pages
 
         private readonly WebHostSettings _Settings;
 
+        // the words of the program that runs this web UI (v0.7.0's PR B, WebHostWords): whose monitoring it is, its host's sentences
+        internal WebHostWords Words => _Settings.Words;
+
         public MonitoringModel(WebHostSettings Settings)
         {
             _Settings = Settings;
@@ -72,7 +75,7 @@ namespace CampertronWeb.Pages
         public async Task<IActionResult> OnGetProgressAsync(string? key)
         {
             WebSettingsWorkspaces.Workspace Space = await Open();
-            return Content(WebMonitoringLive.Observe(_Monitoring.Controller.View(), _Monitoring.Instance, key, Space.Observe()).Json(), WebLive.ContentType);
+            return Content(WebMonitoringLive.Observe(_Monitoring.Controller.View(), _Monitoring.Instance, key, Space.Observe(), _Monitoring.Words).Json(), WebLive.ContentType);
         }
 
         // what the page tells its script while the monitoring goes on, or null
@@ -87,8 +90,8 @@ namespace CampertronWeb.Pages
             }
             View = _Monitoring.Controller.View();
             Live = WebMonitoringLive.Active(View)
-                ? new WebLiveView(_Monitoring.Instance, WebMonitoringLive.State(View), 0, Space.Observation, WebMonitoringLive.View(View), WebLive.Milliseconds(_Settings.LiveInterval),
-                    WebLive.Milliseconds(_Settings.LiveTimeout), WebMonitoringWording.Live)
+                ? new WebLiveView(_Monitoring.Instance, WebMonitoringLive.State(View), 0, Space.Observation, WebMonitoringLive.View(View, _Monitoring.Words), WebLive.Milliseconds(_Settings.LiveInterval),
+                    WebLive.Milliseconds(_Settings.LiveTimeout), Words.MonitoringLive)
                 : null;
             _Settings.Monitoring.Rendering?.Invoke();
             if (View.LastCheck is MonitoringControlCheck Last && Last.Searches.Count > 0)
@@ -108,7 +111,7 @@ namespace CampertronWeb.Pages
         {
             WebSettingsWorkspaces.Workspace Space = await Open();
             MonitoringControlOutcome Outcome = _Monitoring.Controller.Act(Action, Request.Form["state"]);
-            string? Notice = Outcome == MonitoringControlOutcome.Accepted ? null : WebMonitoringWording.Outcome(Outcome, _Monitoring.Controller.View().Cooldown);
+            string? Notice = Outcome == MonitoringControlOutcome.Accepted ? null : WebMonitoringWording.Outcome(Outcome, _Monitoring.Controller.View().Cooldown, _Monitoring.Words);
             Space.MonitoringActed(Notice != null ? "page-notice" : "status", Notice);
             return LocalRedirect(Address);
         }

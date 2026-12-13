@@ -6,6 +6,7 @@
     string? CodeError = Model.ErrorFor("code");
     string? PasswordError = Model.ErrorFor("password");
     string? RepeatError = Model.ErrorFor("repeat");
+    WebHostWords Words = Model.Words;
 }
 <h1>Set the password of Campertron's web UI</h1>
 @if (Model.Errors.Count > 0)
@@ -26,7 +27,14 @@
 <p>@Model.Notice</p>
 </div>
 }
+@if (Words.Hosted)
+{
+<p>@Words.SetupIntro</p>
+}
+else
+{
 <p>No password is set yet. To set it, enter the one-time setup code from Campertron's console output (in a container: <code>docker logs</code>) and choose a password.</p>
+}
 <form method="post" action="/setup" novalidate="novalidate">
 @Html.AntiForgeryToken()
 <div class="field">
@@ -74,8 +82,22 @@ else
 <button type="submit">Set the password</button>
 </form>
 <h2>The setup code is no longer valid?</h2>
+@if (Words.Hosted)
+{
+<p>@Words.NewCodeIntro</p>
+}
+else
+{
 <p>Campertron writes a new one-time setup code to its console output when you ask for it here, once the last one is used or older than 30 minutes.</p>
+}
 <form method="post" action="/setup?handler=NewCode">
 @Html.AntiForgeryToken()
+@if (Words.Hosted)
+{
+<button type="submit" class="secondary">@Words.NewCodeButton</button>
+}
+else
+{
 <button type="submit" class="secondary">Write a new setup code to the console</button>
+}
 </form>

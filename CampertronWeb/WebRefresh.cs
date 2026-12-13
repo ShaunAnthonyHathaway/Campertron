@@ -476,7 +476,9 @@ namespace CampertronWeb
             lock (_Lock)
             {
                 _Runs.EndRefresh();
-                _Monitoring.Controller.ResumeAfterRefresh(Resume && !_ShuttingDown);
+                //a monitoring this web UI borrowed is its application's (v0.7.0's PR B): it starts again even when this web UI stops,
+                //as the application's own refresh would start it again; web mode's own stops with it
+                _Monitoring.Controller.ResumeAfterRefresh(Resume && (!_ShuttingDown || !_Monitoring.Owned));
                 if (ReferenceEquals(_Current, Op))
                 {
                     _Current = null;

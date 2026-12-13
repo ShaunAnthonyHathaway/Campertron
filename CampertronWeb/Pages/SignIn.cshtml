@@ -34,4 +34,11 @@ else
 </div>
 <button type="submit">Sign in</button>
 </form>
+@if (Model.Words.Hosted)
+{
+<p class="hint">@Model.Words.ForgotPassword</p>
+}
+else
+{
 <p class="hint">Forgot the password? Stop Campertron's web UI, delete the file Web.password in Campertron's settings folder and start the web UI again: it then shows a one-time setup code in its console output to set a new password.</p>
+}

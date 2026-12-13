@@ -35,7 +35,38 @@ namespace CampertronLibrary.function.Forms
         internal required string ShuttingDownText { get; init; }
         // an action for a moment of the monitoring the host's view no longer shows: nothing was done
         internal required string StaleText { get; init; }
+
+        // the sentence of a kind: a line of a start's refusal or of a failure that is this host's own (v0.7.0's PR B)
+        internal string Fix(MonitoringHostFix Kind) => Kind switch
+        {
+            MonitoringHostFix.EmailMissing => EmailMissingFix,
+            MonitoringHostFix.NoCacheFolder => NoCacheFolderFix,
+            MonitoringHostFix.NoCampgroundData => NoCampgroundDataFix,
+            MonitoringHostFix.RefusedFile => RefusedFileFix,
+            MonitoringHostFix.InvalidYaml => InvalidYamlFix,
+            MonitoringHostFix.UnreadableFile => UnreadableFileFix,
+            MonitoringHostFix.Blocked => BlockedFix,
+            _ => NotificationFix
+        };
     }
+
+    // Which of a host's own sentences a line of a start's refusal or of a failure is (v0.7.0's PR B, D195 M3): one
+    // controller's monitoring is shown by the host that owns it and by a web UI that host runs in its own process, each in
+    // its own words (MonitoringControlStart.LinesFor, MonitoringControlEnd.LinesFor)
+    internal enum MonitoringHostFix
+    {
+        EmailMissing,
+        NoCacheFolder,
+        NoCampgroundData,
+        RefusedFile,
+        InvalidYaml,
+        UnreadableFile,
+        Blocked,
+        Notification
+    }
+
+    // where a host's own sentence is among a start's or an end's lines, and which one it is
+    internal readonly record struct MonitoringHostLine(int Index, MonitoringHostFix Fix);
 
     // The words of the monitoring's states and decisions (v0.3.0's PR 8, D98; business-rules-settings §35), for every host of
     // the monitoring controller (MonitoringController; v0.4.0's phase 2 moved them here from the web UI's
@@ -306,6 +337,24 @@ namespace CampertronLibrary.function.Forms
 
         // ---- why a start did not start the monitoring ----
 
+        // The lines as another host says them (v0.7.0's PR B): that host's own sentence at its place (Line), every other line as
+        // it is. Without a place the lines are the same in every host
+        internal static IReadOnlyList<string> ForHost(IReadOnlyList<string> Lines, MonitoringHostLine? Line, MonitoringHostWords Host)
+        {
+            if (Line is not MonitoringHostLine At || At.Index < 0 || At.Index >= Lines.Count)
+            {
+                return Lines;
+            }
+            string[] Said = Lines.ToArray();
+            Said[At.Index] = Host.Fix(At.Fix);
+            return Said;
+        }
+
+        // where each refusal below has its host's own sentence
+        internal static readonly MonitoringHostLine EmailMissingLine = new MonitoringHostLine(1, MonitoringHostFix.EmailMissing);
+        internal static readonly MonitoringHostLine NoCacheFolderLine = new MonitoringHostLine(1, MonitoringHostFix.NoCacheFolder);
+        internal static readonly MonitoringHostLine NoCampgroundDataLine = new MonitoringHostLine(1, MonitoringHostFix.NoCampgroundData);
+
         internal static IReadOnlyList<string> EmailMissing(string Mode, MonitoringHostWords Host) => new[]
         {
             Mode + " can't start: " + ConfigFiles.EmailFileName + " does not exist yet.",
@@ -330,7 +379,10 @@ namespace CampertronLibrary.function.Forms
         // A start that threw (a settings file or a search file refused, anything unexpected): the file's name with the
         // validation's value-free words, a file that is no valid YAML with its line, else the type's name. Never the
         // exception's message or a path
-        internal static IReadOnlyList<string> StartFailed(Exception? Error, string Mode, MonitoringHostWords Host)
+        internal static IReadOnlyList<string> StartFailed(Exception? Error, string Mode, MonitoringHostWords Host) => StartFailed(Error, Mode, Host, out _);
+
+        // the same, with where the host's own sentence is (null: none, an unexpected problem's fix is every host's)
+        internal static IReadOnlyList<string> StartFailed(Exception? Error, string Mode, MonitoringHostWords Host, out MonitoringHostLine? Line)
         {
             var Chain = new List<Exception>();
             for (Exception? Next = Error; Next != null; Next = Next.InnerException)
@@ -341,37 +393,48 @@ namespace CampertronLibrary.function.Forms
             string File = FilePath != null ? Path.GetFileName(FilePath) : "A settings file";
             string Problem;
             string Fix;
+            MonitoringHostFix? Kind;
             if (Chain.OfType<ConfigValidationException>().FirstOrDefault() is ConfigValidationException Refused)
             {
                 Problem = File + " can't be used: " + string.Join(" ", Refused.Diagnostics.Select(D => D.Message).Distinct());
                 Fix = Host.RefusedFileFix;
+                Kind = MonitoringHostFix.RefusedFile;
             }
             else if (Chain.OfType<YamlDotNet.Core.YamlException>().FirstOrDefault() is YamlDotNet.Core.YamlException Yaml)
             {
                 Problem = File + " can't be read: it is not valid YAML (line " + Yaml.Start.Line.ToString(CultureInfo.InvariantCulture) + ", column " + Yaml.Start.Column.ToString(CultureInfo.InvariantCulture) + ").";
                 Fix = Host.InvalidYamlFix;
+                Kind = MonitoringHostFix.InvalidYaml;
             }
             else if (FilePath != null)
             {
                 Problem = File + " can't be read or used (" + (Error?.GetType().Name ?? "unknown") + ").";
                 Fix = Host.UnreadableFileFix;
+                Kind = MonitoringHostFix.UnreadableFile;
             }
             else
             {
                 Problem = "an unexpected problem stopped the start (" + (Error?.GetType().Name ?? "unknown") + ").";
                 Fix = "Select Start to try again.";
+                Kind = null;
             }
+            Line = Kind is MonitoringHostFix Own ? new MonitoringHostLine(1, Own) : null;
             return new[] { Mode + " can't start: " + Problem, Fix, "Nothing was searched or sent." };
         }
 
         // ---- why a running monitoring stopped (D76's send-failure rule, D83 point 4) ----
 
-        internal static IReadOnlyList<string> Failure(Exception Error, bool Blocked, EmailConfig? Email, MonitoringHostWords Host)
+        internal static IReadOnlyList<string> Failure(Exception Error, bool Blocked, EmailConfig? Email, MonitoringHostWords Host) => Failure(Error, Blocked, Email, Host, out _);
+
+        // the same, with where the host's own sentence is (null: none, an unexpected problem's lines are every host's)
+        internal static IReadOnlyList<string> Failure(Exception Error, bool Blocked, EmailConfig? Email, MonitoringHostWords Host, out MonitoringHostLine? Line)
         {
             var Lines = new List<string>();
+            Line = null;
             if (Blocked)
             {
                 Lines.Add("recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it.");
+                Line = new MonitoringHostLine(Lines.Count, MonitoringHostFix.Blocked);
                 Lines.Add(Host.BlockedFix);
                 return Lines;
             }
@@ -380,6 +443,7 @@ namespace CampertronLibrary.function.Forms
             {
                 Lines.AddRange(Notification);
                 Lines.Add("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.");
+                Line = new MonitoringHostLine(Lines.Count, MonitoringHostFix.Notification);
                 Lines.Add(Host.NotificationFix);
                 return Lines;
             }

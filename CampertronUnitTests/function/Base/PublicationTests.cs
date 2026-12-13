@@ -144,6 +144,8 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHF() => Record("hb_v0.6.1.md", "HF");
         // PR #256's completion, and v0.7.0's decisions and plan (§HG; D195; PR A)
         internal static string RecordHG() => Record("hb_v0.6.1.md", "HG");
+        // PR #257's completion, and v0.7.0's PR B, the reusable hosted web infrastructure (§HH; D196, ER-54)
+        internal static string RecordHH() => Record("hb_v0.6.1.md", "HH");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -195,6 +197,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHE(string Title) => Moved(RecordHE(), "§HE", Title);
         internal static string MovedHF(string Title) => Moved(RecordHF(), "§HF", Title);
         internal static string MovedHG(string Title) => Moved(RecordHG(), "§HG", Title);
+        internal static string MovedHH(string Title) => Moved(RecordHH(), "§HH", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -206,6 +209,15 @@ namespace CampertronUnitTests.function.Base
             MatchCollection Blocks = Regex.Matches(RecordHB(), @"\n- \*\*([^\n]*?); `\.\./\.\./current-state\.md`\*\*[^\n]*\n");
             Assert.That(Blocks.Count, Is.EqualTo(13), "§HB moved thirteen blocks of current-state.md");
             return string.Join("\n", Blocks.Select(B => MovedHB(B.Groups[1].Value)));
+        }
+
+        // current-state.md as §HH found it, in the parts it moved: its six blocks joined, each unquoted. Since §HH each place it
+        // rewrote says "Former text: §HH" alone, and the line it replaced, with the records it named, is here
+        internal static string StateUntilHH()
+        {
+            MatchCollection Blocks = Regex.Matches(RecordHH(), @"\n- \*\*([^\n]*?); `\.\./\.\./current-state\.md`\*\*[^\n]*\n");
+            Assert.That(Blocks.Count, Is.EqualTo(6), "§HH moved six blocks of current-state.md");
+            return string.Join("\n", Blocks.Select(B => MovedHH(B.Groups[1].Value)));
         }
 
         // v0.5.0's open-risk line as it was spelled out until §GO: since §GO the section keeps a shorter one, and §GO keeps the
@@ -640,8 +652,10 @@ namespace CampertronUnitTests.function.Base
             // moved to §HC; from §HC until §HD the maintainer's G10: the README's edits, with the guides, screenshots and records they
             // need, moved to §HD; from §HD until §HE the maintainer's G10 website instruction: the site's update and its deployment,
             // moved to §HE; from §HE until §HF the deployment's record, moved to §HF; from §HF until §HG the Unraid milestone's closing
-            // records, moved to §HG; since §HG v0.7.0's PR A, its records alone)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-13 UTC, after Microsoft 365 Copilot's review of the read-only audit: `v0.7.0`'s PR A): its records (D195, §HG, `v0.7.0-plan.md`)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // records, moved to §HG; from §HG until §HH v0.7.0's PR A, its records alone, moved to §HH; since §HH v0.7.0's PR B, the
+            // hosted web infrastructure)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-13 UTC, after Microsoft 365 Copilot's review of PR A: `v0.7.0`'s PR B): the hosted web infrastructure, its tests and records (D196, ER-54, §HH)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHH("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("- Authorized now (the maintainer's instruction of 2026-12-13 UTC, after Microsoft 365 Copilot's review of the read-only audit: `v0.7.0`'s PR A): its records (D195, §HG, `v0.7.0-plan.md`)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHG("Roadmap position: authorized now, and not authorized"), Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-13 UTC: the Unraid milestone's documentation and record reconciliation): its records (§HF, D194)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHF("Roadmap position: authorized now, and not authorized"), Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the record of the site's deployment and its live check (§HE),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHE("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the site's update for the published `v0.6.1` (G10's site part),"));
@@ -884,7 +898,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| D193 | `v0.6.1`'s candidate #245 accepted after the maintainer's personal tests, and the pre-tag dry run authorized").And.Contain("[D193](history/decision-log-d181.md#d193)")
                 .And.Contain("| D194 | The Unraid template's Beam port is optional").And.Contain("[D194](history/decision-log-d181.md#d194)")
                 .And.Contain("| D195 | `v0.7.0`, the desktop-managed web interface: the audit accepted, seven decisions approved with the review's refinements, the scope locked").And.Contain("[D195](history/decision-log-d181.md#d195)")
-                .And.Not.Contain("| D196 |"),
+                .And.Not.Contain("| D197 |"),
                 "D183 and D184, since §GE D185, since §GF D186, since §GL D187, since §GM D188, since §GQ D189, since §GT D190, since §GU D191, since §GV D192, since §HA D193, since §HF D194, since §HG D195, and no decision after them");
             // and nothing a user reads, nor the site, announces the release or names its internal name; since the README's edits
             // (§GH) a user's text names v0.6.0 only as the published release (V060ReadinessTests reads where), and since its own

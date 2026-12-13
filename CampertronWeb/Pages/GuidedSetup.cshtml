@@ -241,7 +241,7 @@ else
     case GuidedSetupStep.TurnOn when M is GuidedSetupMethod Method && Model.General != null:
     {
         bool Ready = St.FilesReady(Method);
-<p id="turn-on-help">@WebGuidedSetupWording.TurnOnHelp(Method)</p>
+<p id="turn-on-help">@Model.Words.TurnOnHelp(Method)</p>
 <h3 id="review-heading">@GuidedSetupWording.ReviewHeading</h3>
 <ul class="checklist" aria-labelledby="review-heading">
 <li>@GuidedSetupWording.NotificationsItem(Method, St.NotificationsReady(Method))@if (!St.NotificationsReady(Method)) {<text> </text><a href="@GuidedSetupModel.Address(Method, GuidedSetupStep.Notifications)">@GuidedSetupWording.StepName(GuidedSetupStep.Notifications, Method)</a>}</li>
@@ -300,14 +300,14 @@ else
         {
 <p>@WebGuidedSetupWording.DoneText(Method)</p>
 <h3 id="monitoring-heading">@GuidedSetupWording.MonitoringHeading</h3>
-<p class="message info" id="monitoring-state" role="status">Info: @WebMonitoringWording.StateText(V)</p>
+<p class="message info" id="monitoring-state" role="status">Info: @WebMonitoringWording.StateText(V, Model.Words.Monitoring)</p>
 @if (V.Status.IsRunning && V.Status.SearchFilesChangedSinceStart)
 {
 <p class="hint">@WebGuidedSetupWording.MonitoringRunningChanged</p>
 }
 @if (V.CanStart)
 {
-<p class="hint" id="start-help">@WebGuidedSetupWording.MonitoringNotRunning</p>
+<p class="hint" id="start-help">@Model.Words.MonitoringNotRunning</p>
 <form method="post" action="/monitoring?handler=start" novalidate="novalidate">
 @Html.AntiForgeryToken()
 <input type="hidden" name="state" value="@V.Token" />

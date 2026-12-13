@@ -334,7 +334,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./\.\./\.\./CLAUDE\.md`\*\* \(").Count, Is.EqualTo(1));
             Assert.That(PublicationTests.MovedGU("The invariant index: ER-45"), Does.StartWith("- ER-45 The interactive console (D121):").And.Contain("(D130: one clear, logo; D158: a toggle redraws)").And.Not.Contain("D191"));
             Assert.That(PublicationTests.MovedGU("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §GT: 7,691 tests (5,856 unit, 880 GUI, 955 web;"));
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text|the full list): [^\n]*§G[U-Z]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GU or, since, a later record");
+            // (since §HH a place it rewrote names §HH alone, and §HH keeps the line it replaced, with the records that line named)
+            Assert.That(Regex.Matches(Current() + "\n" + PublicationTests.StateUntilHH(), @"(Former (text|lines|line)|former text|The full text|the full list): [^\n]*§G[U-Z]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GU or, since, a later record");
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-plan.md", "unraid-ca-plan.md" })
             {
                 Assert.That(Read("docs", "ai-context", Document).Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), Document);

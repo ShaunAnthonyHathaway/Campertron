@@ -45,19 +45,21 @@ namespace CampertronWeb
                 V.StartNotes.Count, V.StartNotesLeftOut, V.Retrying?.Count, V.Retrying?.At, V.Retrying?.Latest);
         }
 
-        // the page's Start, Stop and Restart: the moment they post, which of them are available and why the others are not
-        internal static string ActionsSignature(MonitoringControlView V) =>
-            WebLive.Signature("actions", V.Token, V.CanStart, V.CanStop, V.CanRestart, WebMonitoringWording.Unavailable(V));
+        // the page's Start, Stop and Restart: the moment they post, which of them are available and why the others are not.
+        // Words: the host's own sentences (v0.7.0's PR B, WebHostWords.Monitoring); null is web mode's
+        internal static string ActionsSignature(MonitoringControlView V, MonitoringHostWords? Words = null) =>
+            WebLive.Signature("actions", V.Token, V.CanStart, V.CanStop, V.CanRestart, WebMonitoringWording.Unavailable(V, Words ?? WebMonitoringWording.Host));
 
         // the page's last check: which check it is (its sending and the end's "so far" are fields)
         internal static string CheckSignature(MonitoringControlView V) => WebLive.Signature("check", V.LastCheck?.Generation, V.LastCheck?.Number, V.LastCheck?.Searches.Count);
 
-        internal static string View(MonitoringControlView V) => WebLive.Signature("monitoring", StatusSignature(V), ActionsSignature(V), CheckSignature(V));
+        internal static string View(MonitoringControlView V, MonitoringHostWords? Words = null) =>
+            WebLive.Signature("monitoring", StatusSignature(V), ActionsSignature(V, Words), CheckSignature(V));
 
         // the monitoring's state in the page's words, by the page's element ids
-        internal static Dictionary<string, string> Fields(MonitoringControlView V)
+        internal static Dictionary<string, string> Fields(MonitoringControlView V, MonitoringHostWords? Words = null)
         {
-            var Fields = new Dictionary<string, string>(StringComparer.Ordinal) { ["status"] = WebMonitoringWording.StateText(V) };
+            var Fields = new Dictionary<string, string>(StringComparer.Ordinal) { ["status"] = WebMonitoringWording.StateText(V, Words ?? WebMonitoringWording.Host) };
             if (V.LastCheck is MonitoringControlCheck Check)
             {
                 Fields["check-summary"] = MonitoringWording.CheckSummary(Check, !V.Status.IsRunning && V.Busy == MonitoringControlBusy.None);
@@ -73,7 +75,7 @@ namespace CampertronWeb
         // UI's). It only looks: one immutable view of the monitoring, taken as a GET takes it; nothing is started, stopped,
         // read or written. A page of an earlier start of the web UI, or a key that is none, is told so and shown nothing.
         // Seq: the session's answer number (its workspace's)
-        internal static WebLiveAnswer Observe(MonitoringControlView V, string Instance, string? Asked, long Seq)
+        internal static WebLiveAnswer Observe(MonitoringControlView V, string Instance, string? Asked, long Seq, MonitoringHostWords? Words = null)
         {
             if (!string.Equals(Asked, Instance, StringComparison.Ordinal))
             {
@@ -83,7 +85,7 @@ namespace CampertronWeb
             {
                 return WebLiveAnswer.Ended(Instance, Seq, 0);
             }
-            return new WebLiveAnswer(WebLiveAnswer.FormatVersion, State(V), Instance, Seq, 0, View(V), Fields(V));
+            return new WebLiveAnswer(WebLiveAnswer.FormatVersion, State(V), Instance, Seq, 0, View(V, Words), Fields(V, Words));
         }
 
         // what the page shows, as the page decides it (Monitoring.cshtml)

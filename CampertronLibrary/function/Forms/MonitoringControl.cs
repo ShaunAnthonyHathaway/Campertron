@@ -52,11 +52,23 @@ namespace CampertronLibrary.function.Forms
     // notifications ("Email", "Email and ntfy", "Ntfy") of a start that started. WithHost: the host's own start of the
     // monitoring (MonitoringController.StartWithHost; the web UI's when web mode starts)
     internal sealed record MonitoringControlStart(long Generation, bool Started, MonitoringStartProblem Problem, IReadOnlyList<string> Lines, DateTime At,
-        bool WithHost, int Searches, string? Output, bool AfterRefresh = false);
+        bool WithHost, int Searches, string? Output, bool AfterRefresh = false)
+    {
+        // where Lines has the controller's host's own sentence (v0.7.0's PR B), or null: then every host says them alike
+        internal MonitoringHostLine? HostLine { get; init; }
+        // the lines as a host says them: its own sentence in its own words (a web UI that shows a monitoring it borrowed,
+        // BorrowedMonitoring); for the controller's own host they are Lines
+        internal IReadOnlyList<string> LinesFor(MonitoringHostWords Host) => MonitoringWording.ForHost(Lines, HostLine, Host);
+    }
 
     // How a run ended: stopped, or failed with the fixed words of MonitoringWording.Failure (never a server's text, an
     // exception's message, a secret, an address or a path)
-    internal sealed record MonitoringControlEnd(long Generation, bool Failed, bool Blocked, IReadOnlyList<string> Lines, DateTime At);
+    internal sealed record MonitoringControlEnd(long Generation, bool Failed, bool Blocked, IReadOnlyList<string> Lines, DateTime At)
+    {
+        // as MonitoringControlStart's (v0.7.0's PR B)
+        internal MonitoringHostLine? HostLine { get; init; }
+        internal IReadOnlyList<string> LinesFor(MonitoringHostWords Host) => MonitoringWording.ForHost(Lines, HostLine, Host);
+    }
 
     // The last check of the running or last monitoring, as a host shows it: each search's new openings (the monitoring's
     // output stream leaves out what Camp.History holds, but a stay of several nights whole when any night of it is new, D104
@@ -206,9 +218,13 @@ namespace CampertronLibrary.function.Forms
         private MonitoringControlCheck? _LastCheck;
         private long _RunGeneration;
         // the campground data's refresh holds the monitoring (PauseForRefresh until ResumeAfterRefresh), and whether the pause
-        // stopped a running monitoring, which then starts again
+        // stopped a running monitoring, which then starts again. Since v0.7.0's PR B one controller can be paused by two
+        // refreshes of one process (its host's and a web UI's that borrows it, BorrowedMonitoring): the pauses are counted, the
+        // last one's end ends the pause, and the monitoring starts again when any of them stopped it
         private bool _Paused;
         private bool _Resumes;
+        private int _Pauses;
+        private bool _ResumeAsked;
         // what the service's warnings leave for a host (v0.6.0's PR 2, PS-03), written on the service's threads (a start's
         // own, a check's searches in parallel) under their own lock, never the controller's: the current start's notes about
         // its searches' dates, the check's notice of a request tried again, and the marker warning the next report takes
@@ -365,13 +381,25 @@ namespace CampertronLibrary.function.Forms
         internal bool PauseForRefresh()
         {
             bool Resume = false;
+            lock (_Lock)
+            {
+                //the first pause begins it; a pause another refresh holds already goes on with what it decided
+                if (_Pauses++ == 0)
+                {
+                    _Resumes = false;
+                    _ResumeAsked = false;
+                }
+            }
             while (true)
             {
                 Task? Pending;
                 lock (_Lock)
                 {
                     _Paused = true;
-                    _Resumes = Resume;
+                    if (Resume)
+                    {
+                        _Resumes = true;
+                    }
                     if (_ShuttingDown)
                     {
                         return false;
@@ -417,6 +445,15 @@ namespace CampertronLibrary.function.Forms
         {
             lock (_Lock)
             {
+                //another refresh still holds the pause: the monitoring starts again when the last one has ended, if any of them
+                //stopped it (v0.7.0's PR B). Without a pause (D62's handoff) it is decided now, as before
+                _ResumeAsked |= Resume;
+                if (_Pauses > 0 && --_Pauses > 0)
+                {
+                    return;
+                }
+                Resume = _ResumeAsked;
+                _ResumeAsked = false;
                 _Paused = false;
                 _Resumes = false;
                 if (Resume && !_ShuttingDown && _Busy == MonitoringControlBusy.None && !_Service.GetStatus().IsRunning)
@@ -511,10 +548,13 @@ namespace CampertronLibrary.function.Forms
             MonitoringControlStart Result;
             try
             {
-                LoadSettings(Config, out IReadOnlyList<string>? Refused);
+                LoadSettings(Config, out IReadOnlyList<string>? Refused, out MonitoringHostLine? RefusedLine);
                 if (Refused != null)
                 {
-                    Result = new MonitoringControlStart(Generation, false, MonitoringStartProblem.StartFailed, Refused, _Now(), WithHost, 0, null, AfterRefresh);
+                    Result = new MonitoringControlStart(Generation, false, MonitoringStartProblem.StartFailed, Refused, _Now(), WithHost, 0, null, AfterRefresh)
+                    {
+                        HostLine = RefusedLine
+                    };
                 }
                 else
                 {
@@ -528,17 +568,18 @@ namespace CampertronLibrary.function.Forms
                     }
                     else
                     {
+                        MonitoringHostLine? Line = null;
                         IReadOnlyList<string> Lines = Started.Error != null || Started.Problem == MonitoringStartProblem.StartFailed
-                            ? MonitoringWording.StartFailed(Started.Error, MonitoringWording.Mode(Config), _Options.Words)
+                            ? MonitoringWording.StartFailed(Started.Error, MonitoringWording.Mode(Config), _Options.Words, out Line)
                             : Started.Lines;
-                        Result = new MonitoringControlStart(Generation, false, Started.Problem, Lines, _Now(), WithHost, 0, null, AfterRefresh);
+                        Result = new MonitoringControlStart(Generation, false, Started.Problem, Lines, _Now(), WithHost, 0, null, AfterRefresh) { HostLine = Line };
                     }
                 }
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                Result = new MonitoringControlStart(Generation, false, MonitoringStartProblem.StartFailed,
-                    MonitoringWording.StartFailed(ex, MonitoringWording.Mode(Config), _Options.Words), _Now(), WithHost, 0, null, AfterRefresh);
+                IReadOnlyList<string> Lines = MonitoringWording.StartFailed(ex, MonitoringWording.Mode(Config), _Options.Words, out MonitoringHostLine? Line);
+                Result = new MonitoringControlStart(Generation, false, MonitoringStartProblem.StartFailed, Lines, _Now(), WithHost, 0, null, AfterRefresh) { HostLine = Line };
             }
             finally
             {
@@ -578,9 +619,10 @@ namespace CampertronLibrary.function.Forms
         // Email) and Ntfy.yaml when they exist, by the bounded loader; then the campground data as every start prepares it,
         // without the automatic refresh. Refused: the start's words when it can't go on; a file that can't be read throws
         // (StartFailed's words)
-        private void LoadSettings(CampertronInternalConfig Config, out IReadOnlyList<string>? Refused)
+        private void LoadSettings(CampertronInternalConfig Config, out IReadOnlyList<string>? Refused, out MonitoringHostLine? RefusedLine)
         {
             Refused = null;
+            RefusedLine = null;
             string Folder = _Options.SettingsFolder;
             Config.GeneralConfig = Yaml.GeneralConfigGetExisting(Folder);
             if (!Notifications.IsMonitoring(Config.GeneralConfig?.OutputTo))
@@ -592,12 +634,14 @@ namespace CampertronLibrary.function.Forms
             if (Config.EmailConfig == null && Notifications.EmailEnabled(Config))
             {
                 Refused = MonitoringWording.EmailMissing(Mode, _Options.Words);
+                RefusedLine = MonitoringWording.EmailMissingLine;
                 return;
             }
             Config.NtfyConfig = Yaml.NtfyConfigGetConfig(Folder);
             if (_Options.CachePath == null || !Path.IsPathFullyQualified(_Options.CachePath))
             {
                 Refused = MonitoringWording.NoCacheFolder(Mode, _Options.Words);
+                RefusedLine = MonitoringWording.NoCacheFolderLine;
                 return;
             }
             try
@@ -607,6 +651,7 @@ namespace CampertronLibrary.function.Forms
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
             {
                 Refused = MonitoringWording.NoCampgroundData(Mode, _Options.Words);
+                RefusedLine = MonitoringWording.NoCampgroundDataLine;
             }
         }
 
@@ -633,7 +678,8 @@ namespace CampertronLibrary.function.Forms
                         {
                             _Options.HoldAfterBlock();
                         }
-                        End = new MonitoringControlEnd(Generation, true, Failure.Blocked, MonitoringWording.Failure(Failure.Error, Failure.Blocked, Config.EmailConfig, _Options.Words), Failure.At);
+                        IReadOnlyList<string> Lines = MonitoringWording.Failure(Failure.Error, Failure.Blocked, Config.EmailConfig, _Options.Words, out MonitoringHostLine? Line);
+                        End = new MonitoringControlEnd(Generation, true, Failure.Blocked, Lines, Failure.At) { HostLine = Line };
                     }
                     else
                     {

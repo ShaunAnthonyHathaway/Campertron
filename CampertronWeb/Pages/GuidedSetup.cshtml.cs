@@ -120,6 +120,9 @@ namespace CampertronWeb.Pages
 
         public string WithoutFolder(string? Text) => WebPageText.WithoutFolder(_Settings.SettingsFolder, Text);
 
+        // the words of the program that runs this web UI (v0.7.0's PR B, WebHostWords): what starts the monitoring
+        internal WebHostWords Words => _Settings.Words;
+
         // the problems the step's form lists at the page's top
         public List<(string Id, string Text)> Errors() => Form != null ? WebSettingsForm.Errors(Form) : Search != null ? WebSettingsForm.Errors(Search) : new List<(string, string)>();
 
