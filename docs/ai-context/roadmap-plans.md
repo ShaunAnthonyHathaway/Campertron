@@ -38,6 +38,7 @@ The maintainer's approval of 2026-12-09 (D188), after Microsoft 365 Copilot's re
 ## `v0.7.0` Desktop-managed Web interface
 
 The maintainer's roadmap item of 2026-11-29 (D144), placed in `v0.7.0` by D169 (2026-12-05; before it in the `v0.6` line without a number); since D184 it follows the Unraid Community Applications milestone. A plan only: nothing of it is implemented, and it starts only with its own approval and its own investigation.
+Since D195 (2026-12-13, §HG) its investigation is done and its scope locked: its seven decisions, its architecture (the web UI in the desktop GUI's own process), its invariants and its six pull requests, each with its own approval, are `v0.7.0-plan.md`'s, which keeps every requirement below. Nothing of it is implemented yet.
 - **What:** an optional action of the desktop GUI that starts the local Campertron web UI and manages it.
 - **Where it listens:** on this computer only by default; listening on the network requires a deliberate configuration first.
 - **The browser:** the default browser is opened once the web UI is ready.

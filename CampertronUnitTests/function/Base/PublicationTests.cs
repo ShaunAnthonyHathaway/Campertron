@@ -142,6 +142,8 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHE() => Record("hb_v0.6.1.md", "HE");
         // the Unraid Community Applications milestone's completion, with PR #255's (§HF; D194)
         internal static string RecordHF() => Record("hb_v0.6.1.md", "HF");
+        // PR #256's completion, and v0.7.0's decisions and plan (§HG; D195; PR A)
+        internal static string RecordHG() => Record("hb_v0.6.1.md", "HG");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -192,6 +194,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHD(string Title) => Moved(RecordHD(), "§HD", Title);
         internal static string MovedHE(string Title) => Moved(RecordHE(), "§HE", Title);
         internal static string MovedHF(string Title) => Moved(RecordHF(), "§HF", Title);
+        internal static string MovedHG(string Title) => Moved(RecordHG(), "§HG", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -636,8 +639,10 @@ namespace CampertronUnitTests.function.Base
             // run, moved to §HB; from §HB until §HC the maintainer's G8: the tag, its publication, its verification and these records,
             // moved to §HC; from §HC until §HD the maintainer's G10: the README's edits, with the guides, screenshots and records they
             // need, moved to §HD; from §HD until §HE the maintainer's G10 website instruction: the site's update and its deployment,
-            // moved to §HE; from §HE until §HF the deployment's record, moved to §HF; since §HF the Unraid milestone's closing records)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-13 UTC: the Unraid milestone's documentation and record reconciliation): its records (§HF, D194)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // moved to §HE; from §HE until §HF the deployment's record, moved to §HF; from §HF until §HG the Unraid milestone's closing
+            // records, moved to §HG; since §HG v0.7.0's PR A, its records alone)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-13 UTC, after Microsoft 365 Copilot's review of the read-only audit: `v0.7.0`'s PR A): its records (D195, §HG, `v0.7.0-plan.md`)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHG("Roadmap position: authorized now, and not authorized"), Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-13 UTC: the Unraid milestone's documentation and record reconciliation): its records (§HF, D194)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHF("Roadmap position: authorized now, and not authorized"), Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the record of the site's deployment and its live check (§HE),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHE("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the site's update for the published `v0.6.1` (G10's site part),"));
             Assert.That(MovedHD("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G10 instruction of 2026-12-12 UTC): the README's publication-time edits for the published `v0.6.1`,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -878,8 +883,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| D192 | The desktop GUI's and the web UI's words say what a setting does").And.Contain("[D192](history/decision-log-d181.md#d192)")
                 .And.Contain("| D193 | `v0.6.1`'s candidate #245 accepted after the maintainer's personal tests, and the pre-tag dry run authorized").And.Contain("[D193](history/decision-log-d181.md#d193)")
                 .And.Contain("| D194 | The Unraid template's Beam port is optional").And.Contain("[D194](history/decision-log-d181.md#d194)")
-                .And.Not.Contain("| D195 |"),
-                "D183 and D184, since §GE D185, since §GF D186, since §GL D187, since §GM D188, since §GQ D189, since §GT D190, since §GU D191, since §GV D192, since §HA D193, since §HF D194, and no decision after them");
+                .And.Contain("| D195 | `v0.7.0`, the desktop-managed web interface: the audit accepted, seven decisions approved with the review's refinements, the scope locked").And.Contain("[D195](history/decision-log-d181.md#d195)")
+                .And.Not.Contain("| D196 |"),
+                "D183 and D184, since §GE D185, since §GF D186, since §GL D187, since §GM D188, since §GQ D189, since §GT D190, since §GU D191, since §GV D192, since §HA D193, since §HF D194, since §HG D195, and no decision after them");
             // and nothing a user reads, nor the site, announces the release or names its internal name; since the README's edits
             // (§GH) a user's text names v0.6.0 only as the published release (V060ReadinessTests reads where), and since its own
             // update (§GJ) the site too, in its four places only (WebsiteTests reads them)
