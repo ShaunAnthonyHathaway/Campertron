@@ -7,6 +7,9 @@
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- since v0.7.0's PR C: the assembly's entry point is its own (SigtermProbe.Main), so that the SIGTERM test can run it as the desktop GUI
+         in a process of its own; the test host never calls an entry point -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
   <ItemGroup>
