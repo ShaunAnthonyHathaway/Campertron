@@ -221,18 +221,16 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             // (until §HB G7 to G15; since §HB G7 passed, G8 and G9 done: V061PublicationTests reads them; since §HC G10's README
             // part done, which V061ReadmeTests reads, its site part not approved until §HD and approved since, which
-            // V061WebsiteTests reads, so G11 to G15 here)
+            // V061WebsiteTests reads, so G11 to G15 here; until §HF not passed, since §HF each done with its own approval, which
+            // UnraidMilestoneCompleteTests reads)
             Assert.That(Gates[9][2], Does.StartWith("**the README's part done** (record §HC)").And.Contain("**the site's update approved**"), "G10");
-            foreach (string[] Gate in Gates.Skip(10))
-            {
-                Assert.That(Regex.IsMatch(Gate[2], @"^(\*\*)?(pending|next; not approved|not approved|not run|not written|authorized\*\* \(""approved"", 2026-12-12; D193)", Loose), Is.True, Gate[0] + " is not passed: " + Gate[2]);
-                Assert.That(Regex.IsMatch(Gate[2], @"\b(passed|done|approved by|complete|accepted)\b", Loose) && !Gate[2].Contains("not approved", StringComparison.Ordinal), Is.False, Gate[0]);
-            }
+            UnraidMilestoneCompleteTests.G11ToG15Done(Gates.Skip(10).Select(Gate => Gate[2]), "G11 to G15, since §HF");
             Assert.That(Gates[1][2], Does.EndWith("for candidate #242 done: Release dry run #242 on `8b251f5`"), "G2, the candidate's dispatch (until D190 not approved, not created; since D191 again not approved, for a new candidate)");
             Assert.That(Gates[3][2], Does.Contain("for candidate #242 closed with its limits (D190)"), "G4, the personal tests (until D190 not run, required unless waived explicitly for that candidate, D179; since D191 the maintainer's again)");
             Assert.That(Gates[7][2], Does.StartWith("**done**: approved by the maintainer's instruction of 2026-12-12;"), "G8, the tag (until §HB not approved; since §HB done)");
-            Assert.That(Gates[10][2], Is.EqualTo("**not approved, not begun**"), "G11, the template");
-            Assert.That(Gates[14][2], Is.EqualTo("**not approved**"), "G15, the submission");
+            // (until §HF "**not approved, not begun**" and "**not approved**"; since §HF done: UnraidMilestoneCompleteTests)
+            Assert.That(Gates[10][2], Does.StartWith("**done** (record §HF):"), "G11, the template");
+            Assert.That(Gates[14][2], Does.StartWith("**done** (record §HF):"), "G15, the submission");
             List<string[]> Checks = Rows(Part(Plan_, "Automated candidate validation"), @"CB\d{2}");
             Assert.That(Checks.Select(Row => Row[0]), Is.EqualTo(Numbered("CB", 12)));
             Assert.That(Checks.Select(Row => Row[2]), Is.All.StartWith("**passed**"), "on candidate #242 (until D190 not run)");
@@ -353,7 +351,7 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidates #242's and #245's validation, #242's personal tests) and `v0.6.1-readiness.md`;")
-                .And.Contain("validation records §HF, §HG and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file");
+                .And.Contain("validation records §HG, §HH and so on (in `history/validation/hb_v0.6.1.md`, started when `gu_v0.6.1.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file");
             Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;"), "until §GX");
         }
 

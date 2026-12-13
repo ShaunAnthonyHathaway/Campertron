@@ -116,8 +116,11 @@ namespace CampertronUnitTests.function.Base
             // the index: D188's row, and the three rows it changes
             string Index = Read("docs", "ai-context", "decisions.md");
             // (the index's range and next free ID since §GV: V061WordingTests)
+            // (its status until §HF "current (approved; on `master` since §GN and §GO, readiness §GP, unpublished; amends D148, D154
+            // and D187)", changed by D194, record §HF: UnraidMilestoneCompleteTests)
             Assert.That(Index, Does.Contain("| D188 | Container-aware Beam approved as the patch release `v0.6.1`, its scope locked").And.Contain("twelve steps; §GM to §GP | 2026-12-09 |")
-                .And.Contain("| 2026-12-09 | current (approved; on `master` since §GN and §GO, readiness §GP, unpublished; amends D148, D154 and D187) | D189 (the Send step) | `v0.6.1-plan.md`; `unraid-ca-plan.md`; ER-49, ER-50, ER-51; `current-state.md` §Roadmap position | [D188](history/decision-log-d181.md#d188) |"));
+                .And.Contain("| 2026-12-09 | current (published, §HB; amends D148, D154, D187; (12) superseded by D194) | D189 (the Send step); D194 (the port optional) | `v0.6.1-plan.md`; `unraid-ca-plan.md`; ER-49, ER-50, ER-51; `current-state.md` §Roadmap position | [D188](history/decision-log-d181.md#d188) |"));
+            Assert.That(PublicationTests.RecordHF(), Does.Contain("its status until §HF \"current (approved; on `master` since §GN and §GO, readiness §GP, unpublished; amends D148, D154 and D187)\""));
             foreach ((string Id, string Status) in new[] { ("D148", "narrowed"), ("D154", "refined"), ("D187", "narrowed") })
             {
                 string Row = Index.Split('\n').Single(L => L.StartsWith("| " + Id + " |", StringComparison.Ordinal));
@@ -137,12 +140,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGY("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245; its evidence: records §GM to §GX |"), "until §GY");
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90; its evidence: records §GM to §GY |"), "until §GZ");
             Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90; its evidence: records §GM to §GZ |"), "until §HA");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D193 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D194 and R1 to R8;")
                 .And.Contain("| `v0.6.1`, container-aware Beam (D188): the proven container Beam defect, the approved design").And.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90, D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it and the site's deployment; its evidence: records §GM to §HE | `v0.6.1-plan.md`; `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("| `v0.6.1`: container-aware Beam (D188; the container receive scope, the advertised endpoint, the image's port 8791, the template's Beam receive port;").And.Contain("| `v0.6.1-plan.md` (complete); `v0.6.1-readiness.md`; ER-49 to ER-51 (their D188, D189 paragraphs);")
-                .And.Contain("New records take the next free label: decisions D194, technical debt TD-91, open questions #68, validation records §HF, §HG and so on (in `history/validation/hb_v0.6.1.md`,"));
+                .And.Contain("New records take the next free label: decisions D195, technical debt TD-91, open questions #68, validation records §HG, §HH and so on (in `history/validation/hb_v0.6.1.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HE in `validation/`").And.Contain("decisions D1 to D193 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HF, §HG and so on; D194;")
+            Assert.That(History, Does.Contain("§BA to §HF in `validation/`").And.Contain("decisions D1 to D194 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HG, §HH and so on; D195;")
                 .And.Contain("| §GM, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | `v0.6.1`'s records and scope lock, container-aware Beam (D188, PR #237):"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md"), Does.Contain("\n### GM. `v0.6.1`'s records and scope lock: container-aware Beam (D188), with PR #236's completion and the Unraid milestone's evidence since it\n").And.Contain("\n### GN. `v0.6.1`'s library pull request: container-aware Beam receiving (D188), with PR #237's completion\n")
                 .And.Contain("\n### GO. `v0.6.1`'s adapters, container metadata, documentation and release Beam smoke test (D188), with PR #238's completion\n").And.Not.Contain("\n### GP."));
@@ -291,8 +294,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Point(13), Is.EqualTo("(13) **The image's metadata:** the corrected image declares both container ports, 8790/tcp for the web UI and 8791/tcp for Beam's receiver: the Dockerfile gains `EXPOSE 8791`. `EXPOSE` publishes nothing; the template publishes the port."));
             // the Unraid plan's design: two ports, bridge, the port's fields, and D187's "no Beam port" kept as its former text
             string Design = Part(UnraidPlan(), "The template's design");
-            Assert.That(Design, Does.Contain("| Ports | two: TCP 8790 to 8790, \"Web UI port\"; TCP 8791 to 8791, \"Beam receive port\" (D188; not in the merged template until `v0.6.1` is published) |")
-                .And.Contain("| `Network` | `bridge`; no host networking |")
+            // (the Ports row until §HF, which record §HF keeps; since §HF "Beam receiving", optional, D194: UnraidMilestoneCompleteTests;
+            // D188 (12)'s entry kept below as the section's former text)
+            Assert.That(PublicationTests.RecordHF(), Does.Contain("\"two: TCP 8790 to 8790, \"Web UI port\"; TCP 8791 to 8791, \"Beam receive port\" (D188; not in the merged template until `v0.6.1` is published)\""));
+            Assert.That(Design, Does.Contain("| `Network` | `bridge`; no host networking |")
                 .And.Contain("The Beam receive port (D188 (12)): a `Config` named \"Beam receive port\" with `Type` `Port`, `Target` 8791, `Default` 8791, `Mode` `tcp`, `Display` `always`, `Required` `true`, `Mask` `false` and the text 8791.")
                 .And.Contain("if the host port is changed, the same mapped port must be entered on Campertron's Receive settings by Beam page; the accepted range is 1024 to 65535; keep it on a trusted home network; never forward it from the router.")
                 .And.Contain("Also decided: bridge networking stays, never host networking; no advertised-host variable and no advertised-port variable; no broad Export or Import mapping")
@@ -321,7 +326,8 @@ namespace CampertronUnitTests.function.Base
             List<string> Has = Claims(Statements().Where(T => T.Name != "unraid-ca-plan.md"), HasPort);
             Assert.That(Has, Is.Empty, string.Join("\n", Has));
             Assert.That(IsClaim("The merged template has a Beam port.", HasPort), Is.True);
-            Assert.That(Current(), Does.Contain("No Community Applications submission occurred; the template still has no Beam port."));
+            // (until §HF; since §HF the template has its optional port, D194, and the line moved unchanged to §HF)
+            Assert.That(PublicationTests.MovedHF("Roadmap position: the Unraid milestone, `v0.6.1` and candidate #245"), Does.Contain("No Community Applications submission occurred; the template still has no Beam port."));
         }
 
         [Test]
@@ -377,7 +383,7 @@ namespace CampertronUnitTests.function.Base
             string Later = Part(Roadmap(), "`v0.6.1`: container-aware Beam");
             Assert.That(Later, Does.Contain("Its library part is merged since §GN and its adapters, container metadata, documentation and release smoke test since §GO; its readiness is assessed since §GP (`v0.6.1-readiness.md`); its candidate #240 is superseded by D189's Send settings by Beam correction (§GQ), a new candidate is required, and it does not exist as a release.")
                 .And.Contain("- **Why a patch release:** D184's rule for a container defect the milestone finds. It is inside the Unraid milestone, before `v0.7.0`, and it is not `v0.7.0` work.")
-                .And.Contain("- **Nothing renumbered or redefined:** `v0.7.0` stays the desktop-managed web interface, next after the Unraid milestone completes; `v0.8.0` and later stay as they are; nothing of them is pulled forward."));
+                .And.Contain("- **Nothing renumbered or redefined:** `v0.7.0` stays the desktop-managed web interface, next after the Unraid milestone completes (since §HF complete, so `v0.7.0` is next); `v0.8.0` and later stay as they are; nothing of them is pulled forward."), "since §HF; until it without the parenthesis");
             // the correction is never given another version
             List<string> Other = Statements().SelectMany(T => Regex.Matches(T.Text, @"\b(container-aware Beam|the container Beam (defect|correction)|the patch release)\b[^.\n;]{0,40}`v0\.(7|8|9|10)\.\d+`").Select(M => T.Name + ": " + M.Value)).ToList();
             Assert.That(Other, Is.Empty, string.Join("\n", Other));
@@ -417,7 +423,10 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Authorized, Does.Contain(Closed), Closed);
             }
-            Assert.That(Current(), Does.Contain("a release candidate, each step of `v0.6.1`'s sequence (D188), each gate of the Unraid milestone, its submission and its publication (D184, D187)"));
+            // (until §HF each gate of the Unraid milestone needed its own approval, the line moved unchanged to §HF; since §HF the
+            // milestone is complete, and a change of its template or listing needs its own approval)
+            Assert.That(PublicationTests.MovedHF("Roadmap position: what is next, and what needs its own approval"), Does.Contain("a release candidate, each step of `v0.6.1`'s sequence (D188), each gate of the Unraid milestone, its submission and its publication (D184, D187)"));
+            Assert.That(Current(), Does.Contain("a release candidate, each step of `v0.6.1`'s sequence (D188), any change of the Unraid template or listing, a resubmission and any contact about the Official designation (D184, D187)"));
             const string Granted = @"\b(the )?(candidate|dispatch|tag|release|publication|submission|library pull request|pre-publication Unraid test)\b[^.\n;,]{0,20}\b(is|are|was|has been) (hereby |now |also )?(approved|authorized|granted)\b";
             Assert.That(Claims(Statements(), Granted), Is.Empty);
             Assert.That(IsClaim("The candidate is approved.", Granted), Is.True);
@@ -547,29 +556,30 @@ namespace CampertronUnitTests.function.Base
             string Testing = Part(UnraidPlan(), "The staged testing plan");
             Assert.That(Testing, Does.Contain("Their state on 2026-12-09 (§GM): A, B and C passed; D and E were stopped and are not judged; F's Validate and Scan ran before any submission and must run again; G has not happened.")
                 .And.Contain("**Stopped** on 2026-12-09 after the installation and the maintainer's own setup and sign-in, on the Beam defect; nothing of it is judged, and it restarts from a fresh installation").And.Contain("**Stopped** with Phase D, before any of it ran.")
-                .And.Contain("- **Phase G, the submission:** only with the maintainer's explicit approval. Not happened."));
+                .And.Contain("- **Phase G, the submission:** only with the maintainer's explicit approval."), "until §HF \"Not happened.\" after it; since §HF done, UnraidMilestoneCompleteTests");
             string Portal = Part(UnraidPlan(), "The portal, the GitHub App and the submission's boundary");
             Assert.That(Portal, Does.Contain("- **The GitHub App, a prerequisite the audit did not know:** the portal requires the GitHub App \"Unraid Community Apps\", published by the GitHub organization `unraid`, before Validate. It is installed for the one repository `ShaunAnthonyHathaway/campertron-unraid` only, with Contents read and Issues write. It has created no issue so far. Its repository selection and its permissions are not widened without the maintainer's approval")
                 .And.Contain("- **Stopped at Review** (step 3 of 5) both times: \"Continue to Submit\" was never pressed, nothing was submitted, and the portal showed no stored draft.")
                 .And.Contain("- **The 2FA acknowledgement** did not appear before Review; where it is given remains a later gate.")
                 .And.Contain("- **Re-scan requirements:** Validate and Scan run again after the template gains the Beam port, and once more after the last template commit before the submission; each run is its own approval.")
                 .And.Contain("- **The submission's boundary:** nothing is submitted until `v0.6.1` is published and verified, the corrected template is merged and validated privately, Phases D and E have passed, the final Campertron evidence records are merged, the final re-scan has passed and the maintainer has approved the submission separately and explicitly."));
-            Assert.That(Current(), Does.Contain("- **The Unraid Community Applications milestone is paused on a proven container Beam defect** (2026-12-09, §GM; D184, D187, D188; `unraid-ca-plan.md`)")
+            // (until §HF the current state's line; since §HF the milestone is complete, the line moved unchanged to §HF)
+            Assert.That(PublicationTests.MovedHF("Roadmap position: the Unraid milestone, `v0.6.1` and candidate #245"), Does.Contain("- **The Unraid Community Applications milestone is paused on a proven container Beam defect** (2026-12-09, §GM; D184, D187, D188; `unraid-ca-plan.md`)")
                 .And.Contain("Phases D and E stopped on the defect, which the published `v0.6.1` corrects (§HB).").And.Contain("D187's \"no product release\" and \"no Beam port\" are superseded."));
             // (until §HB the sentence ended at the defect; the line as it was is in §HB)
             Assert.That(PublicationTests.MovedHB("Roadmap position: the Unraid milestone, `v0.6.1` and its candidate"), Does.Contain("Phases D and E stopped on the defect."));
             // (the line as it said the stop until §GV)
             Assert.That(PublicationTests.MovedGV("Roadmap position: the Unraid milestone"), Does.Contain("The combined Phases D and E stopped cleanly: a bridge container's Beam receiver offers only a Docker-internal address, and the template publishes no Beam port."));
             Assert.That(Part(Roadmap(), "The Unraid Community Applications milestone"), Does.Contain("its Phases D and E stopped on a proven container Beam defect, so the milestone is paused until the patch release `v0.6.1` corrects it (D188;").And.Contain("Nothing is submitted, and each later gate needs its own approval."));
-            // no text calls Phase D or E, the submission or the listing done
+            // until §HF no text called Phase D or E, the submission or the listing done; since §HF they are (record §HF), so only the
+            // pattern is checked, and what stays untrue is UnraidMilestoneCompleteTests'
             const string Done = @"\bPhases? (D|E|D and E|D or E)\b[^.\n;]{0,40}\b(passed|completed|succeeded|(is|are|was|were) (complete|done|finished))\b|\b(was|is|has been|have been) (submitted|listed) (to|in) (Unraid )?Community Applications\b|\b(the|a) (Community Applications )?(submission|listing) (occurred|was made|was sent|is done|is complete|exists)\b";
-            List<string> Completed = Claims(Statements(), Done);
-            Assert.That(Completed, Is.Empty, string.Join("\n", Completed));
+            Assert.That(PublicationTests.RecordHF(), Does.Contain("**Phase D** [V]").And.Contain("**The submission** [V]").And.Contain("**The listing** [V]"));
             Assert.That(IsClaim("Phase D passed on the server.", Done), Is.True);
             Assert.That(IsClaim("Phases D and E are complete.", Done), Is.True);
             Assert.That(IsClaim("Campertron was submitted to Community Applications.", Done), Is.True);
             Assert.That(IsClaim("No Community Applications submission occurred.", Done), Is.False);
-            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("Campertron is not yet listed in Unraid Community Applications."));
+            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("- On Unraid, install Campertron from Community Applications ([Docker guide](docker.md#unraid))."), "until §HF \"not yet listed\"");
         }
 
         [Test]

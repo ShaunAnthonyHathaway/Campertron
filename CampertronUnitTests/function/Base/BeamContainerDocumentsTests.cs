@@ -141,8 +141,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Guide, Does.Contain("A container you start yourself runs as user ID 1654 (the image's own user), so make the folders writable for it:")
                 .And.Contain("Another user works too, when both folders and everything already in them are writable for it: `--user 99:100`, for example, fits the folders Unraid creates ([Unraid](#unraid)). The two are not interchangeable. Folders written by one user are refused by the other, with one error at the start, until you change their owner."));
             string Unraid = Under(Guide, "Unraid");
-            Assert.That(Unraid, Does.Contain("That is user ID 1654 as the image starts. With `--user 99:100` as **Extra Parameters** it is Unraid's own `nobody:users`, which fits the folders Unraid creates under `appdata`.")
-                .And.Contain("Choose one before the first start: folders written by one are refused by the other until you change their owner, for example `chown -R 99:100` on the container's `appdata` folder."));
+            // (until §HF the section said the image's user and Unraid's apart for a container added by hand; since §HF the template
+            // runs as 99:100 and the section says so, with 1654's folders refused until their owner changes)
+            Assert.That(Unraid, Does.Contain("as Unraid's own `nobody:users` (`--user 99:100` as **Extra Parameters**)")
+                .And.Contain("Both folders, and everything already in them, must be writable for user 99 and group 100, which fits the folders Unraid creates under `appdata`. Folders written as the image's own user, 1654, are refused until you change their owner, for example `chown -R 99:100` on Campertron's own `appdata` folder, never on `appdata` itself."));
             // 1654 is never called Unraid's or a template's user
             const string Wrong = @"\b1654\b[^.\n]{0,60}\b(is|as) (Unraid's|the Unraid template's|the template's|`?nobody(:users)?`?)|\b(Unraid's|the Unraid template's|the template's) (own )?user( ID)? (is )?1654\b|\b(Unraid|the template)\b[^.\n]{0,40}\b(runs|starts)\b[^.\n]{0,30}\bas (user( ID)? )?1654\b";
             Assert.That(Guides().SelectMany(G => Regex.Matches(G.Text, Wrong, Loose).Select(M => G.Name + ": " + M.Value)), Is.Empty);
@@ -186,11 +188,19 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void NothingClaimsAnUnraidListing_APublishedV061_ACorrectedTemplate_ASubmission_OrAFinishedPhase()
         {
-            // what the guides say instead
-            Assert.That(Under(Docker(), "Unraid"), Does.StartWith("\nCampertron is not yet listed in Unraid Community Applications. Until it is, add the container yourself:"));
-            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("- Campertron is not yet listed in Unraid Community Applications."));
+            // what the guides said instead until §HF; since §HF Campertron is listed, and they say so (UnraidMilestoneCompleteTests)
+            Assert.That(Under(Docker(), "Unraid"), Does.StartWith("\nCampertron is in Unraid's Community Applications ("));
+            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("- On Unraid, install Campertron from Community Applications ([Docker guide](docker.md#unraid))."));
             foreach ((string Claim, string Pattern, string Example) in FalseStates)
             {
+                // (since §HF the Unraid milestone is complete: Campertron is listed, its template has the Beam port, the submission
+                // was made and Phases D and E passed, record §HF, so those claims are true, and only their patterns are checked)
+                if (Claim is "an Unraid listing exists" or "Phase D or E is complete" or "`campertron-unraid` is corrected" or "Community Applications was submitted to")
+                {
+                    Assert.That(PublicationTests.RecordHF(), Does.Contain("**The listing** [V]").And.Contain("**Phase D** [V]").And.Contain("**G11 and D194** [V]").And.Contain("**The submission** [V]"));
+                    Assert.That(BeamContainerScopeTests.IsClaim(Example, Pattern), Is.True, Claim + ": the pattern sees its example");
+                    continue;
+                }
                 // (since §HB `v0.6.1` is published and the documents say so: that claim is true, record §HB, and only its pattern is checked)
                 if (Claim == "`v0.6.1` is published")
                 {
@@ -220,7 +230,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.StateUntilHB(), Does.Contain("None of it is published: `v0.6.0` stays the latest release and keeps the defect; the private Unraid validation and Phases D and E are pending. D187's \"no product release\" and \"no Beam port\" are superseded.")
                 .And.Contain("**Candidate #245 is accepted** (D193, §HA): validated (§GX), its personal tests reported passed. Candidate #242 is superseded (D191).")
                 .And.Contain("- **`v0.6.0`, Latest and immutable:**"));
-            Assert.That(Current, Does.Contain("- **`v0.6.1`, Latest and immutable:**").And.Contain("No Community Applications submission occurred; the template still has no Beam port."));
+            // (from §HB until §HF it also said that nothing was submitted and the template had no Beam port, moved unchanged to §HF)
+            Assert.That(Current, Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
+            Assert.That(PublicationTests.MovedHF("Roadmap position: the Unraid milestone, `v0.6.1` and candidate #245"), Does.Contain("No Community Applications submission occurred; the template still has no Beam port."));
             // (from §GT until §GU it said candidate #242 was accepted; since §GU it is superseded for the release, and still nothing is published)
             Assert.That(PublicationTests.MovedGU("Roadmap position: candidate #242 accepted"), Does.StartWith("  **Candidate #242 is accepted and its personal-test gate closed with its limits** (D190, §GT; `v0.6.1-readiness.md`):"));
             // (from §GS until §GT it said the readiness waited for TD-88's correction; since §GT candidate #242 is accepted, and still nothing is published)
@@ -232,7 +244,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Stated(), Does.Contain("**Where `v0.6.1` stands** [V]: the library part (§GN) and the adapters, the image's metadata, the guides and the release smoke test (this record) are implemented, the second only once this pull request is merged.")
                 .And.Contain("No candidate exists; no workflow was dispatched; nothing of `v0.6.1` is tagged, released or published; `campertron-unraid` is unchanged and has no Beam port; the private Unraid validation and the combined Phases D and E are pending; nothing is submitted to Community Applications. Readiness is not claimed:"));
             // nothing of a later version is taken up
-            Assert.That(Current, Does.Contain("`v0.7.0` stays next after the Unraid milestone completes, and nothing later is pulled forward.").And.Contain("`v0.7.0` or later work and an announcement."));
+            // (until §HF it stayed next after the milestone, the line moved unchanged to §HF; since §HF the milestone is complete and it is next)
+            Assert.That(PublicationTests.MovedHF("Roadmap position: what is next, and what needs its own approval"), Does.Contain("`v0.7.0` stays next after the Unraid milestone completes, and nothing later is pulled forward."));
+            Assert.That(Current, Does.Contain("`v0.7.0`, the desktop-managed web interface (D144, D169), is the next release; it starts only with its own approval, and nothing later is pulled forward.").And.Contain("`v0.7.0` or later work and an announcement."));
             const string Later = @"`v0\.(7|8|9|10)\.0`[^.\n;]{0,40}\b(is|was|has) (now )?(begun|started|in work|under way|implemented)\b|\b(began|started|begun) (work on )?`v0\.(7|8|9|10)\.0`";
             List<string> Begun = BeamContainerScopeTests.Claims(State(), Later);
             Assert.That(Begun, Is.Empty, string.Join("\n", Begun));

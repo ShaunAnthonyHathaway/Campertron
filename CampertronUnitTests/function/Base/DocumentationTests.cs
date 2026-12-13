@@ -107,11 +107,24 @@ namespace CampertronUnitTests.function.Base
             var Found = new List<string>();
             var Texts = UserDocuments().Select(D => (Name: Relative(D), Text: File.ReadAllText(D))).ToList();
             Texts.Add(("the release notes' draft", NotesFragment()));
+            // (since §HF Campertron is listed: the Docker guide's Unraid section and the troubleshooting page's line name Community
+            // Applications, those two sentences only, and every other user document still names none)
+            var Listed = new Dictionary<string, string>
+            {
+                ["docs/docker.md"] = "Campertron is in Unraid's Community Applications ([its listing](https://ca.unraid.net/apps/campertron-0z9097h0yswtsh))",
+                ["docs/troubleshooting.md"] = "install Campertron from Community Applications ([Docker guide](docker.md#unraid))",
+            };
             foreach ((string Name, string Text) in Texts)
             {
                 foreach ((string Claim, string Pattern) in FalseClaims)
                 {
-                    Found.AddRange(Claims(Text, Pattern).Select(S => Name + ": " + Claim + ": " + S));
+                    List<string> Seen = Claims(Text, Pattern);
+                    if (Claim == "an Unraid Community Applications template" && Listed.TryGetValue(Name, out string? Allowed))
+                    {
+                        Assert.That(Seen.Count(S => S.Contains(Allowed, StringComparison.Ordinal)), Is.EqualTo(1), Name);
+                        Seen = Seen.Where(S => !S.Contains(Allowed, StringComparison.Ordinal)).ToList();
+                    }
+                    Found.AddRange(Seen.Select(S => Name + ": " + Claim + ": " + S));
                 }
             }
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
@@ -306,7 +319,8 @@ namespace CampertronUnitTests.function.Base
             // port 8791; the guide's own tests are BeamContainerDocumentsTests'
             Assert.That(Beam, Does.Contain("Campertron publishes no port by itself").And.Contain("the container itself").And.Contain("--publish " + BeamNetwork.ContainerPort + ":" + BeamNetwork.ContainerPort));
             Assert.That(Docker, Does.Contain("1654").And.Contain("/config").And.Contain("/cache").And.Contain("linux/amd64").And.Contain("linux/arm64"));
-            Assert.That(Docker, Does.Contain("Campertron is not yet listed in Unraid Community Applications"));
+            // (until §HF "Campertron is not yet listed in Unraid Community Applications"; since §HF it is)
+            Assert.That(Docker, Does.Contain("Campertron is in Unraid's Community Applications ([its listing](https://ca.unraid.net/apps/campertron-0z9097h0yswtsh))").And.Not.Contain("not yet listed"));
         }
 
         // ---- linux-arm: the maintainer's sentence, word for word ----
@@ -394,6 +408,10 @@ namespace CampertronUnitTests.function.Base
             "https://ntfy.sh",
             "https://docs.ntfy.sh/faq/",
             "https://cli.github.com/",
+            // (since §HF, the Unraid milestone complete: Campertron's Community Applications listing and the template repository's
+            // README, which the Docker guide's Unraid section leads to)
+            "https://ca.unraid.net/apps/campertron-0z9097h0yswtsh",
+            "https://github.com/ShaunAnthonyHathaway/campertron-unraid#readme",
         };
 
         [Test]

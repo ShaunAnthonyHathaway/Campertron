@@ -518,8 +518,9 @@ namespace CampertronUnitTests.function.Base
             // repository's (`campertron-unraid`, §GM)
             Assert.That(Directory.GetFiles(DocumentationTests.Repo(), "*", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj|node_modules|\\.git|\\.claude)/"))
                 .Select(F => Path.GetRelativePath(DocumentationTests.Repo(), F).Replace('\\', '/')).Where(N => Regex.IsMatch(Path.GetFileName(N), "unraid|community-?applications", Loose)),
-                Is.EquivalentTo(new[] { "docs/ai-context/unraid-ca-plan.md", "CampertronUnitTests/function/Base/UnraidMilestoneTests.cs" }), "no Unraid template or file but the plan and its tests");
-            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("Campertron is not yet listed in Unraid Community Applications."));
+                Is.EquivalentTo(new[] { "docs/ai-context/unraid-ca-plan.md", "CampertronUnitTests/function/Base/UnraidMilestoneTests.cs", "CampertronUnitTests/function/Base/UnraidMilestoneCompleteTests.cs" }), "no Unraid template or file but the plan and its tests (since §HF its completion's tests too)");
+            // (until §HF "Campertron is not yet listed in Unraid Community Applications."; since §HF it is)
+            Assert.That(Read("docs", "troubleshooting.md"), Does.Contain("- On Unraid, install Campertron from Community Applications ([Docker guide](docker.md#unraid))."));
             // the decision is indexed, and the site says nothing of it
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D184 | The Unraid Community Applications milestone comes immediately after `v0.6.0`, before `v0.7.0`"));
             Assert.That(File.ReadAllText(DocumentationTests.Repo("site", "index.html")), Does.Not.Contain("Unraid"));
