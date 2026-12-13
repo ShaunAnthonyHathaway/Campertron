@@ -55,7 +55,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Index.Split('\n').Single(L => L.StartsWith("| " + Id + " |", StringComparison.Ordinal)).Split(" | ")[^3], Does.Contain(Id == "D188" ? "D189 (the Send step)" : "D189"), Id + " is changed by D189 for the Send step");
             }
             Assert.That(Index, Does.Contain("| refined (ER-50; D188, D189) | D156 (F-03, F-05); D188; D189 |"), "D154 is refined by D188's container scope and D189's Send step");
-            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D196").And.Not.Contain("| D196 |"), "since §GV D192 is the last");
+            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D197").And.Not.Contain("| D197 |"), "since §GV D192 is the last");
             string Log = Read("docs", "ai-context", "history", "decision-log-d181.md");
             string D189 = Regex.Match(Log, @"\n### D189\n(.*)$", RegexOptions.Singleline).Groups[1].Value;
             Assert.That(D189, Does.Contain("**Evidence:**").And.Contain("**Stated rationale:**").And.Contain("This computer").And.Contain("Another computer"));
@@ -67,14 +67,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Er50, Does.EndWith(" D189 (§GQ): Send asks where the receiver is; nothing listed or saved."));
             Assert.That(Er50.Length, Is.LessThanOrEqualTo(1_000));
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D195 and R1 to R8;"), "since D192");
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D196 and R1 to R8;"), "since D192");
             // the two rows as this pull request wrote them, moved unchanged to §GR when the revalidation replaced them; the labels
             // after §GR's
             Assert.That(PublicationTests.MovedGR("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GQ |"));
             Assert.That(PublicationTests.MovedGR("The router's task routing: `v0.6.1`"), Does.Contain("its library, its adapters, its readiness; D189's Send step)").And.Contain("§GQ (the Send step); decisions D148, D150, D151, D154, D184, D187 to D189;"));
-            Assert.That(Router, Does.Contain("New records take the next free label: decisions D196, technical debt TD-91, open questions #68, validation records §HH, §HI and so on"));
+            Assert.That(Router, Does.Contain("New records take the next free label: decisions D197, technical debt TD-91, open questions #68, validation records §HI, §HJ and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HG in `validation/`").And.Contain("decisions D1 to D195 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HH, §HI and so on; D196;")
+            Assert.That(History, Does.Contain("§BA to §HH in `validation/`").And.Contain("decisions D1 to D196 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HI, §HJ and so on; D197;")
                 .And.Contain("| §GQ, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced on 2026-12-10 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Contain("\n### GQ. `v0.6.1`'s Send settings by Beam correction: where the receiving Campertron is (D189), with PR #240's completion and candidate #240\n"));
             // the business rules and the plan say the Send step only: the receive and protocol 1 are unchanged
@@ -206,7 +206,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./README\.md`, the router\*\* \(").Count, Is.EqualTo(2));
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./\.\./\.\./CLAUDE\.md`\*\* \(").Count, Is.EqualTo(1));
             // (since §GR a place may name a range that holds §GQ, such as "§GM to §GQ")
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|this line's|this section's former text): [^\n]*(§GQ\b|§G[A-P] to §G[Q-Z]\b)", Loose).Count, Is.GreaterThanOrEqualTo(6), "each rewritten place names §GQ (since §HB six: the list of the changes since v0.6.0 moved)");
+            // (since §HH a place it rewrote names §HH alone, and §HH keeps the line it replaced, with the records that line named)
+            Assert.That(Regex.Matches(Current() + "\n" + PublicationTests.StateUntilHH(), @"(Former (text|lines|line)|former text|this line's|this section's former text): [^\n]*(§GQ\b|§G[A-P] to §G[Q-Z]\b)", Loose).Count, Is.GreaterThanOrEqualTo(6), "each rewritten place names §GQ (since §HB six: the list of the changes since v0.6.0 moved)");
             // (the eighth, the top's Last verified, names §GR since it, and §GR keeps it as it named §GQ)
             Assert.That(PublicationTests.MovedGR("The top: Last verified"), Does.Contain("former text: §GQ)."));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md")), Is.LessThan(250_000));

@@ -35,6 +35,24 @@ namespace CampertronUnitTests.function.Forms
             StaleText = "HOST: the view was out of date."
         };
 
+        // another host's words (v0.7.0's PR B): a web UI that shows the monitoring it borrowed from the controller's host says the
+        // host's own sentence in its own words (LinesFor)
+        private static readonly MonitoringHostWords Other = new MonitoringHostWords
+        {
+            EmailMissingFix = "OTHER: create Email.yaml.",
+            NoCacheFolderFix = "OTHER: restart.",
+            NoCampgroundDataFix = "OTHER: restart or check the folder.",
+            RefusedFileFix = "OTHER: fix the file.",
+            InvalidYamlFix = "OTHER: fix the YAML.",
+            UnreadableFileFix = "OTHER: check the file.",
+            BlockedFix = "OTHER: the searches wait too.",
+            NotificationFix = "OTHER: test the notification.",
+            NotStartedWithHost = "OTHER: not started with it.",
+            UnavailableShuttingDown = "OTHER: stopping.",
+            ShuttingDownText = "OTHER: nothing was done.",
+            StaleText = "OTHER: out of date."
+        };
+
         private readonly List<MonitoringController> Controllers = new();
         private readonly ConcurrentQueue<string> Lines = new();
         private int Prepared;
@@ -502,6 +520,8 @@ namespace CampertronUnitTests.function.Forms
                 "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.",
                 "HOST: test the notification, then start."
             }));
+            Assert.That(Failed.ThisEnd.LinesFor(Other), Is.EqualTo(Failed.ThisEnd.Lines.Take(3).Append("OTHER: test the notification.")), "another host's own sentence in its place");
+            Assert.That(Failed.ThisEnd.LinesFor(Host), Is.EqualTo(Failed.ThisEnd.Lines));
             Assert.That(Lines.Last(), Is.EqualTo("stopped because a check failed: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
             Assert.That(string.Join("\n", Lines.Concat(Failed.ThisEnd.Lines)), Does.Not.Contain("s3cret").And.Not.Contain("someone@").And.Not.Contain(Password));
             Assert.That(Markers(), Is.Empty, "what was not delivered is not recorded");
@@ -529,6 +549,7 @@ namespace CampertronUnitTests.function.Forms
                 "recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it.",
                 "HOST: the host's searches wait too."
             }));
+            Assert.That(Blocked.ThisEnd.LinesFor(Other), Is.EqualTo(new[] { Blocked.ThisEnd.Lines[0], "OTHER: the searches wait too." }));
             Assert.That(BlockedSteps, Is.Empty, "the console's five-minute wait and exit are the console's only");
             Cooldown = "held for five minutes";
             MonitoringControlView Held = Controller.View();
@@ -570,6 +591,99 @@ namespace CampertronUnitTests.function.Forms
             MonitoringControlView Again = Until(Controller, V => V.Generation == 2 && V.Phase == MonitoringControlPhase.Running, "running again");
             Assert.That((Again.ThisStart!.AfterRefresh, Again.ThisStart.WithHost, Again.Paused), Is.EqualTo((true, false, false)));
             Assert.That(Lines, Is.EqualTo(new[] { "started (Email; 1 search checked every minute).", "paused while the campground data is refreshed.", "started (Email; 1 search checked every minute)." }));
+            AssertNothingOnTheConsole();
+        }
+
+        // v0.7.0's PR B: a refused start's lines in another host's words. Each of the host's own sentences is in its place; the
+        // start's own words and a problem's are every host's
+        [Test]
+        public void ARefusedStartsLines_AreSaidInAnotherHostsWords_EachHostSentenceInItsPlace()
+        {
+            MonitoringController Controller = NewController();
+            MonitoringControlStart Refused()
+            {
+                Act(Controller, MonitoringControlAction.Start);
+                long Generation = Controller.View().Generation;
+                return Until(Controller, V => V.Busy == MonitoringControlBusy.None && V.ThisStart?.Generation == Generation, "the start's answer").ThisStart!;
+            }
+            void Said(MonitoringControlStart Start, string Mine, string Theirs)
+            {
+                Assert.That(Start.Lines[1], Is.EqualTo(Mine));
+                Assert.That(Start.LinesFor(Other), Is.EqualTo(Start.Lines.Select((Line, Index) => Index == 1 ? Theirs : Line)));
+                Assert.That(Start.LinesFor(Host), Is.EqualTo(Start.Lines));
+            }
+            WriteSettings(WithEmail: false);
+            Said(Refused(), "HOST: create Email.yaml.", "OTHER: create Email.yaml.");
+            File.WriteAllText(Path.Join(ConfigPath, "Email.yaml"), "smtpServer: ''\nsmtpPort: 587\nsmtpPassword: " + Password + "\nsendToAddressList:\n  - to@example.invalid\nsendFromAddress: from@example.invalid\n");
+            Said(Refused(), "HOST: fix the file.", "OTHER: fix the file.");
+            File.WriteAllText(Path.Join(ConfigPath, "Email.yaml"), "smtpServer: [\n");
+            Said(Refused(), "HOST: fix the YAML.", "OTHER: fix the YAML.");
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Prepare = () => throw new IOException("detail");
+            Said(Refused(), "HOST: restart the host or check the folder.", "OTHER: restart or check the folder.");
+            Prepare = () => { };
+
+            MonitoringController WithoutCache = NewController(Cache: null);
+            WithoutCache.Act(MonitoringControlAction.Start, WithoutCache.View().Token);
+            Said(Ended(WithoutCache).ThisStart!, "HOST: restart the host.", "OTHER: restart.");
+
+            //a start that refused for a reason with no host's sentence: every host says it alike
+            File.Delete(Path.Join(ConfigPath, "Trip.yaml"));
+            MonitoringControlStart NoSearch = Refused();
+            Assert.That(NoSearch.Lines[0], Does.StartWith("email mode has no search to check"));
+            Assert.That((NoSearch.HostLine, NoSearch.LinesFor(Other)), Is.EqualTo(((MonitoringHostLine?)null, NoSearch.Lines)));
+            AssertNothingOnTheConsole();
+        }
+
+        // v0.7.0's PR B: two refreshes of one process can pause one controller (its host's and a web UI's that borrowed it). The
+        // pause ends with the last refresh's end, and the monitoring starts again then if either refresh's pause stopped it
+        [Test]
+        public void TwoRefreshesThatPauseOneController_EndThePauseOnlyWithTheLast_AndItStartsAgainIfEitherStoppedIt()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            MonitoringController Controller = NewController();
+            Act(Controller, MonitoringControlAction.Start);
+            Waited.Await();
+            Until(Controller, V => V.Phase == MonitoringControlPhase.Running, "running");
+
+            //the refresh that stopped it ends first: the other still holds the pause
+            Assert.That(Controller.PauseForRefresh(), Is.True, "the first refresh stopped it");
+            Assert.That(Controller.PauseForRefresh(), Is.False, "the second found it stopped");
+            Controller.ResumeAfterRefresh(true);
+            MonitoringControlView Held = Controller.View();
+            Assert.That((Held.Paused, Held.Status.IsRunning, Held.Generation), Is.EqualTo((true, false, 1L)), "the second refresh still holds it");
+            Assert.That(Controller.Act(MonitoringControlAction.Start, Held.Token), Is.EqualTo(MonitoringControlOutcome.PausedForRefresh));
+            Controller.ResumeAfterRefresh(false);
+            Waited.Await();
+            MonitoringControlView Again = Until(Controller, V => V.Generation == 2 && V.Phase == MonitoringControlPhase.Running, "running again after the last refresh");
+            Assert.That((Again.ThisStart!.AfterRefresh, Again.Paused), Is.EqualTo((true, false)));
+
+            //the refresh that stopped it ends last
+            Assert.That(Controller.PauseForRefresh(), Is.True);
+            Assert.That(Controller.PauseForRefresh(), Is.False);
+            Controller.ResumeAfterRefresh(false);
+            Assert.That((Controller.View().Paused, Controller.View().Generation), Is.EqualTo((true, 2L)));
+            Controller.ResumeAfterRefresh(true);
+            Waited.Await();
+            Until(Controller, V => V.Generation == 3 && V.Phase == MonitoringControlPhase.Running, "running again");
+
+            //neither stopped it: nothing starts
+            Act(Controller, MonitoringControlAction.Stop);
+            Until(Controller, V => V.Busy == MonitoringControlBusy.None && !V.Status.IsRunning, "stopped");
+            Assert.That(Controller.PauseForRefresh(), Is.False);
+            Assert.That(Controller.PauseForRefresh(), Is.False);
+            Controller.ResumeAfterRefresh(false);
+            Controller.ResumeAfterRefresh(false);
+            Thread.Sleep(100);
+            MonitoringControlView Idle = Controller.View();
+            Assert.That((Idle.Paused, Idle.Status.IsRunning, Idle.Generation), Is.EqualTo((false, false, 3L)));
+            Assert.That(Lines, Is.EqualTo(new[]
+            {
+                "started (Email; 1 search checked every minute).", "paused while the campground data is refreshed.", "started (Email; 1 search checked every minute).",
+                "paused while the campground data is refreshed.", "started (Email; 1 search checked every minute).", "stopped."
+            }));
             AssertNothingOnTheConsole();
         }
 
