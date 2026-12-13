@@ -565,6 +565,9 @@ namespace CampertronGUITests
             Web.Change = Given => Interlocked.Increment(ref Calls) == 1 ? WithSetupCode(Given, _ => throw new InvalidOperationException("the window's callback failed")) : Given;
             var (Window, ViewModel, Card) = Open();
             StartOn(Window, Card);
+            //nothing is said before the card's first look: a start never flashes the warning while its code may still be on its way
+            Settle(Window);
+            Assert.That((Card.CodeIsMissing, InCard<TextBlock>(Window, "SetupCodeMissingText").IsVisible), Is.EqualTo((false, false)), "before the first look");
             Timers.Tick();
             Settle(Window);
             Assert.That((Card.HasShownCode, Card.CodeIsMissing, Card.State), Is.EqualTo((false, true, WebInterfaceState.Running)));
