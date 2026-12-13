@@ -122,7 +122,7 @@ namespace CampertronUnitTests.function.Base
         public void RecordHF_FollowsHE_InItsFile_WithItsLabel_AndHasNoPlaceholderOrPrivateValue()
         {
             string File_ = Read("docs", "ai-context", "history", "validation", "hb_v0.6.1.md");
-            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HB", "HC", "HD", "HE", "HF" }), "§HF follows §HE in its file");
+            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value).Take(5), Is.EqualTo(new[] { "HB", "HC", "HD", "HE", "HF" }), "§HF follows §HE in its file (since §HG §HG after it: V070PlanTests)");
             Assert.That(File_, Does.Contain("\n### HF. PR #255's completion, and the Unraid Community Applications milestone's completion: D194 (the template's Beam port optional), Phases D and E, the submission and the listing\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File_), Is.LessThan(250_000), "the file stays under its size recommendation");
             Assert.That(File_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_004), "no line over 1,000 characters but a quoted core line's");
@@ -237,7 +237,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Row, Does.Contain("The Unraid template's Beam port is optional").And.Contain("supersedes D188 (12)'s required \"Beam receive port\"").And.Contain("[D194](history/decision-log-d181.md#d194)"));
             string D188 = Index.Split('\n').Single(L => L.StartsWith("| D188 |", StringComparison.Ordinal));
             Assert.That(D188, Does.Contain("| current (published, §HB; amends D148, D154, D187; (12) superseded by D194) | D189 (the Send step); D194 (the port optional) |"));
-            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D195").And.Contain("the decisions D1 to D194 and").And.Not.Contain("| D195 |"));
+            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D196").And.Contain("the decisions D1 to D195 and").And.Not.Contain("| D196 |"));
             string Log = Read("docs", "ai-context", "history", "decision-log-d181.md");
             Assert.That(Log.IndexOf("\n### D194\n", StringComparison.Ordinal), Is.GreaterThan(Log.IndexOf("\n### D193\n", StringComparison.Ordinal)), "D194's record after D193's");
             string Record194 = Log[Log.IndexOf("\n### D194\n", StringComparison.Ordinal)..];
@@ -291,24 +291,28 @@ namespace CampertronUnitTests.function.Base
         public void TheCurrentState_SaysTheMilestoneIsComplete_V070Next_AndAuthorizesTheseRecordsAlone()
         {
             string Now = Current();
-            Assert.That(Now, Does.Contain("Last verified: 2026-12-13 UTC (after the Unraid Community Applications milestone's completion, §HF;"));
-            Assert.That(Now, Does.Contain("its deployment's record (§HE) and the Unraid milestone's closing records with the Docker guide's Unraid section (§HF); no product file changed."));
+            // (until §HG the top, the master line, PR #255's merge, the authorization and the next step said what follows; since
+            // §HG v0.7.0's PR A: those lines moved unchanged to §HG, V070PlanTests reads their successors)
+            Assert.That(PublicationTests.MovedHG("The top: Last verified"), Does.Contain("Last verified: 2026-12-13 UTC (after the Unraid Community Applications milestone's completion, §HF;"));
+            Assert.That(PublicationTests.MovedHG("Repository: `master`"), Does.Contain("its deployment's record (§HE) and the Unraid milestone's closing records with the Docker guide's Unraid section (§HF); no product file changed."));
+            Assert.That(Now, Does.Contain("the Unraid milestone's closing records with the Docker guide's Unraid section (§HF) and `v0.7.0`'s decisions and plan (§HG); no product file changed."));
             string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
             Assert.That(Changes, Does.Contain("- **The Unraid Community Applications milestone complete: its records, D194 (the template's Beam port optional) and the Docker guide's Unraid section:** PR #256; §HF.")
-                .And.Contain("PR #255's merge is recorded in §HF; PR #256's is owed to the next record. The earlier ones: §GF to §HE.")
+                .And.Contain("PR #256's merge is recorded in §HG; PR #257's is owed to the next record. The earlier ones: §GF to §HF.")
                 .And.Contain("Since §HF the Docker and troubleshooting guides name the Unraid listing; the README leads there, and the site names no Unraid, so neither changed."));
             string Position = Part(Now, "Roadmap position");
             Assert.That(Position, Does.Contain("- **The Unraid Community Applications milestone is complete** (2026-12-13, §HF; D184, D187, D188, D194; `unraid-ca-plan.md`): Campertron is listed in Community Applications (submission 1133, `auto_approved`; `" + Listing + "`)")
                 .And.Contain("The Official Container designation, not needed for a listing, is requested (#210) and pending."));
-            Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
+            Assert.That(PublicationTests.MovedHG("Roadmap position: authorized now, and not authorized").Split('\n')[0], Is.EqualTo(
                 "- Authorized now (the maintainer's instruction of 2026-12-13 UTC: the Unraid milestone's documentation and record reconciliation): its records (§HF, D194) and the Docker and troubleshooting guides' Unraid lines, their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
+            string NotAuthorized = PublicationTests.MovedHG("Roadmap position: authorized now, and not authorized").Split('\n')[1];
+            Assert.That(NotAuthorized, Does.StartWith("  Not authorized and not begun:"));
             foreach (string Closed in new[] { "a rerun", "another dispatch", "publication recovery", "another candidate or version", "a change of the notes or the product", "a change of `campertron-unraid`, its template or the listing",
                 "a resubmission", "a comment on #210 or other contact with Community Applications", "a hosted setting or ruleset", "`v0.7.0` or later work and an announcement" })
             {
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
-            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this report. `v0.7.0`, the desktop-managed web interface (D144, D169), is the next release; it starts only with its own approval, and nothing later is pulled forward. The public announcement stays deferred (no version assigned, D169)."));
+            Assert.That(PublicationTests.MovedHG("Roadmap position: what is next"), Does.Contain("- Next: Microsoft 365 Copilot's review of this report. `v0.7.0`, the desktop-managed web interface (D144, D169), is the next release; it starts only with its own approval, and nothing later is pulled forward. The public announcement stays deferred (no version assigned, D169)."));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             Assert.That(Part(Now, "Open risks"), Does.Contain("- **The Unraid milestone and container Beam (D187 to D194; §GL to §HF):**")
                 .And.Contain("Untested on Unraid: a refresh of the campground data on its FUSE path, an update between two versions and a real notification;"));
@@ -358,15 +362,15 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHF_D194_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D194 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D195 and R1 to R8;")
                 .And.Contain("since D194 the optional Beam port, the phases passed, the submission, the listing and the completion; its evidence: records §GL, §GM, §HF | `unraid-ca-plan.md` |")
                 .And.Contain("§HF (the completion), §GK; decisions D59, D184, D187, D188, D194;")
-                .And.Contain("New records take the next free label: decisions D195, technical debt TD-91, open questions #68, validation records §HG, §HH and so on (in `history/validation/hb_v0.6.1.md`,"));
+                .And.Contain("New records take the next free label: decisions D196, technical debt TD-91, open questions #68, validation records §HH, §HI and so on (in `history/validation/hb_v0.6.1.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HF in `validation/`").And.Contain("decisions D1 to D194 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HG, §HH and so on; D195; R9; TD-91;")
-                .And.Contain("| D1 to D194, R1 to R8 |")
+            Assert.That(History, Does.Contain("§BA to §HG in `validation/`").And.Contain("decisions D1 to D195 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HH, §HI and so on; D196; R9; TD-91;")
+                .And.Contain("| D1 to D195, R1 to R8 |")
                 .And.Contain("§HF (PR #255's completion and the Unraid Community Applications milestone's completion, with D194, 2026-12-13) follows §HE; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HG or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HH or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
         }
@@ -379,10 +383,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_850), "at least the margin §GS left (3,850)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             Assert.That(Paragraph("**The core's headroom** [V]"), Does.Contain("At `13c30c3` the core was 119,873 characters (`CLAUDE.md` 44,915, the router 50,714, `current-state.md` 24,244): 6,127 below the tests' cap of 126,000")
-                .And.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+                .And.Contain("is 120,800 after it (44,915, 50,849 and 25,036)")
+                .And.Contain("5,200 below the tests' cap of 126,000, 9,200 below the policy's warning at 130,000 and 19,200 below its limit of 140,000"), "as the core was after §HF's pull request; since §HG V070PlanTests reads it");
             string Record_ = Record();
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(13), "§HF holds nine blocks of the current state and four rows of the router");
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(9));

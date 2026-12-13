@@ -312,15 +312,15 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Router, Does.Contain("candidate #242's acceptance and its curated notes (D190), D191, D192, TD-89, candidate #245, TD-90, D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it and the site's deployment; its evidence: records §GM to §HE |")
                 .And.Contain("records §GT (D190), §GU (D191), §GV (D192), §GW (TD-89), §GX (candidate #245), §GY, §GZ (TD-90), §HA (D193), §HB (the pre-tag dry run #246, the tag and the publication);").And.Contain("candidate #242; D191; D192; TD-89; candidate #245; TD-90; published) |")
                 .And.Contain("records §GM to §HB (each named in `v0.6.1-plan.md` §Where it stands); decisions D148, D150, D151, D154, D184, D187 to D193;")
-                .And.Contain("`decisions.md` (the index of D1 to D194 and R1 to R8;")
-                .And.Contain("New records take the next free label: decisions D195, technical debt TD-91, open questions #68, validation records §HG, §HH and so on (in `history/validation/hb_v0.6.1.md`,"));
+                .And.Contain("`decisions.md` (the index of D1 to D195 and R1 to R8;")
+                .And.Contain("New records take the next free label: decisions D196, technical debt TD-91, open questions #68, validation records §HH, §HI and so on (in `history/validation/hb_v0.6.1.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HF in `validation/`").And.Contain("decisions D1 to D194 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HG, §HH and so on; D195; R9; TD-91;")
+            Assert.That(History, Does.Contain("§BA to §HG in `validation/`").And.Contain("decisions D1 to D195 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HH, §HI and so on; D196; R9; TD-91;")
                 .And.Contain("| §GV, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Not.Contain("\n### HB."), "since §GW §GX was next; since §GX §GY; since §GY §GZ; since §GZ §HA is");
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D194 and").And.Contain("A new decision takes the next free ID, D195").And.Not.Contain("| D195 |"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HG or later"), "since §GX");
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D195 and").And.Contain("A new decision takes the next free ID, D196").And.Not.Contain("| D196 |"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HH or later"), "since §GX");
         }
 
         [Test]
