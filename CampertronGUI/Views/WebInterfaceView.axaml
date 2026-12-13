@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Campertron.ViewModels"
+             xmlns:views="using:Campertron.Views"
+             xmlns:app="using:Campertron"
+             x:CompileBindings="True"
+             x:DataType="vm:WebInterfaceViewModel"
+             x:Class="Campertron.Views.WebInterfaceView">
+	<!--
+	  Settings > System > Web interface (v0.7.0's PR C; D195 M2, M4, M5, M7; D197; business-rules-gui §52): the desktop-only card of the web
+	  interface Campertron hosts in its own process, on this computer only. The port of this start (never saved), Start and Stop, the state
+	  in words (a polite live region announced when the state changes: AnnouncedText), while it runs its address with Open in browser and
+	  Copy address, the hosted web UI's own words when a start failed or it ended without Stop (SeverityBlocks, ER-35), a browser that
+	  couldn't be opened (a warning with the address), and the one-time setup code while a password is required and none is set: on the
+	  screen only (ScreenOnlyText), Copy the setup code and Spell the setup code, as Beam's pairing code (ER-50). The buttons wrap at a
+	  narrow width (ER-42).
+	-->
+	<Border Name="WebInterfaceCard" Classes="card">
+		<StackPanel Spacing="12">
+			<StackPanel Spacing="4">
+				<TextBlock Name="WebInterfaceHeading" Classes="sectionHeading" Text="{x:Static app:DesktopWebWording.Heading}" Margin="0" AutomationProperties.HeadingLevel="2" />
+				<TextBlock Name="WebInterfaceIntro" Classes="secondary body" Text="{x:Static app:DesktopWebWording.Intro}" />
+				<TextBlock Name="WebInterfaceSignInNote" Classes="secondary body" Text="{x:Static app:DesktopWebWording.SignInNote}" />
+			</StackPanel>
+			<views:AnnouncedText Name="WebInterfaceStateText" Classes="body" FontWeight="SemiBold" TextWrapping="Wrap" Focusable="True" IsTabStop="False"
+			                     Text="{Binding StateText}" Announcement="{Binding Announcement}" AutomationProperties.LiveSetting="Polite" />
+			<views:SeverityBlock Name="WebInterfaceProblemBlock" Severity="{Binding ProblemSeverity}">
+				<TextBlock Name="WebInterfaceProblemText" Classes="body" Text="{Binding ProblemText}" IsVisible="{Binding HasProblem}" />
+			</views:SeverityBlock>
+			<StackPanel Name="WebInterfacePortPanel" Spacing="4">
+				<Label Classes="fieldLabel" Content="{x:Static app:DesktopWebWording.PortLabel}" Target="{Binding #WebInterfacePortBox}" />
+				<TextBox Name="WebInterfacePortBox" Text="{Binding PortText}" MaxLength="5" MaxWidth="160" HorizontalAlignment="Left" IsEnabled="{Binding CanEditPort}"
+				         AutomationProperties.Name="{x:Static app:DesktopWebWording.PortLabel}" AutomationProperties.HelpText="{x:Static app:DesktopWebWording.PortHelp}" />
+				<TextBlock Classes="secondary body" Text="{x:Static app:DesktopWebWording.PortHelp}" />
+				<views:SeverityBlock Name="WebInterfacePortErrorBlock" Severity="Error">
+					<TextBlock Name="WebInterfacePortErrorText" Classes="body" Text="{Binding PortError}" IsVisible="{Binding HasPortError}" />
+				</views:SeverityBlock>
+			</StackPanel>
+			<WrapPanel Name="WebInterfaceActions" Orientation="Horizontal">
+				<Button Name="StartWebInterfaceButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.StartLabel}" Command="{Binding StartCommand}"
+				        AutomationProperties.Name="{x:Static app:DesktopWebWording.StartName}" AutomationProperties.HelpText="{x:Static app:DesktopWebWording.StartHelp}" />
+				<Button Name="StopWebInterfaceButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.StopLabel}" Command="{Binding StopCommand}"
+				        AutomationProperties.Name="{x:Static app:DesktopWebWording.StopName}" AutomationProperties.HelpText="{x:Static app:DesktopWebWording.StopHelp}" />
+			</WrapPanel>
+			<TextBlock Name="WebInterfaceUnavailableText" Classes="body" Text="{Binding UnavailableReason}" IsVisible="{Binding HasUnavailableReason}" />
+			<StackPanel Name="WebInterfaceRunningPanel" Spacing="8" IsVisible="{Binding IsRunning}">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopWebWording.AddressLabel}" VerticalAlignment="Center" />
+					<SelectableTextBlock Name="WebInterfaceAddressText" Grid.Column="1" Classes="body" TextWrapping="Wrap" IsTabStop="False" Text="{Binding AddressText}"
+					                     AutomationProperties.HelpText="{x:Static app:DesktopWebWording.AddressLabel}" />
+				</Grid>
+				<WrapPanel Orientation="Horizontal">
+					<Button Name="OpenWebInterfaceButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.OpenLabel}" Command="{Binding OpenCommand}"
+					        AutomationProperties.HelpText="{x:Static app:DesktopWebWording.OpenHelp}" />
+					<Button Name="CopyWebAddressButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.CopyAddressLabel}" Command="{Binding CopyAddressCommand}"
+					        AutomationProperties.HelpText="{x:Static app:DesktopWebWording.CopyAddressHelp}" />
+				</WrapPanel>
+				<views:SeverityBlock Name="WebBrowserWarningBlock" Severity="Warning">
+					<TextBlock Name="WebBrowserWarningText" Classes="body" Text="{Binding BrowserWarning}" IsVisible="{Binding HasBrowserWarning}" />
+				</views:SeverityBlock>
+				<StackPanel Name="SetupCodePanel" Spacing="4" IsVisible="{Binding HasShownCode}">
+					<TextBlock Classes="fieldLabel" Text="{x:Static app:DesktopWebWording.CodeHeading}" AutomationProperties.HeadingLevel="3" />
+					<views:ScreenOnlyText Name="ShownSetupCodeText" Text="{Binding ShownCode}" FontFamily="{DynamicResource ContentControlThemeFontFamily}" FontSize="28" FontWeight="SemiBold"
+					                      LetterSpacing="2" TextWrapping="Wrap" />
+					<TextBlock Classes="secondary body" Text="{x:Static app:DesktopWebWording.CodeNote}" />
+					<WrapPanel Orientation="Horizontal">
+						<Button Name="CopySetupCodeButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.CopyCodeLabel}" Command="{Binding CopyCodeCommand}" />
+						<Button Name="SpellSetupCodeButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.SpellCodeLabel}" Command="{Binding SpellCodeCommand}"
+						        AutomationProperties.HelpText="{x:Static app:DesktopWebWording.SpellCodeHelp}" />
+					</WrapPanel>
+					<TextBlock Name="SpelledSetupCodeText" Classes="body" Focusable="True" Text="{Binding SpelledCode}" IsVisible="{Binding HasSpelledCode}"
+					           AutomationProperties.Name="{x:Static app:DesktopWebWording.SpelledLabel}" />
+				</StackPanel>
+				<views:SeverityBlock Name="SetupCodeMissingBlock" Severity="Warning">
+					<TextBlock Name="SetupCodeMissingText" Classes="body" Text="{x:Static app:DesktopWebWording.CodeMissing}" IsVisible="{Binding CodeIsMissing}" />
+				</views:SeverityBlock>
+				<TextBlock Name="WebCopyStatusText" Classes="secondary body" Text="{Binding CopyStatus}" IsVisible="{Binding HasCopyStatus}"
+				           AutomationProperties.LiveSetting="Polite" />
+			</StackPanel>
+		</StackPanel>
+	</Border>
+</UserControl>

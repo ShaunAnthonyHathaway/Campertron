@@ -28,6 +28,9 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\CampertronLibrary\CampertronLibrary.csproj" />
+		<!-- v0.7.0's PR C (D195 M1, D197): the web UI the desktop GUI hosts in its own process (WebInterfaceHost); it brings the ASP.NET Core
+		     framework into the GUI's runtime -->
+		<ProjectReference Include="..\CampertronWeb\CampertronWeb.csproj" />
 	</ItemGroup>
 
 	<!--

@@ -39,6 +39,12 @@ namespace Campertron
 
         internal MonitoringController Controller { get; }
 
+        // v0.7.0's PR C (D195 M3, D197): the monitoring lent to the web interface this application hosts (DesktopWebHost), with the
+        // application's hold after a block: one monitoring and one hold for both interfaces. The web interface never starts, stops or
+        // shuts it down; a search of the web interface that recreation.gov blocked begins the hold and tells the Results tab, as a check
+        // of the monitoring does
+        internal BorrowedMonitoring Lent { get; }
+
         // HoldStarted: called on the monitoring's own thread when a check that recreation.gov blocked begins the shared hold;
         // it must only post to the UI thread
         internal DesktopMonitoring(string ConfigPath, string? CachePath, BlockHold Hold, Action HoldStarted, DesktopMonitoringSeams Seams)
@@ -59,6 +65,7 @@ namespace Campertron
                 Now = Seams.Now,
                 Wait = Seams.Wait
             });
+            Lent = new BorrowedMonitoring(Controller, Hold, HoldStarted);
         }
 
         // The application ends: no action is taken any more and the monitoring is stopped as the controller's Shutdown stops

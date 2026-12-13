@@ -33,7 +33,17 @@ namespace Campertron
                 RestartClaim Claim = RestartHandoffStore.ForCurrentUser().Claim(Token, DateTime.UtcNow);
                 App.Arrival = Claim.Succeeded ? Claim.Handoff : null;
             }
-            int ExitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            return Run(BuildAvaloniaApp(), args);
+        }
+
+        // The desktop GUI's run on a platform (Main's: the platform the system has) and everything after its window: the tests' process
+        // probe runs the same on the headless platform (v0.7.0's PR C, the SIGTERM test)
+        internal static int Run(AppBuilder Builder, string[] args)
+        {
+            int ExitCode = Builder.StartWithClassicDesktopLifetime(args);
+            // v0.7.0's PR C (D195 M5): the web interface the application hosts stops first (the window's close began it), within its own
+            // bounds, but a refresh's installation or an import's apply it runs finishes first; nothing of it listens after
+            (Application.Current as App)?.StopWebInterface(Console.Error);
             // The application's monitoring stops with it (v0.4.0's phase 4, D115: never left running), within a bounded time.
             // If the window was closed while the startup was still preparing the data, let that finish first, give a search
             // the close canceled a bounded time to stop (GS2), and let a refresh of the campground data stop at its
