@@ -129,9 +129,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Written().Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "§HF's own lines");
             string Record_ = Record();
             Assert.That(Record_, Does.Not.Contain("@@").And.Not.Contain("PENDING").And.Not.Contain("INTERIM"), "every placeholder filled");
-            Assert.That(Regex.Matches(Record_, @"(?m)^\| (UF\d{2}) \| [^|\n]+ \| [^|\n]+ \|$").Select(M => M.Groups[1].Value), Is.EqualTo(Enumerable.Range(1, 12).Select(I => $"UF{I:00}")));
-            Assert.That(Regex.Matches(Record_, @"(?m)^\| UF\d{2} \| [^|\n]+ \| (\d+ failed|`check-docs\.sh`)").Count, Is.EqualTo(12), "each seen");
-            Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("the tests; the negative controls UF01 to UF12; the validation;").And.Contain("| §HF, with the text moved from `../current-state.md`"));
+            Assert.That(Regex.Matches(Record_, @"(?m)^\| (UF\d{2}) \| [^|\n]+ \| [^|\n]+ \|$").Select(M => M.Groups[1].Value), Is.EqualTo(Enumerable.Range(1, 13).Select(I => $"UF{I:00}")));
+            Assert.That(Regex.Matches(Record_, @"(?m)^\| UF\d{2} \| [^|\n]+ \| (\d+ failed|`check-docs\.sh`)").Count, Is.EqualTo(13), "each seen");
+            Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("the tests; the negative controls UF01 to UF13; the validation;").And.Contain("| §HF, with the text moved from `../current-state.md`"));
             // no private value: no address, no e-mail address, no home folder, no code; the portal's default name is not repeated
             Assert.That(Regex.Matches(Record_, @"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b").Select(M => M.Value).Where(V => V != "127.0.0.1"), Is.Empty);
             Assert.That(Regex.IsMatch(Record_, @"[\w.+-]+@[\w-]+\.[a-z]{2,}"), Is.False, "no e-mail address");
@@ -266,6 +266,8 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("`chown -R 99:100` on Campertron's own `appdata` folder, never on `appdata` itself")
                 .And.Contain("[The template's guide](https://github.com/ShaunAnthonyHathaway/campertron-unraid#readme)"));
             Assert.That(Unraid, Does.Not.Contain("not yet listed"));
+            // the template sets no secret variable: the recommended file first, the web UI's SMTP password named as plain text (TD-49), no token in the web UI
+            Assert.That(Unraid, Does.Contain("The template sets no password or token variable: use a password or token file ([Secrets and environment variables](#secrets-and-environment-variables)), or enter the SMTP password in the web UI, which keeps it in plain text in `Email.yaml`."));
             // the manual guidance stays for everyone else: the ports' table, EXPOSE publishing nothing, Beam in a container, the two users
             Assert.That(Guide, Does.Contain("| 8791 | a Beam receiver, only while one is on | no: you publish it deliberately |").And.Contain("The image names both ports, which publishes neither.")
                 .And.Contain("A container you start yourself runs as user ID 1654 (the image's own user)"));
