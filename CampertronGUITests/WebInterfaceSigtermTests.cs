@@ -71,9 +71,11 @@ namespace CampertronGUITests
                 bool Ended = Gui.WaitForExit((int)Bound.TotalMilliseconds);
                 Assert.That(Ended, Is.True, "SIGTERM ended the process within " + Bound.TotalSeconds + " s (not swallowed): " + string.Join(" | ", Output));
                 Gui.WaitForExit();
+                Assert.That(Gui.ExitCode, Is.EqualTo(143), "the signal's own end (128 + 15), not a shutdown the process ran to its end");
                 Assert.That(WebInterfaceTests.Closed(Port), Is.True, "nothing listens on the web interface's port after the process ended");
                 string Said = string.Join("\n", Output);
                 Assert.That(Regex.IsMatch(Said, "[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}"), Is.False, "no setup code on standard output or standard error");
+                Assert.That(Output.Where(L => L != "out: " && L != "err: "), Is.EqualTo(new[] { "out: RUNNING " + Port.ToString(CultureInfo.InvariantCulture) }), "nothing on standard output or error but the probe's own line");
                 TestContext.Out.WriteLine("SIGTERM: the process ended with exit code " + Gui.ExitCode.ToString(CultureInfo.InvariantCulture) + "; output: " + Said.Replace("\n", " | "));
             }
             finally
