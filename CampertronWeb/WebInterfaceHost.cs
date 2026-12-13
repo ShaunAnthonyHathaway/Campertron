@@ -214,9 +214,9 @@ namespace CampertronWeb
         }
 
         // Stops the web UI: a start under way is canceled and what it built disposed of; a running one stops as web mode's stop
-        // stops it (no page begins an operation, Beam's receiver or send ends, a refresh that can still stop stops, a search of
+        // stops it (no page begins an operation, a transfer's receiver or send ends, a refresh that can still stop stops, a search of
         // the results page ends) and is disposed of, its port closed. A monitoring it borrowed goes on. The task ends when it is
-        // Stopped; asked again, the same stop. Bounded by the web UI's own bounds (Kestrel's five seconds, Beam's ten), except
+        // Stopped; asked again, the same stop. Bounded by the web UI's own bounds (Kestrel's five seconds, a transfer's ten), except
         // what is never abandoned, as in web mode: a refresh past its cache step finishes its installation, and an import being
         // applied finishes (ER-05, ER-47). An application that must not wait longer waits for the task with its own bound
         public Task StopAsync()
