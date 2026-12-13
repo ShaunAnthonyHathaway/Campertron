@@ -140,6 +140,8 @@ namespace CampertronUnitTests.function.Base
         // PR #253's completion, and the site's update for the published v0.6.1 (G10's site part) with three screenshots copied
         internal static string RecordHD() => Record("hb_v0.6.1.md", "HD");
         internal static string RecordHE() => Record("hb_v0.6.1.md", "HE");
+        // the Unraid Community Applications milestone's completion, with PR #255's (§HF; D194)
+        internal static string RecordHF() => Record("hb_v0.6.1.md", "HF");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -189,6 +191,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHC(string Title) => Moved(RecordHC(), "§HC", Title);
         internal static string MovedHD(string Title) => Moved(RecordHD(), "§HD", Title);
         internal static string MovedHE(string Title) => Moved(RecordHE(), "§HE", Title);
+        internal static string MovedHF(string Title) => Moved(RecordHF(), "§HF", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -223,7 +226,12 @@ namespace CampertronUnitTests.function.Base
             string Short = "  Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.6.1` (D79, D114, D76, D169, D180, D188), each **PUBLISHED**, immutable and verified (§DE, §FM, §FY, §GG, §HB). Former text: §GH, §GO, then §HB.";
             Assert.That(Boundaries.Split('\n'), Has.Exactly(1).EqualTo(Short), "the completed items are one short line");
             Assert.That(MovedHB("Roadmap boundaries: done"), Is.EqualTo("  Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.6.0` (D79, D114, D76, D169, D180), each **PUBLISHED**, immutable and verified (§DE, §FM, §FY, §GG). Former text: §GH, then §GO."), "until §HB");
-            return Boundaries.Replace(Short, MovedGO("Roadmap boundaries: done"));
+            // (since §HF the Unraid milestone is complete; its line and `v0.6.1`'s as they were until §HF are in §HF)
+            string[] Lines = Boundaries.Split('\n');
+            string Milestone = Lines.Single(L => L.StartsWith("  The Unraid Community Applications milestone (D184", StringComparison.Ordinal));
+            string Patch = Lines.Single(L => L.StartsWith("  `v0.6.1` container-aware Beam (D188", StringComparison.Ordinal));
+            Assert.That(Milestone, Does.Contain("it is **COMPLETE** since 2026-12-13 (§HF): Campertron is listed."), "since §HF");
+            return Boundaries.Replace(Short, MovedGO("Roadmap boundaries: done")).Replace(Milestone + "\n" + Patch, MovedHF("Roadmap boundaries: the Unraid milestone and `v0.6.1`"));
         }
 
         // every block a record moved is the text it says, with the bytes (its last line break counted), the hash and the number of
@@ -628,8 +636,9 @@ namespace CampertronUnitTests.function.Base
             // run, moved to §HB; from §HB until §HC the maintainer's G8: the tag, its publication, its verification and these records,
             // moved to §HC; from §HC until §HD the maintainer's G10: the README's edits, with the guides, screenshots and records they
             // need, moved to §HD; from §HD until §HE the maintainer's G10 website instruction: the site's update and its deployment,
-            // moved to §HE; since §HE the deployment's record)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the record of the site's deployment and its live check (§HE),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // moved to §HE; from §HE until §HF the deployment's record, moved to §HF; since §HF the Unraid milestone's closing records)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-13 UTC: the Unraid milestone's documentation and record reconciliation): its records (§HF, D194)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHF("Roadmap position: authorized now, and not authorized"), Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the record of the site's deployment and its live check (§HE),").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHE("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the site's update for the published `v0.6.1` (G10's site part),"));
             Assert.That(MovedHD("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G10 instruction of 2026-12-12 UTC): the README's publication-time edits for the published `v0.6.1`,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHC("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G8 instruction of 2026-12-12 UTC): the tag `v0.6.1` on `72b4f3d`, pushed once,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -868,8 +877,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| D191 | The interactive console shows one current screen").And.Contain("[D191](history/decision-log-d181.md#d191)")
                 .And.Contain("| D192 | The desktop GUI's and the web UI's words say what a setting does").And.Contain("[D192](history/decision-log-d181.md#d192)")
                 .And.Contain("| D193 | `v0.6.1`'s candidate #245 accepted after the maintainer's personal tests, and the pre-tag dry run authorized").And.Contain("[D193](history/decision-log-d181.md#d193)")
-                .And.Not.Contain("| D194 |"),
-                "D183 and D184, since §GE D185, since §GF D186, since §GL D187, since §GM D188, since §GQ D189, since §GT D190, since §GU D191, since §GV D192, since §HA D193, and no decision after them");
+                .And.Contain("| D194 | The Unraid template's Beam port is optional").And.Contain("[D194](history/decision-log-d181.md#d194)")
+                .And.Not.Contain("| D195 |"),
+                "D183 and D184, since §GE D185, since §GF D186, since §GL D187, since §GM D188, since §GQ D189, since §GT D190, since §GU D191, since §GV D192, since §HA D193, since §HF D194, and no decision after them");
             // and nothing a user reads, nor the site, announces the release or names its internal name; since the README's edits
             // (§GH) a user's text names v0.6.0 only as the published release (V060ReadinessTests reads where), and since its own
             // update (§GJ) the site too, in its four places only (WebsiteTests reads them)
@@ -1706,8 +1716,11 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch("The website now describes 0.6.0.", SiteClaim, Loose), Is.True);
             List<string> Templates = UserTexts().SelectMany(T => DocumentationTests.Sentences(T.Text).Where(S => S.Contains("Community Applications", StringComparison.OrdinalIgnoreCase)).Select(S => T.Name + ": " + S)).ToList();
             // (until §GV the guides said there was no Community Applications template; since D192, by the maintainer's instruction,
-            // that Campertron is not yet listed there)
-            Assert.That(Templates.Where(S => !Regex.IsMatch(S, @"\b(There is )?no (Unraid )?Community Applications template\b|\bCampertron is not yet listed in (Unraid )?Community Applications\b", Loose)), Is.Empty, "no Community Applications availability is claimed:\n" + string.Join("\n", Templates));
+            // that Campertron is not yet listed there; since §HF, when Campertron is listed (submission 1133), the Docker guide and the
+            // troubleshooting guide say so, and only they: UnraidMilestoneCloseoutTests reads their words)
+            Assert.That(RecordHF(), Does.Contain("submission 1133"));
+            Assert.That(Templates.Where(S => !Regex.IsMatch(S, @"\b(There is )?no (Unraid )?Community Applications template\b|\bCampertron is not yet listed in (Unraid )?Community Applications\b", Loose)
+                && !S.StartsWith("docs/docker.md: ", StringComparison.Ordinal) && !S.StartsWith("docs/troubleshooting.md: ", StringComparison.Ordinal)), Is.Empty, "no Community Applications availability is claimed elsewhere:\n" + string.Join("\n", Templates));
             Assert.That(Readme, Does.Not.Contain("Community Applications"));
             // the record: what began and ended, PR #233's completion, the edits, the recapture, the cleanup, the gates
             string Record_ = RecordGH();

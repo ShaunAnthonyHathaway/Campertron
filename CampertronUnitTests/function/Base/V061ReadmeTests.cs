@@ -133,7 +133,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Read(".github", "release-notes", "v0.6.1.md"), Does.Contain("received settings by Beam from another computer into a test container on an Unraid server"));
             Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.1`.")
                 .And.Contain("by hand, settings were received from another computer into a container on an Unraid server.")
-                .And.Contain("never forward it from your router").And.Contain("Campertron is not yet listed in Unraid Community Applications."));
+                .And.Contain("never forward it from your router").And.Contain("Campertron is in Unraid's Community Applications ("), "until §HF \"Campertron is not yet listed in Unraid Community Applications.\"");
             Assert.That(Read("examples", "notifications", "README.md"), Does.Contain("- `<version>` in `compose.yaml`: the image's version, such as `0.6.1`."));
             Assert.That(Read("docs", "platforms.md"), Does.Contain("These checks don't search, monitor or send anything, and they sign in only in the container images, to receive by Beam."));
             Assert.That(Read("docs", "searches.md"), Does.Contain("alt=\"The desktop app's search form in the dark theme: Consecutive nights set to 3 with its hint, the unchecked box Stay at one campsite without moving with its explanation, and People set to 2\""));
@@ -243,7 +243,8 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Name, string Text) in new[] { ("current-state.md", Now), ("v0.6.1-plan.md", Read("docs", "ai-context", "v0.6.1-plan.md")),
                 ("v0.6.1-readiness.md", Part(Read("docs", "ai-context", "v0.6.1-readiness.md"), "The publication")), ("v0.6.1-candidate-testing.md", Read("docs", "ai-context", "v0.6.1-candidate-testing.md")) })
             {
-                Assert.That(V061PublicationTests.Claims(Text).Where(C => C is not ("the site names v0.6.1" or "the site was deployed")), Is.Empty, Name);
+                // (since §HF the Unraid milestone's gates are done: what they made true is not checked here, UnraidMilestoneCompleteTests)
+                Assert.That(UnraidMilestoneCompleteTests.StillFalse(Name, V061PublicationTests.Claims(Text).Where(C => C is not ("the site names v0.6.1" or "the site was deployed"))), Is.Empty, Name);
             }
             Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Position), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
         }
@@ -256,7 +257,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Rows_.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             // (until §HD the site's update was not approved; since §HD approved: V061WebsiteTests reads the rest of the cell)
             Assert.That(Rows_[9][2], Does.StartWith("**the README's part done** (record §HC): approved by the maintainer's G10 instruction of 2026-12-12, the README with the guides, the examples page and the four screenshots it needed;"), "G10");
-            Assert.That(Rows_.Skip(10).Select(Row => Row[2]), Is.All.Contain("not approved"), "G11 to G15");
+            UnraidMilestoneCompleteTests.G11ToG15Done(Rows_.Skip(10).Select(Row => Row[2]), "G11 to G15; since §HF each done");
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-readiness.md"), "The publication"), Does.Contain("  Since §HC (2026-12-12) the README's part of G10 is done, with the maintainer's approval: the README names the published `v0.6.1`, its Docker section publishes the Beam port only to receive, and four screenshots are recaptured. The site's update stays not authorized, like the later gates."));
             string Plan = Read("docs", "ai-context", "v0.6.1-plan.md");
             Assert.That(Plan, Does.Contain("  Since §HC the README's publication-time edits are done (G10's README part, with the maintainer's approval); the next step is Microsoft 365 Copilot's review of their report, then the site's update (G10's site part; its merge publishes it) and the template's Beam receive port (G11), each with its own approval.")
@@ -281,8 +282,8 @@ namespace CampertronUnitTests.function.Base
             // (until §HD the index's labels ended at §HC, §HD the next; since §HD: V061WebsiteTests)
             Assert.That(History, Does.Contain("| §HC, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HC (PR #252's completion, and `v0.6.1`'s README publication-time edits with four screenshots recaptured, 2026-12-12) follows §HB; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HF or later"), "since §HE; from §HC §HD, from §HD §HE");
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D194 |"), "no new decision");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HG or later"), "since §HE; from §HC §HD, from §HD §HE");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D195 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
         }

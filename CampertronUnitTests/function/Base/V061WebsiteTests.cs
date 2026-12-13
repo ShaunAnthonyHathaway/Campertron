@@ -234,14 +234,16 @@ namespace CampertronUnitTests.function.Base
             string Position = Part(Now, "Roadmap position");
             Assert.That(PublicationTests.MovedHE("Roadmap position: authorized now"), Is.EqualTo(
                 "- Authorized now (the maintainer's G10 website instruction of 2026-12-12 UTC): the site's update for the published `v0.6.1` (G10's site part), with the screenshot copies, validation and records it needs (§HD), its pull request and its merge, whose push deploys the site through `pages.yml`, then the deployment's verification and its record; then stop for Microsoft 365 Copilot's review."));
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
+            // (the list as §HE left it, moved unchanged to §HF; since §HF the milestone's, UnraidMilestoneCompleteTests)
+            string NotAuthorized = PublicationTests.MovedHF("Roadmap position: authorized now, and not authorized").Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
             foreach (string Closed in new[] { "a rerun", "another dispatch", "publication recovery", "another candidate or version", "a change of the notes or the product",
                 "a manual Pages run, another deployment or a deployment's recovery", "a DNS, Cloudflare or Pages setting", "a change of `campertron-unraid` (G11)", "a submission", "`v0.7.0` or later work and an announcement" })
             {
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
             Assert.That(NotAuthorized, Does.Not.Contain("the site's edits or a deployment"), "since §HD the site's update and its deployment are authorized");
-            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of the site's report; then `campertron-unraid`'s Beam receive port and the milestone's later gates (G11 to G15), each with its own approval"));
+            // (until §HF; since §HF the milestone is complete, and that line moved unchanged to §HF: UnraidMilestoneCompleteTests)
+            Assert.That(PublicationTests.MovedHF("Roadmap position: what is next, and what needs its own approval"), Does.Contain("- Next: Microsoft 365 Copilot's review of the site's report; then `campertron-unraid`'s Beam receive port and the milestone's later gates (G11 to G15), each with its own approval"));
             Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Position), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             // the text it replaced is in §HD
             Assert.That(PublicationTests.MovedHD("Roadmap position: authorized now, not authorized and next"), Does.StartWith("- Authorized now (the maintainer's G10 instruction of 2026-12-12 UTC): the README's publication-time edits"));
@@ -255,7 +257,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Rows_.Select(Row => Row[0]), Is.EqualTo(Enumerable.Range(1, 15).Select(N => "G" + N.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             // (until §HE its deployment and verification owed to the next record; since §HE done: V061SiteDeploymentTests)
             Assert.That(Rows_[9][2], Does.StartWith("**the README's part done** (record §HC): approved by the maintainer's G10 instruction of 2026-12-12, the README with the guides, the examples page and the four screenshots it needed; **the site's update approved** by the maintainer's G10 website instruction of 2026-12-12 (record §HD),"), "G10");
-            Assert.That(Rows_.Skip(10).Select(Row => Row[2]), Is.All.Contain("not approved"), "G11 to G15");
+            UnraidMilestoneCompleteTests.G11ToG15Done(Rows_.Skip(10).Select(Row => Row[2]), "G11 to G15; since §HF each done");
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-readiness.md"), "The publication"), Does.Contain("  Since §HD (2026-12-12) the site's update is approved and made (G10's site part): the site names the published `v0.6.1`, its Docker card the Beam port to publish only to receive, and its copies of `ss14`, `ss18` and `ss21` are the README's; its merge's Pages deployment and its verification are owed to the next record. G11 to G15 stay not authorized."));
             Assert.That(Read("docs", "ai-context", "v0.6.1-plan.md"), Does.Contain("  Since §HD the site's update is made (G10's site part, with the maintainer's approval), its Pages deployment owed to the next record; then Microsoft 365 Copilot's review, then the template's Beam receive port (G11), with its own approval.")
                 .And.Contain("Since §HD the site's update is made too: the site names the published `v0.6.1`, and its Docker card names the web UI's port and the Beam port to publish to receive; its deployment is owed to the next record."));
@@ -277,8 +279,8 @@ namespace CampertronUnitTests.function.Base
             // (from §HD until §HE the labels ended at §HD, §HE the next; since §HE: V061SiteDeploymentTests)
             Assert.That(History, Does.Contain("| §HD, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HD (PR #253's completion, and the site's update for the published `v0.6.1`, 2026-12-12) follows §HC; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HF or later"), "since §HE; from §HD until it §HE");
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D194 |"), "no new decision");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HG or later"), "since §HE; from §HD until it §HE");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D195 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
         }
