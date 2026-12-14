@@ -84,7 +84,7 @@ Its runtime configuration's included frameworks are `Microsoft.NETCore.App` and 
 | VC15 | `Program.Run` without the web interface's stop | 2 failed: `WebInterfaceTests`' `Program.Run` test (no `StopWebInterface` before `StopMonitoring`) and `V070DesktopWebTests`' code test |
 | VC16 | The card's first look for a password at once after the start (the defect corrected before the first push) | 1 failed: `WebInterfaceTests`' lost-code test (the code said missing before the first look) |
 | VC17 | Ports from 1 taken | 4 failed: `WebInterfaceTests`' ports 80 and 1023 and its refused-port test, and `V070DesktopWebTests`' code test |
-| VC18 | The router's next free labels back to D197 and §HI, §HJ | 16 failed: the record classes that pin the next free labels, `V070DesktopWebTests`' among them; `check-docs.sh` 2 errors (`id.next-free`: D197 and §HI in use) |
+| VC18 | The router's labels for new records set back by one, to D197 and §HI, §HJ | 16 failed: the record classes that pin the router's labels for new records, `V070DesktopWebTests`' among them; `check-docs.sh` 2 errors (`id.next-free`: D197 and §HI in use) |
 | VC19 | D197's row removed from `decisions.md`'s index | 1 failed: `V070DesktopWebTests`' D197 test; `check-docs.sh` 61 errors (`id.undefined` and `id.range`: D197 named, not defined) |
 | VC20 | ER-54's desktop paragraph removed | 1 failed: `V070DesktopWebTests`' ER-54 test; `check-docs.sh` 1 error (its `state.marker`) |
 | VC21 | The plan says PR D begun and the web UI on the local network | 3 failed: the plan tests of `V070DesktopWebTests`, `V070PlanTests` and `V070HostedWebTests`; `check-docs.sh` 1 error (its `state.marker`) |
