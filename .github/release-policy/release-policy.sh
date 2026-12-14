@@ -446,7 +446,8 @@ corelib_major() {
 
 # check_publish_runtime DIR PROJECT RID
 # A self-contained `dotnet publish` output: <PROJECT>.runtimeconfig.json targets net11.0 and includes only
-# Microsoft.NETCore.App 11.x and, for the console since it hosts the web UI (D80), Microsoft.AspNetCore.App 11.x, no other
+# Microsoft.NETCore.App 11.x and, optionally, Microsoft.AspNetCore.App 11.x (the web UI's framework, which the console bundles since D80
+# and the GUI since v0.7.0's PR C, D197), no other
 # framework; <PROJECT>.deps.json targets .NETCoreApp v11.0/<RID> with an 11.x runtime pack;
 # System.Private.CoreLib.dll is a .NET 11 build; and no JSON file in the output names another .NET major as a target
 # framework ("netN.0"), .NETCoreApp version or runtime pack. Package asset paths such as lib/net8.0/x.dll are allowed.
@@ -462,7 +463,7 @@ check_publish_runtime() {
         and ($f | any(.name == "Microsoft.NETCore.App"))
         and ($f | all(.name == "Microsoft.NETCore.App" or .name == "Microsoft.AspNetCore.App"))
         and ($f | all(.version | startswith($p)))' "$rc" > /dev/null \
-    || { _rt_fail "$rid $project: included frameworks are $(jq -c '.runtimeOptions.includedFrameworks' "$rc"), expected Microsoft.NETCore.App $m.x (and for the console Microsoft.AspNetCore.App $m.x) only"; return 1; }
+    || { _rt_fail "$rid $project: included frameworks are $(jq -c '.runtimeOptions.includedFrameworks' "$rc"), expected Microsoft.NETCore.App $m.x and, optionally, Microsoft.AspNetCore.App $m.x (the web UI's framework, which the console and the GUI bundle), and no other framework"; return 1; }
   jq -e --arg n ".NETCoreApp,Version=v$m.0/$rid" '.runtimeTarget.name == $n' "$deps" > /dev/null \
     || { _rt_fail "$rid $project: deps.json runtime target is $(jq -c '.runtimeTarget.name' "$deps"), expected .NETCoreApp,Version=v$m.0/$rid"; return 1; }
   jq -e --arg p "runtimepack.Microsoft.NETCore.App.Runtime.$rid/" --arg v "$m." \
@@ -511,9 +512,17 @@ check_framework_report() {
 # GUI smoke test (R8): `CampertronGUI --smoke-test` prints one "SMOKE key=value" line per step on standard output
 # (CampertronGUI/SmokeTest.cs) and exits 0 only if every step passed. Used by the linux-x64 and the native Windows and
 # macOS smoke jobs; written for bash 3.2 and BSD tools (macOS runners). Carriage returns (Windows) are ignored.
-GUI_SMOKE_KEYS="startup window-opened native-handle ready config-path rendered-frame navigation parks states window-size render-scaling theme theme-probe settings-probe settings-tab system-tab search-probe searches-tab filter-probe results-tab run-probe monitoring-tab guided-setup close-requested closing shutdown result"
+GUI_SMOKE_KEYS="startup window-opened native-handle ready config-path rendered-frame navigation parks states window-size render-scaling theme theme-probe settings-probe settings-tab system-tab search-probe searches-tab filter-probe results-tab run-probe monitoring-tab guided-setup web-start web-ready web-health web-stop web-released close-requested closing web-secrets shutdown result"
+# the shape of the web UI's one-time setup code (WebSetupCode: three groups of four of its alphabet), and the names of its cookies:
+# never in a smoke report or a smoke run's output (v0.7.0's PR E, D199)
+GUI_SMOKE_SECRET_SHAPE='[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}|campertron-(session|form)-'
 
-# check_gui_smoke_report REPORT_FILE EXPECTED_CONFIG_PATH [VERSION]
+# _smoke_redacted FILE -> the file's text with anything of a setup code's shape removed (what a smoke step shows of a run)
+_smoke_redacted() {
+  tr -d '\r' < "$1" | sed -E "s/[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}/[setup code removed]/g"
+}
+
+# check_gui_smoke_report REPORT_FILE EXPECTED_CONFIG_PATH [VERSION [RID PROCESS_ARCH]]
 # The report has only SMOKE lines, every step exactly once and in order, and the values of a passing run: the window
 # opened with a non-zero native handle, the data folder is EXPECTED_CONFIG_PATH, a frame was rendered, the window has the
 # five top-level tabs and the Settings and Campgrounds tabs' own rows (D50; the last tab labeled Campgrounds since D55, its
@@ -538,14 +547,23 @@ GUI_SMOKE_KEYS="startup window-opened native-handle ready config-path rendered-f
 # first generation, idle), with Start bound and Stop and Restart bound but unavailable and its timer reading while it is shown
 # (v0.4.0's phase 4, D115: no monitoring starts with the GUI), the guided setup was shown bound to the window's guided setup
 # after the window's lead, at its first step of an unconfigured setup with both methods offered and Continue bound (phase 5:
-# nothing chosen, saved or started), the close was the smoke test's programmatic request, the shutdown was clean and the
-# result is pass.
+# nothing chosen, saved or started), the web interface the application hosts (v0.7.0's PR E, D199) was started by the Web interface
+# card's Start on this computer only at a port from 1024 to 65535 (once, on the target RID and PROCESS_ARCH when they are given, else
+# of their form), was ready at http://127.0.0.1:<that port>/ with the setup code on the screen and the browser asked once after it
+# listened and never opened, answered GET /healthz with 200 "ok" on 127.0.0.1 and ::1, led a page to the setup and refused another host
+# name (400) without a session cookie, stopped through the card (its state, address and setup code gone, This computer only again, one
+# start), and left the port refused on both loopback addresses with no new start, the process's output held no setup code, key value or
+# key path (web-secrets), the close was the smoke test's programmatic request, the shutdown was clean and the result is pass. No
+# line may hold anything of a setup code's shape or a cookie's name (GUI_SMOKE_SECRET_SHAPE), and a failure never shows one.
 # With
 # VERSION, the startup line must name that version. Platform-specific values (handle type, size, scaling, theme) are
 # only checked for their form.
 check_gui_smoke_report() {
-  local report="$1" expected_path="$2" version="${3:-}" text keys
+  local report="$1" expected_path="$2" version="${3:-}" rid="${4:-}" arch="${5:-}" text keys port runtime
   [ -f "$report" ] || { _rt_fail "GUI smoke report $report not found"; return 1; }
+  if tr -d '\r' < "$report" | grep -qE "$GUI_SMOKE_SECRET_SHAPE"; then
+    _rt_fail "GUI smoke report holds something of a setup code's shape or a web UI cookie's name (not shown)"; return 1
+  fi
   text="$(tr -d '\r' < "$report")"
   if grep -v '^SMOKE [a-z-]*=' <<<"$text" | grep -q .; then
     _rt_fail "GUI smoke report has a line that is not 'SMOKE key=value': $(grep -v '^SMOKE [a-z-]*=' <<<"$text" | grep -m1 .)"; return 1
@@ -593,6 +611,26 @@ check_gui_smoke_report() {
     "the Monitoring tab bound to a monitoring the start never started" || return 1
   _smoke_expect guided-setup '^yes led=yes step=method state=unconfigured methods=email,ntfy continue=bound$' \
     "the guided setup led to at the start of a clean data folder, on its first step with both methods and Continue bound" || return 1
+  # v0.7.0's PR E (D199): the web interface the application hosts, on the target it ran on
+  if [ -n "$rid" ] || [ -n "$arch" ]; then
+    runtime="rid=$rid arch=$arch"
+  else
+    runtime='rid=[a-z]+-[a-z0-9]+ arch=(X64|Arm64|X86|Arm)'
+  fi
+  _smoke_expect web-start "^running $runtime listen=this-computer port=[1-9][0-9]{3,4} starts=1\$" \
+    "the web interface started once by the card on this computer only, as $runtime" || return 1
+  port="$(_smoke_value web-start | sed -n 's/.* port=\([0-9]*\) .*/\1/p')"
+  { [ "$port" -ge 1024 ] && [ "$port" -le 65535 ]; } || { _rt_fail "GUI smoke web-start port is '$port', expected 1024 to 65535"; return 1; }
+  _smoke_expect web-ready "^yes address=http://127\\.0\\.0\\.1:$port/ setup-code=on-screen browser=asked-once-after-ready,not-opened\$" \
+    "the web interface ready at http://127.0.0.1:$port/, its setup code on the screen and the browser asked once after it listened, never opened" || return 1
+  _smoke_expect web-health '^ok ipv4=200 ipv6=200 body=ok pages=setup host-check=400 session-cookies=none$' \
+    "GET /healthz answered 200 \"ok\" on 127.0.0.1 and ::1, a page led to the setup and another host name refused, without a session cookie" || return 1
+  _smoke_expect web-stop '^stopped state=Stopped address=none setup-code=cleared listen=this-computer starts=1$' \
+    "the web interface stopped by the card, its address and setup code gone, This computer only again and one start" || return 1
+  _smoke_expect web-released '^yes ipv4=refused ipv6=refused restart=none$' \
+    "the web interface's port refused on 127.0.0.1 and ::1 after the stop, and no new start" || return 1
+  _smoke_expect web-secrets '^none setup-code=absent keys=absent paths=absent$' \
+    "no setup code, key value or key path in the process's output" || return 1
   _smoke_expect close-requested '^yes$' "yes" || return 1
   _smoke_expect closing '^programmatic=yes reason=WindowClosing$' "the smoke test's programmatic close" || return 1
   _smoke_expect shutdown '^clean exit-code=0$' "a clean shutdown with exit code 0" || return 1
@@ -600,16 +638,17 @@ check_gui_smoke_report() {
   return 0
 }
 
-# check_gui_smoke_run EXIT_CODE STDOUT_FILE STDERR_FILE EXPECTED_CONFIG_PATH [VERSION]
-# Shows both outputs, then requires exit code 0, an empty standard error and a valid report (check_gui_smoke_report).
+# check_gui_smoke_run EXIT_CODE STDOUT_FILE STDERR_FILE EXPECTED_CONFIG_PATH [VERSION [RID PROCESS_ARCH]]
+# Shows both outputs (anything of a setup code's shape removed), then requires exit code 0, an empty standard error and a valid
+# report (check_gui_smoke_report) of that target.
 check_gui_smoke_run() {
-  local rc="$1" out="$2" err="$3" expected_path="$4" version="${5:-}"
+  local rc="$1" out="$2" err="$3" expected_path="$4" version="${5:-}" rid="${6:-}" arch="${7:-}"
   echo "--- CampertronGUI --smoke-test (exit code $rc)"
-  [ -f "$out" ] && cat "$out"
-  if [ -s "$err" ]; then echo "--- standard error"; cat "$err"; fi
-  [ "$rc" = 0 ] || { _rt_fail "GUI smoke test exited with code $rc: $(tr -d '\r' < "$err" 2>/dev/null | grep -m1 .)"; return 1; }
+  [ -f "$out" ] && _smoke_redacted "$out"
+  if [ -s "$err" ]; then echo "--- standard error"; _smoke_redacted "$err"; fi
+  [ "$rc" = 0 ] || { _rt_fail "GUI smoke test exited with code $rc: $(_smoke_redacted "$err" 2>/dev/null | grep -m1 .)"; return 1; }
   [ ! -s "$err" ] || { _rt_fail "GUI smoke test wrote to standard error"; return 1; }
-  check_gui_smoke_report "$out" "$expected_path" "$version"
+  check_gui_smoke_report "$out" "$expected_path" "$version" "$rid" "$arch"
 }
 
 # ---------------------------------------------------------------------------------------------------------

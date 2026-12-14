@@ -284,16 +284,20 @@ jobs:
               exit 1
             fi
           done
-          # The console hosts the web UI (CampertronConsole --web, D92): its compiled pages and embedded files are in
-          # CampertronWeb.dll, and the ASP.NET Core framework is bundled. Checked for every platform, linux-arm included,
-          # which no job runs; the web mode smoke tests below run it on the others (D102).
-          if [ "$APP" = "console" ]; then
-            for file in CampertronWeb.dll Microsoft.AspNetCore.dll; do
-              if [ ! -f "$dir/$file" ]; then
-                echo "::error::$RID $APP package is missing $file (the web UI)"
-                exit 1
-              fi
-            done
+          # Both apps host the web UI: the console (CampertronConsole --web, D92) and, since v0.7.0's PR C (D197), the GUI (its Web
+          # interface card). Its compiled pages and embedded files are in CampertronWeb.dll, the ASP.NET Core framework is bundled
+          # (Microsoft.AspNetCore.dll, Kestrel's server, and the framework named in the runtimeconfig) and is the same in all eight
+          # targets' outputs. Checked for every platform, linux-arm included, which no job runs; the web mode smoke tests
+          # below run the console's on the others (D102), the GUI smoke test's web interface step the GUI's (v0.7.0's PR E, D199).
+          for file in CampertronWeb.dll Microsoft.AspNetCore.dll Microsoft.AspNetCore.Server.Kestrel.Core.dll; do
+            if [ ! -f "$dir/$file" ]; then
+              echo "::error::$RID $APP package is missing $file (the web UI)"
+              exit 1
+            fi
+          done
+          if ! jq -e '[.runtimeOptions.includedFrameworks[]? | select(.name == "Microsoft.AspNetCore.App")] | length == 1' "$dir/$PROJECT.runtimeconfig.json" > /dev/null; then
+            echo "::error::$RID $APP package does not bundle the ASP.NET Core framework (the web UI)"
+            exit 1
           fi
           # TD-35: Windows GUI packages keep the Skia, HarfBuzz and ANGLE native DLLs but not the native debug symbols of
           # SkiaSharp/HarfBuzzSharp (excluded in CampertronGUI.csproj), neither as files nor as .deps.json entries.
@@ -476,7 +480,10 @@ jobs:
 
       # The published GUI's built-in smoke test (CampertronGUI --smoke-test, R8) under a virtual display: the real window
       # opens with a native handle, the startup extracts the database into a clean XDG_DATA_HOME, a frame is rendered,
-      # the data is there and the window closes cleanly. It exits 0 only if every step passed (its own timeout: 60 s).
+      # the data is there and the window closes cleanly. Since v0.7.0's PR E (D199) the web interface the GUI hosts is started
+      # by its card on this computer only at a free loopback port, answers /healthz, is stopped and its port is released, on
+      # this target (its RID and architecture in the report); no browser is opened and no setup code is shown. It exits 0
+      # only if every step passed (its own timeout: 60 s).
       - name: GUI smoke test
         timeout-minutes: 5
         run: |
@@ -491,7 +498,8 @@ jobs:
             > "$RUNNER_TEMP/smoke/gui-smoke.out" 2> "$RUNNER_TEMP/smoke/gui-smoke.err"
           rc=$?
           set -e
-          check_gui_smoke_run "$rc" "$RUNNER_TEMP/smoke/gui-smoke.out" "$RUNNER_TEMP/smoke/gui-smoke.err" "$data/CampertronConfig" "$VERSION"
+          check_gui_smoke_run "$rc" "$RUNNER_TEMP/smoke/gui-smoke.out" "$RUNNER_TEMP/smoke/gui-smoke.err" "$data/CampertronConfig" "$VERSION" \
+            "$RID" "$EXPECTED_PROCESS_ARCH"
           test -f "$data/CampertronConfig/RecreationDotOrg.db"
 
       # `--version` prints RuntimeInformation.FrameworkDescription of the running process. Both published apps
@@ -555,8 +563,8 @@ jobs:
   # Native smoke tests (R8): the archives this run built, which are the ones a tag run publishes, run on GitHub-hosted
   # runners of their own OS and architecture. Self-contained apps, so no .NET SDK is installed or used. Console:
   # --version on the bundled .NET 11 runtime and a clean install that extracts the database. GUI: --version and the
-  # built-in smoke test (CampertronGUI --smoke-test: window, native handle, data, rendered frame, clean programmatic
-  # close). No screenshots or desktop automation. Read-only; only a failed job uploads its smoke logs.
+  # built-in smoke test (CampertronGUI --smoke-test: window, native handle, data, rendered frame, since D199 the web interface
+  # it hosts on loopback, clean programmatic close). No screenshots or desktop automation. Read-only; only a failed job uploads its smoke logs.
   # win-x86 (S2) is compatibility execution, not a native run: the 32-bit archives run as 32-bit processes on the 64-bit
   # Windows runner (WOW64), which is how they are normally used; no hosted runner is a 32-bit Windows system.
   native-smoke:
@@ -736,7 +744,10 @@ jobs:
             --version "$VERSION" --icon assets/icon/campertron.ico
 
       # The GUI's built-in smoke test from an empty data folder (the GUI extracts the database itself). It exits 0 only if
-      # every step passed, with nothing on standard error; the report must name the platform's data folder (above).
+      # every step passed, with nothing on standard error; the report must name the platform's data folder (above) and, since
+      # v0.7.0's PR E (D199), this target's RID and process architecture in its web interface step: the web interface the GUI
+      # hosts started by its card on this computer only at a free loopback port, /healthz answered, stopped and its port
+      # released, with no browser opened and no setup code shown (the web UI's keys, Web.keys, are written in that data folder).
       - name: GUI --version and smoke test (native)
         timeout-minutes: 5
         run: |
@@ -762,7 +773,8 @@ jobs:
           "$dir/CampertronGUI$exe" --smoke-test > "$RUNNER_TEMP/smoke/gui-smoke.out" 2> "$RUNNER_TEMP/smoke/gui-smoke.err"
           rc=$?
           set -e
-          check_gui_smoke_run "$rc" "$RUNNER_TEMP/smoke/gui-smoke.out" "$RUNNER_TEMP/smoke/gui-smoke.err" "$expected" "$VERSION"
+          check_gui_smoke_run "$rc" "$RUNNER_TEMP/smoke/gui-smoke.out" "$RUNNER_TEMP/smoke/gui-smoke.err" "$expected" "$VERSION" \
+            "$RID" "$EXPECTED_PROCESS_ARCH"
           size="$(wc -c < "$config/RecreationDotOrg.db" | tr -d ' ')"
           echo "GUI extracted database: $size bytes"
           if [ "$size" -lt 100000000 ]; then echo "::error::The GUI's extracted database is too small"; exit 1; fi
