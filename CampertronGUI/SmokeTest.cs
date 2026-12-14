@@ -31,8 +31,13 @@ namespace Campertron
     // between Results and Settings, whose Start it never presses: the monitoring exists, was never started and Start, Stop
     // and Restart are bound (no monitoring, lock file or request); since phase 5 its own row (Status, Guided setup), the
     // window's lead to the guided setup when nothing of it is saved, and the guided setup's step shown, whose Continue it
-    // never presses. Nothing is written into the settings folder or the user's theme preference, and nothing reaches
-    // recreation.gov.
+    // never presses. Since v0.7.0's PR E (D199) the web interface the application hosts (WebInterfaceProbe): started by the Web interface
+    // card's Start on this computer only, at a free port of its loopback addresses, its health answer, its sign-in and Host checks, then
+    // the card's Stop and the port released; the browser is never opened (the probe replaces the window's launcher) and the setup code is
+    // never printed: at the end the process's own output is searched for it, the web UI's key values and their paths (web-secrets), and
+    // the application's end stops the web interface as Program.Run does. Nothing is written into the settings folder but the web UI's
+    // keys (Web.keys, which every start of the web interface creates), nothing into the user's theme preference, nothing listens beyond
+    // this computer's loopback addresses and nothing reaches recreation.gov.
     public sealed class SmokeTest
     {
         public const string Argument = "--smoke-test";
@@ -61,6 +66,13 @@ namespace Campertron
         private bool _Closed;
         private bool _Finished;
         private string? _Failure;
+        private WebInterfaceProbe? _WebProbe;
+
+        // the port of the web interface's start (tests: a port in use); production: a free port of this computer's loopback addresses
+        internal Func<int> WebPort { get; init; } = WebInterfaceProbe.FreeLoopbackPort;
+        // everything the process wrote to standard output and standard error so far (Run: the console's recorder); the web-secrets
+        // line looks in it. Tests: their two writers
+        internal Func<string> Written { get; init; } = () => string.Empty;
 
         public static bool IsRequest(string[]? Args)
         {
@@ -90,7 +102,9 @@ namespace Campertron
         // Runs the GUI exactly as Program.Main does, with the smoke test attached to the main window.
         public static int Run(AppBuilder Builder, string[] Args)
         {
-            var Smoke = new SmokeTest(Console.Out, Console.Error);
+            // v0.7.0's PR E: what the process writes is recorded (and written on as before), for web-secrets at the end
+            SmokeConsole Recorded = SmokeConsole.Install();
+            var Smoke = new SmokeTest(Console.Out, Console.Error) { Written = Recorded.Text };
             Smoke.Line("startup", RuntimeInfo.Describe(typeof(SmokeTest).Assembly).Split('\n')[0].Trim());
             AppDomain.CurrentDomain.UnhandledException += (_, e) => Smoke.Fail("unhandled exception: " + e.ExceptionObject);
             int LifetimeExitCode = Builder.StartWithClassicDesktopLifetime(Args, Lifetime =>
@@ -107,6 +121,8 @@ namespace Campertron
                     }
                 };
             });
+            // v0.7.0's PR E: the application's end stops the web interface first, as Program.Run does (the probe stopped it already)
+            (Application.Current as App)?.StopWebInterface(Console.Error);
             (Application.Current as App)?.WaitForPendingPreparation();
             (Application.Current as App)?.WaitForPendingSearch(App.SearchShutdownWait);
             // the smoke test never starts a refresh (V011-1): nothing is pending, nothing is reported
@@ -444,6 +460,33 @@ namespace Campertron
                 Fail("the guided setup was not shown as expected: " + Guided);
                 return;
             }
+            // v0.7.0's PR E (D199): the web interface the application hosts, started and stopped by the card (WebInterfaceProbe)
+            _Waiting = "the web interface";
+            OnWebInterface();
+        }
+
+        private async void OnWebInterface()
+        {
+            if (_Finished || _Window == null || _ViewModel == null || _CloseRequested || _Failure != null)
+            {
+                return;
+            }
+            var Probe = new WebInterfaceProbe(_Window, _ViewModel, WebPort, Waiting => _Waiting = Waiting);
+            _WebProbe = Probe;
+            string? Failure = await Probe.RunAsync();
+            if (_Finished || _CloseRequested || _Failure != null)
+            {
+                return;
+            }
+            foreach ((string Key, string Value) in Probe.Lines)
+            {
+                Line(Key, Value);
+            }
+            if (Failure != null)
+            {
+                Fail("the web interface probe failed: " + Failure);
+                return;
+            }
             _Waiting = "the window to close";
             _CloseRequested = true;
             Line("close-requested", "yes");
@@ -604,6 +647,24 @@ namespace Campertron
                 {
                     _Failure = "the startup preparation was still running after the window closed";
                 }
+                else if (_ViewModel?.WebHost is { IsOn: true })
+                {
+                    _Failure = "the web interface was still on after the application ended";
+                }
+                else if (_WebProbe == null)
+                {
+                    _Failure = "the web interface was never started";
+                }
+            }
+            // v0.7.0's PR E (D199): the process's output (both streams) holds no setup code, key value or path of the web UI's secrets
+            if (_Failure == null && _WebProbe != null)
+            {
+                (bool Clean, string Secrets) = _WebProbe.Secrets(Written());
+                Line("web-secrets", Secrets);
+                if (!Clean)
+                {
+                    _Failure = "the output holds a secret of the web interface, or it could not be checked (" + Secrets + ")";
+                }
             }
             if (_Failure != null)
             {
@@ -681,6 +742,72 @@ namespace Campertron
         public static void WaitForRenderedFrame(TopLevel Window, Action Rendered)
         {
             Window.RequestAnimationFrame(_ => Window.RequestAnimationFrame(_ => Rendered()));
+        }
+    }
+
+    // The smoke test's console (v0.7.0's PR E, D199): standard output and standard error written on as before, and what is written also
+    // kept in memory, so that the web-secrets line can search the process's own output once at its end. Nothing of it is written elsewhere
+    internal sealed class SmokeConsole
+    {
+        private readonly System.Text.StringBuilder _Text = new System.Text.StringBuilder();
+        private readonly object _Lock = new object();
+
+        internal static SmokeConsole Install()
+        {
+            var Recorded = new SmokeConsole();
+            Console.SetOut(new Recorder(Console.Out, Recorded));
+            Console.SetError(new Recorder(Console.Error, Recorded));
+            return Recorded;
+        }
+
+        internal string Text()
+        {
+            lock (_Lock)
+            {
+                return _Text.ToString();
+            }
+        }
+
+        private void Add(string? Value)
+        {
+            lock (_Lock)
+            {
+                _Text.Append(Value);
+            }
+        }
+
+        private sealed class Recorder : TextWriter
+        {
+            private readonly TextWriter _Inner;
+            private readonly SmokeConsole _Into;
+
+            internal Recorder(TextWriter Inner, SmokeConsole Into)
+            {
+                _Inner = Inner;
+                _Into = Into;
+            }
+
+            public override System.Text.Encoding Encoding => _Inner.Encoding;
+
+            public override void Write(char Value)
+            {
+                _Inner.Write(Value);
+                _Into.Add(Value.ToString());
+            }
+
+            public override void Write(string? Value)
+            {
+                _Inner.Write(Value);
+                _Into.Add(Value);
+            }
+
+            public override void Write(char[] Buffer, int Index, int Count)
+            {
+                _Inner.Write(Buffer, Index, Count);
+                _Into.Add(new string(Buffer, Index, Count));
+            }
+
+            public override void Flush() => _Inner.Flush();
         }
     }
 }

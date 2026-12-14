@@ -48,7 +48,8 @@ namespace Campertron
     // Every member but BeginShutdown and Stopping is the UI thread's.
     internal sealed class DesktopWebHost
     {
-        // Set by the GUI tests' fixture: the window's launcher then throws instead of opening a browser (no test may open one)
+        // Set by the GUI tests' fixture and, since v0.7.0's PR E, by the smoke test's web interface probe: the window's launcher then throws
+        // instead of opening a browser (no test may open one)
         internal static volatile bool LaunchForbidden;
 
         private readonly string _ConfigPath;
