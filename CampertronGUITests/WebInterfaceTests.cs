@@ -297,6 +297,41 @@ namespace CampertronGUITests
                 StartOn(Window, Card, Port);
             }
             Assert.That((Web.Hosts.Count, Web.Opened.Count), Is.EqualTo((5, 5)));
+
+            // an earlier start's late news changes nothing of a later start (each callback names its host): a web interface of the
+            // test's own, whose posts for the UI thread wait in a queue the test runs one at a time
+            Press(Card.StopCommand);
+            Stopped(Card);
+            var Queued = new ConcurrentQueue<Action>();
+            var Own = new DesktopWebHost(Web.Options[0].SettingsFolder, Web.Options[0].CachePath, ViewModel.Monitoring!.Lent, Queued.Enqueue, WebSeams());
+            void RunQueued()
+            {
+                while (Queued.TryDequeue(out Action? Job))
+                {
+                    Job();
+                }
+            }
+            int Readied = 0;
+            Own.Ready += _ => Readied++;
+            Assert.That(Own.Start(Port), Is.True);
+            WaitUntil(() => { RunQueued(); return Readied == 1; }, () => "its start: " + Own.State);
+            Assert.That((Own.State, Queued.IsEmpty), Is.EqualTo((WebInterfaceState.Running, true)));
+            Assert.That(Own.Stop().Wait(Long), Is.True);
+            Assert.That(Queued, Has.Count.EqualTo(2), "the stop's two changes, Stopping and Stopped, not heard yet");
+            Assert.That(Queued.TryDequeue(out Action? Heard), Is.True);
+            Heard!();
+            Assert.That(Own.State, Is.EqualTo(WebInterfaceState.Stopped), "its host's state, read when its first change is heard");
+            Assert.That(Own.Start(Port), Is.True, "a start again: a new host");
+            Assert.That(Queued.TryDequeue(out Action? Late), Is.True);
+            Late!();
+            Assert.That((Own.State, Own.Address), Is.EqualTo((WebInterfaceState.Starting, (Uri?)null)), "the earlier host's last change, heard after the new start, changes nothing");
+            WaitUntil(() => { RunQueued(); return Readied == 2; }, () => "the new start: " + Own.State);
+            Assert.That(Own.BeginShutdown().Wait(Long), Is.True);
+            RunQueued();
+            Assert.That(Closed(Port), Is.True);
+
+            // Campertron's own close while it runs: never held back, and it stops it
+            StartOn(Window, Card, Port);
             Window.Close();
             WaitUntil(() => ViewModel.PendingWebStop?.IsCompleted == true, () => "the window's end stopped it");
             Assert.That(Closed(Port), Is.True);
@@ -849,26 +884,22 @@ namespace CampertronGUITests
             Waited.Await();
             Waiting(ViewModel);
             int Port = StartOn(Window, Card);
-            Assert.That(UserClose(Window, WindowCloseReason.OSShutdown), Is.False, "the operating system's shutdown is never held back");
-            Assert.That(ViewModel.IsConfirmingWebClose, Is.False);
             DesktopMonitoring Monitoring = ViewModel.Monitoring!;
-            Window.Close();
+            Assert.That(ViewModel.HoldsClose(false), Is.False, "a close that is not the person's (Campertron's own, the system's shutdown) is never asked about");
+            // a request the web interface has begun to read holds its stop (Kestrel waits for it, within its bound), so the order is
+            // seen, not raced: its request line and a header sent, the headers' end not yet
+            using var Held = new TcpClient(AddressFamily.InterNetwork);
+            Held.Connect(IPAddress.Loopback, Port);
+            NetworkStream Request = Held.GetStream();
+            Request.Write(System.Text.Encoding.ASCII.GetBytes("GET /healthz HTTP/1.1\r\nHost: 127.0.0.1:" + Port.ToString(CultureInfo.InvariantCulture) + "\r\n"));
+            Thread.Sleep(200);
+            Assert.That(UserClose(Window, WindowCloseReason.OSShutdown), Is.False, "the operating system's shutdown is never held back");
+            Assert.That((ViewModel.IsConfirmingWebClose, Window.IsVisible), Is.EqualTo((false, false)), "nothing asked: the window closed");
             Task WebStop = ViewModel.PendingWebStop!;
-            //read in this order (the stop ends on its own thread): a monitoring's stop that has begun means the web interface's had ended
-            var Order = new List<(bool MonitoringStopping, bool WebStopped)>();
-            var Watch = System.Diagnostics.Stopwatch.StartNew();
-            while (Watch.Elapsed < Long && (Order.Count == 0 || !Order[^1].MonitoringStopping))
-            {
-                bool MonitoringStopping = Monitoring.Stopping != null;
-                (bool, bool) Seen = (MonitoringStopping, WebStop.IsCompleted);
-                if (Order.Count == 0 || Order[^1] != Seen)
-                {
-                    Order.Add(Seen);
-                }
-                Thread.Sleep(1);
-            }
-            Assert.That(Order.Where(O => O.MonitoringStopping).Select(O => O.WebStopped), Is.Not.Empty.And.All.True, "the monitoring's stop waits for the web interface's");
-            WaitUntil(() => WebStop.IsCompleted, () => "the web interface stopped");
+            Thread.Sleep(300);
+            Assert.That((WebStop.IsCompleted, Monitoring.Stopping), Is.EqualTo((false, (Task?)null)), "the request holds the web interface's stop, and the monitoring's stop waits for it");
+            Request.Write("\r\n"u8);
+            WaitUntil(() => WebStop.IsCompleted, () => "the web interface stopped once the request ended");
             WaitUntil(() => Monitoring.Stopping != null, () => "then the monitoring's stop began");
             Assert.That(Monitoring.Stopping!.Wait(Long), Is.True);
             Assert.That((Closed(Port), Card.Host.Start(Port)), Is.EqualTo((true, false)), "nothing listens, and no start is taken any more");

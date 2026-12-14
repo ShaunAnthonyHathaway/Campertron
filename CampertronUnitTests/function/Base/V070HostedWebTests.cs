@@ -280,7 +280,6 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_850), "at least the margin §GS left (3,850)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             // (as the core was after §HH's pull request; since §HI V070DesktopWebTests reads it as it is)
             Assert.That(Paragraph("**The core's headroom** [V]"), Does.Contain("At `d354037` the core was 122,047 characters (`CLAUDE.md` 44,962, the router 51,452, `current-state.md` 25,633): 3,953 below the tests' cap of 126,000")
                 .And.Contain("is 122,103 after it (45,247, 51,503 and 25,353)")
