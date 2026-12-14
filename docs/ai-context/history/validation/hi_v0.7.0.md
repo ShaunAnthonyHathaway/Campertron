@@ -92,7 +92,10 @@ Its runtime configuration's included frameworks are `Microsoft.NETCore.App` and 
 | VC23 | A block this record moved changed (its date) | 2 failed: `V070DesktopWebTests`' core test (the moved block's SHA-256) and `V070HostedWebTests`' current-state test |
 
 **The local validation of this branch** [V] (.NET SDK 11.0.100 on Linux x64; each suite inside `.github/test-network/run-contained.sh` with a new temporary `XDG_DATA_HOME`, each run 0 packets beyond loopback, 0 DNS packets, nothing left running or listening):
-- A draft, replaced by the numbers of the run.
+- On `053935f`: whole Release and Debug builds of `Campertron.sln`, 0 errors and 43 warnings at 43 sites, 32 identities, as in the baseline §HH recorded.
+- `CampertronUnitTests` 6,124 passed and 44 skipped of 6,168; `CampertronGUITests` 927 passed of 927; `CampertronWebTests` 999 passed and 5 skipped of 1,004: 8,099 tests, 49 skipped. `run-contained.sh --self-test` passed; `test-release-policy.sh` 958 passed, 0 failed.
+- `check-docs.sh` found 2 errors there, both `id.next-free` on VC18's row of this record: its words before D197 and §HI read as a declaration of the labels to take next (the worktree's drafted rows had not held them); so `test-check-docs.sh` passed 108 and failed 1, its test that this repository has no error.
+  The row was reworded (`99d8752`); on that commit `check-docs.sh` 0 errors and 91 warnings (88 at `c6f70c6`: the 3 more are this record's registered known defects), `test-check-docs.sh` 109 passed, and the unit suite's `function/Base` classes 2,502 passed and 23 skipped of 2,525.
 
 **The core's headroom** [V] (characters, as the documentation policy counts them): At `c6f70c6` the core was 122,103 characters (`CLAUDE.md` 45,247, the router 51,503, `current-state.md` 25,353): 3,897 below the tests' cap of 126,000, 7,897 below the policy's warning at 130,000 and 17,897 below its limit of 140,000. This pull request first moved the 15 blocks below out of it, unchanged, and then wrote what replaced them and the new line of the changes; it is 122,117 after it (45,417, 51,561 and 25,139): 3,883 below the tests' cap of 126,000, 7,883 below the policy's warning at 130,000 and 17,883 below its limit of 140,000, at least the 3,850 margin the tests keep.
 
