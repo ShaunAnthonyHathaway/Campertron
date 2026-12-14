@@ -352,7 +352,10 @@ namespace CampertronGUITests
         // Camp.History or Email code; only the Results tab's own types use CampsiteSearch; the lookup types use nothing of
         // the search service; and a lookup session in the window starts no run. Since V011-1 (D61) the library's refresh
         // service is the one api member the GUI calls, only from the campground data refresh's seam (RefreshSeams); since D62
-        // the automatic restart (AutomaticRestart) is the one part of the GUI that starts a process.
+        // the automatic restart (AutomaticRestart) is the one part of the GUI that starts a process; since D199 (v0.7.0's PR E)
+        // the smoke test's web interface probe (WebInterfaceProbe) is the one part that makes an HTTP request or opens a
+        // socket, to the web interface the application hosts on 127.0.0.1 and ::1 only, under --smoke-test, and only the smoke
+        // test refers to it (every other forbidden member still checked in it).
         [AvaloniaTest]
         public void OnlyTheResultsTab_UsesTheSearchService_AndNothingInTheGuiSearchesAnotherWay()
         {
@@ -369,9 +372,13 @@ namespace CampertronGUITests
             };
             const string RefreshRun = "CampertronLibrary.function.RecDotOrg.api.RidbRefreshService::Run";
             const string ProcessMember = "System.Diagnostics.Process::";
+            static bool Network(string m) => m.StartsWith("System.Net.Http.", StringComparison.Ordinal) || m.StartsWith("System.Net.Sockets.", StringComparison.Ordinal);
             List<string> Called = ReferencedMembers(Gui.GetTypes()).Select(c => c.Member).Distinct().ToList();
             Assert.That(Called, Has.Count.GreaterThan(100));
-            Assert.That(Called.Where(m => m != RefreshRun && !m.StartsWith(ProcessMember, StringComparison.Ordinal) && Forbidden.Any(f => m.StartsWith(f, StringComparison.Ordinal))), Is.Empty);
+            Assert.That(Called.Where(m => m != RefreshRun && !m.StartsWith(ProcessMember, StringComparison.Ordinal) && !Network(m) && Forbidden.Any(f => m.StartsWith(f, StringComparison.Ordinal))), Is.Empty);
+            Assert.That(Gui.GetTypes().Where(t => !t.IsNested && ReferencedMembers(t).Any(c => Network(c.Member))), Is.EqualTo(new[] { typeof(WebInterfaceProbe) }));
+            Assert.That(Gui.GetTypes().Where(t => !t.IsNested && t != typeof(WebInterfaceProbe)
+                && ReferencedMembers(t).Any(c => c.Member.StartsWith(typeof(WebInterfaceProbe).FullName + "::", StringComparison.Ordinal))), Is.EqualTo(new[] { typeof(SmokeTest) }));
             Assert.That(Gui.GetTypes().Where(t => !t.IsNested && ReferencedMembers(t).Any(c => c.Member == RefreshRun)), Is.EqualTo(new[] { typeof(RefreshSeams) }));
             // since D62 the automatic restart after a refresh starts one process, the GUI's own executable, and nothing else
             // in the GUI uses Process

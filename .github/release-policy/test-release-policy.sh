@@ -404,6 +404,12 @@ web_frameworks='[{"name":"Microsoft.NETCore.App","version":"11.0.0"},{"name":"Mi
 pub_case "console with the ASP.NET Core 11 framework passes" 0 "printf '{\"runtimeOptions\":{\"tfm\":\"net11.0\",\"includedFrameworks\":%s}}\n' '$web_frameworks' > '$work/o/App.runtimeconfig.json'"
 pub_case "ASP.NET Core framework 10.0.15 rejected"   nonzero "printf '{\"runtimeOptions\":{\"tfm\":\"net11.0\",\"includedFrameworks\":%s}}\n' '${web_frameworks/AspNetCore.App\",\"version\":\"11.0.0/AspNetCore.App\",\"version\":\"10.0.15}' > '$work/o/App.runtimeconfig.json'"
 pub_case "a framework that is neither rejected"      nonzero "printf '{\"runtimeOptions\":{\"tfm\":\"net11.0\",\"includedFrameworks\":%s}}\n' '${web_frameworks/AspNetCore/WindowsDesktop}' > '$work/o/App.runtimeconfig.json'"
+# v0.7.0's PR E: the refusal says the real rule (the ASP.NET Core framework is allowed for any app: the console and, since D197, the GUI
+# bundle it), never that it is the console's alone
+{ grep -qF "expected Microsoft.NETCore.App 11.x and, optionally, Microsoft.AspNetCore.App 11.x (the web UI's framework, which the console and the GUI bundle), and no other framework" "$work/out.txt" \
+  && ! grep -q 'for the console' "$work/out.txt" && ! grep -q 'for the console' "$here/release-policy.sh"; }
+expect_rc "publish output: the refusal of another framework states the real rule (the web UI's framework allowed, not the console's alone)" 0 $?
+pub_case "a GUI with the ASP.NET Core 11 framework passes (D197)" 0 "printf '{\"runtimeOptions\":{\"tfm\":\"net11.0\",\"includedFrameworks\":%s}}\n' '$web_frameworks' > '$work/o/App.runtimeconfig.json'"
 pub_case "package lib/net8.0 asset path accepted"   0       "sed -i 's#\"App/1.0.0\":{}#\"App/1.0.0\":{},\"Y/1\":{\"runtime\":{\"lib/net8.0/Y.dll\":{}}}#' '$work/o/App.deps.json'"
 
 # --- SDK selection (dotnet --version)
@@ -1280,12 +1286,18 @@ smoke_report() { # [config-path] -> a passing report for version 0.1.0-beta.11
     "SMOKE results-tab=yes files=0 paths=startup start=bound cancel=bound" \
     "SMOKE run-probe=pass planned=1 completed=openings:20 results=bound canceled=prompt blocked=no-exit cooldown=on network=none" \
     "SMOKE monitoring-tab=yes state=idle generation=0 start=bound stop=unavailable restart=unavailable timer=on" \
-    "SMOKE guided-setup=yes led=yes step=method state=unconfigured methods=email,ntfy continue=bound" "SMOKE close-requested=yes" \
-    "SMOKE closing=programmatic=yes reason=WindowClosing" "SMOKE shutdown=clean exit-code=0" "SMOKE result=pass"
+    "SMOKE guided-setup=yes led=yes step=method state=unconfigured methods=email,ntfy continue=bound" \
+    "SMOKE web-start=running rid=linux-x64 arch=X64 listen=this-computer port=41234 starts=1" \
+    "SMOKE web-ready=yes address=http://127.0.0.1:41234/ setup-code=on-screen browser=asked-once-after-ready,not-opened" \
+    "SMOKE web-health=ok ipv4=200 ipv6=200 body=ok pages=setup host-check=400 session-cookies=none" \
+    "SMOKE web-stop=stopped state=Stopped address=none setup-code=cleared listen=this-computer starts=1" \
+    "SMOKE web-released=yes ipv4=refused ipv6=refused restart=none" "SMOKE close-requested=yes" \
+    "SMOKE closing=programmatic=yes reason=WindowClosing" "SMOKE web-secrets=none setup-code=absent keys=absent paths=absent" \
+    "SMOKE shutdown=clean exit-code=0" "SMOKE result=pass"
 }
-smoke_case() { # description expected-rc sed-expression [expected-path] [version]
+smoke_case() { # description expected-rc sed-expression [expected-path] [version] [rid process-arch]
   smoke_report > "$work/smoke.out"; [ -n "$3" ] && sed -i "$3" "$work/smoke.out"
-  check_gui_smoke_report "$work/smoke.out" "${4:-/data/CampertronConfig}" "${5-0.1.0-beta.11}" > "$work/out.txt"; expect_rc "GUI smoke report: $1" "$2" $?
+  check_gui_smoke_report "$work/smoke.out" "${4:-/data/CampertronConfig}" "${5-0.1.0-beta.11}" "${6:-}" "${7:-}" > "$work/out.txt"; expect_rc "GUI smoke report: $1" "$2" $?
 }
 smoke_case "a passing report is accepted"                          0       ''
 smoke_case "Windows line endings are accepted"                     0       's/$/\r/'
@@ -1407,6 +1419,62 @@ smoke_case "a System tab without the automatic restart's launcher is rejected" n
 smoke_case "an automatic restart through the dotnet host is rejected" nonzero 's/restart=apphost/restart=dotnet/'
 smoke_case "an automatic restart without a launcher is rejected" nonzero 's/restart=apphost/restart=unavailable/'
 smoke_case "an automatic restart without the window's capture is rejected" nonzero 's/restart=apphost/restart=unbound/'
+# v0.7.0's PR E (D199): the web interface the GUI hosts, started and stopped by its card on this computer only, on the target it ran on
+smoke_case "the web interface on the expected target is accepted"   0       '' /data/CampertronConfig 0.1.0-beta.11 linux-x64 X64
+smoke_case "a missing web interface start is rejected"             nonzero '/^SMOKE web-start=/d'
+smoke_case "a missing web interface readiness is rejected"         nonzero '/^SMOKE web-ready=/d'
+smoke_case "a missing health answer is rejected"                   nonzero '/^SMOKE web-health=/d'
+smoke_case "a missing web interface stop is rejected"              nonzero '/^SMOKE web-stop=/d'
+smoke_case "a missing port release is rejected"                    nonzero '/^SMOKE web-released=/d'
+smoke_case "a missing secrets check is rejected"                   nonzero '/^SMOKE web-secrets=/d'
+smoke_case "a report without any web interface step is rejected"   nonzero '/^SMOKE web-/d'
+smoke_case "a repeated health answer is rejected"                  nonzero '/^SMOKE web-health=/p'
+smoke_case "a web interface after the close is rejected"           nonzero '/^SMOKE web-start=/{h;d};/^SMOKE close-requested=/G'
+smoke_case "a secrets check before the close is rejected"          nonzero '/^SMOKE web-secrets=/{h;d};/^SMOKE web-released=/G'
+smoke_case "a stop before the health answer is rejected"           nonzero '/^SMOKE web-health=/{h;d};/^SMOKE web-stop=/G'
+smoke_case "a web interface line without its key's form is rejected" nonzero 's/^SMOKE web-health=/SMOKE web health /'
+smoke_case "a truncated health answer is rejected"                 nonzero 's/^SMOKE web-health=.*/SMOKE web-health=ok ipv4=200/'
+smoke_case "a failed start is rejected"                            nonzero 's/^SMOKE web-start=.*/SMOKE web-start=failed rid=linux-x64 arch=X64 port=41234/'
+smoke_case "a start the card did not take is rejected"             nonzero 's/web-start=running/web-start=not-taken/'
+smoke_case "a start on the network is rejected"                    nonzero 's/listen=this-computer port=41234/listen=network port=41234/'
+smoke_case "two starts are rejected"                               nonzero 's/port=41234 starts=1/port=41234 starts=2/'
+smoke_case "a port below 1024 is rejected"                         nonzero 's/41234/1000/g'
+smoke_case "a port above 65535 is rejected"                        nonzero 's/41234/99999/g'
+smoke_case "a port of three digits is rejected"                    nonzero 's/41234/808/g'
+smoke_case "a failed readiness is rejected"                        nonzero 's/web-ready=yes/web-ready=no/'
+smoke_case "a ready address at another port is rejected"           nonzero 's#127.0.0.1:41234/#127.0.0.1:41235/#'
+smoke_case "a ready address by a host name is rejected"            nonzero 's#http://127.0.0.1:41234/#http://localhost:41234/#'
+smoke_case "a setup code missing from the screen is rejected"      nonzero 's/setup-code=on-screen/setup-code=missing/'
+smoke_case "a setup code not shown is rejected"                    nonzero 's/setup-code=on-screen/setup-code=not-shown/'
+smoke_case "a browser asked twice is rejected"                     nonzero 's/browser=asked-once-after-ready,not-opened/browser=asked-2-times/'
+smoke_case "a browser that was opened is rejected"                 nonzero 's/asked-once-after-ready,not-opened/asked-once-after-ready,opened/'
+smoke_case "a failed health answer is rejected"                    nonzero 's/web-health=ok ipv4=200/web-health=failed ipv4=503/'
+smoke_case "a health answer other than ok is rejected"             nonzero 's/body=ok/body=other/'
+smoke_case "no answer on ::1 is rejected"                          nonzero 's/ipv6=200/ipv6=unreachable/'
+smoke_case "a page open without the password is rejected"          nonzero 's/pages=setup/pages=open-200/'
+smoke_case "another host name answered is rejected"                nonzero 's/host-check=400/host-check=200/'
+smoke_case "a session cookie without a sign-in is rejected"        nonzero 's/session-cookies=none/session-cookies=set/'
+smoke_case "a failed stop is rejected"                             nonzero 's/web-stop=stopped state=Stopped/web-stop=failed state=Running/'
+smoke_case "an address kept after the stop is rejected"            nonzero 's/address=none setup-code=cleared/address=kept setup-code=cleared/'
+smoke_case "a setup code kept after the stop is rejected"          nonzero 's/setup-code=cleared/setup-code=kept/'
+smoke_case "a network choice kept after the stop is rejected"      nonzero 's/setup-code=cleared listen=this-computer/setup-code=cleared listen=network/'
+smoke_case "a port still listening on 127.0.0.1 is rejected"       nonzero 's/released=yes ipv4=refused/released=no ipv4=open/'
+smoke_case "a port still listening on ::1 is rejected"             nonzero 's/ipv6=refused/ipv6=open/'
+smoke_case "a port that did not answer the release check is rejected" nonzero 's/ipv4=refused/ipv4=timeout/'
+smoke_case "a web interface started again is rejected"             nonzero 's/restart=none/restart=started/'
+smoke_case "a report of another target (RID) is rejected"          nonzero '' /data/CampertronConfig 0.1.0-beta.11 osx-arm64 X64
+smoke_case "a report of another architecture is rejected"          nonzero '' /data/CampertronConfig 0.1.0-beta.11 linux-x64 Arm64
+smoke_case "a target given without its architecture is rejected"   nonzero '' /data/CampertronConfig 0.1.0-beta.11 linux-x64 ""
+smoke_case "a runtime of another form is rejected"                 nonzero 's/rid=linux-x64 arch=X64/rid=Linux arch=x64/'
+smoke_case "a setup code in the output is rejected"                nonzero 's/^SMOKE web-secrets=.*/SMOKE web-secrets=found setup-code=present keys=absent paths=absent/'
+smoke_case "a key value in the output is rejected"                 nonzero 's/keys=absent/keys=present/'
+smoke_case "a key path in the output is rejected"                  nonzero 's/paths=absent/paths=present/'
+smoke_case "keys that could not be read are rejected"              nonzero 's/keys=absent/keys=unread/'
+smoke_case "an unchecked output is rejected"                       nonzero 's/web-secrets=none/web-secrets=unchecked/'
+smoke_case "a setup code in a report line is rejected"             nonzero 's#setup-code=on-screen#setup-code=on-screen QRST-2345-WXYZ#'
+grep -qF 'QRST-2345-WXYZ' "$work/out.txt"; expect_rc "GUI smoke report: a rejected setup code is not shown in the failure" nonzero $?
+smoke_case "a setup code alone on a SMOKE line is rejected"        nonzero '$a SMOKE note=ABCD-EFGH-JKMN'
+smoke_case "a session cookie's name in a report line is rejected"  nonzero 's/session-cookies=none/session-cookies=none campertron-session-1a2b/'
 smoke_report 'C:\Users\runneradmin\AppData\Local\CampertronConfig' > "$work/smoke.out"
 check_gui_smoke_report "$work/smoke.out" 'C:\Users\runneradmin\AppData\Local\CampertronConfig' 0.1.0-beta.11 > "$work/out.txt"; expect_rc "GUI smoke report: a Windows data folder is compared exactly" 0 $?
 : > "$work/empty.out"; check_gui_smoke_report "$work/empty.out" /data/CampertronConfig > "$work/out.txt"; expect_rc "GUI smoke report: an empty report is rejected" nonzero $?
@@ -1417,6 +1485,15 @@ check_gui_smoke_run 2 "$work/smoke.out" "$work/smoke.err" /data/CampertronConfig
 echo "CampertronGUI smoke test failed: timed out" > "$work/smoke.err"
 check_gui_smoke_run 0 "$work/smoke.out" "$work/smoke.err" /data/CampertronConfig > "$work/out.txt"; expect_rc "GUI smoke run: output on standard error is rejected" nonzero $?
 grep -q '^::error::GUI smoke test wrote to standard error' "$work/out.txt"; expect_rc "GUI smoke run: the stderr failure is reported as an ::error:: line" 0 $?
+# v0.7.0's PR E (D199): a run's output is shown with anything of a setup code's shape removed, and the target is checked
+smoke_report > "$work/smoke.out"; : > "$work/smoke.err"
+check_gui_smoke_run 0 "$work/smoke.out" "$work/smoke.err" /data/CampertronConfig 0.1.0-beta.11 linux-x64 X64 > "$work/out.txt"; expect_rc "GUI smoke run: the report of its own target passes" 0 $?
+check_gui_smoke_run 0 "$work/smoke.out" "$work/smoke.err" /data/CampertronConfig 0.1.0-beta.11 win-x86 X86 > "$work/out.txt"; rc=$?
+{ [ "$rc" -ne 0 ] && grep -q '^::error::GUI smoke web-start is ' "$work/out.txt"; }; expect_rc "GUI smoke run: a report of another target fails at its web interface's start" 0 $?
+echo "SMOKE leak=QRST-2345-WXYZ" >> "$work/smoke.out"; echo "Web UI setup code: >>> HJKM-NPQR-STVW <<<" > "$work/smoke.err"
+check_gui_smoke_run 1 "$work/smoke.out" "$work/smoke.err" /data/CampertronConfig > "$work/out.txt"; rc=$?
+{ [ "$rc" -ne 0 ] && grep -qF '[setup code removed]' "$work/out.txt" && ! grep -qE 'QRST-2345-WXYZ|HJKM-NPQR-STVW' "$work/out.txt"; }
+expect_rc "GUI smoke run: a setup code in either output is never shown (removed from both, and from the failure)" 0 $?
 
 # release.yml: the smoke steps run verbatim against a stub GUI (no display, no .NET).
 stub_gui() { # path -> a stub CampertronGUI: --version, or --smoke-test that extracts a sparse "database" and reports
@@ -1439,8 +1516,14 @@ printf '%s\n' "SMOKE startup=CampertronGUI 0.1.0-beta.11+0123abc" "SMOKE window-
     "SMOKE results-tab=yes files=0 paths=startup start=bound cancel=bound" \
   "SMOKE run-probe=pass planned=1 completed=openings:20 results=bound canceled=prompt blocked=no-exit cooldown=on network=none" \
   "SMOKE monitoring-tab=yes state=idle generation=0 start=bound stop=unavailable restart=unavailable timer=on" \
-    "SMOKE guided-setup=yes led=yes step=method state=unconfigured methods=email,ntfy continue=bound" "SMOKE close-requested=yes" \
-  "SMOKE closing=programmatic=yes reason=WindowClosing" "SMOKE shutdown=clean exit-code=0" "SMOKE result=pass"
+    "SMOKE guided-setup=yes led=yes step=method state=unconfigured methods=email,ntfy continue=bound" \
+  "SMOKE web-start=running rid=${STUB_RID:-linux-x64} arch=${STUB_ARCH:-X64} listen=this-computer port=41234 starts=1" \
+  "SMOKE web-ready=yes address=http://127.0.0.1:41234/ setup-code=on-screen browser=asked-once-after-ready,not-opened" \
+  "SMOKE web-health=ok ipv4=200 ipv6=200 body=ok pages=setup host-check=400 session-cookies=none" \
+  "SMOKE web-stop=stopped state=Stopped address=none setup-code=cleared listen=this-computer starts=1" \
+  "SMOKE web-released=yes ipv4=refused ipv6=refused restart=none" "SMOKE close-requested=yes" \
+  "SMOKE closing=programmatic=yes reason=WindowClosing" "SMOKE web-secrets=none setup-code=absent keys=absent paths=absent" \
+  "SMOKE shutdown=clean exit-code=0" "SMOKE result=pass"
 [ -n "${STUB_STDERR:-}" ] && echo "$STUB_STDERR" >&2
 exit "${STUB_EXIT:-0}"
 STUB
@@ -1451,7 +1534,7 @@ native_gui() { # [VAR=value...] -> runs the native GUI step for osx-arm64 agains
   rm -rf "$work/rt-nat"; mkdir -p "$work/rt-nat"
   stub_gui "$work/rt-nat/apps/campertron-gui-0.1.0-beta.11-osx-arm64/CampertronGUI"
   run_step "GUI --version and smoke test (native)" RUNNER_TEMP="$work/rt-nat" HOME="$work/rt-nat/home" RID=osx-arm64 VERSION=0.1.0-beta.11 \
-    EXPECTED_PROCESS_ARCH=Arm64 STUB_ARCH=Arm64 STUB_CONFIG="$work/rt-nat/home/Library/Application Support/CampertronConfig" "$@"
+    EXPECTED_PROCESS_ARCH=Arm64 STUB_ARCH=Arm64 STUB_RID=osx-arm64 STUB_CONFIG="$work/rt-nat/home/Library/Application Support/CampertronConfig" "$@"
 }
 native_gui; expect_rc "workflow native GUI step: a passing smoke test on macOS (~/Library/Application Support) passes" 0 $?
 mkdir -p "$work/rt-nat/home/Library/Application Support/CampertronConfig"; run_step "GUI --version and smoke test (native)" RUNNER_TEMP="$work/rt-nat" HOME="$work/rt-nat/home" \
@@ -1461,6 +1544,8 @@ native_gui STUB_EXIT=1; rc=$?
 { [ "$rc" -ne 0 ] && grep -q '^::error::GUI smoke test exited with code 1' "$work/step.txt"; }; expect_rc "workflow native GUI step: a failing smoke test fails the step with an ::error:: line" 0 $?
 native_gui STUB_STDERR="unexpected output"; expect_rc "workflow native GUI step: output on standard error fails the step" nonzero $?
 native_gui STUB_REPORTED_CONFIG=/elsewhere/CampertronConfig; expect_rc "workflow native GUI step: a report naming another data folder fails" nonzero $?
+native_gui STUB_RID=osx-x64; rc=$?
+{ [ "$rc" -ne 0 ] && grep -q '^::error::GUI smoke web-start is ' "$work/step.txt"; }; expect_rc "workflow native GUI step: a web interface step reporting another RID fails (v0.7.0's PR E)" 0 $?
 native_gui STUB_ARCH=X64; rc=$?
 { [ "$rc" -ne 0 ] && grep -q '^::error::CampertronGUI is not a native Arm64 process' "$work/step.txt"; }; expect_rc "workflow native GUI step: an emulated (x64) process on an Arm64 runner fails" 0 $?
 linux_gui() { # [VAR=value...] -> runs the linux-x64 GUI smoke step against the stub archive, with an xvfb-run stub
@@ -1468,10 +1553,12 @@ linux_gui() { # [VAR=value...] -> runs the linux-x64 GUI smoke step against the 
   rm -rf "$work/pkg/campertron-gui-0.1.0-beta.11-linux-x64"; stub_gui "$work/pkg/campertron-gui-0.1.0-beta.11-linux-x64/CampertronGUI"
   tar -C "$work/pkg" -czf "$work/ws/dist/campertron-gui-0.1.0-beta.11-linux-x64.tar.gz" campertron-gui-0.1.0-beta.11-linux-x64
   printf '#!/usr/bin/env bash\n[ "$1" = "-a" ] && shift\nexec "$@"\n' > "$work/bin-xvfb/xvfb-run"; chmod +x "$work/bin-xvfb/xvfb-run"
-  run_step "GUI smoke test" PATH="$work/bin-xvfb:$PATH" RUNNER_TEMP="$work/rt-lin" VERSION=0.1.0-beta.11 RID=linux-x64 "$@"
+  run_step "GUI smoke test" PATH="$work/bin-xvfb:$PATH" RUNNER_TEMP="$work/rt-lin" VERSION=0.1.0-beta.11 RID=linux-x64 EXPECTED_PROCESS_ARCH=X64 "$@"
 }
 linux_gui; expect_rc "workflow linux-x64 GUI step: a passing smoke test passes" 0 $?
 linux_gui STUB_EXIT=2; expect_rc "workflow linux-x64 GUI step: a timed-out smoke test (exit 2) fails" nonzero $?
+linux_gui EXPECTED_PROCESS_ARCH=X64 STUB_ARCH=Arm64; rc=$?
+{ [ "$rc" -ne 0 ] && grep -q '^::error::GUI smoke web-start is ' "$work/step.txt"; }; expect_rc "workflow linux-x64 GUI step: a web interface step reporting another architecture fails (v0.7.0's PR E)" 0 $?
 linux_gui RID=linux-arm64; { [ $? -ne 0 ] && grep -q 'campertron-gui-0.1.0-beta.11-linux-arm64.tar.gz' "$work/step.txt"; }
 expect_rc "workflow Linux GUI step: the step tests the archive of its own platform (linux-arm64 asks for the linux-arm64 archive)" 0 $?
 linux_runtime() { # RID EXPECTED_PROCESS_ARCH STUB_ARCH -> the Linux "--version" step against stub apps of that platform
@@ -1516,6 +1603,10 @@ expect_rc "workflow structure: native GUI and web mode smoke tests, checked repo
 { grep -q -- '--smoke-test' <<< "$smoke_job" && grep -q 'check_gui_smoke_run "$rc"' <<< "$smoke_job" \
   && ! grep -qE 'timeout --kill-after=10 30|-ne 124' <<< "$smoke_job"; }
 expect_rc "workflow structure: linux-x64 uses the GUI smoke test instead of the 30-second liveness check" 0 $?
+{ for job in "$smoke_job" "$native_job"; do
+    [ "$(grep -c 'check_gui_smoke_run "$rc" ' <<< "$job")" = 1 ] && grep -A1 'check_gui_smoke_run "$rc" ' <<< "$job" | grep -qxF '            "$RID" "$EXPECTED_PROCESS_ARCH"' || exit 1
+  done; }
+expect_rc "workflow structure: both GUI smoke steps check the report against their own RID and process architecture (v0.7.0's PR E)" 0 $?
 grep -qxF '      - "CampertronGUI/**"' "$here_root/.github/workflows/release.yml"; expect_rc "workflow structure: GUI pull requests get a release dry run" 0 $?
 matrix_rids() { sed -n 's/^          - { rid: \([a-z0-9-]*\), runner: .*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//'; }
 { grep -qF 'campertron-gui-$VERSION-$RID/CampertronGUI" --smoke-test' <<< "$smoke_job" \
@@ -2076,20 +2167,45 @@ done
   && [ "$(sed -n '/^def container_beam(args):/,/^def main(/p' "$here/web-smoke.py" | grep -o -- '"--publish", "[^"]*"' | sort -u)" = '"--publish", "127.0.0.1::%d"' ]; }
 expect_rc "workflow structure: container mode's Beam receive is unconditional (called once, by container mode; no option, variable, pull, push or build), and the steps name no switch for it" 0 $?
 
-# The console package must hold the web UI (every platform, linux-arm included, which nothing runs).
-pkg_contents() { # app rid [file to leave out] -> runs "Check package contents" on a fixture package
+# Both packages must hold the web UI (every platform, linux-arm included, which nothing runs): the console's since D92, the GUI's since
+# v0.7.0's PR C (D197), checked since PR E (D199): CampertronWeb.dll, Microsoft.AspNetCore.dll, Kestrel's server and the bundled framework.
+pkg_contents() { # app rid [file to leave out | "framework" to bundle only .NET's] -> runs "Check package contents" on a fixture package
   rm -rf "$work/ws/publish"; local project=CampertronConsole; [ "$1" = gui ] && project=CampertronGUI
   mkdir -p "$work/ws/publish/$project"
-  for f in "$project" CampertronLibrary.dll libe_sqlite3.so libSystem.IO.Compression.Native.so CampertronWeb.dll Microsoft.AspNetCore.dll; do
+  local native="$project libe_sqlite3.so libSystem.IO.Compression.Native.so"
+  case "$2" in
+    win-*) native="$project.exe e_sqlite3.dll System.IO.Compression.Native.dll"
+           [ "$1" = gui ] && native="$native libSkiaSharp.dll libHarfBuzzSharp.dll av_libglesv2.dll" ;;
+    osx-*) native="$project libe_sqlite3.dylib libSystem.IO.Compression.Native.dylib" ;;
+  esac
+  for f in $native CampertronLibrary.dll CampertronWeb.dll Microsoft.AspNetCore.dll Microsoft.AspNetCore.Server.Kestrel.Core.dll; do
     [ "$f" = "${3:-}" ] || : > "$work/ws/publish/$project/$f"; done
-  [ "$1" = gui ] && rm -f "$work/ws/publish/$project/CampertronWeb.dll" "$work/ws/publish/$project/Microsoft.AspNetCore.dll"
+  printf '{"targets":{}}\n' > "$work/ws/publish/$project/$project.deps.json"
+  if [ "${3:-}" = framework ]; then
+    printf '{"runtimeOptions":{"includedFrameworks":[{"name":"Microsoft.NETCore.App","version":"11.0.0"}]}}\n' > "$work/ws/publish/$project/$project.runtimeconfig.json"
+  else
+    printf '{"runtimeOptions":{"includedFrameworks":%s}}\n' "$web_frameworks" > "$work/ws/publish/$project/$project.runtimeconfig.json"
+  fi
   run_step "Check package contents" APP="$1" PROJECT="$project" RID="$2"; }
 pkg_contents console linux-arm; expect_rc "workflow package step: a console package with the web UI passes" 0 $?
 pkg_contents console linux-arm CampertronWeb.dll; rc=$?
 { [ "$rc" -ne 0 ] && grep -q '^::error::linux-arm console package is missing CampertronWeb.dll (the web UI)' "$work/step.txt"; }
 expect_rc "workflow package step: a console package without CampertronWeb.dll fails (also linux-arm, which no job runs)" 0 $?
 pkg_contents console linux-x64 Microsoft.AspNetCore.dll; expect_rc "workflow package step: a console package without the ASP.NET Core framework fails" nonzero $?
-pkg_contents gui linux-x64; expect_rc "workflow package step: the GUI package needs no web UI" 0 $?
+for rid in linux-arm linux-arm64 linux-x64 osx-arm64 osx-x64 win-arm64 win-x64 win-x86; do
+  pkg_contents gui "$rid"; expect_rc "workflow package step: the $rid GUI package with the web UI passes" 0 $?
+done
+for file in CampertronWeb.dll Microsoft.AspNetCore.dll Microsoft.AspNetCore.Server.Kestrel.Core.dll; do
+  pkg_contents gui linux-arm "$file"; rc=$?
+  { [ "$rc" -ne 0 ] && grep -q "^::error::linux-arm gui package is missing $file (the web UI)" "$work/step.txt"; }
+  expect_rc "workflow package step: a GUI package without $file fails (also linux-arm, which no job runs)" 0 $?
+done
+pkg_contents console linux-x64 Microsoft.AspNetCore.Server.Kestrel.Core.dll; expect_rc "workflow package step: a console package without Kestrel's server fails" nonzero $?
+for app in console gui; do
+  pkg_contents "$app" win-x64 framework; rc=$?
+  { [ "$rc" -ne 0 ] && grep -q "^::error::win-x64 $app package does not bundle the ASP.NET Core framework (the web UI)" "$work/step.txt"; }
+  expect_rc "workflow package step: a $app package whose runtimeconfig bundles no ASP.NET Core framework fails" 0 $?
+done
 rm -rf "$work/ws/publish"
 
 # --- release.yml: the pull-request dry run's release inputs (open question #53, D105). A pull request that changes a

@@ -23,8 +23,26 @@ namespace CampertronGUITests
         {
             "window-opened", "native-handle", "ready", "config-path", "rendered-frame", "navigation", "parks", "states",
             "window-size", "render-scaling", "theme", "theme-probe", "settings-probe", "settings-tab", "system-tab", "search-probe", "searches-tab",
-            "filter-probe", "results-tab", "run-probe", "monitoring-tab", "guided-setup", "close-requested", "closing", "shutdown", "result",
+            "filter-probe", "results-tab", "run-probe", "monitoring-tab", "guided-setup", "web-start", "web-ready", "web-health", "web-stop", "web-released",
+            "close-requested", "closing", "web-secrets", "shutdown", "result",
         };
+
+        // v0.7.0's PR E: a run that starts the web interface creates the web UI's keys in the fixture's settings folder, as every start of it
+        // does; removed after each test that made them (the fixture is shared)
+        private bool _KeysBefore;
+        private static string KeysFolder => Path.Join(GuiTestEnvironment.ConfigPath, "Web.keys");
+
+        [SetUp]
+        public void NoteKeys() => _KeysBefore = Directory.Exists(KeysFolder);
+
+        [TearDown]
+        public void RemoveKeys()
+        {
+            if (!_KeysBefore && Directory.Exists(KeysFolder))
+            {
+                Directory.Delete(KeysFolder, true);
+            }
+        }
 
         private sealed class Harness
         {
@@ -38,10 +56,14 @@ namespace CampertronGUITests
             public bool Closed;
 
             public Harness(Func<CampertronInternalConfig>? Loader = null, Func<TopLevel, IPlatformHandle?>? Handle = null,
-                Action<TopLevel, Action>? Frame = null, double TimeoutSeconds = 30)
+                Action<TopLevel, Action>? Frame = null, double TimeoutSeconds = 30, Func<int>? WebPort = null)
             {
                 Smoke = new SmokeTest(Out, Err, TimeSpan.FromSeconds(TimeoutSeconds), Code => Interlocked.Exchange(ref _Aborted, Code),
-                    Handle ?? (_ => new PlatformHandle(new IntPtr(0x2a), "TEST")), Frame ?? SmokeTest.WaitForRenderedFrame);
+                    Handle ?? (_ => new PlatformHandle(new IntPtr(0x2a), "TEST")), Frame ?? SmokeTest.WaitForRenderedFrame)
+                {
+                    WebPort = WebPort ?? WebInterfaceProbe.FreeLoopbackPort,
+                    Written = () => Out.ToString() + Err.ToString(),
+                };
                 ViewModel = Loader == null ? new MainWindowViewModel() : new MainWindowViewModel(Loader);
                 Window = new MainWindow { DataContext = ViewModel };
                 Window.Closed += (_, _) => Closed = true;
@@ -161,6 +183,29 @@ namespace CampertronGUITests
             Assert.That(Run.Value("guided-setup"), Is.EqualTo("yes led=yes step=method state=unconfigured methods=email,ntfy continue=bound"));
             Assert.That(Run.ViewModel.GuidedSetup!.Method, Is.Null, "nothing was chosen");
             Assert.That(Run.ViewModel.GuidedSetup.IsDetached, Is.True, "the close detached the guided setup");
+            // v0.7.0's PR E (D199): the application's web interface started by the card's Start on this computer only at a free port, its
+            // address, its setup code on the screen and the browser asked once after it listened (the probe's launcher: nothing opened), the
+            // health answer on both loopback addresses, a page led to the setup and another host name refused, then the card's Stop, the
+            // port released on both addresses, nothing started again, and the output without the setup code, a key or a key's path
+            string Runtime = "rid=" + System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier + " arch=" + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
+            Assert.That(Run.Value("web-start"), Does.Match("^running " + System.Text.RegularExpressions.Regex.Escape(Runtime) + " listen=this-computer port=[1-9][0-9]{3,4} starts=1$"));
+            string Port = System.Text.RegularExpressions.Regex.Match(Run.Value("web-start"), " port=([0-9]+) ").Groups[1].Value;
+            Assert.That(int.Parse(Port, System.Globalization.CultureInfo.InvariantCulture), Is.InRange(1024, 65535));
+            Assert.That(Run.Value("web-ready"), Is.EqualTo("yes address=http://127.0.0.1:" + Port + "/ setup-code=on-screen browser=asked-once-after-ready,not-opened"));
+            Assert.That(Run.Value("web-health"), Is.EqualTo("ok ipv4=200 ipv6=200 body=ok pages=setup host-check=400 session-cookies=none"));
+            Assert.That(Run.Value("web-stop"), Is.EqualTo("stopped state=Stopped address=none setup-code=cleared listen=this-computer starts=1"));
+            Assert.That(Run.Value("web-released"), Is.EqualTo("yes ipv4=refused ipv6=refused restart=none"));
+            Assert.That(Run.Value("web-secrets"), Is.EqualTo("none setup-code=absent keys=absent paths=absent"));
+            DesktopWebHost Web = Run.ViewModel.WebHost!;
+            Assert.That((Web.State, Web.IsOn, Web.Starts, Web.Address, Web.SetupCode), Is.EqualTo((CampertronWeb.WebInterfaceState.Stopped, false, 1, (Uri?)null, (string?)null)));
+            Assert.That(Run.ViewModel.SystemSettings.WebInterface!.BrowserOpenings, Is.EqualTo(1), "the card asked for the browser once, after the start");
+            Assert.That(Run.ViewModel.SystemSettings.WebInterface.BrowserWarning, Is.Null, "the probe's launcher answered; no browser was opened");
+            Assert.That(WebInterfaceProbe.Connect(System.Net.IPAddress.Loopback, int.Parse(Port, System.Globalization.CultureInfo.InvariantCulture)), Is.EqualTo("refused"));
+            Assert.That(Directory.Exists(KeysFolder), Is.True, "the web interface's start made its keys, as every start does");
+            Assert.That(File.Exists(Path.Join(GuiTestEnvironment.ConfigPath, "Web.password")) || File.Exists(Path.Join(GuiTestEnvironment.ConfigPath, "Web.yaml")), Is.False,
+                "no password and no Web.yaml written");
+            Assert.That(Run.Out.ToString(), Does.Not.Match("[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTVWXYZ23456789]{4}"),
+                "no setup code in the report");
             Assert.That(Run.Value("close-requested"), Is.EqualTo("yes"));
             Assert.That(Run.Value("closing"), Is.EqualTo("programmatic=yes reason=WindowClosing"));
             Assert.That(Run.Value("shutdown"), Is.EqualTo("clean exit-code=0"));
@@ -288,6 +333,103 @@ namespace CampertronGUITests
                 .SelectMany(T => T.GetMethods(Declared)).SelectMany(ReferencedMembers).ToList();
             Assert.That(FromLambdas, Does.Not.Contain(UiThread));
             Assert.That(ReferencedMembers(typeof(SmokeTest).GetMethod(nameof(SmokeTest.Fail))!), Does.Contain("Avalonia.Threading.Dispatcher::Post"), "Fail posts to the captured dispatcher");
+        }
+
+        // v0.7.0's PR E: a port another program holds fails the web interface's start in the hosted web UI's fixed words; the probe
+        // reports where it stopped, nothing listens after it and the window closes (no question about a web interface that runs)
+        [AvaloniaTest]
+        public void WebInterface_AtAPortInUse_FailsTheStart_AndTheWindowCloses()
+        {
+            var Held = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            Held.Start();
+            try
+            {
+                int Port = ((System.Net.IPEndPoint)Held.LocalEndpoint).Port;
+                var Run = new Harness(WebPort: () => Port);
+                Run.PumpUntil(() => Run.Closed, 30000);
+
+                Assert.That(Run.Closed, Is.True, "the window closed after the failed start");
+                Assert.That(Run.Smoke.Finish(0), Is.EqualTo(SmokeTest.FailExitCode));
+                Assert.That(Run.Value("web-start"), Does.Match("^failed rid=[a-z0-9-]+ arch=[A-Za-z0-9]+ port=" + Port + "$"));
+                Assert.That(Run.Err.ToString(), Does.Contain("the web interface probe failed: the web interface did not start: ").And.Contain("port " + Port));
+                Assert.That(Run.Err.ToString(), Does.Not.Contain("Exception").And.Not.Contain(GuiTestEnvironment.Root));
+                Assert.That(Run.Lines.Any(l => l.StartsWith("SMOKE web-ready=") || l.StartsWith("SMOKE close-requested=") || l.StartsWith("SMOKE web-secrets=")), Is.False);
+                Assert.That(Run.Value("result"), Is.EqualTo("fail"));
+                Assert.That(Run.ViewModel.WebHost!.IsOn, Is.False);
+            }
+            finally
+            {
+                Held.Stop();
+            }
+        }
+
+        // v0.7.0's PR E: a setup code in the process's output fails web-secrets, which names the finding and never the code
+        [AvaloniaTest]
+        public void WebSecrets_ASetupCodeInTheOutput_Fails_WithoutShowingIt()
+        {
+            var Run = new Harness();
+            Run.PumpUntil(() => Run.ViewModel.WebHost?.SetupCode != null, 30000);
+            string Code = Run.ViewModel.WebHost!.SetupCode!;
+            Run.Out.WriteLine("a leak: " + Code);
+            Run.PumpUntil(() => Run.Closed, 30000);
+
+            Assert.That(Run.Smoke.Finish(0), Is.EqualTo(SmokeTest.FailExitCode));
+            Assert.That(Run.Value("web-secrets"), Is.EqualTo("found setup-code=present keys=absent paths=absent"));
+            Assert.That(Run.Err.ToString(), Does.Contain("the output holds a secret of the web interface").And.Not.Contain(Code));
+            Assert.That(Run.Value("result"), Is.EqualTo("fail"));
+            Assert.That(Run.Lines.Any(l => l.StartsWith("SMOKE shutdown=")), Is.False);
+        }
+
+        // v0.7.0's PR E: the port the release's smoke test starts at is free on both loopback addresses, from 1024 up
+        [Test]
+        public void FreeLoopbackPort_IsFreeOnBothLoopbackAddresses()
+        {
+            int Port = WebInterfaceProbe.FreeLoopbackPort();
+            Assert.That(Port, Is.InRange(1024, 65535));
+            var V4 = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, Port);
+            var V6 = new System.Net.Sockets.TcpListener(System.Net.IPAddress.IPv6Loopback, Port);
+            V4.Start();
+            V6.Start();
+            V6.Stop();
+            V4.Stop();
+            Assert.That(WebInterfaceProbe.Connect(System.Net.IPAddress.Loopback, Port), Is.EqualTo("refused"));
+        }
+
+        // v0.7.0's PR E: the smoke test's console writes both streams on as before and keeps what they were given for web-secrets
+        [Test]
+        public void SmokeConsole_WritesBothStreamsOn_AndRecordsThem()
+        {
+            TextWriter Out = Console.Out, Error = Console.Error;
+            var To = new StringWriter();
+            var ErrorTo = new StringWriter();
+            Console.SetOut(To);
+            Console.SetError(ErrorTo);
+            try
+            {
+                SmokeConsole Recorded = SmokeConsole.Install();
+                Console.Out.WriteLine("SMOKE startup=one");
+                Console.Error.Write('x');
+                Console.Error.Write(new[] { 'a', 'b', 'c' }, 1, 2);
+                Assert.That(To.ToString(), Is.EqualTo("SMOKE startup=one" + Environment.NewLine));
+                Assert.That(ErrorTo.ToString(), Is.EqualTo("xbc"));
+                Assert.That(Recorded.Text(), Is.EqualTo("SMOKE startup=one" + Environment.NewLine + "xbc"));
+            }
+            finally
+            {
+                Console.SetOut(Out);
+                Console.SetError(Error);
+            }
+        }
+
+        // v0.7.0's PR E: the answers a running web UI gives a stranger, read without a proxy, a redirect or a name; a closed port answers
+        // nothing (no web UI runs here)
+        [Test]
+        public void Answers_WithoutAWebUi_AreUnreachable_AndFailTheLine()
+        {
+            int Port = WebInterfaceProbe.FreeLoopbackPort();
+            (bool Passed, string Line) = WebInterfaceProbe.Answers(Port);
+            Assert.That(Passed, Is.False);
+            Assert.That(Line, Is.EqualTo("failed ipv4=unreachable ipv6=unreachable body=other pages=open-unreachable host-check=unreachable session-cookies=none"));
         }
 
         [AvaloniaTest]
