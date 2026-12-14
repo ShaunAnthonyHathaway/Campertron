@@ -199,7 +199,8 @@ namespace CampertronGUITests
             Assert.That(Headers(Tabs(Window)), Is.EqualTo(AllTabs), "no top-level tab for the transfer");
             Assert.That(Headers(SettingsTabs(Window)), Is.EqualTo(SettingsTabHeaders));
             StackPanel Column = Named<SystemSettingsView>(Window, "SystemSettingsContent").FindControl<StackPanel>("SystemColumn")!;
-            Assert.That(Column.Children.OfType<Panel>().Select(P => P.Children.Single().Name), Is.EqualTo(new[] { "CurrentConfigurationContent", "CampgroundDataContent", "TransferContent" }));
+            // (since v0.7.0's PR C, D197, the web interface's card follows it)
+            Assert.That(Column.Children.OfType<Panel>().Select(P => P.Children.Single().Name), Is.EqualTo(new[] { "CurrentConfigurationContent", "CampgroundDataContent", "TransferContent", "WebInterfaceContent" }));
             Assert.That(CardView(Window).IsEffectivelyVisible, Is.True);
             Assert.That(InCard<TextBlock>(Window, "TransferHeading").Text, Is.EqualTo(W.Heading));
             Assert.That(InCard<TextBlock>(Window, "TransferDescription").Text, Is.EqualTo(W.Description));
@@ -1217,8 +1218,10 @@ namespace CampertronGUITests
             Assert.That(Pending.Wait(Long), Is.True, "Program.Main's wait ends when the write has");
             Assert.That(TransferPackageReader.Open(File.ReadAllBytes(Package())).Package, Is.Not.Null, "written and verified, not abandoned");
 
-            // Program.Main waits for the step after the window closed, after the monitoring's stop (ER-06)
-            List<string> Main = ReferencedMembers(typeof(Program).GetMethod("Main", BindingFlags.Static | BindingFlags.Public)!);
+            // Program.Main waits for the step after the window closed, after the monitoring's stop (ER-06); since v0.7.0's PR C in Program.Run,
+            // which Main calls (the GUI tests' SIGTERM probe runs it on the headless platform)
+            Assert.That(ReferencedMembers(typeof(Program).GetMethod("Main", BindingFlags.Static | BindingFlags.Public)!), Does.Contain("Campertron.Program::Run"));
+            List<string> Main = ReferencedMembers(typeof(Program).GetMethod("Run", BindingFlags.Static | BindingFlags.NonPublic)!);
             int Stop = Main.IndexOf("Campertron.App::StopMonitoring");
             int Wait = Main.IndexOf("Campertron.App::WaitForPendingTransfer");
             Assert.That((Stop >= 0, Wait > Stop), Is.EqualTo((true, true)), string.Join(", ", Main));

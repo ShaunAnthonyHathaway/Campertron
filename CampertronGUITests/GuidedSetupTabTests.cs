@@ -929,8 +929,10 @@ namespace CampertronGUITests
                 || M.StartsWith("System.IO.File", StringComparison.Ordinal) || M.StartsWith("System.IO.Directory", StringComparison.Ordinal)
                 || M.StartsWith("System.IO.FileStream", StringComparison.Ordinal)), Is.Empty, "no writer, file access, refresh, search, send, monitoring engine or web page of its own");
             Assert.That(ReferencedMembers(typeof(GuidedSetupViewModel)).Select(R => R.Assembly?.GetName().Name).Distinct(), Has.None.EqualTo("CampertronWeb"));
-            Assert.That(typeof(GuidedSetupViewModel).Assembly.GetReferencedAssemblies().Select(A => A.Name), Has.None.EqualTo("CampertronWeb").And.None.StartWith("Microsoft.AspNetCore"),
-                "no web host or page in the desktop GUI");
+            // (since v0.7.0's PR C, D197, the desktop GUI hosts the web UI through CampertronWeb's façade, DesktopWebHost's alone: never a page
+            // or ASP.NET Core of its own; WebInterfaceTests read the rest)
+            Assert.That(typeof(GuidedSetupViewModel).Assembly.GetReferencedAssemblies().Select(A => A.Name), Has.None.StartWith("Microsoft.AspNetCore"),
+                "no web host or page of the desktop GUI's own");
             // the one Start is the controller's Act, for the moment the done step showed
             List<string> Start = ReferencedMembers(typeof(GuidedSetupViewModel).GetMethod("StartMonitoring", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!);
             Assert.That(Start, Does.Contain("CampertronLibrary.function.Forms.MonitoringController::Act"));

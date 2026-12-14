@@ -23,6 +23,7 @@ namespace Campertron.ViewModels
         private CurrentConfigurationViewModel? _Configuration;
         private CampgroundDataViewModel? _CampgroundData;
         private TransferViewModel? _Transfer;
+        private WebInterfaceViewModel? _WebInterface;
 
         internal SystemSettingsViewModel(ThemePreferenceStore Store, ThemeLoad Loaded, Action<ThemeChoice> Apply, Func<ThemeVariant?> Actual)
         {
@@ -85,6 +86,19 @@ namespace Campertron.ViewModels
             }
         }
         public bool HasTransfer => Transfer != null;
+
+        // Web interface (v0.7.0's PR C, D195 M2, D197): the desktop-only card of the web interface the application hosts; null until the
+        // startup has succeeded (MainWindowViewModel sets it then, with the startup's folders). Showing it starts nothing
+        public WebInterfaceViewModel? WebInterface
+        {
+            get => _WebInterface;
+            internal set
+            {
+                this.RaiseAndSetIfChanged(ref _WebInterface, value);
+                this.RaisePropertyChanged(nameof(HasWebInterface));
+            }
+        }
+        public bool HasWebInterface => WebInterface != null;
 
         // where the theme of the start came from (the smoke test reports it)
         internal ThemePreferenceSource StartSource { get; }

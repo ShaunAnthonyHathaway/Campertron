@@ -106,6 +106,8 @@ namespace CampertronGUITests
                 {
                     ViewModel.MonitoringTab?.Detach();
                 }
+                // v0.7.0's PR C: nor a web interface (its listener would outlive the test)
+                ViewModel.WebHost?.BeginShutdown().Wait(Long);
                 ViewModel.Monitoring?.BeginShutdown().Wait(Long);
             }
             Shown.Clear();
@@ -175,12 +177,13 @@ namespace CampertronGUITests
         };
 
         // the real window with these folders; Results and refresh seams of the test's (the Results tab's ticker is the test's)
+        // (since v0.7.0's PR C also the web interface's seams: by default the window's launcher, which a GUI test forbids)
         internal (MainWindow Window, MainWindowViewModel ViewModel) ShowWindow(ResultsSeams? Results = null, RefreshSeams? Refresh = null, RestartHandoff? Arrival = null,
-            SystemSettingsViewModel? System = null, TransferSeams? Transfer = null)
+            SystemSettingsViewModel? System = null, TransferSeams? Transfer = null, DesktopWebHostSeams? Web = null)
         {
             File.Copy(GuiTestEnvironment.DbFile, Folders.In("RecreationDotOrg.db"), overwrite: true);
             var ViewModel = new MainWindowViewModel(() => new CampertronInternalConfig { ConfigPath = Folders.Config, CachePath = Folders.Cache },
-                Results ?? new ResultsSeams { Delay = Timers.Once, Ticker = Timers.Every, Time = Time }, System, Refresh, MonitoringSeams(), Transfer) { Arrival = Arrival };
+                Results ?? new ResultsSeams { Delay = Timers.Once, Ticker = Timers.Every, Time = Time }, System, Refresh, MonitoringSeams(), Transfer, Web) { Arrival = Arrival };
             var (Window, _) = ShowMainWindow(ViewModel);
             WaitForState(ViewModel, StartupState.Ready);
             Shown.Add((Window, ViewModel));

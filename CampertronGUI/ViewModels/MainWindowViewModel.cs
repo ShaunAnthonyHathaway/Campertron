@@ -25,6 +25,7 @@ namespace Campertron.ViewModels
         private readonly RefreshSeams? _RefreshSeams;
         private readonly DesktopMonitoringSeams _MonitoringSeams;
         private readonly TransferSeams? _TransferSeams;
+        private readonly DesktopWebHostSeams _WebSeams;
         private int _Attempt;
         private bool _Detached;
         // the UI thread's dispatcher, captured by Begin on the UI thread; the monitoring's posts (v0.4.0's phase 4) use it too
@@ -61,20 +62,25 @@ namespace Campertron.ViewModels
         // application's, which App prepared with the saved theme before the window was created. They also replace the
         // campground data refresh's seams (V011-1); production uses the library's RidbRefreshService. And the monitoring's
         // (v0.4.0's phase 4): its clock, its wait, the campground data's preparation and the Monitoring tab's timer.
+        // Since v0.7.0's PR C also the web interface's (DesktopWebHostSeams: the hosted web UI of a start, the browser, the timer).
         internal MainWindowViewModel(Func<CampertronInternalConfig> LoadConfig, ResultsSeams? ResultsSeams, SystemSettingsViewModel? SystemSettings,
-            RefreshSeams? RefreshSeams = null, DesktopMonitoringSeams? MonitoringSeams = null, TransferSeams? TransferSeams = null)
+            RefreshSeams? RefreshSeams = null, DesktopMonitoringSeams? MonitoringSeams = null, TransferSeams? TransferSeams = null, DesktopWebHostSeams? WebSeams = null)
         {
             _LoadConfig = LoadConfig;
             _ResultsSeams = ResultsSeams;
             _RefreshSeams = RefreshSeams;
             _MonitoringSeams = MonitoringSeams ?? new DesktopMonitoringSeams();
             _TransferSeams = TransferSeams;
+            _WebSeams = WebSeams ?? new DesktopWebHostSeams();
             StartupRefresh = new StartupRefreshViewModel(RefreshSeams ?? new RefreshSeams());
             KeepOpenCommand = new RelayCommand(KeepOpen, () => IsConfirmingClose && !IsStoppingForClose);
             StopAndCloseCommand = new RelayCommand(StopAndClose, () => IsConfirmingClose && !IsStoppingForClose);
             // since v0.4.0's phase 22b (D151): the close while Beam is on asks first, before the monitoring's question
             KeepBeamOpenCommand = new RelayCommand(KeepBeamOpen, () => IsConfirmingBeamClose);
             StopBeamAndCloseCommand = new RelayCommand(StopBeamAndClose, () => IsConfirmingBeamClose);
+            // since v0.7.0's PR C (D195 M5): the close while the web interface is on asks after Beam's question, before the monitoring's
+            KeepWebOpenCommand = new RelayCommand(KeepWebOpen, () => IsConfirmingWebClose && !IsStoppingWebForClose);
+            StopWebAndCloseCommand = new RelayCommand(StopWebAndClose, () => IsConfirmingWebClose && !IsStoppingWebForClose);
             this.SystemSettings = SystemSettings ?? ApplicationSystemSettings();
             // D62: an automatic restart would lose unsaved edits of the settings or search files, so it doesn't happen then
             RestartHooks = new RestartHooks
@@ -84,7 +90,9 @@ namespace Campertron.ViewModels
                 // own question understands it (BeamHoldsClose: a receiver, a send, settings that arrived), while an export's
                 // write or an import's apply runs, and while the window asks about its close or closes
                 HoldsRestart = () => this.SystemSettings.Transfer?.BeamHoldsClose == true || this.SystemSettings.Transfer?.IsWriting == true
-                    || IsAskingAboutClose || IsStoppingForClose || _CloseAllowed,
+                    || IsAskingAboutClose || IsStoppingForClose || IsStoppingWebForClose || _CloseAllowed,
+                // v0.7.0's PR C (D195 M5): while the web interface is on, the restart after a refresh is skipped (never waited for)
+                WebInterfaceOn = () => _WebHost?.IsOn == true,
             };
         }
 
@@ -164,6 +172,17 @@ namespace Campertron.ViewModels
         // the stop the window's close began (Program.Main waits for it), or null
         internal Task? PendingMonitoringStop => _Monitoring?.Stopping;
 
+        // ---- the web interface the application hosts (v0.7.0's PR C; D195 M1 to M5, M7; D197; business-rules-gui §52) ----
+
+        // The web interface of this process (DesktopWebHost: CampertronWeb's WebInterfaceHost for each start), made once the startup has
+        // prepared the settings and cache folders, with the application's monitoring lent to it; its card is Settings > System > Web
+        // interface. Null until the startup succeeded. Nothing starts it but the card's Start
+        private DesktopWebHost? _WebHost;
+        internal DesktopWebHost? WebHost => _WebHost;
+
+        // the window's launcher (Avalonia's ILauncher), which MainWindow gives; the browser opens only through it or the seams' own
+        internal Func<Uri, Task<bool>>? WindowLauncher { get; set; }
+
         // ---- the window's close while the monitoring is on (D115) ----
 
         private bool _CloseAllowed;
@@ -201,6 +220,18 @@ namespace Campertron.ViewModels
                 IsConfirmingBeamClose = true;
                 return true;
             }
+            // v0.7.0's PR C (D195 M5): the web interface that is on (starting, running or stopping), asked after Beam's question and
+            // before the monitoring's: Keep Campertron open (the default) or Stop the web interface and close; a close while that stop
+            // goes on waits for it
+            if (IsStoppingWebForClose)
+            {
+                return true;
+            }
+            if (IsConfirmingWebClose || _WebHost?.IsOn == true)
+            {
+                IsConfirmingWebClose = true;
+                return true;
+            }
             if (_Monitoring == null || SystemSettings.CampgroundData?.IsRestarting == true || !_Monitoring.Controller.View().IsActive)
             {
                 return false;
@@ -236,7 +267,82 @@ namespace Campertron.ViewModels
         }
 
         // one of the close's questions is shown: the tabs can't be used meanwhile
-        public bool IsAskingAboutClose => IsConfirmingClose || IsConfirmingBeamClose;
+        public bool IsAskingAboutClose => IsConfirmingClose || IsConfirmingBeamClose || IsConfirmingWebClose;
+
+        private bool _IsConfirmingWebClose;
+        // since v0.7.0's PR C (D195 M5): the close's question while the web interface is on (the window shows it; the tabs wait)
+        public bool IsConfirmingWebClose
+        {
+            get => _IsConfirmingWebClose;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _IsConfirmingWebClose, value);
+                this.RaisePropertyChanged(nameof(IsAskingAboutClose));
+                RefreshCloseCommands();
+                SystemSettings.WebInterface?.FactsChanged();
+            }
+        }
+
+        private bool _IsStoppingWebForClose;
+        // the web interface is being stopped for the close: the question says so, and the next question or the close follows its stop
+        public bool IsStoppingWebForClose
+        {
+            get => _IsStoppingWebForClose;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _IsStoppingWebForClose, value);
+                RefreshCloseCommands();
+            }
+        }
+
+        public RelayCommand KeepWebOpenCommand { get; }
+        public RelayCommand StopWebAndCloseCommand { get; }
+
+        // Keep Campertron open (or Escape): the question closes; the web interface stays on
+        public void KeepWebOpen()
+        {
+            if (!IsConfirmingWebClose || IsStoppingWebForClose)
+            {
+                return;
+            }
+            IsConfirmingWebClose = false;
+        }
+
+        // Stop the web interface and close: the web interface stops (on its own thread, while the question says so: bounded by its own
+        // bounds, but a refresh's installation or an import's apply it runs finishes first), then the monitoring's question if the
+        // monitoring is on, else the window closes. Once; a second request changes nothing. Its Stop, not the application's end: a
+        // Keep Campertron open at the monitoring's question leaves a card that can start it again (Detach ends it for good)
+        public void StopWebAndClose()
+        {
+            if (!IsConfirmingWebClose || IsStoppingWebForClose || _WebHost == null)
+            {
+                return;
+            }
+            IsStoppingWebForClose = true;
+            Dispatcher Ui = _Ui!;
+            _WebHost.Stop().ContinueWith(_ => Ui.Post(() =>
+            {
+                IsStoppingWebForClose = false;
+                //the next question, or the close, before this one goes: the window keeps the focus the close began with
+                AskAboutMonitoringOrClose(() => IsConfirmingWebClose = false);
+            }), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+
+        // after Beam's or the web interface's question: the monitoring's question if it is on, else the close goes on. Then (Leave)
+        // the question that led here closes
+        private void AskAboutMonitoringOrClose(Action? Leave = null)
+        {
+            if (_Monitoring != null && SystemSettings.CampgroundData?.IsRestarting != true && _Monitoring.Controller.View().IsActive)
+            {
+                CloseStateText = DesktopMonitoringWording.StateText(_Monitoring.Controller.View());
+                IsConfirmingClose = true;
+                Leave?.Invoke();
+                return;
+            }
+            _CloseAllowed = true;
+            Leave?.Invoke();
+            CloseAllowed?.Invoke();
+        }
 
         public RelayCommand KeepBeamOpenCommand { get; }
         public RelayCommand StopBeamAndCloseCommand { get; }
@@ -257,15 +363,16 @@ namespace Campertron.ViewModels
                 return;
             }
             SystemSettings.Transfer?.StopBeamForClose();
-            IsConfirmingBeamClose = false;
-            if (_Monitoring != null && SystemSettings.CampgroundData?.IsRestarting != true && _Monitoring.Controller.View().IsActive)
+            // since v0.7.0's PR C (D195 M5): the web interface's question next, if it is on (shown before Beam's goes: the window keeps
+            // the focus the close began with)
+            if (_WebHost?.IsOn == true)
             {
-                CloseStateText = DesktopMonitoringWording.StateText(_Monitoring.Controller.View());
-                IsConfirmingClose = true;
+                IsConfirmingWebClose = true;
+                IsConfirmingBeamClose = false;
                 return;
             }
-            _CloseAllowed = true;
-            CloseAllowed?.Invoke();
+            IsConfirmingBeamClose = false;
+            AskAboutMonitoringOrClose();
         }
 
         private bool _IsStoppingForClose;
@@ -326,6 +433,8 @@ namespace Campertron.ViewModels
             StopAndCloseCommand.Refresh();
             KeepBeamOpenCommand?.Refresh();
             StopBeamAndCloseCommand?.Refresh();
+            KeepWebOpenCommand?.Refresh();
+            StopWebAndCloseCommand?.Refresh();
         }
 
         // Settings > System (decision D50): the GUI's theme. Unlike the other tabs it reads no settings file and no
@@ -509,8 +618,27 @@ namespace Campertron.ViewModels
             MonitoringTab?.Detach();
             GuidedSetup?.Detach();
             SystemSettings.Transfer?.Detach();
-            _Monitoring?.BeginShutdown();
+            // since v0.7.0's PR C (D195 M5): the web interface stops first (its stop is the application's, bounded by its own bounds), and
+            // the monitoring's stop begins once it has stopped, so the web interface never acts on a monitoring that is shutting down;
+            // without a web interface that is on, at once, as before. Program.Main waits for both
+            SystemSettings.WebInterface?.Detach();
+            Task WebStopped = _WebHost?.BeginShutdown() ?? Task.CompletedTask;
+            DesktopMonitoring? Monitoring = _Monitoring;
+            if (Monitoring != null)
+            {
+                if (WebStopped.IsCompleted)
+                {
+                    Monitoring.BeginShutdown();
+                }
+                else
+                {
+                    WebStopped.ContinueWith(_ => Monitoring.BeginShutdown(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+                }
+            }
         }
+
+        // the stop of the web interface the window's close began (Program.Main waits for it), or null
+        internal Task? PendingWebStop => _WebHost?.Stopping;
 
         // The latest step of Settings > System's Export and Import (v0.4.0's phase 18): Program.Main waits for it after the window
         // closed, so a package's write or an import's apply ends written, or applied or rolled back. It never faults.
@@ -654,6 +782,24 @@ namespace Campertron.ViewModels
                 Data.Show();
             };
             SystemSettings.Transfer = Card;
+            // v0.7.0's PR C (D195 M1 to M5, D197): the web interface the application hosts, with the startup's folders and the application's
+            // monitoring and hold lent to it; its callbacks reach this, the UI, thread through its dispatcher (captured here). A refresh
+            // the web interface started that installed data is said on the campground data card; no start while the restart is under way
+            _WebHost = new DesktopWebHost(LoadedConfigPath, Config.CachePath, _Monitoring.Lent, Job => Ui.Post(Job), _WebSeams);
+            _WebHost.Refreshed += Data.RefreshedByWebInterface;
+            var Web = new WebInterfaceViewModel(_WebHost, new WebInterfaceFacts
+            {
+                IsRestarting = () => Data.IsRestarting,
+                WindowLauncher = () => WindowLauncher
+            });
+            Data.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(CampgroundDataViewModel.IsRestarting))
+                {
+                    Web.FactsChanged();
+                }
+            };
+            SystemSettings.WebInterface = Web;
             // D62 and D115: the process the automatic restart after a refresh started resumes the monitoring the old process's
             // refresh paused, once, as the controller resumes it after a refresh (a new start). Never on an ordinary start:
             // only a claimed and validated handoff says so, and it is never kept

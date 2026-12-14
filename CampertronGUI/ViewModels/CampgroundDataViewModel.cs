@@ -50,6 +50,10 @@ namespace Campertron.ViewModels
         // window's close question understands it (a receiver, a send, settings that arrived and were not imported or
         // discarded), an export's write or an import's apply runs, or the window is asking about its close or closing
         internal Func<bool> HoldsRestart { get; init; } = () => false;
+        // Since v0.7.0's PR C (D195 M5, D197): the web interface the application hosts is on (starting, running or stopping). The restart
+        // is then skipped, never waited for: the monitoring the refresh paused starts again, and the card says to restart Campertron;
+        // stopping the web interface later starts no restart
+        internal Func<bool> WebInterfaceOn { get; init; } = () => false;
     }
 
     internal readonly record struct RestartCapture(RestartWindow? Window, RestartTopTab Tab, RestartSettingsTab SettingsTab);
@@ -97,7 +101,7 @@ namespace Campertron.ViewModels
         // 4, with the monitoring
         public const string ConfirmationText = RefreshWording.ConfirmationBasics + " After a successful refresh Campertron restarts "
             + "automatically to load the new data and reopens at Settings > System, in the same place on the screen when the system allows it. If it can't "
-            + "restart, the new data stays installed and you can restart Campertron yourself. " + MonitoringPauseText;
+            + "restart, the new data stays installed and you can restart Campertron yourself; it doesn't restart while its web interface is on. " + MonitoringPauseText;
         internal const string MonitoringPauseText = "The monitoring, if it runs, pauses while the refresh runs: it starts again by itself when Campertron has "
             + "restarted, or when the refresh has finished if Campertron doesn't restart.";
         internal const string SearchRunningReason = RefreshWording.SearchRunningReason;
@@ -113,6 +117,11 @@ namespace Campertron.ViewModels
             + "needs your attention: a receiver is on, a send runs, or settings that arrived wait for you to look at them. Finish or stop Beam, and import or discard "
             + "what arrived (Settings > System > Export and Import); Campertron then restarts. Until then no search runs, and the monitoring, if the refresh paused "
             + "it, stays paused.";
+        // since v0.7.0's PR C (D195 M5): no restart while the web interface is on, and a refresh of the web interface's own
+        internal const string WebInterfaceOnText = "The campground data was refreshed. Campertron didn't restart automatically because its web interface is on: "
+            + "close Campertron and open it again to use the new data in this window and in the web interface.";
+        internal const string RefreshedByWebText = "The campground data was refreshed from the web interface. Close Campertron and open it again to use the new data "
+            + "in this window and in the web interface.";
         internal const string TimestampNote = " Campertron also couldn't record the date in General.yaml, so it may refresh again when it starts.";
         internal const string RestartedText = "The campground data was refreshed and Campertron restarted successfully.";
         internal const string RestartedWithoutTimestampText = "The campground data was refreshed and Campertron restarted successfully, but it couldn't record the date "
@@ -597,6 +606,13 @@ namespace Campertron.ViewModels
                 EndRestart(Op, new RestartAttempt(RestartAttemptStatus.Unavailable, "UnsavedChanges"), UnsavedChangesText + Note + " Elapsed " + ElapsedText + ".", RefreshResultKind.Warning);
                 return;
             }
+            // v0.7.0's PR C (D195 M5): the web interface is on, so no restart, now or later (also when the restart waited for Beam)
+            if (_Hooks.WebInterfaceOn())
+            {
+                EndWaiting();
+                EndRestart(Op, new RestartAttempt(RestartAttemptStatus.Unavailable, "WebInterfaceOn"), WebInterfaceOnText + Note + " Elapsed " + ElapsedText + ".", RefreshResultKind.Warning);
+                return;
+            }
             Action? Exit = _Seams.Exit ?? ApplicationExit();
             if (Exit == null)
             {
@@ -710,6 +726,26 @@ namespace Campertron.ViewModels
                 return () => Desktop.Shutdown(0);
             }
             return null;
+        }
+
+        // v0.7.0's PR C (D195 M5, D197): a refresh the web interface started has installed new data (on the UI thread). Nothing reloads
+        // here either: the date is read again (this card, the current configuration, the General editor) and, unless this card is running
+        // or following up a refresh of its own, its status says to restart Campertron. Nothing restarts by itself
+        internal void RefreshedByWebInterface()
+        {
+            if (_Detached)
+            {
+                return;
+            }
+            ReadLastRefreshed();
+            _Refreshed?.Invoke();
+            if (_Current == null && !FollowsUp)
+            {
+                ResultKind = RefreshResultKind.Warning;
+                NeedsManualRestart = true;
+                StatusText = RefreshedByWebText;
+            }
+            RefreshCommands();
         }
 
         // whether this result was shown in the window (Program.Main reports one that ended after the window closed)

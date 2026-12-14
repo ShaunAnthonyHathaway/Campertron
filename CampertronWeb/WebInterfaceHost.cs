@@ -44,15 +44,23 @@ namespace CampertronWeb
         // fixed words web mode writes to its console, never a request's text, a password, a code, a key or an exception's message.
         // Never the setup code (SetupCode alone). Optional: null drops them. On a request's thread; it must not throw or wait
         public Action<string>? Line { get; init; }
+        // Called once after each refresh of the campground data that this web UI started has installed new data (v0.7.0's PR C, D197):
+        // nothing in the process is reloaded, so the application tells its user that restarting Campertron uses the new data.
+        // Optional. On the refresh's thread; it must not throw or wait (it only hands the news on)
+        public Action? CampgroundDataRefreshed { get; init; }
         // tests only: the web UI's own seams (WebHostSettings), after the façade set them
         internal Action<WebHostSettings>? Configure { get; init; }
     }
 
-    // What only a hosted web UI has (WebHostSettings.Hosted): the monitoring it borrowed and where its setup code goes
+    // What only a hosted web UI has (WebHostSettings.Hosted): the monitoring it borrowed and where its setup code goes; since
+    // v0.7.0's PR C (D197) the application's hold after a block, lent with the monitoring, and its news of a refresh that installed data
     internal sealed class WebHostedParts
     {
         internal required MonitoringController Monitoring { get; init; }
         internal required Action<string> SetupCode { get; init; }
+        internal BlockHold? Hold { get; init; }
+        internal Action? HoldBegun { get; init; }
+        internal Action? Refreshed { get; init; }
     }
 
     // The lifetime of a web UI an application hosts in its own process (v0.7.0's PR B, D195 M1 point 2). The empty builder's own,
@@ -420,7 +428,14 @@ namespace CampertronWeb
                         Say(Detail);
                     }
                 },
-                Hosted = new WebHostedParts { Monitoring = _Options.Monitoring.Controller, SetupCode = _Options.SetupCode }
+                Hosted = new WebHostedParts
+                {
+                    Monitoring = _Options.Monitoring.Controller,
+                    SetupCode = _Options.SetupCode,
+                    Hold = _Options.Monitoring.Hold,
+                    HoldBegun = _Options.Monitoring.HoldBegun,
+                    Refreshed = _Options.CampgroundDataRefreshed
+                }
             };
             _Options.Configure?.Invoke(Settings);
             return Settings;

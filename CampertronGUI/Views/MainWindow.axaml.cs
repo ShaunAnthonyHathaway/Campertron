@@ -53,6 +53,8 @@ namespace Campertron.Views
             // v0.4.0's phase 4: Escape in the close confirmation is Keep Campertron open
             CloseConfirmation.AddHandler(KeyDownEvent, CloseConfirmationKeyDown, RoutingStrategies.Tunnel);
             BeamCloseConfirmation.AddHandler(KeyDownEvent, BeamCloseConfirmationKeyDown, RoutingStrategies.Tunnel);
+            // v0.7.0's PR C: and in the web interface's, Keep Campertron open too
+            WebCloseConfirmation.AddHandler(KeyDownEvent, WebCloseConfirmationKeyDown, RoutingStrategies.Tunnel);
             // D62: the window's normal bounds, kept in memory only, for an automatic restart after a refresh (Avalonia reports
             // no restore bounds of a maximized window); nothing is stored or reused by an ordinary start
             PositionChanged += (_, _) => RememberNormalBoundsSoon();
@@ -297,6 +299,7 @@ namespace Campertron.Views
                 _Observed.PropertyChanged -= ViewModel_PropertyChanged;
                 _Observed.RestartHooks.Capture = null;
                 _Observed.CloseAllowed -= CloseNow;
+                _Observed.WindowLauncher = null;
             }
             _Observed = DataContext as MainWindowViewModel;
             if (_Observed != null)
@@ -304,6 +307,9 @@ namespace Campertron.Views
                 _Observed.PropertyChanged += ViewModel_PropertyChanged;
                 _Observed.RestartHooks.Capture = CaptureForRestart;
                 _Observed.CloseAllowed += CloseNow;
+                // v0.7.0's PR C (D195): the web interface opens in the operating system's default browser through this window's launcher
+                // (Avalonia's ILauncher, never a shell), unless the seams give a launcher of their own
+                _Observed.WindowLauncher = LaunchWebInterface;
             }
             ObserveGuidedSetup(_Observed?.GuidedSetup);
         }
@@ -316,7 +322,8 @@ namespace Campertron.Views
             {
                 if (_Observed.IsConfirmingClose)
                 {
-                    _FocusBeforeClose = FocusManager?.GetFocusedElement();
+                    // (since v0.7.0's PR C: after the web interface's question, the focus the close began with is kept)
+                    _FocusBeforeClose = _Observed.IsConfirmingWebClose ? _FocusBeforeClose : FocusManager?.GetFocusedElement();
                     FocusLater(KeepOpenButton);
                 }
                 else if (!_Observed.CloseIsAllowed)
@@ -335,12 +342,33 @@ namespace Campertron.Views
                     _FocusBeforeClose = FocusManager?.GetFocusedElement();
                     FocusLater(KeepBeamOpenButton);
                 }
+                else if (!_Observed.CloseIsAllowed && !_Observed.IsConfirmingClose && !_Observed.IsConfirmingWebClose)
+                {
+                    IInputElement? Before = _FocusBeforeClose;
+                    _FocusBeforeClose = null;
+                    Dispatcher.UIThread.Post(() => Before?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+                }
+                return;
+            }
+            // v0.7.0's PR C (D195 M5): the web interface's close question too, its first choice Keep Campertron open
+            if (e.PropertyName == nameof(MainWindowViewModel.IsConfirmingWebClose) && _Observed != null)
+            {
+                if (_Observed.IsConfirmingWebClose)
+                {
+                    _FocusBeforeClose ??= FocusManager?.GetFocusedElement();
+                    FocusLater(KeepWebOpenButton);
+                }
                 else if (!_Observed.CloseIsAllowed && !_Observed.IsConfirmingClose)
                 {
                     IInputElement? Before = _FocusBeforeClose;
                     _FocusBeforeClose = null;
                     Dispatcher.UIThread.Post(() => Before?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
                 }
+                return;
+            }
+            if (e.PropertyName == nameof(MainWindowViewModel.IsStoppingWebForClose) && _Observed?.IsStoppingWebForClose == true)
+            {
+                FocusLater(WebCloseStoppingText);
                 return;
             }
             if (e.PropertyName == nameof(MainWindowViewModel.IsStoppingForClose) && _Observed?.IsStoppingForClose == true)
@@ -428,6 +456,27 @@ namespace Campertron.Views
                 _Observed.KeepBeamOpen();
                 e.Handled = true;
             }
+        }
+
+        private void WebCloseConfirmationKeyDown(object? Sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && _Observed?.IsConfirmingWebClose == true && !_Observed.IsStoppingWebForClose)
+            {
+                _Observed.KeepWebOpen();
+                e.Handled = true;
+            }
+        }
+
+        // v0.7.0's PR C: the web interface's address in the operating system's default browser, through this window's launcher. Never in
+        // the GUI tests (DesktopWebHost.LaunchForbidden: a real browser is never opened by a test, ER-51)
+        private async System.Threading.Tasks.Task<bool> LaunchWebInterface(Uri Address)
+        {
+            if (DesktopWebHost.LaunchForbidden)
+            {
+                throw new InvalidOperationException("Opening a browser is forbidden in the GUI tests.");
+            }
+            TopLevel? Top = GetTopLevel(this);
+            return Top != null && await Top.Launcher.LaunchUriAsync(Address);
         }
 
         private void CloseConfirmationKeyDown(object? Sender, KeyEventArgs e)

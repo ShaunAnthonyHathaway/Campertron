@@ -237,7 +237,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Row, Does.Contain("The Unraid template's Beam port is optional").And.Contain("supersedes D188 (12)'s required \"Beam receive port\"").And.Contain("[D194](history/decision-log-d181.md#d194)"));
             string D188 = Index.Split('\n').Single(L => L.StartsWith("| D188 |", StringComparison.Ordinal));
             Assert.That(D188, Does.Contain("| current (published, §HB; amends D148, D154, D187; (12) superseded by D194) | D189 (the Send step); D194 (the port optional) |"));
-            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D197").And.Contain("the decisions D1 to D196 and").And.Not.Contain("| D197 |"));
+            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D198").And.Contain("the decisions D1 to D197 and").And.Not.Contain("| D198 |"));
             string Log = Read("docs", "ai-context", "history", "decision-log-d181.md");
             Assert.That(Log.IndexOf("\n### D194\n", StringComparison.Ordinal), Is.GreaterThan(Log.IndexOf("\n### D193\n", StringComparison.Ordinal)), "D194's record after D193's");
             string Record194 = Log[Log.IndexOf("\n### D194\n", StringComparison.Ordinal)..];
@@ -364,15 +364,15 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHF_D194_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D196 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D197 and R1 to R8;")
                 .And.Contain("since D194 the optional Beam port, the phases passed, the submission, the listing and the completion; its evidence: records §GL, §GM, §HF | `unraid-ca-plan.md` |")
                 .And.Contain("§HF (the completion), §GK; decisions D59, D184, D187, D188, D194;")
-                .And.Contain("New records take the next free label: decisions D197, technical debt TD-91, open questions #68, validation records §HI, §HJ and so on (in `history/validation/hb_v0.6.1.md`,"));
+                .And.Contain("New records take the next free label: decisions D198, technical debt TD-91, open questions #68, validation records §HJ, §HK and so on (in `history/validation/hi_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HH in `validation/`").And.Contain("decisions D1 to D196 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HI, §HJ and so on; D197; R9; TD-91;")
-                .And.Contain("| D1 to D196, R1 to R8 |")
+            Assert.That(History, Does.Contain("§BA to §HI in `validation/`").And.Contain("decisions D1 to D197 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HJ, §HK and so on; D198; R9; TD-91;")
+                .And.Contain("| D1 to D197, R1 to R8 |")
                 .And.Contain("§HF (PR #255's completion and the Unraid Community Applications milestone's completion, with D194, 2026-12-13) follows §HE; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HI or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HJ or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
         }

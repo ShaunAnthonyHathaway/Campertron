@@ -236,6 +236,31 @@
 			</StackPanel>
 		</Border>
 	</Border>
+	<!--
+	  Since v0.7.0's PR C (D195 M5, D197): the user's close while the web interface Campertron hosts is on asks after Beam's question and
+	  before the monitoring's: Keep Campertron open (the default, Escape) or Stop the web interface and close, which stops it (off the UI
+	  thread, while the question says so) and then asks the monitoring's question below if the monitoring is on. Never for the automatic
+	  restart's or the operating system's end, which stop it without asking.
+	-->
+	<Border Name="WebCloseConfirmationScrim" Background="{DynamicResource SystemControlBackgroundAltMediumHighBrush}" IsVisible="{Binding IsConfirmingWebClose}">
+		<Border Name="WebCloseConfirmation" Classes="card notice" MaxWidth="560" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+			<StackPanel Spacing="12">
+				<TextBlock Name="WebCloseHeading" Classes="sectionHeading" Margin="0" Text="{x:Static app:DesktopWebWording.CloseHeading}"
+				           AutomationProperties.HeadingLevel="1" />
+				<TextBlock Name="WebCloseText" Classes="body" Text="{x:Static app:DesktopWebWording.CloseText}" />
+				<WrapPanel Name="WebCloseChoices" Orientation="Horizontal" IsVisible="{Binding !IsStoppingWebForClose}">
+					<Button Name="KeepWebOpenButton" Classes="accent" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.KeepOpenLabel}" Command="{Binding KeepWebOpenCommand}"
+					        AutomationProperties.HelpText="{x:Static app:DesktopWebWording.KeepOpenHelp}" />
+					<Button Name="StopWebAndCloseButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.StopAndCloseLabel}" Command="{Binding StopWebAndCloseCommand}"
+					        AutomationProperties.HelpText="{x:Static app:DesktopWebWording.StopAndCloseHelp}" />
+				</WrapPanel>
+				<StackPanel Name="WebCloseStopping" Spacing="6" IsVisible="{Binding IsStoppingWebForClose}">
+					<ProgressBar Name="WebCloseStoppingProgress" IsIndeterminate="True" AutomationProperties.Name="{x:Static app:DesktopWebWording.CloseStoppingText}" />
+					<TextBlock Name="WebCloseStoppingText" Classes="body" Focusable="True" Text="{x:Static app:DesktopWebWording.CloseStoppingText}" AutomationProperties.LiveSetting="Polite" />
+				</StackPanel>
+			</StackPanel>
+		</Border>
+	</Border>
 	<Border Name="CloseConfirmationScrim" Background="{DynamicResource SystemControlBackgroundAltMediumHighBrush}" IsVisible="{Binding IsConfirmingClose}">
 		<Border Name="CloseConfirmation" Classes="card notice" MaxWidth="560" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
 			<StackPanel Spacing="12">

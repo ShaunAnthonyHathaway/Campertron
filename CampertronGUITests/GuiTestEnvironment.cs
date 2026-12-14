@@ -91,6 +91,8 @@ namespace CampertronGUITests
             // D62: no GUI test may start a process; the automatic restart's production start then throws instead (the
             // tests give the restart seams of their own)
             Campertron.AutomaticRestart.StartForbidden = true;
+            // v0.7.0's PR C: no GUI test may open a browser; the window's launcher then throws instead (the tests give a launcher of their own)
+            Campertron.DesktopWebHost.LaunchForbidden = true;
             _OriginalXdgDataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
             // the root's random part in letters only (LettersOnly): the root is in every path a test's folder has, and a test that
             // checks the texts it shows for digits must see only the digits Campertron chose to show (TD-63)

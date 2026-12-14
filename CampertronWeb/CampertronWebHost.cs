@@ -149,7 +149,9 @@ namespace CampertronWeb
             //the campgrounds pages' reads (v0.3.0's PR 9, D99): the library's lookup queries, read-only
             Services.AddSingleton(new WebCampgrounds(Settings));
             //the results page's one run at a time in this web UI (v0.3.0's PR 7, D97)
-            var Runs = new WebResultsRuns(Settings.Results.Time);
+            //a hosted web UI's hold after a block is its application's, lent with the monitoring (v0.7.0's PR C, D197): one hold for both
+            //interfaces' searches and the monitoring
+            var Runs = Settings.Hosted?.Hold is CampertronLibrary.function.Forms.BlockHold Shared ? new WebResultsRuns(Shared, Settings.Hosted.HoldBegun) : new WebResultsRuns(Settings.Results.Time);
             Services.AddSingleton(Runs);
             var Workspaces = new WebSettingsWorkspaces(Settings, Sessions, CampgroundData, Runs);
             Services.AddSingleton(Workspaces);

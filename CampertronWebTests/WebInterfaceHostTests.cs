@@ -111,8 +111,9 @@ namespace CampertronWebTests
             internal string In(string Name) => Path.Join(Folder, Name);
 
             // a web UI of this application: on a port nothing listens on unless one is given
+            // (since v0.7.0's PR C: the application's hold after a block, lent with its monitoring, and its news of an installed refresh)
             internal WebInterfaceHost NewHost(IPAddress? Address = null, int? Port = null, string? SettingsFolder = null, Action<string>? SetupCode = null,
-                Action<string>? Line = null, Action<WebHostSettings>? More = null)
+                Action<string>? Line = null, Action<WebHostSettings>? More = null, BlockHold? Hold = null, Action? HoldBegun = null, Action? Refreshed = null)
             {
                 this.Port = Port ?? WebStartTests.FreePort();
                 Host = new WebInterfaceHost(new WebInterfaceOptions
@@ -121,9 +122,10 @@ namespace CampertronWebTests
                     CachePath = Cache,
                     Address = Address,
                     Port = this.Port,
-                    Monitoring = new BorrowedMonitoring(Controller),
+                    Monitoring = new BorrowedMonitoring(Controller, Hold, HoldBegun),
                     SetupCode = SetupCode ?? (Code => Codes.Enqueue(Code)),
                     Line = Line ?? (Text => Lines.Enqueue(Text)),
+                    CampgroundDataRefreshed = Refreshed,
                     Configure = Settings =>
                     {
                         Settings.UtcNow = () => Now;
@@ -138,9 +140,10 @@ namespace CampertronWebTests
                 return Host;
             }
 
-            internal async Task<WebInterfaceHost> Started(IPAddress? Address = null, int? Port = null, Action<WebHostSettings>? More = null)
+            internal async Task<WebInterfaceHost> Started(IPAddress? Address = null, int? Port = null, Action<WebHostSettings>? More = null, BlockHold? Hold = null,
+                Action? HoldBegun = null, Action? Refreshed = null)
             {
-                WebInterfaceHost Made = NewHost(Address, Port, More: More);
+                WebInterfaceHost Made = NewHost(Address, Port, More: More, Hold: Hold, HoldBegun: HoldBegun, Refreshed: Refreshed);
                 Assert.That(await Made.StartAsync(), Is.True, "the web UI did not start: " + string.Join(" | ", Made.Problem));
                 return Made;
             }
@@ -716,6 +719,88 @@ namespace CampertronWebTests
             App.Waits.Await();
             await Eventually(() => App.Controller.View() is { Generation: 2, Phase: MonitoringControlPhase.Running, Paused: false }, "started again after the refresh");
             Assert.That((App.Controller.View().ThisStart!.AfterRefresh, App.Controller.View().ShuttingDown), Is.EqualTo((true, false)));
+        }
+
+        // ---- v0.7.0's PR C (D197): the application's news of an installed refresh, and its hold after a block ----
+
+        [Test]
+        public async Task ARefreshInTheHostedWebUI_ThatInstalledNewData_TellsTheApplicationOnce_AndOneThatInstalledNothing_Never()
+        {
+            await using var App = new Application(Ready: true);
+            var Told = new ConcurrentQueue<string>();
+            var Outcomes = new ConcurrentQueue<RidbRefreshResult>(new[]
+            {
+                new RidbRefreshResult(RidbRefreshOutcome.Canceled, RidbRefreshStage.Downloading, false, null, TimeSpan.Zero, RidbRefreshResult.NoProblems, null, null, true),
+                new RidbRefreshResult(RidbRefreshOutcome.DownloadFailed, RidbRefreshStage.Downloading, false, null, TimeSpan.Zero, RidbRefreshResult.NoProblems, null, null, false),
+                new RidbRefreshResult(RidbRefreshOutcome.Refreshed, RidbRefreshStage.Completed, true, App.Now, TimeSpan.FromSeconds(1), RidbRefreshResult.NoProblems, null, null, false)
+            });
+            WebInterfaceHost Host = await App.Started(Refreshed: () => Told.Enqueue("refreshed"), More: Settings => Settings.Refresh = new WebRefreshSeams
+            {
+                Run = (Request, Progress, Token) => Outcomes.TryDequeue(out RidbRefreshResult? Next) ? Next : throw new AssertionException("one refresh too many")
+            });
+            WebRefresh Refresh = App.Service<WebRefresh>();
+            for (int Each = 1; Each <= 3; Each++)
+            {
+                int Before = App.Lines.Count;
+                Assert.That(Refresh.Begin(Refresh.View().Token), Is.EqualTo(WebRefreshOutcome.Accepted));
+                //its result's line comes just before the application is told
+                await Eventually(() => App.Lines.Count > Before && !Refresh.View().IsRunning, "refresh " + Each + " ended");
+                await Task.Delay(Each == 3 ? 0 : 50);
+            }
+            await Eventually(() => !Told.IsEmpty, "the application was told");
+            await Task.Delay(100);
+            Assert.That(Told, Is.EqualTo(new[] { "refreshed" }), "once, for the refresh that installed new data only");
+            await Host.StopAsync();
+        }
+
+        [Test]
+        public async Task TheLentHold_IsTheHostedWebUIsHold_ABlockOfEitherHoldsBoth_AndTheApplicationIsTold()
+        {
+            await using var App = new Application(Ready: true);
+            var Hold = new BlockHold(TimeProvider.System);
+            int Begun = 0;
+            WebInterfaceHost Host = await App.Started(Hold: Hold, HoldBegun: () => Interlocked.Increment(ref Begun));
+            WebResultsRuns Runs = App.Service<WebResultsRuns>();
+            Assert.That((Runs.IsCoolingDown, Runs.CooldownText()), Is.EqualTo((false, (string?)null)));
+            //the application's monitoring or its own window was blocked: this web UI's searches wait too
+            Hold.Begin();
+            Assert.That(Runs.IsCoolingDown, Is.True);
+            Assert.That(Runs.CooldownText(), Does.StartWith("recreation.gov limited Campertron's requests. Start is available again in "));
+            using Browser Owner = await App.SignedIn();
+            Assert.That(WebUtility.HtmlDecode((await Owner.Get("/results")).Body), Does.Contain("recreation.gov limited Campertron's requests."));
+            Assert.That(Begun, Is.Zero, "the application's own block is its own news");
+
+            //this web UI's search blocked: the application's hold, and the application told once; a run that was not blocked tells nothing
+            var Other = new BlockHold(TimeProvider.System);
+            await Host.StopAsync();
+            WebInterfaceHost Second = await App.Started(Hold: Other, HoldBegun: () => Interlocked.Increment(ref Begun));
+            WebResultsRuns Again = App.Service<WebResultsRuns>();
+            Again.End(new WebResultsRun(1, null!, Array.Empty<string>(), 0), Blocked: false);
+            Assert.That((Other.IsSet, Begun), Is.EqualTo((false, 0)));
+            Again.End(new WebResultsRun(2, null!, Array.Empty<string>(), 0), Blocked: true);
+            Assert.That((Other.IsActive, Begun), Is.EqualTo((true, 1)));
+            //a failing application callback is its own: the hold stands
+            WebInterfaceHost Third = App.NewHost(Hold: new BlockHold(TimeProvider.System), HoldBegun: () => throw new InvalidOperationException("the application's own failure"));
+            await Second.StopAsync();
+            Assert.That(await Third.StartAsync(), Is.True);
+            WebResultsRuns Failing = App.Service<WebResultsRuns>();
+            Assert.DoesNotThrow(() => Failing.End(new WebResultsRun(3, null!, Array.Empty<string>(), 0), Blocked: true));
+            Assert.That(Failing.IsCoolingDown, Is.True);
+            await Third.StopAsync();
+        }
+
+        [Test]
+        public async Task WithoutALentHold_TheHostedWebUIKeepsItsOwn_AsWebModeDoes()
+        {
+            await using var App = new Application(Ready: true);
+            WebInterfaceHost Host = await App.Started();
+            WebResultsRuns Runs = App.Service<WebResultsRuns>();
+            Runs.End(new WebResultsRun(1, null!, Array.Empty<string>(), 0), Blocked: true);
+            Assert.That(Runs.IsCoolingDown, Is.True);
+            await Host.StopAsync();
+            Assert.That(await Host.StartAsync(), Is.True);
+            Assert.That(App.Service<WebResultsRuns>().IsCoolingDown, Is.False, "each start's web UI has its own hold, empty at its start");
+            await Host.StopAsync();
         }
 
         // ---- the hosted words and the web UI's protections ----

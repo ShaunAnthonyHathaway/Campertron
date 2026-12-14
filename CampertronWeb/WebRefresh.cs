@@ -486,6 +486,19 @@ namespace CampertronWeb
                 _Last = Op;
             }
             _Settings.Line(LinePrefix + WebSystemWording.ConsoleResult(Result));
+            //a hosted web UI's application is told that new data is installed (v0.7.0's PR C, D197): it can't reload either, and says
+            //that restarting Campertron uses the new data. Its failure is the application's; the refresh has ended either way
+            if (Result.Installed && _Settings.Hosted?.Refreshed is Action Refreshed)
+            {
+                try
+                {
+                    Refreshed();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    //nothing more to do
+                }
+            }
         }
     }
 }

@@ -761,8 +761,9 @@ namespace CampertronGUITests
             AssertButton(View, "StartRefreshButton", "Start refresh", "Start downloading the campground data from Recreation.gov now");
             AssertButton(View, "RefreshBackButton", "Back, don't refresh", "Close this without refreshing (Escape)");
             // the confirmation's buttons, since v0.4.0's phase 18 Export and Import's two (the card below it, D138) and since phase 22b
-            // its Beam's two (D151), then the wrap
-            Assert.That(PressTab(Window, 6), Is.EqualTo(new[] { "RefreshBackButton", "ExportSettingsButton", "ImportSettingsButton", "SendBeamButton", "ReceiveBeamButton", "Tab:Settings" }),
+            // its Beam's two (D151), and since v0.7.0's PR C (D197) the web interface's port and Start, then the wrap
+            Assert.That(PressTab(Window, 8), Is.EqualTo(new[] { "RefreshBackButton", "ExportSettingsButton", "ImportSettingsButton", "SendBeamButton", "ReceiveBeamButton",
+                "WebInterfacePortBox", "StartWebInterfaceButton", "Tab:Settings" }),
                 "the confirmation's buttons, then the wrap");
             Click(In<Button>(View, "StartRefreshButton"));
             Settle(Window);
@@ -770,8 +771,9 @@ namespace CampertronGUITests
             Assert.That(ControlAutomationPeer.CreatePeerForElement(In<ProgressBar>(View, "RefreshProgressBar")).GetName(), Is.EqualTo("Campground data refresh progress"));
             Assert.That(AutomationProperties.GetLiveSetting(In<TextBlock>(View, "RefreshStatusText")), Is.EqualTo(AutomationLiveSetting.Polite));
             Assert.That(FocusName(Window), Is.EqualTo("CancelRefreshButton"));
-            Assert.That(PressTab(Window, 5), Is.EqualTo(new[] { "ExportSettingsButton", "ImportSettingsButton", "SendBeamButton", "ReceiveBeamButton", "Tab:Settings" }),
-                "while it runs: Cancel, Export and Import's (since phase 22b with Beam's two), then the wrap");
+            Assert.That(PressTab(Window, 7), Is.EqualTo(new[] { "ExportSettingsButton", "ImportSettingsButton", "SendBeamButton", "ReceiveBeamButton",
+                "WebInterfacePortBox", "StartWebInterfaceButton", "Tab:Settings" }),
+                "while it runs: Cancel, Export and Import's (since phase 22b with Beam's two), the web interface's port and Start (v0.7.0's PR C), then the wrap");
             Refresh.Finish(Result(RidbRefreshOutcome.Refreshed, Installed: true));
             WaitForEnd(ViewModel.SystemSettings.CampgroundData!);
             WaitForRestart(ViewModel.SystemSettings.CampgroundData!);

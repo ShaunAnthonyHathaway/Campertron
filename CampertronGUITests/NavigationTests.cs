@@ -340,10 +340,12 @@ namespace CampertronGUITests
             // System: the three themes, in order (the selectable folder text is not a stop), then since V011-2 the current
             // configuration's two actions (its values are selectable text, not stops), then since V011-1 Refresh campground
             // data… (its confirmation's buttons are hidden until it is pressed), then since v0.4.0's phase 18 (D138) Export and
-            // Import's Export settings… and Import settings…, and since phase 22b (D151) its Send and Receive settings by Beam…; the last stop wraps
-            List<string?> System = PressTab(Window, 11);
+            // Import's Export settings… and Import settings…, and since phase 22b (D151) its Send and Receive settings by Beam…, and since
+            // v0.7.0's PR C (D197) the web interface's port and Start (Stop is unavailable while it is off); the last stop wraps
+            List<string?> System = PressTab(Window, 13);
             Assert.That(System, Is.EqualTo(new[] { "SystemThemeButton", "LightThemeButton", "DarkThemeButton", "CopyConfigurationButton", "OpenConfigFolderButton",
-                "RefreshDatabaseButton", "ExportSettingsButton", "ImportSettingsButton", "SendBeamButton", "ReceiveBeamButton", "Tab:Settings" }), string.Join(", ", System));
+                "RefreshDatabaseButton", "ExportSettingsButton", "ImportSettingsButton", "SendBeamButton", "ReceiveBeamButton", "WebInterfacePortBox", "StartWebInterfaceButton",
+                "Tab:Settings" }), string.Join(", ", System));
             Assert.That(PressTab(Window, 1), Is.EqualTo(new[] { "Tab:System" }), "the row remembers System");
 
             // Campgrounds: its row's header, then By Park's first selector
