@@ -7,7 +7,7 @@ How Campertron starts for the first time, where it keeps its files, how the guid
 | Interface | Command | Guide |
 |---|---|---|
 | Desktop app | `CampertronGUI` (on Windows `CampertronGUI.exe`) | [The desktop app](desktop.md) |
-| Web UI | `CampertronConsole --web`, then a browser | [The web UI](web-ui.md) |
+| Web UI | `CampertronConsole --web`, or **Start** on the desktop app's **Web interface** card, then a browser | [The web UI](web-ui.md) |
 | Interactive console | `CampertronConsole` in a terminal (or `CampertronConsole --interactive`) | [The console](console.md#the-interactive-console) |
 | Unattended Monitoring | `CampertronConsole --monitor` (a service, a scheduled task) | [The console](console.md#unattended-monitoring) |
 | Classic console | `CampertronConsole --classic` (or `CampertronConsole` without a terminal) | [The console](console.md#the-classic-console) |
@@ -74,9 +74,11 @@ The desktop app, the web UI and the interactive console edit the same files with
 | The ntfy topic | shown in its form | shown in its form | shown only when you ask | not edited |
 | Says whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set | yes or no, never the value | yes or no, never the value | yes or no, never the value | no |
 | A booking link | **Open booking page** and **Copy booking link** | a link | text to copy | text |
-| After a refresh of the campground data | restarts itself | restart web mode yourself | reads the new data | reads the new data |
+| After a refresh of the campground data | restarts itself, unless its web interface is on | restart web mode yourself | reads the new data | reads the new data |
 | Theme | System, Light, Dark | System, Light, Dark (kept by each browser) | none | none |
 | Shows the computer's paths | yes | never | yes | yes |
+
+The web UI's column is web mode's. When the desktop app runs the web UI, its Monitoring is the desktop app's, as in the desktop app's column, and after a refresh of the campground data you close the desktop app and open it again ([The web UI](web-ui.md#where-it-runs)).
 
 The classic console does a few things only: it searches every enabled search, refreshes the campground data, shows its configuration and, with `outputTo: Email` or `Ntfy`, monitors. Only it creates the example search, and only when it searches while no search file exists ([Searches](searches.md#the-example-search)).
 

@@ -99,7 +99,7 @@ The receiving computer must accept inbound TCP connections on the port its recei
 - **Remove a rule you added for a transfer** as soon as the transfer is done.
 
 **Windows.** The first time a Campertron program receives by Beam on a network address, Windows may show its firewall question and wait for your answer. Allow it on **Private networks** only.
-The question is about the program file, so Windows may ask separately for `CampertronGUI.exe` and `CampertronConsole.exe`. The web UI runs inside `CampertronConsole.exe`, so it generally uses the console's answer when it is the same file in the same folder; a copy in another folder is another program to the firewall.
+The question is about the program file, so Windows may ask separately for `CampertronGUI.exe` and `CampertronConsole.exe`. Web mode runs inside `CampertronConsole.exe`, so its web UI generally uses the console's answer when it is the same file in the same folder, and the web UI the desktop app runs uses `CampertronGUI.exe`'s; a copy in another folder is another program to the firewall.
 If the question was answered with **Cancel**, or the network is set to **Public**, Windows can block the program without asking again: look under **Windows Security** > **Firewall & network protection** > **Allow an app through firewall**. A temporary rule for the one port and the one sender, in PowerShell as administrator:
 
 ```powershell

@@ -13,6 +13,7 @@ Popular campgrounds are booked months ahead, but people cancel, and those openin
 It runs on Windows, macOS and Linux as a desktop app, in a terminal, in your web browser or as a Docker container. Campertron is free and open source (MIT license). It is not affiliated with Recreation.gov, and it doesn't book anything: you book on recreation.gov.
 
 > **Current release:** [Campertron 0.6.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
+> This README describes the main branch, which is being prepared as 0.7.0: the desktop app's web interface comes with that release.
 
 ## What it does
 
@@ -123,6 +124,10 @@ Secrets (the SMTP password, the ntfy access token and the ntfy topic) are left o
 
 ## The web UI
 
+**From the desktop app:** under **Settings** > **System** > **Web interface**, select **Start**, and your default browser opens the web UI. It listens on this computer only, unless you deliberately choose **Local network** and one address of this computer for that start. While no password is set, the card shows the one-time **setup code**. Closing the desktop app stops the web UI. [The desktop app guide](docs/desktop.md#web-interface) shows the card.
+
+**On its own,** for a computer or server that stays on:
+
 ```sh
 ./CampertronConsole --web
 ```
@@ -173,7 +178,7 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - Campertron finds openings; it doesn't book them, and an opening can be gone before you book it.
 - It relies on recreation.gov's public data, which can change at any time, and on a copy of the campground list that gets older until you refresh it.
 - The web UI has one password and no HTTPS of its own.
-- The desktop app and the interactive console monitor only while they are open; for monitoring around the clock use the web UI, the classic console or the container.
+- The desktop app and the interactive console monitor only while they are open, and the web UI the desktop app runs stops with it; for monitoring around the clock use web mode, the classic console or the container.
 - Beam needs an IP address you type and a firewall that lets the receiver accept its port; in a container, a published port. Between two computers it was tested with Linux and Windows, and by receiving from another computer into a container on an Unraid server: not with macOS or across a router or VPN.
 - Email and ntfy are the only notifications.
 - The programs aren't code-signed, the macOS programs aren't notarized, and there are no installers.

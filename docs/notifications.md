@@ -30,11 +30,11 @@ Campertron never saves `outputTo: Email` or `Ntfy` in a form before `Email.yaml`
 |---|---|---|
 | `CampertronConsole --monitor`, the classic console (`--classic`, or `CampertronConsole` without a terminal), with `outputTo: Email` or `Ntfy` | at once, without the menu | when you press Ctrl+C, its service stops, or a problem stops it |
 | Docker, with `--monitor` (or without an argument) | when the container starts | when the container stops or a problem stops it |
-| Web UI | by itself whenever web mode starts with `outputTo: Email` or `Ntfy`, and with **Start** on the **Monitoring** page | with **Stop**, or when web mode stops; it goes on when you sign out or close the page |
+| Web UI (web mode) | by itself whenever web mode starts with `outputTo: Email` or `Ntfy`, and with **Start** on the **Monitoring** page | with **Stop**, or when web mode stops; it goes on when you sign out or close the page |
 | Desktop app | only when you choose **Start** on **Monitoring** > **Status** | with **Stop**, or when you close the app, which asks first |
 | Interactive console | only when you choose **Start** under **Monitoring** and answer `y` | with **Stop**, or when the console ends; **Exit** asks first |
 
-The desktop app and the interactive console never start the Monitoring by themselves, so for monitoring around the clock use the web UI, the classic console or the container.
+The web UI the desktop app runs shows and controls the desktop app's Monitoring, and never starts or stops it. The desktop app and the interactive console never start the Monitoring by themselves, so for monitoring around the clock use web mode, the classic console or the container.
 
 - **Each start reads the settings, the password or token and the search files once.** Restart the Monitoring after you change a search or a setting (**Restart** does both steps).
 - **It refuses to start**, with one error that says what to fix, when there is no enabled search with a campground, `Email.yaml` is incomplete, `Ntfy.yaml` can't be used, or a password or token source can't be read.

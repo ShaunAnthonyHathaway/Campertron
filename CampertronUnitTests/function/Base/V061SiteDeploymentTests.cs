@@ -143,7 +143,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHF("Repository: `master`"), Does.Contain("the README's publication-time edits (§HC), the site's update (§HD) and its deployment's record (§HE); no product file changed."));
             string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
             Assert.That(Changes, Does.Contain("- **The site's deployment for `v0.6.1`, checked live (G10 done):** PR #255; §HE.")
-                .And.Contain("the README's again; deployed and matched live (§HE)."));
+                .And.Contain("deployed and matched live (§HE)"));
+            // (the line as it stood until §HL, which moved it)
+            Assert.That(PublicationTests.MovedHL("§Changes on `master` since `v0.6.1`: README and site"), Does.Contain("the README's again; deployed and matched live (§HE)."));
             Assert.That(PublicationTests.MovedHF("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.StartWith("PR #254's merge and the Pages deployment it started are recorded in §HE; PR #255's merge, which changes no site file, is owed to the next record. The earlier ones: §GF to §HD."));
             Assert.That(Regex.IsMatch(Now, @"\bPages (run )?#\d"), Is.False, "the current state names no Pages run");
             string[] Authorization = PublicationTests.MovedHF("Roadmap position: authorized now, and not authorized").Split('\n');
@@ -181,15 +183,15 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("the tag and the publication, the README's and the site's edits after it and the site's deployment; its evidence: records §GM to §HE |")
-                .And.Contain("New records take the next free label: decisions D200, technical debt TD-91, open questions #68, validation records §HL, §HM and so on (in `history/validation/hi_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D200, technical debt TD-92, open questions #68, validation records §HM, §HN and so on (in `history/validation/hi_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HK in `validation/`").And.Contain("A new record takes the next free label: §HL, §HM and so on; D200; R9; TD-91;")
+            Assert.That(History, Does.Contain("§BA to §HL in `validation/`").And.Contain("A new record takes the next free label: §HM, §HN and so on; D200; R9; TD-92;")
                 .And.Contain("| §HE, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HE (PR #254's completion, the site's deployment and its live check, 2026-12-12) follows §HD; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HL or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HM or later"));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D200 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-92 |"), "no new item");
         }
 
         [Test]

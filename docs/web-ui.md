@@ -1,6 +1,18 @@
 # The web UI
 
-`CampertronConsole --web` serves Campertron's own pages to your browser. It uses the same settings folder, checks and words as the desktop app and the consoles, runs the Monitoring for you and is the interface to use on a computer or server that stays on. It is part of every `console` download and of the container image.
+`CampertronConsole --web` serves Campertron's own pages to your browser. It uses the same settings folder, checks and words as the desktop app and the consoles, runs the Monitoring for you and is the interface to use on a computer or server that stays on. It is part of every `console` download and of the container image, and the desktop app can run it too.
+
+## Where it runs
+
+The same web UI, with the same pages, password and sign-in, runs in three ways:
+
+| | Starts with | Listens | Stops |
+|---|---|---|---|
+| **Web mode** | `CampertronConsole --web` | on every network interface, unless `--listen` or `Web.yaml` say otherwise | with Ctrl+C or its service |
+| **From the desktop app** | **Start** on its [Web interface card](desktop.md#web-interface) | on this computer only, unless you choose one local network address for that start | with **Stop**, or when you close the desktop app |
+| **In a container** | the image with `--web` ([Docker](docker.md)) | on the ports you publish | when the container stops |
+
+This guide describes web mode; a container's web UI is web mode, and needs no desktop app. Where the web UI the desktop app runs differs, the guide says so.
 
 ## Start it
 
@@ -34,14 +46,16 @@ Web UI: no password is set yet. Enter this one-time setup code in the browser to
 Web UI setup code: >>> XXXX-XXXX-XXXX <<<
 ```
 
+When the desktop app runs the web UI, its **Web interface** card shows the setup code instead, while no password is set.
+
 Every page leads to **Set the password** until it is set. Enter the code (12 letters and digits; hyphens, spaces and letter case don't matter) and the new password twice, then sign in.
 
-- The code is valid for 30 minutes and for one use, and lives only in web mode's memory. If it has expired, choose **Write a new setup code to the console** on the page; a restart of web mode also writes a new one.
+- The code is valid for 30 minutes and for one use, and lives only in web mode's memory. If it has expired, choose **Write a new setup code to the console** on the page (from the desktop app, **Show a new setup code in Campertron's window**); a restart of web mode also writes a new one.
 - The password has 10 to 128 characters and not only spaces; a long phrase is a good password. Campertron keeps only a protected hash of it in `Web.password` in the settings folder. The password itself is never written, logged or shown.
 - **Change password** in the menu asks for the current password and the new one twice, and signs out every browser, including yours.
-- **Forgot the password?** Stop web mode, delete `Web.password` and start web mode again: it writes a new setup code.
+- **Forgot the password?** Stop web mode, delete `Web.password` and start web mode again: it writes a new setup code. From the desktop app: **Stop** on its card, delete `Web.password` and **Start** again: the card shows a new setup code.
 
-Signing in starts a session that lasts until you choose **Sign out**, change the password, don't use it for 8 hours, or at most 7 days. A restart of web mode ends every session. A page left open to follow a running search, refresh, Monitoring or Beam doesn't keep you signed in. Unsaved changes in a settings or search form are kept while you move between pages and end with your session; nothing of them is written to disk.
+Signing in starts a session that lasts until you choose **Sign out**, change the password, don't use it for 8 hours, or at most 7 days. A restart of web mode, or each start from the desktop app, ends every session. A page left open to follow a running search, refresh, Monitoring or Beam doesn't keep you signed in. Unsaved changes in a settings or search form are kept while you move between pages and end with your session; nothing of them is written to disk.
 
 ## Guided setup
 
@@ -71,6 +85,8 @@ The Monitoring belongs to the web UI, not to your browser: it goes on when you s
 - When a notification can't be sent, the Monitoring stops and the page shows why; fix the problem, then choose **Start**. When recreation.gov limits the requests, **Start** and **Restart** wait five minutes.
 - When web mode stops, the Monitoring stops too.
 
+When the desktop app runs the web UI, this page shows and controls the desktop app's own Monitoring, the one on its **Monitoring** tab: starting or stopping the web UI doesn't start or stop it, and it stops when you close the desktop app. After a refresh of the campground data in that web UI, close the desktop app and open it again to use the new data.
+
 ### The settings pages
 
 - **Check changes** shows what each setting does and any problem, and the preview shows exactly the lines **Save** will write. **Save** changes only those lines, keeps your comments and leaves the previous version as `<name>.yaml.bak` (for `Email.yaml` and `Ntfy.yaml` without a plain-text password or topic the save replaced or removed).
@@ -98,8 +114,9 @@ The Monitoring belongs to the web UI, not to your browser: it goes on when you s
 The web UI is made for a home network you trust:
 
 - **It speaks plain HTTP.** Whoever can watch your network traffic can read the password, the session and every page. A password doesn't make it safe to open to the Internet: don't forward a port of your router to it.
-- **It listens on every network interface by default.** If you use it only on the computer it runs on, start it with `--listen 127.0.0.1` (in Docker, publish the port as `127.0.0.1:8790:8790`).
-- **The password is on by default.** If you turn it off (`passwordProtection: false` in `Web.yaml`), everyone who can reach the web UI can change your settings, searches and notifications.
+- **Web mode listens on every network interface by default.** If you use it only on the computer it runs on, start it with `--listen 127.0.0.1` (in Docker, publish the port as `127.0.0.1:8790:8790`). The desktop app's web UI listens on this computer only unless you choose **Local network** and one address of this computer, for that start only.
+- **The password is on by default.** If you turn it off (`passwordProtection: false` in `Web.yaml`), everyone who can reach the web UI can change your settings, searches and notifications. The desktop app then asks at each start on the local network.
+- **A firewall can keep other devices out.** Your operating system may ask whether to let Campertron accept connections; Campertron changes no firewall rule.
 - **For HTTPS, put it behind a reverse proxy you run** (next section). Campertron has no HTTPS server of its own.
 
 The web UI answers only to its own names: an IP address, `localhost`, the computer's own name (also with `.local`) and the names in `allowedHosts`. A request for any other name is refused, which protects against websites that try to reach it through your browser. Every change is a form sent from its own pages. It limits sign-in attempts and other repeated requests, writes failed sign-ins to its output with the client's address and a count, and sends headers that keep browsers from framing it, sniffing its files or loading anything from elsewhere. Apart from the setup code, its output never contains a password, a page's address or anything you entered in a page.
@@ -132,11 +149,11 @@ trustedProxies:
 | Setting | What it does |
 |---|---|
 | `passwordProtection` | `true` (the default): the web UI asks for its password. `false`: no sign-in, so everyone who can reach it can change your settings, searches and notifications; saving that while the web UI listens on the network asks you to confirm once. |
-| `networkListening` | `true` (the default): listen on every network interface. `false`: this computer only. `--listen` decides first. In a container, leave it `true` and publish the port on `127.0.0.1` instead: `false` would leave the published port unanswered. |
+| `networkListening` | `true` (the default): listen on every network interface. `false`: this computer only. `--listen` decides first. In a container, leave it `true` and publish the port on `127.0.0.1` instead: `false` would leave the published port unanswered. The desktop app's web UI doesn't use it: its card asks where to listen at each start. |
 | `allowedHosts` | More host names the web UI answers to, such as a name on your home network or the one a reverse proxy serves it under: a host name only, without a port, `http://` or a wildcard. IP addresses need no entry. |
 | `trustedProxies` | The reverse proxies whose forwarded headers (`X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`) the web UI reads: an IP address, or a network such as `172.18.0.0/16`. Without one, no forwarded header is read. |
 
-The port is set only with `--port`, and the password only in the web UI.
+The port is set only with `--port` (in the desktop app, on its card for one start), and the password only in the web UI.
 
 ## Health check
 
@@ -152,10 +169,12 @@ It uses the address `/healthz`, which answers `ok` without a password and says n
 
 Stop web mode with Ctrl+C in its terminal, or by stopping its service or container. It stops a Beam receiver or send, stops the Monitoring, lets a refresh stop or finish installing and an import finish applying, then writes "Web UI: stopped." and exits with code 0. Every session ends; nothing resumes by itself except the Monitoring, which the next start of web mode starts again when `outputTo` is `Email` or `Ntfy`.
 
+The desktop app's web UI stops with **Stop** on its card, or when you close the desktop app, which asks first while it is on. Nothing starts it again but **Start**.
+
 ## On a phone and without JavaScript
 
 The pages fit a phone's screen and work without JavaScript: every action is a form, and the web UI's one small script only updates the pages that follow something running and offers the copy buttons.
 
 ## What was tested
 
-The web UI's automated tests run on Linux, with headless Chrome for the pages that update by themselves. On Windows and macOS, and in both container images, the release checks start web mode, check its answers, its pages behind the password and its stop; they don't sign in and use it there, with one exception: in both container images they set a password, sign in and receive settings by Beam once, through a port published on that computer only. On Windows a person used its Beam with a Linux computer, in both directions. Firefox, Safari, a real reverse proxy and a screen reader were not part of the tests ([Platform support](platforms.md)).
+The web UI's automated tests run on Linux, with headless Chrome for the pages that update by themselves. On Windows and macOS, and in both container images, the release checks start web mode, check its answers, its pages behind the password and its stop; they don't sign in and use it there, with one exception: in both container images they set a password, sign in and receive settings by Beam once, through a port published on that computer only. On every desktop download they also start the desktop app's web UI on this computer only, check its answers and stop it. On Windows a person used its Beam with a Linux computer, in both directions. Firefox, Safari, a real reverse proxy and a screen reader were not part of the tests ([Platform support](platforms.md)).

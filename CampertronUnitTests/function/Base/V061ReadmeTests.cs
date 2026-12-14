@@ -223,8 +223,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHD("The top: Last verified"), Does.StartWith("Last verified: 2026-12-12 UTC (after `v0.6.1`'s README publication-time edits, §HC;"));
             Assert.That(PublicationTests.MovedHD("Repository: `master`"), Does.Contain("plus its publication's records (§HB) and the README's publication-time edits (§HC); no product file changed."));
             string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
-            Assert.That(Changes, Does.Contain("- **`v0.6.1`'s README publication-time edits (G10's README part, with the guides, the examples page and four screenshots it needed):** PR #253; §HC.")
-                .And.Contain("since §HC the README names the published `v0.6.1` as the current release, in its note and its Docker command, with `ss14`, `ss18`, `ss20` and `ss21` recaptured."));
+            Assert.That(Changes, Does.Contain("- **`v0.6.1`'s README publication-time edits (G10's README part, with the guides, the examples page and four screenshots it needed):** PR #253; §HC."));
+            // (the line as it stood until §HL, which moved it; since, it says the same more shortly: V070GuidesTests)
+            Assert.That(PublicationTests.MovedHL("§Changes on `master` since `v0.6.1`: README and site"), Does.Contain("since §HC the README names the published `v0.6.1` as the current release, in its note and its Docker command, with `ss14`, `ss18`, `ss20` and `ss21` recaptured."));
+            Assert.That(Changes, Does.Contain("since §HC the README names the published `v0.6.1` as the current release (its note, its Docker command)"));
             Assert.That(PublicationTests.MovedHD("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("PR #252's merge is recorded in §HC; PR #253's is owed to the next record. The earlier ones: §GF to §HB.")
                 .And.Contain("`site/` (§GJ; deployed and matched live, §GK) still names `v0.6.0` and keeps its former copies of `ss14`, `ss18` and `ss21`: its update for `v0.6.1` is owed (G10's site part"));
             string Position = PublicationTests.MovedHD("Roadmap position: authorized now, not authorized and next");
@@ -282,10 +284,10 @@ namespace CampertronUnitTests.function.Base
             // (until §HD the index's labels ended at §HC, §HD the next; since §HD: V061WebsiteTests)
             Assert.That(History, Does.Contain("| §HC, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HC (PR #252's completion, and `v0.6.1`'s README publication-time edits with four screenshots recaptured, 2026-12-12) follows §HB; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HL or later"), "since §HE; from §HC §HD, from §HD §HE");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HM or later"), "since §HE; from §HC §HD, from §HD §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D200 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-92 |"), "no new item");
         }
 
         [Test]
