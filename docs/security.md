@@ -28,7 +28,7 @@ Keep the folder readable by your own user account only. The container guide's si
 | ntfy access token | a file you name (`tokenFile`) or the variable `CAMPERTRON_NTFY_TOKEN` | never |
 | ntfy topic | `Ntfy.yaml` | in the `Ntfy.yaml` forms; in the interactive console only when you ask |
 | Web UI password | `Web.password`, as a protected hash | never |
-| Web UI setup code | memory | once, in web mode's output, while no password is set |
+| Web UI setup code | memory | once, in web mode's output (from the desktop app, on its **Web interface** card), while no password is set |
 | A settings package's passphrase | nowhere | never; masked as you type |
 | Beam pairing code | the receiver's memory, until a sender pairs or the receiver stops | on the receiver's screen while it waits for a sender |
 
@@ -43,6 +43,7 @@ Keep the folder readable by your own user account only. The container guide's si
 - **HTTP only.** The password, the session and every page cross your network unencrypted. Use it on a network you trust or behind a reverse proxy you run that serves HTTPS ([the web UI guide](web-ui.md#https-through-a-reverse-proxy)); never forward a router's port to it.
 - **One password, no user accounts.** Everyone who signs in can change every setting and sees the same Monitoring.
 - **Password protection is on by default.** Turning it off while the web UI listens on the network asks you to confirm once, and web mode's first line then says that no password is required. In the container, web mode is off unless you add `--web`.
+- **The desktop app's web interface listens on this computer only** unless you choose **Local network** and one address of this computer, for one start; it never listens on every address, and nothing of the choice is saved. With the password off, each start on the local network asks you to confirm first. Campertron changes no firewall rule.
 - It refuses requests under names it doesn't know, accepts changes only from its own pages, limits repeated requests and shows no path of the computer it runs on.
 
 ## Settings packages and Beam

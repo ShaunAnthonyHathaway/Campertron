@@ -87,7 +87,19 @@ When the operating system refuses a save, the form names the file and one of six
 
 **An import's upload is refused behind a reverse proxy.** The proxy's limit for a request's body is too low: allow at least 1,114,112 bytes for the web UI.
 
-**I forgot the web UI's password.** Stop web mode, delete `Web.password` in the settings folder and start it again: it writes a new setup code.
+**I forgot the web UI's password.** Stop web mode, delete `Web.password` in the settings folder and start it again: it writes a new setup code. From the desktop app: select **Stop** on its **Web interface** card, delete `Web.password`, then **Start**: the card shows a new setup code.
+
+**The desktop app's web interface couldn't start: "it can't listen on port …".** Something else already uses that port: web mode, a container's published port or another program. Choose another port on the card, or stop the other program; Campertron never tries another port by itself.
+
+**The browser didn't open.** The card says "Campertron couldn't open your browser.", and the web interface is still on: select **Open in browser** to try again, or **Copy address** and paste the address into a browser yourself.
+
+**"This computer doesn't have that address now".** The address you chose under **Local network** is gone, for example after the computer joined another network: nothing started, and the list was read again. Choose an address, or **This computer only**. If the card says the web interface is on but this computer no longer has the address it listens on, select **Stop**, then **Start** again.
+
+**Other devices can't reach the desktop app's web interface.** The card must say "on the local network": choose **Local network** and an address before **Start**. Open the address the card shows, with `http://`, from a device on the same network. Your operating system may ask whether to let Campertron accept connections, and a firewall may need a rule for the port; Campertron changes no firewall rule.
+
+**The card doesn't show a setup code.** With a password set there is none: sign in with the password. If the card says it couldn't show the setup code, select **Stop**, then **Start**: the card then shows a new code. An expired code: choose **Show a new setup code in Campertron's window** on the setup page.
+
+**The web UI stopped when I closed the desktop app.** The desktop app's web interface runs only while its window is open. For a web UI that stays on, use web mode (`CampertronConsole --web`) or the container.
 
 **A page says it is out of date.** The settings changed in another tab or on disk, or the page was sent twice. Nothing you entered was applied; the page shows the current state.
 
@@ -117,6 +129,7 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 **Security**
 
 - The web UI speaks HTTP only, has one password and is meant for one household on a trusted network ([Security and privacy](security.md)).
+- The desktop app's web interface runs only while the app is open. On the local network anyone who can reach the address you choose can open its sign-in page, and Campertron never changes a firewall.
 - `Email.yaml` can hold the SMTP password in plain text, and the container guide's simplest folder permissions let every user of the computer read the settings folder. Prefer a password file and narrower permissions.
 - A pairing code or a booking link you copy stays on the clipboard until something replaces it.
 - Deleting or replacing a file doesn't securely erase it from the disk.
