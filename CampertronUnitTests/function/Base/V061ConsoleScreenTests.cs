@@ -251,7 +251,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHA("Roadmap position: the candidates"), Does.Contain("  **Candidate #242 is accepted with its personal tests' limits (D190, §GT) and superseded for the release** (D191, §GU; `v0.6.1-readiness.md`); candidate #245 (§GX) holds every correction and passed its automated validation."));
             // (from §HA until §HB, moved unchanged to §HB; since §HB "Candidate #245 was accepted", beside the publication)
             Assert.That(PublicationTests.MovedHB("Roadmap position: the Unraid milestone, `v0.6.1` and its candidate"), Does.Contain("  **Candidate #245 is accepted** (D193, §HA): validated (§GX), its personal tests reported passed. Candidate #242 is superseded (D191)."));
-            Assert.That(Position, Does.Contain("  **Candidate #245 was accepted** (D193, §HA)"));
+            // (from §HB until §HM, moved unchanged to §HM; since §HM the publication's line names it)
+            Assert.That(PublicationTests.MovedHM("Roadmap position: `v0.6.1` published, its candidate and publication"), Does.Contain("  **Candidate #245 was accepted** (D193, §HA)"));
+            Assert.That(Position, Does.Contain("by candidate #245 (D193, §HA)"));
             string[] Lines = PublicationTests.MovedGV("Roadmap position: authorized now").Split('\n').Concat(PublicationTests.MovedGV("Roadmap position: not authorized").Split('\n')).ToArray();
             string Authorized = Lines.Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
             Assert.That(Authorized, Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-11 UTC, D191): this correction's pull request alone (the interactive console's one current screen, its tests, record §GU, the status corrections), with its checks, merge, post-merge check and cleanup; then stop for Microsoft 365 Copilot's review."));

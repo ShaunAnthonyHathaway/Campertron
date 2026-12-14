@@ -228,7 +228,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Changes, Does.Contain("- **TD-90 resolved** (no new decision; PR #249's completion; documents and tests): PR #250 (`4c550a3`, merged as `5c8fab1`); §GZ.\n- **Candidate #245 accepted and the pre-tag dry run authorized** (D193; PR #250's completion; documents and tests): PR #251; §HA.\n")
                 .And.Contain("PR #249's in §GZ; PR #250's in §HA; PR #251's is owed to the next record. The earlier ones: §GF to §GY. What each pull request above changed and left unchanged, as this list said it until §HA: §GP to §HA."));
             Assert.That(PublicationTests.MovedHB("The top: Last verified"), Does.Contain("Last verified: 2026-12-12 UTC (after D193, §HA; earlier ones: §GZ back to §DE; former text: §HA)."));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("by hand the Send step in a container's web UI and, reported without detail, a receive on Unraid (§GT) and candidate #245's tests (§HA); a wrong advertised address never verified."));
+            // (from §HA until §HM, moved unchanged to §HM; since §HM the line says what §HF reports)
+            Assert.That(PublicationTests.MovedHM("Open risks: the Unraid milestone and container Beam"), Does.Contain("by hand the Send step in a container's web UI and, reported without detail, a receive on Unraid (§GT) and candidate #245's tests (§HA); a wrong advertised address never verified."));
+            Assert.That(Part(Now, "Open risks"), Does.Contain("on Unraid only what §HF reports, from one Unraid 7.4.1 server and the maintainer's own tests;"));
             // (until §HB, which moved the section at `v0.6.1`'s publication; V061PublicationTests reads it since)
             Assert.That(PublicationTests.StateUntilHB(), Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Not.Contain("`v0.6.1`, Latest").And.Not.Contain("Tag `v0.6.1`"));
             Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Position), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
@@ -290,21 +292,23 @@ namespace CampertronUnitTests.function.Base
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D199 and R1 to R8;")
                 .And.Contain("candidate #245, TD-90, D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it and the site's deployment; its evidence: records §GM to §HE |")
-                .And.Contain("§GY, §GZ (TD-90), §HA (D193), §HB (the pre-tag dry run #246, the tag and the publication);")
+                
                 .And.Contain("| records §GM to §HB (each named in `v0.6.1-plan.md` §Where it stands); decisions D148, D150, D151, D154, D184, D187 to D193;")
-                .And.Contain("New records take the next free label: decisions D200, technical debt TD-92, open questions #68, validation records §HM, §HN and so on"));
+                .And.Contain("New records take the next free label: decisions D200, technical debt TD-93, open questions #69, validation records §HN, §HO and so on"));
+            // (from §HB until §HM the release operation's route named these records, moved unchanged to §HM; since §HM they are its earlier ones)
+            Assert.That(PublicationTests.MovedHM("The router's routes: release notes and release operation"), Does.Contain("§GY, §GZ (TD-90), §HA (D193), §HB (the pre-tag dry run #246, the tag and the publication);"));
             Assert.That(PublicationTests.MovedHA("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193,").And.Contain("validation records §HA, §HB and so on"));
             Assert.That(PublicationTests.MovedHA("The router's authority map: decisions"), Does.Contain("(the index of D1 to D192 and R1 to R8;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HL in `validation/`").And.Contain("A new record takes the next free label: §HM, §HN and so on; D200; R9; TD-92;").And.Contain("| D1 to D199, R1 to R8 |")
+            Assert.That(History, Does.Contain("§BA to §HM in `validation/`").And.Contain("A new record takes the next free label: §HN, §HO and so on; D200; R9; TD-93;").And.Contain("| D1 to D199, R1 to R8 |")
                 .And.Contain("decisions D1 to D199 and recommendations R1 to R8")
                 .And.Contain("| §HA, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HA (candidate #245 accepted and the pre-tag dry run authorized, D193, with PR #250's completion, 2026-12-12) follows §GZ; the file stays under its size recommendation."));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### HA. `v0.6.1`'s candidate #245 accepted (D193): the maintainer's personal tests, the acceptance and the pre-tag dry run authorized, with PR #250's completion\n").And.Not.Contain("\n### HB."));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D200").And.Contain("| D193 |").And.Not.Contain("| D200 |"));
-            Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-92 |"), "no new item");
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HM or later"));
+            Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-93 |"), "no new item");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HN or later"));
         }
 
         // ---- the core ----

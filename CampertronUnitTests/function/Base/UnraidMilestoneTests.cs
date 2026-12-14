@@ -61,7 +61,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHF("Authority map: the Unraid milestone"), Does.Contain("the decisions UCA-D1 to UCA-D8, the template's design, persistence, network, secrets and Beam, native image updates, installed templates, the staged testing plan (its Phases A to G), the gates, the blocker classes, the open questions; since D188 the proven defect, the phases' state, the portal and the GitHub App; its evidence: records §GL, §GM | `unraid-ca-plan.md` |"));
             Assert.That(Router, Does.Contain("since D188 the proven defect, the phases' state, the portal and the GitHub App; since D194 the optional Beam port, the phases passed, the submission, the listing and the completion; its evidence: records §GL, §GM, §HF | `unraid-ca-plan.md` |")
                 .And.Contain("| The Unraid Community Applications milestone (D184, D187: the template repository `campertron-unraid`, its template, its tests on Unraid, its submission, the documentation after it) | `unraid-ca-plan.md` (complete); `v0.6.1-plan.md`;")
-                .And.Contain("New records take the next free label: decisions D200, technical debt TD-92, open questions #68, validation records §HM, §HN and so on"));
+                .And.Contain("New records take the next free label: decisions D200, technical debt TD-93, open questions #69, validation records §HN, §HO and so on"));
             // (from §GW until §GX §GX was next, the router's line moved unchanged to §GX)
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             // (from §GV until §GW TD-89 and §GW were next, the router's line moved unchanged to §GW)
@@ -73,7 +73,7 @@ namespace CampertronUnitTests.function.Base
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GK | PR #235's completion (CI #547, the tested merge, merge, tree identity, post-merge CI #548, each identity in full)")
                 .And.Contain("| §GL, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | The Unraid Community Applications milestone's read-only audit and scope lock (D187, PR #236)")
-                .And.Contain("A new record takes the next free label: §HM, §HN and so on; D200;").And.Contain("decisions D1 to D199"));
+                .And.Contain("A new record takes the next free label: §HN, §HO and so on; D200;").And.Contain("decisions D1 to D199"));
             string Records = Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md");
             Assert.That(Records, Does.Contain("\n### GK. PR #235's completion: the site's update for `v0.6.0`, merged, deployed and checked live\n")
                 .And.Contain("\n### GL. The Unraid Community Applications milestone's read-only audit and scope lock (D187)\n").And.Contain("\n### GM. ").And.Contain("\n### GN. ").And.Contain("\n### GO. ").And.Not.Contain("\n### GP."));
@@ -148,7 +148,9 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(D187(), Does.Contain("UCA-D2, `--user 99:100`, provisional until Phase B proves web mode"), "D187's record is as it was written");
             Assert.That(Before("Roadmap position: the Unraid milestone"), Does.Contain("`--user 99:100` stays provisional until Phase B"));
-            Assert.That(Current(), Does.Contain("Proven since §GL: `--user 99:100`, with its folder-ownership condition."));
+            // (from §GL until §HM in the current state's risk, moved unchanged to §HM; since §HM `unraid-ca-plan.md` states the proven user)
+            Assert.That(PublicationTests.MovedHM("Open risks: the Unraid milestone and container Beam"), Does.Contain("Proven since §GL: `--user 99:100`, with its folder-ownership condition."));
+            Assert.That(Plan(), Does.Contain("the Unraid template runs as 99:100 (`--user 99:100`), proven on the fresh folders Unraid 7.4.1 creates (Phase C)"));
             // UCA-D3: latest, for the reasons given; the exact tags stay for a pin
             Assert.That(Decisions, Does.Contain("- **UCA-D3, the image's tag:** `ghcr.io/shaunanthonyhathaway/campertronconsole:latest`. `latest` moves only to validated stable releases (D59, ER-29); Unraid compares the installed digest with `latest`'s")
                 .And.Contain("a later change of the template's `Repository` would never reach an existing installation"));
@@ -357,15 +359,16 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Questions, Does.Contain(Question), Question);
             }
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Contain("\n| TD-87 |").And.Not.Contain("\n| TD-92 |"), "no new technical-debt item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Contain("\n| TD-87 |").And.Not.Contain("\n| TD-93 |"), "no new technical-debt item");
             // (TD-88 is §GS's, a Windows Beam test helper's race found by PR #242's post-merge CI, not the milestone's; resolved by §GT;
             // TD-89 is §GW's, a browser-guard test's NetLog cut in its end found by Release dry run #244, not the milestone's either;
             // resolved by §GX; TD-90 is §GY's, a Beam listener test's refusal asserted before the cap's close, found by PR #248's
-            // post-merge CI #576, not the milestone's either; resolved by §GZ)
+            // post-merge CI #576, not the milestone's either; resolved by §GZ; TD-91 and TD-92 are `v0.7.0`'s, §HL's and §HM's)
             Assert.That(Read("docs", "ai-context", "technical-debt.md").Split('\n').Single(L => L.StartsWith("| TD-89 |", StringComparison.Ordinal)), Does.Contain("| resolved (§GX, 2026-12-11; tests only):").And.Contain("| D152, D153; ER-51; TD-83; §FR, §GW, §GX |"), "TD-89 is §GW's, since §GX resolved");
             Assert.That(Read("docs", "ai-context", "technical-debt.md").Split('\n').Single(L => L.StartsWith("| TD-88 |", StringComparison.Ordinal)), Does.Contain("| D148, D149; TD-73; §GR, §GS, §GT |"), "since §GT resolved");
             Assert.That(Read("docs", "ai-context", "technical-debt.md").Split('\n').Single(L => L.StartsWith("| TD-90 |", StringComparison.Ordinal)), Does.Contain("| resolved (§GZ, 2026-12-12; tests only):").And.Contain("| D148; ER-49, ER-51; TD-88; §GS, §GX, §GY, §GZ |"), "TD-90 is §GY's, since §GZ resolved");
-            Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Contain("\n| #67 |").And.Not.Contain("\n| #68 |"), "no new open question");
+            // (#68 is §HM's, the roadmap after `v0.7.0`, not the milestone's)
+            Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Contain("\n| #67 |").And.Not.Contain("\n| #69 |"), "no new open question");
             // no template, profile or icon derivative in this repository, nothing that says one exists, and the guides unchanged
             string[] Files = Directory.GetFiles(DocumentationTests.Repo(), "*", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F.Replace('\\', '/'), "/(bin|obj|node_modules|\\.git|\\.claude)/"))
                 .Select(F => Path.GetRelativePath(DocumentationTests.Repo(), F).Replace('\\', '/')).ToArray();
