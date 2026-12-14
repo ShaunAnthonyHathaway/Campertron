@@ -1,7 +1,11 @@
+using CampertronLibrary.function.WebAccess;
 using CampertronWeb;
 using ReactiveUI.Reactive;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 
 namespace Campertron.ViewModels
@@ -22,6 +26,13 @@ namespace Campertron.ViewModels
     // the setup code and spelled only by Spell the setup code, as Beam's pairing code (ER-50, D151). The browser opens once after each
     // start that succeeded, never before the web interface listens; a launch that fails is a warning with the address, the web interface
     // keeps running, and Open in browser tries again. Nothing here starts, stops or reads the monitoring.
+    // Since PR D (D195 M4, D198): where it listens, for one start: This computer only (each start begins there) or Local network, with
+    // one address of this computer from the list read when the user chooses it (or Refresh the list), never every address. The
+    // address is checked again at Start; one this computer no longer has is said, the list read again, and nothing starts or falls
+    // back. With the local network and Web.yaml's password off, Start first asks D81's confirmation (WebAccessRule's warning), each
+    // time; a change of the choice, the address or the port takes a question back. When a start has ended (stopped or failed) the
+    // choice is This computer only again; nothing of it is saved. While it runs on the local network, the card's look on its timer
+    // says when this computer no longer has the address (the state's words), and nothing stops or moves it.
     public sealed class WebInterfaceViewModel : ViewModelBase
     {
         internal static readonly TimeSpan PasswordCheckInterval = TimeSpan.FromSeconds(2);
@@ -41,6 +52,9 @@ namespace Campertron.ViewModels
             CopyAddressCommand = new RelayCommand(() => _ = CopyAsync(false), () => IsRunning);
             CopyCodeCommand = new RelayCommand(() => _ = CopyAsync(true), () => HasShownCode);
             SpellCodeCommand = new RelayCommand(SpellCode, () => HasShownCode);
+            RefreshAddressesCommand = new RelayCommand(RefreshAddresses, () => CanChooseAddress);
+            ConfirmNoPasswordCommand = new RelayCommand(ConfirmNoPassword, () => IsConfirmingNoPassword && CanStart);
+            CancelNoPasswordCommand = new RelayCommand(CancelNoPassword, () => IsConfirmingNoPassword);
             Host.Changed += HostChanged;
             Host.Ready += HostReady;
             Read();
@@ -59,6 +73,201 @@ namespace Campertron.ViewModels
         public RelayCommand CopyAddressCommand { get; }
         public RelayCommand CopyCodeCommand { get; }
         public RelayCommand SpellCodeCommand { get; }
+        public RelayCommand RefreshAddressesCommand { get; }
+        public RelayCommand ConfirmNoPasswordCommand { get; }
+        public RelayCommand CancelNoPasswordCommand { get; }
+
+        // ---- where it listens, for this start only (D198) ----
+
+        private bool _OnNetwork;
+        // This computer only: the start of every start (and of every window), and the choice again once a start has ended
+        public bool ThisComputerOnly
+        {
+            get => !_OnNetwork;
+            set
+            {
+                if (value)
+                {
+                    SetNetwork(false);
+                }
+            }
+        }
+
+        // Local network: the user's deliberate choice, for one start; this computer's addresses are read when it is chosen
+        public bool LocalNetwork
+        {
+            get => _OnNetwork;
+            set
+            {
+                if (value)
+                {
+                    SetNetwork(true);
+                }
+            }
+        }
+
+        private IReadOnlyList<WebAddressChoice> _Addresses = Array.Empty<WebAddressChoice>();
+        // this computer's addresses on its local network, as read last (empty until Local network is chosen)
+        public IReadOnlyList<WebAddressChoice> Addresses
+        {
+            get => _Addresses;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _Addresses, value);
+                this.RaisePropertyChanged(nameof(HasNoAddresses));
+            }
+        }
+
+        // the list was read and holds no address the web interface can use
+        public bool HasNoAddresses => _OnNetwork && _Addresses.Count == 0;
+
+        private WebAddressChoice? _SelectedAddress;
+        // the address the user chose; none until they choose one (never one chosen for them)
+        public WebAddressChoice? SelectedAddress
+        {
+            get => _SelectedAddress;
+            set
+            {
+                if (ReferenceEquals(_SelectedAddress, value))
+                {
+                    return;
+                }
+                this.RaiseAndSetIfChanged(ref _SelectedAddress, value);
+                if (value != null)
+                {
+                    AddressError = null;
+                }
+                CancelNoPassword();
+            }
+        }
+
+        public bool CanChooseAddress => _OnNetwork && CanEditPort && !_Detached;
+
+        private string? _AddressError;
+        public string? AddressError
+        {
+            get => _AddressError;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _AddressError, value);
+                this.RaisePropertyChanged(nameof(HasAddressError));
+            }
+        }
+        public bool HasAddressError => AddressError != null;
+
+        private void SetNetwork(bool On)
+        {
+            if (_OnNetwork != On && CanEditPort && !_Detached)
+            {
+                _OnNetwork = On;
+                AddressError = null;
+                CancelNoPassword();
+                if (On)
+                {
+                    ReadAddresses();
+                }
+                else
+                {
+                    _SelectedAddress = null;
+                    Addresses = Array.Empty<WebAddressChoice>();
+                }
+            }
+            RaiseNetwork();
+        }
+
+        // this computer's addresses now; the chosen one stays chosen while the computer still has it
+        private void ReadAddresses()
+        {
+            IReadOnlyList<WebLocalAddress> Read;
+            try
+            {
+                Read = _Host.LocalAddresses();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // the system couldn't say: no address offered
+                Read = Array.Empty<WebLocalAddress>();
+            }
+            List<WebAddressChoice> Choices = Read.Select(A => new WebAddressChoice(A)).ToList();
+            WebAddressChoice? Kept = _SelectedAddress == null ? null : Choices.FirstOrDefault(C => C.Address.Equals(_SelectedAddress.Address));
+            Addresses = Choices;
+            _SelectedAddress = Kept;
+            this.RaisePropertyChanged(nameof(SelectedAddress));
+        }
+
+        // Refresh the list
+        public void RefreshAddresses()
+        {
+            if (!CanChooseAddress)
+            {
+                return;
+            }
+            AddressError = null;
+            CancelNoPassword();
+            ReadAddresses();
+            RaiseNetwork();
+        }
+
+        private void RaiseNetwork()
+        {
+            foreach (string Name in new[] { nameof(ThisComputerOnly), nameof(LocalNetwork), nameof(HasNoAddresses), nameof(CanChooseAddress), nameof(SelectedAddress) })
+            {
+                this.RaisePropertyChanged(Name);
+            }
+            RefreshAddressesCommand?.Refresh();
+        }
+
+        // a start has ended: the next one begins on this computer only (D198: the choice is for one start)
+        private void ResetNetwork()
+        {
+            _OnNetwork = false;
+            _SelectedAddress = null;
+            Addresses = Array.Empty<WebAddressChoice>();
+            AddressError = null;
+            CancelNoPassword();
+            RaiseNetwork();
+        }
+
+        // ---- the confirmation without a password on the local network (D81's, at each such start) ----
+
+        private (int Port, IPAddress Address)? _Asked;
+        public bool IsConfirmingNoPassword => _Asked != null;
+
+        // where the view puts the focus when the question opens or closes
+        internal event Action<bool>? ConfirmationChanged;
+
+        public void ConfirmNoPassword()
+        {
+            if (_Asked is not (int Port, IPAddress Address) || !CanStart)
+            {
+                return;
+            }
+            StartNow(Port, Address, true);
+        }
+
+        // Don't start (Escape), or a change of what was asked about: nothing starts
+        public void CancelNoPassword()
+        {
+            if (_Asked == null)
+            {
+                return;
+            }
+            SetAsked(null);
+        }
+
+        private void SetAsked((int Port, IPAddress Address)? Asked)
+        {
+            bool Was = _Asked != null;
+            _Asked = Asked;
+            // the view hears it before the question is hidden, while the focus is still in it
+            if (Was != (_Asked != null))
+            {
+                ConfirmationChanged?.Invoke(_Asked != null);
+            }
+            this.RaisePropertyChanged(nameof(IsConfirmingNoPassword));
+            ConfirmNoPasswordCommand?.Refresh();
+            CancelNoPasswordCommand?.Refresh();
+        }
 
         // ---- the port, for this start only ----
 
@@ -68,11 +277,17 @@ namespace Campertron.ViewModels
             get => _PortText;
             set
             {
+                string Before = _PortText;
                 this.RaiseAndSetIfChanged(ref _PortText, value ?? string.Empty);
                 // a correction clears the error the last Start showed
                 if (PortError != null && ParsePort(_PortText) != null)
                 {
                     PortError = null;
+                }
+                // the question was about the port as it was
+                if (!string.Equals(Before, _PortText, StringComparison.Ordinal))
+                {
+                    CancelNoPassword();
                 }
             }
         }
@@ -121,9 +336,12 @@ namespace Campertron.ViewModels
         public string? UnavailableReason => CanEditPort && _Facts.IsRestarting() ? DesktopWebWording.RestartingUnavailable : null;
         public bool HasUnavailableReason => UnavailableReason != null;
 
-        public string StateText => DesktopWebWording.StateText(State, AddressText);
-        // what a screen reader is told of: the state, not each word (AnnouncedText)
-        public string Announcement => State.ToString();
+        public string StateText => DesktopWebWording.StateText(State, AddressText, _Host.OnNetwork, _Host.AddressGone);
+        // what a screen reader is told of: the state, not each word (AnnouncedText); on the local network, also that this computer
+        // no longer has the address, or has it again
+        public string Announcement => State == WebInterfaceState.Running && _Host.OnNetwork && _Host.AddressGone ? "RunningAddressGone" : State.ToString();
+        // the last start listens on the local network (D198)
+        public bool OnNetwork => _Host.OnNetwork;
         public string? AddressText => _Host.Address?.AbsoluteUri;
         public string? ProblemText => DesktopWebWording.ProblemText(_Host.Problem);
         public bool HasProblem => ProblemText != null;
@@ -181,7 +399,9 @@ namespace Campertron.ViewModels
 
         // ---- the actions ----
 
-        // Start: the port is checked, then the application's web interface starts (on its own thread); the card follows its state
+        // Start: the port is checked; on the local network the chosen address too (this computer has it now) and, with the password
+        // off, the confirmation is asked first; then the application's web interface starts (on its own thread); the card follows its
+        // state
         public void Start()
         {
             if (!CanStart)
@@ -194,13 +414,61 @@ namespace Campertron.ViewModels
                 return;
             }
             PortError = null;
+            IPAddress? Address = null;
+            if (_OnNetwork)
+            {
+                if (_SelectedAddress is not WebAddressChoice Chosen)
+                {
+                    CancelNoPassword();
+                    AddressError = _Addresses.Count == 0 ? DesktopWebWording.NoAddresses : DesktopWebWording.ChooseAddress;
+                    return;
+                }
+                if (!HasNow(Chosen.Address))
+                {
+                    CancelNoPassword();
+                    ReadAddresses();
+                    RaiseNetwork();
+                    AddressError = DesktopWebWording.AddressNoLonger;
+                    return;
+                }
+                Address = Chosen.Address;
+                if (_Host.PasswordIsOff())
+                {
+                    AddressError = null;
+                    SetAsked((Port, Address));
+                    return;
+                }
+            }
+            StartNow(Port, Address, false);
+        }
+
+        private bool HasNow(IPAddress Address)
+        {
+            try
+            {
+                return _Host.HasAddress(Address);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // the system couldn't say: the start's own check before its bind decides
+                return true;
+            }
+        }
+
+        private void StartNow(int Port, IPAddress? Address, bool NoPasswordConfirmed)
+        {
+            SetAsked(null);
+            AddressError = null;
             BrowserWarning = null;
             CopyStatus = null;
             SpelledCode = null;
             _CodeMissing = false;
-            _Host.Start(Port);
+            _StartTaken |= _Host.Start(Port, Address, NoPasswordConfirmed);
             Read();
         }
+
+        // a start was taken and hasn't ended yet (the choice of where it listens is for it)
+        private bool _StartTaken;
 
         // Stop: a start under way is canceled; a running web interface stops (on its own thread)
         public void Stop()
@@ -298,6 +566,7 @@ namespace Campertron.ViewModels
                 return;
             }
             _Host.PasswordChecked();
+            _Host.LookAtAddress();
             bool Missing = ShownCode == null && _Host.AwaitsPassword;
             if (Missing != _CodeMissing)
             {
@@ -310,6 +579,11 @@ namespace Campertron.ViewModels
 
         private void Read()
         {
+            if (_StartTaken && State is WebInterfaceState.Stopped or WebInterfaceState.Failed)
+            {
+                _StartTaken = false;
+                ResetNetwork();
+            }
             if (!IsRunning)
             {
                 _CodeMissing = false;
@@ -332,7 +606,7 @@ namespace Campertron.ViewModels
             }
             foreach (string Name in new[] { nameof(State), nameof(IsRunning), nameof(IsOn), nameof(CanEditPort), nameof(CanStart), nameof(CanStop), nameof(UnavailableReason),
                 nameof(HasUnavailableReason), nameof(StateText), nameof(Announcement), nameof(AddressText), nameof(ProblemText), nameof(HasProblem), nameof(ProblemSeverity),
-                nameof(ShownCode), nameof(HasShownCode), nameof(CodeIsMissing) })
+                nameof(ShownCode), nameof(HasShownCode), nameof(CodeIsMissing), nameof(OnNetwork), nameof(CanChooseAddress) })
             {
                 this.RaisePropertyChanged(Name);
             }
@@ -350,6 +624,9 @@ namespace Campertron.ViewModels
             CopyAddressCommand.Refresh();
             CopyCodeCommand.Refresh();
             SpellCodeCommand.Refresh();
+            RefreshAddressesCommand.Refresh();
+            ConfirmNoPasswordCommand.Refresh();
+            CancelNoPasswordCommand.Refresh();
         }
 
         private void StartTicker()
@@ -376,6 +653,20 @@ namespace Campertron.ViewModels
             StopTicker();
             RefreshCommands();
         }
+    }
+
+    // One address of this computer on the card's list (D198): the address and its network connection's name, as the list shows it
+    public sealed class WebAddressChoice
+    {
+        internal WebAddressChoice(WebLocalAddress Found)
+        {
+            Address = Found.Address;
+            Text = Found.ToString();
+        }
+
+        internal IPAddress Address { get; }
+        public string Text { get; }
+        public override string ToString() => Text;
     }
 
     // the default port, as web mode's (8790, D85)
