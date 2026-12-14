@@ -45,29 +45,30 @@ namespace CampertronUnitTests.function.Base
 
         // what no current document may claim: a later pull request of v0.7.0 begun, merged or implemented, the desktop hosting the
         // web UI on the network, or a step of the release taken (from §HG until §HH any of PR B to PR F; since §HH, PR B done, any of PR C
-        // to PR F; since §HI, PR C done and the desktop hosting the web UI on this computer only, any of PR D to PR F)
-        internal const string Begun = @"(?<!\b(not|no|nothing|never|until|before|once)\b[^.\n]{0,60})(\bPR [D-F]\b|`v0\.7\.0`'s (PR [D-F]|implementation|candidate|tag|publication)\b)[^.\n]{0,30}\b(is|was|has been) (now )?(begun|started|merged|implemented|done|complete|published|dispatched)\b"
-            + @"|(?<!\b(not|no|never|until|before|once|does not)\b[^.\n]{0,60})\bthe desktop GUI (now )?hosts the web UI (on|for|to) the (local )?network\b"
+        // to PR F; since §HI, PR C done and the desktop hosting the web UI on this computer only, any of PR D to PR F; since §HJ, PR D
+        // done and the desktop hosting it at one chosen address of the local network too, any of PR E and PR F: the claim that the
+        // desktop GUI hosts the web UI on the network, until §HJ a later pull request's, is no longer one)
+        internal const string Begun = @"(?<!\b(not|no|nothing|never|until|before|once)\b[^.\n]{0,60})(\bPR [E-F]\b|`v0\.7\.0`'s (PR [E-F]|implementation|candidate|tag|publication)\b)[^.\n]{0,30}\b(is|was|has been) (now )?(begun|started|merged|implemented|done|complete|published|dispatched)\b"
             + @"|(?<!\b(not|no|nothing|never|until|before|once)\b[^.\n]{0,60})`v0\.7\.0` (is|was|has been) (now )?(implemented|released|published|tagged)\b";
 
         internal static List<string> Claims(string Text) => Regex.Matches(Text, Begun, Loose).Select(M => M.Value).ToList();
 
         // ---- the rule the tests use ----
 
-        [TestCase("PR D is merged.")]
-        [TestCase("PR D has been implemented.")]
+        [TestCase("PR E is merged.")]
+        [TestCase("PR E has been implemented.")]
         [TestCase("`v0.7.0`'s candidate was dispatched.")]
-        [TestCase("The desktop GUI now hosts the web UI on the local network.")]
+        [TestCase("PR F was begun.")]
         [TestCase("`v0.7.0` is released.")]
         public void TheBegunClaims_AreSeen(string Sentence)
         {
             Assert.That(Claims(Sentence), Is.Not.Empty);
         }
 
-        [TestCase("Not begun: PR D to PR F.")]
-        [TestCase("Nothing of PR D is implemented; the desktop GUI does not host the web UI on the network.")]
-        [TestCase("PR D starts only with its own approval.")]
-        [TestCase("Until PR D is merged the desktop GUI hosts the web UI on this computer only.")]
+        [TestCase("Not begun: PR E and PR F.")]
+        [TestCase("Nothing of PR E is implemented; the smoke test has no web interface step.")]
+        [TestCase("PR E starts only with its own approval.")]
+        [TestCase("Until PR E is merged the release has no web interface step.")]
         public void TheirDenials_AreNoClaims(string Sentence)
         {
             Assert.That(Claims(Sentence), Is.Empty);
@@ -142,10 +143,10 @@ namespace CampertronUnitTests.function.Base
         {
             string Index = Read("docs", "ai-context", "decisions.md");
             // (since §HH D196 follows it, and its status names PR B's implementation: V070HostedWebTests)
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D197 and").And.Contain("A new decision takes the next free ID, D198").And.Not.Contain("| D198 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D198 and").And.Contain("A new decision takes the next free ID, D199").And.Not.Contain("| D199 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D195 |", StringComparison.Ordinal));
             // (from §HH until §HI its PR B alone was implemented; since §HI its PR C too, by D197)
-            Assert.That(Row, Does.Contain("[D195](history/decision-log-d181.md#d195)").And.Contain("current (approved; its PR B implemented by D196, its PR C by D197, PR D to PR F not begun; amends D62, D76, D81, D83)").And.Contain("`v0.7.0-plan.md`"));
+            Assert.That(Row, Does.Contain("[D195](history/decision-log-d181.md#d195)").And.Contain("current (approved; PR B to PR D implemented by D196 to D198, PR E and PR F not begun; amends D62, D76, D81, D83)").And.Contain("`v0.7.0-plan.md`"));
             Assert.That(Row.Length, Is.LessThanOrEqualTo(1_000));
             Assert.That(Index.Split('\n').Single(L => L.StartsWith("| D62 |", StringComparison.Ordinal)), Does.Contain("D195 (skipped while the desktop hosts the web UI, M5; `v0.7.0`)"));
             Assert.That(Index.Split('\n').Single(L => L.StartsWith("| D76 |", StringComparison.Ordinal)), Does.Contain("D195 (M2's exception)"));
@@ -207,7 +208,7 @@ namespace CampertronUnitTests.function.Base
             }));
             // (from §HG until §HH PR B to PR F were not begun and nothing was implemented; from §HH until §HI PR B was done and PR C to
             // PR F not begun; since §HI PR C is done too, on this computer only)
-            Assert.That(Part(Plan_, "Where it stands"), Does.Contain("- **Not begun:** PR D to PR F. The desktop GUI hosts the web UI on this computer only; no network choice yet."));
+            Assert.That(Part(Plan_, "Where it stands"), Does.Contain("- **Not begun:** PR E and PR F."), "(since §HJ PR D is done: V070LanWebTests)");
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             Assert.That(Claims(Plan_), Is.Empty);
             // D144's requirements, each met somewhere
@@ -217,7 +218,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHH("The router's authority map: `v0.7.0`"), Is.EqualTo("| `v0.7.0`, the desktop-managed web interface (D195): the decisions M1 to M7, the architecture, the invariants, the pull requests A to F, the scope, the risks; its evidence: record §HG | `v0.7.0-plan.md` |"));
             // (from §HH until §HI its evidence was §HG and §HH, the row moved unchanged to §HI)
             Assert.That(PublicationTests.MovedHI("The router's authority map: `v0.7.0`"), Does.EndWith("its evidence: records §HG, §HH (PR B, D196) | `v0.7.0-plan.md` |"));
-            Assert.That(Router, Does.Contain("| `v0.7.0`, the desktop-managed web interface (D195): the decisions M1 to M7, the architecture, the invariants, the pull requests A to F, the scope, the risks; its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197) | `v0.7.0-plan.md` |")
+            Assert.That(Router, Does.Contain("| `v0.7.0`, the desktop-managed web interface (D195): the decisions M1 to M7, the architecture, the invariants, the pull requests A to F, the scope, the risks; its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197), §HJ (PR D, D198) | `v0.7.0-plan.md` |")
                 .And.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F) | `v0.7.0-plan.md` (complete);"));
         }
 
@@ -309,10 +310,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHH("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D196, technical debt TD-91, open questions #68, validation records §HH, §HI and so on (in `history/validation/hb_v0.6.1.md`,")
                 .And.Contain("engineering rules ER-54 (add its line"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HI in `validation/`").And.Contain("decisions D1 to D197 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HJ, §HK and so on; D198; R9; TD-91;")
-                .And.Contain("| D1 to D197, R1 to R8 |")
+            Assert.That(History, Does.Contain("§BA to §HJ in `validation/`").And.Contain("decisions D1 to D198 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HK, §HL and so on; D199; R9; TD-91;")
+                .And.Contain("| D1 to D198, R1 to R8 |")
                 .And.Contain("§HG (PR #256's completion, and `v0.7.0`'s decisions and plan, D195, 2026-12-13) follows §HF; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HJ or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HK or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
             // (until §HH no new engineering rule; since §HH ER-54 is PR B's, the hosted web UI's, and the only one after ER-53)
