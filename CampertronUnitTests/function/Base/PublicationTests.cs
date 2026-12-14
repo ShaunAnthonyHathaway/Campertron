@@ -153,6 +153,7 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHJ() => Record("hi_v0.7.0.md", "HJ");
         // PR #260's completion, and v0.7.0's PR E, the native validation and the packaging checks (§HK; D199, ER-28 and ER-54 amended)
         internal static string RecordHK() => Record("hi_v0.7.0.md", "HK");
+        internal static string RecordHL() => Record("hi_v0.7.0.md", "HL");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -208,6 +209,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHI(string Title) => Moved(RecordHI(), "§HI", Title);
         internal static string MovedHJ(string Title) => Moved(RecordHJ(), "§HJ", Title);
         internal static string MovedHK(string Title) => Moved(RecordHK(), "§HK", Title);
+        internal static string MovedHL(string Title) => Moved(RecordHL(), "§HL", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -252,6 +254,14 @@ namespace CampertronUnitTests.function.Base
             MatchCollection Blocks = Regex.Matches(RecordHK(), @"\n- \*\*([^\n]*?); `\.\./\.\./current-state\.md`\*\*[^\n]*\n");
             Assert.That(Blocks.Count, Is.EqualTo(7), "§HK moved seven blocks of current-state.md");
             return string.Join("\n", Blocks.Select(B => MovedHK(B.Groups[1].Value)));
+        }
+
+        // the current state's places §HL rewrote, as they stood until it (six blocks of current-state.md)
+        internal static string StateUntilHL()
+        {
+            MatchCollection Blocks = Regex.Matches(RecordHL(), @"\n- \*\*([^\n]*?); `\.\./\.\./current-state\.md`\*\*[^\n]*\n");
+            Assert.That(Blocks.Count, Is.EqualTo(6), "§HL moved six blocks of current-state.md");
+            return string.Join("\n", Blocks.Select(B => MovedHL(B.Groups[1].Value)));
         }
 
         // v0.5.0's open-risk line as it was spelled out until §GO: since §GO the section keeps a shorter one, and §GO keeps the
@@ -690,9 +700,10 @@ namespace CampertronUnitTests.function.Base
             // moved to §HE; from §HE until §HF the deployment's record, moved to §HF; from §HF until §HG the Unraid milestone's closing
             // records, moved to §HG; from §HG until §HH v0.7.0's PR A, its records alone, moved to §HH; from §HH until §HI v0.7.0's PR B,
             // the hosted web infrastructure, moved to §HI; from §HI until §HJ v0.7.0's PR C, the desktop GUI's integration, moved to §HJ;
-            // from §HJ until §HK v0.7.0's PR D, the local network's choice, moved to §HK; since §HK v0.7.0's PR E, the native validation
-            // and the packaging checks)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of PR D: `v0.7.0`'s PR E, its workflow changes included): the native validation and packaging checks, their tests and records (D199, §HK)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // from §HJ until §HK v0.7.0's PR D, the local network's choice, moved to §HK; from §HK until §HL v0.7.0's PR E, the native
+            // validation and the packaging checks, moved to §HL; since §HL v0.7.0's PR F, the user documentation and screenshots)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of PR E: `v0.7.0`'s PR F): the user documentation and screenshots, their validation and records (§HL)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHL("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of PR D: `v0.7.0`'s PR E, its workflow changes included): the native validation and packaging checks, their tests and records (D199, §HK)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHK("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of PR C: `v0.7.0`'s PR D): the local network's choice, its tests and records (D198, ER-54, §HJ)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHJ("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("- Authorized now (the maintainer's instruction of 2026-12-13 UTC, after Microsoft 365 Copilot's review of PR B: `v0.7.0`'s PR C): the desktop GUI's integration, its tests and records (D197, ER-54, §HI)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHI("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("- Authorized now (the maintainer's instruction of 2026-12-13 UTC, after Microsoft 365 Copilot's review of PR A: `v0.7.0`'s PR B): the hosted web infrastructure, its tests and records (D196, ER-54, §HH)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -1147,7 +1158,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Cells(Debt, "TD-89")[7], Does.Contain("§GW"), "PR 4 records no new item");
             // (nor TD-90: §GY's, a Beam listener test's refusal asserted before the cap's close, found by PR #248's post-merge CI #576)
             Assert.That(Cells(Debt, "TD-90")[7], Does.Contain("§GY"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-91 |"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-92 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");

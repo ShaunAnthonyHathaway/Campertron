@@ -793,7 +793,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Firewalls, Is.Not.Empty, "docs/transfer.md has its Firewalls section");
             foreach (string Words in new[] { "inbound TCP connections on the port its receiver shows, normally " + BeamNetwork.RecommendedPort, "Allow Beam only on a trusted private network",
                 "Don't turn a firewall off", "Remove a rule you added for a transfer", "Campertron never changes a firewall",
-                "Windows may show its firewall question", "`CampertronGUI.exe` and `CampertronConsole.exe`", "The web UI runs inside `CampertronConsole.exe`", "**Private networks**",
+                "Windows may show its firewall question", "`CampertronGUI.exe` and `CampertronConsole.exe`", "Web mode runs inside `CampertronConsole.exe`", "the web UI the desktop app runs uses `CampertronGUI.exe`'s", "**Private networks**",
                 "**Linux.**", "sudo ufw allow from SENDER_ADDRESS to any port RECEIVER_PORT proto tcp", "sudo ufw delete allow from SENDER_ADDRESS to any port RECEIVER_PORT proto tcp" })
             {
                 Assert.That(Firewalls, Does.Contain(Words), "docs/transfer.md §Firewalls: " + Words);
