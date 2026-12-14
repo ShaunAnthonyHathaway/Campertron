@@ -56,7 +56,7 @@ namespace CampertronUnitTests.function.Base
         {
             string File = File_();
             Assert.That(File, Does.StartWith("# Validation records from §HI: `v0.7.0`\n\n> **Historical record — not current authority.** Started on 2026-12-13 UTC by `v0.7.0`'s PR C (PR #259), because `hb_v0.6.1.md`, the file of the records from §HB, neared its size recommendation with §HH (222,567 bytes of about 250 KB,"));
-            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI" }), "§HI begins its file");
+            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ" }).Or.EqualTo(new[] { "HI" }), "§HI begins its file (since §HJ, §HJ follows it: V070LanWebTests)");
             Assert.That(File, Does.Contain("\n### HI. PR #258's completion, and `v0.7.0`'s PR C: the desktop GUI's web interface (D197; ER-54 amended)\n"));
             // the file it follows ends at §HH, near its size recommendation, and stays as it was
             string Before = Read("docs", "ai-context", "history", "validation", "hb_v0.6.1.md");
@@ -146,12 +146,12 @@ namespace CampertronUnitTests.function.Base
         public void D197_IsIndexedAndRecorded_AfterD196_AndD195sStatusNamesIt()
         {
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D197 and").And.Contain("A new decision takes the next free ID, D198").And.Not.Contain("| D198 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D198 and").And.Contain("A new decision takes the next free ID, D199").And.Not.Contain("| D199 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D197 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("[D197](history/decision-log-d181.md#d197)").And.Contain("| 2026-12-13 | current | — | ER-54; business-rules-gui §52; `v0.7.0-plan.md` |")
                 .And.Contain("never `networkListening`").And.Contain("the setup code on the screen only").And.Contain("SIGTERM ends the GUI (Linux)"));
             Assert.That(Row.Length, Is.LessThanOrEqualTo(1_000));
-            Assert.That(Index.Split('\n').Single(L => L.StartsWith("| D195 |", StringComparison.Ordinal)), Does.Contain("current (approved; its PR B implemented by D196, its PR C by D197, PR D to PR F not begun; amends D62, D76, D81, D83)"));
+            Assert.That(Index.Split('\n').Single(L => L.StartsWith("| D195 |", StringComparison.Ordinal)), Does.Contain("current (approved; PR B to PR D implemented by D196 to D198, PR E and PR F not begun; amends D62, D76, D81, D83)"), "(since §HJ PR D too)");
             string Log = Read("docs", "ai-context", "history", "decision-log-d181.md");
             Match Record_ = Regex.Match(Log, @"\n### D197\b[^\n]*\n(.*?)(?=\n### D|\z)", RegexOptions.Singleline);
             Assert.That(Record_.Success, Is.True, "D197's record follows D196's in the log after D180");
@@ -172,7 +172,7 @@ namespace CampertronUnitTests.function.Base
             string Er54 = Part(Rules, "ER-54 The hosted web UI", "### ");
             Assert.That(Er54, Does.Contain("a host that stops without being asked is Stopped, its fixed words its problem (corrected by §HI: until then this rule said Failed, which the code never did)").And.Not.Contain("says so and is Failed"));
             Assert.That(Er54, Does.Contain("\n  **The desktop GUI's host** (D197, `v0.7.0`'s PR C; business-rules-gui §52; record §HI). Only `DesktopWebHost` starts it")
-                .And.Contain("this computer only (`Address` null: never `Web.yaml`'s `networkListening`; the local network is PR D's)")
+                .And.Contain("this computer only (`Address` null: never `Web.yaml`'s `networkListening`) unless the card's user chose one address of the local network for it (D198, below)")
                 .And.Contain("never in the GUI tests (`DesktopWebHost.LaunchForbidden`)").And.Contain("a programmatic close and the system's shutdown never ask")
                 .And.Contain("then the negative controls of history/validation/hi_v0.7.0.md §HI."));
             Assert.That(Er54.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
@@ -184,9 +184,10 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Since D197 (`v0.7.0`'s PR C, ER-54) the restart is skipped, not held, while the desktop GUI's web interface is on (`RestartHooks.WebInterfaceOn`"));
             string[] Claude = Read("CLAUDE.md").Split('\n');
             string Line = Claude.Single(L => L.StartsWith("- ER-54 ", StringComparison.Ordinal));
-            Assert.That(Line, Does.StartWith("- ER-54 The hosted web UI (D196): only through `WebInterfaceHost`;")
-                .And.EndWith("one start at a time, nothing left listening; D197: the desktop GUI's by `DesktopWebHost` only, on this computer only, stopped before the monitoring."));
-            Assert.That(Claude.Single(L => L.StartsWith("Since D151 the GUI also sends", StringComparison.Ordinal)), Does.EndWith(" Since D197 the GUI hosts the web UI there, on this computer only."));
+            Assert.That(Line, Does.StartWith("- ER-54 The hosted web UI (D196): only through `WebInterfaceHost`;").And.Contain("; D197: the desktop GUI's by `DesktopWebHost` only,"));
+            // (as they were from §HI until §HJ, which added D198's words: V070LanWebTests reads them since)
+            Assert.That(PublicationTests.MovedHJ("Invariant index: ER-54"), Does.EndWith("one start at a time, nothing left listening; D197: the desktop GUI's by `DesktopWebHost` only, on this computer only, stopped before the monitoring."));
+            Assert.That(PublicationTests.MovedHJ("Purpose: Beam and the web UI in the GUI"), Does.EndWith(" Since D197 the GUI hosts the web UI there, on this computer only."));
         }
 
         [Test]
@@ -203,7 +204,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(R52.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             Assert.That(Gui, Does.Contain("- [V] **While the web interface is on** (D197, `v0.7.0`'s PR C, D195's M5; §52; ER-52, ER-54; record §HI)."));
             Assert.That(Read("docs", "ai-context", "business-rules.md"), Does.Contain("| [§52](business-rules-gui.md#52-gui-web-interface-decision-d197-desktopwebhost-webinterfaceviewmodel-webinterfaceview-desktopwebwording-settings--system) | The desktop GUI's web interface (D197)"));
-            Assert.That(Read("docs", "ai-context", "business-rules-settings.md"), Does.Contain("(since D197, `v0.7.0`'s PR C, the desktop GUI's, on this computer only: business-rules-gui §52; the local network's choice is PR D's)")
+            Assert.That(Read("docs", "ai-context", "business-rules-settings.md"), Does.Contain("(since D197, `v0.7.0`'s PR C, the desktop GUI's, on this computer only by default, since D198,")
                 .And.Contain("- [V] **The hosted web UI** (D196, `v0.7.0`'s PR B, ER-54; record §HH)."));
             Assert.That(Read("docs", "ai-context", "architecture.md"), Does.Contain("- [V] **GUI web interface** (`v0.7.0`'s PR C, decision D197, business-rules-gui §52; ER-54).").And.Not.Contain("The desktop GUI does not use it yet"));
             Assert.That(Read("docs", "ai-context", "console-to-gui-map.md"), Does.Contain("| The web interface the desktop GUI hosts (Settings > System, D197, `v0.7.0`'s PR C; business-rules-gui §52) |"));
@@ -243,8 +244,7 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR B** (§HH, D196, ER-54): the hosted web infrastructure.")
                 .And.Contain("- **PR C** (§HI, D197; ER-54 amended): the desktop GUI's integration.")
-                .And.Contain("- **Not begun:** PR D to PR F. The desktop GUI hosts the web UI on this computer only; no network choice yet.")
-                .And.Contain("- **The next step:** Microsoft 365 Copilot's review of PR C's report, then PR D with its own approval."));
+                .And.Contain("- **Not begun:** PR E and PR F."), "(since §HJ PR D is done: V070LanWebTests)");
             Assert.That(V070PlanTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
         }
@@ -252,14 +252,15 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheCurrentState_SaysPrCIsMerged_OnThisComputerOnly_AndAuthorizesPrCAlone()
         {
+            // (as the current state said it from §HI until §HJ, which moved each place it rewrote; V070LanWebTests reads it since)
+            Assert.That(PublicationTests.MovedHJ("The top: Last verified"), Is.EqualTo("Last verified: 2026-12-13 UTC (after `v0.7.0`'s PR C, §HI; earlier ones: §HH back to §DE; former text: §HI). Update this file in the same pull request as any change it describes."));
+            Assert.That(PublicationTests.MovedHJ("Repository: `master`"), Does.Contain("and `v0.7.0`'s PR B and PR C (§HH, §HI; D196, D197): the desktop GUI hosts the web UI, on this computer only. Former text: §HI."));
+            Assert.That(PublicationTests.MovedHJ("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §HI:"));
             string Now = Current();
-            Assert.That(Now, Does.Contain("Last verified: 2026-12-13 UTC (after `v0.7.0`'s PR C, §HI; earlier ones: §HH back to §DE; former text: §HI)."));
-            Assert.That(Part(Now, "Repository"), Does.Contain("and `v0.7.0`'s PR B and PR C (§HH, §HI; D196, D197): the desktop GUI hosts the web UI, on this computer only. Former text: §HI.")
-                .And.Contain("- The .NET validation baseline since §HI:"));
             string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
-            Assert.That(Changes, Does.Contain("- **`v0.7.0`'s PR C, the desktop GUI's web interface: D197, ER-54 amended:** PR #259; §HI.")
-                .And.Contain("PR #258's merge is recorded in §HI; PR #259's is owed to the next record. The earlier ones: §GF to §HH."));
-            string Position = Part(Now, "Roadmap position");
+            Assert.That(Changes, Does.Contain("- **`v0.7.0`'s PR C, the desktop GUI's web interface: D197, ER-54 amended:** PR #259; §HI."));
+            Assert.That(PublicationTests.MovedHJ("§Changes on `master` since `v0.6.1`: the merges"), Is.EqualTo("PR #258's merge is recorded in §HI; PR #259's is owed to the next record. The earlier ones: §GF to §HH."));
+            string Position = PublicationTests.MovedHJ("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next");
             Assert.That(Position, Does.Contain("PR B (D196, §HH) added the hosted web infrastructure and PR C (D197, §HI) the desktop GUI's Web interface card, on this computer only; PR D to PR F are not begun."));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's instruction of 2026-12-13 UTC, after Microsoft 365 Copilot's review of PR B: `v0.7.0`'s PR C): the desktop GUI's integration, its tests and records (D197, ER-54, §HI), their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
@@ -270,21 +271,21 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this report, then `v0.7.0`'s PR D, the local network's choice, with its own approval. `v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release;"));
-            Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
+            Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap granted no gated step");
+            Assert.That(Regex.Matches(Part(Now, "Roadmap position"), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             Assert.That(V070PlanTests.Claims(Now), Is.Empty);
-            // the open risks say where it was seen, and the two lines §HI shortened keep their leads and point to it
+            // the open risks said where it was seen; the two lines §HI shortened keep their leads and point to it
+            Assert.That(PublicationTests.MovedHJ("Open risks: seen on Linux only"), Does.Contain("D191's one current screen, D192's words and D197's web interface;"));
             string Risks = Part(Now, "Open risks");
-            Assert.That(Risks, Does.Contain("D191's one current screen, D192's words and D197's web interface;")
-                .And.Contain("- **D160, D161 and phases 23c to 25 (§FD to §FH):** Linux x64 only; TD-77 open. The full text: §HI.")
+            Assert.That(Risks, Does.Contain("- **D160, D161 and phases 23c to 25 (§FD to §FH):** Linux x64 only; TD-77 open. The full text: §HI.")
                 .And.Contain("- **`v0.6.0` (D181 to D186, §GB to §GG; ER-52, ER-53):** Linux x64, synthetic input and stand-ins; no screen reader, no real download at a start. The full text: §HI."));
             Assert.That(PublicationTests.MovedHI("Open risks: D160, D161 and phases 23c to 25, and `v0.6.0`"), Does.Contain("no person has read a stay's words, the six save-error sentences or the new guides yet").And.Contain("the maintainer's personal tests on Linux only (D186)"));
             // the release state is v0.6.1's, unchanged
             Assert.That(Now, Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
-            // the baseline the current state names is test-coverage's
-            Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §HI: ([\d,]+) tests \(([\d,]+) unit, 927 GUI, 1,004 web;");
+            // the baseline the current state named until §HJ is build-and-test's line of §HI
+            Match Baseline = Regex.Match(PublicationTests.MovedHJ("Repository: the validation baseline"), @"- The \.NET validation baseline since §HI: ([\d,]+) tests \(([\d,]+) unit, 927 GUI, 1,004 web;");
             Assert.That(Baseline.Success, Is.True);
-            string Totals = Read("docs", "ai-context", "test-coverage.md");
-            Assert.That(Totals, Does.Contain("| The three .NET test projects | ").And.Contain(" | " + Baseline.Groups[1].Value + " | ").And.Contain(" | " + Baseline.Groups[2].Value + " | "));
+            Assert.That(Read("docs", "ai-context", "build-and-test.md"), Does.Contain("And since §HI, `v0.7.0`'s PR C, the desktop GUI's web interface").And.Contain(Baseline.Groups[1].Value + " tests: " + Baseline.Groups[2].Value + " `CampertronUnitTests`"));
         }
 
         // ---- the routes, the labels and the core ----
@@ -293,19 +294,19 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHI_D197_ItsFile_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D197 and R1 to R8;")
-                .And.Contain("its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197) | `v0.7.0-plan.md` |")
-                .And.Contain("| records §HG, §HH, §HI; decisions D62, D76, D81, D83, D115, D144, D195 to D197;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D198 and R1 to R8;")
+                .And.Contain("its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197)")
+                .And.Contain("; decisions D62, D76, D81, D83, D115, D144, D195 to D19")
                 .And.Contain("| GUI work | ER-06 to ER-10, ER-14, ER-19, ER-23, ER-35, ER-37, ER-42, ER-52 to ER-54 (the area's rules);").And.Contain("§52 (the web interface, D197);")
-                .And.Contain("New records take the next free label: decisions D198, technical debt TD-91, open questions #68, validation records §HJ, §HK and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation;")
+                .And.Contain("New records take the next free label: decisions D199, technical debt TD-91, open questions #68, validation records §HK, §HL and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation;")
                 .And.Contain("engineering rules ER-55 (add its line").And.Contain("- A new business-rule section takes the next global number, §53,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HI in `validation/`").And.Contain("`business-rules.md` §1 to §52; decisions D1 to D197 and")
-                .And.Contain("A new record takes the next free label: §HJ, §HK and so on; D198; R9; TD-91; #68; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HJ in `validation/`").And.Contain("`business-rules.md` §1 to §52; decisions D1 to D198 and")
+                .And.Contain("A new record takes the next free label: §HK, §HL and so on; D199; R9; TD-91; #68; ER-55; business rule §53.")
                 .And.Contain("| §HB to §HH | `validation/hb_v0.6.1.md` (§Validation record index) |").And.Contain("| §HI and after it | `validation/hi_v0.7.0.md` (§Validation record index) |")
-                .And.Contain("| D1 to D197, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
+                .And.Contain("| D1 to D198, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
                 .And.Contain("so §HI (PR #258's completion, and `v0.7.0`'s PR C, the desktop GUI's web interface, D197, 2026-12-13) starts a new file, `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HJ or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HK or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
         }
@@ -318,10 +319,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_850), "at least the margin §GS left (3,850)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Number(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             Assert.That(Paragraph("**The core's headroom** [V]"), Does.Contain("At `c6f70c6` the core was 122,103 characters (`CLAUDE.md` 45,247, the router 51,503, `current-state.md` 25,353): 3,897 below the tests' cap of 126,000")
-                .And.Contain("is " + Number(Total) + " after it (" + Number(Core[0].Length) + ", " + Number(Core[1].Length) + " and " + Number(Core[2].Length) + ")")
-                .And.Contain(Number(126_000 - Total) + " below the tests' cap of 126,000, " + Number(130_000 - Total) + " below the policy's warning at 130,000 and " + Number(140_000 - Total) + " below its limit of 140,000"));
+                // (the core as §HI left it; since §HJ the core is §HJ's: V070LanWebTests)
+                .And.Contain("is 122,117 after it (45,417, 51,561 and 25,139)")
+                .And.Contain("3,883 below the tests' cap of 126,000, 7,883 below the policy's warning at 130,000 and 17,883 below its limit of 140,000"));
             string Record_ = Record();
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record_), Is.EqualTo(15), "§HI holds seven blocks of the current state, two of CLAUDE.md and six rows or lines of the router");
             Assert.That(Regex.Matches(Record_, @"(?m)^- \*\*[^\n]*; `\.\./\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(7));
@@ -333,7 +334,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHI("Invariant index: ER-54"), Does.EndWith("one start at a time, nothing left listening."));
             Assert.That(PublicationTests.MovedHI("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("PR B (D196, §HH) adds the hosted web infrastructure, which nothing uses yet: the desktop GUI does not host the web UI, and PR C to PR F are not begun."));
             // each rewritten place of the current state names §HI
-            Assert.That(Regex.Matches(Current(), @"(Former (text|lines|line)|former text|The full text): [^\n]*§HI\b", Loose).Count, Is.GreaterThanOrEqualTo(7));
+            Assert.That(Regex.Matches(Current() + "\n" + PublicationTests.StateUntilHJ(), @"(Former (text|lines|line)|former text|The full text): [^\n]*§HI\b", Loose).Count, Is.GreaterThanOrEqualTo(7));
         }
     }
 }

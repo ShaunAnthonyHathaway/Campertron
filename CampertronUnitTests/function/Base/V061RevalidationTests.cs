@@ -211,12 +211,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GY |"), "until §GZ");
             Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GZ |"), "until §HA");
             Assert.That(Router, Does.Contain("its evidence: records §GM to §HE |").And.Contain("its library, adapters and readiness; D189's Send step; its revalidation; candidate #242; D191; D192; TD-89; candidate #245; TD-90; published)")
-                .And.Contain("New records take the next free label: decisions D198, technical debt TD-91, open questions #68, validation records §HJ, §HK and so on"));
+                .And.Contain("New records take the next free label: decisions D199, technical debt TD-91, open questions #68, validation records §HK, §HL and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HI in `validation/`").And.Contain("A new record takes the next free label: §HJ, §HK and so on; D198;")
+            Assert.That(History, Does.Contain("§BA to §HJ in `validation/`").And.Contain("A new record takes the next free label: §HK, §HL and so on; D199;")
                 .And.Contain("| §GR, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-10 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GU."));
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D198").And.Not.Contain("| D198 |"), "the revalidation takes no decision (since §GV D192 is the last)");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D199").And.Not.Contain("| D199 |"), "the revalidation takes no decision (since §GV D192 is the last)");
         }
 
         // ---- record §GR ----
@@ -273,7 +273,7 @@ namespace CampertronUnitTests.function.Base
             // (since §GS some of them name §GS after §GR, and some §GS alone: V061WindowsHarnessTests counts those; since §GU some name
             // a range to §GT and then §GU instead; since §GX some name a range to §GW and then §GX)
             // (since §HI a place it rewrote names §HI alone, and §HI keeps the line it replaced, with the records that line named)
-            Assert.That(Regex.Matches(Current() + "\n" + PublicationTests.StateUntilHI(), @"(Former (text|lines|line)|former text|this line's|The full text): [^\n]*§G[R-Z]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GR or, since, a later record");
+            Assert.That(Regex.Matches(Current() + "\n" + PublicationTests.StateUntilHI() + "\n" + PublicationTests.StateUntilHJ(), @"(Former (text|lines|line)|former text|this line's|The full text): [^\n]*§G[R-Z]\b", Loose).Count, Is.GreaterThanOrEqualTo(10), "each rewritten place names §GR or, since, a later record");
             foreach (string Document in new[] { "v0.6.1-readiness.md", "v0.6.1-candidate-testing.md", "v0.6.1-release-notes-draft.md", "v0.6.1-plan.md" })
             {
                 Assert.That(System.Text.Encoding.UTF8.GetByteCount(Read("docs", "ai-context", Document)), Is.LessThan(60_000), Document);

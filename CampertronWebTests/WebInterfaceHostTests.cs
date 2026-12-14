@@ -112,8 +112,11 @@ namespace CampertronWebTests
 
             // a web UI of this application: on a port nothing listens on unless one is given
             // (since v0.7.0's PR C: the application's hold after a block, lent with its monitoring, and its news of an installed refresh)
+            // (since v0.7.0's PR D, D198: the confirmation of a start on the network without a password, and whether this computer has
+            // an address, the system's own answer unless the test gives one)
             internal WebInterfaceHost NewHost(IPAddress? Address = null, int? Port = null, string? SettingsFolder = null, Action<string>? SetupCode = null,
-                Action<string>? Line = null, Action<WebHostSettings>? More = null, BlockHold? Hold = null, Action? HoldBegun = null, Action? Refreshed = null)
+                Action<string>? Line = null, Action<WebHostSettings>? More = null, BlockHold? Hold = null, Action? HoldBegun = null, Action? Refreshed = null,
+                bool NoPasswordConfirmed = false, Func<IPAddress, bool>? HasAddress = null)
             {
                 this.Port = Port ?? WebStartTests.FreePort();
                 Host = new WebInterfaceHost(new WebInterfaceOptions
@@ -126,6 +129,8 @@ namespace CampertronWebTests
                     SetupCode = SetupCode ?? (Code => Codes.Enqueue(Code)),
                     Line = Line ?? (Text => Lines.Enqueue(Text)),
                     CampgroundDataRefreshed = Refreshed,
+                    NoPasswordConfirmed = NoPasswordConfirmed,
+                    HasAddress = HasAddress,
                     Configure = Settings =>
                     {
                         Settings.UtcNow = () => Now;
@@ -890,6 +895,216 @@ namespace CampertronWebTests
             Assert.That(Refused.Status, Is.EqualTo(HttpStatusCode.BadRequest), "the Host check (DNS rebinding)");
             Assert.That(Refused.Body, Does.Not.Contain("evil"));
             Assert.That((await App.SignedIn()).Cookie(CampertronWebHost.SessionCookie(new WebKeyRepository(App.Folder).InstanceId())), Is.Not.Null, "the password signs in");
+        }
+
+        // ---- one address of this computer, chosen for one start (v0.7.0's PR D, D198; D195 M4) ----
+
+        // an address this computer doesn't have now is refused before anything is prepared or bound, in fixed words that don't repeat it;
+        // nothing else is tried instead (the documentation blocks are never a computer's address)
+        [TestCase("192.0.2.10")]
+        [TestCase("198.51.100.7")]
+        [TestCase("2001:db8::10")]
+        public async Task AnAddressThisComputerDoesntHaveNow_IsRefusedBeforeAnythingIsPreparedOrBound_AndNoOtherIsTried(string Address)
+        {
+            await using var App = new Application(WithPassword: false);
+            WebInterfaceHost Host = App.NewHost(IPAddress.Parse(Address));
+            Assert.That(await Host.StartAsync(), Is.False);
+            Assert.That((Host.State, Host.EndPoints.Count), Is.EqualTo((WebInterfaceState.Failed, 0)));
+            Assert.That(Host.Problem, Is.EqualTo(WebInterfaceHost.NotThisComputersText));
+            Assert.That(Host.Problem, Is.EqualTo(new[]
+            {
+                "The web interface can't start: this computer doesn't have the address it was given now.",
+                "Its network connection may have changed or ended. Choose an address this computer has, or this computer only. No other address was tried.",
+                "The web interface was not started."
+            }));
+            Assert.That(string.Join("\n", Host.Problem), Does.Not.Contain(Address), "the address is not repeated");
+            Assert.That(Directory.GetFileSystemEntries(App.Folder), Is.Empty, "no keys folder, no file: nothing was prepared");
+            Assert.That((Free(IPAddress.Loopback, App.Port), App.Codes.Count, App.Lines.Count), Is.EqualTo((true, 0, 0)), "nothing listens, on loopback either");
+            Assert.That(WebAddresses.IsThisComputers(IPAddress.Parse(Address)), Is.False);
+        }
+
+        // An address the check let through that the system then refuses to bind (gone in between): the bind's fixed words, never the
+        // socket's text, and nothing listening. With the password off on the network, the start is refused without the confirmation
+        // of that start, before anything is built; with it, it goes on to its bind. Loopback and the password on need none (D81)
+        [Test]
+        public async Task WithThePasswordOff_AStartOnTheNetwork_NeedsTheConfirmationOfThatStart_AndAnAddressGoneAtTheBind_IsSaidInFixedWords()
+        {
+            IPAddress Gone = IPAddress.Parse("192.0.2.10");
+            await using var App = new Application(WithPassword: false, WebYaml: "passwordProtection: false\n");
+            Assert.That(WebInterfaceHost.PasswordIsOff(App.Folder), Is.True);
+
+            WebInterfaceHost Unconfirmed = App.NewHost(Gone, HasAddress: _ => true);
+            Assert.That(await Unconfirmed.StartAsync(), Is.False);
+            Assert.That((Unconfirmed.State, Unconfirmed.Problem), Is.EqualTo((WebInterfaceState.Failed, WebInterfaceHost.NotConfirmedText)));
+            Assert.That(Unconfirmed.Problem, Is.EqualTo(new[]
+            {
+                "The web interface can't start: its password is turned off, and it starts on the network without a password only when you confirm that at this start.",
+                "Start it again and confirm, or turn on Require a password in the web interface's settings.",
+                "The web interface was not started."
+            }));
+            Assert.That(await Unconfirmed.StartAsync(), Is.False, "a start again is asked again: no earlier answer is kept");
+            Assert.That(Unconfirmed.Problem, Is.EqualTo(WebInterfaceHost.NotConfirmedText));
+
+            WebInterfaceHost Confirmed = App.NewHost(Gone, NoPasswordConfirmed: true, HasAddress: _ => true);
+            Assert.That(await Confirmed.StartAsync(), Is.False);
+            Assert.That(Confirmed.Problem, Is.EqualTo(WebMode.CantListen(App.Port, WebStartWords.Desktop)), "confirmed, it went on to the bind, which the system refused");
+            Assert.That(string.Join("\n", Confirmed.Problem), Does.Not.Contain("192.0.2").And.Not.Contain("Exception").And.Not.Contain("assign"));
+            Assert.That(Free(IPAddress.Loopback, App.Port), Is.True);
+
+            // this computer only, with the password off: as before (D81), no confirmation
+            WebInterfaceHost Local = await App.Started();
+            Assert.That(Local.EndPoints.Select(E => E.Address), Has.All.Matches<IPAddress>(IPAddress.IsLoopback));
+            await Local.StopAsync();
+
+            // the password on: no confirmation on the network either (the bind decides)
+            File.WriteAllText(App.In("Web.yaml"), "passwordProtection: true\n");
+            Assert.That(WebInterfaceHost.PasswordIsOff(App.Folder), Is.False);
+            WebInterfaceHost Protected = App.NewHost(Gone, HasAddress: _ => true);
+            Assert.That(await Protected.StartAsync(), Is.False);
+            Assert.That(Protected.Problem, Is.EqualTo(WebMode.CantListen(App.Port, WebStartWords.Desktop)));
+        }
+
+        [Test]
+        public async Task WhetherThePasswordIsOff_IsReadAsAStartReadsWebYaml()
+        {
+            await using var App = new Application(WithPassword: false);
+            Assert.That(WebInterfaceHost.PasswordIsOff(App.Folder), Is.False, "no Web.yaml: the defaults, a password required");
+            foreach ((string Yaml, bool Off) in new[] { ("passwordProtection: false\n", true), ("passwordProtection: true\nnetworkListening: false\n", false),
+                ("networkListening: true\n", false), ("passwordProtection: [\n", false), ("passwordProtection: false\nnetworkListening: false\n", true), ("passwordProtection: false\nnoSuchKey: 1\n", false) })
+            {
+                File.WriteAllText(App.In("Web.yaml"), Yaml);
+                Assert.That(WebInterfaceHost.PasswordIsOff(App.Folder), Is.EqualTo(Off), Yaml);
+            }
+            File.WriteAllText(App.In("Web.yaml"), "passwordProtection: [\n");
+            WebInterfaceHost Refused = App.NewHost(IPAddress.Parse("127.0.0.1"));
+            Assert.That(await Refused.StartAsync(), Is.False);
+            Assert.That(Refused.Problem[0], Is.EqualTo("The web interface can't start: Web.yaml can't be used."), "a file that can't be used is the start's own refusal");
+        }
+
+        // One chosen address, another loopback address standing for an address of the local network on Linux and Windows (the
+        // network itself: the namespace case below): it alone is bound (not 127.0.0.1, not ::1, never every address), the browser's
+        // address is it, and the sign-in, the Host check and the Origin check hold there as on this computer only
+        [Test]
+        [Platform(Include = "Linux,Win")]
+        public async Task OneChosenAddress_IsTheOnlyOneBound_ItsBrowserAddressIsIt_AndTheSignInHostAndOriginChecksHoldThere()
+        {
+            await using var App = new Application();
+            IPAddress Chosen = IPAddress.Parse("127.0.0.2");
+            WebInterfaceHost Host = await App.Started(Chosen);
+            Assert.That(Host.EndPoints, Is.EqualTo(new[] { new IPEndPoint(Chosen, App.Port) }));
+            Assert.That(Addresses(Host), Is.EqualTo(new[] { "http://127.0.0.2:" + App.Port }));
+            Assert.That(Host.BrowserAddress, Is.EqualTo(new Uri("http://127.0.0.2:" + App.Port + "/")));
+            Assert.That(await Health(Host.BrowserAddress!), Is.EqualTo("ok"));
+            Assert.That(Free(IPAddress.Loopback, App.Port), Is.True, "not 127.0.0.1");
+            if (HasIPv6Loopback())
+            {
+                Assert.That(Free(IPAddress.IPv6Loopback, App.Port), Is.True, "not ::1");
+            }
+            Assert.That(App.Service<WebHostSettings>().ListensOnNetwork, Is.False, "a loopback address is this computer's");
+
+            using Browser Visitor = App.Browser();
+            Assert.That((await Visitor.Get("/")).Location, Is.EqualTo("/signin"), "no automatic sign-in");
+            await Visitor.Get("/signin");
+            Visitor.Origin = "http://127.0.0.1:" + App.Port;
+            Assert.That((await Visitor.Post("/signin", ("Password", WebTestHost.Password))).Status, Is.EqualTo(HttpStatusCode.Forbidden), "another origin, even this computer's");
+            using Browser Rebound = App.Browser();
+            Rebound.Headers["Host"] = "evil.example:" + App.Port;
+            Assert.That((await Rebound.Get("/signin")).Status, Is.EqualTo(HttpStatusCode.BadRequest), "the Host check");
+            Assert.That((await App.SignedIn()).Cookie(CampertronWebHost.SessionCookie(new WebKeyRepository(App.Folder).InstanceId())), Is.Not.Null,
+                "the password signs in at the chosen address, its own origin");
+            await Host.StopAsync();
+            Assert.That(Free(Chosen, App.Port), Is.True, "the stop closed it");
+        }
+
+        // The local network on a real address that is not loopback (D198): the one deliberate exception to the tests' loopback rule,
+        // so it runs only in an isolated network namespace whose only interfaces are loopback and the one that holds the addresses
+        // CAMPERTRON_BEAM_LAN_TEST and CAMPERTRON_BEAM_LAN_TEST6 name, with no gateway (maintainer-procedures.md §Beam's network tests
+        // in a namespace: the same namespace and variables as Beam's local network cases). Everywhere else it is ignored, CI's
+        // containment included; where the namespace is not isolated it fails before it binds anything. Linux only
+        [Test]
+        [Platform(Include = "Linux")]
+        public async Task LocalNetwork_InAnIsolatedNamespace_TheHostedWebUIListensOnTheChosenAddressOnly_IPv4AndIPv6_AndAnAddressGoneIsRefused()
+        {
+            string? Named = Environment.GetEnvironmentVariable("CAMPERTRON_BEAM_LAN_TEST");
+            string? Named6 = Environment.GetEnvironmentVariable("CAMPERTRON_BEAM_LAN_TEST6");
+            if (string.IsNullOrEmpty(Named) || string.IsNullOrEmpty(Named6))
+            {
+                Assert.Ignore("runs only in an isolated network namespace (CAMPERTRON_BEAM_LAN_TEST, CAMPERTRON_BEAM_LAN_TEST6)");
+            }
+            IPAddress Lan = IPAddress.Parse(Named!);
+            IPAddress Lan6 = IPAddress.Parse(Named6!);
+            // the isolation, checked before any socket: loopback and the one interface with the addresses, no gateway anywhere
+            System.Net.NetworkInformation.NetworkInterface[] Interfaces = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces();
+            System.Net.NetworkInformation.NetworkInterface[] Others = Interfaces.Where(I => I.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback).ToArray();
+            Assert.That(Others, Has.Length.EqualTo(1), "refused: the namespace has interfaces other than loopback and the test's");
+            Assert.That(Others[0].GetIPProperties().UnicastAddresses.Select(U => U.Address), Does.Contain(Lan).And.Contain(Lan6), "refused: the test's interface does not hold the addresses");
+            Assert.That(Interfaces.SelectMany(I => I.GetIPProperties().GatewayAddresses), Is.Empty, "refused: the namespace has a gateway");
+
+            // the library's list offers both, with the connection's name, IPv4 first; this computer has them
+            Assert.That(WebAddresses.LocalNetwork().Select(A => (A.Address, A.InterfaceName)), Is.EqualTo(new[] { (Lan, Others[0].Name), (Lan6, Others[0].Name) }));
+            Assert.That((WebAddresses.IsThisComputers(Lan), WebAddresses.IsThisComputers(Lan6)), Is.EqualTo((true, true)));
+
+            await using var App = new Application();
+            foreach (IPAddress Chosen in new[] { Lan, Lan6 })
+            {
+                WebInterfaceHost Host = await App.Started(Chosen);
+                Assert.That(Host.EndPoints, Is.EqualTo(new[] { new IPEndPoint(Chosen, App.Port) }), "that address only");
+                Uri Expected = Chosen.AddressFamily == AddressFamily.InterNetworkV6 ? new Uri("http://[" + Chosen + "]:" + App.Port + "/") : new Uri("http://" + Chosen + ":" + App.Port + "/");
+                Assert.That(Host.BrowserAddress, Is.EqualTo(Expected));
+                Assert.That(await Health(Host.BrowserAddress!), Is.EqualTo("ok"));
+                Assert.That(App.Service<WebHostSettings>().ListensOnNetwork, Is.True, "the hosted settings page asks D81's confirmation for a save");
+                Assert.That(Free(IPAddress.Loopback, App.Port) && Free(IPAddress.IPv6Loopback, App.Port), Is.True, "not on loopback");
+                Assert.That(Free(Chosen.AddressFamily == AddressFamily.InterNetworkV6 ? Lan : Lan6, App.Port), Is.True, "not on the other address");
+                using Browser Visitor = App.Browser();
+                Assert.That((await Visitor.Get("/")).Location, Is.EqualTo("/signin"), "no automatic sign-in");
+                Assert.That((await App.SignedIn()).Cookie(CampertronWebHost.SessionCookie(new WebKeyRepository(App.Folder).InstanceId())), Is.Not.Null, "signed in there");
+                await Visitor.Get("/signin");
+                Visitor.Origin = "http://evil.example";
+                Assert.That((await Visitor.Post("/signin", ("Password", WebTestHost.Password))).Status, Is.EqualTo(HttpStatusCode.Forbidden), "the Origin check");
+                await Host.StopAsync();
+                Assert.That(Free(Chosen, App.Port), Is.True);
+            }
+
+            // the password off: refused without the confirmation of the start, started with it
+            File.WriteAllText(App.In("Web.yaml"), "passwordProtection: false\n");
+            WebInterfaceHost Unconfirmed = App.NewHost(Lan);
+            Assert.That(await Unconfirmed.StartAsync(), Is.False);
+            Assert.That((Unconfirmed.Problem, Free(Lan, App.Port)), Is.EqualTo((WebInterfaceHost.NotConfirmedText, true)));
+            WebInterfaceHost Open = App.NewHost(Lan, NoPasswordConfirmed: true);
+            Assert.That(await Open.StartAsync(), Is.True, string.Join(" | ", Open.Problem));
+            await Open.StopAsync();
+            File.Delete(App.In("Web.yaml"));
+
+            // the address goes away: a start on it is refused before the bind, and one running on it still listens there
+            WebInterfaceHost Running = await App.Started(Lan);
+            Assert.That(Ip("addr", "del", Lan + "/24", "dev", Others[0].Name), Is.EqualTo(0));
+            try
+            {
+                Assert.That(WebAddresses.IsThisComputers(Lan), Is.False);
+                Assert.That(WebAddresses.LocalNetwork().Select(A => A.Address), Does.Not.Contain(Lan));
+                Assert.That(Running.State, Is.EqualTo(WebInterfaceState.Running), "nothing stops or moves it");
+                await Running.StopAsync();
+                WebInterfaceHost Again = App.NewHost(Lan);
+                Assert.That(await Again.StartAsync(), Is.False);
+                Assert.That(Again.Problem, Is.EqualTo(WebInterfaceHost.NotThisComputersText));
+            }
+            finally
+            {
+                Ip("addr", "add", Lan + "/24", "dev", Others[0].Name);
+            }
+        }
+
+        // ip(8) in the test's own namespace (only the namespace case runs it)
+        private static int Ip(params string[] Arguments)
+        {
+            var Start = new System.Diagnostics.ProcessStartInfo("ip") { RedirectStandardError = true, RedirectStandardOutput = true };
+            foreach (string Argument in Arguments)
+            {
+                Start.ArgumentList.Add(Argument);
+            }
+            using System.Diagnostics.Process Run = System.Diagnostics.Process.Start(Start)!;
+            Run.WaitForExit();
+            return Run.ExitCode;
         }
 
         private static bool LockIsHeld(string Folder)

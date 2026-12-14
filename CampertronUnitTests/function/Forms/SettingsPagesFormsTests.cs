@@ -161,6 +161,17 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Text(WebYaml), Does.Contain("passwordProtection: false"));
         }
 
+        // since v0.7.0's PR D (D198): networkListening is the web UI's on its own and in a container; the desktop GUI's Web interface
+        // card asks where to listen at each start, and the form says so in the words both UIs show
+        [Test]
+        public void ListenOnTheNetwork_SaysItIsForTheWebUIOnItsOwn_NotTheDesktopGUIsWebInterfaceCard()
+        {
+            WebSettingsViewModel Web = Settings().Web;
+            Assert.That(Web.NetworkListening.Hint, Does.EndWith(" It is for the web UI started on its own (CampertronConsole --web) and in a container: the desktop GUI's Web "
+                + "interface card doesn't use it, and asks where to listen at each start."));
+            Assert.That(Web.NetworkListening.Hint, Does.StartWith("On (the default): the web UI listens on every network interface of this computer"), "its earlier words kept");
+        }
+
         [Test]
         public void AHostOrProxyTheValidationRefuses_BlocksTheSave_AtItsRow()
         {

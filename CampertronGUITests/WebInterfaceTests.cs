@@ -31,7 +31,7 @@ namespace CampertronGUITests
     // HTTP requests of the test's own to it (never a browser), the browser's launch replaced (a GUI test never opens one; the window's
     // own launcher refuses in the tests), and the monitoring and recreation.gov of DesktopMonitoringTestBase. Nothing reaches beyond
     // loopback (ER-51).
-    public class WebInterfaceTests : DesktopMonitoringTestBase
+    public partial class WebInterfaceTests : DesktopMonitoringTestBase
     {
         internal const string Password = "correct horse battery";
         internal static readonly Regex CodePattern = new("^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$");
@@ -47,6 +47,13 @@ namespace CampertronGUITests
             internal Func<Uri, bool> Launch = _ => true;
             // a host's options as the test wants them (by default as given)
             internal Func<WebInterfaceOptions, WebInterfaceOptions> Change = Given => Given;
+            // since v0.7.0's PR D (D198): this computer's addresses on its local network as the test gives them (never the system's:
+            // no GUI test listens beyond loopback), how often the card read them, and whether this computer has an address now (the
+            // system's own check, which knows every loopback address, unless the test says otherwise) with how often it was asked
+            internal Func<IReadOnlyList<WebLocalAddress>> Local = () => Array.Empty<WebLocalAddress>();
+            internal int LocalReads;
+            internal Func<IPAddress, bool> Has = WebAddresses.IsThisComputers;
+            internal int HasAsked;
         }
 
         private WebRecord Web = null!;
@@ -69,7 +76,17 @@ namespace CampertronGUITests
                 Web.Opened.Enqueue((Address, Answers(Address), Dispatcher.UIThread.CheckAccess()));
                 return Task.FromResult(Web.Launch(Address));
             },
-            Ticker = Timers.Every
+            Ticker = Timers.Every,
+            LocalAddresses = () =>
+            {
+                Interlocked.Increment(ref Web.LocalReads);
+                return Web.Local();
+            },
+            HasAddress = Address =>
+            {
+                Interlocked.Increment(ref Web.HasAsked);
+                return Web.Has(Address);
+            }
         };
 
         // the web interface's options with another setup-code callback (the rest as given)
@@ -82,7 +99,8 @@ namespace CampertronGUITests
             Monitoring = Given.Monitoring,
             SetupCode = SetupCode,
             Line = Given.Line,
-            CampgroundDataRefreshed = Given.CampgroundDataRefreshed
+            CampgroundDataRefreshed = Given.CampgroundDataRefreshed,
+            NoPasswordConfirmed = Given.NoPasswordConfirmed
         };
 
         // the web UI answers its health check at this address now

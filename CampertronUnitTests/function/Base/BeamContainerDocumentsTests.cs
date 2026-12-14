@@ -253,7 +253,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHH("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("`v0.7.0`'s PR B or later work and an announcement."));
             // (from §HH until §HI PR C and later work stayed closed, the line moved unchanged to §HI; since §HI PR D and later work does)
             Assert.That(PublicationTests.MovedHI("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("`v0.7.0`'s PR C or later work and an announcement."));
-            Assert.That(Current, Does.Contain("`v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release; each of its pull requests starts only with its own approval, and nothing later is pulled forward.").And.Contain("`v0.7.0`'s PR D or later work and an announcement."));
+            // (from §HI until §HJ PR D and later work stayed closed, the line moved unchanged to §HJ; since §HJ PR E and later work does)
+            Assert.That(PublicationTests.MovedHJ("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("`v0.7.0`'s PR D or later work and an announcement."));
+            Assert.That(Current, Does.Contain("`v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release; each of its pull requests starts only with its own approval, and nothing later is pulled forward.").And.Contain("`v0.7.0`'s PR E or later work and an announcement."));
             const string Later = @"`v0\.(7|8|9|10)\.0`[^.\n;]{0,40}\b(is|was|has) (now )?(begun|started|in work|under way|implemented)\b|\b(began|started|begun) (work on )?`v0\.(7|8|9|10)\.0`";
             List<string> Begun = BeamContainerScopeTests.Claims(State(), Later);
             Assert.That(Begun, Is.Empty, string.Join("\n", Begun));

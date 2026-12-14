@@ -28,8 +28,13 @@ namespace CampertronWeb
         public string? CachePath { get; init; }
         // where it listens: null (the default) is this computer only, its IPv4 and IPv6 loopback addresses; else one unicast address
         // of this computer (never every address at once, a multicast, broadcast, link-local or zoned address, or an IPv4 address
-        // written as IPv6). Choosing one is the application's (v0.7.0's PR D)
+        // written as IPv6), which the start checks the computer has before it binds (WebAddresses). Choosing one is the
+        // application's (v0.7.0's PR D, D198: the desktop GUI's card, for one start)
         public IPAddress? Address { get; init; }
+        // The application's user confirmed, for this start, WebAccessRule's warning: no password, reachable from the network
+        // (D81's confirmation, asked at each such start: D195 M4, D198). Without it a start whose Web.yaml turns the password off
+        // and whose address is not this computer's loopback is refused before it binds. Never saved
+        public bool NoPasswordConfirmed { get; init; }
         // from 1024 to 65535; never another one tried by itself
         public int Port { get; init; } = WebArguments.DefaultPort;
         // the application's monitoring, which the web UI shows and controls and never owns (BorrowedMonitoring)
@@ -50,6 +55,8 @@ namespace CampertronWeb
         public Action? CampgroundDataRefreshed { get; init; }
         // tests only: the web UI's own seams (WebHostSettings), after the façade set them
         internal Action<WebHostSettings>? Configure { get; init; }
+        // tests only: whether this computer has an address now (WebAddresses.IsThisComputers without it)
+        internal Func<IPAddress, bool>? HasAddress { get; init; }
     }
 
     // What only a hosted web UI has (WebHostSettings.Hosted): the monitoring it borrowed and where its setup code goes; since
@@ -164,8 +171,7 @@ namespace CampertronWeb
                     return null;
                 }
                 IPEndPoint Shown = Bound.FirstOrDefault(E => E.Address.Equals(IPAddress.Loopback)) ?? Bound[0];
-                string Host = Shown.AddressFamily == AddressFamily.InterNetworkV6 ? "[" + Shown.Address + "]" : Shown.Address.ToString();
-                return new Uri("http://" + Host + ":" + Shown.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/");
+                return WebAddresses.BrowserAddress(Shown);
             }
         }
 
@@ -290,6 +296,11 @@ namespace CampertronWeb
                 {
                     return End(Problem);
                 }
+                //no password on the network: only with the user's confirmation of this start (D81's warning, D195 M4, D198)
+                if (WebAccessRule.IsOpen(Settings.Access, Settings.ListensOnNetwork) && !_Options.NoPasswordConfirmed)
+                {
+                    return End(NotConfirmedText);
+                }
                 Cancel.ThrowIfCancellationRequested();
                 App = CampertronWebHost.Build(Settings);
                 if (WebMode.FirstKey(App, WebStartWords.Desktop) is string[] Keys)
@@ -384,28 +395,41 @@ namespace CampertronWeb
                     Nothing
                 };
             }
+            //an address this computer has now, checked before anything is prepared or bound (D198): never another one instead
+            if (_Options.Address is IPAddress Chosen && !(_Options.HasAddress ?? WebAddresses.IsThisComputers)(Chosen))
+            {
+                return NotThisComputersText;
+            }
             return null;
         }
 
-        // one unicast address, never every address at once, a multicast, broadcast, link-local, zoned or IPv4-mapped one
-        internal static bool IsUsableAddress(IPAddress Address)
+        // the address is not this computer's now (it never was, or its network connection went away): the address is not repeated
+        internal static readonly string[] NotThisComputersText =
         {
-            if (Address.Equals(IPAddress.Any) || Address.Equals(IPAddress.IPv6Any) || Address.Equals(IPAddress.None) || Address.Equals(IPAddress.IPv6None)
-                || Address.Equals(IPAddress.Broadcast))
-            {
-                return false;
-            }
-            if (Address.AddressFamily == AddressFamily.InterNetworkV6)
-            {
-                return !Address.IsIPv4MappedToIPv6 && !Address.IsIPv6Multicast && !Address.IsIPv6LinkLocal && Address.ScopeId == 0;
-            }
-            if (Address.AddressFamily != AddressFamily.InterNetwork)
-            {
-                return false;
-            }
-            byte[] Bytes = Address.GetAddressBytes();
-            //224.0.0.0/4 multicast, 240.0.0.0/4 reserved (with the broadcast), 169.254.0.0/16 link-local, 0.0.0.0/8 this network
-            return Bytes[0] < 224 && !(Bytes[0] == 169 && Bytes[1] == 254) && Bytes[0] != 0;
+            WebStartWords.Desktop.CantStart + "this computer doesn't have the address it was given now.",
+            "Its network connection may have changed or ended. Choose an address this computer has, or this computer only. No other address was tried.",
+            WebStartWords.Desktop.Nothing
+        };
+
+        // no password on the network without the user's confirmation of this start (an application that didn't ask)
+        internal static readonly string[] NotConfirmedText =
+        {
+            WebStartWords.Desktop.CantStart + "its password is turned off, and it starts on the network without a password only when you confirm that at this start.",
+            "Start it again and confirm, or turn on Require a password in the web interface's settings.",
+            WebStartWords.Desktop.Nothing
+        };
+
+        // one unicast address, never every address at once, a multicast, broadcast, link-local, zoned or IPv4-mapped one (D198:
+        // the library's host-neutral rule, WebAddresses.IsUsable)
+        internal static bool IsUsableAddress(IPAddress Address) => WebAddresses.IsUsable(Address);
+
+        // whether Web.yaml turns the web UI's password off, as a start reads it (false without the file, and when the file can't be
+        // used: the start then refuses it in its own words). The application asks this before a start on the network, to ask its
+        // user D81's confirmation first (D198)
+        public static bool PasswordIsOff(string SettingsFolder)
+        {
+            var Settings = new WebHostSettings { SettingsFolder = SettingsFolder };
+            return WebMode.ReadWebFile(Settings, WebStartWords.Desktop) == null && !Settings.Access.PasswordProtection;
         }
 
         private WebHostSettings NewSettings()

@@ -1,16 +1,19 @@
 using Avalonia.Threading;
 using CampertronLibrary.function.Forms;
+using CampertronLibrary.function.WebAccess;
 using CampertronWeb;
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Campertron
 {
     // What the desktop GUI's web interface uses (v0.7.0's PR C, D197). Production: CampertronWeb's WebInterfaceHost for each start, the
-    // window's launcher (Avalonia's ILauncher: the operating system's default browser, never a shell) and a timer of the UI thread's
-    // dispatcher. Tests replace them: no test opens a real browser (ER-51).
+    // window's launcher (Avalonia's ILauncher: the operating system's default browser, never a shell), a timer of the UI thread's
+    // dispatcher and, since PR D (D198), the library's list of this computer's addresses on its local network and its check that the
+    // computer has one now (WebAddresses). Tests replace them: no test opens a real browser (ER-51), and none listens beyond loopback.
     internal sealed class DesktopWebHostSeams
     {
         // the hosted web UI of one start, with the options the application gives it (a test may change them)
@@ -19,6 +22,10 @@ namespace Campertron
         internal Func<Uri, Task<bool>>? OpenBrowser { get; init; }
         // a repeating timer on the UI thread (the card looks again whether a setup code is still needed while the web interface runs)
         internal Func<TimeSpan, Action, IDisposable> Ticker { get; init; } = (Interval, Job) => DispatcherTimer.Run(() => { Job(); return true; }, Interval, DispatcherPriority.Background);
+        // this computer's addresses on its local network, read when the card asks (D198)
+        internal Func<IReadOnlyList<WebLocalAddress>> LocalAddresses { get; init; } = WebAddresses.LocalNetwork;
+        // whether this computer has an address now (before a start, and the card's look while it runs on the local network)
+        internal Func<IPAddress, bool> HasAddress { get; init; } = WebAddresses.IsThisComputers;
     }
 
     // The web interface the desktop GUI hosts in its own process (v0.7.0's PR C; D195 M1 to M5, M7; D197; business-rules-gui §52): the
@@ -26,7 +33,10 @@ namespace Campertron
     // DesktopMonitoring is: MainWindowViewModel holds the one of this process, made when the startup has prepared the settings and cache
     // folders. A new WebInterfaceHost for each start (its port is that start's), never two at once and never a child process.
     //  - Where it listens: this computer only (the façade's loopback default), at the port of the start; never Web.yaml's
-    //    networkListening, never another port by itself, nothing saved (D195 M4).
+    //    networkListening, never another port by itself, nothing saved (D195 M4). Since PR D (D198) a start may instead name one
+    //    address of this computer on its local network, which the card's user chose for that start, and the user's confirmation of
+    //    that start without a password (asked by the card; the façade refuses such a start without it); the address is checked
+    //    before the bind, and while it runs the card looks on its own timer whether the computer still has it (no watcher).
     //  - Its state is the current host's (Stopped, Starting, Running, Stopping, Failed), read on the UI thread when the host says it
     //    changed; an event of an earlier start's host changes nothing here (each callback names its host).
     //  - Its setup code goes only to this object, on the UI thread, and from it to the card (D195 M7); its lines are dropped (the card
@@ -78,6 +88,14 @@ namespace Campertron
         internal bool AwaitsPassword => State == WebInterfaceState.Running && _Current?.AwaitsPassword == true;
         // how many hosts this application has made (tests: one for each accepted start)
         internal int Starts { get; private set; }
+        // the address of this computer the last start was given (D198): null for this computer only
+        internal IPAddress? ListenAddress { get; private set; }
+        // the last start listens on the local network, at one address of this computer
+        internal bool OnNetwork => ListenAddress != null;
+        // while it runs on the local network: the card's last look found that this computer no longer has its address (so browsers
+        // can't reach it there; it still listens, and nothing stops or moves it)
+        internal bool AddressGone { get; private set; }
+        private bool _AddressLookPending;
 
         // the state, the problem, the address or the setup code changed
         internal event Action? Changed;
@@ -87,8 +105,10 @@ namespace Campertron
         internal event Action? Refreshed;
 
         // Start, with the port of this start: taken only while it is Stopped or Failed and the application is not ending; false and
-        // nothing changed otherwise. The start runs on the hosted web UI's own thread; the card hears how it goes (Changed, Ready)
-        internal bool Start(int Port)
+        // nothing changed otherwise. The start runs on the hosted web UI's own thread; the card hears how it goes (Changed, Ready).
+        // Address (D198): null for this computer only, else the one address of this computer the user chose for this start;
+        // NoPasswordConfirmed: the user confirmed this start on the network without a password (asked at each start)
+        internal bool Start(int Port, IPAddress? Address = null, bool NoPasswordConfirmed = false)
         {
             WebInterfaceHost? Earlier;
             WebInterfaceHost Host;
@@ -105,8 +125,9 @@ namespace Campertron
                 {
                     SettingsFolder = _ConfigPath,
                     CachePath = _CachePath,
-                    //this computer only (D195 M4; the network is PR D's): never Web.yaml's networkListening
-                    Address = null,
+                    //this computer only, or the one address the user chose for this start (D195 M4, D198): never Web.yaml's networkListening
+                    Address = Address,
+                    NoPasswordConfirmed = NoPasswordConfirmed,
                     Port = Port,
                     Monitoring = _Monitoring,
                     //each callback names its host: an earlier start's never changes this start's card
@@ -121,8 +142,10 @@ namespace Campertron
             }
             State = WebInterfaceState.Starting;
             Problem = Array.Empty<string>();
-            Address = null;
+            this.Address = null;
             SetupCode = null;
+            ListenAddress = Address;
+            AddressGone = false;
             Task<bool> Started = Host.StartAsync();
             Started.ContinueWith(Done => _Post(() => StartEnded(Host, Done.Status == TaskStatus.RanToCompletion && Done.Result)), CancellationToken.None,
                 TaskContinuationOptions.None, TaskScheduler.Default);
@@ -199,7 +222,7 @@ namespace Campertron
             Read(Host);
             RaiseChanged();
             // ready once it runs: the start returned true and the host still runs (a Stop may have come meanwhile)
-            if (Started && State == WebInterfaceState.Running && Address is Uri Shown)
+            if (Started && State == WebInterfaceState.Running && this.Address is Uri Shown)
             {
                 Ready?.Invoke(Shown);
             }
@@ -228,7 +251,50 @@ namespace Campertron
             if (State != WebInterfaceState.Running)
             {
                 SetupCode = null;
+                AddressGone = false;
             }
+        }
+
+        // ---- the local network (D198) ----
+
+        // this computer's addresses on its local network now (read when the card asks; never kept here)
+        internal IReadOnlyList<WebLocalAddress> LocalAddresses() => _Seams.LocalAddresses();
+
+        // whether this computer has the address now
+        internal bool HasAddress(IPAddress Address) => _Seams.HasAddress(Address);
+
+        // whether Web.yaml turns the web interface's password off, as a start reads it (the card then asks D81's confirmation)
+        internal bool PasswordIsOff() => WebInterfaceHost.PasswordIsOff(_ConfigPath);
+
+        // The card's look, on its timer while it runs on the local network: whether this computer still has the address, read off the
+        // UI thread. Its answer changes nothing unless it is about the current start and that still runs; an answer that couldn't be
+        // read changes nothing. Never a watcher of its own: nothing looks while the card doesn't (D195 M4)
+        internal void LookAtAddress()
+        {
+            WebInterfaceHost? Host;
+            lock (_Lock)
+            {
+                Host = _Current;
+            }
+            if (Host == null || ListenAddress is not IPAddress Looked || State != WebInterfaceState.Running || _AddressLookPending)
+            {
+                return;
+            }
+            _AddressLookPending = true;
+            Func<IPAddress, bool> Has = _Seams.HasAddress;
+            Task.Run(() => Has(Looked)).ContinueWith(Done => _Post(() => AddressLooked(Host, Done.Status == TaskStatus.RanToCompletion ? Done.Result : (bool?)null)),
+                CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+
+        private void AddressLooked(WebInterfaceHost Host, bool? Has)
+        {
+            _AddressLookPending = false;
+            if (!IsCurrent(Host) || State != WebInterfaceState.Running || Has is not bool Still || AddressGone == !Still)
+            {
+                return;
+            }
+            AddressGone = !Still;
+            RaiseChanged();
         }
 
         // the card looks again (each few seconds while it runs): a password set meanwhile ends the code's need

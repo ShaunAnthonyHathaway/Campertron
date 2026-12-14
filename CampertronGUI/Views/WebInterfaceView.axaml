@@ -13,7 +13,9 @@
 	  Copy address, the hosted web UI's own words when a start failed or it ended without Stop (SeverityBlocks, ER-35), a browser that
 	  couldn't be opened (a warning with the address), and the one-time setup code while a password is required and none is set: on the
 	  screen only (ScreenOnlyText), Copy the setup code and Spell the setup code, as Beam's pairing code (ER-50). The buttons wrap at a
-	  narrow width (ER-42).
+	  narrow width (ER-42). Since PR D (D198): where it listens, for one start (This computer only, the default, or Local network with
+	  one address of this computer chosen from a list read when asked), before the port, so Tab from the port still reaches Start;
+	  with the password off on the local network, the confirmation (D81's warning) after Start, its focus on Don't start.
 	-->
 	<Border Name="WebInterfaceCard" Classes="card">
 		<StackPanel Spacing="12">
@@ -27,6 +29,33 @@
 			<views:SeverityBlock Name="WebInterfaceProblemBlock" Severity="{Binding ProblemSeverity}">
 				<TextBlock Name="WebInterfaceProblemText" Classes="body" Text="{Binding ProblemText}" IsVisible="{Binding HasProblem}" />
 			</views:SeverityBlock>
+			<StackPanel Name="WebInterfaceListeningPanel" Spacing="4">
+				<TextBlock Name="WebInterfaceListeningLabel" Classes="fieldLabel" Text="{x:Static app:DesktopWebWording.ListeningLabel}" />
+				<RadioButton Name="WebThisComputerRadio" GroupName="WebInterfaceListening" Content="{x:Static app:DesktopWebWording.ThisComputerLabel}"
+				             IsChecked="{Binding ThisComputerOnly}" IsEnabled="{Binding CanEditPort}"
+				             AutomationProperties.Name="{x:Static app:DesktopWebWording.ThisComputerLabel}" AutomationProperties.HelpText="{x:Static app:DesktopWebWording.ThisComputerHelp}" />
+				<RadioButton Name="WebLocalNetworkRadio" GroupName="WebInterfaceListening" Content="{x:Static app:DesktopWebWording.LocalNetworkLabel}"
+				             IsChecked="{Binding LocalNetwork}" IsEnabled="{Binding CanEditPort}"
+				             AutomationProperties.Name="{x:Static app:DesktopWebWording.LocalNetworkLabel}" AutomationProperties.HelpText="{x:Static app:DesktopWebWording.LocalNetworkHelp}" />
+				<StackPanel Name="WebInterfaceNetworkPanel" Spacing="4" Margin="0,4,0,0" IsVisible="{Binding LocalNetwork}">
+					<TextBlock Name="WebInterfaceNetworkNote" Classes="secondary body" Text="{x:Static app:DesktopWebWording.NetworkNote}" />
+					<Label Classes="fieldLabel" Content="{x:Static app:DesktopWebWording.NetworkAddressLabel}" Target="{Binding #WebInterfaceAddressBox}" />
+					<ComboBox Name="WebInterfaceAddressBox" ItemsSource="{Binding Addresses}" SelectedItem="{Binding SelectedAddress}" IsEnabled="{Binding CanChooseAddress}"
+					          PlaceholderText="{x:Static app:DesktopWebWording.ChooseAddressPlaceholder}" HorizontalAlignment="Stretch" MaxWidth="560"
+					          AutomationProperties.Name="{x:Static app:DesktopWebWording.NetworkAddressLabel}" AutomationProperties.HelpText="{x:Static app:DesktopWebWording.NetworkAddressHelp}" />
+					<TextBlock Classes="secondary body" Text="{x:Static app:DesktopWebWording.NetworkAddressHelp}" />
+					<WrapPanel Orientation="Horizontal">
+						<Button Name="RefreshWebAddressesButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.RefreshAddressesLabel}" Command="{Binding RefreshAddressesCommand}"
+						        AutomationProperties.HelpText="{x:Static app:DesktopWebWording.RefreshAddressesHelp}" />
+					</WrapPanel>
+					<views:SeverityBlock Name="WebNoAddressesBlock" Severity="Warning">
+						<TextBlock Name="WebNoAddressesText" Classes="body" Text="{x:Static app:DesktopWebWording.NoAddresses}" IsVisible="{Binding HasNoAddresses}" />
+					</views:SeverityBlock>
+					<views:SeverityBlock Name="WebAddressErrorBlock" Severity="Error">
+						<TextBlock Name="WebAddressErrorText" Classes="body" Text="{Binding AddressError}" IsVisible="{Binding HasAddressError}" />
+					</views:SeverityBlock>
+				</StackPanel>
+			</StackPanel>
 			<StackPanel Name="WebInterfacePortPanel" Spacing="4">
 				<Label Classes="fieldLabel" Content="{x:Static app:DesktopWebWording.PortLabel}" Target="{Binding #WebInterfacePortBox}" />
 				<TextBox Name="WebInterfacePortBox" Text="{Binding PortText}" MaxLength="5" MaxWidth="160" HorizontalAlignment="Left" IsEnabled="{Binding CanEditPort}"
@@ -42,6 +71,21 @@
 				<Button Name="StopWebInterfaceButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.StopLabel}" Command="{Binding StopCommand}"
 				        AutomationProperties.Name="{x:Static app:DesktopWebWording.StopName}" AutomationProperties.HelpText="{x:Static app:DesktopWebWording.StopHelp}" />
 			</WrapPanel>
+			<!-- D81's warning and confirmation, at each start on the local network while Web.yaml's password is off (D198) -->
+			<Border Name="WebNoPasswordConfirmation" Classes="card notice" IsVisible="{Binding IsConfirmingNoPassword}">
+				<StackPanel Spacing="8">
+					<TextBlock Name="WebNoPasswordHeading" Classes="sectionHeading" Margin="0" Text="{x:Static app:DesktopWebWording.NoPasswordHeading}" AutomationProperties.HeadingLevel="3" />
+					<views:SeverityBlock Severity="Warning">
+						<TextBlock Name="WebNoPasswordText" Classes="body" Text="{x:Static app:DesktopWebWording.NoPasswordWarning}" />
+					</views:SeverityBlock>
+					<TextBlock Name="WebNoPasswordNote" Classes="secondary body" Text="{x:Static app:DesktopWebWording.NoPasswordNote}" />
+					<WrapPanel Orientation="Horizontal">
+						<Button Name="ConfirmNoPasswordButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.NoPasswordConfirmLabel}" Command="{Binding ConfirmNoPasswordCommand}" />
+						<Button Name="CancelNoPasswordButton" Margin="0,0,8,4" Content="{x:Static app:DesktopWebWording.NoPasswordCancelLabel}" Command="{Binding CancelNoPasswordCommand}"
+						        AutomationProperties.HelpText="{x:Static app:DesktopWebWording.NoPasswordCancelHelp}" />
+					</WrapPanel>
+				</StackPanel>
+			</Border>
 			<TextBlock Name="WebInterfaceUnavailableText" Classes="body" Text="{Binding UnavailableReason}" IsVisible="{Binding HasUnavailableReason}" />
 			<StackPanel Name="WebInterfaceRunningPanel" Spacing="8" IsVisible="{Binding IsRunning}">
 				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">

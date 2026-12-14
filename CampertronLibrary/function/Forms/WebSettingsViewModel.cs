@@ -25,7 +25,8 @@ namespace CampertronLibrary.function.Forms
             PasswordProtection = new BoolSettingField(WebAccessRule.PasswordKey, "_Require a password",
                 "On (the default): the web UI asks for its password before anything else. Off: everyone who can reach the web UI can use it and change Campertron's settings, searches and notifications. The password itself is never in Web.yaml: it is set and changed in the web UI.");
             NetworkListening = new BoolSettingField(WebAccessRule.NetworkKey, "_Listen on the network",
-                "On (the default): the web UI listens on every network interface of this computer, so other devices can reach it. Off: on this computer only (localhost). In a container leave it on and publish the port as -p 127.0.0.1:8790:8790 to keep the web UI to that computer: off would leave the published port unanswered.");
+                "On (the default): the web UI listens on every network interface of this computer, so other devices can reach it. Off: on this computer only (localhost). In a container leave it on and publish the port as -p 127.0.0.1:8790:8790 to keep the web UI to that computer: off would leave the published port unanswered. "
+                + "It is for the web UI started on its own (CampertronConsole --web) and in a container: the desktop GUI's Web interface card doesn't use it, and asks where to listen at each start.");
             AllowedHosts = new ListSettingField("allowedHosts", "_Allowed host names",
                 "Names the web UI answers to besides every IP address, localhost and this computer's own name: a name of your home network, or the name a reverse proxy serves it under. A host name only: no port, no http://, no wildcard.",
                 "host name", "A host name, such as campertron.example.com.", "One host name per row. Empty rows are ignored.");
