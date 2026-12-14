@@ -362,7 +362,10 @@ namespace CampertronGUITests
 
         // The GUI stays a lookup: no part of it refers to the availability search, the RIDB download or the console
         // search pipeline, and a whole lookup session makes no web request. Since V011-1 (D61) the one exception is the
-        // library's refresh service, which only the campground data refresh's seam (RefreshSeams) calls.
+        // library's refresh service, which only the campground data refresh's seam (RefreshSeams) calls. Since D199 (v0.7.0's
+        // PR E) the smoke test's web interface probe (WebInterfaceProbe) is the one part of the GUI that makes an HTTP request:
+        // to the web interface the application hosts, on 127.0.0.1 and ::1 only, under --smoke-test; only the smoke test refers
+        // to it, and every other forbidden member is still checked in it.
         [AvaloniaTest]
         public void TheLookup_StartsNoCampsiteSearchAndNoWebRequest()
         {
@@ -375,10 +378,14 @@ namespace CampertronGUITests
                 "CampertronLibrary.function.RecDotOrg.data.Load::ReportResults", "System.Net.Http.",
             };
             const string RefreshRun = "CampertronLibrary.function.RecDotOrg.api.RidbRefreshService::Run";
+            static bool Http(string m) => m.StartsWith("System.Net.Http.", StringComparison.Ordinal);
             List<string> Called = ReferencedMembers(Gui.GetTypes()).Select(c => c.Member).Distinct().ToList();
             Assert.That(Called, Has.Count.GreaterThan(100));
-            Assert.That(Called.Where(m => m != RefreshRun && Forbidden.Any(f => m.StartsWith(f, StringComparison.Ordinal))), Is.Empty);
+            Assert.That(Called.Where(m => m != RefreshRun && !Http(m) && Forbidden.Any(f => m.StartsWith(f, StringComparison.Ordinal))), Is.Empty);
             Assert.That(Gui.GetTypes().Where(t => !t.IsNested && ReferencedMembers(t).Any(c => c.Member == RefreshRun)), Is.EqualTo(new[] { typeof(RefreshSeams) }));
+            Assert.That(Gui.GetTypes().Where(t => !t.IsNested && ReferencedMembers(t).Any(c => Http(c.Member))), Is.EqualTo(new[] { typeof(Campertron.WebInterfaceProbe) }));
+            Assert.That(Gui.GetTypes().Where(t => !t.IsNested && t != typeof(Campertron.WebInterfaceProbe)
+                && ReferencedMembers(t).Any(c => c.Member.StartsWith(typeof(Campertron.WebInterfaceProbe).FullName + "::", StringComparison.Ordinal))), Is.EqualTo(new[] { typeof(Campertron.SmokeTest) }));
 
             using var Requests = new WebRequestListener();
             Requests.Prove();
