@@ -346,7 +346,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGW("Open risks: the Unraid milestone and container Beam"), Does.Contain("By hand (§GT): the Send step in a container's web UI passed; candidate #242 in a temporary container on Unraid was reported to receive from another computer, without detail;"));
             // (from §GW until §HA, moved unchanged to §HA; since §HA candidate #245's tests beside it)
             Assert.That(PublicationTests.MovedHA("Open risks: the Unraid milestone and container Beam"), Does.Contain("by hand only the Send step in a container's web UI and a receive on Unraid reported without detail (§GT)"));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("by hand the Send step in a container's web UI and, reported without detail, a receive on Unraid (§GT) and candidate #245's tests (§HA);"));
+            // (from §HA until §HM, moved unchanged to §HM; since §HM the line says what §HF reports)
+            Assert.That(PublicationTests.MovedHM("Open risks: the Unraid milestone and container Beam"), Does.Contain("by hand the Send step in a container's web UI and, reported without detail, a receive on Unraid (§GT) and candidate #245's tests (§HA);"));
+            Assert.That(Part(Now, "Open risks"), Does.Contain("on Unraid only what §HF reports, from one Unraid 7.4.1 server and the maintainer's own tests;"));
             // (until §HB, which moved the section at `v0.6.1`'s publication; V061PublicationTests reads it since)
             Assert.That(PublicationTests.StateUntilHB(), Does.Contain("- **`v0.6.0`, Latest and immutable:**"));
             Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Position), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);

@@ -54,7 +54,7 @@ namespace CampertronUnitTests.function.Base
         public void RecordHJ_FollowsHI_InItsFile_WithItsLabel_AndHasNoPlaceholderOrPrivateValue()
         {
             string File = File_();
-            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL" }).Or.EqualTo(new[] { "HI", "HJ", "HK" }).Or.EqualTo(new[] { "HI", "HJ" }), "§HJ follows §HI in its file (since §HK, §HK follows it: V070NativeWebTests; since §HL, §HL: V070GuidesTests)");
+            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL" }).Or.EqualTo(new[] { "HI", "HJ", "HK" }).Or.EqualTo(new[] { "HI", "HJ" }), "§HJ follows §HI in its file (since §HK, §HK follows it: V070NativeWebTests; since §HL, §HL: V070GuidesTests)");
             Assert.That(File, Does.Contain("\n### HJ. PR #259's completion, and `v0.7.0`'s PR D: the local network, deliberate (D198; ER-54 amended)\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File), Is.LessThan(250_000));
             Assert.That(File.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_004), "no line over 1,000 characters but a quoted core line's");
@@ -229,7 +229,7 @@ namespace CampertronUnitTests.function.Base
             string Plan_ = Plan();
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR D** (§HJ, D198; ER-54 amended): the local network, deliberate.")
-                .And.Contain("- **Not begun:** the readiness"), "(since §HK PR E is done: V070NativeWebTests; since §HL PR F: V070GuidesTests)");
+                .And.Contain("- **Not begun:** the candidate"), "(since §HK PR E is done: V070NativeWebTests; since §HL PR F: V070GuidesTests; since §HM the readiness: V070ReadinessTests)");
             Assert.That(Part(Plan_, "Network listening (M4; PR D)"), Does.Contain("  Since D198 (§HJ) the card's own timer").And.Contain("still no watcher of its own, and nothing stopped or moved."));
             Assert.That(V070PlanTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
@@ -280,21 +280,21 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = Read("docs", "ai-context", "README.md");
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D199 and R1 to R8;")
-                .And.Contain("its evidence: records §HG to §HL (PR B to PR F: D196 to D199) | `v0.7.0-plan.md` |")
-                .And.Contain("| records §HG to §HL; decisions D62, D76, D81, D83, D115, D144, D195 to D199;")
-                .And.Contain("New records take the next free label: decisions D200, technical debt TD-92, open questions #68, validation records §HM, §HN and so on (in `history/validation/hi_v0.7.0.md`,")
+                .And.Contain("its evidence: records §HG to §HM (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
+                .And.Contain("| records §HG to §HM; decisions D62, D76, D81, D83, D115, D144, D195 to D199;")
+                .And.Contain("New records take the next free label: decisions D200, technical debt TD-93, open questions #69, validation records §HN, §HO and so on (in `history/validation/hi_v0.7.0.md`,")
                 .And.Contain("engineering rules ER-55 (add its line").And.Contain("- A new business-rule section takes the next global number, §53,"));
             // (the two rows as they were from §HJ until §HK, which named §HK and D199 in them)
             Assert.That(PublicationTests.MovedHK("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197), §HJ (PR D, D198) | `v0.7.0-plan.md` |"));
             Assert.That(PublicationTests.MovedHK("The router's route: `v0.7.0`"), Does.Contain("| records §HG to §HJ; decisions D62, D76, D81, D83, D115, D144, D195 to D198;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HL in `validation/`").And.Contain("`business-rules.md` §1 to §52; decisions D1 to D199 and")
-                .And.Contain("A new record takes the next free label: §HM, §HN and so on; D200; R9; TD-92; #68; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HM in `validation/`").And.Contain("`business-rules.md` §1 to §52; decisions D1 to D199 and")
+                .And.Contain("A new record takes the next free label: §HN, §HO and so on; D200; R9; TD-93; #69; ER-55; business rule §53.")
                 .And.Contain("| D1 to D199, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
                 .And.Contain("§HJ (PR #259's completion, and `v0.7.0`'s PR D, the local network's choice, D198, 2026-12-14) follows §HI in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HM or later"));
-            Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-92 |"), "no new item");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HN or later"));
+            Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-93 |"), "no new item");
         }
 
         [Test]

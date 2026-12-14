@@ -57,7 +57,7 @@ namespace CampertronUnitTests.function.Base
         public void RecordHK_FollowsHJ_InItsFile_WithItsLabel_AndHasNoPlaceholderOrPrivateValue()
         {
             string File = File_();
-            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL" }).Or.EqualTo(new[] { "HI", "HJ", "HK" }), "§HK follows §HJ in its file (since §HL, §HL follows it: V070GuidesTests)");
+            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL" }).Or.EqualTo(new[] { "HI", "HJ", "HK" }), "§HK follows §HJ in its file (since §HL, §HL follows it: V070GuidesTests)");
             Assert.That(File, Does.Contain("\n### HK. PR #260's completion, and `v0.7.0`'s PR E: the native validation and the packaging checks (D199; ER-28 and ER-54 amended)\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File), Is.LessThan(250_000));
             Assert.That(File.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_004), "no line over 1,000 characters but a quoted core line's");
@@ -265,7 +265,7 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR E** (§HK, D199): the native validation and the packaging checks.")
                 .And.Contain("linux-arm's GUI runs nowhere. No product change.")
-                .And.Contain("- **Not begun:** the readiness"), "(since §HL PR F is done: V070GuidesTests)");
+                .And.Contain("- **Not begun:** the candidate"), "(since §HL PR F is done: V070GuidesTests; since §HM the readiness: V070ReadinessTests)");
             Assert.That(Plan_, Does.Contain("Since D199 (§HK) the step exists and names each target's RID and process architecture in its report."));
             Assert.That(V070PlanTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
@@ -321,7 +321,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(History, Does.Contain("decisions D1 to D199 and")
                 .And.Contain("| D1 to D199, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
                 .And.Contain("§HK (PR #260's completion, and `v0.7.0`'s PR E, the native validation and the packaging checks, D199, 2026-12-14) follows §HJ in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
+            Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             // the core
             string[] Core = { Read("CLAUDE.md"), Read("docs", "ai-context", "README.md"), Read("docs", "ai-context", "current-state.md") };
             int Total = Core.Sum(T => T.Length);
