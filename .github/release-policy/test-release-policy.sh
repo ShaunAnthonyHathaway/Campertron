@@ -1603,9 +1603,9 @@ expect_rc "workflow structure: native GUI and web mode smoke tests, checked repo
 { grep -q -- '--smoke-test' <<< "$smoke_job" && grep -q 'check_gui_smoke_run "$rc"' <<< "$smoke_job" \
   && ! grep -qE 'timeout --kill-after=10 30|-ne 124' <<< "$smoke_job"; }
 expect_rc "workflow structure: linux-x64 uses the GUI smoke test instead of the 30-second liveness check" 0 $?
-{ for job in "$smoke_job" "$native_job"; do
+( for job in "$smoke_job" "$native_job"; do
     [ "$(grep -c 'check_gui_smoke_run "$rc" ' <<< "$job")" = 1 ] && grep -A1 'check_gui_smoke_run "$rc" ' <<< "$job" | grep -qxF '            "$RID" "$EXPECTED_PROCESS_ARCH"' || exit 1
-  done; }
+  done )
 expect_rc "workflow structure: both GUI smoke steps check the report against their own RID and process architecture (v0.7.0's PR E)" 0 $?
 grep -qxF '      - "CampertronGUI/**"' "$here_root/.github/workflows/release.yml"; expect_rc "workflow structure: GUI pull requests get a release dry run" 0 $?
 matrix_rids() { sed -n 's/^          - { rid: \([a-z0-9-]*\), runner: .*/\1/p' | sort | tr '\n' ' ' | sed 's/ $//'; }

@@ -56,7 +56,7 @@ namespace CampertronUnitTests.function.Base
         {
             string File = File_();
             Assert.That(File, Does.StartWith("# Validation records from §HI: `v0.7.0`\n\n> **Historical record — not current authority.** Started on 2026-12-13 UTC by `v0.7.0`'s PR C (PR #259), because `hb_v0.6.1.md`, the file of the records from §HB, neared its size recommendation with §HH (222,567 bytes of about 250 KB,"));
-            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ" }).Or.EqualTo(new[] { "HI" }), "§HI begins its file (since §HJ, §HJ follows it: V070LanWebTests)");
+            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK" }).Or.EqualTo(new[] { "HI", "HJ" }).Or.EqualTo(new[] { "HI" }), "§HI begins its file (since §HJ, §HJ follows it: V070LanWebTests; since §HK, §HK: V070NativeWebTests)");
             Assert.That(File, Does.Contain("\n### HI. PR #258's completion, and `v0.7.0`'s PR C: the desktop GUI's web interface (D197; ER-54 amended)\n"));
             // the file it follows ends at §HH, near its size recommendation, and stays as it was
             string Before = Read("docs", "ai-context", "history", "validation", "hb_v0.6.1.md");
@@ -146,12 +146,12 @@ namespace CampertronUnitTests.function.Base
         public void D197_IsIndexedAndRecorded_AfterD196_AndD195sStatusNamesIt()
         {
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D198 and").And.Contain("A new decision takes the next free ID, D199").And.Not.Contain("| D199 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D199 and").And.Contain("A new decision takes the next free ID, D200").And.Not.Contain("| D200 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D197 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("[D197](history/decision-log-d181.md#d197)").And.Contain("| 2026-12-13 | current | — | ER-54; business-rules-gui §52; `v0.7.0-plan.md` |")
                 .And.Contain("never `networkListening`").And.Contain("the setup code on the screen only").And.Contain("SIGTERM ends the GUI (Linux)"));
             Assert.That(Row.Length, Is.LessThanOrEqualTo(1_000));
-            Assert.That(Index.Split('\n').Single(L => L.StartsWith("| D195 |", StringComparison.Ordinal)), Does.Contain("current (approved; PR B to PR D implemented by D196 to D198, PR E and PR F not begun; amends D62, D76, D81, D83)"), "(since §HJ PR D too)");
+            Assert.That(Index.Split('\n').Single(L => L.StartsWith("| D195 |", StringComparison.Ordinal)), Does.Contain("current (approved; PR B to PR E implemented by D196 to D199, PR F not begun; amends D62, D76, D81, D83)"), "(since §HJ PR D too)");
             string Log = Read("docs", "ai-context", "history", "decision-log-d181.md");
             Match Record_ = Regex.Match(Log, @"\n### D197\b[^\n]*\n(.*?)(?=\n### D|\z)", RegexOptions.Singleline);
             Assert.That(Record_.Success, Is.True, "D197's record follows D196's in the log after D180");
@@ -244,7 +244,7 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR B** (§HH, D196, ER-54): the hosted web infrastructure.")
                 .And.Contain("- **PR C** (§HI, D197; ER-54 amended): the desktop GUI's integration.")
-                .And.Contain("- **Not begun:** PR E and PR F."), "(since §HJ PR D is done: V070LanWebTests)");
+                .And.Contain("- **Not begun:** PR F."), "(since §HJ PR D is done: V070LanWebTests; since §HK PR E: V070NativeWebTests)");
             Assert.That(V070PlanTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
         }
@@ -294,19 +294,19 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHI_D197_ItsFile_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D198 and R1 to R8;")
-                .And.Contain("its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197)")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D199 and R1 to R8;")
+                .And.Contain("its evidence: records §HG to §HK (PR B to PR E: D196 to D199)")
                 .And.Contain("; decisions D62, D76, D81, D83, D115, D144, D195 to D19")
                 .And.Contain("| GUI work | ER-06 to ER-10, ER-14, ER-19, ER-23, ER-35, ER-37, ER-42, ER-52 to ER-54 (the area's rules);").And.Contain("§52 (the web interface, D197);")
-                .And.Contain("New records take the next free label: decisions D199, technical debt TD-91, open questions #68, validation records §HK, §HL and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation;")
+                .And.Contain("New records take the next free label: decisions D200, technical debt TD-91, open questions #68, validation records §HL, §HM and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation;")
                 .And.Contain("engineering rules ER-55 (add its line").And.Contain("- A new business-rule section takes the next global number, §53,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HJ in `validation/`").And.Contain("`business-rules.md` §1 to §52; decisions D1 to D198 and")
-                .And.Contain("A new record takes the next free label: §HK, §HL and so on; D199; R9; TD-91; #68; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HK in `validation/`").And.Contain("`business-rules.md` §1 to §52; decisions D1 to D199 and")
+                .And.Contain("A new record takes the next free label: §HL, §HM and so on; D200; R9; TD-91; #68; ER-55; business rule §53.")
                 .And.Contain("| §HB to §HH | `validation/hb_v0.6.1.md` (§Validation record index) |").And.Contain("| §HI and after it | `validation/hi_v0.7.0.md` (§Validation record index) |")
-                .And.Contain("| D1 to D198, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
+                .And.Contain("| D1 to D199, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
                 .And.Contain("so §HI (PR #258's completion, and `v0.7.0`'s PR C, the desktop GUI's web interface, D197, 2026-12-13) starts a new file, `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HK or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HL or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #68 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-91 |"), "no new item");
         }

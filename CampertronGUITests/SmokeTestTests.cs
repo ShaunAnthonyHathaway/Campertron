@@ -432,6 +432,60 @@ namespace CampertronGUITests
             Assert.That(Line, Is.EqualTo("failed ipv4=unreachable ipv6=unreachable body=other pages=open-unreachable host-check=unreachable session-cookies=none"));
         }
 
+        // v0.7.0's PR E: each loopback address is asked on its own, so an answer on one never stands for the other; a stand-in server
+        // that answers everything with 200 "ok" and a session cookie, on one loopback address only (no web UI runs here), is seen at
+        // that address alone, its cookie said, and the line fails
+        [TestCase("127.0.0.1", "failed ipv4=200 ipv6=unreachable body=other pages=open-200 host-check=200 session-cookies=set")]
+        [TestCase("::1", "failed ipv4=unreachable ipv6=200 body=other pages=open-unreachable host-check=unreachable session-cookies=set")]
+        public void Answers_AskEachLoopbackAddressOnItsOwn_AndSayASessionCookie(string Address, string Expected)
+        {
+            int Port = WebInterfaceProbe.FreeLoopbackPort();
+            var Listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Parse(Address), Port);
+            Listener.Start();
+            int Answered = 0;
+            Task Served = Task.Run(async () =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        using System.Net.Sockets.TcpClient Client = await Listener.AcceptTcpClientAsync();
+                        using System.Net.Sockets.NetworkStream Stream = Client.GetStream();
+                        var Head = new System.Text.StringBuilder();
+                        var Buffer = new byte[4096];
+                        while (!Head.ToString().Contains("\r\n\r\n", StringComparison.Ordinal))
+                        {
+                            int Read = await Stream.ReadAsync(Buffer);
+                            if (Read == 0)
+                            {
+                                break;
+                            }
+                            Head.Append(System.Text.Encoding.ASCII.GetString(Buffer, 0, Read));
+                        }
+                        byte[] Answer = System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nSet-Cookie: campertron-session-stand-in=1\r\nConnection: close\r\n\r\nok");
+                        await Stream.WriteAsync(Answer);
+                        Interlocked.Increment(ref Answered);
+                    }
+                }
+                catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ObjectDisposedException or IOException or InvalidOperationException)
+                {
+                    // the listener stopped
+                }
+            });
+            try
+            {
+                (bool Passed, string Line) = WebInterfaceProbe.Answers(Port);
+                Assert.That(Passed, Is.False);
+                Assert.That(Line, Is.EqualTo(Expected));
+                Assert.That(Volatile.Read(ref Answered), Is.EqualTo(Address == "127.0.0.1" ? 3 : 1), "the stand-in answered only the requests for its own address");
+            }
+            finally
+            {
+                Listener.Stop();
+                Assert.That(Served.Wait(TimeSpan.FromSeconds(10)), Is.True, "the stand-in stopped");
+            }
+        }
+
         [AvaloniaTest]
         public void UncleanLifetimeExit_Fails()
         {
