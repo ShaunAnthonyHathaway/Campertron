@@ -141,7 +141,7 @@ namespace CampertronWeb
         }
 
         // step 3: Web.yaml, if it exists, into Settings.Access (its defaults without it)
-        private static string[]? ReadWebFile(WebHostSettings Settings, WebStartWords Words)
+        internal static string[]? ReadWebFile(WebHostSettings Settings, WebStartWords Words)
         {
             string WebFile = Path.Join(Settings.SettingsFolder, ConfigFiles.WebFileName);
             if (File.Exists(WebFile) || new FileInfo(WebFile).LinkTarget != null)
