@@ -319,16 +319,16 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHO("The router's route: `v0.6.1`"), Does.Contain("candidate #242; D191; D192; TD-89; candidate #245; TD-90; published) |")
                 .And.Contain("records §GM to §HB (each named in `v0.6.1-plan.md` §Where it stands); decisions D148, D150, D151, D154, D184, D187 to D193;"));
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HQ, §HR and so on (in `history/validation/hi_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HR, §HS and so on (in `history/validation/hq_v0.7.0.md`,"));
             // (from §HB until §HM the release operation's route named these records, moved unchanged to §HM; since §HM they are its earlier ones)
             Assert.That(PublicationTests.MovedHM("The router's routes: release notes and release operation"), Does.Contain("records §GT (D190), §GU (D191), §GV (D192), §GW (TD-89), §GX (candidate #245), §GY, §GZ (TD-90), §HA (D193), §HB (the pre-tag dry run #246, the tag and the publication);"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HP in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93;")
+            Assert.That(History, Does.Contain("§BA to §HQ in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HR, §HS and so on; D202; R9; TD-93;")
                 .And.Contain("| §GV, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Not.Contain("\n### HB."), "since §GW §GX was next; since §GX §GY; since §GY §GZ; since §GZ §HA is");
             string Index = Read("docs", "ai-context", "decisions.md");
             Assert.That(Index, Does.Contain("the current index of the decisions D1 to D201 and").And.Contain("A new decision takes the next free ID, D202").And.Not.Contain("| D202 |"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HQ or later"), "since §GX");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HR or later"), "since §GX");
         }
 
         [Test]

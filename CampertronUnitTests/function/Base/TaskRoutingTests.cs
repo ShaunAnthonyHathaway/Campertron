@@ -345,25 +345,28 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheCurrentState_AuthorizesTheMaintenanceAlone_NamesG7Next_AndTheMovedTextIsKept()
+        public void TheCurrentState_AuthorizedTheMaintenanceAlone_NamedG7Next_UntilHQ_AndTheMovedTextIsKept()
         {
             string Now = Current();
-            string Position = Part(Now, "Roadmap position");
-            Assert.That(Now, Does.Contain("Last verified: 2026-12-15 UTC (after the routing table's move, §HP; earlier ones: §HO back to §DE; former text: §HP)."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.6.1`"), Does.Contain("- **The routing table a file of its own, `task-routing.md` (documentation maintenance before G7):** PR #266; §HP.\n")
+            string Position = PublicationTests.MovedHQ("Roadmap position: authorized now, not authorized and what is next");
+            // (as the current state said it from §HP until §HQ, which moved each place it rewrote; V070PublicationTests reads it since)
+            Assert.That(PublicationTests.MovedHQ("The top: Last verified"), Does.Contain("Last verified: 2026-12-15 UTC (after the routing table's move, §HP; earlier ones: §HO back to §DE; former text: §HP)."));
+            Assert.That(PublicationTests.ChangesSinceV061UntilHQ(), Does.Contain("- **The routing table a file of its own, `task-routing.md` (documentation maintenance before G7):** PR #266; §HP.\n")
                 .And.Contain("PR #265's merge is recorded in §HP; PR #266's is owed to the next record. The earlier ones: §GF to §HO."));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of G6's report): the routing table's move out of the core, its checks, tests and records (§HP), their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             Assert.That(Position, Does.Contain("  Not authorized and not begun: the pre-tag dry run (G7), the tag (G8), a rerun, another dispatch, publication recovery,")
                 .And.Contain("- Next: Microsoft 365 Copilot's review of this report, then the pre-tag dry run (G7, one manual dispatch on this pull request's merge: `v0.7.0-candidate-testing.md`), with its own approval;"));
-            Assert.That(V070PlanTests.Claims(Now).Concat(V070CuratedNotesTests.GateClaims(Now)), Is.Empty);
-            Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §HP: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
+            Assert.That(V070PlanTests.Claims(PublicationTests.StateUntilHQ()).Concat(V070CuratedNotesTests.GateClaims(PublicationTests.StateUntilHQ())), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Now), Is.Empty);
+            Match Baseline = Regex.Match(PublicationTests.MovedHQ("Repository: the validation baseline"), @"- The \.NET validation baseline since §HP: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
             string Totals = Read("docs", "ai-context", "test-coverage.md");
-            Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Totals.Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
+            Assert.That(Totals, Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 239, 52 and 69 classes; 10 new test methods (26 cases)"), "test-coverage's account of §HP");
+            Assert.That(Baseline.Groups[1].Value, Is.EqualTo("8,278"));
             // the labels, and the seven blocks §HP moved, each verified by its SHA-256
-            Assert.That(RouterAlone(), Does.Contain("decisions D202, technical debt TD-93, open questions #69, validation records §HQ, §HR and so on"));
-            Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93; #69; ER-55; business rule §53."));
+            Assert.That(RouterAlone(), Does.Contain("decisions D202, technical debt TD-93, open questions #69, validation records §HR, §HS and so on"));
+            Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("A new record takes the next free label: §HR, §HS and so on; D202; R9; TD-93; #69; ER-55; business rule §53."));
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§HP holds four blocks of the current state, one of the router and two of CLAUDE.md");
             Assert.That(PublicationTests.MovedHP("Reading order: the routing table"), Does.StartWith("- Then read only what the router's routing table names for the task."));
         }

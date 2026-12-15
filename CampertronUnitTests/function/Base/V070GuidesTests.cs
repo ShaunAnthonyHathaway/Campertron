@@ -278,9 +278,9 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR F** (§HL): the user documentation and the card's screenshot.")
                 .And.Contain("Found: TD-91, the address list centered under its label, open. No product change.")
-                .And.Contain("- **Not begun:** the pre-tag dry run"), "(since §HM the readiness is done: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests)");
+                .And.Contain("- **Not begun:** the README's publication-time edits and the site's update after them (G10)."), "(since §HM the readiness is done: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
             Assert.That(Plan_, Does.Contain("the README's publication-time edits (its note on the main branch removed, §HL) and the site after it."));
-            Assert.That(V070PlanTests.Claims(Plan_), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
         }
 
@@ -290,13 +290,14 @@ namespace CampertronUnitTests.function.Base
             // (as the current state said it from §HL until §HM, which moved each place it rewrote; V070ReadinessTests reads it since)
             string Now = Current();
             Assert.That(PublicationTests.MovedHM("The top: Last verified"), Does.StartWith("Last verified: 2026-12-14 UTC (after `v0.7.0`'s PR F, §HL; earlier ones: §HK back to §DE; former text: §HL)."));
-            Assert.That(Part(Now, "Repository"), Does.Contain("and `v0.7.0`'s PR B to PR F (§HH to §HL; D196 to D199):"));
+            // (the line §HM wrote and the roadmap's line, as they stood until §HQ moved them when `v0.7.0` was published)
+            Assert.That(PublicationTests.MovedHQ("Repository: `master` and its account"), Does.Contain("and `v0.7.0`'s PR B to PR F (§HH to §HL; D196 to D199):"));
             Assert.That(PublicationTests.MovedHM("Repository: `master`"), Does.Contain("and `v0.7.0`'s PR B to PR F (§HH to §HL; D196 to D199):").And.Contain("Former text: §HL."));
-            string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
+            string Changes = PublicationTests.ChangesSinceV061UntilHQ();
             Assert.That(Changes, Does.Contain("- **`v0.7.0`'s PR F, the user guides and the card's screenshot `ss22`:** PR #262; §HL.")
                 .And.Contain("Since §HL the README and the guides describe `master`'s desktop-managed web interface"));
             Assert.That(PublicationTests.MovedHM("§Changes on `master` since `v0.6.1`: the merges"), Is.EqualTo("PR #261's merge is recorded in §HL; PR #262's is owed to the next record. The earlier ones: §GF to §HK."));
-            Assert.That(Part(Now, "Roadmap position"), Does.Contain("PR B to PR F (D196 to D199, §HH to §HL)").And.Contain("TD-91 is open."));
+            Assert.That(PublicationTests.MovedHQ("Roadmap position: `v0.7.0`, its readiness, candidate and notes"), Does.Contain("PR B to PR F (D196 to D199, §HH to §HL)").And.Contain("TD-91 is open."));
             string Position = PublicationTests.MovedHM("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next");
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of PR E: `v0.7.0`'s PR F): the user documentation and screenshots, their validation and records (§HL), their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
@@ -309,8 +310,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this report, then `v0.7.0`'s readiness"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap granted no gated step");
             Assert.That(Regex.Matches(Part(Now, "Roadmap position"), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Assert.That(V070PlanTests.Claims(Now), Is.Empty);
-            Assert.That(Now, Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
+            Assert.That(V070PublicationTests.Claims(Now), Is.Empty);
+            Assert.That(PublicationTests.MovedHQ("Latest release: `v0.6.1`"), Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
             // the baseline it named then (since §HM the readiness's: V070ReadinessTests)
             Assert.That(PublicationTests.MovedHM("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §HL:").And.Contain("1,034 release-policy cases"));
         }
@@ -323,15 +324,15 @@ namespace CampertronUnitTests.function.Base
             string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;")
                 .And.Contain("`technical-debt.md` (TD-01 to TD-92;")
-                .And.Contain("its evidence: records §HG to §HO (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
-                .And.Contain("| records §HG to §HO; decisions D62, D76, D81, D83, D115, D144, D195 to D201; ER-06, ER-28, ER-36,")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HQ, §HR and so on (in `history/validation/hi_v0.7.0.md`,"));
+                .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
+                .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201; ER-06, ER-28, ER-36,")
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HR, §HS and so on (in `history/validation/hq_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HP in `validation/`").And.Contain("TD-01 to TD-92;")
-                .And.Contain("A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HQ in `validation/`").And.Contain("TD-01 to TD-92;")
+                .And.Contain("A new record takes the next free label: §HR, §HS and so on; D202; R9; TD-93; #69; ER-55; business rule §53.")
                 .And.Contain("| TD-01 to TD-92 |")
                 .And.Contain("§HL (PR #261's completion, and `v0.7.0`'s PR F, the user guides and the Web interface card's screenshot, 2026-12-14) follows §HK in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HQ or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HR or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D202 |"), "no new decision: PR F changes no behavior");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HL"), "PR F adds nothing to CLAUDE.md");
@@ -353,7 +354,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHL("The router's maintenance: the next labels"), Does.Contain("decisions D200, technical debt TD-91, open questions #68, validation records §HL, §HM and so on (in `history/validation/hi_v0.7.0.md`"));
             Assert.That(PublicationTests.MovedHL("The router's authority map: technical debt"), Does.Contain("`technical-debt.md` (TD-01 to TD-90;"));
             // each rewritten place of the current state names §HL
-            Assert.That(Regex.Matches(Current() + "\n" + PublicationTests.StateUntilHM(), @"(Former (text|lines|line)|former text|The full text): [^\n]*§HL\b", Loose).Count, Is.GreaterThanOrEqualTo(6), "the six rewritten places of the current state that had a former text (since §HM some moved there)");
+            Assert.That(Regex.Matches(Current() + "\n" + PublicationTests.StateUntilHM() + "\n" + PublicationTests.StateUntilHQ(), @"(Former (text|lines|line)|former text|The full text): [^\n]*§HL\b", Loose).Count, Is.GreaterThanOrEqualTo(6), "the six rewritten places of the current state that had a former text (since §HM some moved there)");
         }
     }
 }

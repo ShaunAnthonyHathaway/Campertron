@@ -6,8 +6,8 @@ This file indexes the historical records of the AI context and records how roadm
 
 ## Label policy
 
-- A label is a global, permanent name for a record or a section: the lettered records `build-and-test.md` §A to §AZ and, since roadmap step 10, §BA to §HP in `validation/`; named sections such as §Release workflow; `business-rules.md` §1 to §52; decisions D1 to D201 and recommendations R1 to R8; TD-01 to TD-92; open questions #1 to #68; features F1 to F14; engineering rules ER-01 to ER-54; the requirements V011-1 to V011-3.
-- A label never changes meaning and is never reused. A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93; #69; ER-55; business rule §53. TD-17 to TD-19 were never assigned and stay unused.
+- A label is a global, permanent name for a record or a section: the lettered records `build-and-test.md` §A to §AZ and, since roadmap step 10, §BA to §HQ in `validation/`; named sections such as §Release workflow; `business-rules.md` §1 to §52; decisions D1 to D201 and recommendations R1 to R8; TD-01 to TD-92; open questions #1 to #68; features F1 to F14; engineering rules ER-01 to ER-54; the requirements V011-1 to V011-3.
+- A label never changes meaning and is never reused. A new record takes the next free label: §HR, §HS and so on; D202; R9; TD-93; #69; ER-55; business rule §53. TD-17 to TD-19 were never assigned and stay unused.
 - When content moves to another file, its label moves with it, its old place keeps a pointer with the same heading text, and the move is recorded below with its proof. References in code comments and documents therefore keep resolving.
 
 ## Label index
@@ -41,7 +41,8 @@ Where each family of labels is defined now (after Phase 4), and where the approv
 | §GP to §GT | `validation/gp_v0.6.1.md` (§Validation record index) | historical | — (written there) |
 | §GU to §HA | `validation/gu_v0.6.1.md` (§Validation record index) | historical | — (written there) |
 | §HB to §HH | `validation/hb_v0.6.1.md` (§Validation record index) | historical | — (written there) |
-| §HI and after it | `validation/hi_v0.7.0.md` (§Validation record index) | historical | — (written there) |
+| §HI to §HP | `validation/hi_v0.7.0.md` (§Validation record index) | historical | — (written there) |
+| §HQ and after it | `validation/hq_v0.7.0.md` (§Validation record index) | historical | — (written there) |
 | `build-and-test.md` §Release history | `releases.md` | historical | moved in Phase 2 |
 | `build-and-test.md` §Release workflow, §Release protections, §Branch protection | `../release-process.md` | current | moved in Phase 2 |
 | `build-and-test.md` §Refreshing the README screenshots, §Refreshing the embedded database | `../maintainer-procedures.md` | current procedures | moved in Phase 2 |
@@ -77,6 +78,7 @@ Every release is immutable. Full records: `releases.md` (§Release history) and 
 | `v0.5.0` | 2026-12-06 22:00:04 | `9bad1e75` → `5945913` | 47705752767 | 471572897 | §FY |
 | `v0.6.0` | 2026-12-08 23:17:55 | `977474d1` → `6384b21` | 48177454681 | 474459389 | §GG |
 | `v0.6.1` | 2026-12-12 12:48:22 | `6376b3cb` → `72b4f3d` | 48973885777 | 479468453 | §HB |
+| `v0.7.0` | 2026-12-15 19:19:04 | `e92cb024` → `d3a5d87` | 49586168137 | 483757107 | §HQ |
 
 The lightweight 2024 tags `v0.1-beta1` and `v0.1-beta3` point to `e96bc7c`; their release entries were deleted on 2026-11-11 (§Release history, `v0.1.0-beta.4`).
 
@@ -225,6 +227,7 @@ The lightweight 2024 tags `v0.1-beta1` and `v0.1-beta3` point to `e96bc7c`; thei
 | §HN, with the text moved from `../current-state.md` and `../README.md` (the router) on 2026-12-15 UTC at its end (each block with its line, bytes and SHA-256) | PR #263's completion, and `v0.7.0`'s candidate #253 accepted (D200): the approvals (G2's and G5's instructions); PR #263's checks and merge (CI #607, post-merge CI #608); the cleanup; G2's starting state and the one dispatch, Release dry run #253 on `8f87d80`; the automated validation CW01 to CW12; the maintainer's builds; Claude Code's local runs; the published state after the run; the personal tests (G4) as the maintainer reported them; the acceptance (G5); the next gate (G6) and its prerequisites; the tests; the negative controls WN01 to WN16; the validation; the core's headroom; the records; the evidence's limits; what is owed; the evidence | `validation/hi_v0.7.0.md` |
 | §HO, with the text moved from `../current-state.md`, `../README.md` (the router) and `../../../CLAUDE.md` on 2026-12-15 UTC at its end (each block with its line, bytes and SHA-256; `v0.6.1`'s two rows of the router among them) | PR #264's completion, and `v0.7.0`'s curated notes (G6, D201): the approvals; PR #264's checks and merge (CI #609, post-merge CI #610); the cleanup; the starting state; the fragment `.github/release-notes/v0.7.0.md` and its two changes from the draft; the maintainer's sentence on testing; the claims checked against candidate #253; the release policy's validation; ER-25's fifth recorded exception; the published state; two corrections of §HN (the number of tags, a paragraph's place in `../test-coverage.md`); the tests; the negative controls WO01 to WO19; the validation; the core's headroom; the records; the evidence's limits; what is owed; the evidence | `validation/hi_v0.7.0.md` |
 | §HP, with the text moved from `../current-state.md`, `../README.md` (the router) and `../../../CLAUDE.md` on 2026-12-15 UTC at its end (each block with its line, bytes and SHA-256) | PR #265's completion, and the routing table's move out of the core: the approvals; PR #265's checks and merge (CI #611, post-merge CI #612); the cleanup; the starting state; the move and its review, what the review found and what was strengthened; the measured sizes; the table found by fresh sessions; the packet seen once in the containment; the published state; the tests; the negative controls WP01 to WP17; the validation; the records; the evidence's limits; what is owed; the evidence | `validation/hi_v0.7.0.md` |
+| §HQ, with the text moved from `../current-state.md` and `../README.md` (the router) on 2026-12-15 UTC at its end (each block with its line, bytes and SHA-256) | PR #266's completion (CI #613, post-merge CI #614), and `v0.7.0`'s publication (G7 to G9): the pre-tag dry run #254, a success at its attempt 2; the tag `v0.7.0` (`e92cb024…` on `d3a5d87`), pushed once; Release run #255, published at its attempt 4 after three attempts without a macOS arm64 runner; release 483757107, its 17 assets, attestations and GHCR's tags, verified; `v0.6.1` unchanged; the negative controls WQ01 to WQ18; what is owed (the README, then the site); the evidence | `validation/hq_v0.7.0.md` |
 
 §BA to §BI are the first records after `v0.1.0`, in the file for that period, which roadmap step 10 created; §BJ (the email-mode repair) and §BK (its acceptance correction), both 2026-11-21, §BL (the SMTP password sources, 2026-11-22), §BM (ntfy notifications, 2026-11-22), §BN (the `v0.2.0` release readiness, 2026-11-22), §BO (the GUI `Ntfy.yaml` editor after the rejected candidate #81, 2026-11-22) §BP (the GUI's SMTP password file field, 2026-11-22), §BQ (the GUI save validation after the local test, 2026-11-22), §BR (the results email, 2026-11-22), §BS (the GUI's monitoring search check, 2026-11-22) §BT (the message severity, the secret-file check and the closed `v0.2.0` scope, 2026-11-22) and §BU (the secret-file check at outputTo, 2026-11-22) followed `v0.1.1` in the same file.
 §BV, the release record of `v0.2.0` (2026-11-22), starts a new file, `validation/bv_v0.2.0.md`, because `ba_v0.1.1.md` had reached its size recommendation (249,460 bytes of about 250 KB); §BW (the landing page's state check and read-only plan, 2026-11-22) §BX (the landing page's source and its checks, 2026-11-22) §BY (the source's merge and the Pages workflow, D78, 2026-11-22) §BZ (the landing page's publication, 2026-11-23) and §CA (its wrap-up, 2026-11-23) follow it there,.
@@ -272,6 +275,8 @@ So do §CB (`v0.3.0`'s read-only architecture investigation and the maintainer's
 §HO (PR #264's completion, and `v0.7.0`'s curated notes, D201, 2026-12-15) follows §HN in `validation/hi_v0.7.0.md`; the file stays under its size recommendation, and nears it: a long next record starts a new file. New label: D201; no rule, technical-debt item, open question or business-rule section.
 
 §HP (PR #265's completion, and the routing table's move out of the core, 2026-12-15) follows §HO in `validation/hi_v0.7.0.md`; the next record starts a new file. No new label but §HP: the move is documentation maintenance, not a decision on the product (§Routing table move).
+
+§HP takes the file near its size recommendation (245,117 bytes of about 250 KB), so §HQ (PR #266's completion, and `v0.7.0`'s pre-tag dry run #254, tag, publication and the records after it, 2026-12-15) starts a new file, `validation/hq_v0.7.0.md`, named for the version it closes; §HI to §HP stay in `hi_v0.7.0.md`. No new label but §HQ.
 
 ## Phase 1 migration map
 
