@@ -44,6 +44,8 @@ namespace CampertronUnitTests.function.Base
 
         internal static string Repo(params string[] Parts) => Path.Join(new[] { RepositoryRoot() }.Concat(Parts).ToArray());
         internal static string Read(params string[] Parts) => File.ReadAllText(Repo(Parts)).Replace("\r\n", "\n");
+        // the router with the routing table, which is a file of its own since 2026-12-15 (history/README.md §Routing table move)
+        internal static string Router() => Read("docs", "ai-context", "README.md") + "\n" + Read("docs", "ai-context", "task-routing.md");
         private static string Relative(string FullPath) => Path.GetRelativePath(RepositoryRoot(), FullPath).Replace('\\', '/');
 
         // README.md, the guides directly in docs/ and every README of examples/: what a user reads

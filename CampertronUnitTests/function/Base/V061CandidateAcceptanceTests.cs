@@ -365,7 +365,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRoutesAndLabels_NameRecordGT_D190_AndTheNextFreeLabels()
         {
-            string Router = Read("docs", "ai-context", "README.md");
+            string Router = DocumentationTests.Router();
             // (the authority row as §GT wrote it, moved unchanged to §GU; since §GU the range ends there and the labels follow it;
             // §GU's rows moved unchanged to §GV, and since §GV the range ends there: V061WordingTests)
             Assert.That(PublicationTests.MovedGU("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GT |"));

@@ -695,7 +695,11 @@ section() { # section FILE HEADING: the lines of the section whose heading text 
 }
 ROUTER="$AI/README.md"
 section "$ROUTER" "Authority map" > "$WORK/authmap"
-section "$ROUTER" "Task routing" > "$WORK/routes"
+# the routing table is a file of its own since 2026-12-15 (history/README.md §Routing table move); a router that does not name the file keeps the table itself
+ROUTES="$ROUTER"
+if [ -f "$AI/task-routing.md" ]; then ROUTES="$AI/task-routing.md"
+elif section "$ROUTER" "Task routing" | grep -qF '`task-routing.md`'; then emit ERROR route.task "$AI/task-routing.md" 0 "the routing table is missing: the router's §Task routing names this file"; fi
+section "$ROUTES" "Task routing" > "$WORK/routes"
 section "$ROUTER" "Mandatory reading order" > "$WORK/mandatory"
 "$AWK" -F '\t' -v FINDINGS="$F" -v ROUTER="$ROUTER" -v AI="$AI/" -v CURRENT="$WORK/current" "$AWKLIB"'
 function cellsof(s, c,   n) { s = trim(s); sub(/^\|/, "", s); sub(/\|$/, "", s); n = split(s, c, /\|/); return n }
@@ -730,9 +734,9 @@ END {
   for (b in cur) {
     if (b == "README") continue
     if (!(b in mapped)) emit("ERROR", "route.map", cur[b], 0, "not in the router'"'"'s §Authority map")
-    if (!(b in routed)) emit("ERROR", "route.task", cur[b], 0, "no route of the router'"'"'s §Task routing names it")
+    if (!(b in routed)) emit("ERROR", "route.task", cur[b], 0, "no route of the routing table (§Task routing) names it")
   }
-  for (n in ers) if (!(n in er)) emit("ERROR", "route.task", AI "engineering-rules.md", ers[n], "ER-" sprintf("%02d", n) " is named by no route of the router'"'"'s §Task routing")
+  for (n in ers) if (!(n in er)) emit("ERROR", "route.task", AI "engineering-rules.md", ers[n], "ER-" sprintf("%02d", n) " is named by no route of the routing table (§Task routing)")
 }
 ' "$WORK/authmap" "$WORK/routes" "$WORK/mandatory" "$X/headings.tsv"
 
@@ -985,7 +989,7 @@ if [ -f "$HR" ]; then
     fi
   fi
 fi
-"$AWK" -F '\t' -v FINDINGS="$F" -v ROUTER="$ROUTER" -v TDF="$AI/technical-debt.md" "$AWKLIB"'
+"$AWK" -F '\t' -v FINDINGS="$F" -v ROUTER="$ROUTES" -v TDF="$AI/technical-debt.md" "$AWKLIB"'
   function cellsof(s, c,   n) { s = trim(s); sub(/^\|/, "", s); sub(/\|$/, "", s); n = split(s, c, /\|/); return n }
   FILENAME ~ /routes$/ { if ($2 ~ /^\| Release operation \|/) { op = $2; opl = $1 } if ($2 ~ /^\| Release/) rel = rel " " $2; next }
   $1 == TDF && $3 ~ /^\| TD-[0-9][0-9] \|/ { cellsof($3, c); b = trim(c[6]); if (b != "no" && b != "\342\200\224" && b != "") blocking[trim(c[1])] = 1 }

@@ -84,7 +84,7 @@ namespace CampertronUnitTests.function.Base
         public void RecordHM_FollowsHL_InItsFile_WithItsLabel_AndHasNoPlaceholderOrPrivateValue()
         {
             string File = File_();
-            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN", "HO" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM" }), "§HM follows §HL in its file (since §HN, §HN follows it: V070Candidate253Tests)");
+            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN", "HO", "HP" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM" }), "§HM follows §HL in its file (since §HN, §HN follows it: V070Candidate253Tests)");
             Assert.That(File, Does.Contain("\n### HM. PR #262's completion, and `v0.7.0`'s release readiness: the assessment, the notes' draft and the candidate plan\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File), Is.LessThan(250_000));
             Assert.That(File.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_004), "no line over 1,000 characters but a quoted core line's");
@@ -367,17 +367,17 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRoutesLabelsAndCore_NameRecordHM_TheNewDocuments_TheNextFreeLabels_AndKeepTheHeadroom()
         {
-            string Router = Read("docs", "ai-context", "README.md");
+            string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;")
                 .And.Contain("`technical-debt.md` (TD-01 to TD-92;").And.Contain("`open-questions.md` (#1 to #68;")
                 .And.Contain("its evidence: records §HG to §HO (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`; `v0.7.0-readiness.md`; `v0.7.0-release-notes-draft.md` (a draft); `v0.7.0-candidate-testing.md` (a plan); `.github/release-notes/v0.7.0.md` (the fragment) |")
                 .And.Contain("| `v0.7.0-plan.md` (complete); `v0.7.0-readiness.md`, `v0.7.0-candidate-testing.md` and `v0.7.0-release-notes-draft.md` (§HM);")
                 .And.Contain("`.github/release-notes/v0.7.0.md` (`v0.7.0`'s fragment, D201) and its draft, `v0.7.0-release-notes-draft.md` (§HM);")
                 .And.Contain("`v0.7.0-candidate-testing.md` (`v0.7.0`'s gates and its candidate's creation) and `v0.7.0-readiness.md`; `.github/release-notes/v0.7.0.md` (its fragment); records §HM, §HN (candidate #253, D200), §HO (the notes, D201);")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HP, §HQ and so on (in `history/validation/hi_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HQ, §HR and so on (in `history/validation/hi_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HO in `validation/`").And.Contain("TD-01 to TD-92; open questions #1 to #68;")
-                .And.Contain("A new record takes the next free label: §HP, §HQ and so on; D202; R9; TD-93; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HP in `validation/`").And.Contain("TD-01 to TD-92; open questions #1 to #68;")
+                .And.Contain("A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93; #69; ER-55; business rule §53.")
                 .And.Contain("§HM (PR #262's completion, and `v0.7.0`'s release readiness: the assessment, the notes' draft and the candidate plan, 2026-12-14) follows §HL in `validation/hi_v0.7.0.md`"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HM"), "the readiness adds nothing to CLAUDE.md");
             // each new document is current, routed and under its size recommendation

@@ -677,7 +677,7 @@ namespace CampertronUnitTests.function.Base
             int Core = new[] { Read("CLAUDE.md"), Read("docs", "ai-context", "README.md"), Current() }.Sum(Text => Text.Length);
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "at least 4,000 characters below the policy's warning at 130,000 (§GD: it was 1,017 below before PR #230; §GF: 262 under this limit before PR #232; §GJ: 118,867, from 119,983; §GO: 573 under it before PR #239, which moved text out first)");
             // the completed versions' routes left the router for the record, unchanged, and the router points there
-            string Router = Read("docs", "ai-context", "README.md");
+            string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("| A completed version's planning and implementation routes (`v0.1.1`, `v0.3.0` to `v0.6.1`: published, their work closed) |").And.Contain("record §GD")
                 .And.Contain("`v0.6.0`'s route: record §GJ (moved on 2026-12-09), and `v0.6.1`'s: record §HO (moved on 2026-12-15)"), "since §HO v0.6.1's route too");
             string GD = Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md");

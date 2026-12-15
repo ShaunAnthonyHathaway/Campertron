@@ -4,7 +4,7 @@ Authority: current. These are the rules for changing each part of Campertron: wh
 
 Origin: moved from `CLAUDE.md` §"Preserving business logic" in roadmap step 9, Phase 1 (2026-11-17 UTC; `CLAUDE.md` at `3adcc8be47a5708ebd950ee8d5b3b8448ba6263d`). The text of each rule is unchanged. Phase 1 added only the heading and ID above each rule and broke lines longer than 1,000 characters at sentence boundaries; each rule is still one Markdown list item and renders as before. `history/README.md` §Phase 1 migration map records the proof. Roadmap step 9, Phase 4 (2026-11-17) changed only the rules' `build-and-test.md` § citations, which now name the file that holds each section since Phase 2, with the same label (`history/README.md` §Phase 4 migration map).
 
-The IDs ER-01 to ER-54 are permanent: an ID never changes meaning and is never reused, and a new rule takes the next free ID. `CLAUDE.md` §Invariant index summarizes every rule in one line, and `README.md` §Task routing names the rules each task needs. The summaries are pointers; the text below is the authority.
+The IDs ER-01 to ER-54 are permanent: an ID never changes meaning and is never reused, and a new rule takes the next free ID. `CLAUDE.md` §Invariant index summarizes every rule in one line, and `task-routing.md` names the rules each task needs. The summaries are pointers; the text below is the authority.
 
 ## Preserving business logic
 
