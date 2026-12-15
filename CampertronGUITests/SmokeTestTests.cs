@@ -439,17 +439,92 @@ namespace CampertronGUITests
         [TestCase("::1", "failed ipv4=unreachable ipv6=200 body=other pages=open-unreachable host-check=unreachable session-cookies=set")]
         public void Answers_AskEachLoopbackAddressOnItsOwn_AndSayASessionCookie(string Address, string Expected)
         {
-            int Port = WebInterfaceProbe.FreeLoopbackPort();
-            var Listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Parse(Address), Port);
-            Listener.Start();
-            int Answered = 0;
-            Task Served = Task.Run(async () =>
+            using var Server = new StandInServer(Address);
+            (bool Passed, string Line) = WebInterfaceProbe.Answers(Server.Port);
+            Assert.That(Passed, Is.False);
+            Assert.That(Line, Is.EqualTo(Expected));
+            Assert.That(Server.Answered, Is.EqualTo(Address == "127.0.0.1" ? 3 : 1), "the stand-in answered only the requests for its own address");
+        }
+
+        // TD-93: the stand-in is held from the moment its last answer is sent until the count was read, so a count added only after the
+        // send cannot be there yet; CI #616 met that moment by chance (expected 3, was 2)
+        [TestCase("127.0.0.1", 3)]
+        [TestCase("::1", 1)]
+        public void TheStandInsCount_IsCertain_AsSoonAsItsLastAnswerArrived(string Address, int Expected)
+        {
+            var CountRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var Server = new StandInServer(Address, async (Stream, Answer, Number) =>
+            {
+                await Stream.WriteAsync(Answer);
+                if (Number == Expected)
+                {
+                    await CountRead.Task;
+                }
+            });
+            try
+            {
+                WebInterfaceProbe.Answers(Server.Port);
+                Assert.That(Server.Answered, Is.EqualTo(Expected));
+            }
+            finally
+            {
+                CountRead.SetResult();
+            }
+        }
+
+        // TD-93: an answer that is cut short is said in the line, at its own place, whichever of the requests it was
+        [TestCase("127.0.0.1", 1, "failed ipv4=unreachable ipv6=unreachable body=other pages=open-200 host-check=200 session-cookies=set")]
+        [TestCase("127.0.0.1", 2, "failed ipv4=200 ipv6=unreachable body=other pages=open-unreachable host-check=200 session-cookies=set")]
+        [TestCase("127.0.0.1", 3, "failed ipv4=200 ipv6=unreachable body=other pages=open-200 host-check=unreachable session-cookies=set")]
+        [TestCase("::1", 1, "failed ipv4=unreachable ipv6=unreachable body=other pages=open-unreachable host-check=unreachable session-cookies=none")]
+        public void AnAnswerCutShort_IsSaidInTheLine(string Address, int Cut, string Expected)
+        {
+            using var Server = new StandInServer(Address, (Stream, Answer, Number) => Stream.WriteAsync(Number == Cut ? Answer[..^1] : Answer).AsTask());
+            (bool Passed, string Line) = WebInterfaceProbe.Answers(Server.Port);
+            Assert.That(Passed, Is.False);
+            Assert.That(Line, Is.EqualTo(Expected));
+        }
+
+        // TD-93: an answer that never came (its connection closed without a byte) is seen too: .NET sends such a request again by itself,
+        // so the line can be whole, and then the count is one too many
+        [TestCase("127.0.0.1", 1, "failed ipv4=200 ipv6=unreachable body=other pages=open-200 host-check=200 session-cookies=set", 3)]
+        [TestCase("127.0.0.1", 2, "failed ipv4=200 ipv6=unreachable body=other pages=open-200 host-check=200 session-cookies=set", 3)]
+        [TestCase("127.0.0.1", 3, "failed ipv4=200 ipv6=unreachable body=other pages=open-200 host-check=200 session-cookies=set", 3)]
+        [TestCase("::1", 1, "failed ipv4=unreachable ipv6=200 body=other pages=open-unreachable host-check=unreachable session-cookies=set", 1)]
+        public void AnAnswerThatNeverCame_IsSeenInTheLineOrInTheCount(string Address, int Missing, string Whole, int Requests)
+        {
+            using var Server = new StandInServer(Address, (Stream, Answer, Number) => Number == Missing ? Task.CompletedTask : Stream.WriteAsync(Answer).AsTask());
+            (_, string Line) = WebInterfaceProbe.Answers(Server.Port);
+            Assert.That((Line, Server.Answered), Is.Not.EqualTo((Whole, Requests)));
+        }
+
+        // A server on one loopback address only that answers every request with 200 "ok" and a session cookie, one connection after the
+        // other, and counts its answers. Send replaces how an answer is sent (the stream, the answer, its number from 1).
+        private sealed class StandInServer : IDisposable
+        {
+            private readonly System.Net.Sockets.TcpListener _Listener;
+            private readonly Task _Served;
+            private int _Answered;
+
+            internal StandInServer(string Address, Func<System.Net.Sockets.NetworkStream, byte[], int, Task>? Send = null)
+            {
+                Port = WebInterfaceProbe.FreeLoopbackPort();
+                _Listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Parse(Address), Port);
+                _Listener.Start();
+                _Served = Task.Run(() => Serve(Send ?? ((Stream, Answer, _) => Stream.WriteAsync(Answer).AsTask())));
+            }
+
+            internal int Port { get; }
+
+            internal int Answered => Volatile.Read(ref _Answered);
+
+            private async Task Serve(Func<System.Net.Sockets.NetworkStream, byte[], int, Task> Send)
             {
                 try
                 {
-                    while (true)
+                    for (int Number = 1; ; Number++)
                     {
-                        using System.Net.Sockets.TcpClient Client = await Listener.AcceptTcpClientAsync();
+                        using System.Net.Sockets.TcpClient Client = await _Listener.AcceptTcpClientAsync();
                         using System.Net.Sockets.NetworkStream Stream = Client.GetStream();
                         var Head = new System.Text.StringBuilder();
                         var Buffer = new byte[4096];
@@ -463,26 +538,21 @@ namespace CampertronGUITests
                             Head.Append(System.Text.Encoding.ASCII.GetString(Buffer, 0, Read));
                         }
                         byte[] Answer = System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nSet-Cookie: campertron-session-stand-in=1\r\nConnection: close\r\n\r\nok");
-                        await Stream.WriteAsync(Answer);
-                        Interlocked.Increment(ref Answered);
+                        // counted before it is sent: whoever has the answer finds it counted (TD-93)
+                        Interlocked.Increment(ref _Answered);
+                        await Send(Stream, Answer, Number);
                     }
                 }
                 catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ObjectDisposedException or IOException or InvalidOperationException)
                 {
                     // the listener stopped
                 }
-            });
-            try
-            {
-                (bool Passed, string Line) = WebInterfaceProbe.Answers(Port);
-                Assert.That(Passed, Is.False);
-                Assert.That(Line, Is.EqualTo(Expected));
-                Assert.That(Volatile.Read(ref Answered), Is.EqualTo(Address == "127.0.0.1" ? 3 : 1), "the stand-in answered only the requests for its own address");
             }
-            finally
+
+            public void Dispose()
             {
-                Listener.Stop();
-                Assert.That(Served.Wait(TimeSpan.FromSeconds(10)), Is.True, "the stand-in stopped");
+                _Listener.Stop();
+                Assert.That(_Served.Wait(TimeSpan.FromSeconds(10)), Is.True, "the stand-in stopped");
             }
         }
 
