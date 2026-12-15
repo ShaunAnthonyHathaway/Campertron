@@ -294,7 +294,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRoutesAndLabels_NameRecordGU_D191_AndTheNextFreeLabels()
         {
-            string Router = Read("docs", "ai-context", "README.md");
+            string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("records §Y, §AL, §DO (the interactive console, D121), §GU (its one current screen, D191) | business-rules-gui |")
                 .And.Contain("TD-88 (resolved, §GT); TD-89 (resolved, §GX); D191 (§GU);"), "until §GX TD-89 open, §GW");
             // the rows as §GU wrote them, moved unchanged to §GV; since §GV the ranges end there and the labels follow it (V061WordingTests)

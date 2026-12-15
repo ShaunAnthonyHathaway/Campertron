@@ -617,6 +617,24 @@ d="$(case_dir)"; echo 'Authority: current. This file decides.' >> "$d/docs/ai-co
 expect "a history file that claims authority is an error" "$d" 1 '^ERROR \[auth.history\] docs/ai-context/history/releases.md:[0-9]+: a history file must not claim authority'
 d="$(case_dir)"; replace "$d/docs/ai-context/README.md" '| Release operation | RP §Release workflow; current-state; TD-03 | MP §Procedures;' '| Release operation | RP §Release workflow; current-state; TD-03 | records'
 expect "a release-operation route without the maintainer procedures is an error" "$d" 1 '^ERROR \[rel.routing\] docs/ai-context/README.md:[0-9]+: the Release operation route does not name maintainer-procedures.md'
+# the routing table in a file of its own, as the repository has it since 2026-12-15: own_table DIR moves the fixture's table there
+own_table() {
+  local ai="$1/docs/ai-context" at
+  at="$(grep -n '^## Task routing$' "$ai/README.md" | cut -d: -f1)"
+  { printf '# The routing table\n\nAuthority: current. What to read for each task.\n\n## Task routing\n\n'; sed -n "$((at + 1)),\$p" "$ai/README.md" | grep '^|'; } > "$ai/task-routing.md"
+  sed -i "$((at + 1)),\${/^|/d}" "$ai/README.md"
+  replace "$ai/README.md" '## Task routing' $'## Task routing\n\nThe table is in `task-routing.md`.'
+  replace "$ai/README.md" '| Routing | this file |' $'| Routing | this file |\n| The routes | `task-routing.md` |'
+  replace "$ai/task-routing.md" 'B&T §Commands; repository-map |' 'B&T §Commands; repository-map; task-routing |'
+}
+d="$(case_dir)"; own_table "$d"
+expect "a routing table in a file of its own passes" "$d" 0 '^check-docs: 0 error\(s\), 0 warning\(s\)'
+d="$(case_dir)"; own_table "$d"; rm "$d/docs/ai-context/task-routing.md"
+expect "a routing table the router names and that is missing is an error" "$d" 1 '^ERROR \[route.task\] docs/ai-context/task-routing.md: the routing table is missing'
+d="$(case_dir)"; own_table "$d"; drop "$d/docs/ai-context/task-routing.md" '| Feature work |'
+expect "a route removed from the table's own file is an error" "$d" 1 '^ERROR \[route.task\] docs/ai-context/engineering-rules.md:[0-9]+: ER-02 is named by no route of the routing table'
+d="$(case_dir)"; own_table "$d"; replace "$d/docs/ai-context/task-routing.md" 'MP §Procedures;' 'records'
+expect "a release-operation route without the maintainer procedures is reported in the table's own file" "$d" 1 '^ERROR \[rel.routing\] docs/ai-context/task-routing.md:[0-9]+: the Release operation route does not name maintainer-procedures.md'
 
 # ---------------------------------------------------------------------------------------------
 # Negative controls: current state, release history and migration records

@@ -97,7 +97,7 @@ namespace CampertronUnitTests.function.Base
         public void RecordHN_FollowsHM_InItsFile_WithItsLabel_AndHasNoPlaceholderOrPrivateValue()
         {
             string File = File_();
-            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN", "HO" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN" }), "§HN follows §HM in its file");
+            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN", "HO", "HP" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN" }), "§HN follows §HM in its file");
             Assert.That(File, Does.Contain("\n### HN. PR #263's completion, and `v0.7.0`'s candidate #253: its creation, its automated validation, the maintainer's tests and its acceptance (D200)\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File), Is.LessThan(250_000));
             Assert.That(File.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_004), "no line over 1,000 characters but a quoted core line's");
@@ -406,20 +406,20 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRoutesLabelsAndCore_NameRecordHN_D200_TheNextFreeLabels_AndKeepTheHeadroom()
         {
-            string Router = Read("docs", "ai-context", "README.md");
+            string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;")
                 .And.Contain("the candidate plan (§HM); candidate #253, accepted (D200, §HN); its curated notes (D201, §HO); its evidence: records §HG to §HO (PR B to PR F: D196 to D199) |")
                 .And.Contain("records §HM, §HN (candidate #253, D200), §HO (the notes, D201);")
                 .And.Contain("| records §HN (candidate #253), §HB (the published archives against the pre-tag dry run #246), §GX (candidate #245),")
                 .And.Contain("(D195; its pull requests A to F; its readiness; candidate #253; its curated notes) |")
                 .And.Contain("| records §HG to §HO; decisions D62, D76, D81, D83, D115, D144, D195 to D201;")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HP, §HQ and so on (in `history/validation/hi_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HQ, §HR and so on (in `history/validation/hi_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HO in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8")
-                .And.Contain("A new record takes the next free label: §HP, §HQ and so on; D202; R9; TD-93; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HP in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8")
+                .And.Contain("A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93; #69; ER-55; business rule §53.")
                 .And.Contain("| D1 to D201, R1 to R8 |")
                 .And.Contain("§HN (PR #263's completion, and `v0.7.0`'s candidate #253: its creation, its automated validation, the maintainer's tests and its acceptance, D200, 2026-12-15) follows §HM in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HP or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HQ or later"));
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("\n| TD-93 |"), "no new debt");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HN").And.Not.Contain("D200"), "the acceptance adds nothing to CLAUDE.md");

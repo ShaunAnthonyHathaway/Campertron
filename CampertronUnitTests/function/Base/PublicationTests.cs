@@ -158,6 +158,7 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHN() => Record("hi_v0.7.0.md", "HN");
         // PR #264's completion, and v0.7.0's curated notes (§HO; D201, G6)
         internal static string RecordHO() => Record("hi_v0.7.0.md", "HO");
+        internal static string RecordHP() => Record("hi_v0.7.0.md", "HP");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -217,6 +218,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHM(string Title) => Moved(RecordHM(), "§HM", Title);
         internal static string MovedHN(string Title) => Moved(RecordHN(), "§HN", Title);
         internal static string MovedHO(string Title) => Moved(RecordHO(), "§HO", Title);
+        internal static string MovedHP(string Title) => Moved(RecordHP(), "§HP", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -732,8 +734,9 @@ namespace CampertronUnitTests.function.Base
             // from §HJ until §HK v0.7.0's PR D, the local network's choice, moved to §HK; from §HK until §HL v0.7.0's PR E, the native
             // validation and the packaging checks, moved to §HL; from §HL until §HM v0.7.0's PR F, the user documentation and
             // screenshots, moved to §HM; from §HM until §HN v0.7.0's release readiness, moved to §HN; from §HN until §HO candidate #253's
-            // acceptance records, moved to §HO; since §HO v0.7.0's curated notes: V070CuratedNotesTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval of G6, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's acceptance of G5): the curated notes' fragment and its records (D201, §HO)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // acceptance records, moved to §HO; from §HO until §HP v0.7.0's curated notes, moved to §HP; since §HP the routing table's move: TaskRoutingTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of G6's report): the routing table's move out of the core, its checks, tests and records (§HP)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHP("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval of G6, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's acceptance of G5): the curated notes' fragment and its records (D201, §HO)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHO("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of candidate #253's evidence: G5): the acceptance's records (D200, §HN)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHN("Roadmap position: authorized now, not authorized and what is next"), Does.Contain("- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of PR F: `v0.7.0`'s release readiness): the readiness assessment, the notes' draft and the candidate plan, their validation and records (§HM)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHM("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of PR E: `v0.7.0`'s PR F): the user documentation and screenshots, their validation and records (§HL)").And.Contain("; then stop for Microsoft 365 Copilot's review."));

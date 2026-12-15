@@ -214,7 +214,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Claims(Plan_), Is.Empty);
             // D144's requirements, each met somewhere
             Assert.That(Regex.Matches(Part(Plan_, "What D144 asks, and where each is met"), @"(?m)^\| \d{1,2} \|").Count, Is.EqualTo(12));
-            string Router = Read("docs", "ai-context", "README.md");
+            string Router = DocumentationTests.Router();
             // (from §HG until §HH its evidence was §HG alone, the row moved unchanged to §HH)
             Assert.That(PublicationTests.MovedHH("The router's authority map: `v0.7.0`"), Is.EqualTo("| `v0.7.0`, the desktop-managed web interface (D195): the decisions M1 to M7, the architecture, the invariants, the pull requests A to F, the scope, the risks; its evidence: record §HG | `v0.7.0-plan.md` |"));
             // (from §HH until §HI its evidence was §HG and §HH, the row moved unchanged to §HI)
@@ -316,10 +316,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHH("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D196, technical debt TD-91, open questions #68, validation records §HH, §HI and so on (in `history/validation/hb_v0.6.1.md`,")
                 .And.Contain("engineering rules ER-54 (add its line"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HO in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HP, §HQ and so on; D202; R9; TD-93;")
+            Assert.That(History, Does.Contain("§BA to §HP in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93;")
                 .And.Contain("| D1 to D201, R1 to R8 |")
                 .And.Contain("§HG (PR #256's completion, and `v0.7.0`'s decisions and plan, D195, 2026-12-13) follows §HF; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HP or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HQ or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-93 |"), "no new item");
             // (until §HH no new engineering rule; since §HH ER-54 is PR B's, the hosted web UI's, and the only one after ER-53)

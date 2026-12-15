@@ -57,7 +57,7 @@ namespace CampertronUnitTests.function.Base
         public void RecordHK_FollowsHJ_InItsFile_WithItsLabel_AndHasNoPlaceholderOrPrivateValue()
         {
             string File = File_();
-            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN", "HO" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL" }).Or.EqualTo(new[] { "HI", "HJ", "HK" }), "§HK follows §HJ in its file (since §HL, §HL follows it: V070GuidesTests; since §HN, §HN: V070Candidate253Tests)");
+            Assert.That(Regex.Matches(File, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN", "HO", "HP" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM", "HN" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL", "HM" }).Or.EqualTo(new[] { "HI", "HJ", "HK", "HL" }).Or.EqualTo(new[] { "HI", "HJ", "HK" }), "§HK follows §HJ in its file (since §HL, §HL follows it: V070GuidesTests; since §HN, §HN: V070Candidate253Tests)");
             Assert.That(File, Does.Contain("\n### HK. PR #260's completion, and `v0.7.0`'s PR E: the native validation and the packaging checks (D199; ER-28 and ER-54 amended)\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File), Is.LessThan(250_000));
             Assert.That(File.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_004), "no line over 1,000 characters but a quoted core line's");
@@ -310,7 +310,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRoutesLabelsAndCore_NameRecordHK_D199_TheNextFreeLabels_AndKeepTheHeadroom()
         {
-            string Router = Read("docs", "ai-context", "README.md");
+            string Router = DocumentationTests.Router();
             // (the router's places as §HK left them, until §HL moved them; since, V070GuidesTests reads the router, the history's
             // labels, the procedures' next label and TD-91)
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;"));
