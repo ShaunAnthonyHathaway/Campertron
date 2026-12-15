@@ -226,7 +226,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.IsMatch(Text, @"(?m)^#{1,3} (Downloads|Compatibility|Docker|Verify your download)\b"), Is.False);
             Assert.That(Text, Does.Not.Contain("campertron-console-0.6.1").And.Not.Contain("campertron-gui-0.6.1").And.Not.Contain("Pre-release version").And.Not.Contain("SHA256SUMS"));
             Assert.That(Read("docs", "ai-context", "engineering-rules.md"), Does.Contain("- A fourth recorded exception (D190, §GT): `v0.6.1`'s fragment was merged by the records pull request that recorded candidate #242's acceptance"));
-            Assert.That(Read("CLAUDE.md"), Does.Contain("`v0.6.0`'s by D186's; `v0.6.1`'s by D190's); never edit a published body"));
+            Assert.That(Read("CLAUDE.md"), Does.Contain("`v0.6.0`'s by D186's; `v0.6.1`'s by D190's; `v0.7.0`'s by D201's); never edit a published body"));
             // §GT names the fragment's bytes as D190 merged it; since §GV (D192) the fragment says more, and §GV names its bytes
             // (V061WordingTests)
             Assert.That(Record(), Does.Contain("`.github/release-notes/v0.6.1.md`, 7,441 bytes, SHA-256 `213fd603ae36ce9b25accf34e0b342feb3cea4aed4d4415ba699bfc68704b54d`"), "§GT names the fragment's bytes");
@@ -375,7 +375,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GW |"), "until §GX");
             Assert.That(PublicationTests.MovedGZ("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GY |"), "until §GZ");
             Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GZ |"), "until §HA");
-            Assert.That(Router, Does.Contain("its evidence: records §GM to §HE |").And.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
+            Assert.That(PublicationTests.MovedHO("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §HE |"), "until §HO");
+            Assert.That(Router, Does.Contain("`.github/release-notes/v0.6.1.md` (the fragment) |")
                 .And.Contain("TD-88 (resolved, §GT);").And.Contain("`.github/release-notes/v0.6.1.md` (`v0.6.1`'s fragment, D190)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GT, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end"));

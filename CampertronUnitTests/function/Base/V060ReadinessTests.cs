@@ -678,8 +678,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "at least 4,000 characters below the policy's warning at 130,000 (§GD: it was 1,017 below before PR #230; §GF: 262 under this limit before PR #232; §GJ: 118,867, from 119,983; §GO: 573 under it before PR #239, which moved text out first)");
             // the completed versions' routes left the router for the record, unchanged, and the router points there
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("| A completed version's planning and implementation routes (`v0.1.1`, `v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`: published, their work closed) |").And.Contain("record §GD")
-                .And.Contain("`v0.6.0`'s route: record §GJ (moved on 2026-12-09)"));
+            Assert.That(Router, Does.Contain("| A completed version's planning and implementation routes (`v0.1.1`, `v0.3.0` to `v0.6.1`: published, their work closed) |").And.Contain("record §GD")
+                .And.Contain("`v0.6.0`'s route: record §GJ (moved on 2026-12-09), and `v0.6.1`'s: record §HO (moved on 2026-12-15)"), "since §HO v0.6.1's route too");
             string GD = Read("docs", "ai-context", "history", "validation", "gc_v0.6.0.md");
             foreach (string Row in new[] { "| `v0.1.1` planning | current-state (§Roadmap position, V011-1 to V011-3, §Release blockers);", "| `v0.3.0` web UI, guided path and icon (planning and implementation) |",
                 "| `v0.4.0` application parity and settings mobility (planning and implementation; D114 to D128, D132) |", "| `v0.5.0` Search Correctness and Efficiency (D171: five pull requests) |",

@@ -117,7 +117,7 @@ namespace CampertronUnitTests.function.Base
         public void D196_IsIndexedAndRecorded_AfterD195_AndD195sStatusNamesIt()
         {
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D200 and").And.Contain("A new decision takes the next free ID, D201").And.Not.Contain("| D201 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D201 and").And.Contain("A new decision takes the next free ID, D202").And.Not.Contain("| D202 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D196 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("[D196](history/decision-log-d181.md#d196)").And.Contain("| 2026-12-13 | current | — | ER-54; business-rules-settings §31; `v0.7.0-plan.md` |")
                 .And.Contain("never `Web.yaml`'s `networkListening`").And.Contain("the setup code only to the application's callback").And.Contain("no desktop part (PR C)"));
@@ -208,7 +208,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Stands, Does.Contain("- **PR B** (§HH, D196, ER-54): the hosted web infrastructure.")
                 // (since §HI PR C is done too, and the plan names PR D next)
                 .And.Contain("- **PR C** (§HI, D197; ER-54 amended): the desktop GUI's integration.")
-                .And.Contain("- **Not begun:** the notes' fragment"), "(since §HJ PR D is done too: V070LanWebTests; since §HK PR E: V070NativeWebTests; since §HL PR F: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests)");
+                .And.Contain("- **Not begun:** the pre-tag dry run"), "(since §HJ PR D is done too: V070LanWebTests; since §HK PR E: V070NativeWebTests; since §HL PR F: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests)");
             Assert.That(Plan_, Does.Contain("Its evidence is record §HG in `history/validation/hb_v0.6.1.md`, PR B's record §HH beside it;"));
             Assert.That(V070PlanTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
@@ -253,11 +253,11 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHH_D196_ER54_AndTheNextFreeLabels()
         {
             string Router = Read("docs", "ai-context", "README.md");
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D200 and R1 to R8;")
-                .And.Contain("the scope, the risks; its readiness, the notes' draft and the candidate plan (§HM); candidate #253, accepted (D200, §HN); its evidence: records §HG to §HN (PR B to PR F: D196 to D199)")
-                .And.Contain("§Product rules; ER-54; then each area's route (web mode, GUI work, the monitoring) | records §HG to §HN")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;")
+                .And.Contain("the scope, the risks; its readiness, the notes' draft and the candidate plan (§HM); candidate #253, accepted (D200, §HN); its curated notes (D201, §HO); its evidence: records §HG to §HO (PR B to PR F: D196 to D199)")
+                .And.Contain("§Product rules; ER-54; then each area's route (web mode, GUI work, the monitoring) | records §HG to §HO")
                 .And.Contain("§EL (D140, TD-71: the handler's one identity); decisions D79 to D86, D92, D140, D196;")
-                .And.Contain("New records take the next free label: decisions D201, technical debt TD-93, open questions #69, validation records §HO, §HP and so on (in `history/validation/hi_v0.7.0.md`,")
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HP, §HQ and so on (in `history/validation/hi_v0.7.0.md`,")
                 .And.Contain("engineering rules ER-55 (add its line"));
             // (the two rows as PR B wrote them; since §HI they name §HI and D197 too, and §HI keeps the rows they replaced)
             Assert.That(PublicationTests.MovedHI("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG, §HH (PR B, D196) | `v0.7.0-plan.md` |"));
@@ -266,10 +266,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHK("The router's route: `v0.7.0`"), Does.Contain("§Product rules; ER-54; then each area's route (web mode, GUI work, the monitoring) | records §HG to §HJ"));
             Assert.That(PublicationTests.MovedHI("The router's route: `v0.7.0`"), Does.Contain("| records §HG, §HH; decisions D62, D76, D81, D83, D115, D144, D195, D196;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HN in `validation/`").And.Contain("A new record takes the next free label: §HO, §HP and so on; D201; R9; TD-93; #69; ER-55;")
-                .And.Contain("| D1 to D200, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
+            Assert.That(History, Does.Contain("§BA to §HO in `validation/`").And.Contain("A new record takes the next free label: §HP, §HQ and so on; D202; R9; TD-93; #69; ER-55;")
+                .And.Contain("| D1 to D201, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
                 .And.Contain("§HH (PR #257's completion, and `v0.7.0`'s PR B, the hosted web infrastructure, D196, 2026-12-13) follows §HG; the file stays under its size recommendation; new label: ER-54."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HO or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HP or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-93 |"), "no new item");
         }

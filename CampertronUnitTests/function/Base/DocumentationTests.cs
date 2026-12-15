@@ -253,6 +253,8 @@ namespace CampertronUnitTests.function.Base
             Texts.Add(("v0.5.0's curated notes' fragment", Read(".github", "release-notes", "v0.5.0.md")));
             //(since D186, §GF, v0.6.0's fragment too, before its publication)
             Texts.Add(("v0.6.0's curated notes' fragment", Read(".github", "release-notes", "v0.6.0.md")));
+            // (since D201, §HO, v0.7.0's fragment too, before its publication)
+            Texts.Add(("v0.7.0's curated notes' fragment", Read(".github", "release-notes", "v0.7.0.md")));
             var Found = new List<string>();
             foreach ((string Name, string Text) in Texts)
             {
@@ -861,7 +863,7 @@ namespace CampertronUnitTests.function.Base
         public void TheUserDocuments_NameNoPrivateAddress_NoPairingCode_AndNoInternalName()
         {
             var Files = UserDocuments().Concat(Directory.GetFiles(Repo("examples"), "*", SearchOption.AllDirectories)).Distinct()
-                .Append(Repo(".github", "release-notes", "v0.4.0.md")).Append(Repo(".github", "release-notes", "v0.5.0.md")).Append(Repo(".github", "release-notes", "v0.6.0.md")).ToList();
+                .Append(Repo(".github", "release-notes", "v0.4.0.md")).Append(Repo(".github", "release-notes", "v0.5.0.md")).Append(Repo(".github", "release-notes", "v0.6.0.md")).Append(Repo(".github", "release-notes", "v0.7.0.md")).ToList();
             var Found = new List<string>();
             foreach (string File_ in Files)
             {
@@ -873,6 +875,11 @@ namespace CampertronUnitTests.function.Base
                     .Select(M => Relative(File_) + ": what looks like a pairing code: " + M.Value));
                 if (!File_.EndsWith(".yaml", StringComparison.Ordinal))
                 {
+                    // (the maintainer's own sentence in v0.7.0's fragment says "release candidate", approved in these words: D201, §HO)
+                    if (File_.EndsWith("v0.7.0.md", StringComparison.Ordinal))
+                    {
+                        Text = Text.Replace(V070CuratedNotesTests.Approved, "", StringComparison.Ordinal);
+                    }
                     Found.AddRange(Regex.Matches(Text, @"\b(CT|EC)\d{2}\b|\b(MX|BW|RD|DC|CD|FW|PA|RL|PX|HG|SV|MB|CN|LE|DS|RV|RF|CV)\d{2}[a-z]?\b|\bS[AF]-\d{2}\b|\bV050\b|\bTD-\d+\b|\bD1\d{2}\b|§[A-Z]{1,2}\b|\bcandidate\b|\bdry run\b|\bOOM\b|\bscratch\b|/tmp/")
                         .Select(M => Relative(File_) + ": an internal name: " + M.Value));
                 }
