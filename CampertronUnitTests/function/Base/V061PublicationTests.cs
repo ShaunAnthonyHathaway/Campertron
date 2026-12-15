@@ -265,7 +265,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Position, Does.Contain("  **`v0.6.1` is published** (D188, §HB): container-aware Beam, by candidate #245 (D193, §HA)"));
             // (until §HF nothing submitted and no Beam port, read where §HF moved it; since §HF: UnraidMilestoneCompleteTests)
             Assert.That(PublicationTests.MovedHF("Roadmap position: the Unraid milestone, `v0.6.1` and candidate #245"), Does.Contain("No Community Applications submission occurred; the template still has no Beam port."));
-            Assert.That(Part(Now, "Release blockers"), Does.Contain("- No release blocker is open: `v0.6.1` is published (§HB).").And.Contain("TD-79 stays open with its stop rule"));
+            // (since §HN the line names `v0.7.0`'s candidate #253 after it; until §HN its candidate #245: §HN keeps the line)
+            Assert.That(Part(Now, "Release blockers"), Does.Contain("- No release blocker is open: `v0.6.1` is published (§HB);").And.Contain("TD-79 stays open with its stop rule"));
+            Assert.That(PublicationTests.MovedHN("Release blockers: none open, the personal tests"), Does.StartWith("- No release blocker is open: `v0.6.1` is published (§HB). Its candidate #245 (§GX) passed the maintainer's personal tests and was accepted (D193, §HA), not waived;"));
             Assert.That(Part(Now, "Roadmap boundaries"), Does.Contain("  Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.6.1`")
                 .And.Contain("**PUBLISHED** on 2026-12-12 (§HB); the template's change and the milestone's later gates followed, each with its own approval, and completed the milestone (§HF);"), "since §HF; until it \"follow\"");
             Assert.That(Regex.Matches(V061ReadinessTests.WithoutG8(Position), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "nothing but G8's line grants a gated step");
@@ -305,18 +307,18 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Router, Does.Contain("D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it and the site's deployment; its evidence: records §GM to §HE |")
                 .And.Contain("TD-89; candidate #245; TD-90; published) |")
                 .And.Contain("| records §GM to §HB (each named in `v0.6.1-plan.md` §Where it stands); decisions D148, D150, D151, D154, D184, D187 to D193;")
-                .And.Contain("New records take the next free label: decisions D200, technical debt TD-93, open questions #69, validation records §HN, §HO and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation;"));
+                .And.Contain("New records take the next free label: decisions D201, technical debt TD-93, open questions #69, validation records §HO, §HP and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation;"));
             // (from §HB until §HM the release operation's route named `v0.6.1`'s records, moved unchanged to §HM; since §HM they are its earlier ones)
             Assert.That(PublicationTests.MovedHM("The router's routes: release notes and release operation"), Does.Contain("§HA (D193), §HB (the pre-tag dry run #246, the tag and the publication);"));
             Assert.That(Router, Does.Contain("the earlier ones (`v0.6.1-candidate-testing.md`, `v0.6.0-` and `v0.4.0-candidate-testing.md` and their `-readiness.md`; `v0.6.1`'s records §GT to §HB)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (§HB's file held §HB and the records after it until §HI started `hi_v0.7.0.md`; since §HI its row ends at §HH)
-            Assert.That(History, Does.Contain("§BA to §HM in `validation/`").And.Contain("A new record takes the next free label: §HN, §HO and so on; D200; R9; TD-93;")
+            Assert.That(History, Does.Contain("§BA to §HN in `validation/`").And.Contain("A new record takes the next free label: §HO, §HP and so on; D201; R9; TD-93;")
                 .And.Contain("| §GU to §HA | `validation/gu_v0.6.1.md` (§Validation record index) | historical |").And.Contain("| §HB to §HH | `validation/hb_v0.6.1.md` (§Validation record index) | historical |")
                 .And.Contain("| §HB, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("so §HB (PR #251's completion, and `v0.6.1`'s pre-tag dry run #246, tag, publication and the records after it, 2026-12-12) starts a new file, `validation/hb_v0.6.1.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HN or later"), "since §HE; from §HC until §HD §HD, from §HD until §HE §HE");
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D200").And.Not.Contain("| D200 |"), "no new decision");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HO or later"), "since §HE; from §HC until §HD §HD, from §HD until §HE §HE");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D201").And.Not.Contain("| D201 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-93 |"), "no new item");
         }
