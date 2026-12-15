@@ -15,7 +15,7 @@ Projects (`Campertron.sln`): `CampertronConsole`, `CampertronGUI` (Avalonia 12.1
 
 ## Reading order
 - Claude Code loads this file and, through the two import lines above, the router `docs/ai-context/README.md` and the current state `docs/ai-context/current-state.md` (import tested: `docs/ai-context/history/README.md` §Core loading). If either is not in your context, read both completely before anything else.
-- Then read only what the router's routing table names for the task. Do not load `docs/ai-context/history/`, or the historical sections the router lists, unless the route, an investigation or a discrepancy requires it.
+- Then find the task's row in the routing table, `docs/ai-context/task-routing.md` (the router's §Task routing says how), and read only what it names. Do not load `docs/ai-context/history/`, or the historical sections the table lists, unless the route, an investigation or a discrepancy requires it.
 - `current-state.md` is the only current authority for the repository and release state, the roadmap position, the authorized work, the deferred `v0.1.1` requirements (V011-1 to V011-3), blockers, risks and boundaries.
 - Before a tag or release operation, and for audits, forensics and discrepancies, follow the router's §Release and audit reading policy.
 
@@ -174,5 +174,5 @@ One line for each rule of `docs/ai-context/engineering-rules.md`. A line is a re
 3. Never replace verified information with assumptions. Mark inferences as such and add unknowns to `open-questions.md`.
 
 ## Maintaining the documentation
-- How the documents are organized and kept (authority map, history policy, maintenance rules, size budgets): `docs/ai-context/README.md`. A new engineering rule takes the next ER ID, a line in §Invariant index and a row in the router's table.
+- How the documents are organized and kept (authority map, history policy, maintenance rules, size budgets): `docs/ai-context/README.md`. A new engineering rule takes the next ER ID, a line in §Invariant index and a row in the routing table.
 - Keep every line of this file, the router and `current-state.md` at or under 1,000 characters.
