@@ -141,7 +141,8 @@ namespace CampertronUnitTests.function.Base
         {
             string Text = Assessment();
             Assert.That(Text, Does.StartWith("# `v0.7.0`: the readiness assessment\n\nAuthority: current.").And.Contain("It recommends; it authorizes nothing."));
-            Assert.That(Regex.Matches(Text, @"\*\*Classification: ").Count, Is.EqualTo(1), "one classification");
+            // (until §HQ one; since §HQ the publication's section has its own, first: V070PublicationTests)
+            Assert.That(Regex.Matches(Text, @"\*\*Classification: [^*]*\*\*").Select(M => M.Value), Is.EqualTo(new[] { "**Classification: published and verified.**", "**Classification: ready for a separately approved candidate (G2).**" }));
             Assert.That(Part(Text, "Outcome"), Does.Contain("**Classification: ready for a separately approved candidate (G2).**")
                 .And.Contain("No candidate exists, and none is created by this assessment").And.Contain("**It does not rest on** a person's test, a candidate, a real browser"));
             // D144's twelve requirements, each met and held by something named
@@ -163,7 +164,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Part(Text, "The six pull requests"), Does.Contain(Merge), Merge);
             }
             Assert.That(Regex.Matches(Text, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "it grants or claims no gated step");
-            Assert.That(V070PlanTests.Claims(Text), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Text), Is.Empty);
             Assert.That(Text.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
         }
 
@@ -268,7 +269,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Gates.Select(R => R[0]), Is.EqualTo(Enumerable.Range(1, 10).Select(N => "G" + N)));
             // (until §HN nothing done or approved; since §HN G1 to G5 are done for candidate #253, V070Candidate253Tests reads them; since §HO
             // G6 too: V070CuratedNotesTests)
-            Assert.That(Gates.Skip(6).Select(R => R[2]), Is.All.Matches<string>(S => S.StartsWith("**next**; not approved", StringComparison.Ordinal) || S.StartsWith("not ", StringComparison.Ordinal)), "nothing after G6 done or approved");
+            // (until §HQ nothing after G6 done or approved; since §HQ G7 to G9 are done: V070PublicationTests)
+            Assert.That(Gates.Skip(9).Select(R => R[2]), Is.All.Matches<string>(S => S.StartsWith("**next**; not approved", StringComparison.Ordinal) || S.StartsWith("not ", StringComparison.Ordinal)), "nothing after G9 done or approved");
             string Create = Part(Text, "Creating the candidate");
             Assert.That(Create, Does.Contain("Done only after G2's approval").And.Contain("`gh workflow run release.yml --ref master` (the workflow has no inputs; `workflow_dispatch: {}`)")
                 .And.Contain("Expected: 30 jobs, 28 a success and the two publication jobs (`Publish image to GHCR`, `Create GitHub release`) skipped, at attempt 1.")
@@ -289,7 +291,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("a test is never called passed before they report it"));
             Assert.That(Regex.IsMatch(Text, @"(?m)^\| PT\d{2} \|"), Is.False, "no personal-test checklist");
             Assert.That(Regex.Matches(Text, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
-            Assert.That(V070PlanTests.Claims(Text), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Text), Is.Empty);
         }
 
         // ---- TD-92, #68, the plan, the current state ----
@@ -327,10 +329,10 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("found: TD-92, open, and open question #68. No product change.")
                 // (until §HN the candidate, its tests and the next step G2 were not begun; since §HN: V070Candidate253Tests; since
                 // §HO the notes' fragment is done too: V070CuratedNotesTests)
-                .And.Contain("- **Not begun:** the pre-tag dry run, the tag and the publication"));
+                .And.Contain("- **Not begun:** the README's publication-time edits and the site's update after them (G10)."));
             Assert.That(Plan(), Does.Contain("the readiness, the notes' draft and the candidate plan (done, §HM); a candidate;")
                 .And.Contain("the README's publication-time edits (its note on the main branch removed, §HL) and the site after it."));
-            Assert.That(V070PlanTests.Claims(Plan()), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Plan()), Is.Empty);
         }
 
         [Test]
@@ -339,11 +341,12 @@ namespace CampertronUnitTests.function.Base
             // (as the current state said it from §HM until §HN, which moved each place it rewrote; V070Candidate253Tests reads it since)
             string Now = Current();
             Assert.That(PublicationTests.MovedHN("The top: Last verified"), Does.StartWith("Last verified: 2026-12-14 UTC (after `v0.7.0`'s readiness, §HM; earlier ones: §HL back to §DE; former text: §HM)."));
-            string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
+            string Changes = PublicationTests.ChangesSinceV061UntilHQ();
             Assert.That(Changes, Does.Contain("- **`v0.7.0`'s readiness: the assessment, the notes' draft and the candidate plan:** PR #263; §HM."));
             Assert.That(PublicationTests.MovedHN("§Changes on `master` since `v0.6.1`: the merges"), Is.EqualTo("PR #262's merge is recorded in §HM; PR #263's is owed to the next record. The earlier ones: §GF to §HL."));
             Assert.That(PublicationTests.MovedHN("Roadmap position: `v0.7.0`'s readiness"), Does.StartWith("  **Its readiness** (§HM; `v0.7.0-readiness.md`): ready for a separately approved candidate, no release blocker;"));
-            Assert.That(Part(Now, "Roadmap position"), Does.Contain("  **Its readiness** (§HM; `v0.7.0-readiness.md`): no release blocker;"));
+            // (until §HQ, which moved it when `v0.7.0` was published)
+            Assert.That(PublicationTests.MovedHQ("Roadmap position: `v0.7.0`, its readiness, candidate and notes"), Does.Contain("  **Its readiness** (§HM; `v0.7.0-readiness.md`): no release blocker;"));
             string Position = PublicationTests.MovedHN("Roadmap position: authorized now, not authorized and what is next");
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of PR F: `v0.7.0`'s release readiness): the readiness assessment, the notes' draft and the candidate plan, their validation and records (§HM), their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
@@ -356,8 +359,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this report, then `v0.7.0`'s candidate (G2, one manual dispatch: `v0.7.0-candidate-testing.md`), with its own approval;"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap granted no gated step");
             Assert.That(Regex.Matches(Part(Now, "Roadmap position"), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Assert.That(V070PlanTests.Claims(Now), Is.Empty);
-            Assert.That(Now, Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
+            Assert.That(V070PublicationTests.Claims(Now), Is.Empty);
+            Assert.That(PublicationTests.MovedHQ("Latest release: `v0.6.1`"), Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
             // the baseline it named then (since §HN the acceptance's: V070Candidate253Tests)
             Assert.That(PublicationTests.MovedHN("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §HM: 8,210 tests (6,253 unit, 946 GUI, 1,011 web;").And.Contain("1,034 release-policy cases"));
         }
@@ -370,14 +373,14 @@ namespace CampertronUnitTests.function.Base
             string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;")
                 .And.Contain("`technical-debt.md` (TD-01 to TD-92;").And.Contain("`open-questions.md` (#1 to #68;")
-                .And.Contain("its evidence: records §HG to §HO (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`; `v0.7.0-readiness.md`; `v0.7.0-release-notes-draft.md` (a draft); `v0.7.0-candidate-testing.md` (a plan); `.github/release-notes/v0.7.0.md` (the fragment) |")
+                .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`; `v0.7.0-readiness.md`; `v0.7.0-release-notes-draft.md` (a draft); `v0.7.0-candidate-testing.md` (a plan); `.github/release-notes/v0.7.0.md` (the fragment) |")
                 .And.Contain("| `v0.7.0-plan.md` (complete); `v0.7.0-readiness.md`, `v0.7.0-candidate-testing.md` and `v0.7.0-release-notes-draft.md` (§HM);")
                 .And.Contain("`.github/release-notes/v0.7.0.md` (`v0.7.0`'s fragment, D201) and its draft, `v0.7.0-release-notes-draft.md` (§HM);")
-                .And.Contain("`v0.7.0-candidate-testing.md` (`v0.7.0`'s gates and its candidate's creation) and `v0.7.0-readiness.md`; `.github/release-notes/v0.7.0.md` (its fragment); records §HM, §HN (candidate #253, D200), §HO (the notes, D201);")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HQ, §HR and so on (in `history/validation/hi_v0.7.0.md`,"));
+                .And.Contain("`v0.7.0-candidate-testing.md` (`v0.7.0`'s gates and its candidate's creation) and `v0.7.0-readiness.md`; `.github/release-notes/v0.7.0.md` (its fragment); records §HM, §HN (candidate #253, D200), §HO (the notes, D201), §HQ (dry run #254, the tag, the publication);")
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HR, §HS and so on (in `history/validation/hq_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HP in `validation/`").And.Contain("TD-01 to TD-92; open questions #1 to #68;")
-                .And.Contain("A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HQ in `validation/`").And.Contain("TD-01 to TD-92; open questions #1 to #68;")
+                .And.Contain("A new record takes the next free label: §HR, §HS and so on; D202; R9; TD-93; #69; ER-55; business rule §53.")
                 .And.Contain("§HM (PR #262's completion, and `v0.7.0`'s release readiness: the assessment, the notes' draft and the candidate plan, 2026-12-14) follows §HL in `validation/hi_v0.7.0.md`"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HM"), "the readiness adds nothing to CLAUDE.md");
             // each new document is current, routed and under its size recommendation

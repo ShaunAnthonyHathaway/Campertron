@@ -48,7 +48,9 @@ namespace CampertronUnitTests.function.Base
         // to PR F; since §HI, PR C done and the desktop hosting the web UI on this computer only, any of PR D to PR F; since §HJ, PR D
         // done and the desktop hosting it at one chosen address of the local network too, any of PR E and PR F: the claim that the
         // desktop GUI hosts the web UI on the network, until §HJ a later pull request's, is no longer one; since §HK, PR E done, PR F;
-        // since §HL, PR F done and the plan's six pull requests with it, only a step of the release: its candidate, tag or publication)
+        // since §HL, PR F done and the plan's six pull requests with it, only a step of the release: its candidate, tag or publication;
+        // since §HQ v0.7.0 is published, so the rule holds for the records and sections written before it, and the current documents are
+        // read by V070PublicationTests.Claims, which knows what stays false)
         internal const string Begun = @"(?<!\b(not|no|nothing|never|until|before|once)\b[^.\n]{0,60})(`v0\.7\.0`'s (candidate|tag|publication)\b)[^.\n]{0,30}\b(is|was|has been) (now )?(begun|started|merged|implemented|done|complete|published|dispatched)\b"
             + @"|(?<!\b(not|no|nothing|never|until|before|once)\b[^.\n]{0,60})`v0\.7\.0` (is|was|has been) (now )?(implemented|released|published|tagged)\b";
 
@@ -209,9 +211,9 @@ namespace CampertronUnitTests.function.Base
             }));
             // (from §HG until §HH PR B to PR F were not begun and nothing was implemented; from §HH until §HI PR B was done and PR C to
             // PR F not begun; since §HI PR C is done too, on this computer only)
-            Assert.That(Part(Plan_, "Where it stands"), Does.Contain("- **Not begun:** the pre-tag dry run"), "(since §HK PR E is done: V070NativeWebTests; since §HL PR F: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests)");
+            Assert.That(Part(Plan_, "Where it stands"), Does.Contain("- **Not begun:** the README's publication-time edits and the site's update after them (G10)."), "(since §HK PR E is done: V070NativeWebTests; since §HL PR F: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(Claims(Plan_), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Plan_), Is.Empty);
             // D144's requirements, each met somewhere
             Assert.That(Regex.Matches(Part(Plan_, "What D144 asks, and where each is met"), @"(?m)^\| \d{1,2} \|").Count, Is.EqualTo(12));
             string Router = DocumentationTests.Router();
@@ -221,8 +223,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHI("The router's authority map: `v0.7.0`"), Does.EndWith("its evidence: records §HG, §HH (PR B, D196) | `v0.7.0-plan.md` |"));
             // (from §HJ until §HK its evidence was §HG to §HJ, each named, the row moved unchanged to §HK)
             Assert.That(PublicationTests.MovedHK("The router's authority map: `v0.7.0`"), Is.EqualTo("| `v0.7.0`, the desktop-managed web interface (D195): the decisions M1 to M7, the architecture, the invariants, the pull requests A to F, the scope, the risks; its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197), §HJ (PR D, D198) | `v0.7.0-plan.md` |"));
-            Assert.That(Router, Does.Contain("| `v0.7.0`, the desktop-managed web interface (D195): the decisions M1 to M7, the architecture, the invariants, the pull requests A to F, the scope, the risks; its readiness, the notes' draft and the candidate plan (§HM); candidate #253, accepted (D200, §HN); its curated notes (D201, §HO); its evidence: records §HG to §HO (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
-                .And.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F; its readiness; candidate #253; its curated notes) | `v0.7.0-plan.md` (complete);"));
+            Assert.That(Router, Does.Contain("| `v0.7.0`, the desktop-managed web interface (D195; published): the decisions M1 to M7, the architecture, the invariants, the pull requests A to F, the scope, the risks; its readiness, the notes' draft and the candidate plan (§HM); candidate #253, accepted (D200, §HN); its curated notes (D201, §HO); its pre-tag dry run, its tag and its publication (§HQ); its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
+                .And.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) | `v0.7.0-plan.md` (complete);"));
             // (from §HL until §HM its evidence was §HG to §HL and it named the plan alone; the rows moved unchanged to §HM)
             Assert.That(PublicationTests.MovedHM("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG to §HL (PR B to PR F: D196 to D199) | `v0.7.0-plan.md` |"));
             Assert.That(PublicationTests.MovedHM("The router's route: `v0.7.0`"), Does.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F) | `v0.7.0-plan.md` (complete);"));
@@ -281,11 +283,12 @@ namespace CampertronUnitTests.function.Base
             // (the top, the merges line and the roadmap's v0.7.0 lines as §HG wrote them moved unchanged to §HH; since §HH
             // V070HostedWebTests reads their successors, and the lines §HG added that §HH kept are read here)
             Assert.That(PublicationTests.MovedHH("The top: Last verified"), Does.Contain("Last verified: 2026-12-13 UTC (after `v0.7.0`'s decisions and plan, §HG; earlier ones: §HF back to §DE; former text: §HF, then §HG)."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.6.1`"), Does.Contain("- **`v0.7.0`'s decisions and plan: D195, its scope locked (PR A of six):** PR #257; §HG."));
+            Assert.That(PublicationTests.ChangesSinceV061UntilHQ(), Does.Contain("- **`v0.7.0`'s decisions and plan: D195, its scope locked (PR A of six):** PR #257; §HG."));
             Assert.That(PublicationTests.MovedHH("§Changes on `master` since `v0.6.1`: the merges"), Is.EqualTo("PR #256's merge is recorded in §HG; PR #257's is owed to the next record. The earlier ones: §GF to §HF."));
             string Position = PublicationTests.MovedHH("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next");
             Assert.That(Position, Does.Contain("- **`v0.7.0`, the desktop-managed web interface, is planned and its scope locked** (2026-12-13, D195, §HG; `v0.7.0-plan.md`): the web UI hosted in the desktop GUI's own process, on this computer only by default; six pull requests, A to F, each with its own approval; PR A, these records, changes no product file. Nothing of it is implemented."));
-            Assert.That(Part(Now, "Roadmap position"), Does.Contain("- **`v0.7.0`, the desktop-managed web interface, is planned and its scope locked** (2026-12-13, D195, §HG; `v0.7.0-plan.md`): the web UI hosted in the desktop GUI's own process, on this computer only by default; six pull requests, A to F, each with its own approval."));
+            // (until §HQ, which moved it when `v0.7.0` was published; V070PublicationTests reads its successor)
+            Assert.That(PublicationTests.MovedHQ("Roadmap position: `v0.7.0`, its readiness, candidate and notes"), Does.Contain("- **`v0.7.0`, the desktop-managed web interface, is planned and its scope locked** (2026-12-13, D195, §HG; `v0.7.0-plan.md`): the web UI hosted in the desktop GUI's own process, on this computer only by default; six pull requests, A to F, each with its own approval."));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's instruction of 2026-12-13 UTC, after Microsoft 365 Copilot's review of the read-only audit: `v0.7.0`'s PR A): its records (D195, §HG, `v0.7.0-plan.md`), their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -297,12 +300,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this report, then `v0.7.0`'s PR B, the hosted web infrastructure, with its own approval. `v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release; each of its pull requests starts only with its own approval, and nothing later is pulled forward."));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap granted no gated step");
             Assert.That(Regex.Matches(Part(Now, "Roadmap position"), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Assert.That(Part(Now, "Roadmap boundaries"), Does.Contain("  `v0.7.0` Desktop-managed Web interface (D144's plan, placed by D169; its scope locked by D195, §HG; `v0.7.0-plan.md`): an optional desktop GUI action that starts and manages the local web UI, on this computer only by default, the explicit `--web` start kept. Former text: §HG."));
-            Assert.That(Claims(Now), Is.Empty);
+            Assert.That(Part(Now, "Roadmap boundaries"), Does.Contain("  `v0.7.0` Desktop-managed Web interface (D144's plan, placed by D169; its scope locked by D195, §HG; `v0.7.0-plan.md`): an optional desktop GUI action that starts and manages the local web UI, on this computer only by default, the explicit `--web` start kept. **PUBLISHED** on 2026-12-15 (§HQ). Former text: §HG, then §HQ."));
+            Assert.That(V070PublicationTests.Claims(Now), Is.Empty);
             Assert.That(Read("docs", "ai-context", "roadmap-plans.md"), Does.Contain("Since D195 (2026-12-13, §HG) its investigation is done and its scope locked:").And.Contain("Nothing of it is implemented yet."));
-            Assert.That(Claims(Read("docs", "ai-context", "roadmap-plans.md")), Is.Empty);
-            // the release state is v0.6.1's, unchanged
-            Assert.That(Now, Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
+            Assert.That(V070PublicationTests.Claims(Read("docs", "ai-context", "roadmap-plans.md")), Is.Empty);
+            // the release state was v0.6.1's, unchanged, until §HQ
+            Assert.That(PublicationTests.MovedHQ("Latest release: `v0.6.1`"), Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
         }
 
         // ---- the routes, the labels and the core ----
@@ -316,10 +319,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHH("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D196, technical debt TD-91, open questions #68, validation records §HH, §HI and so on (in `history/validation/hb_v0.6.1.md`,")
                 .And.Contain("engineering rules ER-54 (add its line"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HP in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HQ, §HR and so on; D202; R9; TD-93;")
+            Assert.That(History, Does.Contain("§BA to §HQ in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HR, §HS and so on; D202; R9; TD-93;")
                 .And.Contain("| D1 to D201, R1 to R8 |")
                 .And.Contain("§HG (PR #256's completion, and `v0.7.0`'s decisions and plan, D195, 2026-12-13) follows §HF; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HQ or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HR or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-93 |"), "no new item");
             // (until §HH no new engineering rule; since §HH ER-54 is PR B's, the hosted web UI's, and the only one after ER-53)

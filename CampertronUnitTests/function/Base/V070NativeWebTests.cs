@@ -265,9 +265,9 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR E** (§HK, D199): the native validation and the packaging checks.")
                 .And.Contain("linux-arm's GUI runs nowhere. No product change.")
-                .And.Contain("- **Not begun:** the pre-tag dry run"), "(since §HL PR F is done: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests)");
+                .And.Contain("- **Not begun:** the README's publication-time edits and the site's update after them (G10)."), "(since §HL PR F is done: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
             Assert.That(Plan_, Does.Contain("Since D199 (§HK) the step exists and names each target's RID and process architecture in its report."));
-            Assert.That(V070PlanTests.Claims(Plan_), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
         }
 
@@ -279,7 +279,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHL("The top: Last verified"), Does.StartWith("Last verified: 2026-12-14 UTC (after `v0.7.0`'s PR E, §HK; earlier ones: §HJ back to §DE; former text: §HK)."));
             Assert.That(PublicationTests.MovedHL("Repository: `master`"), Does.Contain("and `v0.7.0`'s PR B to PR E (§HH to §HK; D196 to D199): the desktop GUI hosts the web UI, on this computer only unless its user chooses one address of the local network for a start. Former text: §HK."));
             Assert.That(PublicationTests.MovedHL("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §HK:").And.Contain("1,034 release-policy cases"));
-            string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
+            string Changes = PublicationTests.ChangesSinceV061UntilHQ();
             Assert.That(Changes, Does.Contain("- **`v0.7.0`'s PR E, the native smoke test and package checks: D199:** PR #261; §HK."));
             Assert.That(PublicationTests.MovedHL("§Changes on `master` since `v0.6.1`: the merges"), Is.EqualTo("PR #260's merge is recorded in §HK; PR #261's is owed to the next record. The earlier ones: §GF to §HJ."));
             string Position = PublicationTests.MovedHL("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next");
@@ -297,10 +297,11 @@ namespace CampertronUnitTests.function.Base
             // the open risks: where it was seen, and the macOS runners' line shorter, its full text in §HK
             string Risks = Part(Now, "Open risks");
             Assert.That(Risks, Does.Contain("- **Seen on Linux only** (the full text: §FL; former text: §HK):").And.Contain("D192's words and D197's and D198's web interface (elsewhere D199's smoke test only);")
-                .And.Contain("- **Hosted macOS arm64 runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV);").And.Contain("The full text: §HK."));
+                .And.Contain("- **Hosted macOS arm64 runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV);").And.Contain("The full text: §HK; former text: §HQ."));
+            Assert.That(PublicationTests.MovedHQ("Open risks: the hosted macOS arm64 runners"), Does.EndWith("A tag run's artifacts last 7 days. The full text: §HK."), "until §HQ");
             Assert.That(PublicationTests.MovedHK("Open risks: hosted macOS arm64 runners"), Does.Contain("was three times never given a runner on 2026-12-08, and again in PR #245's dry run #243 (§GV)"));
             Assert.That(PublicationTests.MovedHK("Open risks: seen on Linux only"), Does.Contain("(the full text: §FL; earlier accounts: §EM, §EN, §EO, §ER, §FK; former text: §GV, §HI, then §HJ)"));
-            Assert.That(Now, Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
+            Assert.That(PublicationTests.MovedHQ("Latest release: `v0.6.1`"), Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
             // (the baseline §HK named, 8,186 tests, was test-coverage's until §HL; since, V070GuidesTests compares the current one)
             Assert.That(PublicationTests.MovedHL("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §HK: 8,186 tests (6,229 unit, 946 GUI, 1,011 web;"));
         }

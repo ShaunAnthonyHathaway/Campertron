@@ -231,7 +231,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("**Candidate #245 is accepted** (D193, §HA): validated (§GX), its personal tests reported passed. Candidate #242 is superseded (D191).")
                 .And.Contain("- **`v0.6.0`, Latest and immutable:**"));
             // (from §HB until §HF it also said that nothing was submitted and the template had no Beam port, moved unchanged to §HF)
-            Assert.That(Current, Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
+            // (from §HB until §HQ, which moved the section when `v0.7.0` was published; since §HQ `v0.6.1` keeps its identity in one line)
+            Assert.That(PublicationTests.MovedHQ("Latest release: `v0.6.1`"), Does.Contain("- **`v0.6.1`, Latest and immutable:**"));
+            Assert.That(Current, Does.Contain("`v0.6.1` is release 479468453 (tag object `6376b3cb…` on `72b4f3d`, body `f924961c…`, §HB)"));
             Assert.That(PublicationTests.MovedHF("Roadmap position: the Unraid milestone, `v0.6.1` and candidate #245"), Does.Contain("No Community Applications submission occurred; the template still has no Beam port."));
             // (from §GT until §GU it said candidate #242 was accepted; since §GU it is superseded for the release, and still nothing is published)
             Assert.That(PublicationTests.MovedGU("Roadmap position: candidate #242 accepted"), Does.StartWith("  **Candidate #242 is accepted and its personal-test gate closed with its limits** (D190, §GT; `v0.6.1-readiness.md`):"));
@@ -261,7 +263,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHL("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("`v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release; each of its pull requests starts only with its own approval, and nothing later is pulled forward.").And.Contain("`v0.7.0`'s PR F and an announcement."));
             // (from §HL until §HM the readiness stayed closed, the lines moved unchanged to §HM; since §HM the candidate stays closed)
             Assert.That(PublicationTests.MovedHM("Roadmap position: `v0.7.0`, authorized now, not authorized and what is next"), Does.Contain("`v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release; nothing later is pulled forward.").And.Contain("`v0.7.0`'s readiness and an announcement."));
-            Assert.That(Current, Does.Contain("`v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release; nothing later is pulled forward (open question #68).").And.Contain("`v0.7.1`'s audit and an announcement."));
+            // (from §HM until §HQ, which moved the lines when `v0.7.0` was published; since §HQ `v0.7.1` stays closed: V070PublicationTests)
+            Assert.That(PublicationTests.MovedHQ("Roadmap position: authorized now, not authorized and what is next"), Does.Contain("`v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release; nothing later is pulled forward (open question #68).").And.Contain("`v0.7.1`'s audit and an announcement."));
             const string Later = @"`v0\.(7|8|9|10)\.0`[^.\n;]{0,40}\b(is|was|has) (now )?(begun|started|in work|under way|implemented)\b|\b(began|started|begun) (work on )?`v0\.(7|8|9|10)\.0`";
             List<string> Begun = BeamContainerScopeTests.Claims(State(), Later);
             Assert.That(Begun, Is.Empty, string.Join("\n", Begun));

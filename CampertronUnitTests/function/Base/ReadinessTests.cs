@@ -465,7 +465,9 @@ namespace CampertronUnitTests.function.Base
             // v0.5.0's release, and v0.4.0's row stays in the release index
             string Current = Read("docs", "ai-context", "current-state.md");
             // (since v0.6.1's, record §HB, v0.6.1 is Latest and v0.6.0's release is named; the section as it was is in §HB)
-            Assert.That(Current, Does.Contain("- **`v0.6.1`, Latest and immutable:**").And.Contain("`v0.6.0` is release 474459389").And.Not.Contain("`v0.4.0`, Latest").And.Not.Contain("`v0.5.0`, Latest").And.Not.Contain("`v0.6.0`, Latest"));
+            // (since v0.7.0's, record §HQ, v0.7.0 is Latest and v0.6.1's release is named; the section as it was is in §HQ)
+            Assert.That(Current, Does.Contain("- **`v0.7.0`, Latest and immutable:**").And.Contain("`v0.6.1` is release 479468453").And.Not.Contain("`v0.4.0`, Latest").And.Not.Contain("`v0.5.0`, Latest").And.Not.Contain("`v0.6.0`, Latest").And.Not.Contain("`v0.6.1`, Latest"));
+            Assert.That(PublicationTests.MovedHQ("Latest release: `v0.6.1`"), Does.Contain("- **`v0.6.1`, Latest and immutable:**").And.Contain("`v0.6.0` is release 474459389"));
             Assert.That(PublicationTests.MovedHB("Latest release"), Does.Contain("- **`v0.6.0`, Latest and immutable:**").And.Contain("`v0.5.0` is release 471572897"));
             Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("| `v0.4.0` | 2026-12-05 13:48:58 | `e10f7a4a` → `5b501fe` | 47525616394 | 470360623 | §FM |"));
         }

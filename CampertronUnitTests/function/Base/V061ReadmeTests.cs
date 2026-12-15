@@ -222,7 +222,7 @@ namespace CampertronUnitTests.function.Base
             string Now = Current();
             Assert.That(PublicationTests.MovedHD("The top: Last verified"), Does.StartWith("Last verified: 2026-12-12 UTC (after `v0.6.1`'s README publication-time edits, §HC;"));
             Assert.That(PublicationTests.MovedHD("Repository: `master`"), Does.Contain("plus its publication's records (§HB) and the README's publication-time edits (§HC); no product file changed."));
-            string Changes = Part(Now, "Changes on `master` since `v0.6.1`");
+            string Changes = PublicationTests.ChangesSinceV061UntilHQ();
             Assert.That(Changes, Does.Contain("- **`v0.6.1`'s README publication-time edits (G10's README part, with the guides, the examples page and four screenshots it needed):** PR #253; §HC."));
             // (the line as it stood until §HL, which moved it; since, it says the same more shortly: V070GuidesTests)
             Assert.That(PublicationTests.MovedHL("§Changes on `master` since `v0.6.1`: README and site"), Does.Contain("since §HC the README names the published `v0.6.1` as the current release, in its note and its Docker command, with `ss14`, `ss18`, `ss20` and `ss21` recaptured."));
@@ -284,7 +284,7 @@ namespace CampertronUnitTests.function.Base
             // (until §HD the index's labels ended at §HC, §HD the next; since §HD: V061WebsiteTests)
             Assert.That(History, Does.Contain("| §HC, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HC (PR #252's completion, and `v0.6.1`'s README publication-time edits with four screenshots recaptured, 2026-12-12) follows §HB; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HQ or later"), "since §HE; from §HC §HD, from §HD §HE");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HR or later"), "since §HE; from §HC §HD, from §HD §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D202 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-93 |"), "no new item");
