@@ -128,7 +128,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Smoke, Does.Contain("public void " + Name + "()"), Name);
             }
             Assert.That(Smoke, Does.Contain("public void Answers_AskEachLoopbackAddressOnItsOwn_AndSayASessionCookie(string Address, string Expected)"));
-            Assert.That(Regex.Matches(Smoke, @"(?m)^\s*\[(Test|AvaloniaTest|TestCase)\b").Count, Is.EqualTo(17), "17 cases");
+            Assert.That(Regex.Matches(Smoke, @"(?m)^\s*\[(Test|AvaloniaTest|TestCase)\b").Count, Is.EqualTo(27), "17 cases until §HR, ten more since (TD-93)");
             // the policy's count is the run's: test-coverage names it
             Assert.That(Read("docs", "ai-context", "test-coverage.md"), Does.Contain("| Release policy (`.github/release-policy/test-release-policy.sh`) | — | 1,034 | — | 1,034 passed |"));
         }
