@@ -2,14 +2,14 @@
 
 Authority: **the only current authority** for the repository and release state, the changes since the latest release, the roadmap position, the work authorized now, the deferred `v0.1.1` requirements, release blockers, open risks and roadmap boundaries. Where another document disagrees on one of these, this file applies and the other document is stale.
 
-Last verified: 2026-12-15 UTC (after `v0.7.0`'s publication, §HQ; earlier ones: §HP back to §DE; former text: §HQ). Update this file in the same pull request as any change it describes.
+Last verified: 2026-12-15 UTC (after the correction of a GUI test, TD-93, §HR; earlier ones: §HQ back to §DE; former text: §HR). Update this file in the same pull request as any change it describes.
 
 ## Repository
 
-- `master` is `v0.7.0`'s source commit `d3a5d87` (tree `6b2ce4db…`; PR #266's merge) plus its publication's records (§HQ): documents and their tests only. Former text: §HQ.
+- `master` is `v0.7.0`'s source commit `d3a5d87` (tree `6b2ce4db…`; PR #266's merge) plus its publication's records (§HQ) and a GUI test's correction (TD-93, §HR): documents and tests only. Former text: §HR.
   The account of `v0.7.0`'s work since `v0.6.1` moved unchanged to `history/validation/hq_v0.7.0.md` §HQ; what changed for users is in the curated notes (`.github/release-notes/v0.7.0.md`).
   The Dockerfile's base is the ASP.NET Core runtime image; it names the web UI's port 8790 (D85) and, since §GO, a container's Beam receive port 8791 (D188), and publishes neither; `global.json` and the embedded database are unchanged since `v0.2.0`.
-- The .NET validation baseline since §HQ: 8,303 tests (6,346 unit, 946 GUI, 1,011 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,034 release-policy cases and 113 documentation-policy tests (in CI 112 and one skipped). Former text: §HQ.
+- The .NET validation baseline since §HR: 8,327 tests (6,360 unit, 956 GUI, 1,011 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,034 release-policy cases and 113 documentation-policy tests (in CI 112 and one skipped). Former text: §HR.
   The numbers are in `build-and-test.md` §Current validation baseline, and the per-area checks in its §Recommended verification after changes.
 
 ## Latest release
@@ -26,8 +26,9 @@ Last verified: 2026-12-15 UTC (after `v0.7.0`'s publication, §HQ; earlier ones:
 
 The changes between `v0.6.1` and `v0.7.0`: `history/validation/hq_v0.7.0.md` §HQ (the list this section kept until the publication, with its paragraphs, moved unchanged).
 - **`v0.7.0`'s publication records:** PR #267; §HQ.
+- **A GUI test's race, which failed post-merge CI #616, corrected: TD-93 (a test alone, no product code):** PR #268; §HR.
 
-PR #266's merge is recorded in §HQ; PR #267's is owed to the next record. The earlier ones: §GF to §HP.
+PR #267's merge and its post-merge CI #616, a failure and never rerun, are recorded in §HR; PR #268's merge is owed to the next record. The earlier ones: §GF to §HQ.
 README and site (D87): the README, the guides and `ss22` describe `v0.7.0`'s desktop-managed web interface (§HL), but the README's note still says that it is being prepared, and the README (its current release, its Docker command) and `site/` still name `v0.6.1`, one release behind since §HQ: their edits for `v0.7.0` are owed (G10; `v0.7.0-readiness.md` §Left for after the publication), each with its own approval. The guides in `docs/` and the examples page name no version but a published one as an example (PS-17, §GD). Former text: §HQ.
 Kept: unpromoted until the public announcement (no version assigned, D169), no version named but the current published release's (D170's exception to D87's version-free rule), contact through GitHub Issues, the non-affiliation (the README's words, "not affiliated with or endorsed by Recreation.gov"). Former text: §FZ.
 
@@ -62,7 +63,7 @@ Until `v0.4.0`'s publication: this section's list moved unchanged to `history/va
   **`v0.6.1` is published** (D188, §HB): container-aware Beam, by candidate #245 (D193, §HA), the pre-tag dry run #246 and Release run #247 at its attempt 1. The full text: §HM; former text: §GU, §HB, §HF, §HH.
 - **`v0.7.0`, the desktop-managed web interface, is published** (2026-12-15, D195 to D201, §HQ; `v0.7.0-plan.md`): the desktop GUI hosts the web UI in its own process, on this computer only unless its user chooses one address of the local network for a start. Its six pull requests, A to F (PR #257 to PR #262, §HG to §HL), are complete.
   **Its gates G1 to G9 are done** (`v0.7.0-candidate-testing.md`): its readiness (§HM), candidate #253 accepted (D200, §HN), its curated notes (D201, §HO), the pre-tag dry run #254, the tag and Release run #255, verified (§HQ). G10, the README's publication-time edits and then the site's update, is owed. TD-91, TD-92 and open question #68 are open. Former text: §HQ.
-- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of the completed `v0.7.0` report): these records alone (§HQ), their pull request and its merge; then stop for Microsoft 365 Copilot's review.
+- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of PR #267's report and of CI #616): TD-93's correction alone, a GUI test with its regression tests and records (§HR), its pull request and its merge; then stop for Microsoft 365 Copilot's review.
   Not authorized and not begun: the README's or the site's edits or a deployment (G10), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, another candidate or version, a change of the notes or the product, a workflow change, a manual Pages run, a DNS, Cloudflare or Pages setting, a change of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, `v0.7.1`'s audit and an announcement. Former lines: §HQ.
 - Next: Microsoft 365 Copilot's review of this report; then the README's publication-time edits and, after them, the site's update (G10), each with its own approval (a site merge publishes it); TD-91's and TD-92's corrections, if wanted, each with its own. The next proposed release is `v0.7.1`, more notification providers, by the maintainer's instructions: its exact scope needs its own read-only audit and the maintainer's approval, and the order after it is open question #68's; nothing later is pulled forward. The public announcement stays deferred (no version assigned, D169). Later, with its own approval: the containment for `release.yml`'s verify job, if wanted (D153 (6)). Former lines: §HQ.
   Each also needs its own approval: any DNS record or Cloudflare setting, a change of the `github-pages` environment or of Pages' settings, any other repository setting, a site change (its merge publishes it; D87), any dispatch or rerun, tags, releases, GHCR, rulesets and hosted settings, any workflow change, a release candidate, each step of `v0.6.1`'s sequence (D188), any change of the Unraid template or listing, a resubmission and any contact about the Official designation (D184, D187), any change of the icon's approved design (ER-41), step 9's Phase 6, other notification providers and TD-60's split.

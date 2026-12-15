@@ -189,3 +189,87 @@ The core (`../../../CLAUDE.md`, the router, `../../current-state.md`) has 86,193
   >   `v0.7.0` Desktop-managed Web interface (D144's plan, placed by D169; its scope locked by D195, §HG; `v0.7.0-plan.md`): an optional desktop GUI action that starts and manages the local web UI, on this computer only by default, the explicit `--web` start kept. Former text: §HG.
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 83; 462 bytes, SHA-256 `049b320423842842bef702f1a50afe65eb3bffca257c3cae9b3e395b9c8ff63e`):
   > - New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HQ, §HR and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### HR. PR #267's completion, its failed post-merge CI #616, and the correction of the GUI test that failed (TD-93)
+
+2026-12-15 UTC, by the branch `tests/td93-stand-in-answer-count` (PR #268), after Microsoft 365 Copilot had reviewed PR #267's report. It records what PR #267 could not record of itself (its checks, its merge and cleanup), the failure of `master`'s CI after it, its cause and its correction.
+A GUI test, its regression tests, documents and their tests only: no product, project, workflow, release-policy, Dockerfile, template, README, guide, site or release-notes file changed, so no Release dry run and no Pages run starts for it. `v0.7.0` is not touched; this is no release.
+[V] marks what was read or run; [I] an inference.
+
+**The approval** [V]: one pasted instruction of 2026-12-15 UTC, "POST-PUBLICATION TEST RELIABILITY CORRECTION": "Shaun authorizes this focused correction by choosing to execute this prompt." "Implement the smallest safe synchronization correction." "Do not rerun CI #616." "Do not begin the README update."
+
+**PR #267's checks and merge** [V]: PR #267 (branch `v0.7.0/publication-records`, base `d3a5d872d368756e251253c6e960bdc53133fffb`, opened on 2026-12-15 at 20:50:12 UTC; 51 files, 892 lines added and 307 removed) had three commits: `50fd3cefeb5860632ec61e97a15a898dea3b9f00` (the documents), `f5aecf8dbacd064a1e30e7e549ee2093e4457a32` (the tests) and the head `676f4f1dbb24a201750513a05b639be063cbd8ad` (the record).
+CI #615 (49644215989, `pull_request`, attempt 1, 20:50:16 to 21:00:39 UTC) ran on the tested merge `74d5e0c` and passed in both jobs: `Restore, build, test, vulnerability scan` (152899069311) and `Windows settings files (CM1 to CM3, CM5, CM6)` (152899068435; "Total 1986: passed 1923, failed 0").
+Its required job: `CampertronUnitTests` 6,302 passed and 44 skipped of 6,346, `CampertronGUITests` 946 of 946, `CampertronWebTests` 1,005 passed and 6 skipped of 1,011; `check-docs.sh` 0 errors, its tests 112 passed; no vulnerable package in the seven projects. Its build and its suites made 0 packets beyond loopback. No Release dry run ran for it; nothing was dispatched or rerun.
+The containment's self-test, which tries forbidden addresses on purpose, counted 7 packets and 3 DNS packets there instead of the usual 6 and 4, ten in all as always, and passed; no suite is concerned.
+It was merged on 2026-12-15 at 21:01:20 UTC as `02491f80e1cca8a11d58a938cd894913a87c41f2` (parents `d3a5d87` and `676f4f1`), a merge commit whose tree is the head's exactly (`842a2322edcc09a8783edeb25e5846f17ce5cc21`).
+Its branch had no commit of its own left and was deleted locally and remotely, and the references pruned; the one stash of 2026-11-28 (`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept. After the merge the published releases, their tags, GHCR's tags and all seventeen assets of `v0.7.0` were read again: as §HQ records them.
+
+**Post-merge CI #616 failed** [V]: run 49646399982 (`push`, on `02491f8`, attempt 1, 21:01:24 to 21:12:19 UTC). Its Windows job (152906940254) passed; its required job (152906940683) failed in one of the 946 GUI tests: `SmokeTestTests.Answers_AskEachLoopbackAddressOnItsOwn_AndSayASessionCookie`, its IPv4 case, after 18 ms: "the stand-in answered only the requests for its own address", "Expected: 3", "But was: 2".
+Everything else passed: the unit suite (6,302 of 6,346, 44 skipped), the web suite (1,005 of 1,011, 6 skipped), `check-docs.sh`, the containment. The vulnerability scan, the job's last step, was skipped; CI #615 had run it on the same tree. CI #616 stays a failure: it was never rerun.
+
+**The cause** [V by the source and by the controlled runs]: the test's own stand-in web server. For each of the probe's requests it sent its answer and only then added one to its count. `WebInterfaceProbe.Answers` returns once it has read its last answer, and the test then read the count: nothing made the stand-in's last addition come first. The assertion just before it, the whole line with the three answers of 200, had passed.
+The test came with `v0.7.0`'s PR E (`56aadad`, PR #261, D199); the runs the records name between PR E and CI #616 had passed it, and PR #267 changed no GUI file. [I] CI #616 met that moment by chance: its two numbers are the controlled runs', but the moment itself was not observed there.
+No product defect: the code under test, the desktop GUI's smoke test and its hosted web UI did what the test asks. Not TD-79 (no build node was involved), nor TD-88's, TD-89's or TD-90's cause.
+
+**The correction** [V] (TD-93): the stand-in counts an answer before it sends it, two lines exchanged, so whoever has the answer finds it counted. No assertion, expected line or expected count changed (3 requests at the IPv4 address, 1 at the IPv6 address); no wait, sleep, retry or skip was added; no product file changed.
+So that the regression tests run the same stand-in, it is now a small class inside `SmokeTestTests` (`StandInServer`), its code otherwise as it was; how it sends an answer can be replaced by a test.
+An extra request is counted before its answer too, so a fourth one can no longer be missed either.
+
+**The regression tests** [V] (`CampertronGUITests/SmokeTestTests.cs`: three new tests, ten cases):
+- `TheStandInsCount_IsCertain_AsSoonAsItsLastAnswerArrived` (both addresses): the stand-in is held from the moment its last answer is sent until the count was read. With the former order it fails every time with CI #616's numbers; the hold is an event, not a time.
+- `AnAnswerCutShort_IsSaidInTheLine` (each of the three requests at the IPv4 address, the one at the IPv6 address): an answer one byte short is "unreachable" in the line, at its own place.
+- `AnAnswerThatNeverCame_IsSeenInTheLineOrInTheCount` (the same four): .NET's HTTP client sends a request again by itself when its connection closed without a byte of an answer, so the line can be whole; then the count is one too many, and the test fails as it must.
+  This was found while the tests were written: the first version expected the line to say it, and failed. The count is therefore no ornament of the test, which is why it stays exact.
+
+**The controlled reproduction** [V] (a copy of the repository outside it, each run inside `.github/test-network/run-contained.sh`):
+- Before the correction, the test as it stood at `02491f8`: 3 of 3 runs passed; with a 200 ms delay put between its send and its count, 3 of 3 failed ("Expected: 3", "But was: 2"; "Expected: 1", "But was: 0"); with the count before the send and the same delay kept, 3 of 3 passed.
+- After it, the corrected class: 3 of 3 runs passed, 27 of 27 cases each; with the former order of the two lines alone put back: 3 of 3 failed, the held test in both its cases each time ("Expected: 3", "But was: 2"; "Expected: 1", "But was: 0"), while the original test passed in all three, so that only a held moment shows the fault for certain.
+
+**The negative controls** [V] (TR01 to TR13; each a change of one file in a copy, never committed; TR01 to TR05 ran the class `SmokeTestTests`, the others `CampertronUnitTests`' `function.Base` and `check-docs.sh`; inside the containment, 0 packets beyond loopback and 0 DNS packets in each):
+
+| Control | The defect | What failed |
+|---|---|---|
+| TR01 | the former order: the answer sent, then counted (3 runs) | 3 of 3 runs: `TheStandInsCount_IsCertain_AsSoonAsItsLastAnswerArrived`, both cases |
+| TR02 | the probe asks nothing with a foreign Host and says 200 | the original test, both cases (the count is 2, not 3; the line says 200 where nothing answered), and nine more |
+| TR03 | the probe asks the IPv4 address instead of the IPv6 one | the original test, both cases (the line), and four regression cases |
+| TR04 | the probe never sees a session cookie | the original test, both cases (the line), and three regression cases |
+| TR05 | the probe asks the IPv4 address once more than it should | the original test, by its count alone ("Expected: 3", "But was: 4") |
+| TR06 | the former order again, read in the source | `V070StandInCountTests.TheStandIn_CountsAnAnswer_BeforeItSendsIt_AndNothingWaitsRetriesOrIsSkipped` |
+| TR07 | the count weakened: a missing answer accepted | `V070StandInCountTests.TheTest_KeepsItsLinesAndItsCounts_OfThreeAndOne` |
+| TR08 | a wait of 200 ms put before the count is read | the test of TR06 |
+| TR09 | CI #616's failure replaced by a pass in the current state | two tests of `V070StandInCountTests`; `check-docs.sh` (`state.marker`) |
+| TR10 | CI #616's "never rerun" replaced by a rerun in the debt index | two tests of `V070StandInCountTests` |
+| TR11 | the README's edits no longer named as not authorized | three tests, of `PublicationTests`, `V070PublicationTests` and `V070StandInCountTests`; `check-docs.sh` (`state.marker`) |
+| TR12 | the router offers §HR and TD-93 again | 24 tests of the record classes; `check-docs.sh` twice (`id.next-free`) |
+| TR13 | one word of a moved block changed | three tests, of `V070PublicationTests` and `V070StandInCountTests` (the block's text and its SHA-256) |
+
+**The validation** [V] (Linux x64, the .NET SDK 11.0.100): Release and Debug builds with 0 errors and the same 43 warnings; the three suites inside `run-contained.sh`: 6,360 unit (6,316 passed, 44 skipped), 956 GUI (all passed) and 1,011 web (1,005 passed, 6 skipped), 8,327 in all, 0 failed; 0 packets beyond loopback and 0 DNS packets in each, nothing left running.
+The corrected class was also run 20 more times in a row, inside the containment: 20 of 20 passed.
+The unit suite's first full run failed in one case of the new record class: two rows of the table above quoted the false sentences its rule forbids. The rows were reworded, the rule kept, and the whole suite run again, with the result above.
+`check-docs.sh` 0 errors, its tests 113 passed; `test-release-policy.sh` 1,034 passed; `run-contained.sh --self-test` passed.
+The new class `V070StandInCountTests` (9 tests, 14 cases; `CampertronUnitTests`, `function/Base`, read-only) checks this record, TD-93 and, in the test's source, the order and that nothing waits. The earlier record classes read the next labels and the moved lines where they are now; no test was removed, ignored or made explicit.
+
+**The records** [V]: this record; `../README.md` (the label and the index); `../technical-debt.md` (TD-93's record) and `../../technical-debt.md` (its index row); `../../current-state.md`, `../../README.md`; `../../v0.7.0-plan.md` (the next step) and `../../v0.7.0-candidate-testing.md` (G1); `../../build-and-test.md` and `../../test-coverage.md` (the counts); `../../maintainer-procedures.md`; the policy's registrations. §HQ and every earlier record stay as they were written. No decision or open question was added or closed.
+The core (`../../../CLAUDE.md`, the router, `../../current-state.md`) has 86,477 characters, 86,193 before.
+
+**Owed** [V], each with its own approval and none begun: G10, the README's edits and then the site's update, as §HQ lists them. To the next record (§HS): this pull request's checks, merge, post-merge CI and cleanup. TD-79, TD-91, TD-92 and open question #68 stay open.
+
+**What stays uncertain** [I]: one passing CI run is no proof for a fault that came once in many runs; the proof is the order itself and the held test. Another test could still have a race of its own: no other stand-in of the three test projects counts after it answers (searched in the source), which is all that was looked for.
+
+**The text moved from the core** (each block as it stood at `02491f8`, unchanged):
+
+- **The top: Last verified; `../../current-state.md`** (line 5; 190 bytes, SHA-256 `7a9546d1e5e6e378f0bb49f933aedb6cf4fcbadcbfc5da6efb6584f2266b6a1c`):
+  > Last verified: 2026-12-15 UTC (after `v0.7.0`'s publication, §HQ; earlier ones: §HP back to §DE; former text: §HQ). Update this file in the same pull request as any change it describes.
+- **Repository: `master`; `../../current-state.md`** (line 9; 177 bytes, SHA-256 `1ef118677ab570959351af115c8f307a61e98dfb81e71e09afdfca329bc890b8`):
+  > - `master` is `v0.7.0`'s source commit `d3a5d87` (tree `6b2ce4db…`; PR #266's merge) plus its publication's records (§HQ): documents and their tests only. Former text: §HQ.
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 384 bytes, SHA-256 `a8484013c5ffb8146f461cc2999d93550a147f01a1ff54babe75b0a71d4ec237`):
+  > - The .NET validation baseline since §HQ: 8,303 tests (6,346 unit, 946 GUI, 1,011 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,034 release-policy cases and 113 documentation-policy tests (in CI 112 and one skipped). Former text: §HQ.
+- **§Changes on `master` since `v0.7.0`: the merges; `../../current-state.md`** (line 30; 107 bytes, SHA-256 `8822726b2a5fcbcd12e44e4de5deb97f94551af2f4bc778c1cefe86657271c37`):
+  > PR #266's merge is recorded in §HQ; PR #267's is owed to the next record. The earlier ones: §GF to §HP.
+- **Roadmap position: authorized now; `../../current-state.md`** (line 65; 263 bytes, SHA-256 `2d20edcf550b964299582c4d304ef41002a2b9244770cce76bfacbe4e94170e9`):
+  > - Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of the completed `v0.7.0` report): these records alone (§HQ), their pull request and its merge; then stop for Microsoft 365 Copilot's review.
+- **The router's authority map: technical debt; `../../README.md`, the router** (line 31; 227 bytes, SHA-256 `ccdb72331b812a96b90e22a383860f6bf6a4e1d5140204dffd2b52615738dc79`):
+  > | Technical debt: one effective disposition per item, the records of the open items | `technical-debt.md` (TD-01 to TD-92; the resolved items and the earlier disposition layers are historical, in `history/technical-debt.md`) |
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 83; 462 bytes, SHA-256 `0ddafab78177b8ed08e449378ac1690b89c5d520daa1ed70d4af92026d220dea`):
+  > - New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HR, §HS and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
