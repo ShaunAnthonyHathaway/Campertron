@@ -162,6 +162,8 @@ namespace CampertronUnitTests.function.Base
         // PR #266's completion, and v0.7.0's pre-tag dry run #254, tag, publication and the records after it (§HQ): the first record of
         // hq_v0.7.0.md
         internal static string RecordHQ() => Record("hq_v0.7.0.md", "HQ");
+        // PR #267's completion, its failed post-merge CI #616 and the correction of a GUI test (§HR, TD-93)
+        internal static string RecordHR() => Record("hq_v0.7.0.md", "HR");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -223,6 +225,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHO(string Title) => Moved(RecordHO(), "§HO", Title);
         internal static string MovedHP(string Title) => Moved(RecordHP(), "§HP", Title);
         internal static string MovedHQ(string Title) => Moved(RecordHQ(), "§HQ", Title);
+        internal static string MovedHR(string Title) => Moved(RecordHR(), "§HR", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -751,8 +754,10 @@ namespace CampertronUnitTests.function.Base
             // validation and the packaging checks, moved to §HL; from §HL until §HM v0.7.0's PR F, the user documentation and
             // screenshots, moved to §HM; from §HM until §HN v0.7.0's release readiness, moved to §HN; from §HN until §HO candidate #253's
             // acceptance records, moved to §HO; from §HO until §HP v0.7.0's curated notes, moved to §HP; from §HP until §HQ the routing
-            // table's move, moved to §HQ; since §HQ v0.7.0's publication records: V070PublicationTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of the completed `v0.7.0` report): these records alone (§HQ), their pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // table's move, moved to §HQ; from §HQ until §HR v0.7.0's publication records,
+            // moved to §HR; since §HR a GUI test's correction, TD-93: V070StandInCountTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of PR #267's report and of CI #616): TD-93's correction alone, a GUI test with its regression tests and records (§HR), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHR("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of the completed `v0.7.0` report): these records alone (§HQ), their pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHQ("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of G6's report): the routing table's move out of the core, its checks, tests and records (§HP)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHP("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval of G6, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's acceptance of G5): the curated notes' fragment and its records (D201, §HO)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHO("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-14 UTC, after Microsoft 365 Copilot's review of candidate #253's evidence: G5): the acceptance's records (D200, §HN)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -1218,7 +1223,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Cells(Debt, "TD-89")[7], Does.Contain("§GW"), "PR 4 records no new item");
             // (nor TD-90: §GY's, a Beam listener test's refusal asserted before the cap's close, found by PR #248's post-merge CI #576)
             Assert.That(Cells(Debt, "TD-90")[7], Does.Contain("§GY"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-93 |"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-94 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");
