@@ -978,3 +978,5 @@ GHCR, read anonymously: 41 tags, 24 named, none `0.7`; `latest`, `0.6` and `0.6.
   > - Then read only what the router's routing table names for the task. Do not load `docs/ai-context/history/`, or the historical sections the router lists, unless the route, an investigation or a discrepancy requires it.
 - **Maintaining the documentation: a new rule; `../../../CLAUDE.md`** (line 177; 244 bytes, SHA-256 `b7f43e52e8cc4eb9d1b5d918d91dae2e3b500bc8fa43ff36674aae8a2bfc4faa`):
   > - How the documents are organized and kept (authority map, history policy, maintenance rules, size budgets): `docs/ai-context/README.md`. A new engineering rule takes the next ER ID, a line in §Invariant index and a row in the router's table.
+
+**Correction, 2026-12-15 UTC (recorded by PR #267, §HQ; the record above is unchanged):** §HP's validation names the .NET SDK 11.0.101. Its builds and suites ran with 11.0.100, the only SDK installed on that computer; 11.0.101 was the GitHub runners'. Its results stand.

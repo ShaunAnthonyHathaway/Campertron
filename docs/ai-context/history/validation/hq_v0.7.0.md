@@ -1,0 +1,191 @@
+# Validation records from §HQ: `v0.7.0`'s publication
+
+> **Historical record — not current authority.** Started on 2026-12-15 UTC by `v0.7.0`'s publication records (PR #267), because `hi_v0.7.0.md`, the file of the records from §HI, neared its size recommendation with §HP (245,117 bytes of about 250 KB, `../../README.md` §Size budgets). Commands and statements here record what was run and found when each record was written; the current rules are the current documents (`../../README.md` §Authority map).
+
+The records from §HQ on. A label in these records (§A to §HP, §Release history, §Release workflow and the other named sections) keeps its meaning; `../README.md` §Label index says where it is now. §HI to §HP stay in `hi_v0.7.0.md`.
+
+### HQ. PR #266's completion, and `v0.7.0`'s publication: its pre-tag dry run, its tag and Release run #255 at its attempt 4
+
+2026-12-15 UTC, by the branch `v0.7.0/publication-records` (PR #267), after `v0.7.0` was published and Microsoft 365 Copilot had reviewed the report. It records what PR #266 could not record of itself (its checks, its merge and cleanup), the pre-tag dry run (G7), the tag and the publication (G8), and the verification after it (G9).
+It is the first record of this file: `hi_v0.7.0.md` holds 245,117 bytes after §HP, near its size recommendation of about 250 KB (`../../README.md` §Size budgets). Documents and their tests only: no product, project, workflow, release-policy, Dockerfile, template, README, guide, site or release-notes file changed, so no Release dry run and no Pages run starts for it.
+[V] marks what was read or run; [I] an inference.
+
+**The approvals** [V]: six pasted instructions of 2026-12-15 UTC, each for its own step:
+- "G7: FINAL PRE-TAG RELEASE DRY RUN": "Shaun has explicitly approved G7." One dispatch on `d3a5d87`.
+- "G7: AUTHORIZED FAILED-JOB RECOVERY": "one targeted rerun of the failed G7 Release workflow job".
+- "G8: IMMUTABLE RELEASE TAG AND AUTOMATED PUBLICATION": "Shaun has explicitly approved G8. This approval includes creating and pushing the v0.7.0 release tag and allowing the existing" release workflow to publish; "Do not dispatch another Release workflow manually."
+- "G8: AUTHORIZED PUBLICATION RECOVERY": "up to THREE targeted recovery reruns of Release workflow #255", restricted to the verified missing macOS arm64 runner.
+- "EXECUTE FINAL APPROVED PUBLICATION RECOVERY NOW": to stop waiting until 02:30 UTC and make the last approved attempt at once.
+- "POST-PUBLICATION RECORDS AND VERIFICATION": these records. "Do not begin the README or website update."
+
+**PR #266's checks and merge** [V]: PR #266 (branch `maintenance/task-routing-file`, base `1fff98e6c3d9d4b413dd36860b4a12a6073f71db`, opened on 2026-12-15 at 14:14:32 UTC; 48 files, 767 lines added and 228 removed) had three commits: `667fb9f7ec34d4f833786201ee9c3750d903d7f5` (the documents), `39214e47a60e371d71baf285dae7257e9a6cad7e` (the tests) and the head `465c970bccf1ce5340d402497a1f6670a771e465` (the record).
+CI #613 (49560355292, `pull_request`, attempt 1, 14:14:38 to 14:24:29 UTC) ran on the tested merge `239d24f` and passed in both jobs: `Restore, build, test, vulnerability scan` (152598082217, 14:14:42 to 14:24:28 UTC) and `Windows settings files (CM1 to CM3, CM5, CM6)` (152598081775, 14:14:42 to 14:20:24 UTC; "Total 1986: passed 1923, failed 0").
+Its required job: `CampertronUnitTests` 6,277 passed and 44 skipped of 6,321, `CampertronGUITests` 946 of 946, `CampertronWebTests` 1,005 passed and 6 skipped of 1,011; `check-docs.sh` 0 errors, its tests 112 passed; no vulnerable package in the seven projects. No Release dry run ran for it; nothing was dispatched or rerun.
+It was merged on 2026-12-15 at 14:25:00 UTC as `d3a5d872d368756e251253c6e960bdc53133fffb` (parents `1fff98e` and `465c970`), a merge commit whose tree is the head's exactly (`6b2ce4db72fc13da1ad8f22333e08c1eac52883f`).
+Post-merge CI #614 (49562534936, `push`, attempt 1, 14:25:03 to 14:36:39 UTC) passed in both jobs (152605889279, 14:25:07 to 14:36:38 UTC; 152605888293, 14:25:06 to 14:29:45 UTC) with the same totals.
+Its branch, which held no commit `master` lacked, was deleted locally and on GitHub, and the stale references were pruned. Only `master` remained, with one worktree; the one stash of 2026-11-28 (`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept.
+
+**G7, the pre-tag dry run #254** [V]: run 49570145845, dispatched once on 2026-12-15 at 15:00:41 UTC from `master`, on `d3a5d87`, the commit the tag names.
+- **Attempt 1** (15:00:43 to 15:30:41 UTC): 27 jobs succeeded; `Smoke test osx-arm64 (native)` (152644930070) was never given a runner and was cancelled after 15 minutes with no step; the two publication jobs were skipped, as in every dry run.
+- **Attempt 2**, the one approved rerun of the failed job (15:46:22 to 15:52:09 UTC): success, 28 succeeded and 2 skipped. The osx-arm64 job (152669604975) started at 15:51:32 UTC on runner 1000007351 and passed.
+- **Its artifacts:** 16 archives and the image, all `0.0.0-dryrun.254+d3a5d87`; `SHA256SUMS.txt` `9614225e4d74dbd17e89c57da4c87a38e4c161f0d2b87776656d0a9a7ab3380c`; the image's index `sha256:ce8d8160ccdf3809867b3af14b6e99985f6d9375dfa8bf0c0559817779a7928d`. Against the accepted candidate #253 the same members and modes in every archive; only Campertron's own version-stamped files and the image's labels differ. 20 of its 20 checks passed.
+
+**Before the tag** [V] (16:12:14 UTC): `master`, `origin/master` and GitHub at `d3a5d87`, a clean tree, no open pull request, no run in flight; dry run #254 and CI #614 green on that commit; no file that ships or builds changed since candidate #253; no `v0.7` tag, release, draft or image tag; `v0.6.1` Latest and unchanged; the rulesets active, immutable releases on.
+The notes: `.github/release-notes/v0.7.0.md`, 5,935 bytes, SHA-256 `29c3f1832d5a60b386800338521642512106d0293e333ce3d6ab4cc227da1604` (D201), composing the accepted body of 11,814 bytes, `667ff33d0f3cdc7aded9b8e56dd687b34fa6d6d6d49859a3573321d8594d8a99`.
+
+**The tag** [V]: `v0.7.0`, annotated, unsigned, as every earlier one, with the message "Campertron 0.7.0": object `e92cb0244078c26965a369cc22856ed8c0f94c6b` on `d3a5d872d368756e251253c6e960bdc53133fffb` (tree `6b2ce4db72fc13da1ad8f22333e08c1eac52883f`). Created locally at 16:12:29 UTC, checked, and pushed alone, once, with `git push origin refs/tags/v0.7.0` at 16:12:37 UTC, without force. It was never moved, deleted or recreated.
+
+**Release run #255** [V] (49586168137, `push` of `v0.7.0`, on `d3a5d87`):
+
+| Attempt | UTC | The osx-arm64 smoke test | The publication jobs | Result |
+|---|---|---|---|---|
+| 1 | 16:12:42 to 16:44:05 | 152703639767: no runner, cancelled, no step | 152715541487, 152715543400: skipped | 27 jobs passed, nothing published |
+| 2, approved rerun | 16:59:34 to 17:14:42 | 152727838417: no runner, cancelled, no step | 152739678267, 152739679434: skipped | nothing published |
+| 3, approved rerun | 18:01:12 to 18:16:20 | 152775149777: no runner, cancelled, no step | 152786370736, 152786374346: skipped | nothing published |
+| 4, approved rerun | 19:15:41 to 19:19:08 | 152830307939: passed, 13 steps | 152830772887, 152832228514: passed | **30 of 30, published** |
+
+- GitHub's own annotation at each miss: "The job was not acquired by Runner of type hosted even after multiple attempts", with its notice of capacity constraints for macOS arm64. No product, test or workflow failure occurred in any attempt, and nothing in the repository changed between them.
+- Each rerun was `gh run rerun 49586168137 --failed`, after 14 checks that the tag, the commit, the run, the cause and the published state were as approved. All three approved reruns were used. Attempt 4 carried the 27 jobs attempt 1 had passed and ran three: the smoke test and the two publication jobs.
+- **osx-arm64, natively** (19:15:56 to 19:16:25 UTC, runner 1000007388, image `macos-26-arm64` 20261207.0551.1): the GUI `0.7.0+d3a5d87` opened its window, started its web interface on this computer only, answered on both loopback addresses, refused another host name, stopped with its setup code cleared and its ports refused, left no secret in its output and closed cleanly; the console's `--web`, transfer and Beam self-tests passed.
+- **The other targets**, in attempt 1: native on linux-x64, linux-arm64, osx-x64, win-x64 and win-arm64; win-x86 as compatibility execution on 64-bit Windows; linux-arm emulated (the transfer and Beam self-tests only); both container images, with a container's Beam receive.
+- **Its verification job:** release policy 1,034 passed; tests 6,277, 945 and 1,001 passed, 44, 1 and 10 skipped, 0 failed (8,278 in all); no vulnerable package in seven projects; builds with 0 errors and the same 43 warnings. No setup code appears in the jobs' logs.
+- **When macOS arm64 runners were missing** [V]: of 61 such jobs queued in Release runs since 2026-12-02 (up to attempt 3), 9 never got one, all on weekdays between 14:49 and 23:07 UTC (from 14:00 to 24:00 UTC on weekdays 17 others did); the 22 queued between 00:00 and 14:00 UTC each got one within a minute. [I] That a run started in those hours is safer is an inference from this small sample; the cause is GitHub's and not known here.
+
+**The GitHub release** [V]: 483757107, "Campertron 0.7.0", https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0, made by the workflow, published 2026-12-15 19:19:04 UTC: **immutable, Latest**, not a draft, `prerelease: false`. Its body is the accepted one byte for byte: 11,814 bytes, SHA-256 `667ff33d0f3cdc7aded9b8e56dd687b34fa6d6d6d49859a3573321d8594d8a99`. One `v0.7.0` release, no draft. Its 17 assets:
+
+| Asset | Name | Bytes | SHA-256 |
+|---|---|---|---|
+| 886730891 | `SHA256SUMS.txt` | 1,670 | `e77da441e62c9a032c95e534b287db5962ab2e6d2bd8e75f98e7bd5aad83600a` |
+| 886730895 | `campertron-console-0.7.0-linux-arm.tar.gz` | 77,490,472 | `8124cf9e446b4d6b5280456360696f98754a8fb3fb9a32f749d8d15a8cf05a65` |
+| 886730892 | `campertron-console-0.7.0-linux-arm64.tar.gz` | 77,089,006 | `e3aba0bef2f56afb38b18489708f6229fe98229b3ac1fc06be0a0ad6baeae565` |
+| 886730888 | `campertron-console-0.7.0-linux-x64.tar.gz` | 79,654,835 | `9d084a42f03ef8ed30d86f7418c5be2ab68d5cf42d17558c01f98fbd2d86a05b` |
+| 886730889 | `campertron-console-0.7.0-osx-arm64.tar.gz` | 76,216,817 | `5442ee12412e153001a0473c0a77f040f2b8fff6a146c33183f7029b858b2f70` |
+| 886730949 | `campertron-console-0.7.0-osx-x64.tar.gz` | 79,216,822 | `fdb7295e6d11328463b8df2bb4782701292031bb1a2f177748b4a17a371213bd` |
+| 886731218 | `campertron-console-0.7.0-win-arm64.zip` | 80,304,367 | `23da58745cfc610f60510965cfe7bd915c3b0f75af86587fc433573b0aa23cc5` |
+| 886731259 | `campertron-console-0.7.0-win-x64.zip` | 82,437,164 | `40b6bef07647624791a1134e5ace32223a4a60b435cb2fdc16ee72847b634959` |
+| 886731298 | `campertron-console-0.7.0-win-x86.zip` | 78,585,083 | `68f63c1e1530866bb73cbc5a2f347176791ee659d8ea2dd5131a0e250ec2272d` |
+| 886731373 | `campertron-gui-0.7.0-linux-arm.tar.gz` | 87,748,643 | `a9c84e978421ff8499fb9faad512fae26f6b5ded8c4819e47877f9bdbdbadd07` |
+| 886731411 | `campertron-gui-0.7.0-linux-arm64.tar.gz` | 87,921,649 | `0bb032de01d5ac03fd463337a6407f6ce3f8d433f651ec2556c535e63211daf5` |
+| 886731574 | `campertron-gui-0.7.0-linux-x64.tar.gz` | 90,787,380 | `22e504a2b6a659f5218fe39ef4e1aed4436a6fcc8e4990645d70e0db0739c991` |
+| 886731586 | `campertron-gui-0.7.0-osx-arm64.tar.gz` | 90,210,244 | `f9f1cefa91bdf565492507fd829127228dcfa91bfc661b8e9459b035bfe6169d` |
+| 886731601 | `campertron-gui-0.7.0-osx-x64.tar.gz` | 93,198,116 | `18f66325734cf1a9aa52c4b3744664ec9b30587101a8cbac0a45989f1092ddc1` |
+| 886731706 | `campertron-gui-0.7.0-win-arm64.zip` | 92,896,442 | `0e1075f7e1ee28b93bb29c5b33245c0990f068f5a67a84adf10542a574fff7d3` |
+| 886731750 | `campertron-gui-0.7.0-win-x64.zip` | 95,578,695 | `5b561c500977c0e2441ae1aa8daf8de18f70f11b114cab5dbaf0dfc0e0685406` |
+| 886731944 | `campertron-gui-0.7.0-win-x86.zip` | 91,067,986 | `771f1e7e393c97eac5e3c8bed92133961974b4f220aacdfadcf02e405dbff87f` |
+
+Each downloaded asset has GitHub's size and digest; `SHA256SUMS.txt` lists the 16 archives, and all 16 match; the archives are byte for byte the artifacts run #255 had built, inspected and started.
+
+**The attestations** [V]: `gh attestation verify` passed for 17 of 17 files (attestation 81811224, one statement with the 17 subjects) and for the image's three tags (81810959), each naming `refs/tags/v0.7.0`, `d3a5d87` and run 49586168137, attempt 4 (SLSA provenance v1).
+
+**GHCR** [V] (`ghcr.io/shaunanthonyhathaway/campertronconsole`, read anonymously; D59): `0.7.0`, `0.7` and `latest` at the index `sha256:83a52c568ad840819a3ac30d4a1f6e89dd0d30b3a32af76481f7fa8299274949`.
+- linux/amd64 `sha256:ca3f0b8f4d8ba262b4a08a8dd4586fdf9c7ddd73896bd41cadfb4cc97fb4e9fa`, linux/arm64 `sha256:001a53a88ad27c1f2fd598105acf2a009b42d6bc269d0e61c5739d3a0a72df33`, each with its provenance manifest (`sha256:7bb5dfd478db106f45a7772fcf7efc0ccf5a1c795590fc4e1a0da6a8bef6e321`, `sha256:0e2734ae5eac8c167f17d6f05c748ab76885f7478570c7f4931e20d2d28012a6`); labels version `0.7.0` and revision `d3a5d87…`; it is the OCI archive the run had validated (ER-29).
+- 41 tags became 44: `0.7.0`, `0.7` and the attestation's `sha256-83a52c56…` were created and `latest` moved forward from `sha256:61f32d4a…`. No other tag moved or went: `0.6.1` and `0.6` at `sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c87f8544274fff8`, `0.6.0` at `sha256:5d5dcad211729a990763395a4be3d97fdff3de055fdc3cdf02de4da255e94b58`.
+
+**The toolchain** [V]: SDK 11.0.101, runtime 11.0.1; one compiler, Roslyn `5.12.0-1.26569.104`, in every Campertron assembly, and only `0.7.0+d3a5d87` as their version (ER-27).
+
+**The published files, run** [V] (Linux x64, contained, isolated folders): the console and GUI archives' `--version`, the transfer and Beam self-tests, a clean first start that installs the campground data, and the web UI's smoke test passed, with 0 packets beyond loopback, 0 DNS packets and nothing left running. The image, pulled by its digest and run without a network, passed its container checks; it exposes exactly 8790/tcp and 8791/tcp.
+Not done: the published GUI's window was not opened on this computer (the release run opened it on seven targets), and no person has tested the published files. The maintainer's personal tests were candidate #253's (§HN, D200).
+
+**`v0.6.1` and the rest, unchanged** [V]: `v0.6.1` (release 479468453, tag object `6376b3cb…` on `72b4f3d`, 17 assets, body `f924961cd31d716e5c082fa614b7e86be909957a65e32c1ba85a2a36bee5361b`) changed only in no longer being Latest. The 16 releases before it, their tags and images, the rulesets, the repository's settings, Pages (its latest run #6) and `campertron-unraid` (`8544b86`) are as before.
+
+**The starting state of these records** [V] (19:27:14 UTC): `master`, `origin/master` and GitHub at `d3a5d87`, a clean tree, no other branch, no open pull request, one worktree, the stash kept. The release, its assets, GHCR, the tags, the rulesets and Pages were read again and matched the publication's check.
+
+**The records** [V]: this record and its file; `../README.md` (the label, the file, the indexes) and `../releases.md` (the entry); `../../current-state.md`, `../../README.md` and `../../task-routing.md` (four routes; the 55 tasks stay, in their own file); `v0.7.0`'s plan, readiness, candidate plan and notes draft; `../../release-process.md`; `../../technical-debt.md` (TD-79's note); `../../open-questions.md` (#68's note); `../../roadmap-plans.md`; `../../build-and-test.md` and `../../test-coverage.md` (the counts); `../../maintainer-procedures.md`; the policy's registrations. No decision, debt or question was added, and none was closed.
+Two corrections. §HP's validation names the .NET SDK 11.0.101; its builds and suites ran with 11.0.100, the only SDK installed on that computer (11.0.101 was the GitHub runners'): its results stand, and a dated note after §HP says so. And `../../release-process.md` still called `v0.6.1`'s README and site edits owed; they were done by PR #253 (§HC) and PR #254 (§HD).
+
+**The roadmap** [V]: unchanged. The maintainer's instruction names `v0.7.1`, expanded notification providers, as the next proposed release, its scope still needing its own read-only audit and approval, and repeats the newer order of the later versions; D169's and D129's recorded order differs, and open question #68 stays open for that. No decision was rewritten, and nothing of `v0.7.1` has begun.
+
+**The tests** [V]: the new class `V070PublicationTests`, 13 tests (25 cases; read-only, `function/Base`): this record, the indexes, the current state, the gates, what is owed and not claimed, and the moved text; its rule for false claims is tried on nine false sentences and five true ones. 31 earlier test classes were adapted: they read what moved from its block here, and the claims that `v0.7.0` is published, false until this record, are no longer refused in the current documents, where the new class's list of what stays false replaces them. No test was removed, ignored or made explicit.
+
+**The negative controls** [V] (WQ01 to WQ18; each a change of one file in one of four copies of this branch's tree, never committed, the file restored byte for byte after each; `CampertronUnitTests`' `function.Base` run inside `.github/test-network/run-contained.sh`, and `check-docs.sh`). The baseline, an unchanged copy: 2,641 passed, 23 skipped, 0 failed, and `check-docs.sh` 0 errors. What each control added:
+
+| Control | The defect | What failed |
+|---|---|---|
+| WQ01 | `hq_v0.7.0.md`: the file removed | 37 tests failed, in 22 classes, `V070PublicationTests` one of them; `check-docs.sh`: 77 errors (`id.next-free`, `label.section`, `link.path`) |
+| WQ02 | `current-state.md`: one digit of the published body's digest | 1 test failed, `V070PublicationTests` |
+| WQ03 | `current-state.md`: the README's edits (G10) added to the work authorized now | 2 tests failed, `PublicationTests`, `V070PublicationTests`; `check-docs.sh`: 1 error (`state.marker`) |
+| WQ04 | `current-state.md`: the README's and the site's edits said to be done | 1 test failed, `V070PublicationTests`; `check-docs.sh`: 1 error (`state.marker`) |
+| WQ05 | `current-state.md`: `v0.6.1` Latest beside `v0.7.0` | 2 tests failed, `ReadinessTests`, `V061PublicationTests` |
+| WQ06 | `current-state.md`: `v0.7.1`'s audit said to have begun | 10 tests failed, in 10 classes, `V070PublicationTests` one of them |
+| WQ07 | `v0.7.0-candidate-testing.md`: G10 approved | 3 tests failed, `V070CuratedNotesTests`, `V070PublicationTests`, `V070ReadinessTests` |
+| WQ08 | `history/README.md`: two digits of the release's ID exchanged in the release index | 1 test failed, `V070PublicationTests`; `check-docs.sh`: 1 error (`state.release`) |
+| WQ09 | `.github/release-notes/v0.7.0.md`: one space added to the published notes' fragment | 3 tests failed, `V070CuratedNotesTests`, `V070PublicationTests` |
+| WQ10 | this record: attempt 3 of run #255 said to have published | 1 test failed, `V070PublicationTests` |
+| WQ11 | this record: one of the seventeen assets missing | 1 test failed, `V070PublicationTests` |
+| WQ12 | this record: the tag said to have been recreated | 1 test failed, `V070PublicationTests` |
+| WQ13 | this record: one word of a block it moved changed | 1 test failed, `V070PublicationTests` |
+| WQ14 | `open-questions.md`: #68 closed | 2 tests failed, `V070PublicationTests`, `V070ReadinessTests` |
+| WQ15 | `task-routing.md`: one of the 55 routes removed | 4 tests failed, `TaskRoutingTests` |
+| WQ16 | `v0.7.0-readiness.md`: the publication no longer said to be verified | 2 tests failed, `V070PublicationTests`, `V070ReadinessTests`; `check-docs.sh`: 1 error (`state.marker`) |
+| WQ17 | the README: `v0.7.0` named as the current release, G10's edit, in this pull request | 7 tests failed, in 5 classes, `V070PublicationTests` one of them |
+| WQ18 | `site/index.html`: `v0.7.0` named, G10's other edit | 9 tests failed, in 6 classes, `V070PublicationTests` one of them |
+
+**The validation** [V] (Linux x64, the .NET SDK 11.0.100): Release and Debug builds with 0 errors and the same 43 warnings; the three suites inside `run-contained.sh`: 6,346 unit (6,302 passed, 44 skipped), 946 GUI (all passed) and 1,011 web (1,005 passed, 6 skipped), 8,303 in all, 0 failed; 0 packets beyond loopback and 0 DNS packets in each, nothing left running.
+`check-docs.sh` 0 errors, its tests 113 passed; `test-release-policy.sh` 1,034 passed; `run-contained.sh --self-test` passed. The release's own validation was not repeated: nothing that ships changed.
+The core (`../../../CLAUDE.md`, the router, `../../current-state.md`) has 86,193 characters, 87,646 before: 39,807 below the tests' cap of 126,000 and 53,807 below the policy's limit of 140,000.
+
+**Owed** [V], each with its own approval and none begun:
+- G10, the README: its note that it describes the main branch, "which is being prepared as 0.7.0", its current release and its Docker command still name the state before the publication.
+- G10, campertron.com (`site/`), after the README: it names `v0.6.1` as the current release; a merge there publishes it (D87, D170).
+- This pull request's checks, merge and cleanup, to the next record (§HR). TD-79, TD-91, TD-92 and open question #68 stay open. Run #255's artifacts expire from 2026-12-22 16:28 UTC; the release's files don't.
+
+**The evidence** (outside the repository, on the maintainer's computer): the checks before the tag and before each rerun, the jobs' logs, the artifacts' inspection, the downloaded assets with their attestations, GHCR's answers, the local runs, and the snapshots of the hosted state before and after.
+
+**The text moved from the core** (each block as it stood at `d3a5d87`, unchanged):
+
+- **The top: Last verified; `../../current-state.md`** (line 5; 192 bytes, SHA-256 `6134200a6a7b2845d81a12b112e0787c13c99b86563fffc9498bde5093ae45b0`):
+  > Last verified: 2026-12-15 UTC (after the routing table's move, §HP; earlier ones: §HO back to §DE; former text: §HP). Update this file in the same pull request as any change it describes.
+- **Repository: `master` and its account; `../../current-state.md`** (lines 9 to 10; 767 bytes, SHA-256 `bd027c44c61204c71559f8fb056bb2257f19d9e6de5aff0ca34f850a8eb1eccd`):
+  > - `master` is `v0.6.1`'s source commit `72b4f3d` (tree `e62ca886…`; PR #251's merge) plus the records, README, guides and site since its publication (§HB to §HG) and `v0.7.0`'s PR B to PR F (§HH to §HL; D196 to D199): the desktop GUI hosts the web UI, on this computer only unless its user chooses one address of the local network for a start, and the guides say so; since §HM its readiness's documents, since §HO its curated notes; since §HP the AI context's routing table is a file of its own. Former text: §HO.
+  >   Its account of `v0.6.1`'s work since `v0.6.0` and this bullet's former text, with their pointers, moved unchanged to `history/validation/hb_v0.6.1.md` §HB; what changed for users is in the curated notes (`.github/release-notes/v0.6.1.md`).
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 384 bytes, SHA-256 `4eea7daed83ca2a2ef2ea8b7591b4b3b73249ee0acf847290a8e4afd743fb777`):
+  > - The .NET validation baseline since §HP: 8,278 tests (6,321 unit, 946 GUI, 1,011 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,034 release-policy cases and 113 documentation-policy tests (in CI 112 and one skipped). Former text: §HP.
+- **Latest release: `v0.6.1`; `../../current-state.md`** (lines 17 to 23; 1,943 bytes, SHA-256 `b904187383d368870a2ca1b4ebff4abd5f5c75188dc0bc80918b8b858b51b351`):
+  > - **`v0.6.1`, Latest and immutable:** the eighth stable version, a patch release, published 2026-12-12 12:48:22 UTC (D188 to D193's `v0.6.1` work, container-aware Beam; §HB in `history/validation/hb_v0.6.1.md`).
+  > - Tag `v0.6.1`: annotated, unsigned, object `6376b3cb0b1806cefb890b53c3c372dbaefa92be` ("Campertron 0.6.1"), on commit `72b4f3d6842d369ffdcd3ca5c4ce86cb5c614c1e` (tree `e62ca886aaa9efbfa40a5f48b2213f16ae3c50a7`), the merge of PR #251; created locally and pushed alone, once.
+  > - Release run #247 (48973885777) published it at its attempt 1, all 30 jobs; the pre-tag dry run #246 and candidate #245: §HB, §GX.
+  > - GitHub release 479468453: immutable, Latest, not a draft, `prerelease: false`; 17 assets (16 archives and `SHA256SUMS.txt`), each with its attestation; body 13,934 bytes, SHA-256 `f924961cd31d716e5c082fa614b7e86be909957a65e32c1ba85a2a36bee5361b`.
+  > - GHCR `ghcr.io/shaunanthonyhathaway/campertronconsole`: `0.6.1`, `0.6` and `latest` at `sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c87f8544274fff8` (D59); `0.6.0` unchanged at `sha256:5d5dcad2…`, `0.5.0` and `0.5` at `sha256:bd97611a…`, the older versions' tags too (§HB). Former text: §HB.
+  > - The earlier releases, `v0.1.0-beta.4` to `v0.6.0`, are immutable and no longer Latest (`history/README.md` §Release index); `v0.6.0` is release 474459389 (tag object `977474d1…` on `6384b21`, body `ae86ecf4…`, §GG). This section's former text: §HB.
+  > - Published release notes, release bodies, assets and tags are immutable historical records. `v0.6.1` is final, like `v0.1.x` to `v0.6.0`: its tag, release, body, assets, attestations and GHCR tag `0.6.1` are never changed, and a fix is a new version. Never rewrite them, including `.github/release-notes/v0.1.0-preview.2.md`, `v0.1.0.md`, `v0.1.1.md`, `v0.2.0.md`, `v0.3.0.md`, `v0.4.0.md`, `v0.5.0.md`, `v0.6.0.md` and `v0.6.1.md`, unless a separately approved recovery action explicitly requires it.
+- **§Changes on `master` since `v0.6.1`, whole; `../../current-state.md`** (lines 25 to 45; 2,425 bytes, SHA-256 `5bbef601bb9829c709fd783478b997bcbbd352802d3cb92e6cbb1e7847c493d2`):
+  > ## Changes on `master` since `v0.6.1`
+  >
+  > The changes between `v0.6.0` and `v0.6.1`: `history/validation/hb_v0.6.1.md` §HB (the list this section kept until the publication, with its paragraphs, moved unchanged).
+  > - **`v0.6.1`'s publication records:** PR #252; §HB.
+  > - **`v0.6.1`'s README publication-time edits (G10's README part, with the guides, the examples page and four screenshots it needed):** PR #253; §HC.
+  > - **The site's update for `v0.6.1` (G10's site part, with three screenshots copied from the README):** PR #254; §HD.
+  > - **The site's deployment for `v0.6.1`, checked live (G10 done):** PR #255; §HE.
+  > - **The Unraid Community Applications milestone complete: its records, D194 (the template's Beam port optional) and the Docker guide's Unraid section:** PR #256; §HF.
+  > - **`v0.7.0`'s decisions and plan: D195, its scope locked (PR A of six):** PR #257; §HG.
+  > - **`v0.7.0`'s PR B, the hosted web infrastructure: D196, ER-54 (nothing uses it yet):** PR #258; §HH.
+  > - **`v0.7.0`'s PR C, the desktop GUI's web interface: D197, ER-54 amended:** PR #259; §HI.
+  > - **`v0.7.0`'s PR D, the local network's choice: D198, ER-54 amended:** PR #260; §HJ.
+  > - **`v0.7.0`'s PR E, the native smoke test and package checks: D199:** PR #261; §HK.
+  > - **`v0.7.0`'s PR F, the user guides and the card's screenshot `ss22`:** PR #262; §HL.
+  > - **`v0.7.0`'s readiness: the assessment, the notes' draft and the candidate plan:** PR #263; §HM.
+  > - **`v0.7.0`'s candidate #253 and its acceptance: D200:** PR #264; §HN.
+  > - **`v0.7.0`'s curated notes (G6): D201:** PR #265; §HO.
+  > - **The routing table a file of its own, `task-routing.md` (documentation maintenance before G7):** PR #266; §HP.
+  >
+  > PR #265's merge is recorded in §HP; PR #266's is owed to the next record. The earlier ones: §GF to §HO.
+  > README and site (D87): since §HC the README names the published `v0.6.1` as the current release (its note, its Docker command), since §HD `site/` too, deployed and matched live (§HE); since §HF the guides name the Unraid listing. Since §HL the README and the guides describe `master`'s desktop-managed web interface, with `ss22`; its note names the main branch, being prepared as 0.7.0, until the publication's edits; the site waits for the publication (D87). The guides in `docs/` and the examples page name no version but a published one as an example (PS-17, §GD). Former text: §GG, §GH, §GJ, §GL, §GO, §HB to §HF, then §HL.
+- **Roadmap position: the published versions; `../../current-state.md`** (line 68; 501 bytes, SHA-256 `8e6bc3214dcafd7abe1e47e3ad40dd003b17054ae10db16e4e8d3c5288cebc72`):
+  > - **`v0.2.0` (2026-11-22, §BV), `v0.3.0` (2026-11-25, §DE), `v0.4.0` (2026-12-05, §FM), `v0.5.0` (2026-12-06, §FY), `v0.6.0` (2026-12-08, §GG) and `v0.6.1` (2026-12-12, §HB) are published, and the campertron.com landing page (D76) is COMPLETE** (§BZ; served from `site/` on `master` by `pages.yml`, D78: a merged change to `site/**` is a publication). Former texts: `eh_v0.4.0.md` §EH, `eu_v0.4.0.md` §EU, §FF, §FM, §FY, §GG, §GH, then §HB (with `v0.4.0`'s and `v0.5.0`'s own bullets).
+- **Roadmap position: `v0.7.0`, its readiness, candidate and notes; `../../current-state.md`** (lines 73 to 74; 923 bytes, SHA-256 `6687ef723556dd8e254c173813a77dc5f34b38a1112021fca401a6b33977947f`):
+  > - **`v0.7.0`, the desktop-managed web interface, is planned and its scope locked** (2026-12-13, D195, §HG; `v0.7.0-plan.md`): the web UI hosted in the desktop GUI's own process, on this computer only by default; six pull requests, A to F, each with its own approval. PR B to PR F (D196 to D199, §HH to §HL) added the hosted web infrastructure, the Web interface card, its choice of one local address for a start, the release's smoke test of it on loopback and the user guides with the card's screenshot; TD-91 is open.
+  >   **Its readiness** (§HM; `v0.7.0-readiness.md`): no release blocker; the notes' draft is written; TD-92 and open question #68 are open. **Candidate #253** (Release dry run #253 on `8f87d80`, §HN) passed its automated validation and the maintainer's personal tests and is accepted (D200, G5). **Its curated notes** (`.github/release-notes/v0.7.0.md`, §HO) are merged (D201, G6). Former text: §HO.
+- **Roadmap position: authorized now, not authorized and what is next; `../../current-state.md`** (lines 75 to 77; 1,410 bytes, SHA-256 `c7e45ef5ee07b5389cca63c744bb40db147b2ac946570d9983a469696fb64293`):
+  > - Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of G6's report): the routing table's move out of the core, its checks, tests and records (§HP), their pull request and its merge; then stop for Microsoft 365 Copilot's review.
+  >   Not authorized and not begun: the pre-tag dry run (G7), the tag (G8), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, another candidate or version, a change of the notes or the product, a site change, a manual Pages run, a deployment, a DNS, Cloudflare or Pages setting, a change of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, `v0.7.1`'s audit and an announcement. Former lines: §HP.
+  > - Next: Microsoft 365 Copilot's review of this report, then the pre-tag dry run (G7, one manual dispatch on this pull request's merge: `v0.7.0-candidate-testing.md`), with its own approval; TD-91's and TD-92's corrections, if wanted, each with its own. `v0.7.0`, the desktop-managed web interface (D144, D169, D195), is the next release; nothing later is pulled forward (open question #68). The public announcement stays deferred (no version assigned, D169). Later, with its own approval: the containment for `release.yml`'s verify job, if wanted (D153 (6)). Former lines: §HP.
+- **Release blockers: none open; `../../current-state.md`** (line 117; 503 bytes, SHA-256 `601788c7115a864a6a4f50df525db97726c4d3b890c1cc442cc3bb6ce04d646e`):
+  > - No release blocker is open: `v0.6.1` is published (§HB); `v0.7.0`'s candidate #253 (§HN) passed the maintainer's personal tests and was accepted (D200), not waived; D179's waiver was for candidate #223 only: a later candidate needs the maintainer's personal tests unless they are waived again, explicitly and for it. TD-79 stays open with its stop rule (§Open risks). The blockers `v0.6.0`, `v0.5.0` and `v0.4.0` resolved: §GG, §FY, §FM; this section's former text: §GG, §GJ, §HB, then §HN.
+- **Open risks: the hosted macOS arm64 runners; `../../current-state.md`** (line 132; 331 bytes, SHA-256 `791f39f41c10ff1b368bce797d8129a0cbd519d6cdd08df86a5dc96d4447420c`):
+  > - **Hosted macOS arm64 runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV); only reruns the maintainer approved completed it. Release dry run #246 and Release run #247 each got one at attempt 1 (§HB). A tag run's artifacts last 7 days. The full text: §HK.
+- **Roadmap boundaries: done; `../../current-state.md`** (line 142; 272 bytes, SHA-256 `cf665eaa00c12c5ef61de16f8e1e395d722bbb37ce8fe62973cae790ba11ce3e`):
+  >   Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.6.1` (D79, D114, D76, D169, D180, D188), each **PUBLISHED**, immutable and verified (§DE, §FM, §FY, §GG, §HB). Former text: §GH, §GO, then §HB.
+- **Roadmap boundaries: `v0.7.0`; `../../current-state.md`** (line 145; 281 bytes, SHA-256 `10ac84c0b50785272f732130bdefe8a5697b0a4f3dad6c10b20a1df2bc9de695`):
+  >   `v0.7.0` Desktop-managed Web interface (D144's plan, placed by D169; its scope locked by D195, §HG; `v0.7.0-plan.md`): an optional desktop GUI action that starts and manages the local web UI, on this computer only by default, the explicit `--web` start kept. Former text: §HG.
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 83; 462 bytes, SHA-256 `049b320423842842bef702f1a50afe65eb3bffca257c3cae9b3e395b9c8ff63e`):
+  > - New records take the next free label: decisions D202, technical debt TD-93, open questions #69, validation records §HQ, §HR and so on (in `history/validation/hi_v0.7.0.md`, started when `hb_v0.6.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
