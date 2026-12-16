@@ -1,7 +1,26 @@
-# Later roadmap plans: `v0.6.0` Parity Sync, the Unraid Community Applications milestone, `v0.7.0`'s desktop-managed web interface, `v0.8.0`'s update-check preference, `v1.1.0`'s calendar, `v1.2.0`'s updates
+# Later roadmap plans and the order after `v0.7.0`: `v0.6.0` Parity Sync, the Unraid Community Applications milestone, `v0.7.0`'s desktop-managed web interface, `v0.8.0`'s update-check preference, `v1.2.0`'s date pickers, `v1.3.0`'s updates
 
-Authority: current. This file is the current authority for three plans the maintainer approved and D129 records: the installer's update-check preference (`v0.8.0`'s since D169, `v0.7.0`'s before), `v1.1.0`'s calendar and date selection, and `v1.2.0`'s Updates and Distribution Management. It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for a desktop-started web UI, which D169 (2026-12-05) places in `v0.7.0`, and since D169 the scope of `v0.6.0`, Parity Sync. Since D184 (2026-12-08) it also holds the place and the boundaries of the Unraid Community Applications milestone, which has no version; since D187 (2026-12-09) that milestone's scope, decisions and plan are `unraid-ca-plan.md`'s, and since D188 (2026-12-09) the patch release `v0.6.1` that the milestone's proven container Beam defect requires is `v0.6.1-plan.md`'s.
+Authority: current. This file is the current authority for the order after `v0.7.0` (D202) and for three plans the maintainer approved and D129 records: the installer's update-check preference (`v0.8.0`'s since D169, `v0.7.0`'s before), the calendar and date selection (`v1.2.0`'s since D202, `v1.1.0`'s before), and Updates and Distribution Management (`v1.3.0`'s since D202, `v1.2.0`'s before). It holds their scope, defaults and boundaries. Since D144 (2026-11-29) it also holds the maintainer's plan for a desktop-started web UI, which D169 (2026-12-05) places in `v0.7.0`, and since D169 the scope of `v0.6.0`, Parity Sync. Since D184 (2026-12-08) it also holds the place and the boundaries of the Unraid Community Applications milestone, which has no version; since D187 (2026-12-09) that milestone's scope, decisions and plan are `unraid-ca-plan.md`'s, and since D188 (2026-12-09) the patch release `v0.6.1` that the milestone's proven container Beam defect requires is `v0.6.1-plan.md`'s.
 `current-state.md` §Roadmap boundaries places them in the roadmap. But for `v0.6.0`'s merged pull requests, nothing of them is implemented or authorized: each version and the milestone start only with their own approval, and a plan here is not a decision about anything it leaves to its investigation.
+
+## The order after `v0.7.0`
+
+The maintainer's decision of 2026-12-16 (D202), which answers open question #68. Each version starts only with its own approval, and nothing later is pulled forward.
+
+| Version | What | Its scope |
+|---|---|---|
+| `v0.7.1` | Shared notification infrastructure and Pushover | `v0.7.1-plan.md` (D202) |
+| `v0.8.0` | Installer and distribution foundations | D93, D169; §`v0.8.0` installer design: the update-check preference |
+| `v0.9.0` | Operational resilience | D103; `current-state.md` §Roadmap boundaries |
+| `v0.10.0` | Stabilization and formal 1.0 readiness | D103; `current-state.md` §Roadmap boundaries |
+| `v1.0.0` | The stable milestone | D103; `current-state.md` §Roadmap boundaries |
+| `v1.1.0` | Unassigned | None; no work is invented for it |
+| `v1.2.0` | Date-picker controls and, potentially, ConsoleCalendarGenerator's integration | §`v1.2.0` calendar and date-selection improvements (tentative) |
+| `v1.3.0` | Updates and Distribution Management | §`v1.3.0` Updates and Distribution Management (tentative) |
+
+- **What changed:** the numbers of D129's two last plans, and `v0.7.1`'s place. Their scope, defaults, consent rules and dependencies are D129's and D169's, unchanged.
+- **Other notification providers** are not planned: none unless users request it or the maintainer explicitly approves it. No list of them is kept, and none has a version.
+- **Without a version:** the public announcement (D169).
 
 ## `v0.6.0` Parity Sync
 
@@ -61,12 +80,16 @@ Part of `v0.8.0`'s installers, Installer and distribution foundations (D93; `v0.
 - **Changed later:** the same setting can be changed inside Campertron.
 - **Separate choices:** automatic downloading and automatic installation are separate choices; enabling the check enables neither.
 - **The installer investigation** (`v0.8.0`'s read-only first step) evaluates what this means for: the updater framework, signing, packaging, the update feed, portable builds, package managers, Docker, Unraid, upgrades and rollback.
-- **Not now:** no updating is implemented by this plan; the updates themselves are `v1.2.0`'s (below).
+- **Not now:** no updating is implemented by this plan; the updates themselves are `v1.3.0`'s (below; `v1.2.0`'s until D202).
 - **Also the installer design's** (D132, not part of the update-check preference): whether a background service's or an installer's account needs access to the secret files a settings transfer creates. `v0.4.0`'s design grants them to the current user alone (`v0.4.0-settings-transfer.md` §Binding Windows owner-only ACL rule); nothing more is granted before that design.
 
-## `v1.1.0` calendar and date-selection improvements
+## `v1.1.0`: unassigned
 
-Tentative scope, approved by the maintainer and recorded by D129. Not implemented.
+D202 gives this version no work, and none is invented for it. Until D202 it held the calendar and date selection, `v1.2.0`'s below.
+
+## `v1.2.0` calendar and date-selection improvements
+
+Tentative scope, approved by the maintainer and recorded by D129 as `v1.1.0`'s; `v1.2.0`'s since D202 (2026-12-16): date-picker controls and, potentially, ConsoleCalendarGenerator's integration. Not implemented.
 - **The desktop GUI:** clickable calendar and date-picker controls.
 - **The web UI:** clickable calendar and date-picker controls.
 - **The console:** its current calendar implementation (the custom live `Calendar.Lines`, `CampertronLibrary/function/Base/Calendar.cs`) replaced with the separately developed ConsoleCalendarGenerator package.
@@ -76,12 +99,12 @@ Tentative scope, approved by the maintainer and recorded by D129. Not implemente
 - **The package's review:** its API, version, licensing, dependencies and security.
 - **The console's fallback:** for redirected output, narrow terminals and terminal capabilities it does not support.
 - **When ConsoleCalendarGenerator is integrated:** only after its 2.0 package is published and verified, as a separate reviewed phase: add the package; replace the custom live `Calendar.Lines` implementation; run parity and side-by-side validation; remove the superseded custom code safely.
-- **If it is not ready:** when ConsoleCalendarGenerator is not integration-ready as `v1.1.0` begins, its integration moves to `v1.2.0`; the desktop GUI's and the web UI's calendar work does not move with it.
+- **If it is not ready:** when ConsoleCalendarGenerator is not integration-ready as `v1.2.0` begins, its integration moves to `v1.3.0`; the desktop GUI's and the web UI's calendar work does not move with it (D129's rule, by D202's numbers).
 - **Not from here:** the separate ConsoleCalendarGenerator project is never modified by Campertron's work.
 
-## `v1.2.0` Updates and Distribution Management
+## `v1.3.0` Updates and Distribution Management
 
-Tentative scope, approved by the maintainer and recorded by D129. Not implemented.
+Tentative scope, approved by the maintainer and recorded by D129 as `v1.2.0`'s; `v1.3.0`'s since D202 (2026-12-16). Not implemented.
 - **Checking:** a manual Check for updates; optional automatic checking.
 - **Consent:** automatic checking is disabled unless the user explicitly enabled it or a remembered opt-in exists (the `v0.8.0` installer's preference, above). No background network check without consent.
 - **What it shows:** release notes and the available version.

@@ -139,7 +139,7 @@ namespace CampertronUnitTests.function.Base
         public void G10sReadmePart_IsDone_InTheGates_ThePlan_TheReadinessAndTheReleaseProcedure_AndTheSiteWasOwed()
         {
             Assert.That(Context("v0.7.0-candidate-testing.md"), Does.Contain("| **the README's part done**: PR #269, approved by the maintainer's instruction of 2026-12-15 (record §HS); ")
-                .And.Contain("Since §HS G10's README part is done, and since §HT its site part is in PR #270, each with its own approval;"));
+                .And.Contain("Since §HS G10's README part is done, and its site part by PR #270 (§HT), each with its own approval;"));
             Assert.That(Context("v0.7.0-plan.md"), Does.Contain("- **The README** (§HS, PR #269): its publication-time edits (G10's README part):").And.Contain("\n- **The site** (§HT, PR #270): its update (G10's site part)"), "until §HT the plan's Not begun");
             Assert.That(Part(Context("v0.7.0-readiness.md"), "The publication"), Does.Contain("the README's publication-time edits are made (G10's README part, PR #269).\n"));
             Assert.That(Context("release-process.md"), Does.Contain("for `v0.7.0` likewise, the README alone, by PR #269, §HS)").And.Contain("For `v0.7.0` it is PR #270's, after the README's edits, with its own approval (G10, §HT):"));
@@ -152,10 +152,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHS_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D202, technical debt TD-94, open questions #69, validation records §HU, §HV and so on"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HT in `validation/`").And.Contain("A new record takes the next free label: §HU, §HV and so on; D202; R9; TD-94; #69; ER-55; business rule §53."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-94, open questions #69, validation records §HV, §HW and so on"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HU in `validation/`").And.Contain("A new record takes the next free label: §HV, §HW and so on; D203; R9; TD-94; #69; ER-55; business rule §53."));
             Assert.That(Context("task-routing.md"), Does.Contain("§HL (`v0.7.0`'s guides, `ss22`), §HS (its README edits) |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HU or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HV or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");

@@ -927,8 +927,9 @@ namespace CampertronUnitTests.function.Base
             // §HS the README is not, from §HS until §HT the site still was)
             Assert.That(PublicationTests.ChangesSinceV061UntilHQ(), Does.Contain("since §HD `site/` too, deployed and matched live (§HE)"));
             Assert.That(PublicationTests.MovedHT("§Changes on `master` since `v0.7.0`: the merges, README and site"), Does.Contain("`site/` still names `v0.6.1`, one release behind since §HQ"));
-            // since §HT the site names v0.7.0 and its merge deploys it; the deployment's record is owed to the record after §HT
-            Assert.That(Current, Does.Contain("Since §HT `site/` names `v0.7.0` too, in its four places,").And.Contain("the deployment's record is owed to the next record.").And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
+            // from §HT, whose merge deployed it, the site names v0.7.0; the deployment's record was owed until §HU, which moved the line
+            Assert.That(PublicationTests.MovedHU("§Changes on `master` since `v0.7.0`: the merges, README and site"), Does.Contain("Since §HT `site/` names `v0.7.0` too, in its four places,").And.Contain("the deployment's record is owed to the next record."));
+            Assert.That(Current, Does.Contain("`site/` names `v0.7.0` too, in its four places,").And.Contain("its merge deployed it (D87), and the live site was checked against it, file by file (§HU).").And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
             Assert.That(PublicationTests.MovedHE("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("its deployment's record is owed to the next record"));
             Assert.That(PublicationTests.MovedHD("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("`site/` (§GJ; deployed and matched live, §GK)"));
             Assert.That(PublicationTests.MovedGO("§Changes on `master` since `v0.6.0`: README and site, and Website sync"), Does.Contain("its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK)").And.Contain("PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s."));

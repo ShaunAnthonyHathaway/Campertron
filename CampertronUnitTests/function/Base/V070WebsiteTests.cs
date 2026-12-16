@@ -6,8 +6,7 @@ namespace CampertronUnitTests.function.Base
     // Record §HT and G10's site part, read as files of the repository: PR #269's completion; campertron.com's page, which names the
     // published 0.7.0 as its current release and says that the desktop app can run the web UI, in the words of the README, the guides
     // and the published notes, beside the web UI on its own; nothing of it the product doesn't do; the record's audit, hashes, links
-    // and browser checks against the page; nothing of the page's deployment called done (the merge starts it; the next record says how
-    // it went); the gates, the plan, the readiness and the procedures; the labels, the core and the text §HT moved out of it.
+    // and browser checks against the page; the page's deployment called owed until §HU, which records it as done (V071PlanTests); the gates, the plan, the readiness and the procedures; the labels, the core and the text §HT moved out of it.
     // WebsiteTests reads the rest of the page. Read-only; nothing is run, fetched or written.
     public class V070WebsiteTests
     {
@@ -169,10 +168,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheCurrentState_NamesTheSitesUpdate_ItsDeploymentOwed_AndAuthorizesNothingElse()
         {
-            string Now = Current(), Position = Part(Now, "Roadmap position");
-            Assert.That(Now, Does.Contain("\nLast verified: 2026-12-16 UTC (after the site's update for the published `v0.7.0`, §HT;").And.Contain("and the site's update (§HT): documents, tests and the site only."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **The site's update for `v0.7.0` (G10's site part; no product code):** PR #270; §HT.\n")
-                .And.Contain("PR #269's merge and its post-merge CI #620 are recorded in §HT; PR #270's merge, with its Pages deployment, is owed to the next record.")
+            // (as the current state said it from §HT until §HU, which moved each line it rewrote; V071PlanTests reads it since)
+            string Now = Current(), Position = PublicationTests.MovedHU("Roadmap position: `v0.7.0`'s gates") + "\n" + PublicationTests.MovedHU("Roadmap position: authorized now, not authorized and what is next");
+            Assert.That(PublicationTests.MovedHU("The top: Last verified") + PublicationTests.MovedHU("Repository: `master`"), Does.Contain("Last verified: 2026-12-16 UTC (after the site's update for the published `v0.7.0`, §HT;").And.Contain("and the site's update (§HT): documents, tests and the site only."));
+            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **The site's update for `v0.7.0` (G10's site part; no product code):** PR #270; §HT.\n"));
+            Assert.That(PublicationTests.MovedHU("§Changes on `master` since `v0.7.0`: the merges, README and site"), Does.Contain("PR #269's merge and its post-merge CI #620 are recorded in §HT; PR #270's merge, with its Pages deployment, is owed to the next record.")
                 .And.Contain("Since §HT `site/` names `v0.7.0` too, in its four places, and says that the desktop app can run the web UI, on this computer only unless its user chooses otherwise, beside the web UI on its own."));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review of the README's closeout): the site's update for the published `v0.7.0` with its records (G10's site part, §HT), its pull request and its merge, whose push deploys the site through `pages.yml`, and that deployment's check; then stop for Microsoft 365 Copilot's review."));
@@ -182,24 +182,25 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Name, string Text) in new[] { ("the current state", Now), ("§HT", Written()), ("the gates", Context("v0.7.0-candidate-testing.md")), ("the plan", Context("v0.7.0-plan.md")), ("the readiness", Context("v0.7.0-readiness.md")),
                 ("the release procedure", Context("release-process.md")) })
             {
-                Assert.That(V070PublicationTests.Claims(Text), Is.Empty, Name + " calls the site deployed before its merge, or a later version begun");
+                Assert.That(V070PublicationTests.Claims(Text), Is.Empty, Name + " calls `v0.7.1` implemented or a later version begun");
             }
             Assert.That(Regex.IsMatch(Now, @"\bPages (run )?#\d"), Is.False, "the current state names no Pages run");
-            Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §HT: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
+            Match Baseline = Regex.Match(PublicationTests.MovedHU("Repository: the validation baseline"), @"- The \.NET validation baseline since §HT: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
-            Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
+            Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 243, 52 and 69 classes; 9 new test methods (16 cases)"), "test-coverage's account of §HT");
+            Assert.That(Baseline.Groups[1].Value, Is.EqualTo("8,358"));
         }
 
         [Test]
-        public void G10sSitePart_IsApprovedAndMade_ItsDeploymentOwed_InTheGatesThePlanTheReadinessAndTheProcedures()
+        public void G10sSitePart_IsApprovedAndMade_InTheGatesThePlanTheReadinessAndTheProcedures()
         {
-            Assert.That(Context("v0.7.0-candidate-testing.md"), Does.Contain("**the site's part approved** by the maintainer's instruction of 2026-12-16, its update in PR #270 (record §HT); its deployment, which the merge starts, and its live check owed to the next record |\n")
-                .And.Contain("since §HT its site part is in PR #270, each with its own approval; the site's deployment is the next record's."));
-            Assert.That(Context("v0.7.0-plan.md"), Does.Contain("- **The site** (§HT, PR #270): its update (G10's site part), with its own approval: `v0.7.0` is its current release, and it says that the desktop app can run the web UI, beside the web UI on its own. Its merge deploys it; the deployment's record is the next record's. No product change.\n")
-                .And.Contain("- **The next step:** Microsoft 365 Copilot's review of the site's report (§HT). Nothing of G1 to G10 is left but the record of the site's deployment.").And.Not.Contain("- **Not begun:**"));
-            Assert.That(Part(Context("v0.7.0-readiness.md"), "The publication"), Does.Contain("- **And the site** (§HT, 2026-12-16): its update is in PR #270, with its own approval (G10's site part); of §Left for after the publication only its deployment's record remains, which the next record has.\n")
-                .And.Contain("- **Not authorized:** a change of the tag, the release, its notes, its assets or its image; `v0.7.1`'s audit; an announcement."));
-            Assert.That(Context("release-process.md"), Does.Contain("\n     For `v0.7.0` it is PR #270's, after the README's edits, with its own approval (G10, §HT): the version in the same places and the sentences on the web UI the desktop app runs; no screenshot.\n"));
+            Assert.That(Context("v0.7.0-candidate-testing.md"), Does.Contain("**the site's part done**: PR #270, approved by the maintainer's instruction of 2026-12-16 (record §HT), deployed by its merge and checked live (record §HU) |\n")
+                .And.Contain("and its site part by PR #270 (§HT), each with its own approval; the site is deployed and checked live (§HU), so every gate is closed."));
+            Assert.That(Context("v0.7.0-plan.md"), Does.Contain("- **The site** (§HT, PR #270): its update (G10's site part), with its own approval: `v0.7.0` is its current release, and it says that the desktop app can run the web UI, beside the web UI on its own. Its merge deployed it, and the live site was checked against the merged `site/`, file by file (§HU). No product change.\n")
+                .And.Contain("- **Closed:** nothing of G1 to G10 is left (§HU, 2026-12-16).").And.Not.Contain("- **Not begun:**"));
+            Assert.That(Part(Context("v0.7.0-readiness.md"), "The publication"), Does.Contain("- **And the site** (§HT, 2026-12-16): its update is PR #270, with its own approval (G10's site part); its merge deployed it, and the live site was checked (§HU).")
+                .And.Contain("- **Not authorized:** a change of the tag, the release, its notes, its assets or its image; an announcement."));
+            Assert.That(Context("release-process.md"), Does.Contain("\n     For `v0.7.0` it is PR #270's, after the README's edits, with its own approval (G10, §HT): the version in the same places and the sentences on the web UI the desktop app runs; no screenshot; deployed by its merge and checked live (§HU).\n"));
             Assert.That(Context("maintainer-procedures.md"), Does.Contain("for `v0.7.0` PR #270's, its version and the sentences on the web UI the desktop app runs, no screenshot (§HT)."));
             Assert.That(Paragraph("**Owed** [V]"), Does.Contain("with its one Pages deployment (`pages.yml`, started by the merge, never by a dispatch)").And.Contain("to the next record (§HU), with the next work and not in a pull request of their own.")
                 .And.Contain("TD-79, TD-91, TD-92 and open question #68 stay open."));
@@ -211,10 +212,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHT_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D202, technical debt TD-94, open questions #69, validation records §HU, §HV and so on"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HT in `validation/`").And.Contain("A new record takes the next free label: §HU, §HV and so on; D202; R9; TD-94; #69; ER-55; business rule §53."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-94, open questions #69, validation records §HV, §HW and so on"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HU in `validation/`").And.Contain("A new record takes the next free label: §HV, §HW and so on; D203; R9; TD-94; #69; ER-55; business rule §53."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Landing page work", StringComparison.Ordinal)), Does.Contain("§HD (the site after `v0.6.1`), §HT (after `v0.7.0`);"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HU or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HV or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");

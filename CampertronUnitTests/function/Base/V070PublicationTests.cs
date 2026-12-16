@@ -50,15 +50,15 @@ namespace CampertronUnitTests.function.Base
                 .Select(M => new[] { M.Groups[1].Value.Trim() }.Concat(M.Groups[2].Value.Split('|').Select(C => C.Trim())).ToArray()).ToList();
 
         // what no current document may claim after `v0.7.0`'s publication: the deployment of its site's update (until §HS the README's edits
-        // too, which §HS made: V070ReadmeTests; until §HT the site's, which §HT made, and whose deployment only the merge starts and the
-        // next record says: V070WebsiteTests), a later version's work,
+        // too, which §HS made: V070ReadmeTests; until §HT the site's, which §HT made, and whose deployment §HU records as done: V070WebsiteTests
+        // and V071PlanTests), a later version's work (v0.7.1's decisions and plan are made since §HU, its implementation isn't),
         // an announcement, a person's test of the published files, or a change of what is final
         private const string Not = @"(?<!\b(not|no|nothing|never|until|before|once|neither|nor)\b[^.\n]{0,60})";
         private static readonly (string What, string Pattern)[] FalseClaims =
         {
-            ("the live site names v0.7.0", Not + @"\b(live site|campertron\.com)\b[^.;|\n]{0,20}\b(now )?(names?|shows?|says?|serves?) `?v?0\.7\.0\b"),
-            ("the site's update is deployed", Not + @"(\bG10\b|\bsite's (publication-time )?(edits|update|deployment)\b( for `v0\.7\.0`)?( \(G10\))?|\b(the|its|live) (web)?site\b) (is|are|was|were|has been|have been) (now )?(done|complete|completed|merged|deployed|redeployed|live|published|checked live|verified)\b"),
-            ("a later version is begun", Not + @"`v0\.(7\.1|8\.0|9\.0)`('s (audit|scope|work))? (is|was|has been|has) (now )?(approved|authorized|begun|started|done|implemented)\b"),
+            ("the live site names another version", Not + @"\b(live site|campertron\.com)\b[^.;|\n]{0,20}\b(now )?(names?|shows?|says?|serves?) `?v?0\.(?!7\.0\b)\d+\.\d+\b"),
+            ("v0.7.1 is implemented or published", Not + @"`v0\.7\.1`('s (implementation|code|release|candidate|tag))? (is|was|has been|has) (now )?(begun|started|done|implemented|released|published|tagged|accepted)\b"),
+            ("a later version is begun", Not + @"`v0\.(8\.0|9\.0|10\.0)`('s (audit|scope|work))? (is|was|has been|has) (now )?(approved|authorized|begun|started|done|implemented)\b"),
             ("an announcement happened", Not + @"\bCampertron (was|has been|is now) (publicly )?announced\b|" + Not + @"\bpublic announcement (was|has been|is) (made|done|published)\b"),
             ("a person tested the published release", Not + @"\b(the maintainer|a person|Shaun) (tested|ran|tried) the published (release|files|programs?|image)\b"),
             ("a final artifact was changed", Not + @"\b(tag|asset|assets|notes|body|image) (was|were|has been|have been) (moved|recreated|replaced|edited|re-tagged|deleted)\b"),
@@ -74,12 +74,12 @@ namespace CampertronUnitTests.function.Base
 
         // ---- the rule the tests use ----
 
-        [TestCase("campertron.com now names `v0.7.0`.", "the live site names v0.7.0")]
-        [TestCase("The live site serves 0.7.0.", "the live site names v0.7.0")]
-        [TestCase("The site's update is live.", "the site's update is deployed")]
-        [TestCase("The site's update for `v0.7.0` was deployed.", "the site's update is deployed")]
-        [TestCase("G10 is done.", "the site's update is deployed")]
-        [TestCase("`v0.7.1`'s audit has begun.", "a later version is begun")]
+        [TestCase("campertron.com now names `v0.7.1`.", "the live site names another version")]
+        [TestCase("The live site serves 0.6.1.", "the live site names another version")]
+        [TestCase("`v0.7.1` is implemented.", "v0.7.1 is implemented or published")]
+        [TestCase("`v0.7.1`'s code has begun.", "v0.7.1 is implemented or published")]
+        [TestCase("`v0.7.1` was published.", "v0.7.1 is implemented or published")]
+        [TestCase("`v0.8.0`'s audit has begun.", "a later version is begun")]
         [TestCase("Campertron was announced.", "an announcement happened")]
         [TestCase("The maintainer tested the published release.", "a person tested the published release")]
         [TestCase("The tag was recreated.", "a final artifact was changed")]
@@ -91,7 +91,7 @@ namespace CampertronUnitTests.function.Base
         [TestCase("The README's edits for `v0.7.0` are owed (G10), each with its own approval.")]
         [TestCase("No person has tested the published files.")]
         [TestCase("It was never moved, deleted or recreated.")]
-        [TestCase("Nothing of `v0.7.1` has begun.")]
+        [TestCase("Nothing of `v0.7.1` is implemented.")]
         [TestCase("`v0.7.0` is published, and its tag is final.")]
         public void ADenial_IsNoClaim(string Sentence)
         {
@@ -221,17 +221,20 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.0`'s publication records:** PR #267; §HQ.\n"));
             Assert.That(PublicationTests.MovedHR("§Changes on `master` since `v0.7.0`: the merges"), Does.Contain("PR #266's merge is recorded in §HQ; PR #267's is owed to the next record."));
             Assert.That(Part(Now, "Changes on `master` since `v0.6.1`"), Is.EqualTo("\nUntil `v0.7.0`'s publication: this section's list moved unchanged to `history/validation/hq_v0.7.0.md` §HQ on 2026-12-15.\n"));
-            Assert.That(Position, Does.Contain("- **`v0.7.0`, the desktop-managed web interface, is published** (2026-12-15, D195 to D201, §HQ; `v0.7.0-plan.md`)").And.Contain("Its six pull requests, A to F (PR #257 to PR #262, §HG to §HL), are complete.").And.Contain("**Its gates G1 to G9 are done**"));
+            Assert.That(Position, Does.Contain("- **`v0.7.0`, the desktop-managed web interface, is published** (2026-12-15, D195 to D201, §HQ; `v0.7.0-plan.md`)").And.Contain("Its six pull requests, A to F (PR #257 to PR #262, §HG to §HL), are complete.").And.Contain("**Its gates G1 to G10 are done**"));
+            Assert.That(PublicationTests.MovedHU("Roadmap position: `v0.7.0`'s gates"), Does.StartWith("  **Its gates G1 to G9 are done**"), "until §HU");
             Assert.That(PublicationTests.MovedHR("Roadmap position: authorized now").TrimEnd('\n'), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of the completed `v0.7.0` report): these records alone (§HQ), their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
+            // (as the current state said it from §HT until §HU, which moved these lines; V071PlanTests reads them since)
+            string UntilHU = PublicationTests.MovedHU("Roadmap position: authorized now, not authorized and what is next");
+            string NotAuthorized = UntilHU.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
             foreach (string Closed in new[] { "a rerun", "another dispatch", "publication recovery", "a replaced asset", "a moved or recreated tag", "another candidate or version", "a change of the notes or the product", "a workflow change",
                 "a manual Pages run", "another deployment or a deployment's recovery", "a DNS, Cloudflare or Pages setting", "a change of `campertron-unraid`, its template or the listing", "a hosted setting or ruleset", "`v0.7.1`'s audit and an announcement" })
             {
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
             Assert.That(PublicationTests.MovedHT("Roadmap position: authorized now, not authorized and what is next"), Does.Contain("then the site's update (G10's site part), with its own approval (a site merge publishes it)"));
-            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of the site's report; then, if wanted, each with its own approval, the guides' two example versions and TD-91's and TD-92's corrections.")
+            Assert.That(UntilHU, Does.Contain("- Next: Microsoft 365 Copilot's review of the site's report; then, if wanted, each with its own approval, the guides' two example versions and TD-91's and TD-92's corrections.")
                 .And.Contain("its exact scope needs its own read-only audit and the maintainer's approval, and the order after it is open question #68's; nothing later is pulled forward."));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             foreach ((string Name, string Text) in State())
@@ -250,13 +253,13 @@ namespace CampertronUnitTests.function.Base
         {
             List<string[]> Gates = Rows(Part(Context("v0.7.0-candidate-testing.md"), "The gates, in order"), @"G\d+");
             Assert.That(Gates.Select(G => G[0]), Is.EqualTo(Enumerable.Range(1, 10).Select(I => $"G{I}")));
-            Assert.That(Gates[0][2], Does.EndWith("the publication's before its records, §HQ's before TD-93's correction, §HR's before the README's edits (the instructions of 2026-12-15) and §HS's before the site's update (the instruction of 2026-12-16); §HT's report pending, as far as the records show"));
+            Assert.That(Gates[0][2], Does.EndWith("the publication's before its records, §HQ's before TD-93's correction, §HR's before the README's edits (the instructions of 2026-12-15) and §HS's before the site's update (the instruction of 2026-12-16); since then the maintainer's next instructions followed the site's report, for the read-only audit and `v0.7.1`'s PR 1 (2026-12-16, §HU)"));
             Assert.That(Gates[6][2], Does.StartWith("**passed**: Release dry run #254 (49570145845) on `d3a5d87`").And.EndWith("(record §HQ)"));
             Assert.That(Gates[7][2], Does.StartWith("**done**: the tag object `e92cb024…` on `d3a5d87`, pushed once on 2026-12-15 at 16:12:37 UTC; Release run #255 (" + RunId + ") published it at its attempt 4"));
             Assert.That(Gates[8][2], Is.EqualTo("**done**: verified on 2026-12-15 (record §HQ)"));
-            Assert.That(Gates[9][2], Does.EndWith("its deployment, which the merge starts, and its live check owed to the next record"));
+            Assert.That(Gates[9][2], Does.EndWith("**the site's part done**: PR #270, approved by the maintainer's instruction of 2026-12-16 (record §HT), deployed by its merge and checked live (record §HU)"));
             Assert.That(Part(Context("v0.7.0-plan.md"), "Where it stands"), Does.Contain("- **The publication** (§HQ): the pre-tag dry run #254 on `d3a5d87`").And.Contain("`v0.7.0` is final: a fix is a new version.")
-                .And.Contain("- **The site** (§HT, PR #270): its update (G10's site part), with its own approval:").And.Contain("Nothing of G1 to G10 is left but the record of the site's deployment."));
+                .And.Contain("- **The site** (§HT, PR #270): its update (G10's site part), with its own approval:").And.Contain("- **Closed:** nothing of G1 to G10 is left (§HU, 2026-12-16)."));
             string Readiness = Context("v0.7.0-readiness.md");
             Assert.That(Regex.Match(Readiness, @"(?m)^## (.+)$").Groups[1].Value, Is.EqualTo("The publication"), "read first");
             Assert.That(Part(Readiness, "The publication"), Does.Contain("**Classification: published and verified.**").And.Contain("- **Not authorized:** a change of the tag, the release, its notes, its assets or its image;"));
@@ -269,20 +272,23 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheRoadmap_IsUnchanged_AndQuestion68StaysOpen()
+        public void TheRoadmap_WasUnchangedByThePublication_AndQuestion68StayedOpenUntilD202()
         {
-            string Question = Context("open-questions.md");
+            // (§HQ changed neither; D202 decided both on 2026-12-16, §HU: the question's record is in the history file, below its answer, and
+            // the roadmap's lines as they were are in §HU: V071PlanTests reads what they say since)
+            string Question = Context("history/open-questions.md");
             Question = Question[Question.IndexOf("\n### #68\n", StringComparison.Ordinal)..];
             Assert.That(Question, Does.Contain("Which roadmap after `v0.7.0` is current? **Open;").And.Contain("(2026-12-15, §HQ) names the same order again: `v0.7.1`, expanded notification providers, proposed next")
                 .And.Contain("so nothing recorded changed.").And.Contain("until then the documents keep D169's and D129's."));
-            string Boundaries = Part(Current(), "Roadmap boundaries");
-            int[] Order = new[] { "  `v0.7.0` Desktop-managed Web interface", "  `v0.8.0` Installer and distribution foundations", "  `v0.9.0` Operational resilience", "  `v0.10.0` Stabilization and formal 1.0 readiness", "`v1.1.0` calendar and date selection", "`v1.2.0` Updates and Distribution Management" }
+            string Boundaries = Part(Current(), "Roadmap boundaries"), Former = PublicationTests.MovedHU("Roadmap boundaries: the announcement, after `v1.0.0` and the other notification providers");
+            int[] Order = new[] { "  `v0.7.0` Desktop-managed Web interface", "  `v0.8.0` Installer and distribution foundations", "  `v0.9.0` Operational resilience", "  `v0.10.0` Stabilization and formal 1.0 readiness" }
                 .Select(V => Boundaries.IndexOf(V, StringComparison.Ordinal)).ToArray();
-            Assert.That(Order, Is.Ordered.And.All.GreaterThan(0), "the recorded order (D169, D129)");
-            Assert.That(Boundaries, Does.Contain("Other notification providers").And.Contain("no version assigned (D169)").And.Not.Contain("v0.7.1"));
-            Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D202").And.Not.Contain("| D202 |"), "no decision was made");
+            Assert.That(Order, Is.Ordered.And.All.GreaterThan(0), "the recorded order (D169), which D202 kept");
+            Assert.That(new[] { "`v1.1.0` calendar and date selection", "`v1.2.0` Updates and Distribution Management" }.Select(V => Former.IndexOf(V, StringComparison.Ordinal)), Is.Ordered.And.All.GreaterThan(0), "D129's numbers until D202");
+            Assert.That(Former, Does.Contain("Other notification providers").And.Contain("no version assigned (D169)").And.Not.Contain("v0.7.1"));
+            Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D203").And.Not.Contain("| D203 |"), "D202, §HU's, is the one after D201");
             Assert.That(Context("technical-debt.md"), Does.Not.Contain("\n| TD-94 |").And.Contain("**After `v0.7.0`'s publication** [V] (2026-12-15, §HQ): no occurrence"));
-            Assert.That(Question, Does.Not.Contain("#69"));
+            Assert.That(Context("open-questions.md"), Does.Not.Contain("| #69 |"));
         }
 
         // ---- the labels and the core ----
@@ -291,15 +297,15 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHQ_AndTheNextFreeLabels()
         {
             Assert.That(Context("README.md"), Does.Contain("| `v0.7.0`, the desktop-managed web interface (D195; published): the decisions M1 to M7").And.Contain("its pre-tag dry run, its tag and its publication (§HQ); its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) |")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HU, §HV and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation;"));
+                .And.Contain("New records take the next free label: decisions D203, technical debt TD-94, open questions #69, validation records §HV, §HW and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation;"));
             string Table = Context("task-routing.md");
             Assert.That(Table, Does.Contain("§HO (the notes, D201), §HQ (dry run #254, the tag, the publication);").And.Contain("the last release's record (§HQ for `v0.7.0`, with §HN, §HO and `v0.7.0-readiness.md`; §HB for `v0.6.1`;")
                 .And.Contain("§HB (`v0.6.1`), §HQ (`v0.7.0`); history/releases").And.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) |"));
             string History = Context("history/README.md");
-            Assert.That(History, Does.Contain("§BA to §HT in `validation/`").And.Contain("A new record takes the next free label: §HU, §HV and so on; D202; R9; TD-94; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HU in `validation/`").And.Contain("A new record takes the next free label: §HV, §HW and so on; D203; R9; TD-94; #69; ER-55; business rule §53.")
                 .And.Contain("| §HI to §HP | `validation/hi_v0.7.0.md` (§Validation record index) |").And.Contain("| §HQ and after it | `validation/hq_v0.7.0.md` (§Validation record index) |")
                 .And.Contain("starts a new file, `validation/hq_v0.7.0.md`, named for the version it closes; §HI to §HP stay in `hi_v0.7.0.md`."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HU or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HV or later"));
         }
 
         [Test]
