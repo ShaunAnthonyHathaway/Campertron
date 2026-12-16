@@ -135,7 +135,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Checked and kept: the title and the metadata (no version)").And.Contain("The site does not show `ss20`.")
                 .And.Contain("Nothing claims a send from a container (the published notes: not tried by hand)").And.Contain("nothing encourages forwarding Beam through a router."));
             string Corrections = Paragraph("**C. The corrections** [V]");
-            string Page = Read("site", "index.html");
+            // (from §HD until §HT the site's page; since §HT v0.7.0's update has changed it, and WebsiteTests rebuilds v0.6.1's from it)
+            string Page = WebsiteTests.PageOfV061();
+            byte[] Bytes = System.Text.Encoding.UTF8.GetBytes(Page);
             foreach ((string Before, string After) in WebsiteTests.SentencesOfTheUpdate)
             {
                 Assert.That(Page, Does.Contain(After), "the page has the sentence");
@@ -146,7 +148,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("The published notes name the server's system, Unraid, a Linux-based one; the site says \"a Linux server\" because its rules never name Unraid")
                 .And.Contain("never `/releases/latest`").And.Contain("`" + Release + "`"));
             // the page's identity as the record gives it, and the commit's tree of site/
-            Assert.That(Corrections, Does.Contain("`" + Hash(File.ReadAllBytes(DocumentationTests.Repo("site", "index.html"))) + "`").And.Contain("`" + GitBlob(File.ReadAllBytes(DocumentationTests.Repo("site", "index.html"))) + "`")
+            Assert.That(Corrections, Does.Contain("`" + Hash(Bytes) + "`").And.Contain("`" + GitBlob(Bytes) + "`")
                 .And.Contain("tree `8b6b6e109f65539a2e965dbf0b276933d9a2d94b`").And.Contain("(`62dd1170…`), which `WebsiteTests` checks."));
             // the published notes' sentence the site follows, and the receive the release checks make in the images only
             Assert.That(Read(".github", "release-notes", "v0.6.1.md"), Does.Contain("received settings by Beam from another computer into a test container on an Unraid server"));
@@ -261,7 +263,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Part(Read("docs", "ai-context", "v0.6.1-readiness.md"), "The publication"), Does.Contain("  Since §HD (2026-12-12) the site's update is approved and made (G10's site part): the site names the published `v0.6.1`, its Docker card the Beam port to publish only to receive, and its copies of `ss14`, `ss18` and `ss21` are the README's; its merge's Pages deployment and its verification are owed to the next record. G11 to G15 stay not authorized."));
             Assert.That(Read("docs", "ai-context", "v0.6.1-plan.md"), Does.Contain("  Since §HD the site's update is made (G10's site part, with the maintainer's approval), its Pages deployment owed to the next record; then Microsoft 365 Copilot's review, then the template's Beam receive port (G11), with its own approval.")
                 .And.Contain("Since §HD the site's update is made too: the site names the published `v0.6.1`, and its Docker card names the web UI's port and the Beam port to publish to receive; its deployment is owed to the next record."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("for `v0.6.1` PR #254's, its version, three sentences (the Docker card's ports, Beam's evidence in a container, the release checks' sign-in) and its copies of `ss14`, `ss18` and `ss21` (§HD).")
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("for `v0.6.1` PR #254's, its version, three sentences (the Docker card's ports, Beam's evidence in a container, the release checks' sign-in) and its copies of `ss14`, `ss18` and `ss21` (§HD);")
                 .And.Contain("since §HD the site's copies are the README's recaptures byte for byte again (D87, D170)."));
         }
 
@@ -273,13 +275,13 @@ namespace CampertronUnitTests.function.Base
             string Router = DocumentationTests.Router();
             // (§HD's authority row and line of labels, which since §HE say §HE, read where §HE keeps them)
             Assert.That(PublicationTests.MovedHE("Authority map: `v0.6.1`"), Does.Contain("D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it; its evidence: records §GM to §HD |"));
-            Assert.That(Router, Does.Contain("§GJ (the site after `v0.6.0`: its version and its copy of `ss18`), §HD (the site after `v0.6.1`); test-coverage (`WebsiteTests`)"));
+            Assert.That(Router, Does.Contain("§GJ (the site after `v0.6.0`: its version and its copy of `ss18`), §HD (the site after `v0.6.1`), §HT (after `v0.7.0`); test-coverage (`WebsiteTests`)"));
             Assert.That(PublicationTests.MovedHE("The router's maintenance: the next labels"), Does.Contain("validation records §HE, §HF and so on (in `history/validation/hb_v0.6.1.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (from §HD until §HE the labels ended at §HD, §HE the next; since §HE: V061SiteDeploymentTests)
             Assert.That(History, Does.Contain("| §HD, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HD (PR #253's completion, and the site's update for the published `v0.6.1`, 2026-12-12) follows §HC; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HT or later"), "since §HE; from §HD until it §HE");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HU or later"), "since §HE; from §HD until it §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D202 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-94 |"), "no new item");

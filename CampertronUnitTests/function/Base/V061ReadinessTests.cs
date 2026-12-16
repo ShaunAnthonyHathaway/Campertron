@@ -176,13 +176,14 @@ namespace CampertronUnitTests.function.Base
             // nowhere until its own update for it (§HD), and since it names it only as the published release in its four places
             // (from §HC until §HS the README named it in its note and its Docker command, which name 0.7.0 since: V070ReadmeTests)
             Assert.That(Regex.Matches(Read("README.md"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.Empty, "the README names 0.6.1 nowhere any more");
-            Assert.That(Regex.Matches(Read("site", "index.html"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
+            Assert.That(Read("site", "index.html"), Does.Not.Contain("0.6.1"), "since §HT the site names 0.7.0 only: V070WebsiteTests");
+            Assert.That(Regex.Matches(WebsiteTests.PageOfV061(), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
             {
                 "<p class=\"release\">Current release: <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">Campertron 0.6.1</a></p>",
                 "<a class=\"button button-primary\" href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">Download Campertron 0.6.1</a>",
                 "<p>Open the <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class=\"nowrap\">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>",
                 "<a class=\"button button-primary\" href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">Download Campertron 0.6.1</a>",
-            }), "since §HD the site names 0.6.1 only as the published release, in its four places");
+            }), "from §HD until §HT the site named 0.6.1 only as the published release, in its four places");
             foreach (string Guide in Directory.EnumerateFiles(Path.Combine(Root, "docs"), "*.md"))
             {
                 List<string> Lines = Regex.Matches(File.ReadAllText(Guide), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()).ToList();
@@ -349,7 +350,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGT("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates, automated validation and personal tests: a plan) and `v0.6.1-readiness.md`;"));
             string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md` (records §GM to §HE); `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
-                .And.Contain("validation records §HT, §HU and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file; since §HG after §HG; since §HJ after §HJ; since §HK after §HK; since §HL after §HL; since §HM after §HM; since §HO after §HO, the row shorter");
+                .And.Contain("validation records §HU, §HV and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file; since §HG after §HG; since §HJ after §HJ; since §HK after §HK; since §HL after §HL; since §HM after §HM; since §HO after §HO, the row shorter");
             // (from §GX until §HM the release operation's route named v0.6.1's documents, moved unchanged to §HM; since §HM v0.7.0's, v0.6.1's among the earlier ones)
             Assert.That(PublicationTests.MovedHM("The router's routes: release notes and release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidates #242's and #245's validation, #242's personal tests) and `v0.6.1-readiness.md`;"));
             Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;"), "until §GX");

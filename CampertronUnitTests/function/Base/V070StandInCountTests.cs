@@ -174,10 +174,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHR_AndItHoldsTheTextItMoved()
         {
-            Assert.That(Context("README.md"), Does.Contain("technical debt TD-94, open questions #69, validation records §HT, §HU and so on").And.Contain("`technical-debt.md` (TD-01 to TD-93;"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HS in `validation/`").And.Contain("A new record takes the next free label: §HT, §HU and so on; D202; R9; TD-94; #69; ER-55; business rule §53."));
+            Assert.That(Context("README.md"), Does.Contain("technical debt TD-94, open questions #69, validation records §HU, §HV and so on").And.Contain("`technical-debt.md` (TD-01 to TD-93;"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HT in `validation/`").And.Contain("A new record takes the next free label: §HU, §HV and so on; D202; R9; TD-94; #69; ER-55; business rule §53."));
             Assert.That(Context("task-routing.md"), Does.Contain("§GY (TD-90, a Beam test's timing), §HR (TD-93, a GUI test's stand-in server) |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HT or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HU or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§HR holds five blocks of the current state and two of the router");
