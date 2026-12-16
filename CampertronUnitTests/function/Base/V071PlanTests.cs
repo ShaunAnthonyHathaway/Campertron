@@ -372,12 +372,12 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHUAndD202_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-96, open questions #69, validation records §HX, §HY and so on").And.Contain("(the index of D1 to D202 and R1 to R8;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-96, open questions #69, validation records §HY, §HZ and so on").And.Contain("(the index of D1 to D202 and R1 to R8;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202; PR 1, its decisions and plan; PR 2, the shared infrastructure):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HW in `validation/`").And.Contain("A new record takes the next free label: §HX, §HY and so on; D203; R9; TD-96; #69; ER-55; business rule §53."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HX in `validation/`").And.Contain("A new record takes the next free label: §HY, §HZ and so on; D203; R9; TD-96; #69; ER-55; business rule §53."));
             string Route = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal));
             Assert.That(Route, Does.Contain("| `v0.7.1-plan.md` (complete); current-state (§Roadmap position);").And.Contain("ER-33, ER-34,").And.Contain("ER-46, ER-47,"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HX or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HY or later"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("v0.7.1").And.Not.Contain("D202"), "the instructions gain nothing from a plan");
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");

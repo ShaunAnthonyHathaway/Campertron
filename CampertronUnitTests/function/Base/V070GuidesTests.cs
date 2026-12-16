@@ -326,13 +326,13 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("`technical-debt.md` (TD-01 to TD-95;")
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
                 .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201; ER-06, ER-28, ER-36,")
-                .And.Contain("New records take the next free label: decisions D203, technical debt TD-96, open questions #69, validation records §HX, §HY and so on (in `history/validation/hq_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D203, technical debt TD-96, open questions #69, validation records §HY, §HZ and so on (in `history/validation/hq_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HW in `validation/`").And.Contain("TD-01 to TD-95;")
-                .And.Contain("A new record takes the next free label: §HX, §HY and so on; D203; R9; TD-96; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HX in `validation/`").And.Contain("TD-01 to TD-95;")
+                .And.Contain("A new record takes the next free label: §HY, §HZ and so on; D203; R9; TD-96; #69; ER-55; business rule §53.")
                 .And.Contain("| TD-01 to TD-95 |")
                 .And.Contain("§HL (PR #261's completion, and `v0.7.0`'s PR F, the user guides and the Web interface card's screenshot, 2026-12-14) follows §HK in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HX or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HY or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D203 |"), "no new decision: PR F changes no behavior");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HL"), "PR F adds nothing to CLAUDE.md");

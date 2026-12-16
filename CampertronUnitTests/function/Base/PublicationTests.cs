@@ -243,6 +243,10 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHW() => Record("hq_v0.7.0.md", "HW");
         internal static string MovedHW(string Title) => Moved(RecordHW(), "§HW", Title);
 
+        // PR #273's completion and TD-94's correction, one time limit for a notification's whole request (§HX)
+        internal static string RecordHX() => Record("hq_v0.7.0.md", "HX");
+        internal static string MovedHX(string Title) => Moved(RecordHX(), "§HX", Title);
+
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
 
@@ -781,8 +785,10 @@ namespace CampertronUnitTests.function.Base
             // table's move, moved to §HQ; from §HQ until §HR v0.7.0's publication records,
             // moved to §HR; from §HR until §HS a GUI test's correction, TD-93, moved to §HS; from §HS until §HT the README's edits for v0.7.0,
             // moved to §HT; from §HT until §HU the site's update for v0.7.0, moved to §HU; from §HU until §HV v0.7.1's PR 1, its decisions and plan, moved to §HV: V071PlanTests; from §HV until §HW its PR 2, the shared
-            // notification infrastructure, moved to §HW: V071InfrastructureTests; since §HW a web test's correction, TD-95: V071PageFocusTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR 2): the correction of the web test's race that failed post-merge CI #626 (TD-95, a test alone), its regression test and its records (§HW), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // notification infrastructure, moved to §HW: V071InfrastructureTests; from §HW until §HX a web test's correction, TD-95,
+            // moved to §HX: V071PageFocusTests; since §HX TD-94's correction: V071TimeLimitTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR #273): TD-94's correction, one time limit and a cancellation for a notification's whole HTTP request, its tests and its records (§HX), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHX("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR 2): the correction of the web test's race that failed post-merge CI #626 (TD-95, a test alone), its regression test and its records (§HW), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHW("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR 1): `v0.7.1`'s PR 2, the shared notification infrastructure with email's and ntfy's behavior unchanged, its tests and its records (D202, §HV), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHV("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review of the read-only audit): `v0.7.1`'s PR 1, its decisions, the roadmap's reconciliation, its plan and their records (D202, §HU), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHU("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review of the README's closeout): the site's update for the published `v0.7.0` with its records (G10's site part, §HT), its pull request and its merge, whose push deploys the site through `pages.yml`, and that deployment's check").And.Contain("; then stop for Microsoft 365 Copilot's review."));
