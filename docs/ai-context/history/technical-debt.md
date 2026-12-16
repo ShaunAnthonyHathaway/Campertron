@@ -695,3 +695,14 @@ Evidence: §FW; Release dry run #221's log and artifacts (kept outside the repos
   No product defect: the desktop GUI's smoke test and its hosted web UI are unchanged and did what the test asks. Not TD-79, and not the cause of TD-88, TD-89 or TD-90. CI #616 was not rerun.
 
 **Disposition:** resolved (§HR, 2026-12-15; tests only, PR #268, the branch `tests/td93-stand-in-answer-count`): the stand-in counts before it sends, so whoever has an answer finds it counted; every assertion, line and count stays as it was, and nothing waits. Three regression tests (ten cases) hold that moment and show that a missing answer is still seen. Its resolution rests on the order and on the held test, not on a number of passing runs; the pull request's own checks and its post-merge CI are owed to the next record.
+
+## Found by PR #272's post-merge CI #626 (2026-12-16, §HW)
+
+### TD-95
+**Issue:** **A web test scrolled before the page had placed its own focus.** Post-merge CI #626 (49840402984, `push`, on `782fc5d`, PR #272's merge, attempt 1) failed its required job (153572150405) in one web test, `CampertronWebTests.TransferBrowserTests.TheTransferPage_FitsNarrowAndWide_AndALongListAndPreviewScroll(1280,800)`: "Apply is reached by scrolling, never cut off", "Expected: True", "But was: False".
+
+**Evidence, severity and disposition:** [V] by the source: each step of the transfer page marks its heading with `autofocus`, which Chrome applies after the load, and a focused heading is brought into view. The test asked Chrome to scroll to Apply once the page had loaded, without waiting for that focus, so the focus could come after the scroll and take the page back to its top. The class's other steps have waited for it since `c57a725` (CI #421, §EK); this one did not.
+  [V] With the scroll made before Chrome's own focus, every controlled run failed with CI #626's message; with the scroll made after it, every one passed (record §HW). [I] CI #626 met that order by chance; it was not observed there. Release dry run #184 failed the same case once (§EV); that it was the same order is likely, and not proven.
+  No product defect: a page whose heading takes the focus when it opens is what the transfer page is meant to be, and a person scrolls after it. PR #272 changed neither the page nor the test. CI #626 was not rerun.
+
+**Disposition:** resolved (§HW, 2026-12-16; tests only, PR #273, the branch `tests/td95-transfer-focus-wait`): the test waits for the page's focus, bounded, with the class's own `Focused`, and then scrolls. No assertion is gone or weaker, and nothing sleeps or tries again. A regression test holds the focus back until it is asked for, so the former order fails every time. Its resolution rests on that order and on the held test, not on a number of passing runs; the pull request's own checks and its post-merge CI are owed to the next record.
