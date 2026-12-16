@@ -166,6 +166,8 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHR() => Record("hq_v0.7.0.md", "HR");
         // PR #268's completion, and the README's publication-time edits for v0.7.0 (§HS, G10's README part)
         internal static string RecordHS() => Record("hq_v0.7.0.md", "HS");
+        // PR #269's completion, and the site's update for v0.7.0 (§HT, G10's site part)
+        internal static string RecordHT() => Record("hq_v0.7.0.md", "HT");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -229,6 +231,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHQ(string Title) => Moved(RecordHQ(), "§HQ", Title);
         internal static string MovedHR(string Title) => Moved(RecordHR(), "§HR", Title);
         internal static string MovedHS(string Title) => Moved(RecordHS(), "§HS", Title);
+        internal static string MovedHT(string Title) => Moved(RecordHT(), "§HT", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -612,13 +615,13 @@ namespace CampertronUnitTests.function.Base
         // ---- the website ----
 
         [Test]
-        public void TheSite_NamesV061_AndItsEarlierUpdatesAreDeployed_WithOnlyTheUnraidMilestonesRecordsAuthorized()
+        public void TheSite_NamesV070_AndItsEarlierUpdatesAreDeployed_WithOnlyTheUnraidMilestonesRecordsAuthorized()
         {
             // D170: the site names the current published release and no other version (an address such as 127.0.0.1 is none);
-            // since §HD v0.6.1, after v0.6.0 (§GJ), v0.5.0 (§FZ) and v0.4.0 (§FN); WebsiteTests reads where it names it
+            // since §HT v0.7.0, after v0.6.1 (§HD), v0.6.0 (§GJ), v0.5.0 (§FZ) and v0.4.0 (§FN); WebsiteTests reads where it names it
             List<string> Versions = Matches(SiteTexts().Select(T => (T.Name, Regex.Replace(T.Text, @"\b\d{1,3}(\.\d{1,3}){3}\b", " "))), @"\bv?\d+\.\d+\.\d+\b|\bversion \d", Loose);
-            Assert.That(Versions.Where(V => !V.EndsWith(": 0.6.1", StringComparison.Ordinal) && !V.EndsWith(": v0.6.1", StringComparison.Ordinal)), Is.Empty,
-                "the site names no version but 0.6.1 (D170):\n" + string.Join("\n", Versions));
+            Assert.That(Versions.Where(V => !V.EndsWith(": 0.7.0", StringComparison.Ordinal) && !V.EndsWith(": v0.7.0", StringComparison.Ordinal)), Is.Empty,
+                "the site names no version but 0.7.0 (D170):\n" + string.Join("\n", Versions));
             Assert.That(Versions, Is.Not.Empty, "the site names the release it was written for");
             // the list of the changes between v0.5.0 and v0.6.0, as the current state kept it until the publication, moved to §GG:
             // since §GA the site's deployment is recorded; since §GE v0.6.0's PR 4 has its identities and the candidate's records
@@ -759,8 +762,10 @@ namespace CampertronUnitTests.function.Base
             // screenshots, moved to §HM; from §HM until §HN v0.7.0's release readiness, moved to §HN; from §HN until §HO candidate #253's
             // acceptance records, moved to §HO; from §HO until §HP v0.7.0's curated notes, moved to §HP; from §HP until §HQ the routing
             // table's move, moved to §HQ; from §HQ until §HR v0.7.0's publication records,
-            // moved to §HR; from §HR until §HS a GUI test's correction, TD-93, moved to §HS; since §HS the README's edits for v0.7.0: V070ReadmeTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of TD-93's correction): the README's publication-time edits for `v0.7.0` and their records alone (G10's README part, §HS), their pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // moved to §HR; from §HR until §HS a GUI test's correction, TD-93, moved to §HS; from §HS until §HT the README's edits for v0.7.0,
+            // moved to §HT; since §HT the site's update for v0.7.0: V070WebsiteTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review of the README's closeout): the site's update for the published `v0.7.0` with its records (G10's site part, §HT), its pull request and its merge, whose push deploys the site through `pages.yml`, and that deployment's check").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHT("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of TD-93's correction): the README's publication-time edits for `v0.7.0` and their records alone (G10's README part, §HS), their pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHS("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of PR #267's report and of CI #616): TD-93's correction alone, a GUI test with its regression tests and records (§HR), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHR("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of the completed `v0.7.0` report): these records alone (§HQ), their pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHQ("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of G6's report): the routing table's move out of the core, its checks, tests and records (§HP)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -789,7 +794,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(MovedGV("Roadmap position: authorized now"), Does.Contain("this correction's pull request alone (the interactive console's one current screen,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             // (until §HA, moved unchanged there; from §HA until §HB one dispatch authorized and the closed list shorter, moved unchanged to §HB)
             string NotAuthorized = DocumentationTests.Sentences(MovedHB("Roadmap position: authorized now, not authorized and next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
-            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the site's update or a deployment (G10's site part), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "since §HS G10's site part first");
+            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,").And.Contain("a manual Pages run, another deployment or a deployment's recovery, a DNS, Cloudflare or Pages setting,"), "since §HT the site's one deployment, by its merge, is authorized");
+            Assert.That(DocumentationTests.Sentences(MovedHT("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the site's update or a deployment (G10's site part), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "from §HS until §HT G10's site part first");
             Assert.That(DocumentationTests.Sentences(MovedHS("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the README's or the site's edits or a deployment (G10), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "from §HQ until §HS G10 whole");
             Assert.That(DocumentationTests.Sentences(MovedHQ("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the pre-tag dry run (G7), the tag (G8), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "since §HB; from §HM until §HN the candidate first; from §HN until §HO G6, G7 and G8 first; from §HO until §HQ G7 and G8");
             Assert.That(DocumentationTests.Sentences(MovedHO("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the curated notes' fragment (G6), the pre-tag dry run (G7), the tag (G8), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "from §HN until §HO");
@@ -1027,12 +1033,13 @@ namespace CampertronUnitTests.function.Base
                 "D183 and D184, since §GE D185, since §GF D186, since §GL D187, since §GM D188, since §GQ D189, since §GT D190, since §GU D191, since §GV D192, since §HA D193, since §HF D194, since §HG D195, and no decision after them");
             // and nothing a user reads, nor the site, announces the release or names its internal name; since the README's edits
             // (§GH) a user's text names v0.6.0 only as the published release (V060ReadinessTests reads where), and since its own
-            // update (§GJ) the site too, in its four places only (WebsiteTests reads them)
+            // update (§GJ) the site too, in its four places only (WebsiteTests reads them); since §HT the site names 0.7.0 there
             List<string> Announced = Matches(UserTexts().Where(T => !T.Name.StartsWith(".github/", StringComparison.Ordinal)).Concat(SiteTexts()),
                 @"\bannounc(e|es|ed|ing|ement)\b[^.\n]*\b(0\.[56]|release|version)\b|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b|\bParity Sync\b");
             Assert.That(Announced, Is.Empty, string.Join("\n", Announced));
-            List<string> SiteV060 = Matches(SiteTexts(), @"\bv?0\.6(\.0)?\b");
-            Assert.That(SiteV060, Has.Count.EqualTo(7).And.All.StartWith("site/index.html: "), "the site names 0.6.0 only in its page: four links and three labels");
+            // (the icon's drawing has an opacity of 0.7)
+            List<string> Named = Matches(SiteTexts().Where(T => !T.Name.EndsWith(".svg", StringComparison.Ordinal)), @"\bv?0\.[67](\.\d+)?\b");
+            Assert.That(Named, Has.Count.EqualTo(7).And.All.Match(@"^site/index\.html: v?0\.7\.0$"), "the site names its release only in its page: four links and three labels");
         }
 
         // ---- v0.5.0's PR 2, bounded monitoring requests (D172, record §FP) ----

@@ -6,7 +6,7 @@ using CampertronLibrary.function.Base;
 namespace CampertronUnitTests.function.Base
 {
     // The campertron.com landing page (site/) after v0.4.0's publication (D170, record §FN), since §FZ after v0.5.0's, since §GJ
-    // after v0.6.0's and since §HD after v0.6.1's, read as files of the repository.
+    // after v0.6.0's, since §HD after v0.6.1's and since §HT after v0.7.0's, read as files of the repository.
     // What is checked is what a visitor would be misled by, not how the page is laid out: the current release and its stable
     // links, each interface as the product has it, consecutive stays in the product's words, Beam as it is and as far as it was
     // tested, the receiving computer's firewall without a firewall turned off, the web UI's network facts, no signature,
@@ -19,13 +19,15 @@ namespace CampertronUnitTests.function.Base
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
         private const string Repository = "https://github.com/ShaunAnthonyHathaway/Campertron";
-        // the release the site describes: v0.6.1 since its own, separately approved update (§HD; D87, D170), before it v0.6.0
-        // (§GJ), whose page is the one this page differs from only by the version and three sentences, v0.5.0 (§FZ) and v0.4.0 (§FN)
-        private const string PublishedVersion = "0.6.1";
-        private const string EarlierVersion = "0.6.0";
+        // the release the site describes: v0.7.0 since its own, separately approved update (§HT; D87, D170), before it v0.6.1
+        // (§HD), whose page is the one this page differs from only by the version and the sentences on the web UI the desktop app
+        // runs, v0.6.0 (§GJ), v0.5.0 (§FZ) and v0.4.0 (§FN)
+        private const string PublishedVersion = "0.7.0";
+        private const string EarlierVersion = "0.6.1";
         private const string Release = Repository + "/releases/tag/v" + PublishedVersion;
         // v0.6.0's release page, which the site named from §GJ to §HD and §GJ and §GK record
-        private const string V060Release = Repository + "/releases/tag/v" + EarlierVersion;
+        private const string V060Version = "0.6.0";
+        private const string V060Release = Repository + "/releases/tag/v" + V060Version;
         private const string Releases = Repository + "/releases";
         private const string Documents = Repository + "/blob/master/";
         private const string Site_ = "https://campertron.com/";
@@ -144,8 +146,11 @@ namespace CampertronUnitTests.function.Base
             Assert.That(VersionsIn("v0.5.0-beta.1"), Does.Contain("0.5.0"));
         }
 
-        // ---- the site's update for the published v0.6.1 (record §HD; before it v0.6.0's, §GJ, and v0.5.0's, §FZ) ----
+        // ---- the site's update for the published v0.7.0 (record §HT; before it v0.6.1's, §HD, v0.6.0's, §GJ, and v0.5.0's, §FZ) ----
 
+        // site/index.html as v0.6.1's update made it and Pages run #6 deployed it (§HD, §HE); the update for v0.7.0 changed the page's
+        // version and the sentences of SentencesOfV070sUpdate, nothing else: no image, no other file of site/
+        private const string V061PageSha256 = "df25d7212c27eed3f582b920e017fbc95ba44760551eb59adaeb2347ce853993";
         // site/index.html as v0.6.0's update made it and Pages run #5 deployed it (§GJ, §GK); the update for v0.6.1 changed the
         // page's version, the three sentences below and the site's copies of ss14, ss18 and ss21, nothing else (the update for
         // v0.6.0 changed the version and ss18; the update for v0.5.0 the version only)
@@ -177,6 +182,47 @@ namespace CampertronUnitTests.function.Base
             ("check their answers and stop them; they don't sign in, search or send notifications there.",
              "check their answers and stop them; they don't search or send notifications there, and they sign in only in the container images, to receive by Beam."),
         };
+        // what the update for v0.7.0 changed, each as the page had it and as it has it: the desktop app can run the web UI itself
+        // (D195 to D198), so the two cards, the firewall note's program, the setup code's place, the two ways it listens and what
+        // monitors only while it is open say both ways to run it; V070WebsiteTests reads them against the guides and the notes
+        internal static readonly (string Before, string After)[] SentencesOfV070sUpdate =
+        {
+            ("and export, import or beam your settings. It follows your system's light or dark theme, or the one you choose.</p>",
+             "and export, import or beam your settings. It can run the web UI too: under <strong>Settings &gt; System &gt; Web interface</strong>, select <strong>Start</strong>, and your default browser opens it. It follows your system's light or dark theme, or the one you choose.</p>"),
+            (@"<p><code>CampertronConsole</code> with <code class=""nowrap"">--web</code> on a computer or server that stays on, used from a browser on your home network. You sign in",
+             @"<p>Campertron in your browser. Start it from the desktop app: it shares the app's Monitoring, and closing the app stops it. Or run it on its own, without the desktop app: <code>CampertronConsole</code> with <code class=""nowrap"">--web</code> on a computer or server that stays on, used from your home network. You sign in"),
+            ("The web UI runs inside <code>CampertronConsole.exe</code>, so it generally uses the console's answer when it is the same file in the same folder.</li>",
+             "Started on its own, the web UI runs inside <code>CampertronConsole.exe</code>, so it generally uses the console's answer when it is the same file in the same folder; started from the desktop app, it uses <code>CampertronGUI.exe</code>'s.</li>"),
+            ("The first start writes a one-time setup code to its output; you enter it in the browser and choose the password.</li>",
+             "The first start gives you a one-time setup code, in its output or in the desktop app; you enter it in the browser and choose the password.</li>"),
+            ("<li><strong>It listens on every network interface by default,</strong>",
+             "<li><strong>Started from the desktop app, it listens on this computer only,</strong> unless you deliberately choose <strong>Local network</strong> and one address of this computer for that start.</li>\n          <li><strong>Started on its own, it listens on every network interface by default,</strong>"),
+            ("<li>The desktop app and the interactive console monitor only while they are open. For monitoring around the clock, use the web UI, <code>",
+             "<li>The desktop app and the interactive console monitor only while they are open, and the web UI the desktop app runs stops with it. For monitoring around the clock, use the web UI on its own, <code>"),
+        };
+
+        // the page with one update undone: the version before in its places, and each changed sentence as it was
+        private static string Undone(string Html, string Version, string Before_, (string Before, string After)[] Sentences)
+        {
+            string Earlier = Html.Replace("/releases/tag/v" + Version, "/releases/tag/v" + Before_).Replace("Campertron " + Version + "<", "Campertron " + Before_ + "<");
+            foreach ((string Before, string After) in Sentences)
+            {
+                Assert.That(Regex.Matches(Earlier, Regex.Escape(After)).Count, Is.EqualTo(1), "the page has the sentence once: " + After);
+                Earlier = Earlier.Replace(After, Before);
+            }
+            return Earlier;
+        }
+
+        // site/index.html as §HD made it and Pages run #6 deployed it, rebuilt from the present page: what §HD's, §HE's and the
+        // v0.6.1 readiness's tests read since §HT
+        internal static string PageOfV061()
+        {
+            string Earlier = Undone(Page(), PublishedVersion, EarlierVersion, SentencesOfV070sUpdate);
+            Assert.That(System.Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Earlier))), Is.EqualTo(V061PageSha256),
+                "the page differs from v0.6.1's only by its version and the sentences of v0.7.0's update");
+            return Earlier;
+        }
+
         private static readonly (string File, string Sha256)[] UnchangedFiles =
         {
             ("404.html", "297fe7523ffabc9dcb5eeda3fcd2b03805a56839f8af8fceb019c8255973073e"),
@@ -184,8 +230,12 @@ namespace CampertronUnitTests.function.Base
             ("favicon.png", "170764b32db92c2d3927d79118c64295570bb4f0f2aa9602a3926fe5037d20ed"),
             ("img/icon.svg", "0aaeaebc4a5d75c88f114d6433fcf167c2ff1c47a8cbcf6de2f0c3a4a5609bdb"),
             ("img/logo.jpg", "60f58d6c67fd103c90c972972c3a89d9f24c35ff4f815147ca6eb058aa78f2dd"),
+            // (the three copies of the README's recaptures, v0.6.1's update: §HD)
+            ("img/ss14.png", "7e33b07957a4e01eccf919224dcbdedf57ba792ae2516fcee311acbb5885097e"),
             ("img/ss17.png", "841a79e7cd20b8d8b922db027e9ba20efe593875b61111e09c591470549b3249"),
+            ("img/ss18.png", "bf667aa16f7dfe7ab64a6bd328028582cfcfdee0262d3f15cfed9e23cd4b1317"),
             ("img/ss19.png", "3815777293877abb32cb924e08c96ae95ca331f9a9701c00551cd2463673ae9b"),
+            ("img/ss21.png", "0d601bb30b48eae9d0baba2ca121039d7cd11c765305ad976ee224cf528122a5"),
             ("style.css", "0c295a897c26b75227059e1a781ca08b1d1659ecd281142b5d98087adf8af8d5"),
         };
 
@@ -195,12 +245,12 @@ namespace CampertronUnitTests.function.Base
                 @"<a class=""button button-primary""[^>]*>.*?</a>", " ", RegexOptions.Singleline);
 
         // D170: the version only in the hero's current-release line and the download buttons, each leading to the release's own
-        // page; the title, the metadata, the canonical address and the general copy name none; and the update for v0.6.1 changed
-        // nothing but the version, three sentences and three screenshots: the page is v0.6.0's with the version and those
-        // sentences replaced, the site's ss14, ss18 and ss21 are the README's recaptures byte for byte, and every other file of
-        // site/ is the one deployed before
+        // page; the title, the metadata, the canonical address and the general copy name none; and the update for v0.7.0 changed
+        // nothing but the version and six sentences: the page is v0.6.1's with those replaced, and that one v0.6.0's with the
+        // version and three sentences replaced; every other file of site/ is the one deployed before, the README's screenshots
+        // byte for byte among them
         [Test]
-        public void TheSite_NamesTheVersionOnlyInItsCurrentReleaseLineAndDownloadButtons_AndTheUpdateChangedOnlyThreeSentencesAndThreeScreenshots()
+        public void TheSite_NamesTheVersionOnlyInItsCurrentReleaseLineAndDownloadButtons_AndTheUpdateChangedOnlySixSentences()
         {
             string Html = Page();
             Assert.That(Regex.Matches(Html, @"<p class=""release"">.*?</p>", RegexOptions.Singleline).Select(M => M.Value),
@@ -213,19 +263,14 @@ namespace CampertronUnitTests.function.Base
             // the one other link to the release's page is the download guide's "current release on GitHub", whose words name no version
             Assert.That(Links(Rest).Where(L => L.Href == Release).Select(L => L.Text), Is.EqualTo(new[] { "current release on GitHub" }));
             Assert.That(Links(Html).Where(L => L.Href == Releases).Select(L => L.Text), Is.EqualTo(new[] { "All releases" }), "All releases stays, to the Releases page");
-            // the update: v0.6.0's page with its version and three sentences replaced, byte for byte, ss14, ss18 and ss21 the
-            // README's, and every other file as it was
-            string Earlier = Html.Replace("/releases/tag/v" + PublishedVersion, "/releases/tag/v" + EarlierVersion).Replace("Campertron " + PublishedVersion + "<", "Campertron " + EarlierVersion + "<");
-            foreach ((string Before, string After) in SentencesOfTheUpdate)
-            {
-                Assert.That(Regex.Matches(Earlier, Regex.Escape(After)).Count, Is.EqualTo(1), "the page has the sentence once: " + After);
-                Earlier = Earlier.Replace(After, Before);
-            }
+            // the updates, undone one after the other, byte for byte: v0.7.0's (PageOfV061 checks its page's hash), then v0.6.1's, whose
+            // page is v0.6.0's with its version and three sentences replaced; and every other file as it was
+            string Earlier = Undone(PageOfV061(), EarlierVersion, V060Version, SentencesOfTheUpdate);
             Assert.That(System.Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Earlier))).ToLowerInvariant(), Is.EqualTo(V060PageSha256),
-                "the page differs from v0.6.0's only by its version and the three sentences");
+                "v0.6.1's page differs from v0.6.0's only by its version and the three sentences");
             string[] Files = Directory.GetFiles(DocumentationTests.Repo("site"), "*", SearchOption.AllDirectories)
                 .Select(F => Path.GetRelativePath(DocumentationTests.Repo("site"), F).Replace('\\', '/')).OrderBy(F => F, StringComparer.Ordinal).ToArray();
-            Assert.That(Files, Is.EqualTo(UnchangedFiles.Select(F => F.File).Concat(new[] { "index.html", "img/ss14.png", "img/ss18.png", "img/ss21.png" }).OrderBy(F => F, StringComparer.Ordinal)),
+            Assert.That(Files, Is.EqualTo(UnchangedFiles.Select(F => F.File).Append("index.html").OrderBy(F => F, StringComparer.Ordinal)),
                 "the site's files: none added or removed");
             // (from §GJ to §HC the site's ss18 was the README's docs/ss18.png byte for byte; from §HC to §HD the README's ss14, ss18
             // and ss21 were later recaptures and the site kept the files before them; since §HD the site's copies are the
@@ -395,8 +440,10 @@ namespace CampertronUnitTests.function.Base
             ("Interactive console", "docs/console.md", new[] { @"\bCampertronConsole\b", @"\bin a terminal\b", @"\bnumbered\b", @"\bUp and Down arrows\b", @"\bSettings\b", @"\bSearches\b",
                 @"\bResults\b", @"\bMonitoring\b", @"\bGuided setup\b", @"\bExport and Import\b", @"\bBeam\b" }),
             ("Desktop app", "docs/desktop.md", new[] { @"\bCampertronGUI\b", @"\bWindows, macOS and Linux\b", @"\bSearches, Results, Monitoring, Settings and Campgrounds\b",
-                @"\bguided setup\b", @"\bMonitoring while the window is open\b", @"\bexport, import or beam\b" }),
-            ("Web UI", "docs/web-ui.md", new[] { @"\bCampertronConsole\b", @"--web\b", @"\bpassword\b", @"\bsettings and searches\b", @"\bresults\b", @"\bMonitoring\b",
+                @"\bguided setup\b", @"\bMonitoring while the window is open\b", @"\bexport, import or beam\b",
+                @"\bIt can run the web UI too: under Settings > System > Web interface, select Start, and your default browser opens it\." }),
+            // (since §HT both ways to run it: from the desktop app, and on its own without it)
+            ("Web UI", "docs/web-ui.md", new[] { @"\bStart it from the desktop app: it shares the app's Monitoring, and closing the app stops it\.", @"\bOr run it on its own, without the desktop app: CampertronConsole with --web on a computer or server that stays on\b", @"\bpassword\b", @"\bsettings and searches\b", @"\bresults\b", @"\bMonitoring\b",
                 @"\bguided setup\b", @"\bexport, import or beam\b", @"\bwhere it listens\b" }),
             // (since §HD, v0.6.1's container Beam receive: the web UI's port 8790, and the Beam port, normally 8791, published only
             // to receive and kept on the home network)
@@ -501,7 +548,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Html = Section(Page(), "beam");
             Says(Visible(Html), "the firewall note", @"\ballow inbound TCP connections on the port its receiver shows, normally 8791\b", @"\bWindows may show its firewall question\b",
-                @"\bCampertronGUI\.exe\b", @"\bCampertronConsole\.exe\b", @"\bweb UI runs inside CampertronConsole\.exe\b", @"\bOn Linux, a firewall may need a temporary rule\b",
+                @"\bCampertronGUI\.exe\b", @"\bCampertronConsole\.exe\b", @"\bStarted on its own, the web UI runs inside CampertronConsole\.exe\b", @"; started from the desktop app, it uses CampertronGUI\.exe's\.", @"\bOn Linux, a firewall may need a temporary rule\b",
                 @"\bRemove it after the transfer\b", @"\bonly on a trusted private network\b", @"\bdon't turn a firewall off\b", @"\bCampertron never changes your firewall settings\b");
             Assert.That(Links(Html).Select(L => L.Href), Does.Contain(Documents + "docs/transfer.md#firewalls").And.Contain(Documents + "docs/transfer.md#if-beam-cant-connect"),
                 "the details are in the transfer guide, not on the page");
@@ -534,7 +581,8 @@ namespace CampertronUnitTests.function.Base
         public void TheSite_DescribesTheWebUIsSignInListeningAndHttpAsTheProductHasThem()
         {
             string Html = Section(Page(), "security");
-            Says(Visible(Html), "the web UI's facts", @"\basks for a password by default\b", @"\bone-time setup code\b", @"\blistens on every network interface by default\b",
+            Says(Visible(Html), "the web UI's facts", @"\basks for a password by default\b", @"\bone-time setup code, in its output or in the desktop app\b", @"\bStarted on its own, it listens on every network interface by default\b",
+                @"\bStarted from the desktop app, it listens on this computer only, unless you deliberately choose Local network and one address of this computer for that start\.",
                 @"--listen 127\.0\.0\.1 to keep it to this computer\b", @"\bplain HTTP\b", @"\bpassword doesn't encrypt the connection\b", @"\bdon't open it to the Internet\b",
                 @"\breverse proxy that you run and set up yourself\b", @"\bdoesn't set up HTTPS, certificates, routers, firewalls or reverse proxies\b");
             Assert.That(Links(Html).Select(L => L.Href), Does.Contain(Documents + "docs/web-ui.md#keep-it-safe-on-your-network").And.Contain(Documents + "docs/security.md"));
@@ -876,9 +924,11 @@ namespace CampertronUnitTests.function.Base
             // (until §HL, which moved the line; since, it says "since §HD `site/` too, deployed and matched live (§HE)")
             Assert.That(PublicationTests.MovedHL("§Changes on `master` since `v0.6.1`: README and site"), Does.Contain("Since §HD `site/` names it too, in its four places,").And.Contain("the README's again; deployed and matched live (§HE)."));
             // (until §HQ, which moved the list; since §HQ the README and the site were one release behind, their edits owed: G10; since
-            // §HS the README is not, the site still is)
+            // §HS the README is not, from §HS until §HT the site still was)
             Assert.That(PublicationTests.ChangesSinceV061UntilHQ(), Does.Contain("since §HD `site/` too, deployed and matched live (§HE)"));
-            Assert.That(Current, Does.Contain("`site/` still names `v0.6.1`, one release behind since §HQ").And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
+            Assert.That(PublicationTests.MovedHT("§Changes on `master` since `v0.7.0`: the merges, README and site"), Does.Contain("`site/` still names `v0.6.1`, one release behind since §HQ"));
+            // since §HT the site names v0.7.0 and its merge deploys it; the deployment's record is owed to the record after §HT
+            Assert.That(Current, Does.Contain("Since §HT `site/` names `v0.7.0` too, in its four places,").And.Contain("the deployment's record is owed to the next record.").And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
             Assert.That(PublicationTests.MovedHE("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("its deployment's record is owed to the next record"));
             Assert.That(PublicationTests.MovedHD("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("`site/` (§GJ; deployed and matched live, §GK)"));
             Assert.That(PublicationTests.MovedGO("§Changes on `master` since `v0.6.0`: README and site, and Website sync"), Does.Contain("its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK)").And.Contain("PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s."));

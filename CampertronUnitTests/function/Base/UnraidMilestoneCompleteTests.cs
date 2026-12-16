@@ -372,12 +372,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;")
                 .And.Contain("since D194 the optional Beam port, the phases passed, the submission, the listing and the completion; its evidence: records §GL, §GM, §HF | `unraid-ca-plan.md` |")
                 .And.Contain("§HF (the completion), §GK; decisions D59, D184, D187, D188, D194;")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HT, §HU and so on (in `history/validation/hq_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HU, §HV and so on (in `history/validation/hq_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HS in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HT, §HU and so on; D202; R9; TD-94;")
+            Assert.That(History, Does.Contain("§BA to §HT in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §HU, §HV and so on; D202; R9; TD-94;")
                 .And.Contain("| D1 to D201, R1 to R8 |")
                 .And.Contain("§HF (PR #255's completion and the Unraid Community Applications milestone's completion, with D194, 2026-12-13) follows §HE; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HT or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HU or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-94 |"), "no new item");
         }

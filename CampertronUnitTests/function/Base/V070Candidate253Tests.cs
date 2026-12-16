@@ -330,7 +330,7 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan(), "Where it stands");
             Assert.That(Stands, Does.Contain("- **The candidate** (§HN, D200): Release dry run #253 on `8f87d80`, PR #263's merge, by one approved dispatch:")
                 // (until §HO the notes' fragment too, the next step: V070CuratedNotesTests; until §HQ the pre-tag dry run, the tag and the publication: V070PublicationTests)
-                .And.Contain("- **Not begun:** the site's update (G10's site part)."));
+                .And.Contain("- **The site** (§HT, PR #270): its update (G10's site part), with its own approval:"));
             Assert.That(Plan(), Does.Contain("their personal tests of it unless waived for it (for candidate #253 passed, and it is accepted: §HN, D200); the curated notes;"));
             foreach ((string Name, string Text) in new[] { ("the plan", Plan()), ("the candidate plan", CandidatePlan()), ("the readiness", Assessment()), ("the draft", Draft()) })
             {
@@ -414,13 +414,13 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| records §HQ (the tag run's artifacts against the pre-tag dry run #254), §HN (candidate #253), §HB (the published archives against the pre-tag dry run #246), §GX (candidate #245),")
                 .And.Contain("(D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) |")
                 .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201;")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HT, §HU and so on (in `history/validation/hq_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HU, §HV and so on (in `history/validation/hq_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HS in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8")
-                .And.Contain("A new record takes the next free label: §HT, §HU and so on; D202; R9; TD-94; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HT in `validation/`").And.Contain("decisions D1 to D201 and recommendations R1 to R8")
+                .And.Contain("A new record takes the next free label: §HU, §HV and so on; D202; R9; TD-94; #69; ER-55; business rule §53.")
                 .And.Contain("| D1 to D201, R1 to R8 |")
                 .And.Contain("§HN (PR #263's completion, and `v0.7.0`'s candidate #253: its creation, its automated validation, the maintainer's tests and its acceptance, D200, 2026-12-15) follows §HM in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HT or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HU or later"));
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("\n| TD-94 |"), "no new debt");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HN").And.Not.Contain("D200"), "the acceptance adds nothing to CLAUDE.md");

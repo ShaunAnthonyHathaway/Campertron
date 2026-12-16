@@ -278,7 +278,7 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR F** (§HL): the user documentation and the card's screenshot.")
                 .And.Contain("Found: TD-91, the address list centered under its label, open. No product change.")
-                .And.Contain("- **Not begun:** the site's update (G10's site part)."), "(since §HM the readiness is done: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
+                .And.Contain("- **The site** (§HT, PR #270): its update (G10's site part), with its own approval:"), "(since §HM the readiness is done: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
             Assert.That(Plan_, Does.Contain("the README's publication-time edits (its note on the main branch removed, §HL) and the site after it."));
             Assert.That(V070PublicationTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
@@ -326,13 +326,13 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("`technical-debt.md` (TD-01 to TD-93;")
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
                 .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201; ER-06, ER-28, ER-36,")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HT, §HU and so on (in `history/validation/hq_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HU, §HV and so on (in `history/validation/hq_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HS in `validation/`").And.Contain("TD-01 to TD-93;")
-                .And.Contain("A new record takes the next free label: §HT, §HU and so on; D202; R9; TD-94; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HT in `validation/`").And.Contain("TD-01 to TD-93;")
+                .And.Contain("A new record takes the next free label: §HU, §HV and so on; D202; R9; TD-94; #69; ER-55; business rule §53.")
                 .And.Contain("| TD-01 to TD-93 |")
                 .And.Contain("§HL (PR #261's completion, and `v0.7.0`'s PR F, the user guides and the Web interface card's screenshot, 2026-12-14) follows §HK in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HT or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HU or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D202 |"), "no new decision: PR F changes no behavior");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HL"), "PR F adds nothing to CLAUDE.md");

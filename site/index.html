@@ -52,9 +52,9 @@
           <h1>Campertron</h1>
           <p class="lead">Get notified when a campsite opens up on Recreation.gov.</p>
           <p>Popular campgrounds are booked months ahead, but people cancel, and those openings are usually gone again within minutes. Campertron checks Recreation.gov for the campgrounds and dates you choose, shows you what is open right now, and tells you by email or with a push notification when a matching campsite opens up. You book it on Recreation.gov yourself.</p>
-          <p class="release">Current release: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1">Campertron 0.6.1</a></p>
+          <p class="release">Current release: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0">Campertron 0.7.0</a></p>
           <p class="actions">
-            <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1">Download Campertron 0.6.1</a>
+            <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0">Download Campertron 0.7.0</a>
             <a class="button button-secondary" href="https://github.com/ShaunAnthonyHathaway/Campertron">See the source code on GitHub</a>
           </p>
           <p class="note">Free, open source and self-hosted: it runs on your own computer or home server. For Windows, macOS and Linux, in a terminal, as a desktop app, in your browser or as a Docker container.</p>
@@ -86,12 +86,12 @@
           </div>
           <div class="card">
             <h3>Desktop app</h3>
-            <p><code>CampertronGUI</code> for Windows, macOS and Linux: one window with Searches, Results, Monitoring, Settings and Campgrounds. Create and check your settings and searches, see what is open, follow the guided setup, run the Monitoring while the window is open, and export, import or beam your settings. It follows your system's light or dark theme, or the one you choose.</p>
+            <p><code>CampertronGUI</code> for Windows, macOS and Linux: one window with Searches, Results, Monitoring, Settings and Campgrounds. Create and check your settings and searches, see what is open, follow the guided setup, run the Monitoring while the window is open, and export, import or beam your settings. It can run the web UI too: under <strong>Settings &gt; System &gt; Web interface</strong>, select <strong>Start</strong>, and your default browser opens it. It follows your system's light or dark theme, or the one you choose.</p>
             <p class="more"><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/desktop.md">The desktop app guide</a></p>
           </div>
           <div class="card">
             <h3>Web UI</h3>
-            <p><code>CampertronConsole</code> with <code class="nowrap">--web</code> on a computer or server that stays on, used from a browser on your home network. You sign in with a password, then manage your settings and searches, see results, start and stop the Monitoring, look up campgrounds, follow the guided setup, and export, import or beam your settings. You decide where it listens and who can reach it.</p>
+            <p>Campertron in your browser. Start it from the desktop app: it shares the app's Monitoring, and closing the app stops it. Or run it on its own, without the desktop app: <code>CampertronConsole</code> with <code class="nowrap">--web</code> on a computer or server that stays on, used from your home network. You sign in with a password, then manage your settings and searches, see results, start and stop the Monitoring, look up campgrounds, follow the guided setup, and export, import or beam your settings. You decide where it listens and who can reach it.</p>
             <p class="more"><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/web-ui.md">The web UI guide</a></p>
           </div>
           <div class="card">
@@ -189,7 +189,7 @@
         <h3>The receiving computer's firewall</h3>
         <ul class="points">
           <li>The receiving computer must allow inbound TCP connections on the port its receiver shows, normally 8791. The sending computer needs nothing.</li>
-          <li>Windows may show its firewall question the first time a Campertron program receives, and it may ask separately for <code>CampertronGUI.exe</code> and <code>CampertronConsole.exe</code>. The web UI runs inside <code>CampertronConsole.exe</code>, so it generally uses the console's answer when it is the same file in the same folder.</li>
+          <li>Windows may show its firewall question the first time a Campertron program receives, and it may ask separately for <code>CampertronGUI.exe</code> and <code>CampertronConsole.exe</code>. Started on its own, the web UI runs inside <code>CampertronConsole.exe</code>, so it generally uses the console's answer when it is the same file in the same folder; started from the desktop app, it uses <code>CampertronGUI.exe</code>'s.</li>
           <li>On Linux, a firewall may need a temporary rule for inbound TCP on that port, ideally only from the sending computer. Remove it after the transfer.</li>
           <li>Allow Beam only on a trusted private network, and don't turn a firewall off for it. Campertron never changes your firewall settings.</li>
         </ul>
@@ -203,8 +203,9 @@
         <p>Campertron runs on your own computer or server. There's no Campertron account or cloud service: it checks Recreation.gov from where you run it, sends your notifications through the email or ntfy server you choose, and keeps your settings in a folder on that computer.</p>
         <h3>The web UI on your network</h3>
         <ul class="points">
-          <li><strong>It asks for a password by default.</strong> The first start writes a one-time setup code to its output; you enter it in the browser and choose the password.</li>
-          <li><strong>It listens on every network interface by default,</strong> so other devices on your network can open it. Start it with <code><span class="nowrap">--listen</span> 127.0.0.1</code> to keep it to this computer.</li>
+          <li><strong>It asks for a password by default.</strong> The first start gives you a one-time setup code, in its output or in the desktop app; you enter it in the browser and choose the password.</li>
+          <li><strong>Started from the desktop app, it listens on this computer only,</strong> unless you deliberately choose <strong>Local network</strong> and one address of this computer for that start.</li>
+          <li><strong>Started on its own, it listens on every network interface by default,</strong> so other devices on your network can open it. Start it with <code><span class="nowrap">--listen</span> 127.0.0.1</code> to keep it to this computer.</li>
           <li><strong>It speaks plain HTTP,</strong> and its password doesn't encrypt the connection. Use it on a home network you trust; don't open it to the Internet or forward a port of your router to it.</li>
           <li><strong>For HTTPS, put it behind a reverse proxy that you run and set up yourself.</strong> Campertron doesn't set up HTTPS, certificates, routers, firewalls or reverse proxies for you.</li>
         </ul>
@@ -215,10 +216,10 @@
     <section id="download" class="band">
       <div class="wrap">
         <h2>Get started</h2>
-        <p>Open the <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class="nowrap">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>
+        <p>Open the <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class="nowrap">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>
         <p>There are downloads for Windows, macOS and Linux, for Intel or AMD and for ARM processors: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#which-file-do-i-need">which file do I need?</a> Your computer may warn you the first time you start a program: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#if-your-computer-blocks-the-program">if your computer blocks the program</a> explains what to do.</p>
         <p class="actions">
-          <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1">Download Campertron 0.6.1</a>
+          <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0">Download Campertron 0.7.0</a>
           <a class="button button-secondary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases">All releases</a>
         </p>
         <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/getting-started.md">Getting started</a> walks through the first start, the settings folder and the guided setup in each interface. For a server, <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md">the Docker guide</a> covers the folders, the ports and the web UI in a container.</p>
@@ -234,7 +235,7 @@
         <h3>Good to know</h3>
         <ul class="points">
           <li>Campertron finds openings; it doesn't book them, and an opening can be gone before you book it. It relies on Recreation.gov's public data, which can change at any time.</li>
-          <li>The desktop app and the interactive console monitor only while they are open. For monitoring around the clock, use the web UI, <code>CampertronConsole <span class="nowrap">--monitor</span></code> or the container.</li>
+          <li>The desktop app and the interactive console monitor only while they are open, and the web UI the desktop app runs stops with it. For monitoring around the clock, use the web UI on its own, <code>CampertronConsole <span class="nowrap">--monitor</span></code> or the container.</li>
           <li>Email and ntfy are the only notifications, and the web UI has one password and no HTTPS of its own.</li>
           <li>The programs aren't code-signed, the macOS programs aren't notarized, there are no installers, and Campertron doesn't update itself.</li>
         </ul>
