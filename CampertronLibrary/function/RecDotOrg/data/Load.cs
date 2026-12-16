@@ -324,21 +324,17 @@ namespace CampertronLibrary.function.RecDotOrg.data
         //and 1 ntfy notification."
         internal static string CheckText(int Number, int Searches, int NewOpenings, DateTime Now, int Emails, int NtfyMessages)
         {
+            return CheckText(Number, Searches, NewOpenings, Now, NotificationCounts.Of(Emails, NtfyMessages));
+        }
+        internal static string CheckText(int Number, int Searches, int NewOpenings, DateTime Now, NotificationCounts Planned)
+        {
             string Check = "Check " + Number + ": " + ConsoleUi.Count(Searches, "search", "searches") + ", ";
             if (NewOpenings <= 0)
             {
                 return Check + "nothing new. " + NextCheckText(Now);
             }
-            var Sending = new List<string>();
-            if (Emails > 0)
-            {
-                Sending.Add(ConsoleUi.Count(Emails, "email", "emails"));
-            }
-            if (NtfyMessages > 0)
-            {
-                Sending.Add(ConsoleUi.Count(NtfyMessages, "ntfy notification", "ntfy notifications"));
-            }
-            return Check + ConsoleUi.Count(NewOpenings, "new opening", "new openings") + (Sending.Count > 0 ? "; sending " + string.Join(" and ", Sending) + "." : "; nothing to send.");
+            string Sending = Notifications.Listed(Notifications.Senders.Where(S => Planned[S.Provider] > 0).Select(S => ConsoleUi.Count(Planned[S.Provider], S.One, S.Many)));
+            return Check + ConsoleUi.Count(NewOpenings, "new opening", "new openings") + (Sending.Length > 0 ? "; sending " + Sending + "." : "; nothing to send.");
         }
         //checks are one minute apart (MonitoringService.CheckInterval)
         public static string NextCheckText(DateTime Now)

@@ -749,12 +749,12 @@ namespace CampertronLibrary.function.Base
             }
             else if (Shown is NotificationException Both)
             {
-                //both providers failed in one check (D67): each one's own words, one after the other
-                Lines.Add("the notifications could not be sent: both the email and the ntfy notification failed.");
+                //several providers failed in one check (D67): each one's own words, one after the other
+                Lines.Add(Both.Summary);
                 foreach ((NotificationProvider Provider, Exception Failure) in Both.Failures)
                 {
                     List<string> Own = DescribeFailure(Failure, Array.Empty<string>(), Email);
-                    Lines.Add((Provider == NotificationProvider.Email ? "Email: " : "ntfy: ") + Own[0]);
+                    Lines.Add(Notifications.Of(Provider).Name + ": " + Own[0]);
                     Lines.AddRange(Own.Skip(1).Where(p => !p.StartsWith("Details, for a problem report", StringComparison.Ordinal)).Take(2));
                 }
             }
@@ -828,7 +828,7 @@ namespace CampertronLibrary.function.Base
         }
         internal static List<string> DescribeFailure(Exception Error, CampertronInternalConfig? Config)
         {
-            return DescribeFailure(Error, SmtpPassword.KnownSecrets(Config?.EmailConfig).Concat(NtfyToken.KnownSecrets(Config?.NtfyConfig)).ToList(), Config?.EmailConfig);
+            return DescribeFailure(Error, Notifications.KnownSecrets(Config), Config?.EmailConfig);
         }
     }
 }

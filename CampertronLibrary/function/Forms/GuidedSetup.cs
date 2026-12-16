@@ -162,7 +162,7 @@ namespace CampertronLibrary.function.Forms
         // General.yaml's saved outputTo is this method
         public bool IsOn(GuidedSetupMethod Method) => SavedOutput == OutputOf(Method);
 
-        public bool IsUnconfigured => SavedOutput is not (OutputType.Email or OutputType.Ntfy) && SearchFileCount == 0
+        public bool IsUnconfigured => !OutputTypes.IsMonitoring(SavedOutput) && SearchFileCount == 0
             && !NotificationsReady(GuidedSetupMethod.Email) && !NotificationsReady(GuidedSetupMethod.Ntfy);
 
         public GuidedSetupState State(GuidedSetupMethod Method) =>

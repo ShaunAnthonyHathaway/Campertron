@@ -1,3 +1,5 @@
+using CampertronLibrary.function.Base;
+
 // The host-neutral monitoring service's options, events, status and results (v0.3.0, decisions D83 and D90;
 // business-rules.md §29). MonitoringService runs the unattended monitoring's checks (outputTo: Email or Ntfy): its start
 // checks, the monitoring lock, the search files read once, then a check every minute until it is stopped or a check
@@ -79,8 +81,8 @@ internal enum MonitoringEventKind
     Warning,
     // the search files were read and their campgrounds prepared (Searches): what every check of this run checks
     SearchesLoaded,
-    // a check searched (CheckNumber, SearchCount) and found NewOpenings to notify (0: nothing new); Emails and
-    // NtfyMessages are what it sends now
+    // a check searched (CheckNumber, SearchCount) and found NewOpenings to notify (0: nothing new); Planned (Emails and
+    // NtfyMessages of it) is what it sends now
     CheckReported,
     // one search's email was sent (SearchName, Openings)
     EmailSent,
@@ -123,8 +125,18 @@ internal sealed class MonitoringEvent
     internal int CheckNumber { get; init; }
     internal int SearchCount { get; init; }
     internal int NewOpenings { get; init; }
-    internal int Emails { get; init; }
-    internal int NtfyMessages { get; init; }
+    // CheckReported: how many notifications each provider has for the check, email's and ntfy's by name
+    internal NotificationCounts Planned { get; init; } = NotificationCounts.None;
+    internal int Emails
+    {
+        get => Planned[NotificationProvider.Email];
+        init => Planned = Planned.With(NotificationProvider.Email, value);
+    }
+    internal int NtfyMessages
+    {
+        get => Planned[NotificationProvider.Ntfy];
+        init => Planned = Planned.With(NotificationProvider.Ntfy, value);
+    }
     internal string? SearchName { get; init; }
     internal int Openings { get; init; }
     // CheckReported: each search the check searched with what it found (its output stream), in the order the start loaded

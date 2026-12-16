@@ -72,7 +72,7 @@ namespace CampertronLibrary.function.Forms
         protected override void Recheck()
         {
             OutputType? Output = OutputToValue;
-            bool Monitoring = Session.State == ConfigEditState.Editable && (Output == OutputType.Email || Output == OutputType.Ntfy);
+            bool Monitoring = Session.State == ConfigEditState.Editable && OutputTypes.IsMonitoring(Output);
             string Folder = System.IO.Path.GetDirectoryName(this.FilePath) ?? string.Empty;
             _StartErrors = Monitoring ? ConfigValidation.MonitoringStartErrors(Folder, Output, DateTime.Now) : new List<ConfigDiagnostic>();
             _SearchErrors = Monitoring ? ConfigValidation.MonitoringSearchErrors(Folder, Output, null, SearchPlace) : new List<ConfigDiagnostic>();
@@ -168,7 +168,7 @@ namespace CampertronLibrary.function.Forms
             {
                 return ("Ntfy.yaml: ntfy is off.", "Info");
             }
-            bool InUse = OutputToValue is OutputType.Email or OutputType.Ntfy || SavedOutputToValue is OutputType.Email or OutputType.Ntfy;
+            bool InUse = OutputTypes.IsMonitoring(OutputToValue) || OutputTypes.IsMonitoring(SavedOutputToValue);
             if (SecretFileMessages.ForNtfyLine(Folder, InUse) is (string Token, string Severity))
             {
                 return ("Ntfy.yaml: " + Severity + ": " + Token, Severity);

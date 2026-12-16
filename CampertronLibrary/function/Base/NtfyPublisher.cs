@@ -1,8 +1,5 @@
 using System.Globalization;
-using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Sockets;
-using System.Security.Authentication;
 using System.Text;
 using System.Text.Json;
 using static ConsoleConfig;
@@ -188,21 +185,17 @@ namespace CampertronLibrary.function.Base
 
     // ntfy's publish (decision D67, business-rules §28): one POST of a JSON object to the server's root URL
     // (https://docs.ntfy.sh/publish/, "Publish as JSON"), the topic in the body, "Authorization: Bearer <token>" when a
-    // token is configured. Bounded: timeoutSeconds for the whole request, the answer read up to 64 KiB. Redirects are
-    // never followed (the Authorization header never reaches another address); a 2xx answer is a delivery only when it is
+    // token is configured. Sent by the providers' one bounded HTTP request (NotificationHttp, v0.7.1's PR 2): timeoutSeconds,
+    // the answer read up to 64 KiB, redirects never followed (the Authorization header never reaches another address); here
+    // is what is ntfy's: the request, the answers' meaning and the words. A 2xx answer is a delivery only when it is
     // ntfy's message (a JSON object with an id); every other answer is a failure of its own kind. Nothing is retried here:
     // the unattended monitoring tells its next check (D67's delivery rule). Nothing is logged.
     internal static class NtfyPublisher
     {
-        internal const int MaxResponseBytes = 64 * 1024;
+        internal const int MaxResponseBytes = NotificationHttp.MaxResponseBytes;
 
         // the HTTP handler of a publish: no redirects, no cookies; replaceable so tests can answer without a network
-        internal static Func<HttpMessageHandler> CreateHandler { get; set; } = () => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            ConnectTimeout = TimeSpan.FromSeconds(NtfyEndpoint.MaxTimeoutSeconds)
-        };
+        internal static Func<HttpMessageHandler> CreateHandler { get; set; } = () => NotificationHttp.NewHandler(NtfyEndpoint.MaxTimeoutSeconds);
 
         // the JSON object ntfy receives
         internal static byte[] Json(NtfyConfig Config, NtfyMessage Message)
@@ -243,7 +236,6 @@ namespace CampertronLibrary.function.Base
             }
             string? Token = NtfyToken.ForPublishing(Config);
             int Seconds = Math.Clamp(Config.TimeoutSeconds, NtfyEndpoint.MinTimeoutSeconds, NtfyEndpoint.MaxTimeoutSeconds);
-            using var Client = new HttpClient(CreateHandler(), disposeHandler: true) { Timeout = TimeSpan.FromSeconds(Seconds) };
             using var Request = new HttpRequestMessage(HttpMethod.Post, Root);
             Request.Content = new ByteArrayContent(Json(Config, Message));
             Request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
@@ -253,49 +245,34 @@ namespace CampertronLibrary.function.Base
             {
                 Request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
             }
-            HttpResponseMessage Response;
+            int Status;
+            byte[]? Body;
             try
             {
-                Response = Client.Send(Request, HttpCompletionOption.ResponseHeadersRead, Cancel);
+                (Status, Body) = NotificationHttp.Send(CreateHandler(), Request, Seconds, Cancel);
             }
-            catch (Exception ex)
+            catch (NotificationHttpException ex)
             {
-                throw Classify(ex, Cancel, Seconds);
+                throw Failed(ex, Seconds);
             }
-            using (Response)
+            if (Body == null)
             {
-                int Status = (int)Response.StatusCode;
-                if (Status >= 300 && Status < 400)
+                throw new NtfyException(Status switch
                 {
-                    throw new NtfyException(NtfyFailure.Redirect, Status);
-                }
-                if (Status < 200 || Status >= 300)
-                {
-                    throw new NtfyException(Status switch
-                    {
-                        401 => NtfyFailure.Unauthorized,
-                        403 => NtfyFailure.Forbidden,
-                        404 => NtfyFailure.NotFound,
-                        413 => NtfyFailure.TooLarge,
-                        429 => NtfyFailure.RateLimited,
-                        >= 400 and < 500 => NtfyFailure.ClientError,
-                        >= 500 and < 600 => NtfyFailure.ServerError,
-                        _ => NtfyFailure.UnexpectedStatus
-                    }, Status);
-                }
-                byte[] Body;
-                try
-                {
-                    Body = ReadBounded(Response, Cancel);
-                }
-                catch (Exception ex)
-                {
-                    throw Classify(ex, Cancel, Seconds);
-                }
-                if (!IsNtfyMessage(Body))
-                {
-                    throw new NtfyException(NtfyFailure.MalformedResponse, Status);
-                }
+                    >= 300 and < 400 => NtfyFailure.Redirect,
+                    401 => NtfyFailure.Unauthorized,
+                    403 => NtfyFailure.Forbidden,
+                    404 => NtfyFailure.NotFound,
+                    413 => NtfyFailure.TooLarge,
+                    429 => NtfyFailure.RateLimited,
+                    >= 400 and < 500 => NtfyFailure.ClientError,
+                    >= 500 and < 600 => NtfyFailure.ServerError,
+                    _ => NtfyFailure.UnexpectedStatus
+                }, Status);
+            }
+            if (!IsNtfyMessage(Body))
+            {
+                throw new NtfyException(NtfyFailure.MalformedResponse, Status);
             }
         }
 
@@ -314,57 +291,18 @@ namespace CampertronLibrary.function.Base
             }
         }
 
-        private static byte[] ReadBounded(HttpResponseMessage Response, CancellationToken Cancel)
+        // a request without an answer that can be used, as ntfy's failure: its kind only
+        private static NtfyException Failed(NotificationHttpException Error, int TimeoutSeconds) => Error.Failure switch
         {
-            using Stream Content = Response.Content.ReadAsStream(Cancel);
-            byte[] Buffer = new byte[MaxResponseBytes + 1];
-            int Count = 0;
-            int Read;
-            while (Count < Buffer.Length && (Read = Content.Read(Buffer, Count, Buffer.Length - Count)) > 0)
-            {
-                Count += Read;
-            }
-            if (Count > MaxResponseBytes)
-            {
-                throw new NtfyException(NtfyFailure.MalformedResponse, (int)Response.StatusCode);
-            }
-            return Buffer.AsSpan(0, Count).ToArray();
-        }
-
-        // a failure without an answer, by its kind; the exception's own message (which can name the address) is dropped
-        internal static Exception Classify(Exception Error, CancellationToken Cancel, int TimeoutSeconds)
-        {
-            if (Error is NtfyException)
-            {
-                return Error;
-            }
-            if (Error is OperationCanceledException)
-            {
-                return Cancel.IsCancellationRequested ? new NtfyException(NtfyFailure.Canceled) : new NtfyException(NtfyFailure.Timeout, null, TimeoutSeconds);
-            }
-            for (Exception? Inner = Error; Inner != null; Inner = Inner.InnerException)
-            {
-                if (Inner is AuthenticationException)
-                {
-                    return new NtfyException(NtfyFailure.Tls);
-                }
-                if (Inner is SocketException Socket)
-                {
-                    return Socket.SocketErrorCode switch
-                    {
-                        SocketError.HostNotFound or SocketError.TryAgain or SocketError.NoData => new NtfyException(NtfyFailure.Dns),
-                        SocketError.ConnectionRefused => new NtfyException(NtfyFailure.ConnectionRefused),
-                        SocketError.TimedOut => new NtfyException(NtfyFailure.Timeout, null, TimeoutSeconds),
-                        _ => new NtfyException(NtfyFailure.Network)
-                    };
-                }
-            }
-            if (Error is HttpRequestException || Error is IOException)
-            {
-                return new NtfyException(NtfyFailure.Network);
-            }
-            return new NtfyException(NtfyFailure.Unexpected, null, 0, Error.GetType().Name);
-        }
+            NotificationHttpFailure.Dns => new NtfyException(NtfyFailure.Dns),
+            NotificationHttpFailure.ConnectionRefused => new NtfyException(NtfyFailure.ConnectionRefused),
+            NotificationHttpFailure.Network => new NtfyException(NtfyFailure.Network),
+            NotificationHttpFailure.Tls => new NtfyException(NtfyFailure.Tls),
+            NotificationHttpFailure.Timeout => new NtfyException(NtfyFailure.Timeout, null, TimeoutSeconds),
+            NotificationHttpFailure.Canceled => new NtfyException(NtfyFailure.Canceled),
+            NotificationHttpFailure.AnswerTooLong => new NtfyException(NtfyFailure.MalformedResponse, Error.Status),
+            _ => new NtfyException(NtfyFailure.Unexpected, null, 0, Error.ExceptionType)
+        };
 
         // ---- the words ----
 

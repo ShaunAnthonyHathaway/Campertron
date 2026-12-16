@@ -126,7 +126,7 @@ namespace CampertronLibrary.function.Base
         internal static List<ConfigDiagnostic> MonitoringStartErrors(string ConfigPath, OutputType? Output, DateTime Now, ConfigCandidate? Candidate = null)
         {
             var Out = new List<ConfigDiagnostic>();
-            if (Output != OutputType.Email && Output != OutputType.Ntfy)
+            if (!OutputTypes.IsMonitoring(Output))
             {
                 return Out;
             }
@@ -170,7 +170,7 @@ namespace CampertronLibrary.function.Base
         {
             SearchPlace Where = Place ?? SearchPlace.Tab;
             var Out = new List<ConfigDiagnostic>();
-            if (Output != OutputType.Email && Output != OutputType.Ntfy)
+            if (!OutputTypes.IsMonitoring(Output))
             {
                 return Out;
             }
@@ -210,7 +210,7 @@ namespace CampertronLibrary.function.Base
         internal static List<MonitoringSecretFile> MonitoringSecretFiles(string ConfigPath, OutputType? Output, DateTime Now)
         {
             var Out = new List<MonitoringSecretFile>();
-            if (Output != OutputType.Email && Output != OutputType.Ntfy)
+            if (!OutputTypes.IsMonitoring(Output))
             {
                 return Out;
             }

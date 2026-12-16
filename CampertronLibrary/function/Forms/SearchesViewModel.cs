@@ -202,9 +202,7 @@ namespace CampertronLibrary.function.Forms
 
         // the unattended monitoring's outputTo when the General editor shows it or General.yaml has it (the shown one first),
         // else null (D73)
-        internal OutputType? MonitoringOutput => IsMonitoring(_Output) ? _Output : IsMonitoring(_SavedOutput) ? _SavedOutput : null;
-
-        private static bool IsMonitoring(OutputType? Output) => Output == OutputType.Email || Output == OutputType.Ntfy;
+        internal OutputType? MonitoringOutput => OutputTypes.IsMonitoring(_Output) ? _Output : OutputTypes.IsMonitoring(_SavedOutput) ? _SavedOutput : null;
 
         // The folder's search files against the list: new files are added, files gone from disk are removed unless they
         // have unsaved changes (those stay, with their conflict, until the user resolves it), the order is by name and the
