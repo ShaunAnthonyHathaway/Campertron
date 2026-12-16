@@ -68,16 +68,17 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     break;
                 case MonitoringEventKind.CheckReported:
                     //one timestamped line per check (and one per notification, written when it is sent)
-                    ConsoleUi.LoopLine(Load.CheckText(Event.CheckNumber, Event.SearchCount, Event.NewOpenings, ConsoleUi.Now(), Event.Emails, Event.NtfyMessages));
-                    break;
-                case MonitoringEventKind.EmailSent:
-                    ConsoleUi.LoopLine(CampsiteConfig.EmailSentText(Event.SearchName ?? string.Empty, Event.Openings));
-                    break;
-                case MonitoringEventKind.NtfySent:
-                    ConsoleUi.LoopLine(CampsiteConfig.NtfySentText(Event.SearchName ?? string.Empty, Event.Openings));
+                    ConsoleUi.LoopLine(Load.CheckText(Event.CheckNumber, Event.SearchCount, Event.NewOpenings, ConsoleUi.Now(), Event.Planned));
                     break;
                 case MonitoringEventKind.DeliveriesFinished:
                     ConsoleUi.LoopLine(Load.NextCheckText(ConsoleUi.Now()));
+                    break;
+                default:
+                    //a provider's sent notification (EmailSent, NtfySent)
+                    if (Notifications.AnnouncedBy(Event.Kind) is NotificationSender Sender)
+                    {
+                        ConsoleUi.LoopLine(Sender.SentText(Event.SearchName ?? string.Empty, Event.Openings));
+                    }
                     break;
             }
         }

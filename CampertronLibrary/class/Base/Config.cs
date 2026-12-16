@@ -59,6 +59,13 @@ public enum OutputType
     //must enable ntfy. outputTo: Email keeps email and adds ntfy when Ntfy.yaml enables it
     Ntfy
 }
+internal static class OutputTypes
+{
+    //whether this outputTo is the unattended monitoring: asked here by the start, the validation and every form (v0.7.1's
+    //PR 2, D202), so that another such value is one change. Beside the enum, not in Notifications: a settings form asks it
+    //too, and nothing of one may reach what sends
+    internal static bool IsMonitoring(OutputType? OutputTo) => OutputTo == OutputType.Email || OutputTo == OutputType.Ntfy;
+}
 //ntfy's priorities (https://docs.ntfy.sh/publish/: 1=min, 3=default, 5=max), written by name or number
 public enum NtfyPriority
 {

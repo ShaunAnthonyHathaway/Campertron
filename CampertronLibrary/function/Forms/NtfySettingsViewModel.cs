@@ -196,7 +196,7 @@ namespace CampertronLibrary.function.Forms
             if (!Session.IsRemoved(TokenFileKey))
             {
                 bool On = Enabled.IsChecked || Session.OriginalValue("enabled") is true;
-                bool Monitoring = _Output == OutputType.Email || _Output == OutputType.Ntfy || _SavedOutput == OutputType.Email || _SavedOutput == OutputType.Ntfy;
+                bool Monitoring = OutputTypes.IsMonitoring(_Output) || OutputTypes.IsMonitoring(_SavedOutput);
                 SecretFileMessages.Show(TokenFile, Session.Value(TokenFileKey) as string, "token", On && Monitoring);
             }
             this.RaisePropertyChanged(nameof(CanRemoveTokenFile));

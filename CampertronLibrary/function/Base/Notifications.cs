@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using CampertronLibrary.function.RecDotOrg.data;
 using static ConsoleConfig;
 
 namespace CampertronLibrary.function.Base
@@ -10,8 +11,8 @@ namespace CampertronLibrary.function.Base
         Ntfy
     }
 
-    // both providers failed in one check: each one's failure, in provider order. Its message is fixed text; the failures'
-    // own words come from ConsoleUi.DescribeFailure
+    // more than one provider failed in one check: each one's failure, in provider order. Its message is fixed text; the
+    // failures' own words come from ConsoleUi.DescribeFailure
     internal sealed class NotificationException : Exception
     {
         internal NotificationException(IReadOnlyList<(NotificationProvider Provider, Exception Error)> Failures) : base("the notifications could not be sent.")
@@ -19,10 +20,16 @@ namespace CampertronLibrary.function.Base
             this.Failures = Failures;
         }
         internal IReadOnlyList<(NotificationProvider Provider, Exception Error)> Failures { get; }
+
+        // the report's first line, in every interface: "the notifications could not be sent: both the email and the ntfy
+        // notification failed."
+        internal string Summary => "the notifications could not be sent: " + (Failures.Count == 2 ? "both " : string.Empty) +
+            Notifications.Listed(Failures.Select(F => "the " + Notifications.Of(F.Provider).One)) + " failed.";
     }
 
     // The unattended monitoring and its providers (decision D67, business-rules §28): one definition for the start, the
-    // checks and the history.
+    // checks and the history. Since v0.7.1's PR 2 (D202) the providers are one ordered list, Senders (email, then ntfy), and
+    // the rules below are written once, for each of them.
     // - The monitoring is outputTo: Email (email, plus ntfy when Ntfy.yaml enables it) or outputTo: Ntfy (ntfy only).
     // - Email is enabled by outputTo: Email; ntfy by Ntfy.yaml's enabled: true in either monitoring mode. An enabled
     //   provider must be usable: its settings and secret are checked at the start, which stops with one error and exit
@@ -39,28 +46,23 @@ namespace CampertronLibrary.function.Base
     // lines (DeliveryOutput.Console, what they always wrote) or the service's events.
     internal sealed class DeliveryOutput
     {
-        internal DeliveryOutput(Func<DateTime> Now, Action<string, int> EmailSent, Action<string, int> NtfySent)
+        internal DeliveryOutput(Func<DateTime> Now, Action<NotificationSender, string, int> Sent)
         {
             this.Now = Now;
-            this.EmailSent = EmailSent;
-            this.NtfySent = NtfySent;
+            this.Sent = Sent;
         }
         // the time a results email carries, asked once per email when it is composed
         internal Func<DateTime> Now { get; }
-        // a search's email was sent: its name and how many openings it showed
-        internal Action<string, int> EmailSent { get; }
-        // a search's ntfy notification was published: its name and its openings
-        internal Action<string, int> NtfySent { get; }
+        // a provider sent a search's notification: the search's name and how many openings it showed
+        internal Action<NotificationSender, string, int> Sent { get; }
 
         // the console: its clock and its timestamped lines
-        internal static DeliveryOutput Console => new DeliveryOutput(ConsoleUi.Now,
-            (Name, Openings) => ConsoleUi.LoopLine(CampsiteConfig.EmailSentText(Name, Openings)),
-            (Name, Openings) => ConsoleUi.LoopLine(CampsiteConfig.NtfySentText(Name, Openings)));
+        internal static DeliveryOutput Console => new DeliveryOutput(ConsoleUi.Now, (Sender, Name, Openings) => ConsoleUi.LoopLine(Sender.SentText(Name, Openings)));
     }
 
     internal static class Notifications
     {
-        internal static bool IsMonitoring(OutputType? OutputTo) => OutputTo == OutputType.Email || OutputTo == OutputType.Ntfy;
+        internal static bool IsMonitoring(OutputType? OutputTo) => OutputTypes.IsMonitoring(OutputTo);
 
         internal static bool EmailEnabled(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Email;
 
@@ -72,24 +74,114 @@ namespace CampertronLibrary.function.Base
         // the mode's name in its messages: "email mode" (outputTo: Email, with or without ntfy) or "ntfy mode"
         internal static string ModeName(CampertronInternalConfig? Config) => NtfyRequired(Config) ? "ntfy mode" : "email mode";
 
-        // the start line's output: "Email", "Email and ntfy" or "Ntfy"
-        internal static string OutputText(CampertronInternalConfig? Config) =>
-            EmailEnabled(Config) ? (NtfyEnabled(Config) ? "Email and ntfy" : "Email") : "Ntfy";
+        // the start line's output, a monitoring's providers: "Email", "Email and ntfy" or "Ntfy"
+        internal static string OutputText(CampertronInternalConfig? Config)
+        {
+            string Text = Listed(Senders.Where(S => S.Used(Config)).Select(S => S.Name));
+            return Text.Length == 0 ? Text : char.ToUpperInvariant(Text[0]) + Text.Substring(1);
+        }
 
         // publishes one ntfy message, or throws; replaceable so tests can record the messages and make a publish fail
         // without a network (the production publish is NtfyPublisher's)
         internal static Action<NtfyConfig, NtfyMessage> PublishNtfy { get; set; } = (Ntfy, Message) => NtfyPublisher.Publish(Ntfy, Message);
 
-        // how many messages a check that has news sends: one email per search, one ntfy message per search with an opening
-        internal static (int Emails, int NtfyMessages) Planned(CampertronInternalConfig Config, IEnumerable<ConsoleConfigItem> Searches)
+        // ---- the providers, in sending order ----
+
+        // replaceable so tests can run the monitoring with a provider of their own; a host never sets it
+        internal static IReadOnlyList<NotificationSender> Senders { get; set; } = new[]
         {
-            List<ConsoleConfigItem> All = Searches.ToList();
-            return (EmailEnabled(Config) ? All.Count : 0, NtfyEnabled(Config) ? All.Count(S => ConsoleResults.Openings(S) > 0) : 0);
+            new NotificationSender
+            {
+                Provider = NotificationProvider.Email,
+                Name = "Email",
+                One = "email",
+                Many = "emails",
+                Enabled = EmailEnabled,
+                Required = EmailEnabled,
+                CheckSettings = Load.CheckEmailOutputSettings,
+                SecretProblem = Load.SmtpPasswordStartProblem,
+                SecretRefused = MonitoringStartProblem.SmtpPassword,
+                KnownSecrets = Config => SmtpPassword.KnownSecrets(Config?.EmailConfig),
+                DropSecrets = Config =>
+                {
+                    if (Config.EmailConfig != null)
+                    {
+                        Config.EmailConfig.ResolvedPassword = null;
+                        Config.EmailConfig.SmtpPassword = null;
+                    }
+                },
+                //every search of a check that has news has its email (D57), composed and sent together
+                Notifies = Search => true,
+                Prepare = (Config, Search, Now) => () =>
+                {
+                    ConsoleConfigItem Sent = CampsiteConfig.SendSearchEmail(Search.Values ?? new List<ConsoleConfigValue>(), Config.EmailConfig!, Config.CachePath, Now);
+                    return (ConsoleResults.SearchName(Sent), ConsoleResults.Openings(Sent));
+                },
+                DeliveredOnceAnnounced = true,
+                SentEvent = MonitoringEventKind.EmailSent,
+                SentText = CampsiteConfig.EmailSentText
+            },
+            new NotificationSender
+            {
+                Provider = NotificationProvider.Ntfy,
+                Name = "ntfy",
+                One = "ntfy notification",
+                Many = "ntfy notifications",
+                Enabled = NtfyEnabled,
+                Required = NtfyRequired,
+                CheckSettings = Load.CheckNtfyOutputSettings,
+                SecretProblem = Load.NtfyTokenStartProblem,
+                SecretRefused = MonitoringStartProblem.NtfyToken,
+                KnownSecrets = Config => NtfyToken.KnownSecrets(Config?.NtfyConfig),
+                DropSecrets = Config =>
+                {
+                    if (Config.NtfyConfig != null)
+                    {
+                        Config.NtfyConfig.ResolvedToken = null;
+                    }
+                },
+                //ntfy is told only about openings
+                Notifies = Search => ConsoleResults.Openings(Search) > 0,
+                Prepare = (Config, Search, Now) => NtfyMessages.Build(Search) is NtfyMessage Message
+                    ? () =>
+                    {
+                        PublishNtfy(Config.NtfyConfig!, Message);
+                        return (ConsoleResults.SearchName(Search), Message.Openings);
+                    }
+                    : null,
+                SentEvent = MonitoringEventKind.NtfySent,
+                SentText = CampsiteConfig.NtfySentText
+            }
+        };
+
+        internal static NotificationSender Of(NotificationProvider Provider) => Senders.First(S => S.Provider == Provider);
+
+        // the provider whose sent notification this event announces, or null for any other event
+        internal static NotificationSender? AnnouncedBy(MonitoringEventKind Kind) => Senders.FirstOrDefault(S => S.SentEvent == Kind);
+
+        // the secrets this process knows for the settings' providers, to remove from a failure's report
+        internal static List<string> KnownSecrets(CampertronInternalConfig? Config) => Senders.SelectMany(S => S.KnownSecrets(Config)).ToList();
+
+        // "a", "a and b" or "a, b and c"
+        internal static string Listed(IEnumerable<string> Parts)
+        {
+            List<string> All = Parts.ToList();
+            return All.Count < 2 ? string.Concat(All) : string.Join(", ", All.Take(All.Count - 1)) + " and " + All[All.Count - 1];
         }
 
-        // one check's notifications, in the searches' order. Record is called with a search's stream once any provider
-        // delivered it. Throws after the check: one provider's failure as it is (a failed email as before), both as a
-        // NotificationException
+        // ---- a check's notifications ----
+
+        // how many messages a check that has news sends: one email per search, one ntfy message per search with an opening
+        internal static NotificationCounts Planned(CampertronInternalConfig Config, IEnumerable<ConsoleConfigItem> Searches)
+        {
+            List<ConsoleConfigItem> All = Searches.ToList();
+            return Senders.Where(S => S.Enabled(Config)).Aggregate(NotificationCounts.None, (Counts, Sender) => Counts.With(Sender.Provider, All.Count(Sender.Notifies)));
+        }
+
+        // one check's notifications, in the searches' order, each search to each enabled provider in the providers' order.
+        // Record is called with a search's stream once any provider delivered it. A provider that failed is not tried again
+        // in this check; the others go on. Throws after the check: one provider's failure as it is (a failed email as
+        // before), several as a NotificationException
         internal static void Deliver(CampertronInternalConfig Config, GeneralConfig GenConfig, IEnumerable<ConsoleConfigItem> Ordered, ref ConfigType LastConfigType,
             Action<ConsoleConfigItem> Record)
         {
@@ -98,42 +190,27 @@ namespace CampertronLibrary.function.Base
         // the same, announced through Output (the monitoring service's events, or the console's lines)
         internal static void Deliver(CampertronInternalConfig Config, IEnumerable<ConsoleConfigItem> Ordered, Action<ConsoleConfigItem> Record, DeliveryOutput Output)
         {
-            bool Email = EmailEnabled(Config);
-            bool Ntfy = NtfyEnabled(Config);
-            Exception? EmailFailure = null;
-            Exception? NtfyFailure = null;
+            List<NotificationSender> Using = Senders.Where(S => S.Enabled(Config)).ToList();
+            var Failures = new Exception?[Using.Count];
             foreach (ConsoleConfigItem Search in Ordered)
             {
                 bool Delivered = false;
-                if (Email && EmailFailure == null)
+                for (int i = 0; i < Using.Count; i++)
                 {
+                    if (Failures[i] != null || Using[i].Prepare(Config, Search, Output.Now) is not Func<(string Search, int Openings)> Send)
+                    {
+                        continue;
+                    }
                     try
                     {
-                        //sends this search's email and announces it ("Email sent" on the console), or throws
-                        ConsoleConfigItem Sent = CampsiteConfig.SendSearchEmail(Search.Values ?? new List<ConsoleConfigValue>(), Config.EmailConfig!, Config.CachePath, Output.Now);
-                        Output.EmailSent(ConsoleResults.SearchName(Sent), ConsoleResults.Openings(Sent));
+                        (string Name, int Openings) = Send();
+                        Delivered |= !Using[i].DeliveredOnceAnnounced;
+                        Output.Sent(Using[i], Name, Openings);
                         Delivered = true;
                     }
                     catch (Exception ex)
                     {
-                        EmailFailure = ex;
-                    }
-                }
-                if (Ntfy && NtfyFailure == null)
-                {
-                    NtfyMessage? Message = NtfyMessages.Build(Search);
-                    if (Message != null)
-                    {
-                        try
-                        {
-                            PublishNtfy(Config.NtfyConfig!, Message);
-                            Delivered = true;
-                            Output.NtfySent(ConsoleResults.SearchName(Search), Message.Openings);
-                        }
-                        catch (Exception ex)
-                        {
-                            NtfyFailure = ex;
-                        }
+                        Failures[i] = ex;
                     }
                 }
                 if (Delivered)
@@ -141,17 +218,14 @@ namespace CampertronLibrary.function.Base
                     Record(Search);
                 }
             }
-            if (EmailFailure != null && NtfyFailure != null)
+            List<(NotificationProvider Provider, Exception Error)> Failed = Using.Select((Sender, i) => (Sender.Provider, Error: Failures[i]!)).Where(F => F.Error != null).ToList();
+            if (Failed.Count > 1)
             {
-                throw new NotificationException(new[] { (NotificationProvider.Email, EmailFailure), (NotificationProvider.Ntfy, NtfyFailure) });
+                throw new NotificationException(Failed);
             }
-            if (EmailFailure != null)
+            if (Failed.Count == 1)
             {
-                ExceptionDispatchInfo.Capture(EmailFailure).Throw();
-            }
-            if (NtfyFailure != null)
-            {
-                ExceptionDispatchInfo.Capture(NtfyFailure).Throw();
+                ExceptionDispatchInfo.Capture(Failed[0].Error).Throw();
             }
         }
     }

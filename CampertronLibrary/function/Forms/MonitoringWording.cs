@@ -303,16 +303,9 @@ namespace CampertronLibrary.function.Forms
             {
                 return Head + "nothing new to notify.";
             }
-            var Sent = new List<string>();
-            if (Check.Emails > 0)
-            {
-                Sent.Add(Check.EmailsSent.ToString(CultureInfo.InvariantCulture) + " of " + ConsoleUi.Count(Check.Emails, "email", "emails"));
-            }
-            if (Check.NtfyMessages > 0)
-            {
-                Sent.Add(Check.NtfySent.ToString(CultureInfo.InvariantCulture) + " of " + ConsoleUi.Count(Check.NtfyMessages, "ntfy notification", "ntfy notifications"));
-            }
-            string Sending = Sent.Count == 0 ? "nothing to send." : string.Join(" and ", Sent) + " sent" + (Check.Delivered || Ended ? "." : " so far.");
+            string Sent = Notifications.Listed(Notifications.Senders.Where(S => Check.Planned[S.Provider] > 0).Select(S =>
+                Check.Sent[S.Provider].ToString(CultureInfo.InvariantCulture) + " of " + ConsoleUi.Count(Check.Planned[S.Provider], S.One, S.Many)));
+            string Sending = Sent.Length == 0 ? "nothing to send." : Sent + " sent" + (Check.Delivered || Ended ? "." : " so far.");
             return Head + ConsoleUi.Count(Check.NewOpenings, "new opening", "new openings") + "; " + Sending;
         }
 
@@ -459,11 +452,11 @@ namespace CampertronLibrary.function.Forms
             Exception Shown = Unwrap(Error);
             if (Shown is NotificationException Both)
             {
-                var Lines = new List<string> { "the notifications could not be sent: both the email and the ntfy notification failed." };
+                var Lines = new List<string> { Both.Summary };
                 foreach ((NotificationProvider Provider, Exception Failure) in Both.Failures)
                 {
                     IReadOnlyList<string> Own = NotificationFailure(Failure, Email) ?? new[] { "an unexpected problem stopped the send (" + Unwrap(Failure).GetType().Name + ")." };
-                    Lines.Add((Provider == NotificationProvider.Email ? "Email: " : "ntfy: ") + Own[0]);
+                    Lines.Add(Notifications.Of(Provider).Name + ": " + Own[0]);
                 }
                 return Lines;
             }

@@ -78,6 +78,14 @@ namespace CampertronLibrary.function.Forms
     internal sealed record MonitoringControlCheck(long Generation, int Number, DateTime At, int SearchCount, int NewOpenings, int Emails, int NtfyMessages,
         int EmailsSent, int NtfySent, bool Delivered, IReadOnlyList<ResultSearchViewModel> Searches)
     {
+        // how many notifications each provider has for the check, and how many of them it has sent (v0.7.1's PR 2); email's
+        // and ntfy's by name
+        internal NotificationCounts Planned { get; init; } = NotificationCounts.Of(Emails, NtfyMessages);
+        internal NotificationCounts Sent { get; init; } = NotificationCounts.Of(EmailsSent, NtfySent);
+        public int Emails => Planned[NotificationProvider.Email];
+        public int NtfyMessages => Planned[NotificationProvider.Ntfy];
+        public int EmailsSent => Sent[NotificationProvider.Email];
+        public int NtfySent => Sent[NotificationProvider.Ntfy];
         // the months the check could not check (v0.5.0's PR 2, V050-D1): how many, a campground's month once whichever of
         // its searches needed it, and why, each reason once in the order met. Never months without availability
         internal int MonthsNotChecked { get; init; }
@@ -701,14 +709,9 @@ namespace CampertronLibrary.function.Forms
         // the SMTP password and ntfy's token a start resolved, and the plain-text password, once nothing sends with them
         private static void DropSecrets(CampertronInternalConfig Config)
         {
-            if (Config.EmailConfig != null)
+            foreach (NotificationSender Sender in Notifications.Senders)
             {
-                Config.EmailConfig.ResolvedPassword = null;
-                Config.EmailConfig.SmtpPassword = null;
-            }
-            if (Config.NtfyConfig != null)
-            {
-                Config.NtfyConfig.ResolvedToken = null;
+                Sender.DropSecrets(Config);
             }
         }
 
@@ -738,14 +741,15 @@ namespace CampertronLibrary.function.Forms
                         }
                         Volatile.Write(ref _LastCheck, Snapshot(Event) with { HistoryNotRemoved = NotRemoved });
                         break;
-                    case MonitoringEventKind.EmailSent:
-                        Update(Check => Check with { EmailsSent = Check.EmailsSent + 1 });
-                        break;
-                    case MonitoringEventKind.NtfySent:
-                        Update(Check => Check with { NtfySent = Check.NtfySent + 1 });
-                        break;
                     case MonitoringEventKind.DeliveriesFinished:
                         Update(Check => Check with { Delivered = true });
+                        break;
+                    default:
+                        //a provider's sent notification (EmailSent, NtfySent)
+                        if (Notifications.AnnouncedBy(Event.Kind) is NotificationSender Sender)
+                        {
+                            Update(Check => Check with { Sent = Check.Sent.With(Sender.Provider, Check.Sent[Sender.Provider] + 1) });
+                        }
                         break;
                 }
             }
@@ -850,7 +854,7 @@ namespace CampertronLibrary.function.Forms
             }
             return new MonitoringControlCheck(Volatile.Read(ref _RunGeneration), Event.CheckNumber, _Now(), Event.SearchCount, Event.NewOpenings, Event.Emails,
                 Event.NtfyMessages, 0, 0, Event.NewOpenings <= 0, Searches.AsReadOnly())
-            { MonthsNotChecked = NotChecked.Count, NotCheckedReasons = Reasons.AsReadOnly(), CampsitesNotMatched = Event.CampsitesNotMatched };
+            { Planned = Event.Planned, MonthsNotChecked = NotChecked.Count, NotCheckedReasons = Reasons.AsReadOnly(), CampsitesNotMatched = Event.CampsitesNotMatched };
         }
     }
 }

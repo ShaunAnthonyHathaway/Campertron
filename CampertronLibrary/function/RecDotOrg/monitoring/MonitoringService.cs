@@ -351,27 +351,22 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             //Email.yaml must hold what sending needs before anything is searched (TD-51, D41): the sample's empty server
             //and addresses used to fail only at the first send, after a whole search. Ntfy.yaml likewise when ntfy is
             //enabled or outputTo: Ntfy needs it (D67); a provider that can't be used is never ignored. Both throw
-            if (Notifications.EmailEnabled(Config))
+            foreach (NotificationSender Sender in Notifications.Senders.Where(S => S.Used(Config)))
             {
-                Load.CheckEmailOutputSettings(Config);
-            }
-            if (Notifications.NtfyEnabled(Config) || Notifications.NtfyRequired(Config))
-            {
-                Load.CheckNtfyOutputSettings(Config);
+                Sender.CheckSettings(Config);
             }
             Report(new MonitoringEvent(MonitoringEventKind.Starting));
             //the SMTP password, from its configured source, once, here, for every send of these settings (D66): the file
             //smtpPasswordFile names, else CAMPERTRON_EMAIL_PASSWORD, else smtpPassword. A source that is configured but
-            //can't be used stops the start, as D64's gate does: never a sign-in with another password
-            if (Notifications.EmailEnabled(Config) && Load.SmtpPasswordStartProblem(Config) is List<string> PasswordProblem)
+            //can't be used stops the start, as D64's gate does: never a sign-in with another password. Then ntfy's access
+            //token likewise (D67): tokenFile, else CAMPERTRON_NTFY_TOKEN, else none; never a publish without the token when
+            //its source can't be used
+            foreach (NotificationSender Sender in Notifications.Senders.Where(S => S.Enabled(Config)))
             {
-                return new MonitoringStartResult(MonitoringStartProblem.SmtpPassword, PasswordProblem, null);
-            }
-            //ntfy's access token likewise (D67): tokenFile, else CAMPERTRON_NTFY_TOKEN, else none; never a publish
-            //without the token when its source can't be used
-            if (Notifications.NtfyEnabled(Config) && Load.NtfyTokenStartProblem(Config) is List<string> TokenProblem)
-            {
-                return new MonitoringStartResult(MonitoringStartProblem.NtfyToken, TokenProblem, null);
+                if (Sender.SecretProblem(Config) is List<string> SecretProblem)
+                {
+                    return new MonitoringStartResult(Sender.SecretRefused, SecretProblem, null);
+                }
             }
             //the search files are read once, here, for every check of this run (a change needs a restart). The checks
             //start only with a search to check (D64): with none, the monitoring would check nothing every minute for as
@@ -646,14 +641,12 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             //determine if there are new entries
             bool NewEntries = Load.HasUnreportedEntries(new List<AvailableData>(RunData.FilteredAvailableData), Config);
             bool Sends = NewEntries && RunData.FilteredAvailableData.Count() > 0;
-            (int Emails, int NtfyMessages) = Notifications.Planned(Config, RunData.AllConsoleConfigItems);
             Report?.Invoke(new MonitoringEvent(MonitoringEventKind.CheckReported)
             {
                 CheckNumber = Number,
                 SearchCount = RunData.AllConsoleConfigItems.Count,
                 NewOpenings = Sends ? RunData.FilteredAvailableData.Count() : 0,
-                Emails = Emails,
-                NtfyMessages = NtfyMessages,
+                Planned = Notifications.Planned(Config, RunData.AllConsoleConfigItems),
                 Checked = Checked,
                 CampsitesNotMatched = CampsitesNotMatched
             });
@@ -667,8 +660,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             //each search to every enabled provider (email, ntfy); a search's openings are recorded once any provider
             //delivered them (never before; a later failure does not undo it), and a failure is thrown after the check
             Notifications.Deliver(Config, Ordered, Search => Load.RecordNotificationHistory(Load.OpeningsOf(Search.Values), Config), new DeliveryOutput(Now,
-                (Name, Openings) => Report?.Invoke(new MonitoringEvent(MonitoringEventKind.EmailSent) { SearchName = Name, Openings = Openings }),
-                (Name, Openings) => Report?.Invoke(new MonitoringEvent(MonitoringEventKind.NtfySent) { SearchName = Name, Openings = Openings })));
+                (Sender, Name, Openings) => Report?.Invoke(new MonitoringEvent(Sender.SentEvent) { SearchName = Name, Openings = Openings })));
             //every notification of the check was sent: the run's other hits (those no notification shows) are recorded now,
             //so the history of the check is complete. A search with consecutiveDays below 1 has none since v0.5.0's PR 3
             //(V050-D6): it is a search of single nights, whose openings its own notification shows
