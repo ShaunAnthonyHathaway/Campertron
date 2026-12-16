@@ -105,6 +105,19 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Context("engineering-rules.md"), Does.Contain("or pass a monitoring's Stop to a publish (ER-36)."));
         }
 
+        // Release dry run #257's failure was the stand-in server's: its accepts end before its listener does, or a loop between two
+        // accepts asks a stopped listener for the next one, which throws
+        [Test]
+        public void TheStandInServer_EndsItsAcceptsBeforeItsListener_AsDryRun257Showed()
+        {
+            string Text = Read("CampertronUnitTests", "function", "Base", "StandInHttpServer.cs").Replace("\r\n", "\n"), Ending = Text[Text.IndexOf("        public void Dispose()\n", StringComparison.Ordinal)..];
+            Assert.That(Ending[..Ending.IndexOf("\n        }\n", StringComparison.Ordinal)].Split('\n').Select(L => L.Trim()).Where(L => L.EndsWith(';')), Is.EqualTo(new[]
+            {
+                "Quit.Cancel();", "Accepting.Wait(TimeSpan.FromSeconds(30));", "Listener.Stop();", "Task.WhenAll(Connections_).Wait(TimeSpan.FromSeconds(30));"
+            }));
+            Assert.That(Paragraph("**The first push's Release dry run failed in a test's helper** [V]"), Does.Contain("Release dry run #257 (49911704862, `pull_request`, attempt 1,").And.Contain("309 of 20,000 shutdowns with that order threw").And.Contain("0 of 20,000 with the corrected one").And.Contain("Neither run was rerun"));
+        }
+
         [Test]
         public void TD94_IsResolved_IndexedAndRecorded_WithTheRulesTheArchitectureAndThePlan()
         {

@@ -96,7 +96,12 @@ namespace CampertronUnitTests.function.Base
                     Dripping.Cancel();
                     await Drip;
                 }
-                catch (Exception ex) when (ex is OperationCanceledException or SocketException)
+                catch (SocketException)
+                {
+                    // the client ended the connection before or while it was answered
+                    Ended.Release();
+                }
+                catch (OperationCanceledException)
                 {
                 }
             }
@@ -166,9 +171,11 @@ namespace CampertronUnitTests.function.Base
 
         public void Dispose()
         {
+            // the accepts end first, by their token, and the listener after them: an accept asked of a stopped listener throws
+            // InvalidOperationException, which a loop between two accepts met when the listener was stopped first
             Quit.Cancel();
-            Listener.Stop();
             Accepting.Wait(TimeSpan.FromSeconds(30));
+            Listener.Stop();
             Task.WhenAll(Connections_).Wait(TimeSpan.FromSeconds(30));
         }
     }
