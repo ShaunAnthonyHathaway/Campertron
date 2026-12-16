@@ -104,17 +104,23 @@ Every later check starts with Load.RegenerateSearchDates, so relative dates foll
 
 ## Notification providers (D67, business-rules-settings §28)
 ```
-Notifications (one definition):  IsMonitoring = OutputTo Email | Ntfy;  EmailEnabled = OutputTo Email;
+Notifications (one definition):  IsMonitoring = OutputTypes.IsMonitoring = OutputTo Email | Ntfy;  EmailEnabled = OutputTo Email;
                                  NtfyEnabled = the monitoring and Ntfy.yaml enabled: true;  NtfyRequired = OutputTo Ntfy
-start:  ConfigValidation.ThrowIfNtfyOutputRefused (CheckNtfy: server, topic, tags, priority, timeout, tokenFile's form; no connection)
+Notifications.Senders = [ email, ntfy ]: NotificationSender { Enabled, Required | CheckSettings, SecretProblem | Notifies, Prepare | SentEvent, SentText | KnownSecrets, DropSecrets }
+start:  each used provider's CheckSettings, then each enabled one's SecretProblem, in the list's order; ntfy's:
+        ConfigValidation.ThrowIfNtfyOutputRefused (CheckNtfy: server, topic, tags, priority, timeout, tokenFile's form; no connection)
         NtfyToken.ResolveOnce → NtfyConfig.ResolvedToken (SecretFile for tokenFile; never serialized)
 check:  Notifications.Deliver(config, ordered searches, Record):
-          per search: email (CampsiteConfig.ProcessConsoleConfig) | ntfy (NtfyMessages.Build → Notifications.PublishNtfy = NtfyPublisher.Publish)
-          → Record(search) once any provider delivered;  after the loop: one failure rethrown as it is, both → NotificationException
-NtfyPublisher.Publish: HttpClient(SocketsHttpHandler: no redirects, no cookies; Timeout = timeoutSeconds)
+          per search, each enabled provider in the list's order, unless it failed in this check: Prepare → send → Output.Sent (the event or the line)
+          email (CampsiteConfig.SendSearchEmail) | ntfy (NtfyMessages.Build → Notifications.PublishNtfy = NtfyPublisher.Publish)
+          → Record(search) once any provider delivered;  after the loop: one failure rethrown as it is, several → NotificationException
+NtfyPublisher.Publish → NotificationHttp.Send: HttpClient(SocketsHttpHandler: no redirects, no cookies; Timeout = timeoutSeconds), a 2xx answer up to 64 KiB
           POST <server root> application/json {topic, title, message, priority, tags, click} [+ Authorization: Bearer <token>]
           → 2xx with ntfy's JSON message id = delivered; anything else → NtfyException(NtfyFailure, status)
 ```
+- [V] **The providers' list since `v0.7.1`'s PR 2** (D202, §HV; ER-34): `NotificationSender` is one provider as the start, a check, its events and a failure's report need it, functions and words only; `Notifications.Senders` lists email, then ntfy. Whatever is done for each provider goes through it: `MonitoringService.StartRun` (settings, then secrets), `Planned` and `Deliver`, `MonitoringConsole.Write` and `MonitoringController` (a sent notification's event, by `AnnouncedBy`), `Load.CheckText` and `MonitoringWording` (the counts' words), `ConsoleUi` (a report's names and the secrets to hide).
+  How many notifications each provider has or has sent is a `NotificationCounts` (`MonitoringEvent.Planned`, `MonitoringControlCheck.Planned` and `Sent`); the former `Emails`, `NtfyMessages`, `EmailsSent` and `NtfySent` read it. A further provider is one entry of the list with its own settings, secret and publisher. Nothing is registered, discovered or loaded.
+  `NotificationHttp.Send` is the HTTP part that is not ntfy's: one bounded request with a client of its own, failures by kind (`NotificationHttpFailure`) without an address or a message; the provider writes the request, reads the answer and says the failure. Email (SMTP) has no part in it.
 - [V] `Notifications` is the only place that decides which providers a run has; `Load` asks it for the start, the check line, the history policy (`UsesNotificationHistory` is `IsMonitoring`) and the delivery. The providers share one search per check and one result set; each search's openings are recorded once any provider delivered them (the maintainer's decision of 2026-11-22). `Notifications.PublishNtfy` is the seam tests replace (a recorder; `NtfyPublishTests` use a recording handler and a loopback listener, never ntfy.sh). Reports hide ntfy's token and topic (`ConsoleUi.ReportFailure(Exception, CampertronInternalConfig)`).
 
 ## Monitoring service (decisions D83 and D90, business-rules-settings §29)
@@ -128,7 +134,7 @@ MonitoringService (an instance: its run, check number, status and lock; no stati
         → Load.PrepareRun → SearchesLoaded → its own thread
  thread: RequireSearchesToCheck → [RegenerateSearchDates] → Parallel.ForEach GetAvailabilitiesByCampground (RunData.Monitoring)
         → a stop asked for meanwhile: abandon (nothing sent or recorded)
-        → ReportCheck: NotificationHistory.Rearm (D104; Warning if a marker stays) → HasUnreportedEntries → CheckReported → Notifications.Deliver(DeliveryOutput: EmailSent, NtfySent) → markers → DeliveriesFinished
+        → ReportCheck: NotificationHistory.Rearm (D104; Warning if a marker stays) → HasUnreportedEntries → CheckReported (Planned) → Notifications.Deliver(DeliveryOutput: each provider's event, EmailSent, NtfySent) → markers → DeliveriesFinished
         → clear → wait CheckInterval (1 minute; the token ends it)
  Stop: cancel the run's token, wait for the thread's end | Restart: Stop, Start | GetStatus: a snapshot | the end: the lock released, Stopped or Failed
 MonitoringLock: ConfigPath/Campertron.monitoring.lock, FileStream(OpenOrCreate, ReadWrite, FileShare.None; 0600 when created), held while a run exists
@@ -475,7 +481,7 @@ Close by the user while a write or an apply runs → MainWindowViewModel.HoldsCl
 | recreation.gov availability | `https://www.recreation.gov/api/camps/availability/campground/{id}/month?start_date={yyyy}-{MM}-01T00%3A00%3A00.000Z` | `AvailabilityApi.ProcessMonth` → `SearchHost.GetMonth` → `SearchTransport` (`HttpSearchTransport`): an interactive search (D45) and, since D172 through `MonitoringRun.GetMonth`, a monitoring's check; `GetWebApiData` no production run's since D172 and removed since D175 |
 | RIDB bulk export | `https://ridb.recreation.gov/downloads/RIDBFullExport_V1_JSON.zip` | `RidbRefreshService.Run` (since D61; the console's `RefreshRidbRecreationData.RefreshData` and the GUI's Campground data) → `Web.Download` (one `HttpClient` per refresh, the system's proxy settings, HttpClient's 100 s for the answer, a 60 s stall timeout for the body) |
 | SMTP | `EmailConfig.SmtpServer:SmtpPort`, `EnableSsl=true`, `NetworkCredential` (since D66 `CampsiteConfig.SmtpCredential`: the password of its source, resolved once by email mode's start) | `CampsiteConfig.ProcessConsoleConfig` → `CampsiteConfig.CreateResultsEmail` (D72: `multipart/alternative`, plain text and HTML, base64; the page attached only when the results don't fit in the body, `ResultsEmail`) → `CampsiteConfig.SendResultsEmail` (production `SendWithSmtp`, `System.Net.Mail.SmtpClient`; replaceable for tests since D36) |
-| ntfy (D67) | the root of `NtfyConfig.Server` (`https://ntfy.sh` or a self-hosted server; `http` only as written), one JSON `POST` per search with new openings, `Authorization: Bearer` only with a token | `Notifications.Deliver` → `Notifications.PublishNtfy` = `NtfyPublisher.Publish` (one `HttpClient` per publish, `SocketsHttpHandler` without redirects or cookies, `timeoutSeconds`; replaceable for tests: `CreateHandler`, `PublishNtfy`) |
+| ntfy (D67) | the root of `NtfyConfig.Server` (`https://ntfy.sh` or a self-hosted server; `http` only as written), one JSON `POST` per search with new openings, `Authorization: Bearer` only with a token | `Notifications.Deliver` → `Notifications.PublishNtfy` = `NtfyPublisher.Publish` → `NotificationHttp.Send` (one `HttpClient` per publish, `SocketsHttpHandler` without redirects or cookies, `timeoutSeconds`; replaceable for tests: `CreateHandler`, `PublishNtfy`) |
 | Campsite links in output | `https://www.recreation.gov/camping/campsites/{CampsiteID}` | console text: `AvailabilityApi.AvailabilityValues`; HTML booking links: `ResultsHtml` (ID URL-escaped and HTML-encoded) |
 | OS shell | opens the HTML results with `UseShellExecute=true`, once per `HtmlFile` run | `CampsiteConfig.OpenHtmlFile` (default `OpenWithShell`; replaceable for tests), called by `WriteAndOpenHtmlResults` |
 | A new GUI process (D62) | `Environment.ProcessPath` (the apphost, or the dotnet host with the entry assembly), `ProcessStartInfo.ArgumentList`, `UseShellExecute=false`, the one-time token in `CAMPERTRON_RESTART_HANDOFF`; once, after a successful refresh | `AutomaticRestart.Run` → `AutomaticRestart.StartProcess` (replaceable; the GUI tests forbid it) |
