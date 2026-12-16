@@ -36,7 +36,8 @@ namespace CampertronLibrary.function.Base
     // ntfy's; business-rules-settings §28). Email is SMTP and has no part in it. The provider writes the request (its
     // address, headers and body), reads the answer and says a failure in its own words. Here: a client of its own for each
     // request, let go with it; no redirect followed, so a credential never reaches another address; no cookies; the
-    // system's certificate check; the time limit; a 2xx answer read up to 64 KiB and any other never read; one attempt.
+    // system's certificate check; one time limit for all of it, from the connection to the answer's last byte; a 2xx answer
+    // read up to 64 KiB and any other never read; one attempt.
     internal static class NotificationHttp
     {
         internal const int MaxResponseBytes = 64 * 1024;
@@ -49,15 +50,18 @@ namespace CampertronLibrary.function.Base
         };
 
         // the answer's status and, for a 2xx, its body, or NotificationHttpException. The handler is disposed. TimeoutSeconds
-        // and Cancel end the request until the answer's head is there; an answer that stalls after it holds the send (TD-94)
+        // and Cancel end it wherever it is, while the body is read too, and close its connection (TD-94). HttpClient.Timeout
+        // would end with the answer's head, so the limit is a token of the whole request's
         internal static (int Status, byte[]? Body) Send(HttpMessageHandler Handler, HttpRequestMessage Request, int TimeoutSeconds, CancellationToken Cancel)
         {
-            using var Client = new HttpClient(Handler, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(TimeoutSeconds) };
+            using var Client = new HttpClient(Handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+            using var Limit = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+            Limit.CancelAfter(TimeSpan.FromSeconds(TimeoutSeconds));
             try
             {
-                using HttpResponseMessage Response = Client.Send(Request, HttpCompletionOption.ResponseHeadersRead, Cancel);
+                using HttpResponseMessage Response = Client.Send(Request, HttpCompletionOption.ResponseHeadersRead, Limit.Token);
                 int Status = (int)Response.StatusCode;
-                return (Status, Status >= 200 && Status < 300 ? ReadBounded(Response, Status, Cancel) : null);
+                return (Status, Status >= 200 && Status < 300 ? ReadBounded(Response, Status, Limit.Token) : null);
             }
             catch (Exception ex) when (ex is not NotificationHttpException)
             {
@@ -65,13 +69,15 @@ namespace CampertronLibrary.function.Base
             }
         }
 
-        private static byte[] ReadBounded(HttpResponseMessage Response, int Status, CancellationToken Cancel)
+        // the stream's synchronous Read takes no token, so the body is read by ReadAsync, which closes the connection when
+        // Limit ends it
+        private static byte[] ReadBounded(HttpResponseMessage Response, int Status, CancellationToken Limit)
         {
-            using Stream Content = Response.Content.ReadAsStream(Cancel);
+            using Stream Content = Response.Content.ReadAsStream(Limit);
             byte[] Buffer = new byte[MaxResponseBytes + 1];
             int Count = 0;
             int Read;
-            while (Count < Buffer.Length && (Read = Content.Read(Buffer, Count, Buffer.Length - Count)) > 0)
+            while (Count < Buffer.Length && (Read = Content.ReadAsync(Buffer.AsMemory(Count), Limit).AsTask().GetAwaiter().GetResult()) > 0)
             {
                 Count += Read;
             }

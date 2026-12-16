@@ -4,6 +4,7 @@ using CampertronLibrary.function.Base;
 using CampertronLibrary.function.RecDotOrg.api;
 using CampertronLibrary.function.RecDotOrg.data;
 using CampertronLibrary.function.RecDotOrg.monitoring;
+using CampertronUnitTests.function.Base;
 
 namespace CampertronUnitTests.function.RecDotOrg.monitoring
 {
@@ -622,6 +623,89 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(string.Join("\n", Status.LastError.Lines), Does.Not.Contain(Topic).And.Not.Contain(Password));
             Assert.That(Markers(), Is.Empty);
             Assert.That(LockIsHeld(), Is.False);
+        }
+
+        // ---- an ntfy server that stalls in its answer (TD-94, §HX): the real publish against a server on 127.0.0.1 ----
+
+        private CampertronInternalConfig PublishingTo(StandInHttpServer Server, int Seconds)
+        {
+            Notifications.PublishNtfy = (Ntfy, Message) =>
+            {
+                Published.Enqueue(Message.Body.Split('\n')[0]);
+                NtfyPublisher.Publish(Ntfy, Message);
+            };
+            CampertronInternalConfig Config = Settings(OutputType.Ntfy, Ntfy: true);
+            Config.NtfyConfig = Yaml.LoadSettingsText<NtfyConfig>("enabled: true\nserver: " + Server.Address + "\ntopic: " + Topic + "\ntimeoutSeconds: " + Seconds + "\n");
+            return Config;
+        }
+
+        private static StandInHttpServer.Reply Stalls => new(StandInHttpServer.Head("Content-Length: 5000\r\n") + "{\"id\":\"");
+
+        // until TD-94's correction the check never ended: no further check, and no Stop
+        [Test]
+        public void AnNtfyServerThatStalls_EndsTheMonitoringAsFailed_WithNothingRecorded_AndTheNextStartDelivers()
+        {
+            WriteSearch("A.yaml", "Alpha");
+            WriteSearch("B.yaml", "Bravo", Id: OtherCampground);
+            Answer = Openings;
+            using var Server = new StandInHttpServer(Number => Number == 1 ? Stalls : new StandInHttpServer.Reply(StandInHttpServer.Whole()));
+            Recorder Run = NewService();
+            CampertronInternalConfig Config = PublishingTo(Server, 3);
+            Run.Service.Start(Config);
+
+            MonitoringStatus Status = Ended(Run.Service);
+
+            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
+            var Failure = (NtfyException)Status.LastError!.Error!;
+            Assert.That((Failure.Failure, Failure.TimeoutSeconds), Is.EqualTo((NtfyFailure.Timeout, 3)));
+            Assert.That(Status.LastError.Lines[0], Is.EqualTo("the ntfy notification could not be sent: the ntfy server did not answer within 3 seconds (timeoutSeconds)."));
+            Assert.That(string.Join("\n", Status.LastError.Lines), Does.Not.Contain(Topic).And.Not.Contain("127.0.0.1"));
+            Assert.That((Published.Count, Server.Connections), Is.EqualTo((1, 1)), "nothing sent again, and nothing more of this check");
+            Assert.That(Markers(), Is.Empty, "a delivery that is not confirmed is not recorded");
+            Assert.That(LockIsHeld(), Is.False);
+            Assert.That(Server.Ended.Wait(Long), Is.True, "its connection ended");
+
+            Run.Service.Start(PublishingTo(Server, 30));
+            Run.AwaitWaits(1);
+            Assert.That(Published, Is.EqualTo(new[] { "Alpha", "Alpha", "Bravo" }));
+            Assert.That(Markers(), Has.Count.EqualTo(Run.Of(MonitoringEventKind.CheckReported).Last().NewOpenings));
+            Run.Service.Stop();
+            AssertNothingOnTheConsole();
+        }
+
+        // ER-36 as it is: a stop never interrupts a check that sends. It waits for the publish, which now has an end. The
+        // publish goes out once the stop is asked for, so it meets the stop whatever the machine's speed
+        [Test]
+        public void Stop_WhileAnNtfyServerStalls_WaitsForThePublishsTimeLimit_AndNoLonger()
+        {
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Openings;
+            using var Server = new StandInHttpServer(Stalls);
+            Recorder Run = NewService();
+            CampertronInternalConfig Config = PublishingTo(Server, 3);
+            Action<NtfyConfig, NtfyMessage> Real = Notifications.PublishNtfy;
+            var InSend = new ManualResetEventSlim(false);
+            var Release = new ManualResetEventSlim(false);
+            Notifications.PublishNtfy = (Ntfy, Message) =>
+            {
+                InSend.Set();
+                Release.Wait(Long);
+                Real(Ntfy, Message);
+            };
+            Run.Service.Start(Config);
+            Assert.That(InSend.Wait(Long), Is.True, "the notification is being sent");
+            Task<MonitoringStatus> Stopping = Task.Run(() => Run.Service.Stop());
+            Assert.That(SpinWait.SpinUntil(() => Run.Service.GetStatus().StopRequested, Long), Is.True);
+            Assert.That((Run.Service.GetStatus().State, Stopping.IsCompleted), Is.EqualTo((MonitoringState.Sending, false)));
+            Release.Set();
+
+            Assert.That(Stopping.Wait(Long), Is.True, "the publish's own limit ends it");
+            Assert.That(Stopping.Result.IsRunning, Is.False);
+            Assert.That(((NtfyException)Stopping.Result.LastError!.Error!).Failure, Is.EqualTo(NtfyFailure.Timeout), "never a cancellation: the stop interrupted nothing");
+            Assert.That((Published.Count, Server.Connections), Is.EqualTo((1, 1)));
+            Assert.That(Markers(), Is.Empty);
+            Assert.That(LockIsHeld(), Is.False);
+            Assert.That(Run.Delays, Is.Empty, "no further check");
         }
 
         [Test]

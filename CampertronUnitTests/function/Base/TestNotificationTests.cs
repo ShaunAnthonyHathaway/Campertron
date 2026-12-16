@@ -341,6 +341,38 @@ namespace CampertronUnitTests.function.Base
             AssertNoValue(Result.Text);
         }
 
+        // a server that stalls in its answer (TD-94, §HX): the test ends at timeoutSeconds, or with its host (the web UI's
+        // stop), in the words it had for them; until TD-94's correction it did neither
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AServerThatStallsInItsAnswer_EndsTheTest_AtItsTimeLimitOrWithItsHost(bool HostStops)
+        {
+            using var Server = new StandInHttpServer(new StandInHttpServer.Reply(StandInHttpServer.Head("Content-Length: 5000\r\n") + "{\"id\":\"cnryServerText"));
+            Write(Ntfy, "enabled: true\nserver: " + Server.Address + "\ntopic: " + Topic + "\ntimeoutSeconds: " + (HostStops ? "120" : "3") + "\n");
+            Dictionary<string, string> Before = Fingerprint();
+            using var Stopping = new CancellationTokenSource();
+            WatchedHandler Handler = null!;
+            NtfyPublisher.CreateHandler = () => Handler = new WatchedHandler(OriginalHandler(), 1);
+
+            Task<TestNotificationResult> Sending = Task.Run(() => TestNotification.SendNtfy(Folder, () => new DateTime(2026, 11, 23, 14, 3, 0), Stopping.Token));
+            Assert.That(Server.Asked.Wait(TimeSpan.FromSeconds(60)), Is.True);
+            if (HostStops)
+            {
+                Assert.That(Handler.Reading.Wait(TimeSpan.FromSeconds(60)), Is.True, "its answer is being read");
+                Stopping.Cancel();
+            }
+            Assert.That(Sending.Wait(TimeSpan.FromSeconds(60)), Is.True);
+
+            Assert.That(Sending.Result.Sent, Is.False);
+            Assert.That(Sending.Result.Text.Split('\n')[0], Does.StartWith("Error: the test notification could not be sent: " +
+                (HostStops ? "the publish was canceled." : "the ntfy server did not answer within 3 seconds (timeoutSeconds).")));
+            Assert.That(Sending.Result.Text, Does.Not.Contain("cnryServerText").And.Not.Contain("127.0.0.1"));
+            AssertNoValue(Sending.Result.Text);
+            Assert.That(Fingerprint(), Is.EqualTo(Before), "nothing written");
+            Assert.That(Server.Ended.Wait(TimeSpan.FromSeconds(60)), Is.True);
+            Assert.That(Server.Connections, Is.EqualTo(1));
+        }
+
         // D112: Ntfy.yaml.bak (an earlier version's backup that still holds a replaced topic) is never a source: the test
         // notification publishes to the saved Ntfy.yaml's topic only, and reads or writes nothing of the backup
         [Test]
