@@ -6,9 +6,10 @@ using CampertronLibrary.function.Base;
 namespace CampertronUnitTests.function.Base
 {
     // ntfy's publish on the wire, before its generic part was shared (v0.7.1's PR 2, D202, business-rules-settings §28, record
-    // §HV): written against v0.7.0's publisher and passing there, kept unchanged afterwards. Beside NtfyPublishTests it pins
-    // the whole request byte for byte, the answer's limit to the byte, that an answer that is no success is never read, and
-    // that the client's handler and the answer are let go whatever happened. Loopback and in-memory handlers only.
+    // §HV): written against v0.7.0's publisher and passing there, kept unchanged afterwards but for its last test, which
+    // TD-94's correction changed (§HX). Beside NtfyPublishTests it pins the whole request byte for byte, the answer's limit
+    // to the byte, that an answer that is no success is never read, and that the client's handler and the answer are let go
+    // whatever happened. Loopback and in-memory handlers only.
     public class NtfyTransportCharacterizationTests
     {
         private const string Topic = "cnryTopicTransport", Token = "tk_cnryTransport";
@@ -236,20 +237,22 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Made.Select(H => H.Disposed), Is.EqualTo(new[] { 1, 1 }));
         }
 
-        // a known limitation, unchanged by v0.7.1's PR 2 (TD-94): timeoutSeconds and a cancellation end a publish only until the
-        // answer's head is there. A server that sends the head and then nothing holds the publish until it lets go. Correcting
-        // it changes these two cases, deliberately
+        // until TD-94's correction (§HX) these two cases held the publish until the server let go, past timeoutSeconds and past
+        // a cancellation, and then ended it as Network: the one expectation of this class that changed, with the maintainer's
+        // approval. The time limit and a cancellation hold for the whole answer now, with the words they had
         [TestCase(false)]
         [TestCase(true)]
-        public void AnAnswerThatStallsAfterItsHead_HoldsThePublish_UntilTheServerLetsGo(bool Cancels)
+        public void AnAnswerThatStallsAfterItsHead_EndsThePublish_AtTheTimeLimitOrACancellation(bool Cancels)
         {
             using var Server_ = new Server(Ok(Length: 5000), Close: false);
             using var Cancel = new CancellationTokenSource();
+            WatchedHandler Handler = null!;
+            NtfyPublisher.CreateHandler = () => Handler = new WatchedHandler(OriginalHandler());
             Task<NtfyException?> Publishing = Task.Run(() =>
             {
                 try
                 {
-                    NtfyPublisher.Publish(Config(Server_.Address, "timeoutSeconds: 1\n"), Message, Cancel.Token);
+                    NtfyPublisher.Publish(Config(Server_.Address, "timeoutSeconds: " + (Cancels ? "120" : "1") + "\n"), Message, Cancel.Token);
                     return null;
                 }
                 catch (NtfyException Failure)
@@ -260,13 +263,13 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Server_.Request.Task.Wait(TimeSpan.FromSeconds(30)), Is.True);
             if (Cancels)
             {
-                Thread.Sleep(300);
+                Assert.That(Handler.HeadCame.Wait(TimeSpan.FromSeconds(30)), Is.True, "after the head, never before it");
                 Cancel.Cancel();
             }
-            Assert.That(Publishing.Wait(TimeSpan.FromSeconds(2.5)), Is.False, "past timeoutSeconds, and past a cancellation");
-            Server_.Dispose();
-            Assert.That(Publishing.Wait(TimeSpan.FromSeconds(30)), Is.True);
-            Assert.That(Publishing.Result!.Failure, Is.EqualTo(NtfyFailure.Network), "the connection broke off");
+            Assert.That(Publishing.Wait(TimeSpan.FromSeconds(30)), Is.True, "while the server still holds the connection");
+            NtfyException Ended = Publishing.Result!;
+            Assert.That((Ended.Failure, Ended.Status, Ended.TimeoutSeconds), Is.EqualTo(Cancels ? (NtfyFailure.Canceled, (int?)null, 0) : (NtfyFailure.Timeout, (int?)null, 1)));
+            Assert.That(Ended.Message, Is.EqualTo("the ntfy notification could not be sent: " + (Cancels ? "the publish was canceled." : "the ntfy server did not answer within 1 seconds (timeoutSeconds).")));
         }
     }
 }
