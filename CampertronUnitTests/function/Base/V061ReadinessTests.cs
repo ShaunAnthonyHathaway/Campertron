@@ -174,11 +174,8 @@ namespace CampertronUnitTests.function.Base
             // README's edits for it (§HC) none named it; since §HC the README names the published 0.6.1 only in its note and its
             // Docker command, the Docker guide and the examples page only as the example of a published version; the site named it
             // nowhere until its own update for it (§HD), and since it names it only as the published release in its four places
-            Assert.That(Regex.Matches(Read("README.md"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
-            {
-                "> **Current release:** [Campertron 0.6.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).",
-                "ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.1 --web",
-            }), "the README names 0.6.1 only as the published release");
+            // (from §HC until §HS the README named it in its note and its Docker command, which name 0.7.0 since: V070ReadmeTests)
+            Assert.That(Regex.Matches(Read("README.md"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.Empty, "the README names 0.6.1 nowhere any more");
             Assert.That(Regex.Matches(Read("site", "index.html"), @"[^\n]*0\.6\.1[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
             {
                 "<p class=\"release\">Current release: <a href=\"https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1\">Campertron 0.6.1</a></p>",
@@ -352,7 +349,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGT("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates, automated validation and personal tests: a plan) and `v0.6.1-readiness.md`;"));
             string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("| `v0.6.1-plan.md` (records §GM to §HE); `v0.6.1-readiness.md`; `v0.6.1-release-notes-draft.md` (a draft); `v0.6.1-candidate-testing.md` (a plan); `.github/release-notes/v0.6.1.md` (the fragment) |")
-                .And.Contain("validation records §HS, §HT and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file; since §HG after §HG; since §HJ after §HJ; since §HK after §HK; since §HL after §HL; since §HM after §HM; since §HO after §HO, the row shorter");
+                .And.Contain("validation records §HT, §HU and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation;"), "since §GU the labels after it, in its new file; since §GV after §GV; since §GW after §GW; since §GX after §GX; since §GZ after §GZ; since §HB after §HB, in its new file; since §HG after §HG; since §HJ after §HJ; since §HK after §HK; since §HL after §HL; since §HM after §HM; since §HO after §HO, the row shorter");
             // (from §GX until §HM the release operation's route named v0.6.1's documents, moved unchanged to §HM; since §HM v0.7.0's, v0.6.1's among the earlier ones)
             Assert.That(PublicationTests.MovedHM("The router's routes: release notes and release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidates #242's and #245's validation, #242's personal tests) and `v0.6.1-readiness.md`;"));
             Assert.That(PublicationTests.MovedGX("The router's task routing: Release operation"), Does.Contain("`v0.6.1-candidate-testing.md` (`v0.6.1`'s gates; candidate #242's validation and personal tests) and `v0.6.1-readiness.md`;"), "until §GX");

@@ -155,29 +155,29 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheCurrentState_AuthorizesTheCorrectionAlone_AndNamesTheReadmeNext()
         {
+            // (as the current state said it from §HR until §HS, which moved each line it rewrote; V070ReadmeTests reads it since)
             string Now = Current();
-            string Position = Part(Now, "Roadmap position");
-            Assert.That(Now, Does.Contain("Last verified: 2026-12-15 UTC (after the correction of a GUI test, TD-93, §HR;").And.Contain("plus its publication's records (§HQ) and a GUI test's correction (TD-93, §HR): documents and tests only."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("corrected: TD-93 (a test alone, no product code):** PR #268; §HR.\n")
-                .And.Contain("PR #267's merge and its post-merge CI #616, a failure and never rerun, are recorded in §HR; PR #268's merge is owed to the next record."));
+            string Position = PublicationTests.MovedHS("Roadmap position: authorized now, not authorized and what is next");
+            Assert.That(PublicationTests.MovedHS("The top: Last verified") + PublicationTests.MovedHS("Repository: `master`"), Does.Contain("Last verified: 2026-12-15 UTC (after the correction of a GUI test, TD-93, §HR;").And.Contain("plus its publication's records (§HQ) and a GUI test's correction (TD-93, §HR): documents and tests only."));
+            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("corrected: TD-93 (a test alone, no product code):** PR #268; §HR.\n"));
+            Assert.That(PublicationTests.MovedHS("§Changes on `master` since `v0.7.0`: the merges, README and site"), Does.Contain("PR #267's merge and its post-merge CI #616, a failure and never rerun, are recorded in §HR; PR #268's merge is owed to the next record."));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of PR #267's report and of CI #616): TD-93's correction alone, a GUI test with its regression tests and records (§HR), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             Assert.That(Position, Does.Contain("  Not authorized and not begun: the README's or the site's edits or a deployment (G10), a rerun,").And.Contain("- Next: Microsoft 365 Copilot's review of this report; then the README's publication-time edits"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Written())), Is.Empty);
-            Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §HR: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
+            Match Baseline = Regex.Match(PublicationTests.MovedHS("Repository: the validation baseline"), @"- The \.NET validation baseline since §HR: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
-            Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
-            Assert.That(Context("v0.7.0-plan.md"), Does.Contain("- **The next step:** Microsoft 365 Copilot's review of the report on a GUI test's correction (TD-93, §HR; no product change), then the README's edits (G10) with their own approval."));
+            Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 241, 52 and 69 classes; 12 new test methods (24 cases)"), "test-coverage's account of §HR");
         }
 
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHR_AndItHoldsTheTextItMoved()
         {
-            Assert.That(Context("README.md"), Does.Contain("technical debt TD-94, open questions #69, validation records §HS, §HT and so on").And.Contain("`technical-debt.md` (TD-01 to TD-93;"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HR in `validation/`").And.Contain("A new record takes the next free label: §HS, §HT and so on; D202; R9; TD-94; #69; ER-55; business rule §53."));
+            Assert.That(Context("README.md"), Does.Contain("technical debt TD-94, open questions #69, validation records §HT, §HU and so on").And.Contain("`technical-debt.md` (TD-01 to TD-93;"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HS in `validation/`").And.Contain("A new record takes the next free label: §HT, §HU and so on; D202; R9; TD-94; #69; ER-55; business rule §53."));
             Assert.That(Context("task-routing.md"), Does.Contain("§GY (TD-90, a Beam test's timing), §HR (TD-93, a GUI test's stand-in server) |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HS or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HT or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§HR holds five blocks of the current state and two of the router");

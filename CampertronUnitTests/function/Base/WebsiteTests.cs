@@ -875,9 +875,10 @@ namespace CampertronUnitTests.function.Base
             // matched live)
             // (until §HL, which moved the line; since, it says "since §HD `site/` too, deployed and matched live (§HE)")
             Assert.That(PublicationTests.MovedHL("§Changes on `master` since `v0.6.1`: README and site"), Does.Contain("Since §HD `site/` names it too, in its four places,").And.Contain("the README's again; deployed and matched live (§HE)."));
-            // (until §HQ, which moved the list; since §HQ the README and the site are one release behind, their edits owed: G10)
+            // (until §HQ, which moved the list; since §HQ the README and the site were one release behind, their edits owed: G10; since
+            // §HS the README is not, the site still is)
             Assert.That(PublicationTests.ChangesSinceV061UntilHQ(), Does.Contain("since §HD `site/` too, deployed and matched live (§HE)"));
-            Assert.That(Current, Does.Contain("`site/` still name `v0.6.1`, one release behind since §HQ").And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
+            Assert.That(Current, Does.Contain("`site/` still names `v0.6.1`, one release behind since §HQ").And.Not.Contain("Website sync is met for every published release up to `v0.6.1`"));
             Assert.That(PublicationTests.MovedHE("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("its deployment's record is owed to the next record"));
             Assert.That(PublicationTests.MovedHD("§Changes on `master` since `v0.6.1`: the merges, the README and the site"), Does.Contain("`site/` (§GJ; deployed and matched live, §GK)"));
             Assert.That(PublicationTests.MovedGO("§Changes on `master` since `v0.6.0`: README and site, and Website sync"), Does.Contain("its merge deployed it through `pages.yml`, and the live site matched the merged tree file by file (§GK)").And.Contain("PR #235 (§GJ; its deployment, §GK) `v0.6.0`'s."));
