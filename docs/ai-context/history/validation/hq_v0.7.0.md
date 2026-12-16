@@ -825,3 +825,128 @@ The core (`../../../CLAUDE.md`, the router, `../../current-state.md`) has 89,719
   > | Technical debt: one effective disposition per item, the records of the open items | `technical-debt.md` (TD-01 to TD-94; the resolved items and the earlier disposition layers are historical, in `history/technical-debt.md`) |
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 84; 462 bytes, SHA-256 `06c2e5f7c5786192301427bd5bfee55694fe1f69410a56bcc3129e79f8730e3e`):
   > - New records take the next free label: decisions D203, technical debt TD-95, open questions #69, validation records §HW, §HX and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### HX. TD-94 corrected: one time limit and a cancellation for a notification's whole request; PR #273's completion
+
+2026-12-16 UTC, by the branch `fixes/td94-notification-time-limit` (PR #274), after Microsoft 365 Copilot had reviewed and accepted PR #273. It records what PR #273 could not record of itself (its checks, its merge and cleanup, the check of `master` after it), and TD-94's investigation, correction and validation.
+One product file changed, `CampertronLibrary/function/Base/NotificationHttp.cs`; the rest is tests and documents. No project, package, workflow, release-policy, Dockerfile, template, README, guide, site or release-notes file changed. `v0.7.0` is not touched; this is no release.
+[V] marks what was read or run; [I] an inference.
+
+**The approval** [V]: one pasted instruction of 2026-12-16 UTC, "TD-94: HTTP NOTIFICATION TIMEOUT AND CANCELLATION": "Shaun authorizes this correction by choosing to execute this prompt." "Do not begin PR 3." "Ensure that the timeout applies to the complete HTTP notification operation". "Do not introduce arbitrary new timeout values." "Do not introduce automatic retries." "Do not implement Pushover."
+
+**PR #273's checks and merge** [V]: PR #273 (branch `tests/td95-transfer-focus-wait`, base `782fc5d2616964a887d3f3415554706b734fa4a8`, opened on 2026-12-16 at 18:49:25 UTC; 47 files, 484 lines added and 161 removed) had three commits: `f079b88` (the web test's correction, TD-95), `6c4006f` (the documents) and the head `2efe8950a1a53005a324ea35f7e7b3864ee6405d` (the records' tests).
+CI #627 (49876578688, `pull_request`, attempt 1, 18:49:29 to 19:02:31 UTC) passed in both jobs: `Restore, build, test, vulnerability scan` (153700704992) and `Windows settings files (CM1 to CM3, CM5, CM6)` (153700705610; "Total 1986: passed 1923, failed 0"). No Release dry run and no Pages run started, as no product or site file changed.
+It was merged on 2026-12-16 at 19:03:29 UTC as `09a186df2e5c29a2ae6ec06f101e0a8e856ee8bb` (parents `782fc5d` and `2efe895`), a merge commit whose tree is the head's exactly (`1090903a546680094484bf557b4eb18f9c7fcf82`).
+Its branch held no commit `master` lacked and was deleted locally and remotely, and the references pruned; the one stash of 2026-11-28 (`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept, and is kept by this work.
+
+**`master`'s check is green again** [V]: post-merge CI #628 (49879538310, `push`, on `09a186d`, attempt 1, 19:03:32 to 19:13:17 UTC) passed in both jobs (153711106094 and 153711105329): `CampertronUnitTests` 6,466 passed and 44 skipped of 6,510, `CampertronGUITests` 956 of 956, `CampertronWebTests` 1,007 passed and 6 skipped of 1,013, the corrected test among them; no vulnerable package. CI #626 stays a failure, never rerun (§HW).
+
+**TD-94's cause** [V by the source and by the runs below]: `NotificationHttp.Send` sent the request with `HttpCompletionOption.ResponseHeadersRead`, so that an answer's body is read only when it is a success and only up to 64 KiB. With that option `HttpClient`'s send, its `Timeout` and its use of the caller's token end when the answer's head has come. The body was then read with the stream's synchronous `Read`, which takes no token and has no time limit.
+So from the head on nothing but the server could end the publish. A server that stalled there held the monitoring's check (no further check, and a Stop that waited with it) and a test notification. The code is D67's, so every version from `v0.2.0` to `v0.7.0` has it; email is SMTP and never used it.
+
+**Each phase, measured** [V] (a program outside the repository that compiles the product's file as it stood at `09a186d`, then as corrected; the product's own handler; a server on loopback that stops at each point; a limit of 1 second, or a cancellation after 0.3; inside `.github/test-network/run-contained.sh`, 0 packets beyond loopback and 0 DNS packets in both runs):
+
+| Where the server stops | Before the correction | After it |
+|---|---|---|
+| the connection; the TLS handshake; the request not read; no answer; half a head | ended at the limit or the cancellation | the same |
+| after the head; half a body; chunks without the last; no length and no end; a byte every 0.1 s | still waiting after 8 seconds, at both | ended at 1.00 s (`Timeout`) and 0.30 s (`Canceled`), the server seeing the connection end in the same moment |
+| a 403 whose body stalls; a body over 64 KiB that then stalls | its answer at once | the same |
+
+**The correction** [V] (`NotificationHttp.Send`): one token, linked to the caller's and ended after `timeoutSeconds`, goes to the send and to every read of the body, which is read with `ReadAsync`. `HttpClient`'s own `Timeout` is off, so there is one limit and not two. The same pattern already bounds the requests to recreation.gov (`HttpSearchTransport`, D172) and the download of the campground data (`Web.Download`); no new construct, setting, value or package.
+- **It ends the operation, not only the wait:** .NET closes the connection when the token ends a read. The read, the body, the handler, the limit's timer and its place on the caller's token are let go before the send returns.
+- **The failure** is `Timeout` ("the ntfy server did not answer within N seconds (timeoutSeconds).") or `Canceled` ("the publish was canceled."), words that existed; when both came, `Canceled`, as before the head.
+- **For every HTTP provider:** it is in the shared request, so Pushover's (PR 3) will have it without anything of its own. Nothing of Pushover is implemented.
+
+**What a user can meet** [V]: an ntfy server that stalls in its answer now ends a check or a test after `timeoutSeconds` (30 without the setting), with the words above. The monitoring then stops as after any failed send, and the openings are not recorded (the approved behavior, unchanged).
+A server that begins its answer in time but doesn't finish it within `timeoutSeconds` was a delivery before and is a failure now: that is the approved contract, and what the setting's own help always said ("How long one notification may take, from 1 to 120 seconds; 30 when it is not set.").
+- [I] Such a server may have passed the notification on before it stalled; Campertron can't know, so the next monitoring may notify the same openings again. That holds for every time limit, and did before.
+
+**What stays as it was** [V]: the request byte for byte, the 64 KiB to the byte, a body read for a 2xx only, no redirect, no cookie, the system's certificate check, one attempt, every other failure's kind and words, no address, header, body or server's text in a failure, `Camp.History`, the exit codes, the console's output, the forms' and pages' words, and email's transport.
+The monitoring's Stop still never interrupts a check that sends (ER-36): no cancellation was added to the monitoring's publish, and the Stop waits for it, at most its time limit. Of the three applications only the web UI's stop cancels a test notification, as before; the desktop GUI's and the console's test ends at its time limit.
+
+**Two ends that .NET makes itself** [V, seen in both runs; unchanged, not TD-94]: a connection attempt that a limit or a cancellation left is ended by .NET about 5 seconds later (the send has returned by then, and no request goes out on it); and the connection of an answer whose body Campertron doesn't read is closed after at most 2 seconds. Both are bounded and belong to .NET's handler, so nothing was added for them.
+- [I] A name's lookup that does not end is in the first group: the wait for a connection is apart from the attempt, as the held connection shows. No lookup was made to prove it.
+
+**The tests** [V]: `NotificationHttpTimeLimitTests` (9 tests, 23 cases) with the helper `StandInHttpServer`: a cancellation and the limit in each of ten places, what is left afterwards, one limit for all of it, which failure goes first, no connection after an early cancellation, whole answers in four forms, the size limit, refusals and a redirect, and requests after a stall. The server, the request and the handler say where the request is, so a cancellation comes there and not after a pause.
+`MonitoringServiceTests` has two more, with the real publish against the stand-in: the monitoring ends as failed with nothing recorded, its lock released, and the next start delivers; and a Stop asked for before the publish waits for its limit and cancels nothing. The Windows job runs that class, so it runs them natively there. `TestNotificationTests` has one more (two cases).
+`NtfyTransportCharacterizationTests` pinned TD-94 as it was; its two cases now expect the correction. It is the one expectation of that class that changed, with this approval; the other tests of ntfy, email, the monitoring, the console and the forms were not edited, and pass.
+
+**The controlled reproduction in the tests** [V] (TL01 below): with the request's file as it stood at `09a186d`, the new tests fail in each of the five places in the body and nowhere before it; with the corrected file all pass.
+The first run of TL01 found one case too weak: `NtfyTransportCharacterizationTests`' cancellation could come before the answer's head and then passed with the former code too. It waits for the head now, and fails with the former code; TL01, TL04 and TL06 were run again with it.
+
+**The negative controls** [V] (TL01 to TL20 and TH01 on; each a change of one file in a copy, never committed; the TL controls rebuilt `CampertronUnitTests` and ran its notification classes, 98 cases; the TH controls ran the record classes and `check-docs.sh`; inside the containment, 0 packets beyond loopback and 0 DNS packets in each):
+
+| Control | The defect | What failed |
+|---|---|---|
+| TL01 | the request's code as it stood at `09a186d` | 15 failed: `ACancellation_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt`, `ACancellation_GoesBeforeTheTimeLimit_WhenBothCame`, `AfterAStall_TheNextRequestsAreTheirOwn` and 6 more |
+| TL02 | the limit begins again when the head has come | 1 failed: `TheTimeLimit_IsOneForTheWholeRequest_NotOneForEachPart` |
+| TL03 | a limit of its own for each read | 2 failed: `TheTimeLimit_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt`, `TheTimeLimit_IsOneForTheWholeRequest_NotOneForEachPart` |
+| TL04 | the wait for a read ends, the read goes on | 8 failed: `ACancellation_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt`, `ACancellation_GoesBeforeTheTimeLimit_WhenBothCame`, `TheTimeLimit_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt` and 1 more |
+| TL05 | the body read with the caller's cancellation only | 13 failed: `ACancellation_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt`, `ACancellation_GoesBeforeTheTimeLimit_WhenBothCame`, `AfterAStall_TheNextRequestsAreTheirOwn` and 6 more |
+| TL06 | the body read with the limit only | 8 failed: `ACancellation_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt`, `TheTimeLimit_IsOneForTheWholeRequest_NotOneForEachPart`, `AnAnswerThatStallsAfterItsHead_EndsThePublish_AtTheTimeLimitOrACancellation` and 1 more |
+| TL07 | a cancellation told as a time limit | 16 failed: `TheTimeLimit_AndACancellation_EndARequestWithoutAnAnswer_AndAreToldApart`, `ACancellation_BeforeTheConnection_MakesNone`, `ACancellation_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt` and 4 more |
+| TL08 | the limit's timer and link not let go | 6 failed: `ACancellation_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt`, `TheTimeLimit_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt` |
+| TL09 | a refusal's body read | 7 failed: `AnAnswerThatIsNoSuccess_NeedsNoBody_AndARedirectIsNotFollowed`, `AnAnswerThatIsNoSuccess_IsNeverRead` |
+| TL10 | the body read whole before its size is checked | 1 failed: `TheSizeLimit_IsToTheByte_AndIsFoundWithoutWaitingForTheRest` |
+| TL11 | redirects followed | 4 failed: `TheHandler_FollowsNoRedirect_KeepsNoCookie_AndLeavesTheCertificateCheckToTheSystem`, `AnAnswerThatIsNoSuccess_NeedsNoBody_AndARedirectIsNotFollowed`, `OverRealHttp_AuthenticatedPublishSucceeds_AndARedirectIsNeverFollowedWithTheToken` and 1 more |
+| TL12 | the request sent twice | 50 failed: `AnAnswer_IsItsStatus_AndItsBodyOnlyForA2xx`, `AnAnswerOverTheLimit_IsRefused_WithItsStatus`, `ACancellation_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt` and 14 more |
+| TL13 | the limit doubled | 1 failed: `TheTimeLimit_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt` |
+| TL14 | a limit of 2 seconds instead of `timeoutSeconds` | 1 failed: `TheTimeLimit_EndsTheRequest_WhereverItIs_AndItsConnectionWithIt` |
+| TL15 | the answer not let go | 7 failed: `AnAnswerThatIsNoSuccess_NeedsNoBody_AndARedirectIsNotFollowed`, `AnAnswerThatIsNoSuccess_IsNeverRead` |
+| TL16 | the handler not let go | 38 failed: `AnAnswer_IsItsStatus_AndItsBodyOnlyForA2xx`, `AnAnswerOverTheLimit_IsRefused_WithItsStatus`, `EveryFailure_IsItsKindAlone` and 10 more |
+| TL17 | an ended request told as a broken connection | 27 failed: `EveryFailure_IsItsKindAlone`, `TheTimeLimit_AndACancellation_EndARequestWithoutAnAnswer_AndAreToldApart`, `ACancellation_BeforeTheConnection_MakesNone` and 13 more |
+| TL18 | no limit at all | 11 failed: `TheTimeLimit_AndACancellation_EndARequestWithoutAnAnswer_AndAreToldApart`, `ACancellation_GoesBeforeTheTimeLimit_WhenBothCame`, `AfterAStall_TheNextRequestsAreTheirOwn` and 8 more |
+| TL19 | cookies kept | 2 failed: `TheHandler_FollowsNoRedirect_KeepsNoCookie_AndLeavesTheCertificateCheckToTheSystem`, `TheProductionHandler_FollowsNoRedirect_AndTheTimeoutIsBounded` |
+| TL20 | 128 KiB instead of 64 | 3 failed: `AnAnswerOverTheLimit_IsRefused_WithItsStatus`, `TheSizeLimit_IsToTheByte_AndIsFoundWithoutWaitingForTheRest`, `AnAnswerOf64KiB_IsRead_AndOneByteMoreIsRefused_WithItsStatus` |
+| TH01 | the limit given back to `HttpClient.Timeout` | 1 failed: `TheRequest_HasOneTimeLimitAndTheCallersCancellation_ForItsSendAndEveryRead` |
+| TH02 | a second limit for the body | 1 failed: `TheRequest_HasOneTimeLimitAndTheCallersCancellation_ForItsSendAndEveryRead` |
+| TH03 | the monitoring's publish given a token of its own | 1 failed: `TheMonitoringsPublish_GetsNoCancellation_AsBefore` |
+| TH04 | the stalled answer's expectation changed again | 1 failed: `WhatWasCharacterizedBefore_IsStillExpected` |
+| TH05 | TD-94 open in the index | 2 failed: `TD94_WasFoundAndLeftOpen_AndIsResolvedSince`, `TD94_IsResolved_IndexedAndRecorded_WithTheRulesTheArchitectureAndThePlan` |
+| TH06 | TD-94 an open risk of the current state | 1 failed: `TD94_IsResolved_IndexedAndRecorded_WithTheRulesTheArchitectureAndThePlan` |
+| TH07 | released versions said to have the correction | 1 failed: `TD94_IsResolved_IndexedAndRecorded_WithTheRulesTheArchitectureAndThePlan` |
+| TH08 | the rule as it was, until the answer's head | 2 failed: `WhatTheRecordAndTheRulesName_IsTheCodes`, `TD94_IsResolved_IndexedAndRecorded_WithTheRulesTheArchitectureAndThePlan` |
+| TH09 | CI #626 said to have passed when run again | 1 failed: `PR273sCompletion_IsRecorded_WithMastersGreenCheck_AndCI626StaysAFailure` |
+| TH10 | an inference written as verified | 1 failed: `TheCause_IsReadAndMeasured_AndWhatIsOnlyLikelyIsCalledAnInference` |
+| TH11 | the approval misquoted | 1 failed: `RecordHX_FollowsHW_NamesItsApprovalAndItsLimits_AndHasNoPlaceholderOrPrivateValue` |
+| TH12 | PR 3 and Pushover no longer called not authorized | 2 failed: `TheSite_NamesV070_AndItsEarlierUpdatesAreDeployed_WithOnlyTheUnraidMilestonesRecordsAuthorized`, `TheCurrentState_AuthorizesTheCorrectionAlone_AndGrantsNoGatedStep`; `check-docs.sh` too (`state.marker`) |
+| TH13 | PR #274 said to be merged | 1 failed: `PR273sCompletion_IsRecorded_WithMastersGreenCheck_AndCI626StaysAFailure`; `check-docs.sh` too (`state.marker`) |
+| TH14 | a wrong number of unit tests | 1 failed: `TheCurrentState_AuthorizesTheCorrectionAlone_AndGrantsNoGatedStep` |
+| TH15 | a moved line changed | 1 failed: `TheLabelsAndTheRoutes_NameRecordHX_AndTheMovedTextIsKept` |
+| TH16 | the next free record label not moved | 6 failed: `TheRoutesAndLabels_NameRecordHB_AndTheNextFreeLabels`, `TheRoutesAndLabels_NameRecordHQ_AndTheNextFreeLabels`, `TheLabelsAndTheRoutes_NameRecordHVAndTD94_AndTheCoreKeepsItsHeadroom` and 3 more; `check-docs.sh` too (`id.next-free`) |
+| TH17 | Pushover said to be implemented | 4 failed: `ThePlan_SaysWhatPR2Made_AndWhatIsOnlyProposed`, `ThePlan_SaysWhoseEachStatementIs_AndQuotesOnlyTheInstruction`, `ThePlansSixPullRequests_AreInOrder_EachLocked_AndNoneCombined` and 1 more; `check-docs.sh` too (`state.marker`) |
+| TH18 | the new test class missing from `test-coverage.md` | 3 failed: `check-docs.sh` alone (`test.project`, `test.count`) |
+
+**The validation** [V] (Linux x64, the .NET SDK 11.0.100, Chrome 158): clean Debug and Release builds with 0 errors and the same 43 warnings; the three suites inside `run-contained.sh` in both configurations: 6,545 unit (6,501 passed, 44 skipped), 956 GUI (all passed) and 1,013 web (1,007 passed, 6 skipped), 8,514 in all, 0 failed; 0 packets beyond loopback and 0 DNS packets in each, no process and no listening socket left.
+`check-docs.sh` 0 errors, its tests 113 passed; `test-release-policy.sh` 1,034 passed; `run-contained.sh --self-test` passed. No live service was contacted, no real credential was read, and no email or notification was sent.
+The new class `V071TimeLimitTests` (8 tests, 8 cases; `CampertronUnitTests`, `function/Base`, read-only) checks this record, TD-94 and the order of the request's source. No test was removed, ignored or made explicit.
+
+**`v0.7.0`** [V]: read again on 2026-12-16 before this work: release 483757107 is Latest, immutable and not a draft, with its 17 assets; the tag object is `e92cb0244078c26965a369cc22856ed8c0f94c6b` on `d3a5d87`. As §HQ records them.
+
+**The records** [V]: this record; `../README.md` (the label and the index); `../technical-debt.md` (TD-94's record, moved, with its disposition) and `../../technical-debt.md` (its index row); `../../business-rules-settings.md` §28, `../../engineering-rules.md` ER-34 and `../../architecture.md` (the request's one limit); `../../current-state.md`, `../../README.md`, `../../task-routing.md`; `../../v0.7.1-plan.md`; `../../build-and-test.md`, `../../test-coverage.md`, `../../repository-map.md`, `../../maintainer-procedures.md`; the policy's registrations. §HW and every earlier record stay as they were written. No label was added but this record's.
+The core (`../../../CLAUDE.md`, the router, `../../current-state.md`) has 89,751 characters, 89,719 before.
+
+**Owed** [V]: this pull request's checks, merge, post-merge CI and cleanup, to the next record (§HY) and not in a pull request of their own; a line about the stalled answer in `v0.7.1`'s release notes, when they are written. `v0.7.1`'s PR 3 starts only after Microsoft 365 Copilot's review and with its own approval. TD-79, TD-91 and TD-92 are open.
+
+**What stays uncertain** [I]: the servers were stand-ins on Linux x64, plain HTTP but for the silent TLS handshake; no real ntfy server was asked, and a stall inside an encrypted answer was not run. The reads go through the same .NET stream contract there, so the same end is expected, not shown.
+
+**The text moved from the core** (each block as it stood at `09a186d`, unchanged):
+
+- **The top: Last verified; `../../current-state.md`** (line 5; 202 bytes, SHA-256 `85650e0ebef10e9c7058ed2746267e8c5c95f1321bb54e225699f7a7922f079c`):
+  > Last verified: 2026-12-16 UTC (after a web test's race corrected, TD-95, §HW; earlier ones: §HV back to §DE; former text: §HW). Update this file in the same pull request as any change it describes.
+- **Repository: `master`; `../../current-state.md`** (line 9; 466 bytes, SHA-256 `9e3cacc4bd6601bb11f5ec14753d6a207cec48ce5f24d113e9dade6df296a84e`):
+  > - `master` is `v0.7.0`'s source commit `d3a5d87` (tree `6b2ce4db…`; PR #266's merge) plus its publication's records (§HQ), a GUI test's correction (TD-93, §HR), the README's publication-time edits (§HS), the site's update (§HT), `v0.7.1`'s decisions and plan (§HU) and its first product change, the shared notification infrastructure (§HV), unreleased, which changes nothing a user can see. After it a web test's correction (TD-95, §HW). Former text: §HW.
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 384 bytes, SHA-256 `189b6e48b9abd26e9ac2b9df1cf1f583d5498069629a797880f643bca4e1518b`):
+  > - The .NET validation baseline since §HW: 8,479 tests (6,510 unit, 956 GUI, 1,013 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,034 release-policy cases and 113 documentation-policy tests (in CI 112 and one skipped). Former text: §HW.
+- **§Changes on `master` since `v0.7.0`: the merges; `../../current-state.md`** (line 36; 162 bytes, SHA-256 `52b92036cd8ca5df36fa120bd3b10048d2751b3c12898c364ad7ad55f2110eea`):
+  > PR #272's merge and its failed post-merge CI #626, never rerun, are recorded in §HW; PR #273's merge is owed to the next record. The earlier ones: §GF to §HV.
+- **Roadmap position: authorized now, not authorized and what is next; `../../current-state.md`** (lines 72 to 74; 1,754 bytes, SHA-256 `1cbf1d46a93f217072ac10ffa016ea88558b7d4516d02197780b2a692815a679`):
+  > - Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR 2): the correction of the web test's race that failed post-merge CI #626 (TD-95, a test alone), its regression test and its records (§HW), its pull request and its merge; then stop for Microsoft 365 Copilot's review.
+  >   Not authorized and not begun: `v0.7.1`'s PR 3 and every later one, Pushover, `outputTo: Notifications`, email's own switch, TD-94's correction, a change of the settings transfer or of its format, any product code, a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, a candidate, another version, a change of published notes, a workflow change, a site change, a manual Pages run, a deployment's recovery, a DNS, Cloudflare or Pages setting, a change of the container, of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, installer work, any later version's work and an announcement. Former lines: §HW.
+  > - Next: Microsoft 365 Copilot's review of this correction's report; then, each with the maintainer's own approval, TD-94's investigation and correction, the plan's proposals (`v0.7.1-plan.md` §Points to confirm before PR 3) and PR 3, Pushover's settings and delivery. If wanted, each with its own approval: the guides' two example versions and TD-91's and TD-92's corrections. What follows `v0.7.1` is §Roadmap boundaries' (D202); nothing later is pulled forward. The public announcement stays deferred (no version assigned, D169). Later, with its own approval: the containment for `release.yml`'s verify job, if wanted (D153 (6)). Former lines: §HW.
+- **Open risks: TD-94; `../../current-state.md`** (line 120; 317 bytes, SHA-256 `e1487840a88be5d7a58dd016b39a302e6e84667b75f5ca77fab2a45789f6f591`):
+  > - **TD-94, unresolved (§HV; since `v0.2.0`):** an ntfy server that sends its answer's head and then stalls holds a publish past `timeoutSeconds`, and a cancellation does not end it. PR 2's tests found it and pin it as it is; its correction needs its own approval, best before another provider uses the same request.
+- **The authority map: `v0.7.1`; `../../README.md`, the router** (line 43; 393 bytes, SHA-256 `2dc2e1e107f7483fdfdf415bb4c13b8ac5633e58b6bc3fe8b676f4f82a1dabfc`):
+  > | `v0.7.1`, the shared notification infrastructure and Pushover (D202; PR 1, its decisions and plan; PR 2, the shared infrastructure): the approved decisions, the scope, the provider selection's rules, the credentials, the interfaces, the transfer format's extension, the tests, the six pull requests, the risks and the points to confirm; its evidence: records §HU, §HV | `v0.7.1-plan.md` |
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 84; 462 bytes, SHA-256 `6cc2b4d8fc13fce45004c1914e2850299eef4e5f5782f4994b920474c4b55593`):
+  > - New records take the next free label: decisions D203, technical debt TD-96, open questions #69, validation records §HX, §HY and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
