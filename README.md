@@ -12,8 +12,7 @@ Popular campgrounds are booked months ahead, but people cancel, and those openin
 
 It runs on Windows, macOS and Linux as a desktop app, in a terminal, in your web browser or as a Docker container. Campertron is free and open source (MIT license). It is not affiliated with Recreation.gov, and it doesn't book anything: you book on recreation.gov.
 
-> **Current release:** [Campertron 0.6.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
-> This README describes the main branch, which is being prepared as 0.7.0: the desktop app's web interface comes with that release.
+> **Current release:** [Campertron 0.7.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
 
 ## What it does
 
@@ -153,7 +152,7 @@ docker run -d --name campertron \
   --volume ~/campertron/config:/config \
   --volume ~/campertron/cache:/cache \
   --publish 8790:8790 \
-  ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.1 --web
+  ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.0 --web
 ```
 
 Read the setup code with `docker logs campertron`. To receive settings by Beam in the container, also publish its Beam port, for example `--publish 8791:8791`, and keep it on your home network: the sender types this computer's address and that host port. [The Docker guide](docs/docker.md) covers the folders and their permissions, Docker Compose, secrets, the health check, image tags, [Beam in a container](docs/docker.md#beam-in-a-container) and Unraid.
