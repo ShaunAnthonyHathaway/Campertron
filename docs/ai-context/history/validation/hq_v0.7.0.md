@@ -874,6 +874,10 @@ The monitoring's Stop still never interrupts a check that sends (ER-36): no canc
 **The controlled reproduction in the tests** [V] (TL01 below): with the request's file as it stood at `09a186d`, the new tests fail in each of the five places in the body and nowhere before it; with the corrected file all pass.
 The first run of TL01 found one case too weak: `NtfyTransportCharacterizationTests`' cancellation could come before the answer's head and then passed with the former code too. It waits for the head now, and fails with the former code; TL01, TL04 and TL06 were run again with it.
 
+**The first push's Release dry run failed in a test's helper** [V]: on the head `e4216b9` CI #629 (49911704808, `pull_request`, attempt 1) passed in both jobs, and Release dry run #257 (49911704862, `pull_request`, attempt 1, 21:40:42 to 21:55:31 UTC) failed its verify job (153826397448) in one of the 6,545 unit tests, the new `AfterAStall_TheNextRequestsAreTheirOwn`: "Not listening. You must call the Start() method before calling this method." No package, image or smoke job ran.
+The cause is the new helper's, not the product's: `StandInHttpServer.Dispose` stopped its listener before its accept loop had ended, so a loop between two accepts asked a stopped listener for the next. Outside the suites, contained, 309 of 20,000 shutdowns with that order threw, 308 of them with this message, and 0 of 20,000 with the corrected one, which ends the accepts first.
+The helper also says now when a client ended a connection that it was still answering. No assertion, limit or product line changed for it. Neither run was rerun: the corrected head has runs of its own.
+
 **The negative controls** [V] (TL01 to TL20 and TH01 on; each a change of one file in a copy, never committed; the TL controls rebuilt `CampertronUnitTests` and ran its notification classes, 98 cases; the TH controls ran the record classes and `check-docs.sh`; inside the containment, 0 packets beyond loopback and 0 DNS packets in each):
 
 | Control | The defect | What failed |
@@ -917,9 +921,10 @@ The first run of TL01 found one case too weak: `NtfyTransportCharacterizationTes
 | TH17 | Pushover said to be implemented | 4 failed: `ThePlan_SaysWhatPR2Made_AndWhatIsOnlyProposed`, `ThePlan_SaysWhoseEachStatementIs_AndQuotesOnlyTheInstruction`, `ThePlansSixPullRequests_AreInOrder_EachLocked_AndNoneCombined` and 1 more; `check-docs.sh` too (`state.marker`) |
 | TH18 | the new test class missing from `test-coverage.md` | 3 failed: `check-docs.sh` alone (`test.project`, `test.count`) |
 
-**The validation** [V] (Linux x64, the .NET SDK 11.0.100, Chrome 158): clean Debug and Release builds with 0 errors and the same 43 warnings; the three suites inside `run-contained.sh` in both configurations: 6,545 unit (6,501 passed, 44 skipped), 956 GUI (all passed) and 1,013 web (1,007 passed, 6 skipped), 8,514 in all, 0 failed; 0 packets beyond loopback and 0 DNS packets in each, no process and no listening socket left.
-`check-docs.sh` 0 errors, its tests 113 passed; `test-release-policy.sh` 1,034 passed; `run-contained.sh --self-test` passed. No live service was contacted, no real credential was read, and no email or notification was sent.
-The new class `V071TimeLimitTests` (8 tests, 8 cases; `CampertronUnitTests`, `function/Base`, read-only) checks this record, TD-94 and the order of the request's source. No test was removed, ignored or made explicit.
+**The validation** [V] (Linux x64, the .NET SDK 11.0.100, Chrome 158): clean Debug and Release builds with 0 errors and the same 43 warnings; the three suites inside `run-contained.sh` in both configurations: 6,546 unit (6,502 passed, 44 skipped), 956 GUI (all passed) and 1,013 web (1,007 passed, 6 skipped), 8,515 in all, 0 failed; 0 packets beyond loopback and 0 DNS packets in each, no process and no listening socket left.
+`check-docs.sh` 0 errors, its tests 113 passed; `test-release-policy.sh` 1,034 passed; `run-contained.sh --self-test` passed. After the helper's correction both builds, the unit suite in both configurations and the documents' checks ran again with the numbers above; and the notification classes (99 cases) passed 12 times in a row on two cores that four other processes kept busy.
+No live service was contacted, no real credential was read, and no email or notification was sent.
+The new class `V071TimeLimitTests` (9 tests, 9 cases; `CampertronUnitTests`, `function/Base`, read-only) checks this record, TD-94 and the order of the request's source. No test was removed, ignored or made explicit.
 
 **`v0.7.0`** [V]: read again on 2026-12-16 before this work: release 483757107 is Latest, immutable and not a draft, with its 17 assets; the tag object is `e92cb0244078c26965a369cc22856ed8c0f94c6b` on `d3a5d87`. As §HQ records them.
 
