@@ -272,7 +272,7 @@ namespace CampertronUnitTests.function.Base
             // (until §HQ nothing after G6 done or approved; since §HQ G7 to G9 are done: V070PublicationTests)
             // (from §HQ until §HS nothing after G9 done or approved; since §HS G10's README part is done: V070ReadmeTests; since §HT its site part is
             // approved and made, its deployment owed: V070WebsiteTests)
-            Assert.That(Gates.Skip(9).Select(R => R[2]), Is.EqualTo(new[] { "**the README's part done**: PR #269, approved by the maintainer's instruction of 2026-12-15 (record §HS); **the site's part approved** by the maintainer's instruction of 2026-12-16, its update in PR #270 (record §HT); its deployment, which the merge starts, and its live check owed to the next record" }), "after G9 the README's part is done and the site's deployment owed");
+            Assert.That(Gates.Skip(9).Select(R => R[2]), Is.EqualTo(new[] { "**the README's part done**: PR #269, approved by the maintainer's instruction of 2026-12-15 (record §HS); **the site's part done**: PR #270, approved by the maintainer's instruction of 2026-12-16 (record §HT), deployed by its merge and checked live (record §HU)" }), "after G9 the README's part is done, and since §HU the site's");
             string Create = Part(Text, "Creating the candidate");
             Assert.That(Create, Does.Contain("Done only after G2's approval").And.Contain("`gh workflow run release.yml --ref master` (the workflow has no inputs; `workflow_dispatch: {}`)")
                 .And.Contain("Expected: 30 jobs, 28 a success and the two publication jobs (`Publish image to GHCR`, `Create GitHub release`) skipped, at attempt 1.")
@@ -317,10 +317,11 @@ namespace CampertronUnitTests.function.Base
             }
             string Questions = Read("docs", "ai-context", "open-questions.md");
             Assert.That(Questions, Does.Contain("the open questions #1 to #68:").And.Contain("A new question takes #69 (").And.Contain("\n| #68 | Which roadmap after `v0.7.0` is current:")
-                .And.Contain("\n### #68\nWhich roadmap after `v0.7.0` is current? **Open; recorded 2026-12-14 by `v0.7.0`'s readiness (§HM).**"));
-            // the recorded roadmap is unchanged: no decision took the instructions' order
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D202 |"));
-            Assert.That(Read("docs", "ai-context", "roadmap-plans.md"), Does.Not.Contain("v0.7.1"));
+                .And.Contain("\n\n## Recorded by `v0.7.0`'s readiness (2026-12-14, §HM)\n\nClosed or answered questions of this group: #68 (`history/open-questions.md`)."));
+            // (open until D202 took the instructions' order on 2026-12-16, §HU; the question's record is in the history file, unchanged)
+            Assert.That(Read("docs", "ai-context", "history", "open-questions.md"), Does.Contain("\nWhich roadmap after `v0.7.0` is current? **Open; recorded 2026-12-14 by `v0.7.0`'s readiness (§HM).**"));
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D202 | `v0.7.1`, the shared notification infrastructure and Pushover,").And.Not.Contain("| D203 |"));
+            Assert.That(Read("docs", "ai-context", "roadmap-plans.md"), Does.Contain("The maintainer's decision of 2026-12-16 (D202), which answers open question #68."));
         }
 
         [Test]
@@ -373,16 +374,16 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesLabelsAndCore_NameRecordHM_TheNewDocuments_TheNextFreeLabels_AndKeepTheHeadroom()
         {
             string Router = DocumentationTests.Router();
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D201 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D202 and R1 to R8;")
                 .And.Contain("`technical-debt.md` (TD-01 to TD-93;").And.Contain("`open-questions.md` (#1 to #68;")
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`; `v0.7.0-readiness.md`; `v0.7.0-release-notes-draft.md` (a draft); `v0.7.0-candidate-testing.md` (a plan); `.github/release-notes/v0.7.0.md` (the fragment) |")
                 .And.Contain("| `v0.7.0-plan.md` (complete); `v0.7.0-readiness.md`, `v0.7.0-candidate-testing.md` and `v0.7.0-release-notes-draft.md` (§HM);")
                 .And.Contain("`.github/release-notes/v0.7.0.md` (`v0.7.0`'s fragment, D201) and its draft, `v0.7.0-release-notes-draft.md` (§HM);")
                 .And.Contain("`v0.7.0-candidate-testing.md` (`v0.7.0`'s gates and its candidate's creation) and `v0.7.0-readiness.md`; `.github/release-notes/v0.7.0.md` (its fragment); records §HM, §HN (candidate #253, D200), §HO (the notes, D201), §HQ (dry run #254, the tag, the publication);")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HU, §HV and so on (in `history/validation/hq_v0.7.0.md`,"));
+                .And.Contain("New records take the next free label: decisions D203, technical debt TD-94, open questions #69, validation records §HV, §HW and so on (in `history/validation/hq_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HT in `validation/`").And.Contain("TD-01 to TD-93; open questions #1 to #68;")
-                .And.Contain("A new record takes the next free label: §HU, §HV and so on; D202; R9; TD-94; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HU in `validation/`").And.Contain("TD-01 to TD-93; open questions #1 to #68;")
+                .And.Contain("A new record takes the next free label: §HV, §HW and so on; D203; R9; TD-94; #69; ER-55; business rule §53.")
                 .And.Contain("§HM (PR #262's completion, and `v0.7.0`'s release readiness: the assessment, the notes' draft and the candidate plan, 2026-12-14) follows §HL in `validation/hi_v0.7.0.md`"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HM"), "the readiness adds nothing to CLAUDE.md");
             // each new document is current, routed and under its size recommendation
