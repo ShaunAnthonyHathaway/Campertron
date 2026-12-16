@@ -244,7 +244,7 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR B** (§HH, D196, ER-54): the hosted web infrastructure.")
                 .And.Contain("- **PR C** (§HI, D197; ER-54 amended): the desktop GUI's integration.")
-                .And.Contain("- **Not begun:** the README's publication-time edits and the site's update after them (G10)."), "(since §HJ PR D is done: V070LanWebTests; since §HK PR E: V070NativeWebTests; since §HL PR F: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
+                .And.Contain("- **Not begun:** the site's update (G10's site part)."), "(since §HJ PR D is done: V070LanWebTests; since §HK PR E: V070NativeWebTests; since §HL PR F: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
             Assert.That(V070PublicationTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
         }
@@ -298,15 +298,15 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199)")
                 .And.Contain("; decisions D62, D76, D81, D83, D115, D144, D195 to D201")
                 .And.Contain("| GUI work | ER-06 to ER-10, ER-14, ER-19, ER-23, ER-35, ER-37, ER-42, ER-52 to ER-54 (the area's rules);").And.Contain("§52 (the web interface, D197);")
-                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HS, §HT and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation;")
+                .And.Contain("New records take the next free label: decisions D202, technical debt TD-94, open questions #69, validation records §HT, §HU and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation;")
                 .And.Contain("engineering rules ER-55 (add its line").And.Contain("- A new business-rule section takes the next global number, §53,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HR in `validation/`").And.Contain("`business-rules.md` §1 to §52; decisions D1 to D201 and")
-                .And.Contain("A new record takes the next free label: §HS, §HT and so on; D202; R9; TD-94; #69; ER-55; business rule §53.")
+            Assert.That(History, Does.Contain("§BA to §HS in `validation/`").And.Contain("`business-rules.md` §1 to §52; decisions D1 to D201 and")
+                .And.Contain("A new record takes the next free label: §HT, §HU and so on; D202; R9; TD-94; #69; ER-55; business rule §53.")
                 .And.Contain("| §HB to §HH | `validation/hb_v0.6.1.md` (§Validation record index) |").And.Contain("| §HI to §HP | `validation/hi_v0.7.0.md` (§Validation record index) |")
                 .And.Contain("| D1 to D201, R1 to R8 |").And.Contain("| ER-01 to ER-54 |")
                 .And.Contain("so §HI (PR #258's completion, and `v0.7.0`'s PR C, the desktop GUI's web interface, D197, 2026-12-13) starts a new file, `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HS or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §HT or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-94 |"), "no new item");
         }

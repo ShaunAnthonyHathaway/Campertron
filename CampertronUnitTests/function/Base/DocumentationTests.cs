@@ -266,9 +266,9 @@ namespace CampertronUnitTests.function.Base
                 }
             }
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
-            // what the rule keeps: the current release named (since its README's edits, record §HC, the published 0.6.1; from §GH
-            // to §HC 0.6.0, before them 0.5.0, §FY, and 0.4.0, §FM), and a warning that prevents a real harm
-            Assert.That(Read("README.md"), Does.Contain("**Current release:** [Campertron 0.6.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1)"));
+            // what the rule keeps: the current release named (since its README's edits, record §HS, the published 0.7.0; from §HC
+            // to §HS 0.6.1, from §GH to §HC 0.6.0, before them 0.5.0, §FY, and 0.4.0, §FM), and a warning that prevents a real harm
+            Assert.That(Read("README.md"), Does.Contain("**Current release:** [Campertron 0.7.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0)"));
             Assert.That(Guide("security.md"), Does.Contain("Backups made by versions before 0.3.0"), "the backup that can still hold a password");
             // the patterns see what they must
             foreach (string Sentence in new[] { "## Upgrading from 0.3.0", "Upgrade to the new version.", "Going back to 0.3.0 needs this.", "This is the console of earlier versions.",
@@ -358,10 +358,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
         }
 
-        // nothing leads to a download, a tag, a page or an image of a version that is not published (since record §HC, the
-        // README's edits for the published 0.6.1, it is; from §GH 0.6.0, before them 0.5.0, §FY, and 0.4.0, §FM; any later
+        // nothing leads to a download, a tag, a page or an image of a version that is not published (since record §HS, the
+        // README's edits for the published 0.7.0, it is; from §HC 0.6.1, from §GH 0.6.0, before them 0.5.0, §FY, and 0.4.0, §FM; any later
         // version is not)
-        private const string Unpublished = @"(?:0\.(?:[7-9]|[1-9]\d)|[1-9]\d*\.\d+)";
+        private const string Unpublished = @"(?:0\.(?:7\.[1-9]|[89]|[1-9]\d)|[1-9]\d*\.\d+)";
 
         [Test]
         public void NoUserDocument_LinksAnUnpublishedVersionsAssets()
@@ -375,10 +375,11 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Found, Is.Empty, string.Join("\n", Found));
             // the pattern sees a later version's assets, and not the published one's
-            Assert.That(Regex.IsMatch("campertronconsole:0.7.0", Pattern), Is.True);
-            Assert.That(Regex.IsMatch("releases/tag/v0.7.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("campertronconsole:0.7.1", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("releases/tag/v0.8.0", Pattern), Is.True);
             Assert.That(Regex.IsMatch("releases/tag/v0.10.0", Pattern), Is.True);
             Assert.That(Regex.IsMatch("releases/tag/v1.0.0", Pattern), Is.True);
+            Assert.That(Regex.IsMatch("campertronconsole:0.7.0 and releases/tag/v0.7.0", Pattern), Is.False, "published since §HQ, named by the README since §HS");
             Assert.That(Regex.IsMatch("campertronconsole:0.6.1 and releases/tag/v0.6.1", Pattern), Is.False);
             Assert.That(Regex.IsMatch("campertronconsole:0.6.0 and releases/tag/v0.6.0", Pattern), Is.False);
             Assert.That(Regex.IsMatch("campertronconsole:0.5.0 and releases/tag/v0.5.0", Pattern), Is.False);
@@ -403,8 +404,8 @@ namespace CampertronUnitTests.function.Base
         private static readonly string[] ApprovedLinks =
         {
             "https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest",
-            // (since the README's edits for the published 0.6.1, §HC, its release page; from §GH to §HC 0.6.0's)
-            "https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.6.1",
+            // (since the README's edits for the published 0.7.0, §HS, its release page; from §HC to §HS 0.6.1's, from §GH to §HC 0.6.0's)
+            "https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0",
             "https://github.com/ShaunAnthonyHathaway/Campertron/issues",
             "https://github.com/ShaunAnthonyHathaway/Campertron/pkgs/container/campertronconsole",
             "https://campertron.com/",

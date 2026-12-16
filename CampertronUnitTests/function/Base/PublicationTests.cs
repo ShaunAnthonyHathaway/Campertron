@@ -164,6 +164,8 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordHQ() => Record("hq_v0.7.0.md", "HQ");
         // PR #267's completion, its failed post-merge CI #616 and the correction of a GUI test (§HR, TD-93)
         internal static string RecordHR() => Record("hq_v0.7.0.md", "HR");
+        // PR #268's completion, and the README's publication-time edits for v0.7.0 (§HS, G10's README part)
+        internal static string RecordHS() => Record("hq_v0.7.0.md", "HS");
         private static string Record050() => Record("fv_v0.5.0.md", "FY");
         private static string Record040() => Record("fk_v0.4.0.md", "FM");
 
@@ -226,6 +228,7 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedHP(string Title) => Moved(RecordHP(), "§HP", Title);
         internal static string MovedHQ(string Title) => Moved(RecordHQ(), "§HQ", Title);
         internal static string MovedHR(string Title) => Moved(RecordHR(), "§HR", Title);
+        internal static string MovedHS(string Title) => Moved(RecordHS(), "§HS", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -397,23 +400,23 @@ namespace CampertronUnitTests.function.Base
 
         // ---- the README and the guides ----
 
-        // (since §HC, the README's publication-time edits for v0.6.1, it names the published 0.6.1, with its stable links, and no
-        // earlier or later version; from §GH to §HC it named the published 0.6.0, from §FY to §GH 0.5.0)
+        // (since §HS, the README's publication-time edits for v0.7.0, it names the published 0.7.0, with its stable links, and no
+        // earlier or later version; from §HC to §HS it named the published 0.6.1, from §GH to §HC 0.6.0, from §FY to §GH 0.5.0)
         [Test]
         public void TheReadme_NamesThePublishedReleaseAsCurrent_WithStableLinks()
         {
             string Readme = Read("README.md");
-            Assert.That(Readme, Does.Contain("**Current release:** [Campertron 0.6.1](" + Repository + "/releases/tag/v0.6.1), the [latest release](" + Repository + "/releases/latest)."),
+            Assert.That(Readme, Does.Contain("**Current release:** [Campertron 0.7.0](" + Repository + "/releases/tag/v0.7.0), the [latest release](" + Repository + "/releases/latest)."),
                 "the current release, by its tag's immutable release page, beside the latest release");
-            Assert.That(Readme, Does.Not.Contain("[Campertron 0.6.1](" + Repository + "/releases/latest)"), "the version's own link is never the moving latest release");
+            Assert.That(Readme, Does.Not.Contain("[Campertron 0.7.0](" + Repository + "/releases/latest)"), "the version's own link is never the moving latest release");
             Assert.That(Regex.Matches(Readme, @"\[latest release\]\(" + Regex.Escape(Repository) + @"/releases/latest\)").Count, Is.EqualTo(2),
                 "the general link to the latest release is kept: the note's and the download step's");
             // the note of the time before the publication is gone, and no earlier version is named as current or as the latest
-            Assert.That(Regex.Matches(Readme, @"being prepared as version|Until 0\.6\.[01] is released|\bis 0\.[45]\.0\b|/(blob|tree)/v0\.(?:[0-5]\.\d|6\.0)|releases/tag/v0\.(?:[0-5]\.\d|6\.0)|(?<![\d.])v?0\.(?:[0-5]\.\d|6\.0)\b(?!\.\d)", Loose)
+            Assert.That(Regex.Matches(Readme, @"being prepared as|describes the main branch|Until 0\.(6\.[01]|7\.0) is released|\bis 0\.[45]\.0\b|/(blob|tree)/v0\.(?:[0-5]\.\d|6\.[01])|releases/tag/v0\.(?:[0-5]\.\d|6\.[01])|(?<![\d.])v?0\.(?:[0-5]\.\d|6\.[01])\b(?!\.\d)", Loose)
                 .Select(M => M.Value), Is.Empty, "the README names no earlier version");
-            Assert.That(Regex.IsMatch("the latest release is 0.5.0", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.0)\b(?!\.\d)"), Is.True);
-            Assert.That(Regex.IsMatch("the latest release is 0.6.0", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.0)\b(?!\.\d)"), Is.True, "since §HC 0.6.0 is an earlier version too");
-            Assert.That(Regex.IsMatch("http://127.0.0.1:8790", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.0)\b(?!\.\d)"), Is.False, "an address is no version");
+            Assert.That(Regex.IsMatch("the latest release is 0.5.0", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.[01])\b(?!\.\d)"), Is.True);
+            Assert.That(new[] { "the latest release is 0.6.0", "the latest release is 0.6.1" }.All(S => Regex.IsMatch(S, @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.[01])\b(?!\.\d)")), Is.True, "since §HC 0.6.0 is an earlier version too, since §HS 0.6.1");
+            Assert.That(Regex.IsMatch("http://127.0.0.1:8790", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.[01])\b(?!\.\d)"), Is.False, "an address is no version");
             // the README gives no upgrade or rollback guidance and no announcement (the release notes and the site are what change)
             string Guidance = @"\bupgrad\w*|\broll(ing|ed)? ?back\b|\bdowngrad\w*|\bannounc\w*|\bnow available\b|\bintroducing\b|\bwe('re| are) (excited|pleased|happy)\b";
             Assert.That(Regex.Matches(Readme, Guidance, Loose).Select(M => M.Value), Is.Empty, "no upgrade, rollback or announcement wording");
@@ -424,7 +427,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Unstable, Is.Empty, string.Join("\n", Unstable));
             List<string> Releases = Matches(UserTexts(), Regex.Escape(Repository) + @"/releases[^)\s`""]*");
             Assert.That(Releases.Select(R => R.Substring(R.IndexOf(": ", StringComparison.Ordinal) + 2)).Distinct(),
-                Is.SubsetOf(new[] { Repository + "/releases/latest", Repository + "/releases/tag/v0.6.1" }), string.Join("\n", Releases));
+                Is.SubsetOf(new[] { Repository + "/releases/latest", Repository + "/releases/tag/v0.7.0" }), string.Join("\n", Releases));
             // the versioned link is the immutable tag's page: the latest release's address stands only where the latest is meant
             Assert.That(Regex.Matches(Readme, Regex.Escape(Repository) + @"/releases/latest\)").Count, Is.EqualTo(Regex.Matches(Readme, @"\[latest release\]\(").Count),
                 "every link to the latest release says so");
@@ -435,10 +438,11 @@ namespace CampertronUnitTests.function.Base
         {
             List<string> References = Matches(UserTexts(), @"ghcr\.io/[^\s`""')]+");
             Assert.That(References, Is.Not.Empty);
-            // (since §HC the published 0.6.1's tag; from §GH to §HC 0.6.0's)
-            List<string> Other = References.Where(R => !Regex.IsMatch(R, @": ghcr\.io/shaunanthonyhathaway/campertronconsole(:(0\.6\.1|<version>))?$")).ToList();
+            // (since §HS the published 0.7.0's tag; from §HC to §HS 0.6.1's, from §GH to §HC 0.6.0's)
+            List<string> Other = References.Where(R => !Regex.IsMatch(R, @": ghcr\.io/shaunanthonyhathaway/campertronconsole(:(0\.7\.0|<version>))?$")).ToList();
             Assert.That(Other, Is.Empty, "only the supported package, with the published version or the placeholder:\n" + string.Join("\n", Other));
-            Assert.That(Read("README.md"), Does.Contain("ghcr.io/shaunanthonyhathaway/campertronconsole:0.6.1 --web"), "the README's command uses the published tag");
+            Assert.That(Read("README.md"), Does.Contain("ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.0 --web"), "the README's command uses the published tag");
+            // (the two example versions stay 0.6.1, a published version too: §HS's scope was the README alone)
             Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.1`"));
             Assert.That(Read("examples", "notifications", "README.md"), Does.Contain("- `<version>` in `compose.yaml`: the image's version, such as `0.6.1`."));
         }
@@ -755,8 +759,9 @@ namespace CampertronUnitTests.function.Base
             // screenshots, moved to §HM; from §HM until §HN v0.7.0's release readiness, moved to §HN; from §HN until §HO candidate #253's
             // acceptance records, moved to §HO; from §HO until §HP v0.7.0's curated notes, moved to §HP; from §HP until §HQ the routing
             // table's move, moved to §HQ; from §HQ until §HR v0.7.0's publication records,
-            // moved to §HR; since §HR a GUI test's correction, TD-93: V070StandInCountTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of PR #267's report and of CI #616): TD-93's correction alone, a GUI test with its regression tests and records (§HR), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // moved to §HR; from §HR until §HS a GUI test's correction, TD-93, moved to §HS; since §HS the README's edits for v0.7.0: V070ReadmeTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of TD-93's correction): the README's publication-time edits for `v0.7.0` and their records alone (G10's README part, §HS), their pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedHS("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of PR #267's report and of CI #616): TD-93's correction alone, a GUI test with its regression tests and records (§HR), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHR("Roadmap position: authorized now"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of the completed `v0.7.0` report): these records alone (§HQ), their pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHQ("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's review of G6's report): the routing table's move out of the core, its checks, tests and records (§HP)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHP("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval of G6, by the instruction of 2026-12-15 UTC, after Microsoft 365 Copilot's acceptance of G5): the curated notes' fragment and its records (D201, §HO)").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -784,7 +789,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(MovedGV("Roadmap position: authorized now"), Does.Contain("this correction's pull request alone (the interactive console's one current screen,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             // (until §HA, moved unchanged there; from §HA until §HB one dispatch authorized and the closed list shorter, moved unchanged to §HB)
             string NotAuthorized = DocumentationTests.Sentences(MovedHB("Roadmap position: authorized now, not authorized and next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
-            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the README's or the site's edits or a deployment (G10), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "since §HQ G10 first");
+            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the site's update or a deployment (G10's site part), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "since §HS G10's site part first");
+            Assert.That(DocumentationTests.Sentences(MovedHS("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the README's or the site's edits or a deployment (G10), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "from §HQ until §HS G10 whole");
             Assert.That(DocumentationTests.Sentences(MovedHQ("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the pre-tag dry run (G7), the tag (G8), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "since §HB; from §HM until §HN the candidate first; from §HN until §HO G6, G7 and G8 first; from §HO until §HQ G7 and G8");
             Assert.That(DocumentationTests.Sentences(MovedHO("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the curated notes' fragment (G6), the pre-tag dry run (G7), the tag (G8), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "from §HN until §HO");
             Assert.That(DocumentationTests.Sentences(MovedHN("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.0`'s candidate (its dispatch, G2), a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag,"), "from §HM until §HN");

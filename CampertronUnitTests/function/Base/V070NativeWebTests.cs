@@ -265,7 +265,7 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan_, "Where it stands");
             Assert.That(Stands, Does.Contain("- **PR E** (§HK, D199): the native validation and the packaging checks.")
                 .And.Contain("linux-arm's GUI runs nowhere. No product change.")
-                .And.Contain("- **Not begun:** the README's publication-time edits and the site's update after them (G10)."), "(since §HL PR F is done: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
+                .And.Contain("- **Not begun:** the site's update (G10's site part)."), "(since §HL PR F is done: V070GuidesTests; since §HM the readiness: V070ReadinessTests; since §HN the candidate: V070Candidate253Tests; since §HO the notes: V070CuratedNotesTests; since §HQ the publication: V070PublicationTests)");
             Assert.That(Plan_, Does.Contain("Since D199 (§HK) the step exists and names each target's RID and process architecture in its report."));
             Assert.That(V070PublicationTests.Claims(Plan_), Is.Empty);
             Assert.That(Plan_.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
