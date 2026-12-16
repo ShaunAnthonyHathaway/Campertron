@@ -365,8 +365,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Totals, Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 239, 52 and 69 classes; 10 new test methods (26 cases)"), "test-coverage's account of §HP");
             Assert.That(Baseline.Groups[1].Value, Is.EqualTo("8,278"));
             // the labels, and the seven blocks §HP moved, each verified by its SHA-256
-            Assert.That(RouterAlone(), Does.Contain("decisions D203, technical debt TD-95, open questions #69, validation records §HW, §HX and so on"));
-            Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("A new record takes the next free label: §HW, §HX and so on; D203; R9; TD-95; #69; ER-55; business rule §53."));
+            Assert.That(RouterAlone(), Does.Contain("decisions D203, technical debt TD-96, open questions #69, validation records §HX, §HY and so on"));
+            Assert.That(Read("docs", "ai-context", "history", "README.md"), Does.Contain("A new record takes the next free label: §HX, §HY and so on; D203; R9; TD-96; #69; ER-55; business rule §53."));
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§HP holds four blocks of the current state, one of the router and two of CLAUDE.md");
             Assert.That(PublicationTests.MovedHP("Reading order: the routing table"), Does.StartWith("- Then read only what the router's routing table names for the task."));
         }

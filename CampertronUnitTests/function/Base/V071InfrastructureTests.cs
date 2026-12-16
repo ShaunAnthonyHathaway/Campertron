@@ -65,7 +65,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Paragraph("**A. PR #271's completion** [V]"), Does.Contain("54 files, 1,117 lines added and 271 removed, its commits `6089825` (the documents) and the head `462bb9a6aeb4400d3601b3acd4b2627c64697503` (the tests)")
                 .And.Contain("CI #623 (49802824878, `pull_request`, attempt 1,").And.Contain("as `71a6a8c058eb5a85b9e5e745e8b082b7895dc94f` (parents `7f17ec3` and `462bb9a`), a merge commit whose tree is the head's exactly (`f869b3230080444c853a9bc88d4e1a4213d7f8db`)")
                 .And.Contain("CI #624 (49805281036, `push`, on `71a6a8c`, attempt 1,").And.Contain("No Pages run").And.Contain("the branch held no commit `master` lacked and was deleted locally and remotely").And.Contain("Nothing was dispatched or rerun."));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("PR #271's merge and its post-merge CI #624 are recorded in §HV; PR #272's merge is owed to the next record."));
+            Assert.That(PublicationTests.MovedHW("§Changes on `master` since `v0.7.0`: the merges"), Does.StartWith("PR #271's merge and its post-merge CI #624 are recorded in §HV; PR #272's merge is owed to the next record."));
         }
 
         // the record's and the rules' account of the code names what the code has
@@ -113,21 +113,23 @@ namespace CampertronUnitTests.function.Base
         {
             string Debt = Context("technical-debt.md"), Row = Debt.Split('\n').Single(L => L.StartsWith("| TD-94 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| open (§HV): not a regression, so since D67 (`v0.2.0`);").And.Contain("| open | approval | no |").And.EndWith("| [TD-94](#td-94) |"));
-            Assert.That(Debt, Does.Contain("\n## Found by `v0.7.1`'s PR 2 (2026-12-16, §HV)\n\n### TD-94\n").And.Contain("a new item takes TD-95 ("));
+            Assert.That(Debt, Does.Contain("\n## Found by `v0.7.1`'s PR 2 (2026-12-16, §HV)\n\n### TD-94\n").And.Contain("a new item takes TD-96 ("));
             Assert.That(Read("CampertronLibrary", "function", "Base", "NotificationHttp.cs"), Does.Contain("an answer that stalls after it holds the send (TD-94)"));
             Assert.That(Part(Current(), "Open risks"), Does.Contain("- **TD-94, unresolved (§HV; since `v0.2.0`):**"));
         }
 
+        // (as the current state said it from §HV until §HW, which moved each line it rewrote; V071PageFocusTests reads it since)
         [Test]
-        public void TheCurrentState_AuthorizesPR2Alone_AndGrantsNoGatedStep()
+        public void TheCurrentState_AuthorizedPR2Alone_AndGrantedNoGatedStep()
         {
-            string Now = Current(), Position = Part(Now, "Roadmap position");
-            Assert.That(Now, Does.Contain("\nLast verified: 2026-12-16 UTC (after `v0.7.1`'s PR 2, its shared notification infrastructure, §HV;").And.Contain("the shared notification infrastructure (§HV), unreleased, which changes nothing a user can see."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 2: the shared notification infrastructure (one ordered list of providers, one delivery, one bounded HTTP request; what email and ntfy do is unchanged):** PR #272; §HV.\n"));
+            string Now = PublicationTests.MovedHW("The top: Last verified") + "\n" + PublicationTests.MovedHW("Repository: `master`") + "\n" + PublicationTests.MovedHW("Repository: the validation baseline");
+            string Was = PublicationTests.MovedHW("Roadmap position: authorized now, not authorized and what is next"), Position = Part(Current(), "Roadmap position") + "\n" + Was;
+            Assert.That(Now, Does.Contain("Last verified: 2026-12-16 UTC (after `v0.7.1`'s PR 2, its shared notification infrastructure, §HV;").And.Contain("the shared notification infrastructure (§HV), unreleased, which changes nothing a user can see."));
+            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 2: the shared notification infrastructure (one ordered list of providers, one delivery, one bounded HTTP request; what email and ntfy do is unchanged):** PR #272; §HV.\n"));
             Assert.That(Position, Does.Contain("PR 2 (PR #272, §HV) the shared infrastructure, on which email and ntfy do what they did. Nothing of Pushover is implemented: no setting, value, word or request."));
-            Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
+            Assert.That(Was.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR 1): `v0.7.1`'s PR 2, the shared notification infrastructure with email's and ntfy's behavior unchanged, its tests and its records (D202, §HV), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
+            string NotAuthorized = Was.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
             foreach (string Closed in new[] { "`v0.7.1`'s PR 3 and every later one", "Pushover", "`outputTo: Notifications`", "email's own switch", "a change of the settings transfer or of its format", "any other product code", "a rerun", "another dispatch", "publication recovery", "a replaced asset",
                 "a moved or recreated tag", "a candidate, another version", "a change of published notes", "a workflow change", "a site change", "a change of the container, of `campertron-unraid`, its template or the listing", "a hosted setting or ruleset", "installer work", "any later version's work and an announcement" })
             {
@@ -135,11 +137,11 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of PR 2's report, with the plan's proposals (`v0.7.1-plan.md` §Points to confirm before PR 3) and TD-94's correction, then the maintainer's approval of PR 3,"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Current()).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
             Assert.That(V071PlanTests.Found(Now).Concat(V071PlanTests.Found(Stated())), Is.Empty);
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §HV: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
-            Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
+            Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 249, 52 and 69 classes; 42 new test methods (79 cases)"), "test-coverage's account of §HV");
         }
 
         // nothing of a later pull request came with this one: no key, value, format or provider
@@ -157,11 +159,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHVAndTD94_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-95, open questions #69, validation records §HW, §HX and so on").And.Contain("`technical-debt.md` (TD-01 to TD-94;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-96, open questions #69, validation records §HX, §HY and so on").And.Contain("`technical-debt.md` (TD-01 to TD-95;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202; PR 1, its decisions and plan; PR 2, the shared infrastructure):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HV in `validation/`").And.Contain("A new record takes the next free label: §HW, §HX and so on; D203; R9; TD-95; #69; ER-55; business rule §53."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HW in `validation/`").And.Contain("A new record takes the next free label: §HX, §HY and so on; D203; R9; TD-96; #69; ER-55; business rule §53."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("records §HU, §HV (").And.Contain("TD-49, TD-94 |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HW or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HX or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 88,316 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

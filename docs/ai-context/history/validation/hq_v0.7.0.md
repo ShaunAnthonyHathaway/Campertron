@@ -727,3 +727,101 @@ The core (`../../../CLAUDE.md`, the router, `../../current-state.md`) has 89,503
   > | `v0.7.1`, the shared notification infrastructure and Pushover (D202; PR 1, records only): the approved decisions, the scope, the provider selection's rules, the credentials, the interfaces, the transfer format's extension, the tests, the six pull requests, the risks and the points to confirm; its evidence: record §HU | `v0.7.1-plan.md` |
 - **The router's maintenance: the next labels; ``../../README.md`, the router`** (line 84; 462 bytes, SHA-256 `b98fd20f47e5330e7e8f817e810c48f409e6c9b31b0dbbd82328b3f82beae2aa`):
   > - New records take the next free label: decisions D203, technical debt TD-94, open questions #69, validation records §HV, §HW and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### HW. PR #272's completion, its failed post-merge CI #626, and the correction of the web test that failed (TD-95)
+
+2026-12-16 UTC, by the branch `tests/td95-transfer-focus-wait` (PR #273), after Microsoft 365 Copilot had reviewed and accepted PR #272. It records what PR #272 could not record of itself (its checks, its merge and cleanup), the failure of `master`'s CI after it, its cause and its correction.
+A web test, its regression test, documents and their tests only: no product, project, workflow, release-policy, Dockerfile, template, README, guide, site or release-notes file changed, so no Release dry run and no Pages run starts for it. `v0.7.0` is not touched; this is no release.
+[V] marks what was read or run; [I] an inference.
+
+**The approval** [V]: one pasted instruction of 2026-12-16 UTC, "POST-PR-2 WEB TEST RELIABILITY CORRECTION": "The shared notification infrastructure is accepted." "Shaun authorizes this focused correction by choosing to execute this prompt." "Implement the smallest deterministic test fix." "Do not begin PR 3." "Do not fix TD-94 in this PR."
+
+**PR #272's checks and merge** [V]: PR #272 (branch `v0.7.1/pr-2-shared-notification-infrastructure`, base `71a6a8c058eb5a85b9e5e745e8b082b7895dc94f`, opened on 2026-12-16 at 15:35:32 UTC; 72 files, 2,116 lines added and 434 removed) had four commits: `80650a0` (the characterization tests), `0285102` (the library), `6f13a8f` (the documents) and the head `afcd4b14274b8c0989f45670132d92e13579e7d4` (the records' tests).
+CI #625 (49834693960, `pull_request`, attempt 1, 15:35:37 to 15:47:09 UTC) passed in both jobs: `Restore, build, test, vulnerability scan` (153551781756) and `Windows settings files (CM1 to CM3, CM5, CM6)` (153551782521; "Total 1986: passed 1923, failed 0").
+Its required job: `CampertronUnitTests` 6,452 passed and 44 skipped of 6,496, `CampertronGUITests` 956 of 956, `CampertronWebTests` 1,005 passed and 6 skipped of 1,011; `check-docs.sh` 0 errors, its tests 112 passed; no vulnerable package. Its build and its suites made 0 packets beyond loopback and 0 DNS packets.
+Release dry run #256 (49834693801, `pull_request`, attempt 1, 15:35:37 to 16:00:51 UTC), which the library's change started by itself, passed: 28 jobs, the native smoke tests among them, its two publishing jobs skipped. Nothing was dispatched or rerun.
+It was merged on 2026-12-16 at 16:01:26 UTC as `782fc5d2616964a887d3f3415554706b734fa4a8` (parents `71a6a8c` and `afcd4b1`), a merge commit whose tree is the head's exactly (`091c8c26c01ba62404e12c22c3d9960a2245e319`). No Pages run followed.
+Its branch held no commit `master` lacked and was deleted locally and remotely, and the references pruned; the one stash of 2026-11-28 (`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept.
+
+**Post-merge CI #626 failed** [V]: run 49840402984 (`push`, on `782fc5d`, attempt 1, 16:01:30 to 16:12:15 UTC). Its Windows job (153572149745) passed; its required job (153572150405) failed in one of the 1,011 web tests: `TransferBrowserTests.TheTransferPage_FitsNarrowAndWide_AndALongListAndPreviewScroll(1280,800)`: "Apply is reached by scrolling, never cut off", "Expected: True", "But was: False".
+Everything else passed: the unit suite (6,452 of 6,496, 44 skipped), the GUI suite (956 of 956), the other web tests (1,004 passed, 6 skipped), `check-docs.sh`, the containment (0 packets beyond loopback, 0 DNS packets). The vulnerability scan, the job's last step, did not run after the failure; CI #625 had run it on the same tree. CI #626 stays a failure: it was never rerun.
+The same case had failed once before, in Release dry run #184 (`eu_v0.4.0.md` §EV), which recorded it as an intermittent failure and asked that a recurrence stop the work before a rerun or a change. It did.
+
+**The cause** [V by the source and by the controlled runs]: the test's own order. Each step of the transfer page marks its heading with `autofocus`. Chrome applies that after the load, on a task of its own, and brings the focused heading into view. The test waited for the load only, then scrolled to Apply and looked; a focus that came after the scroll took the page back to its top, with Apply far below the window.
+The class's other steps have waited for that focus since `c57a725` (CI #421, §EK); this step scrolled without it. [I] That this order is what CI #626 met is an inference: its message is the controlled runs', but the moment itself was not observed there. For Release dry run #184 it is likely too, and not proven.
+No product defect: the page puts its focus where it should, and a person scrolls after that. PR #272 changed neither the page nor the test. Not TD-79 (no build node was involved), nor TD-93's cause.
+
+**The correction** [V] (TD-95): the test waits until the page's heading has the focus, with the class's own `Focused` (bounded, as every wait of the class), and then scrolls: one line. No assertion is gone or weaker, no limit is wider, and nothing sleeps, tries again or is skipped; no product file changed.
+The browser tests of the live pages also scroll, but each gives an element the focus in the same step, and by HTML's own rule a page whose focus is already placed skips a pending `autofocus`; `ParitySyncNarrowBrowserTests` moves by Tab only. No other web test scrolls (searched in the source), so none has this fault.
+
+**The regression test** [V] (`CampertronWebTests/TransferBrowserTests.cs`: one new test, two cases): `TheTransferPage_ReachesApply_HoweverLateThePagesOwnFocusComes` runs the layout test's own steps at both widths with the preview's focus held back. The heading gets it only when the test asks where the focus is, or right after a scroll that did not ask.
+So the former order fails every time and the corrected one passes every time; the hold ends by an event, never by a time. The test also checks that it was held, and by what it was released.
+
+**A scroll a person can't make** [V]: while the controls were run, the layout test passed on a page whose scrolling was turned off for people (`overflow: clip`, TF05), because a script can still scroll such a page. The test had that gap from its beginning. It now also asks that neither the page nor its body hides what overflows; with it TF05 and TF11 fail.
+
+**The controlled reproduction** [V] (a copy of the repository at `782fc5d`, outside it; each run inside `.github/test-network/run-contained.sh`; ten runs of both widths each):
+- Chrome's own focus, nothing held: with the test's scroll made at the page's load, before that focus, 20 of 20 cases failed with CI #626's message; with the same scroll made once the focus was there, 20 of 20 passed.
+- The focus held back as in the regression test: with the former order 20 of 20 cases failed with the same message; with the corrected one 40 of 40 passed, the layout test's and the regression test's.
+- Nothing forced: the test as it stood at `782fc5d` passed 25 of 25 runs on two processors, 50 cases; the race did not show itself there. The corrected class passed 25 of 25 runs under the same limit, 150 cases. A number of passing runs proves nothing here; the order and the held test do.
+
+**The negative controls** [V] (TF01 to TF12 and TG01 to TG11; each a change of one file in a copy, never committed; the TF controls ran the class `TransferBrowserTests`, six cases, rebuilt each time; the TG controls `CampertronUnitTests`' record classes, and `check-docs.sh`; inside the containment, 0 packets beyond loopback and 0 DNS packets in each):
+
+| Control | The defect | What failed |
+|---|---|---|
+| TF01 | the former order: the scroll without the wait | 2 failed: the regression test, both widths ("Apply is reached by scrolling, never cut off") |
+| TF02 | a sleep of one second in place of the wait | 2 failed: the regression test, both widths, with the same message |
+| TF03 | the preview's heading doesn't take the focus | 6 failed: every case ("the focus where the page puts it: step-heading") |
+| TF04 | another element of the preview takes it, the confirmation's box | 6 failed: every case, with the same message |
+| TF05 | the page's scrolling turned off for people (`html`: `overflow: clip`) | 4 failed: the layout and regression tests ("a person can scroll it too"); none before the assertion was added |
+| TF06 | Apply placed above the window, where no scroll reaches it | 4 failed: both tests, both widths ("Apply is reached by scrolling, never cut off") |
+| TF07 | Apply taller than the window, so cut off | 4 failed: the same, with the same message |
+| TF08 | the page wider than a narrow window | 2 failed: both tests at 320 pixels ("the start: nothing sideways") |
+| TF09 | the page wider than a wide window | 4 failed: both tests, both widths ("the start: nothing sideways") |
+| TF10 | the regression test's hold broken, so nothing is held | 2 failed: the regression test, both widths ("a held focus came before the scroll, because the test asked for it") |
+| TF11 | the body as high as the window and its overflow hidden | 4 failed: both tests, both widths ("a person can scroll it too") |
+| TF12 | the page's content cut off after the first part | 4 failed: both tests, both widths ("the long preview scrolls with the page") |
+| TG01 | CI #626's failure told as green in the current state | 1 failed: `PR272sCompletion_IsRecorded_WithCI626_AFailureNeverRerun`; `check-docs.sh` 1 error (`state.marker`) |
+| TG02 | CI #626 told as rerun and passed in the debt index | 1 failed: `TD95_IsResolved_IndexedAndRecorded_AndTD94StaysOpen` |
+| TG03 | TD-94 called resolved in the debt index | 2 failed: the test of TG02 and `V071InfrastructureTests.TD94_IsOpen_IndexedAndRecorded_AndNamedWhereItIs` |
+| TG04 | the inference about CI #626 told as a fact in this record | 1 failed: `TheCause_IsProvenInACopy_AndCI626sOwnMomentIsCalledAnInference` |
+| TG05 | `v0.7.1`'s PR 3 no longer named as not authorized | 2 failed: `TheCurrentState_AuthorizesTheCorrectionAlone_AndGrantsNoGatedStep` and one of `PublicationTests`; `check-docs.sh` 1 error (`state.marker`) |
+| TG06 | the router offers §HW and TD-95 again | 29 failed: the tests of the labels in the record classes; `check-docs.sh` 2 errors (`id.next-free`) |
+| TG07 | one number of a moved block changed | 2 failed: `TheLabelsAndTheRoutes_NameRecordHWAndTD95_AndTheMovedTextIsKept` (the block's SHA-256) and one of `V071InfrastructureTests` |
+| TG08 | the wait taken out of the web test's source | 1 failed: `TheLayoutTest_WaitsForThePagesFocus_AndOnlyThenScrolls_AndNothingSleepsRetriesOrIsSkipped` |
+| TG09 | a sleep of one second in its place | 1 failed: the same test |
+| TG10 | the assertion that Apply is in view weakened | 1 failed: `TheLayoutTest_KeepsItsAssertions`, that assertion's case |
+| TG11 | the layout test tried up to three times (`Retry`) | 1 failed: the test of TG08 |
+
+**The validation** [V] (Linux x64, the .NET SDK 11.0.100, Chrome 158): clean Debug and Release builds with 0 errors and the same 43 warnings; the three suites inside `run-contained.sh` in both configurations: 6,510 unit (6,466 passed, 44 skipped), 956 GUI (all passed) and 1,013 web (1,007 passed, 6 skipped), 8,479 in all, 0 failed; 0 packets beyond loopback and 0 DNS packets in each, nothing left running.
+`check-docs.sh` 0 errors, its tests 113 passed; `test-release-policy.sh` 1,034 passed; `run-contained.sh --self-test` passed. The release policy's first full run failed in one case: the new record class had "Transfer" in its name, and the policy asks that every such class be in the Windows job's list. The class, which tests no transfer, was renamed; the policy and the workflow stayed as they are, and the policy's suite and the unit suite were run again, with the results above. No live service was contacted and no email or notification was sent.
+The new class `V071PageFocusTests` (8 tests, 14 cases; `CampertronUnitTests`, `function/Base`, read-only) checks this record, TD-95 and, in the test's source, the order, the hold and the assertions. The earlier record classes read the next labels and the moved lines where they are now; no test was removed, ignored or made explicit.
+
+**TD-94, outside this correction** [V]: an ntfy answer that stalls after its head still holds a publish past `timeoutSeconds`, and a cancellation does not end it. The instruction keeps it out of this pull request: `NotificationHttp`, ntfy's delivery and its tests are as they were, and TD-94 stays open, waiting for its own investigation and approval.
+
+**`v0.7.0`** [V]: read again on 2026-12-16 before this work: release 483757107 is Latest, immutable and not a draft, with its 17 assets; the tag object is `e92cb0244078c26965a369cc22856ed8c0f94c6b` on `d3a5d87`. As §HQ records them.
+
+**The records** [V]: this record; `../README.md` (the label and the index); `../technical-debt.md` (TD-95's record) and `../../technical-debt.md` (its index row); `../../current-state.md`, `../../README.md`, `../../task-routing.md`; `../../v0.7.1-plan.md` (where it stands); `../../build-and-test.md` and `../../test-coverage.md` (the counts); `../../maintainer-procedures.md`; the policy's registrations. §HV and every earlier record stay as they were written. No decision, rule or open question was added or closed.
+The core (`../../../CLAUDE.md`, the router, `../../current-state.md`) has 89,719 characters, 89,503 before.
+
+**Owed** [V]: this pull request's checks, merge, post-merge CI and cleanup, to the next record (§HX) and not in a pull request of their own. TD-94's investigation and `v0.7.1`'s PR 3 start only after Microsoft 365 Copilot's review and each with its own approval. TD-79, TD-91, TD-92 and TD-94 are open.
+
+**What stays uncertain** [I]: one passing CI run is no proof for a fault that came twice in many runs. The runs were Linux x64 with Chrome 158 only, as CI's are.
+
+**The text moved from the core** (each block as it stood at `782fc5d`, unchanged):
+
+- **The top: Last verified; `../../current-state.md`** (line 5; 223 bytes, SHA-256 `5c5e662575fcabe1da981b22c26408af53618fb3b74217ab8ca51629cc26e041`):
+  > Last verified: 2026-12-16 UTC (after `v0.7.1`'s PR 2, its shared notification infrastructure, §HV; earlier ones: §HU back to §DE; former text: §HV). Update this file in the same pull request as any change it describes.
+- **Repository: `master`; `../../current-state.md`** (line 9; 418 bytes, SHA-256 `62206473c31f3146c387b38d732d1cc59d56a2ea30a25beb4f7ca482a13f1fd9`):
+  > - `master` is `v0.7.0`'s source commit `d3a5d87` (tree `6b2ce4db…`; PR #266's merge) plus its publication's records (§HQ), a GUI test's correction (TD-93, §HR), the README's publication-time edits (§HS), the site's update (§HT), `v0.7.1`'s decisions and plan (§HU) and its first product change, the shared notification infrastructure (§HV), unreleased, which changes nothing a user can see. Former text: §HV.
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 384 bytes, SHA-256 `19f15ec6b03c176822b1f32b42d566076db5d8f768b427bfcc7e4a917a243423`):
+  > - The .NET validation baseline since §HV: 8,463 tests (6,496 unit, 956 GUI, 1,011 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,034 release-policy cases and 113 documentation-policy tests (in CI 112 and one skipped). Former text: §HV.
+- **§Changes on `master` since `v0.7.0`: the merges; `../../current-state.md`** (line 35; 141 bytes, SHA-256 `66ceacd2843ec79ea7408b715cefad3476644e9ed2d15fa52b9bdf5becd960cc`):
+  > PR #271's merge and its post-merge CI #624 are recorded in §HV; PR #272's merge is owed to the next record. The earlier ones: §GF to §HU.
+- **Roadmap position: authorized now, not authorized and what is next; `../../current-state.md`** (lines 71 to 73; 1,707 bytes, SHA-256 `7a60f5f7234037ce4d58498b1b222c3aecf0dc40c1d1c85c839b0c0aaf0c0de7`):
+  > - Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR 1): `v0.7.1`'s PR 2, the shared notification infrastructure with email's and ntfy's behavior unchanged, its tests and its records (D202, §HV), its pull request and its merge; then stop for Microsoft 365 Copilot's review.
+  >   Not authorized and not begun: `v0.7.1`'s PR 3 and every later one, Pushover, `outputTo: Notifications`, email's own switch, a change of the settings transfer or of its format, any other product code, a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, a candidate, another version, a change of published notes, a workflow change, a site change, a manual Pages run, a deployment's recovery, a DNS, Cloudflare or Pages setting, a change of the container, of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, installer work, any later version's work and an announcement. Former lines: §HV.
+  > - Next: Microsoft 365 Copilot's review of PR 2's report, with the plan's proposals (`v0.7.1-plan.md` §Points to confirm before PR 3) and TD-94's correction, then the maintainer's approval of PR 3, Pushover's settings and delivery. If wanted, each with its own approval: the guides' two example versions and TD-91's and TD-92's corrections. What follows `v0.7.1` is §Roadmap boundaries' (D202); nothing later is pulled forward. The public announcement stays deferred (no version assigned, D169). Later, with its own approval: the containment for `release.yml`'s verify job, if wanted (D153 (6)). Former lines: §HV.
+- **The authority map: the technical debt; `../../README.md`, the router** (line 31; 227 bytes, SHA-256 `0063cd6835c69f6edf5b4e4af65654b9718d59cf40992978312de330adfaaeb5`):
+  > | Technical debt: one effective disposition per item, the records of the open items | `technical-debt.md` (TD-01 to TD-94; the resolved items and the earlier disposition layers are historical, in `history/technical-debt.md`) |
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 84; 462 bytes, SHA-256 `06c2e5f7c5786192301427bd5bfee55694fe1f69410a56bcc3129e79f8730e3e`):
+  > - New records take the next free label: decisions D203, technical debt TD-95, open questions #69, validation records §HW, §HX and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).

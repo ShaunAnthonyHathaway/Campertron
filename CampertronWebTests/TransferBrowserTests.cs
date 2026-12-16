@@ -178,7 +178,24 @@ namespace CampertronWebTests
 
         [TestCase(320, 640)]
         [TestCase(1280, 800)]
-        public async Task TheTransferPage_FitsNarrowAndWide_AndALongListAndPreviewScroll(int Width, int Height)
+        public Task TheTransferPage_FitsNarrowAndWide_AndALongListAndPreviewScroll(int Width, int Height) => FitsAndScrolls(Width, Height);
+
+        // CI #626 (TD-95): the same steps with the preview's own focus held back, so that it comes as late as it can: only once
+        // somebody asks where the focus is, or right after a scroll that did not ask, which it then takes back to the top
+        [TestCase(320, 640)]
+        [TestCase(1280, 800)]
+        public Task TheTransferPage_ReachesApply_HoweverLateThePagesOwnFocusComes(int Width, int Height) => FitsAndScrolls(Width, Height, HeldFocus);
+
+        // in a page opened after it: the element the page marks with autofocus can't take the focus until it is put there, by an
+        // event and never by a time: a question for document.activeElement, or a scrollIntoView. __put says which one it was
+        private const string HeldFocus =
+            "(function () { var held = null, scroll = Element.prototype.scrollIntoView, active = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement').get;" +
+            "function put(by) { if (held) { var e = held; held = null; window.__put = by; e.setAttribute('tabindex', '-1'); e.focus(); } }" +
+            "document.addEventListener('DOMContentLoaded', function () { held = document.querySelector('[autofocus]'); if (held) { held.blur(); held.removeAttribute('tabindex'); } });" +
+            "Element.prototype.scrollIntoView = function () { scroll.apply(this, arguments); put('after the scroll'); };" +
+            "Object.defineProperty(document, 'activeElement', { get: function () { var now = active.call(document); put('when asked'); return now; } }); })();";
+
+        private static async Task FitsAndScrolls(int Width, int Height, string? Held = null)
         {
             await using Scene Sc = await Scene.Start(Width, Height);
             Chrome B = Sc.B;
@@ -227,12 +244,21 @@ namespace CampertronWebTests
             await B.Evaluate("document.getElementById('passphrase').value = " + JsonSerializer.Serialize(Passphrase));
             await B.Press("#unlock");
             await Check("the import's choices");
+            if (Held != null)
+            {
+                await B.Send("Page.addScriptToEvaluateOnNewDocument", new { source = Held });
+            }
             await B.Press("#show-preview");
             await Check("a long preview");
             Assert.That(await B.Number("document.documentElement.scrollHeight"), Is.GreaterThan(Height), "the long preview scrolls with the page");
+            //a script can scroll a page that a person can't (overflow hidden or clip), so the scroll below would not show it
+            Assert.That(await B.Is("[document.documentElement, document.body].some(function (e) { return /hidden|clip/.test(getComputedStyle(e).overflowY); })"), Is.False, "a person can scroll it too");
+            //the page's own focus first: it brings its heading into view, so a scroll made before it would be taken back
+            await Focused(B, "step-heading");
             await B.Evaluate("document.getElementById('apply').scrollIntoView()");
             Assert.That(await B.Is("(function () { var r = document.getElementById('apply').getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth; })()"),
                 Is.True, "Apply is reached by scrolling, never cut off");
+            Assert.That(await B.Text("window.__put"), Is.EqualTo(Held == null ? null : "when asked"), "a held focus came before the scroll, because the test asked for it");
             Assert.That(await B.Text("document.body.innerText"), Does.Not.Contain(SmtpCanary).And.Not.Contain(Passphrase), "no secret or passphrase on the page");
             await Sc.NoErrorsOrViolations();
         }
