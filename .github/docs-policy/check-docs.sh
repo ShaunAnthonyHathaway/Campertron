@@ -583,7 +583,7 @@ function scanrefs(f, l, t, tp, te,   s, off, p, tok, n, m, q) {
   while (match(s, /[^A-Za-z0-9_](TD|ER)-[0-9]+([^0-9]|$)/)) {
     p = off + RSTART + 1; tok = substr(s, RSTART + 1); sub(/[^A-Z0-9-].*$/, "", tok); sub(/[^0-9]$/, "", tok)
     m = index(tok, "-"); n = substr(tok, m + 1)
-    if (length(n) != 2) emit("ERROR", "id.undefined", f, l, tok " is malformed: write " substr(tok, 1, m) sprintf("%02d", n + 0))
+    if (n != sprintf("%02d", n + 0)) emit("ERROR", "id.undefined", f, l, tok " is malformed: write " substr(tok, 1, m) sprintf("%02d", n + 0))
     famref(substr(tok, 1, m - 1), n + 0, f, l, t, (tp && p >= tp && p < te))
     off += RSTART + RLENGTH - 2; s = substr(s, RSTART + RLENGTH - 1)
   }

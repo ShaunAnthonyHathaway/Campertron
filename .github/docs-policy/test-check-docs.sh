@@ -576,6 +576,11 @@ d="$(case_dir)"; replace "$d/docs/ai-context/technical-debt.md" '| TD-17, TD-18,
 expect "assigning TD-17 is an error" "$d" 1 '^ERROR \[id.sequence\] docs/ai-context/technical-debt.md:[0-9]+: TD-17 is a never-assigned ID and must not be used'
 d="$(case_dir)"; echo 'See TD-7.' >> "$d/docs/ai-context/repository-map.md"
 expect "a malformed ID is an error" "$d" 1 '^ERROR \[id.undefined\] docs/ai-context/repository-map.md:[0-9]+: TD-7 is malformed'
+d="$(case_dir)"; echo 'See TD-007.' >> "$d/docs/ai-context/repository-map.md"
+expect "an ID with a leading zero beyond two digits is malformed" "$d" 1 '^ERROR \[id.undefined\] docs/ai-context/repository-map.md:[0-9]+: TD-007 is malformed: write TD-07'
+d="$(case_dir)"; echo 'See TD-100.' >> "$d/docs/ai-context/repository-map.md"
+expect "an ID of three digits beyond its family is undefined" "$d" 1 '^ERROR \[id.undefined\] docs/ai-context/repository-map.md:[0-9]+: TD-100 is not defined'
+if printf '%s\n' "$out" | grep -q 'TD-100 is malformed'; then fail "an ID of three digits is well formed" "$out"; else pass "an ID of three digits is well formed"; fi
 d="$(case_dir)"; drop "$d/docs/ai-context/history/decision-log.md" '### D2'
 expect "an index row without its record is an error" "$d" 1 '^ERROR \[id.index\] docs/ai-context/decisions.md:[0-9]+: D2 has no record'
 # A later decision log (history/decision-log-<suffix>.md, since D79): the index links to the log that holds the record
