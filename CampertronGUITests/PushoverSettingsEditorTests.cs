@@ -398,8 +398,8 @@ namespace CampertronGUITests
             var Visited = new List<string>();
             for (int i = 0; i < 12; i++)
             {
-                var Focused = (Control?)Window.FocusManager!.GetFocusedElement();
-                string Part = Focused!.GetVisualAncestors().OfType<PushoverCredentialView>().FirstOrDefault()?.Name ?? "";
+                var Focused = (Control)Window.FocusManager!.GetFocusedElement()!;
+                string Part = Focused.GetVisualAncestors().OfType<PushoverCredentialView>().FirstOrDefault()?.Name ?? "";
                 Visited.Add((Part + " " + Focused.Name).Trim());
                 Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                 Dispatcher.UIThread.RunJobs();

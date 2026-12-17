@@ -244,6 +244,8 @@ namespace CampertronGUITests
             FillEmail(ViewModel.Settings.Email);
             Settle(Window);
             Assert.That(ViewModel.Settings.Email.IsDirty, Is.True);
+            Assert.That(InEditor<TextBox>(Editor, "SmtpServerBox").IsEffectivelyVisible, Is.True);
+            Assert.That(InEditor<CheckBox>(Editor, "EmailEnabledCheckBox").IsEffectivelyVisible, Is.False, "email's switch is Output Notifications', which this setup does not choose (D204)");
             Run(Guided.SaveNotificationsCommand, Window);
             Assert.That(Guided.Step, Is.EqualTo(GuidedSetupStep.Search), "the saved file is ready: on to the search");
             Assert.That(ViewModel.Settings.Email.IsDirty, Is.False, "saved by the form");
@@ -262,6 +264,7 @@ namespace CampertronGUITests
             EmailSettingsView SettingsEditor = Named<SettingsView>(Window, "SettingsContent").FindControl<EmailSettingsView>("EmailEditor")!;
             Assert.That(SettingsEditor.DataContext, Is.SameAs(ViewModel.Settings.Email));
             Assert.That(InEditor<Button>(SettingsEditor, "SaveButton").IsVisible, Is.True);
+            Assert.That(InEditor<CheckBox>(SettingsEditor, "EmailEnabledCheckBox").IsEffectivelyVisible, Is.True, "the Settings tab has the switch");
             Assert.That(InEditor<Button>(SettingsEditor, "ContinueButton").IsVisible, Is.False);
             Assert.That(InEditor<Button>(SettingsEditor, "ContinueButton").Command, Is.Null);
             Window.Close();

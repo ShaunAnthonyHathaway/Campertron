@@ -206,6 +206,25 @@ namespace CampertronUnitTests.function.Forms
         }
 
         // the guided setup keeps its two methods (D202) and does not say that Notifications is no monitoring
+        // the password file's problem is an error only where the monitoring would read it: with Output Email always, with Output
+        // Notifications while email is on there (shown or saved), else a warning (D75's rule)
+        [TestCase("Email", "", "Error")]
+        [TestCase("Notifications", "", "Warning")]
+        [TestCase("Notifications", "enabled: true\n", "Error")]
+        [TestCase("Ntfy", "enabled: true\n", "Warning")]
+        public void ThePasswordFilesProblem_IsAnErrorOnlyWhereTheMonitoringReadsIt(string Output, string Switch, string Severity)
+        {
+            Write(General, GeneralText.Replace("Notifications", Output));
+            Write(Email, Switch + EmailText + "smtpPasswordFile: " + Path.Join(Path.GetFullPath(Folder), "absent_password") + "\n");
+            EmailSettingsViewModel Form = Settings().Email;
+            Assert.That(Form.SmtpPasswordFile.MessageText, Does.StartWith(Severity + ": ").And.Contain("absent_password doesn't exist on this computer"));
+            if (Output == "Notifications" && Switch.Length == 0)
+            {
+                Form.Enabled.IsChecked = true;
+                Assert.That(Form.SmtpPasswordFile.MessageText, Does.StartWith("Error: "), "turned on in the form, before a save");
+            }
+        }
+
         [Test]
         public void TheGuidedSetup_IsNotSaidToBeUnfinished_WhenNotificationsIsOn()
         {

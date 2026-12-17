@@ -209,6 +209,10 @@ namespace CampertronUnitTests.function.Interactive
             MenuTerminal Terminal = Run(Script(Into, OutToExit));
             Assert.That(Terminal.Texts.Any(T => T.Contains(ConfigValidation.PushoverNameTakenMessage, StringComparison.Ordinal)), Is.True);
             Assert.That(Terminal.Texts.Any(T => T.Contains("campgroundID", StringComparison.Ordinal) || T.Contains("232447", StringComparison.Ordinal)), Is.False);
+            foreach (SettingField Field in new SettingsViewModel(Folder, () => Now).Pushover.FieldList)
+            {
+                Assert.That(Terminal.Texts.Any(T => T.StartsWith("  " + Field.AccessibleName + ": ", StringComparison.Ordinal)), Is.False, Field.Key + ": no setting of a file that has none");
+            }
             Assert.That(Terminal.Texts, Does.Contain("  Pushover.yaml: " + InteractiveSettingsWording.PushoverNameTaken));
             Assert.That(Text(Pushover), Is.EqualTo(SearchText));
             var Choices = new MenuTerminal(Script(Into, new object[] { TerminalInput.EndOfInput }));
