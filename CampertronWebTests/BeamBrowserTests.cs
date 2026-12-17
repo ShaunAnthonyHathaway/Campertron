@@ -46,16 +46,20 @@ namespace CampertronWebTests
             }
             internal string Root => S.Host.Root.ToString();
 
-            internal static Task<Scene> Start(int Width = 1024, int Height = 768, string? Theme = null)
+            internal static Task<Scene> Start(int Width = 1024, int Height = 768, string? Theme = null, BeamEndGate? Gate = null, bool Intercept = false)
             {
                 Chrome.Require();
                 return Build(new Scene(), async Sc =>
                 {
-                    (SystemHost Host, Browser Owner) = await BeamPageTests.Scene(More: Settings => Settings.LiveInterval = TimeSpan.FromMilliseconds(200));
+                    (SystemHost Host, Browser Owner) = await BeamPageTests.Scene(More: Settings =>
+                    {
+                        Settings.LiveInterval = TimeSpan.FromMilliseconds(200);
+                        Gate?.Join(Settings);
+                    });
                     Owner.Dispose();
                     Sc.S = Host;
                     Sc.Peer = BeamPageTests.PeerFolder(false);
-                    await Sc.Browse(Width: Width, Height: Height, Theme: Theme, Prefers: Theme == "dark" ? "light" : "dark");
+                    await Sc.Browse(Intercept: Intercept, Width: Width, Height: Height, Theme: Theme, Prefers: Theme == "dark" ? "light" : "dark");
                     await Sc.SignIn();
                 });
             }
@@ -369,6 +373,162 @@ namespace CampertronWebTests
             Receipt,
             RefusedAtOnce,
             BrokenWhileLive
+        }
+
+        // from the transfer page to the send's page: the saved settings, This computer, the port and the code
+        private static async Task SendFromThePage(Scene Sc, int Port, string Code)
+        {
+            Chrome B = Sc.B;
+            await B.Open(Sc.Root + "settings/transfer");
+            await B.Press("#beam-send-start");
+            await B.Press("#export-continue");
+            await B.Evaluate("document.getElementById('beam-destination-this').checked = true");
+            await B.Press("#beam-destination-continue");
+            await B.Evaluate("document.getElementById('beam-port').value = '" + Port + "'");
+            await B.Press("#beam-continue");
+            await B.Evaluate("document.getElementById('beam-code').value = '" + Code + "'; document.getElementById('confirm-send').checked = true");
+            await B.Press("#beam-send-now");
+        }
+
+        private const string Ends = "document.getElementById('beam-cancel') === null && document.getElementById('beam-stop') === null && document.getElementById('status') !== null";
+        private const string StatusWords = "document.getElementById('status').textContent.replace(/\\s+/g, ' ').trim()";
+
+        // TD-97: an end that falls while its page is being written, or that the flow shows before it is recorded, is reached by the page
+        // itself: nothing pressed, no reload, the end's own words announced. Each end is held at its place (BeamEndGate): before the
+        // correction these pages stayed at "Connecting to the receiver." or at a step whose words were over, and asked nothing more
+        [TestCase(SendEnds.Delivered, EndAt.AsThePageIsWritten)]
+        [TestCase(SendEnds.Delivered, EndAt.AsTheScriptsPageIsWritten)]
+        [TestCase(SendEnds.Delivered, EndAt.ShownByTheFlowOnly)]
+        [TestCase(SendEnds.Broken, EndAt.AsThePageIsWritten)]
+        [TestCase(SendEnds.Broken, EndAt.ShownByTheFlowOnly)]
+        public async Task ASendsEnd_ThatFallsAsItsPageIsWritten_IsReachedByThePageItself(SendEnds End, EndAt At)
+        {
+            using var Gate = new BeamEndGate();
+            await using Scene Sc = await Scene.Start(Gate: Gate, Intercept: true);
+            using BeamEndGate LetGoFirst = Gate;
+            Chrome B = Sc.B;
+            int Port = BeamPageTests.FreePort();
+            using BeamPageTests.PeerReceiver Peer = BeamPageTests.PeerReceiver.Start(Port);
+            using var Crossing = new BeamCrossing();
+            void Cause()
+            {
+                if (End == SendEnds.Delivered)
+                {
+                    Crossing.Through(Port);
+                }
+                else
+                {
+                    Crossing.Break();
+                }
+            }
+            void EndNow()
+            {
+                Cause();
+                Gate.Recorded();
+            }
+            if (At == EndAt.AsThePageIsWritten)
+            {
+                Gate.OnTheNextLook(EndNow);
+            }
+            await SendFromThePage(Sc, Crossing.Port, Peer.Code);
+            //the page the end fell into (or the send's page, waiting): marked, so a reload would be seen
+            await Sc.Watch();
+            switch (At)
+            {
+                case EndAt.AsTheScriptsPageIsWritten:
+                    Gate.OnTheNextLook(EndNow);
+                    Sc.Asked!.Crafted.Enqueue(LiveScene.Crafted((await Sc.LiveAttribute("data-key"))!, "proving", 900_000, 3, "another view"));
+                    break;
+                case EndAt.ShownByTheFlowOnly:
+                    Gate.HoldTheCompletion();
+                    Cause();
+                    await Task.Run(Gate.Shown);
+                    string Shown = BeamFlowWording.SendStep(End == SendEnds.Delivered ? BeamSendStep.Delivered : BeamSendStep.Failed);
+                    await B.Until("document.getElementById('beam-cancel') !== null && " + StatusWords + " === " + JsonSerializer.Serialize(Shown), "the flow's end on the send's page, not recorded yet");
+                    await Sc.Questions_(2);
+                    Gate.Release();
+                    break;
+            }
+            await B.Until(Ends, "the send's end, reached by the page itself");
+            string Status = (await B.Text(StatusWords))!;
+            Assert.That(Status, Is.EqualTo(End == SendEnds.Delivered ? "Info: " + BeamWording.SenderWords(BeamOutcome.Completed, BeamProblem.None) : "Error: " + BeamWording.SenderWords(BeamOutcome.Failed, BeamProblem.TransferFailed)));
+            Assert.That(await B.Is("document.getElementById('after') !== null"), Is.EqualTo(End == SendEnds.Delivered));
+            Assert.That(await B.Is("window.__kept === 1"), Is.True, "in place, without a reload");
+            Assert.That((await Sc.Said()).Last(), Is.EqualTo(Status), "announced in the end's own words");
+            await Sc.AsksNoMore(TimeSpan.FromMilliseconds(200));
+            if (End == SendEnds.Delivered)
+            {
+                Assert.That(await Peer.Arrived(), Is.Not.Null);
+            }
+            await Sc.NoErrorsOrViolations();
+        }
+
+        // the same for a receiver: what arrives while the script's page is being written is the import's own step, by itself
+        [Test]
+        public async Task WhatArrives_AsTheScriptsPageIsWritten_IsReachedByThePageItself()
+        {
+            using var Gate = new BeamEndGate();
+            await using Scene Sc = await Scene.Start(Gate: Gate, Intercept: true);
+            using BeamEndGate LetGoFirst = Gate;
+            Chrome B = Sc.B;
+            int Port = BeamPageTests.FreePort();
+            await B.Open(Sc.Root + "settings/transfer");
+            await B.Press("#beam-receive-start");
+            await B.Evaluate("document.getElementById('beam-receive-port').value = '" + Port + "'");
+            await B.Press("#beam-start");
+            string Code = (await B.Text("document.getElementById('beam-code').textContent.trim()"))!;
+            await Sc.Watch();
+            Task<BeamSendOutcome>? Sent = null;
+            Gate.OnTheNextLook(() =>
+            {
+                Sent = Task.Run(() => BeamPageTests.PeerSend(Sc.Peer, Port, Code));
+                Gate.Recorded();
+            });
+            Sc.Asked!.Crafted.Enqueue(LiveScene.Crafted((await Sc.LiveAttribute("data-key"))!, "pairing", 900_000, 0, "another view"));
+            await B.Until("document.querySelector('form[action$=\"handler=select\"]') !== null", "what arrived, in the import's step, reached by the page itself");
+            Assert.That(await B.Text(StatusWords), Does.StartWith("Info: " + BeamWording.ReceiverWords(BeamOutcome.Completed, BeamProblem.None)));
+            Assert.That(await B.Is("window.__kept === 1"), Is.True, "in place, without a reload");
+            Assert.That((await Sent!).Delivered, Is.True);
+            Assert.That(await B.Text("document.body.textContent"), Does.Not.Contain(Code));
+            await Sc.AsksNoMore(TimeSpan.FromMilliseconds(200));
+            await Sc.NoErrorsOrViolations();
+        }
+
+        // answers that come in another order, or of an earlier step, never change the send's page; and once its end is shown nothing is
+        // asked, so no late answer of a step can come over it
+        [Test]
+        public async Task AnOlderAnswer_OrAnEarlierStep_NeverChangesTheSendsPage_AndNoneComesAfterItsEnd()
+        {
+            using var Gate = new BeamEndGate();
+            await using Scene Sc = await Scene.Start(Gate: Gate, Intercept: true);
+            using BeamEndGate LetGoFirst = Gate;
+            Chrome B = Sc.B;
+            using var Crossing = new BeamCrossing();
+            await SendFromThePage(Sc, Crossing.Port, "AAAA-BBBB-CCCC");
+            await Sc.Questions_(2);
+            await Sc.Watch();
+            string Key = (await Sc.LiveAttribute("data-key"))!;
+            //the send stays where it is (its receiver answers nothing), so the page's view stays the same
+            string View = (await Sc.LiveAttribute("data-view"))!;
+            Dictionary<string, string> Say(string Text) => new() { ["status"] = Text };
+            await Sc.Give(LiveScene.Crafted(Key, "waiting", 900_000, 6, View, Say("A later step")));
+            Assert.That(await B.Text(StatusWords), Is.EqualTo("A later step"));
+            await Sc.Give(LiveScene.Crafted(Key, "waiting", 800_000, 6, View, Say("An older answer")));
+            await Sc.Give(LiveScene.Crafted(Key, "connecting", 950_000, 1, View, Say("An earlier step")));
+            Assert.That(await B.Text(StatusWords), Is.EqualTo("A later step"), "never an older answer or an earlier step");
+            Crossing.Break();
+            await Task.Run(Gate.Recorded);
+            //the end's answer is newer than every answer crafted here, as the web UI's numbers always are
+            Sc.Asked!.Crafted.Enqueue(LiveScene.Crafted(Key, "ended", 960_000, WebBeam.EndedRank, View));
+            await B.Until(Ends, "the send's end");
+            string Error = "Error: " + BeamWording.SenderWords(BeamOutcome.Failed, BeamProblem.TransferFailed);
+            Assert.That(await B.Text(StatusWords), Is.EqualTo(Error));
+            Sc.Asked!.Crafted.Enqueue(LiveScene.Crafted(Key, "waiting", 999_999, 6, View, Say("A step after the end")));
+            await Sc.AsksNoMore(TimeSpan.FromMilliseconds(200));
+            Assert.That(Sc.Asked!.Crafted, Has.Count.EqualTo(1), "the late answer was never asked for");
+            Assert.That(await B.Text(StatusWords), Is.EqualTo(Error));
+            Assert.That(await B.Is("window.__kept === 1"), Is.True);
+            await Sc.NoErrorsOrViolations();
         }
 
         // The send's end at a narrow and a wider width, in Light and Dark: its receipt, Beam's longest error (a refused connection),
