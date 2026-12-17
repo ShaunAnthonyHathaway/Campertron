@@ -34,7 +34,8 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - **Browsers other than Chrome.** The web UI's pages are plain forms that also work without JavaScript, but Firefox and Safari were not part of the tests.
 - **The desktop app's web interface beyond this computer.** Its local network choice was tested on Linux only, in an isolated network; no test let the app open a real browser or answer a firewall's question.
 - **Beam beyond Linux and Windows.** Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console, and its self-test runs on every platform above. By hand, settings were also received from another computer into a container on an Unraid server. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks and a VPN ([What was tested](transfer.md#what-was-tested)).
-- **Real email, ntfy and recreation.gov servers.** The automated tests use local stand-ins and never reach the network.
+- **Real email, ntfy, Pushover and recreation.gov servers.** The automated tests use local stand-ins and never reach the network. No message has been sent through the real Pushover service yet.
+- **The settings forms for Pushover, for several providers and for email's Enabled setting on Windows and macOS.** Their automated tests ran on Linux only.
 - **32-bit systems.** `win-x86` was not run on 32-bit Windows, and `linux-arm` was not run on 32-bit ARM hardware. Avalonia, the desktop app's UI framework, supports 32-bit Windows commercially only and doesn't list 32-bit ARM Linux desktops.
 
 If something doesn't work on your platform, please [open an issue](https://github.com/ShaunAnthonyHathaway/Campertron/issues) with the output of `CampertronConsole --version`.

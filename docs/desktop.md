@@ -20,7 +20,7 @@ With `autoRefresh: true` in `General.yaml` and a refresh due, a start first show
 | **Searches** | Your search files, **New search file**, each search's form with the campground picker and the filter lists, and **Save as** ([Searches](searches.md)). |
 | **Results** | Runs the searches you select when you choose **Start**, with progress and **Cancel**, and shows the openings or consecutive stays with **Open booking page**, **Copy campsite ID** and **Copy booking link**. |
 | **Monitoring** | **Status**: **Start**, **Stop** and **Restart**, whether the Monitoring runs, and the last check's new openings. **Guided setup**: the [four steps](getting-started.md#guided-setup). |
-| **Settings** | **Campertron**: `General.yaml`, `Email.yaml`, `Ntfy.yaml` and `Web.yaml`, with **Send a test email**, **Send a test notification** and **Generate a random topic**. **System**: the theme, the current configuration, the campground data, **Export and Import** and the **Web interface**. |
+| **Settings** | **Campertron**: `General.yaml`, `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml` and `Web.yaml`, with **Send a test email**, **Send a test notification** and **Generate a random topic**. **System**: the theme, the current configuration, the campground data, **Export and Import** and the **Web interface**. |
 | **Campgrounds** | Look up a campground **By Park**, **By City** or **By State**: its ID with **Copy ID**, contact details, description, directions and fees. |
 
 In a wide or maximized window each tab uses the space that helps it; a narrow window shows one column. What you entered and selected stays when you resize.
@@ -28,11 +28,15 @@ In a wide or maximized window each tab uses the space that helps it; a narrow wi
 ## Editing settings and searches
 
 - Each setting shows what it does and any problem next to it, and a preview shows exactly the lines **Save** will write. **Save** changes only those lines, keeps your comments and leaves the previous version as `<name>.yaml.bak`.
-- An invalid value is never saved, and `outputTo: Email` or `Ntfy` is saved only once the Monitoring could start with it ([Notifications](notifications.md#choose-where-results-go)).
+- An invalid value is never saved, and `outputTo: Email`, `Ntfy` or `Notifications` is saved only once the Monitoring could start with it ([Notifications](notifications.md#choose-where-results-go)).
 - If a file changed on disk while you were editing it, the form shows the conflict and never writes over a change it hasn't shown you.
-- A plain-text SMTP password is masked; **Show password** reveals it while you look. The password file and the token file are judged from the outside only (missing, empty, too large, readable by others): the app never opens them except to send a test.
-- The `Email.yaml` and `Ntfy.yaml` forms say whether the environment variables `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set where the app runs, yes or no, never their values.
+- **Which providers notify you** is **Output** in `General.yaml`. The lines under it say which providers are on and which of them this Output uses; with **Notifications**, **Enabled** in `Email.yaml`, `Ntfy.yaml` and `Pushover.yaml` turns each one on or off ([Several providers](notifications.md#several-providers)).
+- A plain-text SMTP password is masked; **Show password** reveals it while you look. Pushover's application token and user key are never shown again once they are saved: type a new one to replace it, or choose **Remove the application token** or **Remove the user key**.
+- Password, token and key files are judged from the outside only (missing, empty, too large, readable by others): the app never opens them except to send a test.
+- The forms say whether the environment variables for these secrets (such as `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN`) are set where the app runs, yes or no, never their values.
 - When a save fails, the form names the file and the kind of problem ([Troubleshooting](troubleshooting.md#a-save-fails)).
+
+<img src="ss23.png" width="787" alt="The desktop app's Settings tab in the dark theme with Pushover.yaml chosen among the five settings files (example data): Output is Notifications, Enabled: send new openings with Pushover is checked, then where the application token and the user key come from, a file, an environment variable or plain text, and that neither variable is set">
 
 ## Monitoring
 

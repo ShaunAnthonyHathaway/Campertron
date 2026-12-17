@@ -6,19 +6,20 @@
 
 Website: [campertron.com](https://campertron.com/)
 
-Campertron watches [recreation.gov](https://www.recreation.gov) for campsites that open up at the campgrounds you choose, and tells you by email or with a push notification ([ntfy](https://ntfy.sh)).
+Campertron watches [recreation.gov](https://www.recreation.gov) for campsites that open up at the campgrounds you choose, and tells you by email or with a push notification ([ntfy](https://ntfy.sh) or Pushover).
 
 Popular campgrounds are booked months ahead, but people cancel, and those openings are usually gone within minutes. Campertron checks your searches every minute and tells you about each new opening once; if a site is booked and then free again, you hear about it again. You can also search whenever you like and see what is open right now.
 
 It runs on Windows, macOS and Linux as a desktop app, in a terminal, in your web browser or as a Docker container. Campertron is free and open source (MIT license). It is not affiliated with Recreation.gov, and it doesn't book anything: you book on recreation.gov.
 
 > **Current release:** [Campertron 0.7.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
+> This README describes the main branch, which is being prepared as 0.7.1: Pushover, and choosing several notification providers at once, come with that release.
 
 ## What it does
 
 - **Searches** one or many campgrounds. Each search is a small settings file: the campground, the dates, the days of the week, the group size, optional filters, and how many nights in a row you want.
 - **Results:** search now and see every open campsite that matches, each with a link to book it on recreation.gov.
-- **Monitoring:** checks your enabled searches every minute and sends new openings by email, as an ntfy push notification, or both.
+- **Monitoring:** checks your enabled searches every minute and sends new openings by email, ntfy or Pushover, or with several of them.
 - **Consecutive stays:** ask for two or more nights in a row and Campertron finds stays that cover every night, also when that means changing campsites between nights; or ask to stay at one campsite without moving.
 - **Campgrounds:** look up a campground by park, city or state: its ID, contact details, description, directions and fees.
 - **Guided setup:** four steps from nothing to a running monitoring.
@@ -36,8 +37,8 @@ Campertron has two downloads, `gui` and `console`, and a container image. They a
 <tr><td><strong>Desktop app</strong></td><td><code>CampertronGUI</code></td><td>Setting everything up and monitoring on a computer with a desktop, while its window is open. <a href="docs/desktop.md">Guide</a></td></tr>
 <tr><td><strong>Web UI</strong></td><td><code>CampertronConsole --web</code></td><td>A computer or server that stays on, managed from a browser on your home network. <a href="docs/web-ui.md">Guide</a></td></tr>
 <tr><td><strong>Interactive console</strong></td><td><code>CampertronConsole</code> in a terminal</td><td>Everything in a terminal, with numbered menus: for a computer without a desktop, or over SSH. <a href="docs/console.md">Guide</a></td></tr>
-<tr><td><strong>Unattended Monitoring</strong></td><td><code>CampertronConsole --monitor</code></td><td>The Monitoring alone, without a menu: for a service, a scheduled task or a container. It needs <code>outputTo: Email</code> or <code>Ntfy</code>. <a href="docs/console.md#unattended-monitoring">Guide</a></td></tr>
-<tr><td><strong>Classic console</strong></td><td><code>CampertronConsole --classic</code></td><td>A small menu to search now, or with <code>outputTo: Email</code> or <code>Ntfy</code> the Monitoring (also <code>CampertronConsole</code> without a terminal). <a href="docs/console.md#the-classic-console">Guide</a></td></tr>
+<tr><td><strong>Unattended Monitoring</strong></td><td><code>CampertronConsole --monitor</code></td><td>The Monitoring alone, without a menu: for a service, a scheduled task or a container. It needs <code>outputTo: Email</code>, <code>Ntfy</code> or <code>Notifications</code>. <a href="docs/console.md#unattended-monitoring">Guide</a></td></tr>
+<tr><td><strong>Classic console</strong></td><td><code>CampertronConsole --classic</code></td><td>A small menu to search now, or with the same <code>outputTo</code> the Monitoring (also <code>CampertronConsole</code> without a terminal). <a href="docs/console.md#the-classic-console">Guide</a></td></tr>
 <tr><td><strong>Docker</strong></td><td>the <code>campertronconsole</code> image</td><td>Unattended monitoring or the web UI on a server. <a href="docs/docker.md">Guide</a></td></tr>
 </tbody>
 </table>
@@ -82,7 +83,7 @@ The programs are not code-signed, so your system may warn you the first time:
 ## Quick start
 
 1. Start the interface you chose and open its **Guided setup**: the desktop app (**Monitoring** > **Guided setup**) and the web UI lead you there while nothing is set up yet; in the interactive console, choose **Guided setup** in the main menu.
-2. Choose email or ntfy, enter its settings and send a test.
+2. Choose email or ntfy, enter its settings and send a test. (Pushover is set up under **Settings**; in the interactive console, under **Notifications**.)
 3. Create a search and choose its campground.
 4. Review, turn the monitoring on, and start it.
 
@@ -104,10 +105,10 @@ A search is one `.yaml` file in the settings folder. Create and edit searches un
 ## Results and Monitoring
 
 - **Results** runs the searches you select when you choose **Start** and shows what is open right now. It sends no notification and changes nothing the Monitoring has recorded. A month recreation.gov didn't answer is listed as not checked, never as fully booked.
-- **Monitoring** checks the enabled searches every minute and notifies you of new openings, once each; an opening that was booked and is free again is notified again. It needs `outputTo: Email` or `outputTo: Ntfy` in `General.yaml`, which the Guided setup saves for you.
+- **Monitoring** checks the enabled searches every minute and notifies you of new openings, once each; an opening that was booked and is free again is notified again. It needs `outputTo: Email`, `Ntfy` or `Notifications` in `General.yaml`; the Guided setup saves one of the first two for you.
 - **Where it runs:** with `CampertronConsole --monitor` (for a service or a scheduled task), in the classic console (`--classic`, or the console started without a terminal) and in the container it starts right away; in the web UI it starts with web mode; in the desktop app and the interactive console it runs only after you choose **Start**, and stops when you close them. Only one Campertron can monitor a settings folder at a time.
 
-Email needs your provider's SMTP settings in `Email.yaml`; the password comes from a password file (recommended), the environment variable `CAMPERTRON_EMAIL_PASSWORD`, or `Email.yaml` itself. ntfy needs a server and a secret topic in `Ntfy.yaml`, and takes an access token from a file or `CAMPERTRON_NTFY_TOKEN`. **Send a test email** and **Send a test notification** check your saved settings in every interface. [Notifications and monitoring](docs/notifications.md) has the settings, the password sources and how repeat notifications work.
+Email needs your provider's SMTP settings in `Email.yaml`; the password comes from a password file (recommended), the environment variable `CAMPERTRON_EMAIL_PASSWORD`, or `Email.yaml` itself. ntfy needs a server and a secret topic in `Ntfy.yaml`, and takes an access token from a file or `CAMPERTRON_NTFY_TOKEN`. Pushover needs an application token and your user key, each from a file (recommended), an environment variable or `Pushover.yaml`, and `outputTo: Notifications`, which sends with every provider you turned on (`enabled: true`) and no other. **Send a test email** and **Send a test notification** check your saved settings in every interface. [Notifications and monitoring](docs/notifications.md) has the settings, where passwords and tokens come from and how repeat notifications work.
 
 ## Export, Import and Beam
 
@@ -117,7 +118,7 @@ Under **Settings** > **System** in the desktop app, **Settings** > **System** > 
 - **Import** reads a settings package, shows a preview of what it would change on this computer, and changes nothing until you confirm. It keeps a backup of every file it replaces and deletes nothing.
 - **Beam** sends the same settings straight to another Campertron that is receiving, on this computer or on your local network. You say whether the receiving Campertron is on this computer or another, type the address and port it shows (on this computer, only the port) and its one-use pairing code; what arrives is imported only after the person at the receiver sees its preview and confirms it there.
 
-Secrets (the SMTP password, the ntfy access token and the ntfy topic) are left out unless you choose each one, and a package that holds one is encrypted with a passphrase you choose. A receiver listens on this computer only unless you choose a local network address; Campertron changes no firewall and never looks for other computers by itself.
+Secrets (the SMTP password, the ntfy access token and topic, Pushover's application token and user key) are left out unless you choose each one, and a package that holds one is encrypted with a passphrase you choose. Settings for Pushover or for several providers need a Campertron that has them at the receiver: an older one refuses them and changes nothing. A receiver listens on this computer only unless you choose a local network address; Campertron changes no firewall and never looks for other computers by itself.
 
 **Beam between two computers** was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console. It was not tested on macOS. The receiving computer's firewall must allow inbound TCP connections on the port the receiver shows, normally 8791: Windows may ask once for each program, and Linux may need a rule. Allow Beam only on a trusted private network, and remove a rule you added just for a transfer. [Export, Import and Beam](docs/transfer.md) explains each step, the firewall, what to check when Beam can't connect, what is never transferred and how to recover.
 
@@ -179,14 +180,14 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - The web UI has one password and no HTTPS of its own.
 - The desktop app and the interactive console monitor only while they are open, and the web UI the desktop app runs stops with it; for monitoring around the clock use web mode, the classic console or the container.
 - Beam needs an IP address you type and a firewall that lets the receiver accept its port; in a container, a published port. Between two computers it was tested with Linux and Windows, and by receiving from another computer into a container on an Unraid server: not with macOS or across a router or VPN.
-- Email and ntfy are the only notifications.
+- Email, ntfy and Pushover are the only notifications. Pushover was tested with a local stand-in only, not yet with the real service.
 - The programs aren't code-signed, the macOS programs aren't notarized, and there are no installers.
 
 [Troubleshooting and known limitations](docs/troubleshooting.md#known-limitations) has the full list.
 
 ## Troubleshooting
 
-- **The console or container stops right after it starts (exit code 1):** its error says what to fix, for example no enabled search with a campground, a password or token source it can't use, or another Campertron already monitoring the settings folder.
+- **The console or container stops right after it starts (exit code 1):** its error says what to fix, for example no enabled search with a campground, no notification provider turned on, a password or token source it can't use, or another Campertron already monitoring the settings folder.
 - **A save fails:** Campertron names the file and the kind of problem (permissions, a missing folder, a full disk, a file in use) and never leaves the file half-written.
 - **A search shows "not checked":** recreation.gov didn't answer for that month; search again later.
 
@@ -216,7 +217,7 @@ Found a bug, or something doesn't work as described? Please [open an issue](http
 - your operating system and processor, and which interface you used;
 - what you did, what you expected and what happened instead, with any error message.
 
-Don't post your `Email.yaml`, `Ntfy.yaml` or their `.bak` backups, a settings package, your password or token files, `Web.password`, the `Web.keys` folder, a setup code or a pairing code, and remove passwords, tokens, topics and email addresses from anything you share.
+Don't post your `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml` or their `.bak` backups, a settings package, your password or token files, `Web.password`, the `Web.keys` folder, a setup code or a pairing code, and remove passwords, tokens, keys, topics and email addresses from anything you share.
 
 Campertron is not affiliated with or endorsed by Recreation.gov.
 

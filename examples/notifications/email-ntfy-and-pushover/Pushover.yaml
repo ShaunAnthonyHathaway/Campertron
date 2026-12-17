@@ -1,0 +1,4 @@
+# Pushover.yaml: one of the providers outputTo: Notifications uses while enabled is true; see ../pushover.
+enabled: true
+appTokenFile: /run/secrets/pushover_token
+userKeyFile: /run/secrets/pushover_user

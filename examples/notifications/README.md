@@ -1,6 +1,6 @@
 ## Notification examples
 
-Ready-made settings for the unattended monitoring (`outputTo: Email` or `outputTo: Ntfy`), one folder for each way to be notified. [Notifications and monitoring](../../docs/notifications.md) explains each setting: [Choose where results go](../../docs/notifications.md#choose-where-results-go), [The email password](../../docs/notifications.md#the-email-password) and [ntfy](../../docs/notifications.md#ntfy).
+Ready-made settings for the unattended monitoring (`outputTo: Email`, `Ntfy` or `Notifications`), one folder for each way to be notified. [Notifications and monitoring](../../docs/notifications.md) explains each setting: [Choose where results go](../../docs/notifications.md#choose-where-results-go), [The email password](../../docs/notifications.md#the-email-password), [ntfy](../../docs/notifications.md#ntfy) and [Pushover](../../docs/notifications.md#pushover).
 
 | Folder | How you are notified | Files |
 |---|---|---|
@@ -10,7 +10,11 @@ Ready-made settings for the unattended monitoring (`outputTo: Email` or `outputT
 | [ntfy](ntfy) | ntfy only, without an access token | `General.yaml`, `Ntfy.yaml` |
 | [ntfy-token-file](ntfy-token-file) | ntfy only, with an access token in a file that `tokenFile` names | `General.yaml`, `Ntfy.yaml` |
 | [email-and-ntfy](email-and-ntfy) | email and ntfy; the password and the token in files | `General.yaml`, `Email.yaml`, `Ntfy.yaml` |
-| [docker](docker) | the container with the password and the token as read-only Docker Compose secrets | `compose.yaml` |
+| [pushover](pushover) | Pushover only; the application token and the user key in files | `General.yaml`, `Pushover.yaml` |
+| [email-ntfy-and-pushover](email-ntfy-and-pushover) | email, ntfy and Pushover, each turned on in its own file; every secret in a file | `General.yaml`, `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml` |
+| [docker](docker) | the container with the secrets as read-only Docker Compose secrets | `compose.yaml` |
+
+The two folders with Pushover need Campertron 0.7.1 or newer: an older one stops with an error when it finds them.
 
 To use one, copy its files into your settings folder (see [The settings folder](../../docs/getting-started.md#the-settings-folder)), next to your search files, and replace every placeholder:
 
@@ -19,19 +23,23 @@ To use one, copy its files into your settings folder (see [The settings folder](
 - `https://ntfy.example.net`: your own ntfy server's address, or `https://ntfy.sh`.
 - `<version>` in `compose.yaml`: the image's version, such as `0.6.1`.
 
-The desktop app, the web UI and the interactive console can also create and edit `General.yaml`, `Email.yaml` and `Ntfy.yaml` for you, in their settings forms and their guided setup, with the same settings, including the paths of the password file and the token file. They read the password file, the token file or the variables only when you choose **Send a test email** or **Send a test notification**, for that one message, and never show or store what they read.
+The Pushover examples hold nothing to replace but the paths of the two files. You need an application you registered at Pushover for yourself, and your user key; Campertron brings none.
 
-At least one search must be enabled (`autoRun: true`) and have a campground: otherwise email and ntfy mode stop right after they start with an error and exit code 1. Campertron reads these files, the password file and the token file once, when it starts; restart it after you change them. In ntfy mode Campertron still creates an empty `Email.yaml` when there is none; it doesn't use it.
+The desktop app, the web UI and the interactive console can also create and edit these files for you in their settings forms, with the same settings, including the paths of the secrets' files, and `General.yaml`, `Email.yaml` and `Ntfy.yaml` in their guided setup too. They read a secret's file or variable only when you choose **Send a test email** or **Send a test notification**, for that one message, and never show or store what they read.
+
+At least one search must be enabled (`autoRun: true`) and have a campground: otherwise the monitoring stops right after it starts with an error and exit code 1. Campertron reads these files and the secrets' files once, when it starts; restart it after you change them. With `outputTo: Ntfy` or `Notifications` Campertron still creates an empty `Email.yaml` when there is none; it doesn't use it.
 
 ### The secret files
 
-`/run/secrets/smtp_password` and `/run/secrets/ntfy_token` are where Docker mounts a secret in the container. Outside a container, write the full path of your own file, such as `/home/you/campertron-secrets/smtp_password`, or on Windows `C:\Users\you\campertron-smtp.txt`; a relative path is refused. A file holds only the password or the token: one line break at its end is allowed, nothing else is removed, and it can be at most 4,096 bytes. Create it without leaving the secret in your shell history (bash):
+`/run/secrets/smtp_password`, `/run/secrets/ntfy_token`, `/run/secrets/pushover_token` and `/run/secrets/pushover_user` are where Docker mounts a secret in the container. Outside a container, write the full path of your own file, such as `/home/you/campertron-secrets/smtp_password`, or on Windows `C:\Users\you\campertron-smtp.txt`; a relative path is refused. A file holds only the password, the token or the key: one line break at its end is allowed, nothing else is removed, and it can be at most 4,096 bytes. Create the ones you need without leaving the secret in your shell history (bash):
 
 ```sh
 mkdir -p -m 700 ~/campertron-secrets
 umask 077
 IFS= read -rs -p "SMTP password: " PW && printf '%s' "$PW" > ~/campertron-secrets/smtp_password && unset PW
 IFS= read -rs -p "ntfy token: " TK && printf '%s' "$TK" > ~/campertron-secrets/ntfy_token && unset TK
+IFS= read -rs -p "Pushover application token: " PT && printf '%s' "$PT" > ~/campertron-secrets/pushover_token && unset PT
+IFS= read -rs -p "Pushover user key: " PU && printf '%s' "$PU" > ~/campertron-secrets/pushover_user && unset PU
 ```
 
 Let only the user that runs Campertron read them. The container runs as user ID 1654, so for Docker make them readable for that user, for example `setfacl -m u:1654:r ~/campertron-secrets/*` (or `sudo chown 1654` on each file).
@@ -49,10 +57,10 @@ docker run -d --name campertron --restart on-failure:3 \
   ghcr.io/shaunanthonyhathaway/campertronconsole:<version> --monitor
 ```
 
-With Docker Compose, [docker/compose.yaml](docker/compose.yaml) does the same with Compose secrets; Docker Swarm is not needed. Start it with `docker compose -f compose.yaml up -d` and read its log with `docker compose -f compose.yaml logs -f`: if Campertron stops right after it starts, the log says which setting or file to fix.
+For Pushover, mount `pushover_token` and `pushover_user` the same way. With Docker Compose, [docker/compose.yaml](docker/compose.yaml) does the same with Compose secrets, Pushover's two commented out; Docker Swarm is not needed. Start it with `docker compose -f compose.yaml up -d` and read its log with `docker compose -f compose.yaml logs -f`: if Campertron stops right after it starts, the log says which setting or file to fix.
 
 ### Environment variables instead of files
 
-Without `smtpPasswordFile`, Campertron takes the SMTP password from `CAMPERTRON_EMAIL_PASSWORD` if it is set, and without `tokenFile` the ntfy token from `CAMPERTRON_NTFY_TOKEN`. For a container, `--env CAMPERTRON_EMAIL_PASSWORD` or `--env CAMPERTRON_NTFY_TOKEN` passes the variable from your shell without writing its value on the command line. Anyone who can inspect the process or the container, for example with `docker inspect`, can read a variable, so prefer the files.
+Without `smtpPasswordFile`, Campertron takes the SMTP password from `CAMPERTRON_EMAIL_PASSWORD` if it is set, and without `tokenFile` the ntfy token from `CAMPERTRON_NTFY_TOKEN`. Without `appTokenFile` it takes Pushover's application token from `CAMPERTRON_PUSHOVER_TOKEN`, and without `userKeyFile` the user key from `CAMPERTRON_PUSHOVER_USER`. For a container, `--env CAMPERTRON_EMAIL_PASSWORD`, for example, passes the variable from your shell without writing its value on the command line. Anyone who can inspect the process or the container, for example with `docker inspect`, can read a variable, so prefer the files.
 
 A source you set up that can't be used (a missing or empty file, a variable set but empty) stops Campertron right after it starts; it never falls back to another source or publishes without the token.

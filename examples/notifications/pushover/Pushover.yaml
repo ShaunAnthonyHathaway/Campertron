@@ -1,0 +1,9 @@
+# Pushover.yaml: push notifications with Pushover (version 0.7.1 or newer). Only outputTo: Notifications uses this file.
+enabled: true
+# The full path of a file that holds only the API token of the application you registered at Pushover for yourself, and
+# of one that holds only your user key (or a group's key); each is 30 letters and digits. Campertron reads both once, when
+# the monitoring starts. Without appTokenFile it uses the environment variable CAMPERTRON_PUSHOVER_TOKEN if it is set, and
+# without userKeyFile CAMPERTRON_PUSHOVER_USER. In a container, mount the files read-only at these paths
+# (../docker/compose.yaml).
+appTokenFile: /run/secrets/pushover_token
+userKeyFile: /run/secrets/pushover_user

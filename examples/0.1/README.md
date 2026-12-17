@@ -15,7 +15,7 @@ Both are enabled, so copying one into your settings folder makes the Monitoring 
 
 | Setting | Type | Meaning |
 |---|---|---|
-| `outputTo` | `Console`, `HtmlFile`, `Email` or `Ntfy` | Where results go. `Email` and `Ntfy` turn the Monitoring on ([Notifications](../../docs/notifications.md#choose-where-results-go)). |
+| `outputTo` | `Console`, `HtmlFile`, `Email`, `Ntfy` or `Notifications` | Where results go. `Email`, `Ntfy` and `Notifications` turn the Monitoring on; `Notifications` uses every provider whose own file has `enabled: true` ([Notifications](../../docs/notifications.md#choose-where-results-go)). |
 | `refreshRidbDataDayInterval` | number | With `autoRefresh: true`, how many days pass before the campground data is refreshed automatically. A fraction such as `7.5` is allowed; with `0` or less it is refreshed at every start that refreshes automatically. |
 | `lastRidbDataRefresh` | date and time | When the campground data was last refreshed. Campertron writes it. |
 | `autoRefresh` | `true` or `false` | `true` refreshes the campground data at a start of the desktop app, the classic console or `CampertronConsole --monitor`, also in a container, once `refreshRidbDataDayInterval` days have passed since the last refresh. The interactive console and the web UI never refresh it at their start. You can also refresh it yourself in the desktop app, the web UI and both consoles. |
@@ -24,6 +24,7 @@ Both are enabled, so copying one into your settings folder makes the Monitoring 
 
 | Setting | Type | Meaning |
 |---|---|---|
+| `enabled` (optional) | `true` or `false` | Whether emails are sent with `outputTo: Notifications`; `false` without it. `outputTo: Email` always sends emails and doesn't look at it. |
 | `smtpServer` | text | Your email provider's SMTP server. |
 | `smtpPort` | whole number | Its port, usually 587. |
 | `smtpUsername` | text | The user name to sign in with. |
@@ -34,7 +35,7 @@ Both are enabled, so copying one into your settings folder makes the Monitoring 
 
 ### Ntfy.yaml (optional)
 
-With `outputTo: Ntfy` ntfy notifications are the only notifications; with `outputTo: Email` they are sent besides the emails while `enabled` is `true`.
+With `outputTo: Ntfy` ntfy notifications are the only notifications; with `outputTo: Email` they are sent besides the emails, and with `outputTo: Notifications` besides the other providers', while `enabled` is `true`.
 
 | Setting | Type | Meaning |
 |---|---|---|
@@ -44,7 +45,21 @@ With `outputTo: Ntfy` ntfy notifications are the only notifications; with `outpu
 | `tokenFile` (optional) | text | The full path of a file that holds an ntfy access token. Without it Campertron uses the environment variable `CAMPERTRON_NTFY_TOKEN`, else no token. There is no setting for the token itself. |
 | `priority` (optional) | `Min`, `Low`, `Default`, `High` or `Max` | ntfy's priority 1 to 5; `Default` (3) without it. |
 | `tags` (optional) | list of text | Each 1 to 64 letters, digits, `_`, `+` or `-`; an emoji short code such as `tent` shows as the emoji. Without tags: `tent`. |
-| `timeoutSeconds` (optional) | whole number | 1 to 120; 30 without it. |
+| `timeoutSeconds` (optional) | whole number | How long one notification may take, the server's answer included: 1 to 120; 30 without it. |
+
+### Pushover.yaml (optional)
+
+Used only with `outputTo: Notifications` ([Pushover](../../docs/notifications.md#pushover)). Each of the two credentials needs one source: its file, its environment variable or its plain text, in that order; a source that is set up and can't be used is an error, never skipped. Both are 30 letters and digits.
+
+| Setting | Type | Meaning |
+|---|---|---|
+| `enabled` | `true` or `false` | Whether Pushover notifications are sent. |
+| `appTokenFile` (optional) | text | The full path of a file that holds only the API token of the application you registered at Pushover. Without it the environment variable `CAMPERTRON_PUSHOVER_TOKEN` is used if it is set, else `appToken`. |
+| `userKeyFile` (optional) | text | The full path of a file that holds only your user key, or a group's key. Without it the environment variable `CAMPERTRON_PUSHOVER_USER` is used if it is set, else `userKey`. |
+| `appToken` (optional) | text | The application's API token as plain text. Not used when `appTokenFile` or its variable is set. |
+| `userKey` (optional) | text | The user key as plain text. Not used when `userKeyFile` or its variable is set. |
+
+There is no setting for a priority, a sound, a device or a time limit. A search file can't be called `Pushover.yaml` if you want to use Pushover.
 
 ### Web.yaml (optional)
 
@@ -57,7 +72,7 @@ The web UI's settings; web mode reads the file when it starts ([the web UI guide
 | `allowedHosts` (optional) | list of text | Host names the web UI answers to besides IP addresses, `localhost` and the computer's own name, such as the name a reverse proxy serves it under; no port, scheme or wildcard. |
 | `trustedProxies` (optional) | list of text | The IP addresses or networks (such as `172.18.0.0/16`) of reverse proxies whose forwarded headers the web UI reads; without one no forwarded header is read. |
 
-### Search files (any name ending in .yaml)
+### Search files (any other name ending in .yaml)
 
 | Setting | Type | Meaning |
 |---|---|---|

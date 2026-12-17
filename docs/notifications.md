@@ -1,10 +1,10 @@
 # Notifications and monitoring
 
-The Monitoring checks your enabled searches every minute and tells you about new openings by email, as an [ntfy](https://ntfy.sh) push notification, or both. This page explains where it runs, how it is set up, where the email password and the ntfy token come from, and when you are told about an opening again. The [guided setup](getting-started.md#guided-setup) fills in everything here step by step.
+The Monitoring checks your enabled searches every minute and tells you about new openings by email, as an [ntfy](https://ntfy.sh) or Pushover push notification, or with several of them. This page explains where it runs, how it is set up, where passwords and tokens come from, and when you are told about an opening again. The [guided setup](getting-started.md#guided-setup) sets up email or ntfy step by step.
 
 ## Choose where results go
 
-`outputTo` in `General.yaml` (**Settings** > **General.yaml**) decides:
+`outputTo` in `General.yaml` (**Output** under **Settings** > **General.yaml**) decides:
 
 | `outputTo` | What happens |
 |---|---|
@@ -12,6 +12,7 @@ The Monitoring checks your enabled searches every minute and tells you about new
 | `HtmlFile` | No monitoring. The classic console's **Search** opens the results as a web page. |
 | `Email` | Monitoring: one email for each search with new openings, and ntfy notifications too while `Ntfy.yaml` has `enabled: true`. |
 | `Ntfy` | Monitoring with ntfy notifications only; `Email.yaml` isn't used. |
+| `Notifications` | Monitoring with every provider you turned on, and no other ([Several providers](#several-providers)). |
 
 For example:
 
@@ -22,24 +23,40 @@ lastRidbDataRefresh: 2026-11-01T00:00:00Z
 autoRefresh: false
 ```
 
-Campertron never saves `outputTo: Email` or `Ntfy` in a form before `Email.yaml` (or `Ntfy.yaml`) is ready and at least one search is **Enabled (`autoRun`)** with a campground.
+Campertron never saves `outputTo: Email`, `Ntfy` or `Notifications` in a form before what it needs is ready: the settings of the providers it uses, and at least one search that is **Enabled (`autoRun`)** with a campground.
+
+### Several providers
+
+With `outputTo: Notifications`, each provider's own file turns it on:
+
+| Provider | `outputTo: Notifications` | `outputTo: Email` | `outputTo: Ntfy` |
+|---|---|---|---|
+| Email | sends with `enabled: true` in `Email.yaml` | always sends, whatever `enabled` says | not used |
+| ntfy | sends with `enabled: true` in `Ntfy.yaml` | sends too, with `enabled: true` in `Ntfy.yaml` | always sends; `Ntfy.yaml` needs `enabled: true` |
+| Pushover | sends with `enabled: true` in `Pushover.yaml` | not used | not used |
+
+- **Nothing turns itself on.** A complete `Email.yaml` without `enabled: true` sends no email with `outputTo: Notifications`, and `Pushover.yaml` alone changes nothing. While no provider is on, the Monitoring refuses to start, and the forms don't save that Output.
+- **`Email` and `Ntfy` mean what they always did.** You need `Notifications` only for Pushover, or to turn each provider on and off by itself.
+- **The providers don't depend on each other.** Each one that is on sends, also when another one fails. An opening counts as notified once one of them delivered it, so the one that failed doesn't send it later.
 
 ## Where the Monitoring runs
 
 | Interface | It starts | It ends |
 |---|---|---|
-| `CampertronConsole --monitor`, the classic console (`--classic`, or `CampertronConsole` without a terminal), with `outputTo: Email` or `Ntfy` | at once, without the menu | when you press Ctrl+C, its service stops, or a problem stops it |
+| `CampertronConsole --monitor`, the classic console (`--classic`, or `CampertronConsole` without a terminal), with `outputTo: Email`, `Ntfy` or `Notifications` | at once, without the menu | when you press Ctrl+C, its service stops, or a problem stops it |
 | Docker, with `--monitor` (or without an argument) | when the container starts | when the container stops or a problem stops it |
-| Web UI (web mode) | by itself whenever web mode starts with `outputTo: Email` or `Ntfy`, and with **Start** on the **Monitoring** page | with **Stop**, or when web mode stops; it goes on when you sign out or close the page |
+| Web UI (web mode) | by itself whenever web mode starts with `outputTo: Email`, `Ntfy` or `Notifications`, and with **Start** on the **Monitoring** page | with **Stop**, or when web mode stops; it goes on when you sign out or close the page |
 | Desktop app | only when you choose **Start** on **Monitoring** > **Status** | with **Stop**, or when you close the app, which asks first |
 | Interactive console | only when you choose **Start** under **Monitoring** and answer `y` | with **Stop**, or when the console ends; **Exit** asks first |
 
 The web UI the desktop app runs shows and controls the desktop app's Monitoring, and never starts or stops it. The desktop app and the interactive console never start the Monitoring by themselves, so for monitoring around the clock use web mode, the classic console or the container.
 
-- **Each start reads the settings, the password or token and the search files once.** Restart the Monitoring after you change a search or a setting (**Restart** does both steps).
-- **It refuses to start**, with one error that says what to fix, when there is no enabled search with a campground, `Email.yaml` is incomplete, `Ntfy.yaml` can't be used, or a password or token source can't be read.
+- **Each start reads the settings, the passwords and tokens and the search files once.** Restart the Monitoring after you change a search or a setting (**Restart** does both steps).
+- **It refuses to start**, with one error that says what to fix, when there is no enabled search with a campground, no provider is turned on for `outputTo: Notifications`, the settings of a provider it uses are incomplete or can't be used, or a password or token source can't be read. A provider that is on is never left out quietly.
 - **Only one Campertron can monitor a settings folder at a time**, so you never get every notification twice: a second one on the same folder refuses to start its monitoring. Results isn't affected.
-- **If a notification can't be sent, the Monitoring stops** after that check with an error that says why, and the openings it couldn't deliver are reported again at the next start. The console exits with code 1, so a service or container set to restart on failure starts it again; the other interfaces show the error and wait for **Start**.
+- **If a notification can't be sent, the Monitoring stops** after that check with an error that says why, and the openings no provider delivered are reported again at the next start. Nothing is sent again by itself before that. The console exits with code 1, so a service or container set to restart on failure starts it again; the other interfaces show the error and wait for **Start**.
+- **An ntfy or Pushover server that doesn't answer can't hold a notification for long.** Campertron gives up after a time limit for the whole exchange, the server's answer included: for ntfy `timeoutSeconds` (30 seconds without it), for Pushover always 30 seconds. That counts as a failed notification.
+- **Stop waits for a notification that is being sent:** a check that is sending finishes and records what it sent; a check that is still searching ends and sends nothing.
 - **When recreation.gov limits the requests**, the Monitoring stops, sends nothing for that check and says so; **Start** and **Restart** wait five minutes. The classic console waits five minutes and exits with code 1.
 
 Every interface shows the same status: whether it runs, why it stopped, the last and the next check, and the last check's new openings with their booking links. It also shows warnings: a start's notes about a search's dates (for example a written date that is no date and is ignored), a notice while a request to recreation.gov is tried again during a check, and a warning when a record in `Camp.History` could not be removed, so its opening is not notified again until a later check removes it.
@@ -71,6 +88,8 @@ sendToAddressList:
 - you@example.com
 sendFromAddress: you@example.com
 ```
+
+`enabled: true` in `Email.yaml` (**Enabled: send new openings by email with Output Notifications**) turns email on for `outputTo: Notifications`, and only there. You can leave it out: `outputTo: Email` sends emails with and without it.
 
 Each email shows one search's openings grouped by date, or by stay for consecutive nights, with booking links, and includes a plain-text version. When there are too many to show in one email, it gives a summary and attaches the full results as an HTML file.
 
@@ -114,29 +133,14 @@ topic: campertron-<random>
 
 Each check sends one notification for each search with new openings; tapping it opens the campground on recreation.gov. The public `ntfy.sh` keeps messages for some hours and, to reach Android phones, passes them through Google's Firebase service ([ntfy's FAQ](https://docs.ntfy.sh/faq/)).
 
-## Pushover and several providers at once
+## Pushover
 
-> **Not in a published version yet.** This section describes what the next version brings. The published versions know only email and ntfy and refuse `outputTo: Notifications`.
+Pushover (`pushover.net`) shows push notifications in its own app on your phone or computer. It is used only with `outputTo: Notifications`, and it needs two credentials of your own:
 
-`outputTo: Notifications` (**Output** > **Notifications**) sends new openings with every provider you turned on, and with no other:
+- the **application token**: the API token of an application you register at Pushover for yourself (Campertron brings none);
+- the **user key** that Pushover shows on its dashboard, or a group's key.
 
-| Provider | Turned on by | With `outputTo: Email` | With `outputTo: Ntfy` |
-|---|---|---|---|
-| Email | `enabled: true` in `Email.yaml` | always sends, whatever `enabled` says | not used |
-| ntfy | `enabled: true` in `Ntfy.yaml` | sends too while it is on | sends |
-| Pushover | `enabled: true` in `Pushover.yaml` | not used | not used |
-
-- **Nothing turns itself on.** A complete `Email.yaml` without `enabled: true` sends no email with `outputTo: Notifications`, and a `Pushover.yaml` alone changes nothing. While no provider is on, the Monitoring refuses to start, and a form doesn't save that Output.
-- **The providers don't depend on each other.** An opening counts as delivered once one of them delivered it; when one fails, the Monitoring stops after that check and says which.
-
-### Set up Pushover
-
-Pushover (`pushover.net`) needs two credentials of your own: the API token of an application you register there, and your user key (or a group's key). Campertron brings none. Set them up in:
-
-- the desktop app or the web UI: **Settings** > **Pushover.yaml**;
-- the interactive console: **Notifications** > **Pushover**.
-
-Or write `Pushover.yaml` in the settings folder:
+Set it up under **Settings** > **Pushover.yaml** in the desktop app or the web UI, under **Notifications** > **Pushover** in the interactive console, or create `Pushover.yaml` in the settings folder:
 
 ```yaml
 enabled: true
@@ -144,28 +148,39 @@ appTokenFile: /run/secrets/pushover_token
 userKeyFile: /run/secrets/pushover_user
 ```
 
-Each credential comes from the first of these you set up. If Campertron can't use that one, the Monitoring stops with an error instead of trying the next:
+Then choose **Output** > **Notifications** in `General.yaml`.
 
-1. **A file** named by `appTokenFile` or `userKeyFile` (recommended; for example a Docker secret).
+Each check sends one notification for each search with new openings, with Pushover's normal priority and a link to the campground on recreation.gov. When there are too many dates for one message, it says how many more there are. Pushover limits how many messages you can send in a month; while it takes no more, the Monitoring stops with an error that says so.
+
+### The application token and the user key
+
+Campertron takes each of the two from the first of these you set up for it. If it can't use that one, the Monitoring stops with an error instead of trying the next:
+
+1. **A file** named by `appTokenFile` or `userKeyFile` (recommended; for example a Docker secret). The whole file is the credential.
 2. **The environment variable** `CAMPERTRON_PUSHOVER_TOKEN` or `CAMPERTRON_PUSHOVER_USER`, where the Monitoring runs.
 3. **`appToken` or `userKey`** in `Pushover.yaml`, as plain text.
 
-**A saved credential is never shown again.** The forms say only whether one is stored. Type a new one to replace it, leave the box empty to keep it, or choose **Remove the application token** or **Remove the user key**; each takes effect when you save, and the backup `Pushover.yaml.bak` doesn't keep the old one.
+**A saved credential is never shown again**, in any interface. The forms say only whether one is stored in `Pushover.yaml`, and whether each variable is set where they run, yes or no. Type a new one to replace it, leave the box empty to keep it, or choose **Remove the application token** or **Remove the user key**. Each takes effect when you save, and the backup `Pushover.yaml.bak` doesn't keep the old one.
 
-**Send a test notification** works as it does for ntfy: one message with the saved settings, when you ask for it.
+### A search file named Pushover.yaml
 
-### Known limitations
-
-- **Export, Import and Beam** carry these settings only to a Campertron that has them too: an older one refuses them and changes nothing, and each screen says so before you export or send. The two credentials go along only if you choose them, encrypted; one that is set only as an environment variable never does.
-- **The guided setup** sets up email or ntfy only.
-- **A search file named `Pushover.yaml`** stays a search and works as before, but Pushover can't be set up until you rename it.
-- Messages have Pushover's normal priority, and a message that fails isn't sent again by itself. Openings that no provider delivered are reported again at the next start.
+`Pushover.yaml` is the name of Pushover's settings. If one of your searches already has that name, it stays a search and works as before, but Pushover can't be set up, and the search can't be exported or sent by Beam, until you rename the file. A settings package made by an older Campertron with such a search in it can't be imported at all: rename the search where the package was made, then export it again ([Export, Import and Beam](transfer.md#which-campertron-can-read-a-package)).
 
 ## Test email and test notification
 
-**Send a test email** and **Send a test notification**, in the settings forms and the guided setup of the desktop app, the web UI and the interactive console, send one message with the **saved** settings and say whether the server accepted it. They read the password or token only for that message, work whatever `outputTo` is, and record and change nothing.
+**Send a test email** and **Send a test notification** (for ntfy and for Pushover), in the settings forms of the desktop app, the web UI and the interactive console, send one message with the **saved** settings and say whether the server accepted it. The guided setup has them for email and ntfy. They read the password, token or key only for that message, work whatever `outputTo` and `enabled` say, and record and change nothing.
 
 A test shows whether *that* program can reach the server: the desktop app on your laptop may see other files and variables than a container on your server. Test where the Monitoring will run.
+
+## If an older Campertron uses the same settings
+
+A Campertron that doesn't know `outputTo: Notifications`, `enabled` in `Email.yaml` or Pushover's settings can't read them. It reports an error instead of searching or sending anything, and leaves these files as they are. Before you let such a Campertron use the settings folder:
+
+1. Set `outputTo` in `General.yaml` to `Email`, `Ntfy`, `Console` or `HtmlFile`.
+2. Take the `enabled` line out of `Email.yaml`.
+3. Move `Pushover.yaml` to another folder.
+
+Its error may suggest that you delete `General.yaml`. Don't: you would lose your settings.
 
 ## Ready-made settings
 
