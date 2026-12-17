@@ -368,7 +368,7 @@ namespace CampertronUnitTests.function.RecDotOrg.api
                 foreach (string? Ntfy in new[] { null, Off, On })
                 {
                     CampertronInternalConfig C = Of(Output, Ntfy);
-                    bool Monitoring = Output == OutputType.Email || Output == OutputType.Ntfy;
+                    bool Monitoring = Output == OutputType.Email || Output == OutputType.Ntfy || Output == OutputType.Notifications;
                     Assert.That(Notifications.IsMonitoring(Output), Is.EqualTo(Monitoring));
                     Assert.That(Load.UsesNotificationHistory(C), Is.EqualTo(Monitoring));
                     Assert.That(Notifications.EmailEnabled(C), Is.EqualTo(Output == OutputType.Email), Output + " " + Ntfy);

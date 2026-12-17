@@ -46,6 +46,11 @@ namespace CampertronUnitTests.function.Base
         [TestCase("EMAIL.YAML", "Email")]
         [TestCase("EMAIL.yaml", "Email")]
         [TestCase("eMaIl.YaMl", "Email")]
+        [TestCase("Pushover.yaml", "Pushover")]
+        [TestCase("PUSHOVER.YAML", "Pushover")]
+        [TestCase("pushOver.yaml", "Pushover")]
+        [TestCase("Pushover.yml", "Search")]
+        [TestCase("Pushover2.yaml", "Search")]
         [TestCase("ZionConfig.yaml", "Search")]
         [TestCase("General2.yaml", "Search")]
         [TestCase("MyEmail.yaml", "Search")]
@@ -80,6 +85,87 @@ namespace CampertronUnitTests.function.Base
                 CultureInfo.CurrentCulture = new CultureInfo(Culture);
                 Assert.That(ConfigFiles.SearchFiles(Root).Select(Path.GetFileName).OrderBy(N => N, StringComparer.Ordinal), Is.EqualTo(new[] { "Other.yaml", "Trip.yaml" }), Culture);
             }
+        }
+
+        // ---- Pushover.yaml (v0.7.1's PR 3, D202): until v0.7.1 a search could have the name ----
+
+        private const string SearchText = "displayName: Mine\ncampgroundID: '232445'\nautoRun: true\n";
+
+        // the content decides, and what can't be told apart stays what it was: a search
+        [TestCase("enabled: true\nappToken: a\nuserKey: b\n", false)]
+        [TestCase("enabled: false\n", false)]
+        [TestCase("# my notes: displayName\n", false)]
+        [TestCase("", false)]
+        [TestCase("appToken: [a\n", false)]
+        [TestCase("notes:\n  displayName: Mine\n", false)]
+        [TestCase(SearchText, true)]
+        [TestCase("autoRun: false\n", true)]
+        [TestCase("enabled: true\nappToken: a\ndisplayName: Mine\n", true)]
+        [TestCase("displayName: Mine\nsearchDates: [2026-12-16\n", true)]
+        [TestCase("\"displayName: Mine\n", true)]
+        public void AFileNamedPushoverYaml_IsWhatItsContentSays(string Text, bool Search)
+        {
+            string Mine = Path.Join(Root, "Pushover.yaml");
+            File.WriteAllText(Mine, Text);
+            File.WriteAllText(Path.Join(Root, "Trip.yaml"), SearchText);
+            byte[] Before = File.ReadAllBytes(Mine);
+            Assert.That(ConfigFiles.KindOf(Mine), Is.EqualTo(Search ? ConfigFileKind.Search : ConfigFileKind.Pushover));
+            Assert.That(ConfigFiles.PushoverNameIsTaken(Root), Is.EqualTo(Search));
+            Assert.That(ConfigFiles.SearchFiles(Root).Select(Path.GetFileName), Is.EquivalentTo(Search ? new[] { "Pushover.yaml", "Trip.yaml" } : new[] { "Trip.yaml" }));
+            Assert.That(CurrentConfiguration.SearchFileCount(Root), Is.EqualTo(Search ? 2 : 1));
+            Assert.That(File.ReadAllBytes(Mine), Is.EqualTo(Before));
+        }
+
+        // a file too large to read, or held by another program, is left to the searches' loader, which says it
+        [Test]
+        public void APushoverYamlThatCantBeRead_StaysASearch_AndAMissingOneIsNone()
+        {
+            Assert.That((ConfigFiles.PushoverNameIsTaken(Root), ConfigFiles.KindOf(Path.Join(Root, "Pushover.yaml"))), Is.EqualTo((false, ConfigFileKind.Pushover)));
+            File.WriteAllText(Path.Join(Root, "Pushover.yaml"), "# " + new string('x', (int)ConfigFileReplace.MaxBytes));
+            Assert.That(ConfigFiles.PushoverNameIsTaken(Root), Is.True);
+            File.WriteAllText(Path.Join(Root, "Pushover.yaml"), SearchText);
+            using (new FileStream(Path.Join(Root, "Pushover.yaml"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.That(ConfigFiles.PushoverNameIsTaken(Root), Is.True);
+            }
+        }
+
+        // the name in another case: the same file on a case-insensitive file system, another one elsewhere
+        [Test]
+        public void ASearchWithTheNameInAnotherCase_StaysASearch()
+        {
+            File.WriteAllText(Path.Join(Root, "PUSHOVER.yaml"), SearchText);
+            Assert.That(ConfigFiles.SortedSearchFileNames(Root), Is.EqualTo(new[] { "PUSHOVER.yaml" }));
+            Assert.That(ConfigFiles.PushoverNameIsTaken(Root), Is.EqualTo(File.Exists(Path.Join(Root, "Pushover.yaml"))));
+        }
+
+        // what the settings' editing session does with each: a search is never shown, written, renamed or backed up as
+        // Pushover's settings; a new file is written only when the name is free
+        [Test]
+        public void PushoversEditingSession_NeverTouchesASearch_AndCreatesOnlyWhereTheNameIsFree()
+        {
+            string Mine = Path.Join(Root, "Pushover.yaml");
+            File.WriteAllText(Mine, SearchText);
+            byte[] Before = File.ReadAllBytes(Mine);
+            var Taken = new ConfigEditSession<PushoverConfig>(Root);
+            Assert.That((Taken.State, Taken.StateReason), Is.EqualTo((ConfigEditState.ReadOnly, ConfigValidation.PushoverNameTakenMessage)));
+            Assert.That(Taken.Save().Succeeded, Is.False);
+            Assert.That(Directory.GetFileSystemEntries(Root), Is.EqualTo(new[] { Mine }));
+            Assert.That(File.ReadAllBytes(Mine), Is.EqualTo(Before));
+
+            File.Delete(Mine);
+            var Free = new ConfigEditSession<PushoverConfig>(Root);
+            Free.Set("enabled", true);
+            Assert.That(File.Exists(Mine), Is.False, "only Save writes");
+            File.WriteAllText(Mine, SearchText);
+            Assert.That(Free.Save().Succeeded, Is.False, "a search that took the name meanwhile");
+            Assert.That(File.ReadAllBytes(Mine), Is.EqualTo(Before));
+            File.Delete(Mine);
+            Free = new ConfigEditSession<PushoverConfig>(Root);
+            Free.Set("enabled", true);
+            Assert.That(Free.Save().Succeeded, Is.True);
+            Assert.That(ConfigFiles.KindOf(Mine), Is.EqualTo(ConfigFileKind.Pushover));
+            Assert.That(Yaml.PushoverConfigGetConfig(Root)!.Enabled, Is.True);
         }
 
         [Test]

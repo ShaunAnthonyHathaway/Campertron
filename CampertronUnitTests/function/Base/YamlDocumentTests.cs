@@ -533,9 +533,9 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void ModelKeys_AreTheKeysCampertronsWriterWrites()
         {
-            //filterMatching (D51) and smtpPasswordFile (D66) are left out while they are null (the file has none), so they
-            //are set here to see every key
-            foreach (object Model in new object[] { new GeneralConfig(), new EmailConfig { SmtpPasswordFile = "/run/secrets/smtp_password" }, new CampertronConfig { FilterMatching = FilterMatchMode.Exact } })
+            //filterMatching (D51) and smtpPasswordFile (D66) are left out while they are null (the file has none), and email's
+            //enabled (v0.7.1's PR 3) while it is off, so they are set here to see every key
+            foreach (object Model in new object[] { new GeneralConfig(), new EmailConfig { SmtpPasswordFile = "/run/secrets/smtp_password", Enabled = true }, new CampertronConfig { FilterMatching = FilterMatchMode.Exact } })
             {
                 string Written = new YamlDotNet.Serialization.SerializerBuilder()
                     .WithNamingConvention(YamlDotNet.Serialization.NamingConventions.CamelCaseNamingConvention.Instance).Build().Serialize(Model);
@@ -550,6 +550,7 @@ namespace CampertronUnitTests.function.Base
             string WithoutPasswordFile = new YamlDotNet.Serialization.SerializerBuilder()
                 .WithNamingConvention(YamlDotNet.Serialization.NamingConventions.CamelCaseNamingConvention.Instance).Build().Serialize(new EmailConfig());
             Assert.That(YamlDocument.Analyze(WithoutPasswordFile).Properties.Select(P => P.Key), Does.Not.Contain("smtpPasswordFile"), "never an empty smtpPasswordFile");
+            Assert.That(YamlDocument.Analyze(WithoutPasswordFile).Properties.Select(P => P.Key), Does.Not.Contain("enabled"), "never a switch by itself");
         }
 
         [Test]

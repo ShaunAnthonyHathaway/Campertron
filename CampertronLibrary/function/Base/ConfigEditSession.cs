@@ -36,6 +36,10 @@ namespace CampertronLibrary.function.Base
     // secret (the password's hash is never in a YAML file). Like Ntfy.yaml, a missing Web.yaml is a new file (IsNew,
     // NewWebText: the defaults, a password required and reachable from the network) that only Save creates, owner-only.
     // The one confirmation its save can need is WebAccessRule's, above this session.
+    //
+    // Since v0.7.1's PR 3 also Pushover.yaml (T = PushoverConfig; business-rules-settings §53; no interface opens it before PR
+    // 4): a new file (NewPushoverText, Pushover off) that only Save creates, owner-only; its two credentials' files are never
+    // opened and their variables never read. A search file under that name (ConfigFiles.KindOf) is neither shown nor written.
     internal sealed class ConfigEditSession<T> where T : class, new()
     {
         internal const string Mask = ConfigEditPreview.Mask;
@@ -47,8 +51,17 @@ namespace CampertronLibrary.function.Base
         // the text a new Web.yaml starts from (D92): the defaults a web UI without the file uses (D81), so a save writes
         // them and what the user changed
         internal const string NewWebText = "# Web.yaml: the settings of Campertron's web UI (CampertronConsole --web).\npasswordProtection: true\nnetworkListening: true\n";
-        // the default text of a file that Save creates (Ntfy.yaml, D69; Web.yaml, D92); null for every other file
-        private string? NewText => Kind == ConfigFileKind.Ntfy ? NewNtfyText : Kind == ConfigFileKind.Web ? NewWebText : null;
+        // the text a new Pushover.yaml starts from (v0.7.1's PR 3): Pushover off and nothing else, as for ntfy
+        internal const string NewPushoverText = "# Pushover.yaml: Pushover notifications of Campertron's unattended monitoring.\nenabled: false\n";
+        // the default text of a file that Save creates (Ntfy.yaml, D69; Web.yaml, D92; Pushover.yaml); null for every
+        // other file
+        private string? NewText => Kind switch
+        {
+            ConfigFileKind.Ntfy => NewNtfyText,
+            ConfigFileKind.Web => NewWebText,
+            ConfigFileKind.Pushover => NewPushoverText,
+            _ => null,
+        };
 
         private readonly IReadOnlyDictionary<string, PropertyInfo> _Keys;
         private readonly HashSet<string> _ListKeys;
@@ -98,19 +111,20 @@ namespace CampertronLibrary.function.Base
                 : typeof(T) == typeof(EmailConfig) ? ConfigFileKind.Email
                 : typeof(T) == typeof(NtfyConfig) ? ConfigFileKind.Ntfy
                 : typeof(T) == typeof(WebConfig) ? ConfigFileKind.Web
+                : typeof(T) == typeof(PushoverConfig) ? ConfigFileKind.Pushover
                 : typeof(T) == typeof(CampertronConfig) ? ConfigFileKind.Search
-                : throw new ArgumentException("The settings editor edits General.yaml, Email.yaml, Ntfy.yaml, Web.yaml and search files only.", nameof(T));
+                : throw new ArgumentException("The settings editor edits General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, Web.yaml and search files only.", nameof(T));
             if (Kind == ConfigFileKind.Search)
             {
                 if (string.IsNullOrEmpty(FileName) || FileName != Path.GetFileName(FileName) || FileName.IndexOfAny(new[] { '/', '\\' }) >= 0
-                    || FileName == "." || FileName == ".." || ConfigFiles.Classify(FileName) != ConfigFileKind.Search)
+                    || FileName == "." || FileName == ".." || ConfigFiles.KindOf(Path.Join(ConfigPath, FileName)) != ConfigFileKind.Search)
                 {
                     throw new ArgumentException("A search file is named by its file name in the settings folder.", nameof(FileName));
                 }
             }
             else if (FileName != null || Campgrounds != null)
             {
-                throw new ArgumentException("General.yaml, Email.yaml, Ntfy.yaml and Web.yaml have fixed names and no campground.", nameof(FileName));
+                throw new ArgumentException("General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml and Web.yaml have fixed names and no campground.", nameof(FileName));
             }
             this.ConfigPath = ConfigPath;
             this.FileName = Kind switch
@@ -119,6 +133,7 @@ namespace CampertronLibrary.function.Base
                 ConfigFileKind.Email => ConfigFiles.EmailFileName,
                 ConfigFileKind.Ntfy => ConfigFiles.NtfyFileName,
                 ConfigFileKind.Web => ConfigFiles.WebFileName,
+                ConfigFileKind.Pushover => ConfigFiles.PushoverFileName,
                 _ => FileName!,
             };
             FilePath = Path.Join(ConfigPath, this.FileName);
@@ -140,8 +155,13 @@ namespace CampertronLibrary.function.Base
         internal string? StateReason { get; private set; }
         // the keys of the settings, in the model's order
         internal IReadOnlyList<string> Keys => _Keys.Keys.ToList();
-        // keys whose secrets are never shown: Email.yaml's smtpPassword
-        internal IReadOnlyCollection<string> SecretKeys => Kind == ConfigFileKind.Email ? new[] { "smtpPassword" } : Array.Empty<string>();
+        // keys whose secrets are never shown: Email.yaml's smtpPassword and Pushover.yaml's two credentials
+        internal IReadOnlyCollection<string> SecretKeys => Kind switch
+        {
+            ConfigFileKind.Email => new[] { "smtpPassword" },
+            ConfigFileKind.Pushover => PushoverCredentials.All.Select(PushoverCredentials.Key).ToList(),
+            _ => Array.Empty<string>(),
+        };
         internal bool IsList(string Key) => _ListKeys.Contains(Key);
         // the SHA-256 of the bytes the session edits (null without a file)
         internal string? Sha256 => _File?.Sha256;
@@ -149,8 +169,8 @@ namespace CampertronLibrary.function.Base
         internal bool IsDirty => _Scalars.Count > 0 || _Lists.Count > 0 || _Removed.Count > 0;
         internal IReadOnlyCollection<string> ChangedKeys => _Keys.Keys.Where(IsChanged).ToList();
         internal bool IsChanged(string Key) => _Scalars.ContainsKey(Key) || _Lists.ContainsKey(Key) || _Removed.Contains(Key);
-        // Ntfy.yaml (D69) and Web.yaml (D92) only: the file does not exist, and the session edits a new one (NewNtfyText,
-        // NewWebText) that Save creates; State is Editable, nothing has been written
+        // Ntfy.yaml (D69), Web.yaml (D92) and Pushover.yaml only: the file does not exist, and the session edits a new one
+        // (NewNtfyText, NewWebText) that Save creates; State is Editable, nothing has been written
         internal bool IsNew { get; private set; }
         // whether the key's line is removed by the edits (an optional key cleared, D69)
         internal bool IsRemoved(string Key) => _Removed.Contains(Key);
@@ -467,6 +487,15 @@ namespace CampertronLibrary.function.Base
                 Recompute();
                 return;
             }
+            if (Kind == ConfigFileKind.Pushover && ConfigFiles.IsSearchText(_File.Text))
+            {
+                // the user's own search file: nothing of it is shown as Pushover's settings, and nothing is written to it
+                _File = null;
+                State = ConfigEditState.ReadOnly;
+                StateReason = ConfigValidation.PushoverNameTakenMessage;
+                Recompute();
+                return;
+            }
             _Analysis = YamlDocument.Analyze(_File.Text);
             _Original = TryLoad(_File.Text);
             _Rewrite = Kind == ConfigFileKind.Search && _Original != null
@@ -522,7 +551,7 @@ namespace CampertronLibrary.function.Base
                 if (IsNew)
                 {
                     Notices.Add(new ConfigEditNotice(ConfigSeverity.Info, ConfigEditSource.Session, "NewFile", null, null,
-                        $"{FileName} does not exist yet. The form shows the default settings ({(Kind == ConfigFileKind.Web ? "a password required, reachable from the network" : "ntfy off")}); nothing is written until you change a setting and save, and Save creates the file."));
+                        $"{FileName} does not exist yet. The form shows the default settings ({(Kind == ConfigFileKind.Web ? "a password required, reachable from the network" : Kind == ConfigFileKind.Pushover ? "Pushover off" : "ntfy off")}); nothing is written until you change a setting and save, and Save creates the file."));
                 }
                 if (State == ConfigEditState.Editable && IsDirty)
                 {
@@ -562,6 +591,11 @@ namespace CampertronLibrary.function.Base
                     Notices.Add(new ConfigEditNotice(ConfigSeverity.Info, ConfigEditSource.Session, "NtfyReadableByOthers", null, null,
                         $"Other users of this computer may be able to read {FileName} (its permissions allow it), and its topic works like a password on a server without access control."));
                 }
+                if (Kind == ConfigFileKind.Pushover && _File?.Mode is UnixFileMode PushoverMode && (PushoverMode & OthersCanRead) != 0 && SecretKeys.Any(K => !string.IsNullOrEmpty(OriginalValue(K) as string)))
+                {
+                    Notices.Add(new ConfigEditNotice(ConfigSeverity.Info, ConfigEditSource.Session, "PushoverReadableByOthers", null, null,
+                        $"Other users of this computer may be able to read {FileName} (its permissions allow it), and it stores a Pushover credential as plain text."));
+                }
             }
             _Notices = Notices;
         }
@@ -575,6 +609,8 @@ namespace CampertronLibrary.function.Base
                 // D69: the token file is never opened and CAMPERTRON_NTFY_TOKEN never read: only tokenFile's form is checked
                 ConfigFileKind.Ntfy => ConfigValidation.ValidateNtfy(Text, _NtfyRequired, FileName),
                 ConfigFileKind.Web => ConfigValidation.ValidateWeb(Text, FileName),
+                // as for ntfy: no credential's file is opened and no variable read
+                ConfigFileKind.Pushover => ConfigValidation.ValidatePushover(Text, FileName),
                 _ => ConfigValidation.ValidateSearch(Text, FileName, _Now(), _SearchOutput, _SearchPlace),
             };
             return Found.Select(D => new ConfigEditNotice(D.Severity, ConfigEditSource.Validation, D.Code.ToString(), D.Key, D.Index, D.Message)).ToList();
@@ -732,7 +768,7 @@ namespace CampertronLibrary.function.Base
         private IReadOnlyList<(int Start, int End)> SecretRanges(YamlDocumentAnalysis Analysis) =>
             Analysis.Properties.Where(P => SecretKeys.Contains(P.Key)).Select(P => (P.ValueStart, P.ValueEnd)).ToList();
 
-        // the password as the file holds it and as edited, for the preview's masking
+        // the secrets as the file holds them and as edited, for the preview's masking
         private IReadOnlyList<string> SecretValues() =>
             SecretKeys.SelectMany(K => new[] { OriginalValue(K) as string, Value(K) as string }).Where(V => !string.IsNullOrEmpty(V)).Select(V => V!).Distinct().ToList();
 
@@ -803,56 +839,67 @@ namespace CampertronLibrary.function.Base
             return new ConfigEditResult(true, $"Saved {FileName}. {Previous}");
         }
 
-        // D111, D112: the one value of a file that a backup never keeps once a save replaces or removes it, with its words
-        // for the messages: Email.yaml's plain-text password (D111) and Ntfy.yaml's topic (D112), which works like a password
-        // on a server without access control (D67). None for General.yaml, Web.yaml and the search files, whose saves keep
-        // the exact bytes. Not the same as SecretKeys, which are the values the editor never shows: the topic is shown in
-        // Ntfy.yaml's own editor (D69).
+        // D111, D112: the values of a file that a backup never keeps once a save replaces or removes them, with their words
+        // for the messages: Email.yaml's plain-text password (D111), Ntfy.yaml's topic (D112), which works like a password
+        // on a server without access control (D67), and Pushover.yaml's two credentials (v0.7.1's PR 3). None for
+        // General.yaml, Web.yaml and the search files, whose saves keep the exact bytes. Not the same as SecretKeys, which
+        // are the values the editor never shows: the topic is shown in Ntfy.yaml's own editor (D69).
         private sealed record BackupSecret(string Key, string LeftOut, string What, string Change);
 
-        private BackupSecret? BackupSecretOfFile => Kind switch
+        private IReadOnlyList<BackupSecret> BackupSecretsOfFile => Kind switch
         {
-            ConfigFileKind.Email => new BackupSecret("smtpPassword", "its plain-text password", "the plain-text password", "the password's change"),
-            ConfigFileKind.Ntfy => new BackupSecret("topic", "its topic", "the topic", "the topic's change"),
-            _ => null,
+            ConfigFileKind.Email => new[] { new BackupSecret("smtpPassword", "its plain-text password", "the plain-text password", "the password's change") },
+            ConfigFileKind.Ntfy => new[] { new BackupSecret("topic", "its topic", "the topic", "the topic's change") },
+            ConfigFileKind.Pushover => PushoverCredentials.All.Select(C => new BackupSecret(PushoverCredentials.Key(C), "its " + PushoverCredentials.Noun(C),
+                "the " + PushoverCredentials.Noun(C), "the " + PushoverCredentials.Noun(C) + "'s change")).ToList(),
+            _ => Array.Empty<BackupSecret>(),
         };
 
-        // the key whose replaced or removed value a backup never keeps (D111, D112), or null: for the tests
-        internal string? BackupSecretKey => BackupSecretOfFile?.Key;
+        // the keys whose replaced or removed values a backup never keeps (D111, D112): for the tests
+        internal IReadOnlyList<string> BackupSecretKeys => BackupSecretsOfFile.Select(S => S.Key).ToList();
 
-        // D111, D112: a save that replaces or removes the file's backup secret (its plain-text password, its topic) never
-        // leaves that value in the backup. The backup is then the text that was read with the value cleared as the editor
-        // clears it (''): the previous settings for a rollback, but no secret the saved file no longer has, and none that was
-        // only entered (a save that stops after the backup was installed leaves none there either). It must load as the
-        // previous settings with the value cleared, and hold the old value nowhere but where the saved text (Expected) holds
-        // it too outside its own value (a comment of the user's). Null when the save takes no secret out: the backup stays
-        // the bytes read. Throws InvalidDataException, naming the file only, when the editor can't clear it or another value
-        // this save changes holds it (the backup would keep it there): nothing is written then; the other changes saved
-        // first and then the secret's change on its own leave it in no backup (the other order would back up the old value
-        // that holds it).
+        // D111, D112: a save that replaces or removes a backup secret of the file (its plain-text password, its topic, a
+        // Pushover credential: each one taken, where a file has two) never leaves that value in the backup. The backup is
+        // then the text that was read with the value cleared as the editor clears it (''): the previous settings for a
+        // rollback, but no secret the saved file no longer has, and none that was only entered (a save that stops after
+        // the backup was installed leaves none there either). It must load as the previous settings with the value
+        // cleared, and hold the old value nowhere but where the saved text (Expected) holds it too outside its own value
+        // (a comment of the user's). Null when the save takes no secret out: the backup stays the bytes read. Throws
+        // InvalidDataException, naming the file only, when the editor can't clear it or another value this save changes
+        // holds it (the backup would keep it there): nothing is written then; the other changes saved first and then the
+        // secret's change on its own leave it in no backup (the other order would back up the old value that holds it).
         private ConfigFileReplace.SecretFreeBackup? BackupWithoutTakenSecret(string Expected)
         {
-            BackupSecret? Secret = BackupSecretOfFile;
-            if (Secret == null || !IsChanged(Secret.Key) || OriginalValue(Secret.Key) is not string Old || Old.Length == 0
-                || _File == null || _Original == null)
+            List<(BackupSecret Secret, string Old)> Taken = BackupSecretsOfFile.Where(S => IsChanged(S.Key))
+                .Select(S => (S, Old: OriginalValue(S.Key) as string ?? string.Empty)).Where(S => S.Old.Length > 0).ToList();
+            if (Taken.Count == 0 || _File == null || _Original == null)
             {
                 return null;
             }
+            string LeftOut = string.Join(" and ", Taken.Select(S => S.Secret.LeftOut));
             T Model = Clone(_Original);
-            Property(Secret.Key).SetValue(Model, string.Empty);
-            YamlDocumentResult Cleared = YamlDocument.Edit(_File.Text, new[] { YamlDocumentEdit.SetScalar(Secret.Key, string.Empty) }, Clone(Model));
+            foreach ((BackupSecret Secret, _) in Taken)
+            {
+                Property(Secret.Key).SetValue(Model, string.Empty);
+            }
+            YamlDocumentResult Cleared = YamlDocument.Edit(_File.Text, Taken.Select(S => YamlDocumentEdit.SetScalar(S.Secret.Key, string.Empty)).ToList(), Clone(Model));
             if (!Cleared.Succeeded || Cleared.Text == null)
             {
-                throw ConfigFileReplace.Own(new InvalidDataException($"Campertron could not make the backup of {FileName} without {Secret.LeftOut}; {FileName} was left as it is."));
+                throw ConfigFileReplace.Own(new InvalidDataException($"Campertron could not make the backup of {FileName} without {LeftOut}; {FileName} was left as it is."));
             }
-            string Kept = WithoutRanges(Expected, YamlDocument.Analyze(Expected).Properties.Where(P => P.Key == Secret.Key).Select(P => (P.ValueStart, P.ValueEnd)).ToList());
+            IReadOnlyList<YamlDocumentProperty> Saved = YamlDocument.Analyze(Expected).Properties;
+            List<(BackupSecret Secret, string Old, int Allowed)> Limits = Taken.Select(S => (S.Secret, S.Old,
+                Occurrences(WithoutRanges(Expected, Saved.Where(P => P.Key == S.Secret.Key).Select(P => (P.ValueStart, P.ValueEnd)).ToList()), S.Old))).ToList();
+            // the first secret a text holds more often than the saved text does outside that secret's own value
+            BackupSecret? StillIn(string Text) => Limits.FirstOrDefault(S => Occurrences(Text, S.Old) > S.Allowed).Secret;
             Func<string, string?> Check = Written =>
-                SameModel(TryLoad(Written), Model) && Occurrences(Written, Old) <= Occurrences(Kept, Old) ? null : "it would still hold " + Secret.What;
+                SameModel(TryLoad(Written), Model) && StillIn(Written) == null ? null : "it would still hold " + (StillIn(Written) ?? Taken[0].Secret).What;
             if (Check(Cleared.Text) != null)
             {
+                BackupSecret Secret = StillIn(Cleared.Text) ?? Taken[0].Secret;
                 throw ConfigFileReplace.Own(new InvalidDataException($"Nothing was saved: the backup of {FileName} would still hold {Secret.What}, because another setting this save changes holds it too. Save the other changes first, then {Secret.Change} on its own."));
             }
-            return new ConfigFileReplace.SecretFreeBackup(Cleared.Text, Check, Secret.LeftOut);
+            return new ConfigFileReplace.SecretFreeBackup(Cleared.Text, Check, LeftOut);
         }
 
         // the text without the given ranges (the secrets' values), a NUL in place of each
@@ -1191,8 +1238,9 @@ namespace CampertronLibrary.function.Base
             }
             string Expected = _Candidate;
             T Intended = _Intended!;
-            // Email.yaml holds the SMTP password, Ntfy.yaml the topic (D69): created again owner-only
-            UnixFileMode? Mode = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Ntfy || Kind == ConfigFileKind.Web ? OwnerOnly : _File?.Mode;
+            // Email.yaml holds the SMTP password, Ntfy.yaml the topic (D69), Pushover.yaml its credentials: created again
+            // owner-only
+            UnixFileMode? Mode = Kind == ConfigFileKind.Email || NewText != null ? OwnerOnly : _File?.Mode;
             try
             {
                 if (!ConfigFileReplace.Create(FilePath, Expected, Written => Written == Expected && SameModel(TryLoad(Written), Intended) ? null : "it is not the reviewed change", Mode))
@@ -1215,11 +1263,11 @@ namespace CampertronLibrary.function.Base
         }
 
         // A missing General.yaml or Email.yaml: creates the sample a first start writes (create-only; Email.yaml owner-only
-        // on Unix) and opens it. A file created meanwhile by another program is opened as it is. Ntfy.yaml has no sample: a
-        // new one is created by Save with the user's settings (D69)
+        // on Unix) and opens it. A file created meanwhile by another program is opened as it is. Ntfy.yaml has no sample (nor
+        // has Web.yaml or Pushover.yaml): a new one is created by Save with the user's settings (D69)
         internal ConfigEditResult Create()
         {
-            if (Kind == ConfigFileKind.Ntfy || Kind == ConfigFileKind.Web)
+            if (NewText != null)
             {
                 return new ConfigEditResult(false, $"{FileName} is created when you save your settings; nothing was written.");
             }

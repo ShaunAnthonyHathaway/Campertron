@@ -33,14 +33,16 @@ namespace CampertronLibrary.function.Forms
 
         // what the start page says of the guided setup, from the saved files, and its link's words (v0.4.0's phase 3 moved
         // the choice from the web UI's start page, unchanged; GuidedSetupFlow.ResumeMethod says where the link leads)
-        public static string StartState(GuidedSetupStatus Status) => Status.Overall switch
+        // outputTo: Notifications (v0.7.1's PR 3): set up outside the guided setup, whose two methods it is neither of
+        public const string StartNotifications = "Output in General.yaml is Notifications: the monitoring notifies you with every provider that is turned on. Guided setup sets up email or ntfy as the only Output instead.";
+        public static string StartState(GuidedSetupStatus Status) => Status.SavedOutput == OutputType.Notifications ? StartNotifications : Status.Overall switch
         {
             GuidedSetupState.Unconfigured => StartUnconfigured,
             GuidedSetupState.Ready => StartReady,
             GuidedSetupState.Complete when Status.SuggestedMethod is GuidedSetupMethod Method => StartComplete(Method),
             _ => StartPartial,
         };
-        public static string StartAction(GuidedSetupStatus Status) => Status.Overall switch
+        public static string StartAction(GuidedSetupStatus Status) => Status.SavedOutput == OutputType.Notifications ? ReopenLink : Status.Overall switch
         {
             GuidedSetupState.Unconfigured => StartLink,
             GuidedSetupState.Complete => ReopenLink,

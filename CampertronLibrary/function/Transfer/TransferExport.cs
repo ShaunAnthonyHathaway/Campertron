@@ -128,6 +128,12 @@ namespace CampertronLibrary.function.Transfer
             {
                 (IsSearchName(Name) ? Offered : NotOffered).Add(Name);
             }
+            // Pushover's settings (v0.7.1's PR 3), which format 1 does not carry: said beside the files it can't offer, never
+            // left out without a word. A search of that name is listed above already
+            if (File.Exists(Path.Join(ConfigFolder, ConfigFiles.PushoverFileName)) && !Listed.Contains(ConfigFiles.PushoverFileName, StringComparer.OrdinalIgnoreCase))
+            {
+                NotOffered.Add(ConfigFiles.PushoverFileName);
+            }
             EmailConfig? EmailModel = Email ? TryLoad<EmailConfig>(Path.Join(ConfigFolder, ConfigFiles.EmailFileName)) : null;
             NtfyConfig? NtfyModel = Ntfy ? TryLoad<NtfyConfig>(Path.Join(ConfigFolder, ConfigFiles.NtfyFileName)) : null;
             var Notes = new Dictionary<TransferSecretKind, TransferFailure?>
@@ -241,6 +247,10 @@ namespace CampertronLibrary.function.Transfer
                 if (Text == null)
                 {
                     return Failed(Failure!);
+                }
+                if (TransferFormat.NotInFormatOne(Kind, Text) is string Setting)
+                {
+                    return Failed(TransferWording.ExportNotCarried(Name, Setting));
                 }
                 switch (Kind)
                 {

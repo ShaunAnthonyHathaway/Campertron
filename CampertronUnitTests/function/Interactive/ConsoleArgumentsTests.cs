@@ -254,7 +254,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Monitor, Is.GreaterThan(All.IndexOf("  CampertronConsole --healthcheck [--listen <address>] [--port <port>]")));
             Assert.That(Monitor, Is.LessThan(Classic));
             Assert.That(All[Monitor + 1], Does.StartWith("      Starts the monitoring without a menu, for a service, a scheduled start or a container:"));
-            Assert.That(All[Monitor + 1], Does.EndWith("It needs outputTo: Email or Ntfy in General.yaml."));
+            Assert.That(All[Monitor + 1], Does.EndWith("It needs outputTo: Email, Ntfy or Notifications in General.yaml."));
             //--interactive is kept, as the same as the start without arguments in a terminal
             Assert.That(ConsoleArguments.HelpLines, Does.Contain("  CampertronConsole --interactive"));
             Assert.That(Help, Does.Contain("The same as CampertronConsole in a terminal; kept for scripts that use it."));

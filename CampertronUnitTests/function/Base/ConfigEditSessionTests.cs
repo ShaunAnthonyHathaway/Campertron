@@ -44,8 +44,9 @@ namespace CampertronUnitTests.function.Base
             var Session = OpenEmail();
 
             Assert.That(Session.State, Is.EqualTo(ConfigEditState.Editable));
-            // smtpPasswordFile (D66) is a key of the model; the form has no field for it, and a file without it keeps none
-            Assert.That(Session.Keys, Is.EqualTo(new[] { "smtpServer", "smtpPort", "smtpUsername", "smtpPassword", "sendToAddressList", "sendFromAddress", "smtpPasswordFile" }));
+            // smtpPasswordFile (D66) is a key of the model; the form has no field for it, and a file without it keeps none;
+            // email's own switch for outputTo: Notifications (v0.7.1's PR 3) likewise, its control PR 4's
+            Assert.That(Session.Keys, Is.EqualTo(new[] { "smtpServer", "smtpPort", "smtpUsername", "smtpPassword", "sendToAddressList", "sendFromAddress", "smtpPasswordFile", "enabled" }));
             Assert.That(Session.Value("smtpServer"), Is.EqualTo("mail.example.org"));
             Assert.That(Session.Value("smtpPort"), Is.EqualTo(587));
             Assert.That(Session.Items("sendToAddressList").Select(R => (R.OriginalIndex, R.Value)),

@@ -706,11 +706,13 @@ namespace CampertronLibrary.function.Base
             if (FilePath != null)
             {
                 string Name = Path.GetFileName(FilePath);
-                //Email.yaml and Ntfy.yaml (D67) are told without inner messages: they can quote a value (a password, a topic)
-                bool IsEmail = ConfigFiles.Classify(Name) == ConfigFileKind.Email || ConfigFiles.Classify(Name) == ConfigFileKind.Ntfy;
+                //Email.yaml and Ntfy.yaml (D67) are told without inner messages: they can quote a value (a password, a topic).
+                //Pushover.yaml, as settings or as a search (ConfigFiles.KindOf), without the YAML reader's own words either
+                bool IsPushover = ConfigFiles.Classify(Name) == ConfigFileKind.Pushover;
+                bool IsEmail = ConfigFiles.Classify(Name) == ConfigFileKind.Email || ConfigFiles.Classify(Name) == ConfigFileKind.Ntfy || IsPushover;
                 bool IsNtfy = ConfigFiles.Classify(Name) == ConfigFileKind.Ntfy;
                 bool IsGeneral = ConfigFiles.Classify(Name) == ConfigFileKind.General;
-                string Reason = OneLine(Yaml != null ? Yaml.Message : Shown.Message);
+                string Reason = IsPushover && Yaml != null ? "it is not valid YAML, or it has a key or a value Campertron does not know" : OneLine(Yaml != null ? Yaml.Message : Shown.Message);
                 if (!IsEmail && !ReferenceEquals(Innermost, Yaml ?? Shown))
                 {
                     string Inner = OneLine(Innermost.Message);
@@ -734,7 +736,8 @@ namespace CampertronLibrary.function.Base
                 bool Missing = Shown is ConfigValidationException Refused && Refused.Diagnostics.Any(D => D.Code == ConfigCode.FileMissing);
                 //D71: deleting Email.yaml or Ntfy.yaml would lose its settings and secret-file paths (a new Email.yaml is empty),
                 //so only General.yaml, which holds no secret, is offered to be created again with the default settings
-                Lines.Add(IsNtfy && Missing ? "Create it in the settings folder with enabled: true, the server and the topic (see the README), or choose another outputTo."
+                Lines.Add(IsPushover ? "Fix the file in a text editor. As Pushover's settings it holds enabled, appToken or appTokenFile, and userKey or userKeyFile; a search file under this name needs another name. To turn Pushover off, set enabled: false; don't delete the file, which would lose its settings."
+                    : IsNtfy && Missing ? "Create it in the settings folder with enabled: true, the server and the topic (see the README), or choose another outputTo."
                     : IsNtfy ? "Fix the file in a text editor or in the GUI (Settings > Campertron > Ntfy.yaml). To turn ntfy off, set enabled: false (with outputTo: Ntfy, choose another outputTo too); don't delete the file, which holds the server, the topic and tokenFile."
                     : IsEmail ? "Fix the file in a text editor or in the GUI (Settings > Campertron > Email.yaml). Don't delete it to start over: Campertron would create an empty one, without your email settings or smtpPasswordFile."
                     : IsGeneral ? "Fix the file, or delete it and Campertron creates a new one with the default settings (outputTo: Console)."
@@ -767,6 +770,17 @@ namespace CampertronLibrary.function.Base
             {
                 //a publish whose configured token source can't be used (D67): the same words as the start's
                 Lines.AddRange(NtfyToken.Describe(TokenProblem.Result));
+            }
+            else if (Chain.OfType<PushoverException>().FirstOrDefault() is PushoverException PushoverProblem)
+            {
+                //a failed Pushover send (v0.7.1's PR 3): its kind and what to check, never a credential, the message or an
+                //answer
+                Lines.AddRange(PushoverPublisher.Describe(PushoverProblem.Failure, PushoverProblem.Status, PushoverProblem.TimeoutSeconds, PushoverProblem.ExceptionType));
+            }
+            else if (Chain.OfType<PushoverCredentialException>().FirstOrDefault() is PushoverCredentialException CredentialProblem)
+            {
+                //a send whose credential can't be used: the same words as the start's
+                Lines.AddRange(PushoverCredentials.Describe(CredentialProblem.Result));
             }
             else if (Chain.OfType<SmtpPasswordException>().FirstOrDefault() is SmtpPasswordException PasswordProblem)
             {
@@ -817,8 +831,8 @@ namespace CampertronLibrary.function.Base
             return 1;
         }
         // the same for a failure of the console's run with all its settings (CampertronConsole's Program.Main since D67): the
-        // SMTP passwords the process knows, and ntfy's token and topic (the topic acts as a password where the server has no
-        // access control), are removed from the report
+        // SMTP passwords the process knows, ntfy's token and topic (the topic acts as a password where the server has no
+        // access control) and Pushover's two credentials are removed from the report
         public static int ReportFailure(Exception Failure, CampertronInternalConfig? Config)
         {
             RestoreTerminal();

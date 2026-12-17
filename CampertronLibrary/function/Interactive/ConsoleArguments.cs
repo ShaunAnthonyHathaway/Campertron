@@ -72,7 +72,7 @@ namespace CampertronLibrary.function.Interactive
         public const string Usage = "Usage: CampertronConsole [--web | --healthcheck | --monitor | --classic | --interactive | --version | --help]   (--help says what each one does; without an argument it opens the interactive console in a terminal)";
         // --monitor's refusal when General.yaml's outputTo can't notify (Console, HtmlFile): its words and what to do. The
         // file's values are never repeated (ER-13)
-        public const string MonitorNeedsNotifications = "--monitor needs outputTo: Email or Ntfy in General.yaml; the monitoring notifies you by email or ntfy and has nothing to send with another output.";
+        public const string MonitorNeedsNotifications = "--monitor needs outputTo: Email, Ntfy or Notifications in General.yaml; the monitoring notifies you by email, ntfy or Pushover and has nothing to send with another output.";
         public const string MonitorNeedsNotificationsFix = "Set outputTo with Guided setup or Settings (CampertronConsole in a terminal, the desktop app or the web UI), then start CampertronConsole --monitor again.";
 
         public ConsoleCommand Command { get; private set; } = ConsoleCommand.Start;
@@ -151,9 +151,9 @@ namespace CampertronLibrary.function.Interactive
             "  CampertronConsole --healthcheck [--listen <address>] [--port <port>]",
             "      Asks a running web UI whether it answers.",
             "  CampertronConsole --monitor",
-            "      Starts the monitoring without a menu, for a service, a scheduled start or a container: it checks your enabled searches every minute and notifies you of new openings by email or ntfy. It needs outputTo: Email or Ntfy in General.yaml.",
+            "      Starts the monitoring without a menu, for a service, a scheduled start or a container: it checks your enabled searches every minute and notifies you of new openings by email, ntfy or Pushover. It needs outputTo: Email, Ntfy or Notifications in General.yaml.",
             "  CampertronConsole --classic",
-            "      Starts the classic console of earlier versions: General.yaml's outputTo decides. Console or HtmlFile opens its menu; Email or Ntfy starts the monitoring, which notifies you of new openings.",
+            "      Starts the classic console of earlier versions: General.yaml's outputTo decides. Console or HtmlFile opens its menu; Email, Ntfy or Notifications starts the monitoring, which notifies you of new openings.",
             "  CampertronConsole --interactive",
             "      The same as CampertronConsole in a terminal; kept for scripts that use it.",
             "  CampertronConsole --version",

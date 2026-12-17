@@ -124,6 +124,9 @@ namespace CampertronLibrary.function.Forms
                     OutputType.Email => On
                         ? "Output is Email: the monitoring sends emails and, while Enabled is on, ntfy notifications too."
                         : "Output is Email: the monitoring sends emails only, because Enabled is off.",
+                    OutputType.Notifications => On
+                        ? "Output is Notifications: the monitoring sends ntfy notifications while Enabled is on, with every other provider that is on."
+                        : "Output is Notifications: the monitoring sends no ntfy notification, because Enabled is off.",
                     _ => "Output is " + (_Output?.ToString() ?? "not known") + ": nothing is sent. ntfy is used only by the monitoring, with Output Ntfy (ntfy only) or Email (email, and ntfy while Enabled is on).",
                 };
             }

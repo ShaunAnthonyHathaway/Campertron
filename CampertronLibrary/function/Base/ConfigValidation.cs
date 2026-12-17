@@ -115,20 +115,51 @@ namespace CampertronLibrary.function.Base
                 ? new List<ConfigDiagnostic>()
                 : CheckNtfy(Ntfy, Required, ConfigFiles.NtfyFileName, null).Where(D => D.Severity == ConfigSeverity.Error).ToList();
 
+        // before the monitoring searches anything, with Pushover on (v0.7.1's PR 3): Pushover.yaml must hold no value that
+        // can't be used. Throws ConfigValidationException naming the settings, never their values. A credential that no
+        // source gives is the start's next check (Load.PushoverCredentialStartProblem), for its variable may give it. No
+        // connection is made
+        internal static void ThrowIfPushoverOutputRefused(PushoverConfig? Pushover)
+        {
+            List<ConfigDiagnostic> Errors = PushoverErrors(Pushover);
+            if (Errors.Count > 0)
+            {
+                throw new ConfigValidationException("the Pushover output can't start: " + string.Join(" ", Errors.Select(D => D.Message)), Errors);
+            }
+        }
+
+        // what the start, and a test of the saved file (ER-39), refuse in Pushover.yaml's settings. A test needs no
+        // enabled: true
+        internal static List<ConfigDiagnostic> PushoverErrors(PushoverConfig? Pushover) =>
+            CheckPushover(Pushover, ConfigFiles.PushoverFileName, null).Where(D => D.Severity == ConfigSeverity.Error).ToList();
+
+        // outputTo: Notifications with nothing turned on
+        internal const string NoProviderMessage = "outputTo: Notifications sends with every provider that is turned on, and none is.";
+        internal const string NoProviderFix = "Set enabled: true in Email.yaml, Ntfy.yaml or Pushover.yaml for each one you want, or choose outputTo: Email or Ntfy.";
+
+        // a search in the place of Pushover's settings (ConfigFiles.KindOf), wherever Pushover is to be set up or used
+        internal const string PushoverNameTakenMessage = "Pushover.yaml in the settings folder is a search file, and Pushover's settings need that name. The search works as before; to use Pushover, rename the file first. Campertron does not change it.";
+
         // D71: what the unattended monitoring's start would refuse in the settings folder's Email.yaml and Ntfy.yaml for this
         // outputTo, with the files read as the loaders read them: for outputTo: Email, Email.yaml's errors as email mode's start
         // judges them (ThrowIfEmailOutputRefused); for outputTo: Email or Ntfy, Ntfy.yaml's as ThrowIfNtfyOutputRefused judges
-        // them (a missing Ntfy.yaml only for outputTo: Ntfy). Nothing for another outputTo. The GUI checks it before it saves
-        // such an outputTo. The SMTP password and ntfy's token are not resolved (their files and variables are read only by
-        // the monitoring's start), and the search files are not looked at (D64's check). Since D134 (v0.4.0's phase 16b) a
-        // Candidate gives Email.yaml's and Ntfy.yaml's text, or that the file is absent, instead of the folder's (the settings
-        // transfer's candidate, judged before anything is written): the same checks and words; without one, the folder
+        // them (a missing Ntfy.yaml only for outputTo: Ntfy). Since v0.7.1's PR 3, for outputTo: Notifications, the same
+        // of each provider's file that turns it on, Pushover.yaml's too, or that none does. Nothing for another outputTo.
+        // The GUI checks it before it saves such an outputTo. The SMTP password and ntfy's token are not resolved (their
+        // files and variables are read only by the monitoring's start), and the search files are not looked at (D64's
+        // check). Since D134 (v0.4.0's phase 16b) a Candidate gives Email.yaml's and Ntfy.yaml's text, or that the file is
+        // absent, instead of the folder's (the settings transfer's candidate, judged before anything is written): the same
+        // checks and words; without one, the folder
         internal static List<ConfigDiagnostic> MonitoringStartErrors(string ConfigPath, OutputType? Output, DateTime Now, ConfigCandidate? Candidate = null)
         {
             var Out = new List<ConfigDiagnostic>();
             if (!OutputTypes.IsMonitoring(Output))
             {
                 return Out;
+            }
+            if (Output == OutputType.Notifications)
+            {
+                return NotificationsStartErrors(ConfigPath, Now, Candidate);
             }
             if (Output == OutputType.Email)
             {
@@ -152,6 +183,38 @@ namespace CampertronLibrary.function.Base
             Out.AddRange(Found.Where(D => D.Severity == ConfigSeverity.Error));
             return Out;
         }
+
+        // the same for outputTo: Notifications: a provider's file counts while it turns the provider on, and one that can't be
+        // loaded always does, for nothing says that it is off (the start stops on it). A missing file is off
+        private static List<ConfigDiagnostic> NotificationsStartErrors(string ConfigPath, DateTime Now, ConfigCandidate? Candidate)
+        {
+            var Out = new List<ConfigDiagnostic>();
+            bool AnyOn = false;
+            foreach (string FileName in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName })
+            {
+                if (!(Candidate?.Exists(ConfigPath, FileName) ?? File.Exists(Path.Join(ConfigPath, FileName)))
+                    || FileName == ConfigFiles.PushoverFileName && ConfigFiles.PushoverNameIsTaken(ConfigPath))
+                {
+                    continue;
+                }
+                List<ConfigDiagnostic> Found = ValidateFile(ConfigPath, FileName, Candidate, Now, OutputType.Notifications, out object? Settings);
+                bool? On = Settings switch { EmailConfig E => E.Enabled, NtfyConfig N => N.Enabled, PushoverConfig P => P.Enabled, _ => null };
+                if (On != false)
+                {
+                    Out.AddRange(Found.Where(D => D.Severity == ConfigSeverity.Error));
+                }
+                AnyOn |= On == true;
+            }
+            if (!AnyOn && Out.Count == 0)
+            {
+                Out.Add(NoProvider(ConfigPath));
+            }
+            return Out;
+        }
+
+        private static ConfigDiagnostic NoProvider(string ConfigPath) =>
+            Make(ConfigCode.NoProviderEnabled, ConfigSeverity.Error, ConfigFileKind.General, ConfigFiles.GeneralFileName, "outputTo", null, null,
+                NoProviderMessage + " " + NoProviderFix + (ConfigFiles.PushoverNameIsTaken(ConfigPath) ? " " + PushoverNameTakenMessage : string.Empty));
 
         // D73: what the unattended monitoring's start would refuse in the settings folder's search files, for this outputTo
         // (nothing for another one), by the start's own check: the search files read as it reads them and D64's rule
@@ -197,13 +260,14 @@ namespace CampertronLibrary.function.Base
         }
 
         // a secret file the unattended monitoring's start would read: the settings file that names it, its setting, its path
-        // and what it holds ("password" or "token")
+        // and what it holds ("password", "token", or for Pushover "application token" or "user key")
         internal readonly record struct MonitoringSecretFile(string SettingsFile, string Key, string FilePath, string Kind);
 
         // The secret files the unattended monitoring's start would read for this outputTo (nothing for another one), as the
         // settings folder's Email.yaml and Ntfy.yaml are saved, by the start's own rules: for outputTo: Email, Email.yaml's
         // smtpPasswordFile (the password's first source, D66, never a fallback); for outputTo: Email or Ntfy, Ntfy.yaml's
-        // tokenFile while ntfy is enabled (D67). Nothing for a file that is missing or can't be loaded, a key not written or
+        // tokenFile while ntfy is enabled (D67); since v0.7.1's PR 3, for outputTo: Notifications, those of each provider that
+        // is on, Pushover's two too. Nothing for a file that is missing or can't be loaded, a key not written or
         // empty, or a path that is not fully qualified (MonitoringStartErrors has those). Only the settings files are read
         // here, as the loader reads them: never a secret file or an environment variable. The GUI judges each file's
         // metadata at General.yaml's outputTo (SecretFileCheck, D75; the fix after v0.2.0 step 3's local test, §BU)
@@ -216,10 +280,10 @@ namespace CampertronLibrary.function.Base
             }
             static bool Named(string? FilePath) => !string.IsNullOrWhiteSpace(FilePath) && Path.IsPathFullyQualified(FilePath);
             string EmailPath = Path.Join(ConfigPath, ConfigFiles.EmailFileName);
-            if (Output == OutputType.Email && File.Exists(EmailPath))
+            if (Output != OutputType.Ntfy && File.Exists(EmailPath))
             {
-                ValidateFile(EmailPath, Now, OutputType.Email, out object? Settings);
-                if (Settings is EmailConfig E && Named(E.SmtpPasswordFile))
+                ValidateFile(EmailPath, Now, Output, out object? Settings);
+                if (Settings is EmailConfig E && (Output == OutputType.Email || E.Enabled) && Named(E.SmtpPasswordFile))
                 {
                     Out.Add(new MonitoringSecretFile(ConfigFiles.EmailFileName, "smtpPasswordFile", E.SmtpPasswordFile!, "password"));
                 }
@@ -231,6 +295,16 @@ namespace CampertronLibrary.function.Base
                 if (Settings is NtfyConfig N && N.Enabled && Named(N.TokenFile))
                 {
                     Out.Add(new MonitoringSecretFile(ConfigFiles.NtfyFileName, "tokenFile", N.TokenFile!, "token"));
+                }
+            }
+            string PushoverPath = Path.Join(ConfigPath, ConfigFiles.PushoverFileName);
+            if (Output == OutputType.Notifications && File.Exists(PushoverPath))
+            {
+                ValidateFile(PushoverPath, Now, Output, out object? Settings);
+                if (Settings is PushoverConfig P && P.Enabled)
+                {
+                    Out.AddRange(PushoverCredentials.All.Where(C => Named(PushoverCredentials.FilePath(P, C)))
+                        .Select(C => new MonitoringSecretFile(ConfigFiles.PushoverFileName, PushoverCredentials.FileKey(C), PushoverCredentials.FilePath(P, C)!, PushoverCredentials.Noun(C))));
                 }
             }
             return Out;
@@ -263,6 +337,10 @@ namespace CampertronLibrary.function.Base
         // Ntfy.yaml (D67): Required when outputTo: Ntfy, so ntfy must be enabled and usable
         internal static List<ConfigDiagnostic> ValidateNtfy(string Text, bool Required, string FileName = ConfigFiles.NtfyFileName) =>
             ValidateText(Text, ConfigFileKind.Ntfy, FileName, DateTime.Now, Required ? OutputType.Ntfy : null, out _);
+
+        // Pushover.yaml (v0.7.1's PR 3): its settings, whatever else the text may be (ConfigFiles.KindOf decides that)
+        internal static List<ConfigDiagnostic> ValidatePushover(string Text, string FileName = ConfigFiles.PushoverFileName) =>
+            ValidateText(Text, ConfigFileKind.Pushover, FileName, DateTime.Now, null, out _);
 
         // Web.yaml (D92): the web UI's own settings
         internal static List<ConfigDiagnostic> ValidateWeb(string Text, string FileName = ConfigFiles.WebFileName) =>
@@ -301,6 +379,16 @@ namespace CampertronLibrary.function.Base
                         {
                             Out.AddRange(CheckNtfy(N, Output == OutputType.Ntfy, FileName, Where));
                             Settings = N;
+                        }
+                        break;
+                    }
+                case ConfigFileKind.Pushover:
+                    {
+                        PushoverConfig? P = Analyze<PushoverConfig>(Text, Kind, FileName, Out, out Layout Where, out bool Empty);
+                        if (P != null || Empty)
+                        {
+                            Out.AddRange(CheckPushover(P, FileName, Where));
+                            Settings = P;
                         }
                         break;
                     }
@@ -351,7 +439,8 @@ namespace CampertronLibrary.function.Base
 
         // ---- files and the settings folder ----
 
-        // a settings file, read as the loaders read it; its kind comes from its name (ConfigFiles)
+        // a settings file, read as the loaders read it; its kind comes from its name and, for Pushover.yaml, its content
+        // (ConfigFiles.KindOf)
         internal static List<ConfigDiagnostic> ValidateFile(string FilePath, DateTime Now, OutputType? Output = null) =>
             ValidateFile(FilePath, Now, Output, out _);
 
@@ -361,7 +450,7 @@ namespace CampertronLibrary.function.Base
         {
             Settings = null;
             string Name = Path.GetFileName(FilePath);
-            ConfigFileKind Kind = ConfigFiles.Classify(Name);
+            ConfigFileKind Kind = ConfigFiles.KindOf(FilePath);
             Yaml.SettingsText Read;
             try
             {
@@ -463,6 +552,16 @@ namespace CampertronLibrary.function.Base
                 Out.Add(Make(ConfigCode.FileMissing, ConfigSeverity.Error, ConfigFileKind.Ntfy, ConfigFiles.NtfyFileName, null, null, null,
                     NtfyMissingMessage));
             }
+            //Pushover.yaml likewise: without it Pushover is off; a search under that name is judged as one below
+            string PushoverPath = Path.Join(ConfigPath, ConfigFiles.PushoverFileName);
+            if (File.Exists(PushoverPath) && !ConfigFiles.PushoverNameIsTaken(ConfigPath))
+            {
+                Out.AddRange(ValidateFile(PushoverPath, Now, Output));
+            }
+            if (Output == OutputType.Notifications && MonitoringStartErrors(ConfigPath, Output, Now).FirstOrDefault(D => D.Code == ConfigCode.NoProviderEnabled) is ConfigDiagnostic Nobody)
+            {
+                Out.Add(Nobody);
+            }
             List<string> Searches = ConfigFiles.SearchFiles(ConfigPath);
             bool AnyEnabled = false;
             foreach (string SearchPath in Searches)
@@ -510,9 +609,7 @@ namespace CampertronLibrary.function.Base
             if (!AnyEnabled)
             {
                 return Make(ConfigCode.NoEnabledSearch, ConfigSeverity.Warning, ConfigFileKind.Search, ConfigFiles.SearchPattern, null, null, null,
-                    (Output == OutputType.Email
-                        ? "No usable search file is Enabled (autoRun), so the monitoring stops with an error instead of checking, until a search is enabled and the monitoring is started again."
-                        : Output == OutputType.Ntfy
+                    (OutputTypes.IsMonitoring(Output)
                         ? "No usable search file is Enabled (autoRun), so the monitoring stops with an error instead of checking, until a search is enabled and the monitoring is started again."
                         : "No usable search file is Enabled (autoRun), so the classic console's Search runs nothing.")
                     + " The " + Where.Results + " still runs a search that is not enabled when you select it.");
@@ -646,10 +743,11 @@ namespace CampertronLibrary.function.Base
             bool ToCollection(ParsingEvent E) => E is AnchorAlias A && Collections.Contains(A.Value.Value);
             foreach (Property P in Properties.Where(P => P.Key != null))
             {
-                string Key = Kind == ConfigFileKind.Email ? "a setting" : P.Key!;
+                bool Unnamed = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Pushover;
+                string Key = Unnamed ? "a setting" : P.Key!;
                 if (ToCollection(Events[P.ValueAt]))
                 {
-                    Out.Add(Make(ConfigCode.NotAScalar, ConfigSeverity.Warning, Kind, FileName, Kind == ConfigFileKind.Email ? null : P.Key, null, null,
+                    Out.Add(Make(ConfigCode.NotAScalar, ConfigSeverity.Warning, Kind, FileName, Unnamed ? null : P.Key, null, null,
                         Key + " refers to a list or mapping, which Campertron reads as the text (Collection).", (int)Events[P.ValueAt].Start.Line, (int)Events[P.ValueAt].Start.Column));
                 }
                 else if (Events[P.ValueAt] is SequenceStart)
@@ -659,7 +757,7 @@ namespace CampertronLibrary.function.Base
                     {
                         if (ToCollection(Events[Item]))
                         {
-                            Out.Add(Make(ConfigCode.NotAScalar, ConfigSeverity.Warning, Kind, FileName, Kind == ConfigFileKind.Email ? null : P.Key, Index, null,
+                            Out.Add(Make(ConfigCode.NotAScalar, ConfigSeverity.Warning, Kind, FileName, Unnamed ? null : P.Key, Index, null,
                                 $"{Key} item {Index + 1} refers to a list or mapping, which Campertron reads as the text (Collection).", (int)Events[Item].Start.Line, (int)Events[Item].Start.Column));
                         }
                         Item = SkipNode(Events, Item);
@@ -688,8 +786,9 @@ namespace CampertronLibrary.function.Base
                 {
                     if (!Seen.Add(Key))
                     {
-                        Out.Add(Make(ConfigCode.DuplicateKey, ConfigSeverity.Warning, Kind, FileName, Kind == ConfigFileKind.Email ? null : Key, null, null,
-                            (Kind == ConfigFileKind.Email ? "A key" : Key) + " appears more than once; Campertron uses the last one, and its editor refuses to change the file.",
+                        bool Unnamed = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Pushover;
+                        Out.Add(Make(ConfigCode.DuplicateKey, ConfigSeverity.Warning, Kind, FileName, Unnamed ? null : Key, null, null,
+                            (Unnamed ? "A key" : Key) + " appears more than once; Campertron uses the last one, and its editor refuses to change the file.",
                             (int)KeyEvent.Start.Line, (int)KeyEvent.Start.Column));
                     }
                     Where.Keys[Key] = ((int)KeyEvent.Start.Line, (int)KeyEvent.Start.Column);
@@ -751,8 +850,9 @@ namespace CampertronLibrary.function.Base
             }
             if (!Known.TryGetValue(P.Key, out PropertyInfo? Setting))
             {
-                //an unknown key of Email.yaml or Ntfy.yaml is not named: it could be a mistyped value (a password, a topic)
-                return Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Ntfy
+                //an unknown key of Email.yaml, Ntfy.yaml or Pushover.yaml is not named: it could be a mistyped value (a
+                //password, a topic, a token)
+                return Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Ntfy || Kind == ConfigFileKind.Pushover
                     ? Make(ConfigCode.UnknownKey, ConfigSeverity.Error, Kind, FileName, null, null, null,
                         "The file has a key Campertron does not know; Campertron can't use the file until the key is removed or corrected.", Where.Keys.GetValueOrDefault(P.Key).Line, Where.Keys.GetValueOrDefault(P.Key).Column)
                     : Make(ConfigCode.UnknownKey, ConfigSeverity.Error, Kind, FileName, P.Key, null, null,
@@ -852,7 +952,8 @@ namespace CampertronLibrary.function.Base
         internal static List<ConfigDiagnostic> CheckEmail(EmailConfig? E, bool EmailOutput, string FileName) => CheckEmail(E, EmailOutput, FileName, null);
 
         // what sending needs (CampsiteConfig.SendWithSmtp, CreateResultsEmail). A missing value (an empty server, sender or
-        // recipient, port 0, no recipient) is an error with outputTo: Email and a warning otherwise (Needed); since D71 a value
+        // recipient, port 0, no recipient) is an error with outputTo: Email, or with enabled: true (v0.7.1's PR 3, as for
+        // ntfy), and a warning otherwise (Needed); since D71 a value
         // that is written but invalid (a port outside 1 to 65535, a sender or recipient that is no address, an unusable
         // smtpPasswordFile) is an error in every output, so an editor never saves one that a later outputTo: Email would
         // refuse. Addresses are parsed as sending parses them (MailAddress for the sender, MailAddressCollection.Add, which
@@ -860,7 +961,7 @@ namespace CampertronLibrary.function.Base
         private static List<ConfigDiagnostic> CheckEmail(EmailConfig? E, bool EmailOutput, string FileName, Layout? Where)
         {
             var Out = new List<ConfigDiagnostic>();
-            ConfigSeverity Needed = EmailOutput ? ConfigSeverity.Error : ConfigSeverity.Warning;
+            ConfigSeverity Needed = EmailOutput || E?.Enabled == true ? ConfigSeverity.Error : ConfigSeverity.Warning;
             const ConfigSeverity Invalid = ConfigSeverity.Error;
             void Add(ConfigCode Code, ConfigSeverity Severity, string? Key, int? Index, string Message) =>
                 Out.Add(Make(Code, Severity, ConfigFileKind.Email, FileName, Key, Index, Where, Message));
@@ -959,6 +1060,71 @@ namespace CampertronLibrary.function.Base
         }
 
         internal static List<ConfigDiagnostic> CheckNtfy(NtfyConfig? N, bool Required, string FileName) => CheckNtfy(N, Required, FileName, null);
+
+        internal static List<ConfigDiagnostic> CheckPushover(PushoverConfig? P, string FileName) => CheckPushover(P, FileName, null);
+
+        // Pushover.yaml (v0.7.1's PR 3, business-rules-settings §53): the form of its values, each by its own rule and whether
+        // Pushover is on or off (D71). A credential the file does not give is only a warning, since its environment
+        // variable may where the monitoring runs; the start, which knows the variable, refuses without it
+        // (PushoverCredentials). No connection, no credential's file opened, no variable read, and no message with a value
+        private static List<ConfigDiagnostic> CheckPushover(PushoverConfig? P, string FileName, Layout? Where)
+        {
+            var Out = new List<ConfigDiagnostic>();
+            void Add(ConfigCode Code, ConfigSeverity Severity, string? Key, string Message) =>
+                Out.Add(Make(Code, Severity, ConfigFileKind.Pushover, FileName, Key, null, Where, Message));
+            if (P == null)
+            {
+                Add(ConfigCode.Empty, ConfigSeverity.Warning, null, "The file has no settings: it is empty or contains only comments, so Pushover is off.");
+                return Out;
+            }
+            if (!P.Enabled)
+            {
+                Add(ConfigCode.PushoverDisabled, ConfigSeverity.Info, "enabled", "enabled is false: Campertron sends nothing to Pushover.");
+            }
+            foreach (PushoverCredential Credential in PushoverCredentials.All)
+            {
+                string Key = PushoverCredentials.Key(Credential);
+                string FileKey = PushoverCredentials.FileKey(Credential);
+                string Noun = PushoverCredentials.Noun(Credential);
+                string? Plain = PushoverCredentials.Plain(P, Credential);
+                bool FileWritten = PushoverCredentials.FileWritten(P, Credential);
+                if (!string.IsNullOrEmpty(Plain) && !PushoverCredentials.IsValid(Plain))
+                {
+                    Add(ConfigCode.PushoverCredentialInvalid, ConfigSeverity.Error, Key, Key + $" must be {PushoverCredentials.Length} letters and digits, as Pushover shows it.");
+                }
+                if (!FileWritten)
+                {
+                    if (string.IsNullOrEmpty(Plain))
+                    {
+                        Add(ConfigCode.PushoverCredentialMissing, ConfigSeverity.Warning, Key,
+                            "Pushover.yaml has neither " + Key + " nor " + FileKey + ": unless " + PushoverCredentials.Variable(Credential) + " is set where the monitoring runs, Pushover has no " + Noun + " and can't be used.");
+                    }
+                    continue;
+                }
+                string? FilePath = PushoverCredentials.FilePath(P, Credential);
+                if (string.IsNullOrWhiteSpace(FilePath))
+                {
+                    Add(ConfigCode.PushoverCredentialFilePathEmpty, ConfigSeverity.Error, FileKey,
+                        FileKey + " is empty: write the absolute path of the file that holds the " + Noun + ", or remove " + FileKey + ".");
+                }
+                else if (!Path.IsPathFullyQualified(FilePath))
+                {
+                    Add(ConfigCode.PushoverCredentialFilePathNotAbsolute, ConfigSeverity.Error, FileKey,
+                        FileKey + " is not an absolute path: Campertron reads the file only by its full path, never relative to another folder.");
+                }
+                else
+                {
+                    Add(ConfigCode.PushoverCredentialFileSet, ConfigSeverity.Info, FileKey,
+                        "The monitoring reads the " + Noun + " from the file named by " + FileKey + " when it starts; " + Key + " is not used.");
+                }
+                if (!string.IsNullOrEmpty(Plain))
+                {
+                    Add(ConfigCode.PushoverCredentialNotUsed, ConfigSeverity.Warning, Key,
+                        Key + " is not used, because " + FileKey + " is set: clear " + Key + ", so it is not also kept in Pushover.yaml as plain text.");
+                }
+            }
+            return Out;
+        }
 
         internal static List<ConfigDiagnostic> CheckWeb(WebConfig? W, string FileName) => CheckWeb(W, FileName, null);
 

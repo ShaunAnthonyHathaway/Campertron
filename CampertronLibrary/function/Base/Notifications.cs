@@ -4,11 +4,12 @@ using static ConsoleConfig;
 
 namespace CampertronLibrary.function.Base
 {
-    // the notification providers of the unattended monitoring (decision D67)
+    // the notification providers of the unattended monitoring (decision D67; Pushover since v0.7.1's PR 3, D202)
     internal enum NotificationProvider
     {
         Email,
-        Ntfy
+        Ntfy,
+        Pushover
     }
 
     // more than one provider failed in one check: each one's failure, in provider order. Its message is fixed text; the
@@ -28,13 +29,16 @@ namespace CampertronLibrary.function.Base
     }
 
     // The unattended monitoring and its providers (decision D67, business-rules §28): one definition for the start, the
-    // checks and the history. Since v0.7.1's PR 2 (D202) the providers are one ordered list, Senders (email, then ntfy), and
-    // the rules below are written once, for each of them.
-    // - The monitoring is outputTo: Email (email, plus ntfy when Ntfy.yaml enables it) or outputTo: Ntfy (ntfy only).
-    // - Email is enabled by outputTo: Email; ntfy by Ntfy.yaml's enabled: true in either monitoring mode. An enabled
-    //   provider must be usable: its settings and secret are checked at the start, which stops with one error and exit
-    //   code 1 otherwise; with outputTo: Ntfy and ntfy not enabled the start stops too (no provider). A provider is never
-    //   silently ignored, and nothing is sent to test it.
+    // checks and the history. Since v0.7.1's PR 2 (D202) the providers are one ordered list, Senders (email, ntfy, then
+    // Pushover), and the rules below are written once, for each of them.
+    // - The monitoring is outputTo: Email (email, plus ntfy when Ntfy.yaml enables it), outputTo: Ntfy (ntfy only) or, since
+    //   v0.7.1's PR 3, outputTo: Notifications (each provider whose own file has enabled: true). The first two never use
+    //   Pushover, whatever Pushover.yaml says.
+    // - Email is enabled by outputTo: Email, and with Notifications by Email.yaml's enabled: true; ntfy by Ntfy.yaml's in
+    //   every monitoring mode; Pushover by Pushover.yaml's with Notifications only. An enabled provider must be usable: its
+    //   settings and secret are checked at the start, which stops with one error and exit code 1 otherwise; with outputTo:
+    //   Ntfy and ntfy not enabled, or Notifications and nothing enabled, the start stops too (no provider). A provider is
+    //   never silently ignored, and nothing is sent to test it.
     // - One check, one result set: each search's stream (the same search, the same openings) goes to every enabled
     //   provider: email as before (one email per search, D57), ntfy for each search with an opening. A provider that fails
     //   is not tried again for the rest of that check; the other goes on. Openings are recorded in Camp.History once any
@@ -64,17 +68,46 @@ namespace CampertronLibrary.function.Base
     {
         internal static bool IsMonitoring(OutputType? OutputTo) => OutputTypes.IsMonitoring(OutputTo);
 
-        internal static bool EmailEnabled(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Email;
+        internal static bool EmailEnabled(CampertronInternalConfig? Config) => EmailRequired(Config)
+            || Config?.GeneralConfig?.OutputTo == OutputType.Notifications && Config.EmailConfig?.Enabled == true;
+
+        internal static bool EmailRequired(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Email;
 
         internal static bool NtfyEnabled(CampertronInternalConfig? Config) => IsMonitoring(Config?.GeneralConfig?.OutputTo) && Config?.NtfyConfig?.Enabled == true;
 
         // outputTo: Ntfy needs ntfy (Ntfy.yaml with enabled: true); outputTo: Email has email
         internal static bool NtfyRequired(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Ntfy;
 
-        // the mode's name in its messages: "email mode" (outputTo: Email, with or without ntfy) or "ntfy mode"
-        internal static string ModeName(CampertronInternalConfig? Config) => NtfyRequired(Config) ? "ntfy mode" : "email mode";
+        internal static bool PushoverEnabled(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Notifications && Config.PushoverConfig?.Enabled == true;
 
-        // the start line's output, a monitoring's providers: "Email", "Email and ntfy" or "Ntfy"
+        // the mode's name in its messages: "email mode" (outputTo: Email, with or without ntfy), "ntfy mode" or, with
+        // outputTo: Notifications, "the monitoring"
+        internal static string ModeName(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo switch
+        {
+            OutputType.Ntfy => "ntfy mode",
+            OutputType.Notifications => "the monitoring",
+            _ => "email mode"
+        };
+
+        // outputTo: Notifications with nothing turned on: the start's refusal. A search in the place of Pushover's settings
+        // (ConfigFiles.KindOf) is said, for its user may take the file for them
+        internal static List<string> NoProviderProblem(string? ConfigPath)
+        {
+            var Lines = new List<string>
+            {
+                "the monitoring can't start: " + ConfigValidation.NoProviderMessage,
+                ConfigValidation.NoProviderFix
+            };
+            if (ConfigPath != null && ConfigFiles.PushoverNameIsTaken(ConfigPath))
+            {
+                Lines.Add(ConfigValidation.PushoverNameTakenMessage);
+            }
+            Lines.Add("Nothing was searched or sent.");
+            return Lines;
+        }
+
+        // the start line's output, a monitoring's providers: "Email", "Email and ntfy" or "Ntfy", or with Notifications those
+        // that are on, such as "Email, ntfy and Pushover"
         internal static string OutputText(CampertronInternalConfig? Config)
         {
             string Text = Listed(Senders.Where(S => S.Used(Config)).Select(S => S.Name));
@@ -84,6 +117,8 @@ namespace CampertronLibrary.function.Base
         // publishes one ntfy message, or throws; replaceable so tests can record the messages and make a publish fail
         // without a network (the production publish is NtfyPublisher's)
         internal static Action<NtfyConfig, NtfyMessage> PublishNtfy { get; set; } = (Ntfy, Message) => NtfyPublisher.Publish(Ntfy, Message);
+        // the same for Pushover (PushoverPublisher's)
+        internal static Action<PushoverConfig, OpeningsMessage> PublishPushover { get; set; } = (Pushover, Message) => PushoverPublisher.Publish(Pushover, Message);
 
         // ---- the providers, in sending order ----
 
@@ -97,7 +132,7 @@ namespace CampertronLibrary.function.Base
                 One = "email",
                 Many = "emails",
                 Enabled = EmailEnabled,
-                Required = EmailEnabled,
+                Required = EmailRequired,
                 CheckSettings = Load.CheckEmailOutputSettings,
                 SecretProblem = Load.SmtpPasswordStartProblem,
                 SecretRefused = MonitoringStartProblem.SmtpPassword,
@@ -151,6 +186,32 @@ namespace CampertronLibrary.function.Base
                     : null,
                 SentEvent = MonitoringEventKind.NtfySent,
                 SentText = CampsiteConfig.NtfySentText
+            },
+            new NotificationSender
+            {
+                Provider = NotificationProvider.Pushover,
+                Name = "Pushover",
+                One = "Pushover notification",
+                Many = "Pushover notifications",
+                Enabled = PushoverEnabled,
+                //outputTo: Notifications needs no one provider, only that one is on (MonitoringService.StartRun)
+                Required = Config => false,
+                CheckSettings = Load.CheckPushoverOutputSettings,
+                SecretProblem = Load.PushoverCredentialStartProblem,
+                SecretRefused = MonitoringStartProblem.PushoverCredential,
+                KnownSecrets = Config => PushoverCredentials.KnownSecrets(Config?.PushoverConfig),
+                DropSecrets = Config => PushoverCredentials.Drop(Config.PushoverConfig),
+                //as ntfy: told only about openings
+                Notifies = Search => ConsoleResults.Openings(Search) > 0,
+                Prepare = (Config, Search, Now) => PushoverMessages.Build(Search) is OpeningsMessage Message
+                    ? () =>
+                    {
+                        PublishPushover(Config.PushoverConfig!, Message);
+                        return (ConsoleResults.SearchName(Search), Message.Openings);
+                    }
+                    : null,
+                SentEvent = MonitoringEventKind.PushoverSent,
+                SentText = CampsiteConfig.PushoverSentText
             }
         };
 
@@ -171,7 +232,8 @@ namespace CampertronLibrary.function.Base
 
         // ---- a check's notifications ----
 
-        // how many messages a check that has news sends: one email per search, one ntfy message per search with an opening
+        // how many messages a check that has news sends: one email per search, one ntfy or Pushover message per search with an
+        // opening
         internal static NotificationCounts Planned(CampertronInternalConfig Config, IEnumerable<ConsoleConfigItem> Searches)
         {
             List<ConsoleConfigItem> All = Searches.ToList();

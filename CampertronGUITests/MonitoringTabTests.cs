@@ -252,7 +252,7 @@ namespace CampertronGUITests
             Ended(ViewModel);
             Tab.Update();
             Settle(Window);
-            Assert.That(Tab.StartRefusedText, Is.EqualTo("the monitoring is not turned on: Output in General.yaml is not Email or Ntfy."));
+            Assert.That(Tab.StartRefusedText, Is.EqualTo("the monitoring is not turned on: Output in General.yaml is not Email, Ntfy or Notifications."));
             Assert.That(SeverityOf(InTab<TextBlock>(Window, "MonitoringStartRefusedText")), Is.EqualTo("Info"));
             Assert.That(Prepared, Is.Zero, "nothing prepared without a monitoring");
             Window.Close();

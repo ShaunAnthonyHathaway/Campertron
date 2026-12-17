@@ -118,7 +118,7 @@ namespace CampertronLibrary.function.Transfer.Apply
         internal TransferOutputToDecision Decision { get; }
         // the readiness checks' own findings that excluded the change
         internal IReadOnlyList<ConfigDiagnostic> Findings { get; }
-        // what the same checks find for the resulting outputTo when it is this computer's and is Email or Ntfy: a warning, as
+        // what the same checks find for the resulting outputTo when it is this computer's and monitors: a warning, as
         // the editors warn about a saved outputTo (D73); never a reason the import is refused
         internal IReadOnlyList<ConfigDiagnostic> ResultFindings { get; }
         internal IReadOnlyList<string> Words
@@ -301,6 +301,7 @@ namespace CampertronLibrary.function.Transfer.Apply
         private const string LastRefreshKey = "lastRidbDataRefresh";
         private const string OutputToKey = "outputTo";
         private const string TopicKey = "topic";
+        private const string EnabledKey = TransferFormat.EmailEnabledKey;
         // their values are never shown in a preview's lines
         private static readonly HashSet<string> MaskedKeys = new(StringComparer.Ordinal) { LastRefreshKey, SmtpPassword.EmailYamlKey, SmtpPassword.FileKey, NtfyToken.FileKey, TopicKey };
 
@@ -602,6 +603,12 @@ namespace CampertronLibrary.function.Transfer.Apply
             {
                 object? PasswordFile = NewPasswordFile ?? (EmailModel?.SmtpPasswordFileWritten == true ? EmailModel.SmtpPasswordFile ?? string.Empty : null);
                 var Wanted = new List<(string, object?)> { (SmtpPassword.EmailYamlKey, EmailModel?.SmtpPassword), (SmtpPassword.FileKey, PasswordFile) };
+                // email's own switch (v0.7.1's PR 3), which format 1 does not carry: an import never turns email off with it
+                if (EmailModel?.Enabled == true)
+                {
+                    Wanted.Add((EnabledKey, true));
+                    Kept.Add((ConfigFiles.EmailFileName, EnabledKey));
+                }
                 EmailText = WithReceiverValues<EmailConfig>(EmailEntry, Wanted, Refusals);
                 EmailExpected.AddRange(Wanted);
                 if (EmailModel?.SmtpPassword != null)
@@ -648,7 +655,6 @@ namespace CampertronLibrary.function.Transfer.Apply
             var Candidate = new ConfigCandidate(GateFiles);
             List<ConfigDiagnostic> Gate(OutputType Output) =>
                 ConfigValidation.MonitoringStartErrors(Folder, Output, Now, Candidate).Concat(ConfigValidation.MonitoringSearchErrors(Folder, Output, null, Place, Candidate)).ToList();
-            static bool Monitors(OutputType? Output) => Output == OutputType.Email || Output == OutputType.Ntfy;
             TransferOutputToDecision OutputDecision;
             OutputType? ResultOutput;
             List<ConfigDiagnostic> GateFindings = new List<ConfigDiagnostic>();
@@ -662,7 +668,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                 OutputDecision = TransferOutputToDecision.Unchanged;
                 ResultOutput = ReceiverOutput;
             }
-            else if (!Monitors(PackageOutput) || (GateFindings = Gate(PackageOutput.Value)).Count == 0)
+            else if (!OutputTypes.IsMonitoring(PackageOutput) || (GateFindings = Gate(PackageOutput.Value)).Count == 0)
             {
                 OutputDecision = TransferOutputToDecision.Accepted;
                 ResultOutput = PackageOutput;
@@ -677,9 +683,9 @@ namespace CampertronLibrary.function.Transfer.Apply
                 GeneralExpected.AddRange(Wanted);
                 Kept.Add((ConfigFiles.GeneralFileName, OutputToKey));
             }
-            // this computer's outputTo, kept (unchanged, not carried, or after an excluded change), when it is Email or Ntfy: what
+            // this computer's outputTo, kept (unchanged, not carried, or after an excluded change), when it monitors: what
             // the same checks find on the candidate is a warning
-            List<ConfigDiagnostic> ResultFindings = OutputDecision != TransferOutputToDecision.Accepted && Monitors(ResultOutput) ? Gate(ResultOutput!.Value) : new List<ConfigDiagnostic>();
+            List<ConfigDiagnostic> ResultFindings = OutputDecision != TransferOutputToDecision.Accepted && OutputTypes.IsMonitoring(ResultOutput) ? Gate(ResultOutput!.Value) : new List<ConfigDiagnostic>();
             Revision.Append("output ").Append(OutputDecision).Append(' ').Append(ResultOutput?.ToString() ?? "unknown").Append('\n');
 
             // the candidate's writes, each validated as an editor's Save validates it, with the resulting outputTo
@@ -907,7 +913,8 @@ namespace CampertronLibrary.function.Transfer.Apply
         {
             T? Model = Load<T>(Entry.Text, out bool Refused);
             T? Intended = Load<T>(Entry.Text, out _);
-            if (Model == null || Intended == null || Refused)
+            // a setting format 1 does not carry is refused as Campertron until v0.7.0 refuses it: as one it can't read
+            if (Model == null || Intended == null || Refused || TransferFormat.NotInFormatOne(Entry.Kind, Entry.Text) != null)
             {
                 Refusals.Add(TransferImportWording.Preview(TransferImportProblem.PackageFileUnloadable, Entry.Name));
                 return null;

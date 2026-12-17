@@ -86,7 +86,8 @@ namespace CampertronLibrary.function.Base
         internal static string FrameworkText => RuntimeInformation.FrameworkDescription + " (" + RuntimeInformation.ProcessArchitecture + ")";
 
         // The number of search files: the console's discovery (ConfigFiles, one rule for every caller). Only names are
-        // listed; no file is opened. 0 when the folder can't be listed, as View Config showed it before D60.
+        // listed; no file is opened but a Pushover.yaml, to see whether it is a search (ConfigFiles.KindOf). 0 when the
+        // folder can't be listed, as View Config showed it before D60.
         internal static int SearchFileCount(string? ConfigPath)
         {
             try

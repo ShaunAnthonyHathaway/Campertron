@@ -624,9 +624,9 @@ namespace CampertronLibrary.function.Forms
 
         // The settings as the console's start reads them (Load.GetConfig), without creating a file: General.yaml (none: no
         // monitoring is turned on, which the service's start says), then for a monitoring Email.yaml (required for outputTo:
-        // Email) and Ntfy.yaml when they exist, by the bounded loader; then the campground data as every start prepares it,
-        // without the automatic refresh. Refused: the start's words when it can't go on; a file that can't be read throws
-        // (StartFailed's words)
+        // Email) and Ntfy.yaml, for Notifications also Pushover.yaml, when they exist, by the bounded loader; then the
+        // campground data as every start prepares it, without the automatic refresh. Refused: the start's words when it can't
+        // go on; a file that can't be read throws (StartFailed's words)
         private void LoadSettings(CampertronInternalConfig Config, out IReadOnlyList<string>? Refused, out MonitoringHostLine? RefusedLine)
         {
             Refused = null;
@@ -639,13 +639,17 @@ namespace CampertronLibrary.function.Forms
             }
             string Mode = Notifications.ModeName(Config);
             Config.EmailConfig = Yaml.EmailConfigGetExisting(Folder);
-            if (Config.EmailConfig == null && Notifications.EmailEnabled(Config))
+            if (Config.EmailConfig == null && Notifications.EmailRequired(Config))
             {
                 Refused = MonitoringWording.EmailMissing(Mode, _Options.Words);
                 RefusedLine = MonitoringWording.EmailMissingLine;
                 return;
             }
             Config.NtfyConfig = Yaml.NtfyConfigGetConfig(Folder);
+            if (Config.GeneralConfig!.OutputTo == OutputType.Notifications)
+            {
+                Config.PushoverConfig = Yaml.PushoverConfigGetConfig(Folder);
+            }
             if (_Options.CachePath == null || !Path.IsPathFullyQualified(_Options.CachePath))
             {
                 Refused = MonitoringWording.NoCacheFolder(Mode, _Options.Words);
@@ -745,7 +749,7 @@ namespace CampertronLibrary.function.Forms
                         Update(Check => Check with { Delivered = true });
                         break;
                     default:
-                        //a provider's sent notification (EmailSent, NtfySent)
+                        //a provider's sent notification (EmailSent, NtfySent, PushoverSent)
                         if (Notifications.AnnouncedBy(Event.Kind) is NotificationSender Sender)
                         {
                             Update(Check => Check with { Sent = Check.Sent.With(Sender.Provider, Check.Sent[Sender.Provider] + 1) });

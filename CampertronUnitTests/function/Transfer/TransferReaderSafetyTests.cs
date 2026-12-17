@@ -210,7 +210,8 @@ namespace CampertronUnitTests.function.Transfer
                 }
                 Failure ??= Try(() => TransferWording.Entry(Each, "Trip.yaml")) ?? Try(() => TransferWording.Secret(Each, TransferSecretKind.NtfyTopic))
                     ?? Try(() => TransferWording.Passphrase(Each)) ?? Try(() => TransferWording.ExportFile(Each, "Trip.yaml"))
-                    ?? Try(() => TransferWording.ExportSecret(Each, TransferSecretKind.SmtpPassword, "it is a folder")) ?? Try(() => TransferWording.Export(Each));
+                    ?? Try(() => TransferWording.ExportSecret(Each, TransferSecretKind.SmtpPassword, "it is a folder")) ?? Try(() => TransferWording.Export(Each))
+                    ?? (Each == TransferProblem.ExportFileNotCarried ? TransferWording.ExportNotCarried("General.yaml", "the Output Notifications") : null);
                 Assert.That(Failure, Is.Not.Null, $"{Each} has no sentence");
                 Assert.That(Failure!.Message, Does.Not.Contain(Path_).And.Not.Contain(Path.GetTempPath()).And.Not.Contain("{").And.Not.Contain("Exception"));
                 AssertNoCanary(Each.ToString(), Failure.Message, Failure.ToString());

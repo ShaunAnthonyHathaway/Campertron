@@ -22,18 +22,21 @@ namespace CampertronLibrary.function.Base
     }
 
     // The test notification of decisions D86 and D88 (v0.3.0's PR 5; business-rules-settings §32): on the user's action in
-    // the desktop GUI or the web UI, one test message to the settings as Email.yaml or Ntfy.yaml is saved, through the same
+    // the desktop GUI or the web UI, one test message to the settings as Email.yaml, Ntfy.yaml or (since v0.7.1's PR 3, in no
+    // interface before PR 4) Pushover.yaml is saved, through the same
     // loader, the same validation, the same secret source and the same transport the unattended monitoring uses:
     //  - the file is read by the bounded loader and never created (a missing file is said, never written);
     //  - the settings are judged by the monitoring start's own check of the file (ConfigValidation's TestEmailErrors and
-    //    TestNtfyErrors: ThrowIfEmailOutputRefused's and ThrowIfNtfyOutputRefused's errors; a test needs no outputTo and,
-    //    for ntfy, not Enabled);
-    //  - the SMTP password or ntfy's token is resolved now, by SmtpPassword.ResolveOnce and NtfyToken.ResolveOnce, the
-    //    functions email and ntfy mode's start call, with their precedence and no fallback (D66, D67): the file the setting
-    //    names, then the environment variable, then (for email) smtpPassword. It is read only here, for this one send, and
-    //    its references are dropped when the send ends: never shown, logged, cached, put into a form or written;
+    //    TestNtfyErrors: ThrowIfEmailOutputRefused's and ThrowIfNtfyOutputRefused's errors; PushoverErrors:
+    //    ThrowIfPushoverOutputRefused's; a test needs no outputTo and, for ntfy and Pushover, not Enabled);
+    //  - the SMTP password, ntfy's token or Pushover's two credentials are resolved now, by SmtpPassword.ResolveOnce,
+    //    NtfyToken.ResolveOnce and PushoverCredentials.ResolveOnce, the functions the monitoring's start calls, with their
+    //    precedence and no fallback (D66, D67): the file the setting names, then the environment variable, then (for
+    //    email) smtpPassword. It is read only here, for this one send, and its references are dropped when the send ends:
+    //    never shown, logged, cached, put into a form or written;
     //  - the email goes through CampsiteConfig.SendResultsEmail (SmtpClient, as every results email) and the ntfy message
-    //    through NtfyPublisher.Publish (a JSON POST to the server's root, no redirect, bearer token only).
+    //    through NtfyPublisher.Publish (a JSON POST to the server's root, no redirect, bearer token only), Pushover's through
+    //    PushoverPublisher.Publish.
     // A test searches nothing, writes no file, never touches Camp.History, the monitoring lock or a MonitoringService, and a
     // failure is a result, never an exception the caller has to catch. The words are fixed: never the password, the token,
     // the topic, a path, an address, or an answer of the SMTP or ntfy server (a server's text is not repeated).
@@ -240,6 +243,75 @@ namespace CampertronLibrary.function.Base
                 {
                     Ntfy.ResolvedToken = null;
                 }
+            }
+        }
+
+        // ---- Pushover ----
+
+        // Sends one test notification with Pushover.yaml as it is saved in ConfigPath, whether enabled is on or off; as
+        // SendNtfy
+        internal static TestNotificationResult SendPushover(string ConfigPath, Func<DateTime> Now, CancellationToken Cancel = default)
+        {
+            const string Cant = "the test notification can't be sent: ";
+            if (ConfigFiles.PushoverNameIsTaken(ConfigPath))
+            {
+                return Failed(Cant + ConfigValidation.PushoverNameTakenMessage);
+            }
+            string FilePath = Path.Join(ConfigPath, ConfigFiles.PushoverFileName);
+            if (!File.Exists(FilePath))
+            {
+                return Failed(Cant + ConfigFiles.PushoverFileName + " does not exist yet.", "Enter the application token and the user key, and save it first.");
+            }
+            PushoverConfig? Pushover;
+            try
+            {
+                Pushover = Yaml.LoadSettingsFile<PushoverConfig>(FilePath);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return Failed(Cant + ConfigFiles.PushoverFileName + " can't be read.", "Fix it first.");
+            }
+            if (Pushover == null)
+            {
+                return Failed(Cant + ConfigFiles.PushoverFileName + " has no settings.", "Enter the application token and the user key, and save it first.");
+            }
+            return SendPushover(Pushover, Now, Cancel);
+        }
+
+        // the test with the settings the file holds; when it returns they hold neither credential any more
+        internal static TestNotificationResult SendPushover(PushoverConfig Pushover, Func<DateTime> Now, CancellationToken Cancel)
+        {
+            const string Cant = "the test notification can't be sent: ";
+            try
+            {
+                List<ConfigDiagnostic> Errors = ConfigValidation.PushoverErrors(Pushover);
+                if (Errors.Count > 0)
+                {
+                    return Failed(Cant + string.Join(" ", Errors.Select(D => D.Message).Distinct()), "Fix and save " + ConfigFiles.PushoverFileName + " first.");
+                }
+                //both credentials from their configured sources, now, by the monitoring's own function (no fallback)
+                if (PushoverCredentials.Problem(Pushover) is PushoverCredentialResult Unusable)
+                {
+                    List<string> Lines = PushoverCredentials.Describe(Unusable);
+                    return Failed(Cant + Lines[0], Lines.Skip(1).ToArray());
+                }
+                try
+                {
+                    PushoverPublisher.Publish(Pushover, new OpeningsMessage(NtfyTitle, NtfyBody, null, 0), Cancel);
+                }
+                catch (PushoverException Failure)
+                {
+                    List<string> Lines = PushoverPublisher.Describe(Failure.Failure, Failure.Status, Failure.TimeoutSeconds, Failure.ExceptionType,
+                        EndsTheProcess: false, Again: "select " + NtfyAction + " again");
+                    return Failed("the test notification could not be sent: " + Lines[0].Substring(Lines[0].IndexOf(": ", StringComparison.Ordinal) + 2), Lines.Skip(1).ToArray());
+                }
+                return new TestNotificationResult(true, "Info: Pushover accepted the test notification at " + Now().ToString("HH:mm", CultureInfo.InvariantCulture)
+                    + ". It shows on every active device of the user or group. If it does not arrive, check the user key and the devices at Pushover.");
+            }
+            finally
+            {
+                //the credentials' references end with the send
+                PushoverCredentials.Drop(Pushover);
             }
         }
 

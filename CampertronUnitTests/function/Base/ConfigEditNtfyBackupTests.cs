@@ -302,10 +302,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheBackupSecret_IsEachFilesOwn_AndTheOtherFilesKeepTheirExactBackups()
         {
-            Assert.That(new ConfigEditSession<EmailConfig>(Folder, () => Now).BackupSecretKey, Is.EqualTo("smtpPassword"));
-            Assert.That(OpenNtfy().BackupSecretKey, Is.EqualTo("topic"));
-            Assert.That(new ConfigEditSession<GeneralConfig>(Folder, () => Now).BackupSecretKey, Is.Null);
-            Assert.That(new ConfigEditSession<WebConfig>(Folder, () => Now).BackupSecretKey, Is.Null);
+            Assert.That(new ConfigEditSession<EmailConfig>(Folder, () => Now).BackupSecretKeys, Is.EqualTo(new[] { "smtpPassword" }));
+            Assert.That(OpenNtfy().BackupSecretKeys, Is.EqualTo(new[] { "topic" }));
+            Assert.That(new ConfigEditSession<GeneralConfig>(Folder, () => Now).BackupSecretKeys, Is.Empty);
+            Assert.That(new ConfigEditSession<WebConfig>(Folder, () => Now).BackupSecretKeys, Is.Empty);
 
             //a General.yaml and a Web.yaml save keep the exact bytes, whatever text they hold
             string GeneralText = "# the topic " + Topic + " in a comment\noutputTo: Console\nrefreshRidbDataDayInterval: 30\nlastRidbDataRefresh: 2026-01-01T00:00:00.0000000Z\nautoRefresh: false\n";
@@ -324,7 +324,7 @@ namespace CampertronUnitTests.function.Base
             string SearchText = "displayName: " + Topic + "\nautoRun: false\ncampgroundID: '232445'\ntotalHumans: 2\nsearchBy: StartEndDate\nsearchValue: 0\nsearchValueDates:\n- 2027-05-03\n- 2027-05-16\nconsecutiveDays: 1\n";
             Write(Path.Join(Folder, "Trip.yaml"), SearchText);
             var S = new ConfigEditSession<CampertronConfig>(Folder, "Trip.yaml", () => Now, null);
-            Assert.That(S.BackupSecretKey, Is.Null);
+            Assert.That(S.BackupSecretKeys, Is.Empty);
             S.Set("displayName", "Another name");
             Assert.That(S.Save().Message, Is.EqualTo("Saved Trip.yaml. The previous version is in Trip.yaml.bak."));
             Assert.That(Text(Path.Join(Folder, "Trip.yaml.bak")), Is.EqualTo(SearchText));

@@ -26,8 +26,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheNoArgumentMenu_KeepsItsRefusals_WordForWord()
         {
-            Assert.That(Menu.StartProblem(true, true), Is.EqualTo("Unsupported output type in container. The container sends results by email or ntfy only: set outputTo: Email or Ntfy in /config/General.yaml."));
-            Assert.That(Menu.StartProblem(false, false), Is.EqualTo("the Campertron menu needs an interactive terminal. For unattended use, set outputTo: Email or Ntfy in General.yaml."));
+            Assert.That(Menu.StartProblem(true, true), Is.EqualTo("Unsupported output type in container. The container sends results by email, ntfy or Pushover only: set outputTo: Email, Ntfy or Notifications in /config/General.yaml."));
+            Assert.That(Menu.StartProblem(false, false), Is.EqualTo("the Campertron menu needs an interactive terminal. For unattended use, set outputTo: Email, Ntfy or Notifications in General.yaml."));
             Assert.That(Menu.StartProblem(false, true), Is.Null);
         }
 

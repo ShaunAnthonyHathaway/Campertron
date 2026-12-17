@@ -159,7 +159,7 @@ namespace CampertronLibrary.function.Transfer.Apply
 
         internal const string NtfyIncomplete = "ntfy stays incomplete after the import: Ntfy.yaml has no topic, so nothing is published to ntfy until you enter one.";
 
-        internal static string OutputToResult(OutputType Output) => Output == OutputType.Email || Output == OutputType.Ntfy
+        internal static string OutputToResult(OutputType Output) => OutputTypes.IsMonitoring(Output)
             ? $"Output will be {Output}. With it, CampertronConsole --monitor, --classic or started without a terminal, a container that starts it so, and the web UI at its start monitor by themselves; the desktop app and the interactive console monitor only after you select Start."
             : $"Output will be {Output}. With it, no start of Campertron monitors.";
 

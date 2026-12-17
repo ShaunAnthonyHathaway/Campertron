@@ -346,8 +346,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void AContainerOrAStartWithoutATerminal_PointsToEmailOrNtfy()
         {
-            Assert.That(Menu.StartProblem(true, true), Is.EqualTo("Unsupported output type in container. The container sends results by email or ntfy only: set outputTo: Email or Ntfy in /config/General.yaml."));
-            Assert.That(Menu.StartProblem(false, false), Is.EqualTo("the Campertron menu needs an interactive terminal. For unattended use, set outputTo: Email or Ntfy in General.yaml."));
+            Assert.That(Menu.StartProblem(true, true), Is.EqualTo("Unsupported output type in container. The container sends results by email, ntfy or Pushover only: set outputTo: Email, Ntfy or Notifications in /config/General.yaml."));
+            Assert.That(Menu.StartProblem(false, false), Is.EqualTo("the Campertron menu needs an interactive terminal. For unattended use, set outputTo: Email, Ntfy or Notifications in General.yaml."));
         }
 
         // ---- starts that are not the monitoring never read Ntfy.yaml ----
@@ -369,6 +369,39 @@ namespace CampertronUnitTests.function.Base
                 CampertronInternalConfig Config = Load.GetConfig();
                 Assert.That(Config.NtfyConfig, Is.Null, "a broken Ntfy.yaml does not stop the console's Search");
                 Load.LocalApplicationDataLookup = Original;
+            }
+            finally
+            {
+                Load.LocalApplicationDataLookup = Original;
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            }
+        }
+
+        // Pushover.yaml is read for outputTo: Notifications only: a broken one stops none of the older outputs (D203)
+        [TestCase(OutputType.Email, false)]
+        [TestCase(OutputType.Ntfy, false)]
+        [TestCase(OutputType.Console, false)]
+        [TestCase(OutputType.Notifications, true)]
+        public void PushoverYaml_IsReadForNotificationsOnly(OutputType Output, bool Reads)
+        {
+            string Data = Path.Join(Root, "data");
+            Directory.CreateDirectory(Path.Join(Data, "CampertronConfig"));
+            File.WriteAllText(Path.Join(Data, "CampertronConfig", "General.yaml"), "outputTo: " + Output + "\nrefreshRidbDataDayInterval: 30\nlastRidbDataRefresh: 2026-11-20T00:00:00Z\nautoRefresh: false\n");
+            File.WriteAllText(Path.Join(Data, "CampertronConfig", "Pushover.yaml"), "enabled: " + Topic + "\n");
+            File.Copy(Path.Join(Load.GetConfig().ConfigPath!, "RecreationDotOrg.db"), Path.Join(Data, "CampertronConfig", "RecreationDotOrg.db"));
+            Func<string> Original = Load.LocalApplicationDataLookup;
+            try
+            {
+                Load.LocalApplicationDataLookup = () => Data;
+                if (Reads)
+                {
+                    Exception Failure = Assert.Catch(() => Load.GetConfig())!;
+                    Assert.That(ConsoleUi.DescribeFailure(Failure)[0], Does.StartWith("Pushover.yaml could not be read: ").And.Not.Contain(Topic));
+                }
+                else
+                {
+                    Assert.That(Load.GetConfig().PushoverConfig, Is.Null);
+                }
             }
             finally
             {

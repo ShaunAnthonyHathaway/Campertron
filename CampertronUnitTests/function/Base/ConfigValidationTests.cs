@@ -114,14 +114,14 @@ namespace CampertronUnitTests.function.Base
         public void AnInvalidOutputTo_IsAnError_AndAnUndefinedNumberIsRefusedAtStart()
         {
             ConfigDiagnostic Word = ConfigValidation.ValidateGeneral("outputTo: Emial\n", Now).Single();
-            Assert.That((Word.Code, Word.Key, Word.Message), Is.EqualTo((ConfigCode.InvalidChoice, "outputTo", "outputTo must be one of Console, Email, HtmlFile or Ntfy.")));
+            Assert.That((Word.Code, Word.Key, Word.Message), Is.EqualTo((ConfigCode.InvalidChoice, "outputTo", "outputTo must be one of Console, Email, HtmlFile, Ntfy or Notifications.")));
             Assert.That(Found(ConfigValidation.ValidateGeneral("outputTo: 7\n", Now)), Is.EqualTo(new[] { (ConfigCode.InvalidChoice, ConfigSeverity.Error, (string?)"outputTo") }));
             Assert.That(ConfigValidation.ValidateGeneral("outputTo: 1\n", Now), Is.Empty, "a defined number still loads (Email)");
 
             Write("General.yaml", "outputTo: 7\n");
             Exception Refused = Catch(() => Yaml.GeneralConfigGetConfig(Root));
             Assert.That(Refused, Is.TypeOf<ConfigValidationException>());
-            Assert.That(ConsoleUi.DescribeFailure(Refused)[0], Is.EqualTo("General.yaml could not be used: outputTo must be one of Console, Email, HtmlFile or Ntfy."));
+            Assert.That(ConsoleUi.DescribeFailure(Refused)[0], Is.EqualTo("General.yaml could not be used: outputTo must be one of Console, Email, HtmlFile, Ntfy or Notifications."));
         }
 
         [TestCase(".nan")]
@@ -486,6 +486,8 @@ namespace CampertronUnitTests.function.Base
                 "PasswordFilePathEmpty", "PasswordFilePathNotAbsolute", "PasswordFileSet", "PasswordNotUsed",
                 "NtfyDisabled", "NtfyServerMissing", "NtfyServerInvalid", "NtfyServerNotHttps", "NtfyTopicMissing", "NtfyTopicInvalid", "NtfyTagInvalid", "NtfyTagsTooLong",
                 "NtfyTimeoutOutOfRange", "NtfyTokenFilePathEmpty", "NtfyTokenFilePathNotAbsolute", "NtfyTokenFileSet", "NtfyTagEmpty",
+                "PushoverDisabled", "PushoverCredentialMissing", "PushoverCredentialInvalid", "PushoverCredentialFilePathEmpty", "PushoverCredentialFilePathNotAbsolute", "PushoverCredentialFileSet",
+                "PushoverCredentialNotUsed", "NoProviderEnabled",
                 "WebHostEmpty", "WebHostInvalid", "WebProxyEmpty", "WebProxyInvalid",
                 "SearchDisabled", "DisplayNameMissing", "CampgroundIdMissing", "CampgroundIdNotNumeric", "TotalHumansMissing", "SearchValueNegative", "SearchValueZero",
                 "SearchWindowOutOfRange", "SearchBeyondTwelveMonths", "SearchDatesMissing", "SearchDatesTooFew", "SearchDatesExtra", "DateInvalid", "DateNotIso",

@@ -346,7 +346,13 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             if (!Notifications.IsMonitoring(Config.GeneralConfig?.OutputTo))
             {
                 return new MonitoringStartResult(MonitoringStartProblem.NotMonitoring,
-                    new[] { "the monitoring is not turned on: Output in General.yaml is not Email or Ntfy." }, null);
+                    new[] { "the monitoring is not turned on: Output in General.yaml is not Email, Ntfy or Notifications." }, null);
+            }
+            //outputTo: Notifications uses what is turned on, so nothing turned on is nobody to notify (v0.7.1's PR 3): refused
+            //before anything is searched, as every start that could not send. Email and Ntfy each need their own provider
+            if (!Notifications.Senders.Any(S => S.Used(Config)))
+            {
+                return new MonitoringStartResult(MonitoringStartProblem.NoProvider, Notifications.NoProviderProblem(Config.ConfigPath), null);
             }
             //Email.yaml must hold what sending needs before anything is searched (TD-51, D41): the sample's empty server
             //and addresses used to fail only at the first send, after a whole search. Ntfy.yaml likewise when ntfy is
@@ -360,7 +366,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             //smtpPasswordFile names, else CAMPERTRON_EMAIL_PASSWORD, else smtpPassword. A source that is configured but
             //can't be used stops the start, as D64's gate does: never a sign-in with another password. Then ntfy's access
             //token likewise (D67): tokenFile, else CAMPERTRON_NTFY_TOKEN, else none; never a publish without the token when
-            //its source can't be used
+            //its source can't be used; then Pushover's two credentials (v0.7.1's PR 3)
             foreach (NotificationSender Sender in Notifications.Senders.Where(S => S.Enabled(Config)))
             {
                 if (Sender.SecretProblem(Config) is List<string> SecretProblem)

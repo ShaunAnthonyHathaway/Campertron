@@ -140,6 +140,59 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Offer.SecretNote(TransferSecretKind.NtfyToken, Everything())!.Problem, Is.EqualTo(TransferProblem.ExportSecretNotConfigured), "no token source");
         }
 
+        // ---- what v0.7.1 adds and format 1 does not carry (v0.7.1's PR 3; the format that does is PR 5's) ----
+
+        private const string PushoverKey = "CANARYpushoverkey0123456789abc", PushoverFile = "enabled: true\nappToken: " + PushoverKey + "\nuserKey: " + PushoverKey + "\n";
+
+        // Pushover's settings are named beside what can't be offered, never offered and never left out without a word; what
+        // is exported beside them is as without them
+        [Test]
+        public void PushoversSettings_AreNamedAsNotExported_AndNeverInAPackage()
+        {
+            Settings();
+            TransferExportResult Without = Export(Everything());
+            Write("Pushover.yaml", PushoverFile);
+            Freeze();
+            TransferExportOffer Offer = TransferExport.Offer(Folder);
+            Assert.That(Offer.Searches, Is.EqualTo(new[] { "Other trip.yaml", "Trip.yaml" }));
+            Assert.That(Offer.SearchesNotOffered, Is.EqualTo(new[] { "Pushover.yaml" }));
+            Assert.That(CampertronLibrary.function.Transfer.Flow.TransferFlowWording.SearchNotOffered("Pushover.yaml"),
+                Is.EqualTo("Pushover.yaml can't be exported: a settings package does not carry Pushover's settings yet, nor a search file with their name."));
+            TransferExportResult With = Export(Everything());
+            Assert.That(With.Package, Is.EqualTo(Without.Package));
+            Assert.That(Encoding.UTF8.GetString(With.Package!), Does.Not.Contain(PushoverKey).And.Not.Contain("ushover"));
+            Assert.That(Export(new TransferExportSelection { Searches = new[] { "Pushover.yaml" } }).Failure, Is.Not.Null, "nor when it is asked for");
+        }
+
+        // a search of that name: an import would put it in the settings' place
+        [Test]
+        public void ASearchNamedPushoverYaml_IsNamedOnceAsNotExported()
+        {
+            Settings();
+            Write("Pushover.yaml", SearchText);
+            Freeze();
+            TransferExportOffer Offer = TransferExport.Offer(Folder);
+            Assert.That(Offer.Searches, Is.EqualTo(new[] { "Other trip.yaml", "Trip.yaml" }));
+            Assert.That(Offer.SearchesNotOffered, Is.EqualTo(new[] { "Pushover.yaml" }));
+            Assert.That(Export(new TransferExportSelection { Searches = new[] { "Pushover.yaml" } }).Failure, Is.Not.Null);
+        }
+
+        [TestCase("General.yaml", "outputTo: Notifications\nautoRefresh: false\n", "General.yaml can't be exported yet: a settings package does not carry the Output Notifications.")]
+        [TestCase("General.yaml", "outputTo: 5\nautoRefresh: false\n", "General.yaml can't be exported yet: a settings package does not carry the Output Notifications.")]
+        [TestCase("Email.yaml", "smtpServer: mail.example.com\nenabled: true\n", "Email.yaml can't be exported yet: a settings package does not carry email's own Enabled setting.")]
+        [TestCase("Email.yaml", "smtpServer: mail.example.com\nenabled: false\n", "Email.yaml can't be exported yet: a settings package does not carry email's own Enabled setting.")]
+        public void ASettingThatFormatOneDoesNotCarry_StopsTheExportOfItsFile_AndSaysSo(string Name, string Text, string Words)
+        {
+            Settings();
+            Write(Name, Text);
+            Freeze();
+            TransferExportResult Result = Export(Everything());
+            Assert.That((Result.Failure!.Problem, Result.Failure.Message, Result.Package), Is.EqualTo((TransferProblem.ExportFileNotCarried, Words, (byte[]?)null)));
+            // without that file the rest is exported
+            var Rest = new TransferExportSelection { General = Name != "General.yaml", Email = Name != "Email.yaml", Ntfy = true, Searches = new[] { "Trip.yaml" } };
+            Assert.That(ReadBack(Export(Rest)).Entries.Select(E => E.Name), Does.Not.Contain(Name).And.Contain("Ntfy.yaml").And.Contain("Trip.yaml"));
+        }
+
         [Test]
         public void AnEmptyOrMissingFolder_OffersNothing()
         {
