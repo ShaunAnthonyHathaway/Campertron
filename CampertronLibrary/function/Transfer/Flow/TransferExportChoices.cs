@@ -33,7 +33,7 @@ namespace CampertronLibrary.function.Transfer.Flow
             }
         }
 
-        internal static readonly IReadOnlyList<TransferEntryKind> SettingsKinds = new[] { TransferEntryKind.General, TransferEntryKind.Email, TransferEntryKind.Ntfy };
+        internal static readonly IReadOnlyList<TransferEntryKind> SettingsKinds = new[] { TransferEntryKind.General, TransferEntryKind.Email, TransferEntryKind.Ntfy, TransferEntryKind.Pushover };
 
         // the settings files the folder has, in the package's order
         internal IReadOnlyList<TransferEntryKind> Files => SettingsKinds.Where(Offer.Has).ToList();
@@ -42,6 +42,10 @@ namespace CampertronLibrary.function.Transfer.Flow
         // the listed search files whose names the name rules refuse: never offered, said by name
         internal IReadOnlyList<string> SearchesNotOffered => Offer.SearchesNotOffered;
         internal static IReadOnlyList<TransferSecretKind> Secrets { get; } = Enum.GetValues<TransferSecretKind>();
+        // the secrets an interface lists: Pushover's two only where the folder has Pushover's settings, so a folder without
+        // them shows what it always showed
+        internal IReadOnlyList<TransferSecretKind> SecretsListed =>
+            Secrets.Where(Secret => TransferFormat.OwnerOf(Secret) != TransferEntryKind.Pushover || Offer.Has(TransferEntryKind.Pushover)).ToList();
 
         internal bool HasAnything => Files.Count > 0 || Searches.Count > 0;
 
@@ -115,6 +119,9 @@ namespace CampertronLibrary.function.Transfer.Flow
             return null;
         }
 
+        // what to say before an export or a send of these choices that only a newer Campertron reads (format 2), else null
+        internal string? NeedsNewer => Offer.NeedsNewer(Selection()) is { Count: > 0 } Why ? TransferFlowWording.NeedsNewer(Why) : null;
+
         // why the export can't go on with these choices (nothing chosen), else null
         internal TransferFailure? Problem => FilesChosenCount == 0 ? TransferWording.Export(TransferProblem.ExportNothingChosen) : null;
 
@@ -124,10 +131,13 @@ namespace CampertronLibrary.function.Transfer.Flow
             General = FilesChosen.Contains(TransferEntryKind.General),
             Email = FilesChosen.Contains(TransferEntryKind.Email),
             Ntfy = FilesChosen.Contains(TransferEntryKind.Ntfy),
+            Pushover = FilesChosen.Contains(TransferEntryKind.Pushover),
             Searches = Offer.Searches.Where(SearchesChosen.Contains).ToList(),
             SmtpPassword = SecretsChosen.Contains(TransferSecretKind.SmtpPassword),
             NtfyToken = SecretsChosen.Contains(TransferSecretKind.NtfyToken),
-            NtfyTopic = SecretsChosen.Contains(TransferSecretKind.NtfyTopic)
+            NtfyTopic = SecretsChosen.Contains(TransferSecretKind.NtfyTopic),
+            PushoverToken = SecretsChosen.Contains(TransferSecretKind.PushoverToken),
+            PushoverUser = SecretsChosen.Contains(TransferSecretKind.PushoverUser)
         };
 
         // the entries a package of these choices holds, by kind and name, in the writer's order (the read-back compares them)

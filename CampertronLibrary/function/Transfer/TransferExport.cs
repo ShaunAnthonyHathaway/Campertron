@@ -3,7 +3,7 @@ using YamlDotNet.Core;
 
 namespace CampertronLibrary.function.Transfer
 {
-    // An export's choices (v0.4.0-settings-transfer.md §Allow-list, §Secret opt-in): any of the three settings files, any of
+    // An export's choices (v0.4.0-settings-transfer.md §Allow-list, §Secret opt-in): any of the four settings files, any of
     // the search files the folder lists, and each secret only by its own choice, all left out by default. No choice selects
     // the secrets together.
     internal sealed class TransferExportSelection
@@ -11,15 +11,20 @@ namespace CampertronLibrary.function.Transfer
         internal bool General { get; init; }
         internal bool Email { get; init; }
         internal bool Ntfy { get; init; }
+        internal bool Pushover { get; init; }
         internal IReadOnlyList<string> Searches { get; init; } = Array.Empty<string>();
         internal bool SmtpPassword { get; init; }
         internal bool NtfyToken { get; init; }
         internal bool NtfyTopic { get; init; }
+        internal bool PushoverToken { get; init; }
+        internal bool PushoverUser { get; init; }
 
         internal bool Chose(TransferSecretKind Secret) => Secret switch
         {
             TransferSecretKind.SmtpPassword => SmtpPassword,
             TransferSecretKind.NtfyToken => NtfyToken,
+            TransferSecretKind.PushoverToken => PushoverToken,
+            TransferSecretKind.PushoverUser => PushoverUser,
             _ => NtfyTopic
         };
 
@@ -28,6 +33,7 @@ namespace CampertronLibrary.function.Transfer
             TransferEntryKind.General => General,
             TransferEntryKind.Email => Email,
             TransferEntryKind.Ntfy => Ntfy,
+            TransferEntryKind.Pushover => Pushover,
             _ => false
         };
 
@@ -37,32 +43,44 @@ namespace CampertronLibrary.function.Transfer
     // What a settings folder offers for an export, judged without reading a secret: the settings files that exist, the
     // search files the folder lists (those whose name the name rules refuse apart, named), and for each secret whether it
     // can be chosen or the note that says why not. A secret file is judged here by its metadata only (SecretFileCheck, D75);
-    // an environment variable only by whether it is set, yes or no (D82), never by its value.
+    // an environment variable only by whether it is set, yes or no (D82), never by its value. What of a file needs format 2
+    // is said per file (Newer), so that an interface says it before the export.
     internal sealed class TransferExportOffer
     {
-        internal TransferExportOffer(bool General, bool Email, bool Ntfy, IReadOnlyList<string> Searches, IReadOnlyList<string> SearchesNotOffered,
-            IReadOnlyDictionary<TransferSecretKind, TransferFailure?> Notes)
+        internal TransferExportOffer(bool General, bool Email, bool Ntfy, bool Pushover, IReadOnlyList<string> Searches, IReadOnlyList<string> SearchesNotOffered,
+            IReadOnlyDictionary<TransferSecretKind, TransferFailure?> Notes, IReadOnlyDictionary<TransferEntryKind, string> Newer)
         {
             this.General = General;
             this.Email = Email;
             this.Ntfy = Ntfy;
+            this.Pushover = Pushover;
             this.Searches = Searches;
             this.SearchesNotOffered = SearchesNotOffered;
             this.Notes = Notes;
+            this.Newer = Newer;
         }
         internal bool General { get; }
         internal bool Email { get; }
         internal bool Ntfy { get; }
+        // Pushover's settings; a search under that name (ConfigFiles.KindOf) is none, and is not offered as a search either
+        internal bool Pushover { get; }
         internal IReadOnlyList<string> Searches { get; }
         // the listed search files a name rule refuses (a file made by hand): not offered, and said by name
         internal IReadOnlyList<string> SearchesNotOffered { get; }
         private IReadOnlyDictionary<TransferSecretKind, TransferFailure?> Notes { get; }
+        // the settings files that hold something format 1 does not carry, and what (TransferFormat.NotInFormatOne)
+        private IReadOnlyDictionary<TransferEntryKind, string> Newer { get; }
+
+        // what of a selection needs format 2, in words, in the package's order; none: the package is format 1
+        internal IReadOnlyList<string> NeedsNewer(TransferExportSelection Selection) =>
+            Newer.Where(N => Selection.ChoseFile(N.Key)).OrderBy(N => (int)N.Key).Select(N => N.Value).ToList();
 
         internal bool Has(TransferEntryKind Kind) => Kind switch
         {
             TransferEntryKind.General => General,
             TransferEntryKind.Email => Email,
             TransferEntryKind.Ntfy => Ntfy,
+            TransferEntryKind.Pushover => Pushover,
             _ => false
         };
 
@@ -78,15 +96,18 @@ namespace CampertronLibrary.function.Transfer
     // what an export made: the package's bytes (with an opted-in secret always the encrypted envelope), or why it stopped
     internal sealed class TransferExportResult
     {
-        internal TransferExportResult(byte[]? Package, bool Encrypted, TransferFailure? Failure)
+        internal TransferExportResult(byte[]? Package, bool Encrypted, TransferFailure? Failure, int FormatVersion = 0)
         {
             this.Package = Package;
             this.Encrypted = Encrypted;
             this.Failure = Failure;
+            this.FormatVersion = FormatVersion;
         }
         internal byte[]? Package { get; }
         internal bool Encrypted { get; }
         internal TransferFailure? Failure { get; }
+        // the format the package was written as (0: none was)
+        internal int FormatVersion { get; }
         internal bool Succeeded => Package != null;
         public override string ToString() => Succeeded ? $"TransferExportResult: {Package!.Length} bytes" + (Encrypted ? ", encrypted" : string.Empty) : $"TransferExportResult: {Failure}";
     }
@@ -94,20 +115,23 @@ namespace CampertronLibrary.function.Transfer
     // Export's content (D132; v0.4.0-settings-transfer.md §Allow-list, §Never-carried files and state, §Secret classification,
     // §Secret opt-in, §Environment-variable handling, §Text-preserving YAML edits, §Validation), from a settings folder its
     // caller names: phase 16a has no caller but its tests, so nothing here finds or uses a real settings folder by itself.
-    //  - Only the allow-list is ever read: General.yaml, Email.yaml, Ntfy.yaml and the chosen search files the folder lists
+    //  - Only the allow-list is ever read: General.yaml, Email.yaml, Ntfy.yaml, since v0.7.1 Pushover.yaml (only where it
+    //    holds Pushover's settings, ConfigFiles.KindOf) and the chosen search files the folder lists
     //    (ConfigFiles.SortedSearchFileNames, by names SearchFileName.Check accepts); never Web.yaml, Web.password, Web.keys,
     //    preferences.json, Camp.History, the campground data, a backup, a temporary file or any other file.
     //  - The keys that belong to one computer are removed from a copy of each settings text by the YAML document editor's
     //    text-range edits (YamlDocument.Edit, RemoveProperty), never by serializing a model: lastRidbDataRefresh;
-    //    smtpPassword and smtpPasswordFile; topic and tokenFile. The edited text must load as the file's settings without
+    //    smtpPassword and smtpPasswordFile; topic and tokenFile; appToken, appTokenFile, userKey and userKeyFile. The edited text must load as the file's settings without
     //    them (the editor checks it), and must hold the removed password or topic nowhere else, as a secret-free backup
     //    (D111, D112). Search files travel unchanged. A file the loader refuses, one over 64 KiB, or one the editor can't
     //    edit, is not exported and is named.
     //  - A secret is read only when it was chosen, once, when the export is made: a password or token file through SecretFile
-    //    (the one reader), the plain-text password or the topic from the file's settings. A secret whose source is an
+    //    (the one reader), the plain-text password, topic or credential from the file's settings. A secret whose source is an
     //    environment variable is never offered and its value never read. A secret that is no usable secret by SecretFile's
     //    rules stops the export.
     //  - A package with a chosen secret is the encrypted envelope (the passphrase required); one without is the plain one.
+    //  - The package is format 1 unless a chosen file needs format 2 (TransferFormat.VersionFor); nothing is ever left out to
+    //    stay with format 1, and the offer says beforehand what needs it.
     // Nothing is written: the bytes go to the caller.
     internal static class TransferExport
     {
@@ -115,12 +139,15 @@ namespace CampertronLibrary.function.Transfer
         internal static readonly IReadOnlyList<string> GeneralKeysLeftOut = new[] { "lastRidbDataRefresh" };
         internal static readonly IReadOnlyList<string> EmailKeysLeftOut = new[] { Base.SmtpPassword.EmailYamlKey, Base.SmtpPassword.FileKey };
         internal static readonly IReadOnlyList<string> NtfyKeysLeftOut = new[] { "topic", Base.NtfyToken.FileKey };
+        internal static readonly IReadOnlyList<string> PushoverSecretKeys = PushoverCredentials.All.Select(PushoverCredentials.Key).ToList();
+        internal static readonly IReadOnlyList<string> PushoverKeysLeftOut = PushoverCredentials.All.SelectMany(C => new[] { PushoverCredentials.Key(C), PushoverCredentials.FileKey(C) }).ToList();
 
         internal static TransferExportOffer Offer(string ConfigFolder)
         {
             bool General = File.Exists(Path.Join(ConfigFolder, ConfigFiles.GeneralFileName));
             bool Email = File.Exists(Path.Join(ConfigFolder, ConfigFiles.EmailFileName));
             bool Ntfy = File.Exists(Path.Join(ConfigFolder, ConfigFiles.NtfyFileName));
+            bool Pushover = File.Exists(Path.Join(ConfigFolder, ConfigFiles.PushoverFileName)) && !ConfigFiles.PushoverNameIsTaken(ConfigFolder);
             List<string> Listed = Directory.Exists(ConfigFolder) ? ConfigFiles.SortedSearchFileNames(ConfigFolder) : new List<string>();
             var Offered = new List<string>();
             var NotOffered = new List<string>();
@@ -128,22 +155,40 @@ namespace CampertronLibrary.function.Transfer
             {
                 (IsSearchName(Name) ? Offered : NotOffered).Add(Name);
             }
-            // Pushover's settings (v0.7.1's PR 3), which format 1 does not carry: said beside the files it can't offer, never
-            // left out without a word. A search of that name is listed above already
-            if (File.Exists(Path.Join(ConfigFolder, ConfigFiles.PushoverFileName)) && !Listed.Contains(ConfigFiles.PushoverFileName, StringComparer.OrdinalIgnoreCase))
-            {
-                NotOffered.Add(ConfigFiles.PushoverFileName);
-            }
             EmailConfig? EmailModel = Email ? TryLoad<EmailConfig>(Path.Join(ConfigFolder, ConfigFiles.EmailFileName)) : null;
             NtfyConfig? NtfyModel = Ntfy ? TryLoad<NtfyConfig>(Path.Join(ConfigFolder, ConfigFiles.NtfyFileName)) : null;
+            PushoverConfig? PushoverModel = Pushover ? TryLoad<PushoverConfig>(Path.Join(ConfigFolder, ConfigFiles.PushoverFileName)) : null;
             var Notes = new Dictionary<TransferSecretKind, TransferFailure?>
             {
                 [TransferSecretKind.SmtpPassword] = EmailModel == null ? Note(TransferProblem.ExportSecretWithoutFile, TransferSecretKind.SmtpPassword) : PasswordNote(EmailModel),
                 [TransferSecretKind.NtfyToken] = NtfyModel == null ? Note(TransferProblem.ExportSecretWithoutFile, TransferSecretKind.NtfyToken) : TokenNote(NtfyModel),
                 [TransferSecretKind.NtfyTopic] = NtfyModel == null ? Note(TransferProblem.ExportSecretWithoutFile, TransferSecretKind.NtfyTopic)
-                    : string.IsNullOrEmpty(NtfyModel.Topic) ? Note(TransferProblem.ExportSecretNotConfigured, TransferSecretKind.NtfyTopic) : null
+                    : string.IsNullOrEmpty(NtfyModel.Topic) ? Note(TransferProblem.ExportSecretNotConfigured, TransferSecretKind.NtfyTopic) : null,
+                [TransferSecretKind.PushoverToken] = CredentialNote(PushoverModel, TransferSecretKind.PushoverToken),
+                [TransferSecretKind.PushoverUser] = CredentialNote(PushoverModel, TransferSecretKind.PushoverUser)
             };
-            return new TransferExportOffer(General, Email, Ntfy, Offered, NotOffered, Notes);
+            var Newer = new Dictionary<TransferEntryKind, string>();
+            foreach ((TransferEntryKind Kind, bool Has) in new[] { (TransferEntryKind.General, General), (TransferEntryKind.Email, Email), (TransferEntryKind.Pushover, Pushover) })
+            {
+                if (Has && NeedsNewer(ConfigFolder, Kind) is string Why)
+                {
+                    Newer[Kind] = Why;
+                }
+            }
+            return new TransferExportOffer(General, Email, Ntfy, Pushover, Offered, NotOffered, Notes, Newer);
+        }
+
+        // what of a settings file format 1 does not carry; nothing of a file that can't be read, which the export itself says
+        private static string? NeedsNewer(string ConfigFolder, TransferEntryKind Kind)
+        {
+            try
+            {
+                return TransferFormat.NotInFormatOne(Kind, ConfigFileReplace.Read(Path.Join(ConfigFolder, TransferFormat.FixedName(Kind)!)).Text);
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         // the SMTP password's note by its source's precedence (SmtpPassword.SelectedSource: the file, then the variable,
@@ -165,6 +210,26 @@ namespace CampertronLibrary.function.Transfer
             _ => Note(TransferProblem.ExportSecretNotConfigured, TransferSecretKind.NtfyToken)
         };
 
+        // a Pushover credential's note by its precedence (PushoverCredentials.SelectedSource: its file, then its variable, then
+        // the plain text, which must have Pushover's form)
+        private static TransferFailure? CredentialNote(PushoverConfig? Pushover, TransferSecretKind Secret)
+        {
+            PushoverCredential Credential = TransferFormat.CredentialOf(Secret)!.Value;
+            if (Pushover == null)
+            {
+                return Note(TransferProblem.ExportSecretWithoutFile, Secret);
+            }
+            string? Plain = PushoverCredentials.Plain(Pushover, Credential);
+            return PushoverCredentials.SelectedSource(Pushover, Credential) switch
+            {
+                PushoverCredentialSource.File => SecretFileCheck.Locate(PushoverCredentials.FilePath(Pushover, Credential), out _) is SecretFileProblem Problem
+                    ? Note(TransferProblem.ExportSecretFileUnusable, Secret, TransferWording.SecretFileReason(Problem)) : null,
+                PushoverCredentialSource.Environment => Note(TransferProblem.ExportSecretFromEnvironment, Secret),
+                _ => string.IsNullOrEmpty(Plain) ? Note(TransferProblem.ExportSecretNotConfigured, Secret)
+                    : PushoverCredentials.IsValid(Plain) ? null : Note(TransferProblem.ExportSecretUnusable, Secret)
+            };
+        }
+
         private static TransferFailure Note(TransferProblem Problem, TransferSecretKind Secret, string? Reason = null) => TransferWording.ExportSecret(Problem, Secret, Reason);
 
         // The package of a selection: every choice checked against the folder as it is now, each chosen file read once, each
@@ -182,7 +247,7 @@ namespace CampertronLibrary.function.Transfer
             TransferExportOffer Offered = Offer(ConfigFolder);
             // the choices
             var Files = new List<(TransferEntryKind Kind, string Name)>();
-            foreach (TransferEntryKind Kind in new[] { TransferEntryKind.General, TransferEntryKind.Email, TransferEntryKind.Ntfy })
+            foreach (TransferEntryKind Kind in new[] { TransferEntryKind.General, TransferEntryKind.Email, TransferEntryKind.Ntfy, TransferEntryKind.Pushover })
             {
                 if (Selection.ChoseFile(Kind))
                 {
@@ -241,6 +306,7 @@ namespace CampertronLibrary.function.Transfer
             var Entries = new List<(TransferEntryKind Kind, string Name, string Text)>();
             EmailConfig? EmailModel = null;
             NtfyConfig? NtfyModel = null;
+            PushoverConfig? PushoverModel = null;
             foreach ((TransferEntryKind Kind, string Name) in Files)
             {
                 string? Text = ReadText(Path.Join(ConfigFolder, Name), Name, out TransferFailure? Failure);
@@ -248,20 +314,24 @@ namespace CampertronLibrary.function.Transfer
                 {
                     return Failed(Failure!);
                 }
-                if (TransferFormat.NotInFormatOne(Kind, Text) is string Setting)
-                {
-                    return Failed(TransferWording.ExportNotCarried(Name, Setting));
-                }
                 switch (Kind)
                 {
                     case TransferEntryKind.General:
-                        Text = Filtered<GeneralConfig>(Text, Name, GeneralKeysLeftOut, null, out _, out Failure);
+                        Text = Filtered<GeneralConfig>(Text, Name, GeneralKeysLeftOut, Array.Empty<string>(), out _, out Failure);
                         break;
                     case TransferEntryKind.Email:
-                        Text = Filtered(Text, Name, EmailKeysLeftOut, Base.SmtpPassword.EmailYamlKey, out EmailModel, out Failure);
+                        Text = Filtered(Text, Name, EmailKeysLeftOut, new[] { Base.SmtpPassword.EmailYamlKey }, out EmailModel, out Failure);
                         break;
                     case TransferEntryKind.Ntfy:
-                        Text = Filtered(Text, Name, NtfyKeysLeftOut, "topic", out NtfyModel, out Failure);
+                        Text = Filtered(Text, Name, NtfyKeysLeftOut, new[] { "topic" }, out NtfyModel, out Failure);
+                        break;
+                    case TransferEntryKind.Pushover:
+                        // a search that took the name since the offer is no Pushover setting, whatever it says
+                        if (ConfigFiles.IsSearchText(Text))
+                        {
+                            return Failed(TransferWording.ExportFile(TransferProblem.ExportFileRefused, Name));
+                        }
+                        Text = Filtered(Text, Name, PushoverKeysLeftOut, PushoverSecretKeys, out PushoverModel, out Failure);
                         break;
                     default:
                         if (Load<CampertronConfig>(Text) == null)
@@ -290,6 +360,10 @@ namespace CampertronLibrary.function.Transfer
                 {
                     Value = ReadToken(NtfyModel!, out Failure);
                 }
+                else if (TransferFormat.CredentialOf(Secret) is PushoverCredential Credential)
+                {
+                    Value = ReadCredential(PushoverModel!, Credential, Secret, out Failure);
+                }
                 else
                 {
                     Value = string.IsNullOrEmpty(NtfyModel!.Topic) ? null : NtfyModel.Topic;
@@ -316,7 +390,7 @@ namespace CampertronLibrary.function.Transfer
             {
                 return Failed(Written.Failure!.Problem == TransferProblem.TooLarge ? TransferWording.Export(TransferProblem.ExportTooLarge) : Written.Failure);
             }
-            return new TransferExportResult(Written.Bytes, Encrypt, null);
+            return new TransferExportResult(Written.Bytes, Encrypt, null, Package.FormatVersion);
         }
 
         private static TransferExportResult Failed(TransferFailure Failure) => new TransferExportResult(null, false, Failure);
@@ -378,9 +452,10 @@ namespace CampertronLibrary.function.Transfer
         }
 
         // A settings text without the keys that belong to this computer: each present key removed by a text-range edit, the
-        // result loaded and compared with the file's settings without those keys (YamlDocument.Edit), and the removed secret's
-        // value (SecretKey: the plain-text password, the topic) found nowhere else in it. Model is the file's settings as read.
-        private static string? Filtered<T>(string Text, string Name, IReadOnlyList<string> Keys, string? SecretKey, out T? Model, out TransferFailure? Failure) where T : class
+        // result loaded and compared with the file's settings without those keys (YamlDocument.Edit), and the removed secrets'
+        // values (SecretKeys: the plain-text password, the topic, Pushover's two credentials) found nowhere else in it. Model is
+        // the file's settings as read.
+        private static string? Filtered<T>(string Text, string Name, IReadOnlyList<string> Keys, IReadOnlyList<string> SecretKeys, out T? Model, out TransferFailure? Failure) where T : class
         {
             Failure = null;
             Model = Load<T>(Text);
@@ -408,8 +483,12 @@ namespace CampertronLibrary.function.Transfer
                 }
                 Result = Edited.Text;
             }
-            if (SecretKey != null && Properties[SecretKey].GetValue(Model) is string Secret && Secret.Length > 0 && Result.Contains(Secret, StringComparison.Ordinal))
+            foreach (string SecretKey in SecretKeys)
             {
+                if (Properties[SecretKey].GetValue(Model) is not string Secret || Secret.Length == 0 || !Result.Contains(Secret, StringComparison.Ordinal))
+                {
+                    continue;
+                }
                 Failure = TransferWording.ExportFile(TransferProblem.ExportFileHoldsSecret, Name);
                 return null;
             }
@@ -468,6 +547,36 @@ namespace CampertronLibrary.function.Transfer
                 default:
                     Failure = Note(TransferProblem.ExportSecretNotConfigured, TransferSecretKind.NtfyToken);
                     return null;
+            }
+        }
+
+        // a Pushover credential from the source its precedence selects (PushoverCredentials.Resolve: its file through SecretFile,
+        // or the plain text), in Pushover's form; never the environment variable, and never another source than the selected one
+        private static string? ReadCredential(PushoverConfig Pushover, PushoverCredential Credential, TransferSecretKind Secret, out TransferFailure? Failure)
+        {
+            Failure = null;
+            switch (PushoverCredentials.SelectedSource(Pushover, Credential))
+            {
+                case PushoverCredentialSource.File:
+                    if (SecretFile.Read(PushoverCredentials.FilePath(Pushover, Credential), out string? Read) is SecretFileProblem Problem)
+                    {
+                        Failure = Note(TransferProblem.ExportSecretFileUnusable, Secret, TransferWording.SecretFileReason(Problem));
+                        return null;
+                    }
+                    if (!PushoverCredentials.IsValid(Read))
+                    {
+                        Failure = Note(TransferProblem.ExportSecretFileUnusable, Secret, TransferWording.CredentialFormReason);
+                        return null;
+                    }
+                    return Read;
+                case PushoverCredentialSource.Environment:
+                    Failure = Note(TransferProblem.ExportSecretFromEnvironment, Secret);
+                    return null;
+                default:
+                    string? Plain = PushoverCredentials.Plain(Pushover, Credential);
+                    Failure = string.IsNullOrEmpty(Plain) ? Note(TransferProblem.ExportSecretNotConfigured, Secret)
+                        : PushoverCredentials.IsValid(Plain) ? null : Note(TransferProblem.ExportSecretUnusable, Secret);
+                    return Failure == null ? Plain : null;
             }
         }
 

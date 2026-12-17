@@ -10,20 +10,24 @@ namespace CampertronLibrary.function.Transfer.Flow
     {
         private static string Capitalized(string Words) => char.ToUpperInvariant(Words[0]) + Words.Substring(1);
 
-        private static string FileOf(TransferSecretKind Secret) => Secret == TransferSecretKind.SmtpPassword ? ConfigFiles.EmailFileName : ConfigFiles.NtfyFileName;
-
         // ---- export ----
 
         internal const string ExportExplanation = "Export writes the saved settings files and the search files you choose into one settings package file, which Import reads on another computer (or on this one). Only what is saved is exported: an unsaved change never is.";
         internal const string NeverExported = "Web.yaml (the web UI's settings), the record of notified openings, the campground data, backups and every other file are never exported.";
-        internal const string SecretsExplanation = "Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you choose each one. A package with a secret is encrypted with a passphrase you choose.";
+        internal const string SecretsExplanation = "Secrets (" + TransferWording.EverySecret + ") are left out unless you choose each one. A package with a secret is encrypted with a passphrase you choose.";
         internal const string ExportUnsaved = "Save or discard your unsaved changes to the settings or search files first; nothing was exported.";
         internal const string NothingToExport = "There is nothing to export: the settings folder has no settings file and no search file.";
         // a listed search file whose name the name rules refuse (a file made by hand): its name as the caller shows it safely.
-        // Pushover.yaml (v0.7.1's PR 3), Pushover's settings or a search under their name, has one sentence for both
+        // A search under the name of Pushover's settings (ConfigFiles.KindOf) has its own sentence, which says what to do
         internal static string SearchNotOffered(string ShownName) => string.Equals(ShownName, ConfigFiles.PushoverFileName, StringComparison.OrdinalIgnoreCase)
-            ? $"{ShownName} can't be exported: a settings package does not carry Pushover's settings yet, nor a search file with their name."
+            ? $"{ShownName} can't be exported: it is a search file with the name of Pushover's settings. Rename it to export it."
             : $"{ShownName} can't be exported: its name is not one Campertron accepts for a search file.";
+        // what is said before an export or a send that needs format 2 (v0.7.1's PR 5), and why (TransferExportOffer.NeedsNewer)
+        internal static string NeedsNewer(IReadOnlyList<string> Why) =>
+            $"Because of {TransferWording.Listed(Why)}, the receiving Campertron must be version {TransferFormat.NotificationsVersionNeeds} or later: an older one can't read these settings and changes nothing.";
+        // the same in an export's result, from the package as it was made
+        private static string ReadBy(int FormatVersion) =>
+            FormatVersion >= TransferFormat.NotificationsVersion ? $" Reading it needs Campertron {TransferFormat.NotificationsVersionNeeds} or later." : string.Empty;
         internal const string PlainPackage = "This package will not be encrypted, because it holds no secret: whoever has the file can read its settings (email addresses, server names and campgrounds, for example). Its checksums detect damage only, not a change someone made on purpose.";
         internal const string EncryptedPackage = "This package holds a secret, so it will be encrypted with a passphrase you choose, of 10 to 128 characters. Campertron can't recover a forgotten passphrase, and the package can't be read without it.";
         internal const string PassphrasesDiffer = "The two passphrases are not the same, so nothing was written. Type the passphrase again.";
@@ -32,14 +36,14 @@ namespace CampertronLibrary.function.Transfer.Flow
         internal const string StillWriting = "The settings package is being written and can't be cancelled now; it ends in a moment.";
         internal const string NothingWritten = "Nothing was written.";
 
-        internal static string Exported(int Files, bool Encrypted, int Secrets) =>
+        internal static string Exported(int Files, bool Encrypted, int Secrets, int FormatVersion = TransferFormat.Version) =>
             $"The settings package was written and read back: it holds {Count(Files, "settings or search file", "settings and search files")}"
-            + (Encrypted ? $" and {Count(Secrets, "secret", "secrets")}, encrypted with your passphrase." : ", not encrypted.");
+            + (Encrypted ? $" and {Count(Secrets, "secret", "secrets")}, encrypted with your passphrase." : ", not encrypted.") + ReadBy(FormatVersion);
 
         // a package made for a download (the web UI, D139): the same counts as Exported's, nothing written on this computer
-        internal static string Made(int Files, bool Encrypted, int Secrets) =>
+        internal static string Made(int Files, bool Encrypted, int Secrets, int FormatVersion = TransferFormat.Version) =>
             $"The settings package was made and read back: it holds {Count(Files, "settings or search file", "settings and search files")}"
-            + (Encrypted ? $" and {Count(Secrets, "secret", "secrets")}, encrypted with your passphrase." : ", not encrypted.");
+            + (Encrypted ? $" and {Count(Secrets, "secret", "secrets")}, encrypted with your passphrase." : ", not encrypted.") + ReadBy(FormatVersion);
 
         // ---- import ----
 
@@ -48,7 +52,7 @@ namespace CampertronLibrary.function.Transfer.Flow
         internal const string Unlocking = "Checking the passphrase. This takes a moment.";
         internal const string StillUnlocking = "The passphrase is being checked and can't be cancelled now; it ends in a moment.";
 
-        internal static string ImportSecretNeedsItsFile(TransferSecretKind Secret) => $"{Capitalized(TransferWording.SecretWords(Secret))} can be imported only with {FileOf(Secret)}.";
+        internal static string ImportSecretNeedsItsFile(TransferSecretKind Secret) => $"{Capitalized(TransferWording.SecretWords(Secret))} can be imported only with {TransferWording.FileOf(Secret)}.";
 
         internal static string Holds(int SettingsFiles, int SearchFiles, int Secrets) =>
             $"It holds {Count(SettingsFiles, "settings file", "settings files")}, {Count(SearchFiles, "search file", "search files")} and {Count(Secrets, "secret", "secrets")}.";

@@ -13,8 +13,8 @@ namespace CampertronLibrary.function.Transfer.Apply
     //    fails or a process dies.
     //  - Owner-only: the folder 0700 and its files 0600, or on Windows the folder's protected one entry for the current user,
     //    which its files inherit (TransferProtection); where that can't be established nothing is written.
-    //  - No secret: Email.yaml and Ntfy.yaml are kept with smtpPassword: '' and topic: '' in place of a value (the caller's
-    //    secret-free texts, D111 and D112); never a secret file's contents.
+    //  - No secret: Email.yaml, Ntfy.yaml and Pushover.yaml are kept with '' in place of the value of smtpPassword, topic, appToken
+    //    and userKey (the caller's secret-free texts, D111 and D112); never a secret file's contents.
     //  - Bounded: one set, the last apply's. A new set is written under a temporary name, read back, and only then takes the old
     //    set's place, before the first settings write; the old set, Campertron's own files only, is then removed.
     internal static class TransferBackupSet
@@ -37,7 +37,8 @@ namespace CampertronLibrary.function.Transfer.Apply
                 return false;
             }
             string Of = Name.Substring(0, Name.Length - FileSuffix.Length);
-            return Of == ConfigFiles.GeneralFileName || Of == ConfigFiles.EmailFileName || Of == ConfigFiles.NtfyFileName
+            // Pushover.yaml: its settings, or in a set that Campertron until v0.7.0 made a search of that name
+            return Of == ConfigFiles.GeneralFileName || Of == ConfigFiles.EmailFileName || Of == ConfigFiles.NtfyFileName || Of == ConfigFiles.PushoverFileName
                 || (SearchFileName.Check(Of, out string Checked) == null && string.Equals(Checked, Of, StringComparison.Ordinal));
         }
 
@@ -63,7 +64,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             Text.Append("Campertron settings transfer backup\n");
             Text.Append("Written by Campertron ").Append(Version).Append(" at ").Append(NowUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture))
                 .Append(", before an import was applied to this settings folder. Nothing reads this folder.\n");
-            Text.Append("Its files hold the earlier settings without their plain-text password and topic ('' in their place): enter them again if you restore a file from here by hand.\n");
+            Text.Append("Its files hold the earlier settings without their plain-text password, topic and Pushover credentials ('' in their place): enter them again if you restore a file from here by hand.\n");
             Text.Append("Replaced by the import (the earlier version of each is here as <name>.bak):\n");
             foreach (string Name in Replaced)
             {

@@ -692,7 +692,7 @@ namespace Campertron.ViewModels
                     () => Choices.IsChosen(Kind), Chosen => { Choices.Choose(Kind, Chosen); return null; }, () => true, () => null, ChoicesChanged)),
                 Choices.Searches.Select(Name => new TransferChoice(Visible(Name), Visible(Name), false,
                     () => Choices.IsChosen(Name), Chosen => { Choices.Choose(Name, Chosen); return null; }, () => true, () => null, ChoicesChanged)),
-                TransferExportChoices.Secrets.Select(Secret => new TransferChoice(SecretLabel(Secret), W.SecretName(SecretLabel(Secret)), true,
+                Choices.SecretsListed.Select(Secret => new TransferChoice(SecretLabel(Secret), W.SecretName(SecretLabel(Secret)), true,
                     () => Choices.IsChosen(Secret), Chosen => Choices.Choose(Secret, Chosen)?.Message,
                     () => Choices.IsChosen(Secret) || Choices.SecretNote(Secret) == null,
                     () => Choices.IsChosen(Secret) ? null : Choices.SecretNote(Secret)?.Message, ChoicesChanged)));
@@ -705,6 +705,9 @@ namespace Campertron.ViewModels
         public bool IsEncrypted => _Choices?.Encrypted ?? false;
         // what the package will be, in the core's words: encrypted with the passphrase, or readable by whoever has the file
         public string PackageKindText => IsEncrypted ? F.EncryptedPackage : F.PlainPackage;
+        // what these choices need at the receiver, an export's or a Beam send's (v0.7.1's PR 5), or null
+        public string? NeedsNewerText => _Choices?.NeedsNewer;
+        public bool HasNeedsNewer => NeedsNewerText != null;
         // the choices' own problem (nothing chosen), or null
         public string? ChoicesProblem => _Choices?.Problem?.Message;
         public bool HasChoicesProblem => ChoicesProblem != null;
@@ -712,13 +715,15 @@ namespace Campertron.ViewModels
         public IReadOnlyList<string> ReviewNames => _Choices == null ? Array.Empty<string>()
             : _Choices.Files.Where(_Choices.IsChosen).Select(TransferExportChoices.FileName).Concat(_Choices.Searches.Where(_Choices.IsChosen).Select(Visible)).ToList();
         public IReadOnlyList<string> ReviewSecrets => _Choices == null ? Array.Empty<string>()
-            : TransferExportChoices.Secrets.Where(_Choices.IsChosen).Select(SecretLabel).ToList();
+            : _Choices.SecretsListed.Where(_Choices.IsChosen).Select(SecretLabel).ToList();
         public bool HasReviewSecrets => ReviewSecrets.Count > 0;
 
         private void RaiseExportFacts()
         {
             this.RaisePropertyChanged(nameof(IsEncrypted));
             this.RaisePropertyChanged(nameof(PackageKindText));
+            this.RaisePropertyChanged(nameof(NeedsNewerText));
+            this.RaisePropertyChanged(nameof(HasNeedsNewer));
             this.RaisePropertyChanged(nameof(ChoicesProblem));
             this.RaisePropertyChanged(nameof(HasChoicesProblem));
             this.RaisePropertyChanged(nameof(ReviewNames));

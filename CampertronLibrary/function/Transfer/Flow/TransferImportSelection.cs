@@ -23,7 +23,7 @@ namespace CampertronLibrary.function.Transfer.Flow
         }
 
         // the settings files the package holds, in its order
-        internal IReadOnlyList<TransferEntryKind> Files => Package.Entries.Where(E => E.Kind is TransferEntryKind.General or TransferEntryKind.Email or TransferEntryKind.Ntfy).Select(E => E.Kind).ToList();
+        internal IReadOnlyList<TransferEntryKind> Files => Package.Entries.Where(E => !E.IsSecret && E.Kind != TransferEntryKind.Search).Select(E => E.Kind).ToList();
         // the search files the package holds, in its order
         internal IReadOnlyList<string> Searches => Package.Entries.Where(E => E.Kind == TransferEntryKind.Search).Select(E => E.Name).ToList();
         // the secrets the package carries, by kind only

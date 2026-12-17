@@ -16,8 +16,10 @@ namespace CampertronLibrary.function.Transfer
         UnknownKind,
         NameRefused,
         SecretNotEncrypted,
+        // a search from a Campertron that did not know Pushover's settings (v0.7.1's PR 5)
+        SearchNamedPushover,
         // one sentence for a wrong passphrase, a changed header, ciphertext or tag, and an encrypted header that is not
-        // format 1's: it never says which
+        // the format's: it never says which
         WrongPassphraseOrChanged,
         EncryptionUnavailable,
         // an entry that passed the name rules: these name it
@@ -46,9 +48,7 @@ namespace CampertronLibrary.function.Transfer
         ExportSecretFileUnusable,
         ExportSecretUnusable,
         ExportTooLarge,
-        ExportTooManyEntries,
-        // a setting of v0.7.1 that format 1 does not carry (TransferFormat.NotInFormatOne)
-        ExportFileNotCarried
+        ExportTooManyEntries
     }
 
     // A refusal: its kind and its fixed sentence. The sentence holds at most a settings or search file's name that passed the
@@ -83,12 +83,24 @@ namespace CampertronLibrary.function.Transfer
         {
             TransferSecretKind.SmtpPassword => "the SMTP password",
             TransferSecretKind.NtfyToken => "ntfy's access token",
+            TransferSecretKind.PushoverToken or TransferSecretKind.PushoverUser => PushoverCredentials.Words(TransferFormat.CredentialOf(Secret)!.Value),
             _ => "ntfy's topic"
         };
 
+        // "a", "a and b" or "a, b and c", as the notifications' sentences list their providers
+        internal static string Listed(IReadOnlyList<string> Words) => Notifications.Listed(Words);
+
+        // all of them, as an export's and a send's explanations list them
+        internal const string EverySecret = "the SMTP password, ntfy's access token, ntfy's topic, and Pushover's application token and user key";
+
         private static string Capitalized(string Words) => char.ToUpperInvariant(Words[0]) + Words.Substring(1);
 
-        private static string FileOf(TransferSecretKind Secret) => Secret == TransferSecretKind.SmtpPassword ? ConfigFiles.EmailFileName : ConfigFiles.NtfyFileName;
+        // the settings file a secret belongs to
+        internal static string FileOf(TransferSecretKind Secret) => TransferFormat.FixedName(TransferFormat.OwnerOf(Secret))!;
+
+        // the environment variable a secret can come from instead (ntfy's topic has none)
+        internal static string VariableOf(TransferSecretKind Secret) => Secret == TransferSecretKind.SmtpPassword ? SmtpPassword.EnvironmentVariable
+            : TransferFormat.CredentialOf(Secret) is PushoverCredential Credential ? PushoverCredentials.Variable(Credential) : NtfyToken.EnvironmentVariable;
 
         internal static TransferFailure Package(TransferProblem Problem) => new TransferFailure(Problem, Problem switch
         {
@@ -102,6 +114,7 @@ namespace CampertronLibrary.function.Transfer
             TransferProblem.UnknownKind => "This settings package holds an entry of a kind Campertron does not know, so none of it can be read.",
             TransferProblem.NameRefused => "This settings package holds a name Campertron does not accept for a settings or search file, so none of it can be read.",
             TransferProblem.SecretNotEncrypted => "This settings package holds a secret but is not encrypted, so none of it can be read.",
+            TransferProblem.SearchNamedPushover => "This settings package holds a search file named Pushover.yaml, which is now the name of Pushover's settings, so none of it can be read. Rename that search file where the package was made, then export or send it again.",
             TransferProblem.WrongPassphraseOrChanged => "The passphrase is wrong, or the package was changed or damaged.",
             TransferProblem.EncryptionUnavailable => "Encryption is not available on this computer, so Campertron can't make or read an encrypted settings package.",
             _ => throw new ArgumentException("Not a package's problem.", nameof(Problem))
@@ -140,14 +153,10 @@ namespace CampertronLibrary.function.Transfer
             TransferProblem.ExportFileUnreadable => $"{Name} can't be read, so it can't be exported.",
             TransferProblem.ExportFileRefused => $"{Name} has settings Campertron can't read, so it can't be exported.",
             TransferProblem.ExportFileNotEditable => $"Campertron can't leave this computer's own settings out of {Name} without changing the rest of it, so it can't be exported.",
-            TransferProblem.ExportFileHoldsSecret => $"{Name} holds its password or topic outside that setting too (for example in a comment), so it can't be exported.",
+            TransferProblem.ExportFileHoldsSecret => $"{Name} holds its {(Name == ConfigFiles.PushoverFileName ? "application token or user key" : "password or topic")} outside that setting too (for example in a comment), so it can't be exported.",
             TransferProblem.DuplicateName => $"{Name} is chosen more than once (or with a name that differs only in upper and lower case).",
             _ => throw new ArgumentException("Not an export file's problem.", nameof(Problem))
         }, Name);
-
-        // a file with a setting that format 1 does not carry: said, never exported without it
-        internal static TransferFailure ExportNotCarried(string Name, string Setting) =>
-            new TransferFailure(TransferProblem.ExportFileNotCarried, $"{Name} can't be exported yet: a settings package does not carry {Setting}.", Name);
 
         // an export's choice of a secret that can't be made: why it is disabled, or why the export stopped
         internal static TransferFailure ExportSecret(TransferProblem Problem, TransferSecretKind Secret, string? Reason = null) => new TransferFailure(Problem, Problem switch
@@ -157,10 +166,13 @@ namespace CampertronLibrary.function.Transfer
             {
                 TransferSecretKind.SmtpPassword => "There is no SMTP password in Email.yaml or in a password file to export.",
                 TransferSecretKind.NtfyToken => "There is no ntfy access token file to export.",
+                TransferSecretKind.PushoverToken => "There is no Pushover application token in Pushover.yaml or in a file to export.",
+                TransferSecretKind.PushoverUser => "There is no Pushover user key in Pushover.yaml or in a file to export.",
                 _ => "There is no ntfy topic in Ntfy.yaml to export."
             },
-            TransferProblem.ExportSecretFromEnvironment => $"{Capitalized(SecretWords(Secret))} comes only from the environment variable {(Secret == TransferSecretKind.SmtpPassword ? SmtpPassword.EnvironmentVariable : NtfyToken.EnvironmentVariable)}, which Campertron never exports; set it on the other computer too.",
+            TransferProblem.ExportSecretFromEnvironment => $"{Capitalized(SecretWords(Secret))} comes only from the environment variable {VariableOf(Secret)}, which Campertron never exports; set it on the other computer too.",
             TransferProblem.ExportSecretFileUnusable => $"{Capitalized(SecretWords(Secret))} can't be exported: the file that holds it can't be used ({Reason ?? "it can't be read"}).",
+            TransferProblem.ExportSecretUnusable when TransferFormat.CredentialOf(Secret) != null => $"{Capitalized(SecretWords(Secret))} can't be exported: it is not {CredentialForm}.",
             TransferProblem.ExportSecretUnusable => $"{Capitalized(SecretWords(Secret))} can't be exported: a secret is 1 to {Limit(TransferFormat.MaxSecretBytes)} bytes of text on one line.",
             _ => throw new ArgumentException("Not an export secret's problem.", nameof(Problem))
         }, null, Secret);
@@ -193,5 +205,8 @@ namespace CampertronLibrary.function.Transfer
 
         // ntfy's token file holds characters an HTTP header can't carry (NtfyToken.IsValidToken)
         internal const string TokenCharactersReason = "it holds characters a token can't have";
+        // Pushover's form of both of its credentials (PushoverCredentials.IsValid)
+        internal const string CredentialForm = "30 letters and digits, as Pushover's are";
+        internal const string CredentialFormReason = "what it holds is not " + CredentialForm;
     }
 }

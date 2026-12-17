@@ -49,17 +49,18 @@ namespace CampertronLibrary.function.Transfer
             public override string ToString() => Kind + " " + Name;
         }
 
-        // A package of the given entries for writing, in the writer's order: general, email, ntfy, the searches by name (ignoring
-        // case, then ordinally, as ConfigFiles.SortedSearchFileNames orders them), then the secrets in the table's order. Every
-        // rule of a read applies (CheckEntries), so the writer can't make a package the reader refuses; a package with a secret
-        // must be written encrypted.
+        // A package of the given entries for writing, in the writer's order: general, email, ntfy, pushover, the searches by name
+        // (ignoring case, then ordinally, as ConfigFiles.SortedSearchFileNames orders them), then the secrets in the table's
+        // order. Format 1 unless an entry needs format 2 (TransferFormat.VersionFor). Every rule of a read applies
+        // (CheckEntries), so the writer can't make a package the reader refuses; a package with a secret must be written encrypted.
         internal static TransferPackage? Create(string ExportedBy, IEnumerable<(TransferEntryKind Kind, string Name, string Text)> Entries, out TransferFailure? Failure)
         {
             if (!TransferFormat.IsExportedBy(ExportedBy))
             {
                 throw new ArgumentException("exportedBy is 1 to 64 letters, digits and . - +.", nameof(ExportedBy));
             }
-            List<RawEntry> Raw = Entries
+            List<(TransferEntryKind Kind, string Name, string Text)> Given = Entries.ToList();
+            List<RawEntry> Raw = Given
                 .OrderBy(E => (int)E.Kind)
                 .ThenBy(E => E.Kind == TransferEntryKind.Search ? E.Name : string.Empty, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(E => E.Kind == TransferEntryKind.Search ? E.Name : string.Empty, StringComparer.Ordinal)
@@ -70,8 +71,9 @@ namespace CampertronLibrary.function.Transfer
                 return null;
             }
             bool HasSecret = Raw.Any(E => TransferFormat.KindOf(E.Kind) is TransferEntryKind K && TransferFormat.IsSecret(K));
-            List<TransferEntry>? Checked = CheckEntries(TransferFormat.Version, Raw, HasSecret, null, out Failure);
-            return Checked == null ? null : new TransferPackage(TransferFormat.Version, ExportedBy, HasSecret, Checked);
+            int FormatVersion = TransferFormat.VersionFor(Given.Select(E => (E.Kind, E.Text)));
+            List<TransferEntry>? Checked = CheckEntries(FormatVersion, Raw, HasSecret, null, out Failure);
+            return Checked == null ? null : new TransferPackage(FormatVersion, ExportedBy, HasSecret, Checked);
         }
 
         // a package the reader read and checked
@@ -98,8 +100,8 @@ namespace CampertronLibrary.function.Transfer
             var Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int At = 0; At < Raw.Count; At++)
             {
-                // the kind: allow-listed, and a secret only in the encrypted form
-                if (TransferFormat.KindOf(Raw[At].Kind) is not TransferEntryKind Kind)
+                // the kind: allow-listed for the package's format, and a secret only in the encrypted form
+                if (TransferFormat.KindOf(Raw[At].Kind, FormatVersion) is not TransferEntryKind Kind)
                 {
                     Failure = TransferWording.Package(TransferProblem.UnknownKind);
                     return null;
@@ -111,12 +113,19 @@ namespace CampertronLibrary.function.Transfer
                 }
                 Kinds[At] = Kind;
                 // the name: never a path; a settings or secret name exactly, a search name exactly what SearchFileName.Check
-                // gives for it (which refuses the settings files' names, Web.yaml among them, in any case)
+                // gives for it (which refuses the settings files' names, Pushover.yaml and Web.yaml among them, in any case)
                 string Name = Raw[At].Name;
                 string? Fixed = TransferFormat.FixedName(Kind);
                 bool NameAccepted = Fixed != null
                     ? string.Equals(Name, Fixed, StringComparison.Ordinal)
                     : SearchFileName.Check(Name, out string Checked) == null && string.Equals(Checked, Name, StringComparison.Ordinal);
+                // a search from a Campertron for which Pushover.yaml was a name like any other (until v0.7.0): never taken for
+                // Pushover's settings, never renamed here, so its user is told what to do
+                if (!NameAccepted && Kind == TransferEntryKind.Search && string.Equals(Name, ConfigFiles.PushoverFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    Failure = TransferWording.Package(TransferProblem.SearchNamedPushover);
+                    return null;
+                }
                 if (!NameAccepted)
                 {
                     Failure = TransferWording.Package(TransferProblem.NameRefused);
