@@ -1,0 +1,7 @@
+# General.yaml: notifications with every provider that is turned on (outputTo: Notifications, version 0.7.1 or newer).
+# Here that is Pushover alone, the one whose file has enabled: true.
+# The monitoring reads the search files once, when it starts, and checks the enabled ones (autoRun: true) every minute.
+outputTo: Notifications
+refreshRidbDataDayInterval: 30
+lastRidbDataRefresh: 2026-11-01T00:00:00Z
+autoRefresh: false

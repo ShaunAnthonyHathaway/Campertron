@@ -268,7 +268,8 @@ web_tamper "a trailing space (a hard line break)"     's/^\(\*\*The web UI:\*\*.
 here_root="$(cd "$here/../.." && pwd)"
 check_project_frameworks "$here_root" > "$work/out.txt"; expect_rc "repository projects, props and Dockerfile are .NET 11" 0 $?
 # The image's description label (D165; until then "... (headless, outputTo: Email or Ntfy).", which had been stale since the
-# web UI, D92): the container notifies by email or ntfy (D67), monitors unattended without arguments and runs the
+# web UI, D92; until v0.7.1's PR 6 "... by email or ntfy. ... (outputTo: Email or Ntfy); ...", D206): the container
+# notifies by email, ntfy (D67) or Pushover (D203), monitors unattended without arguments and runs the
 # self-hosted web UI with --web, on a port the user publishes. Read from the Dockerfile by its key, one label, and judged
 # as its value: the stale words refused, and nothing claimed that the image does not do.
 image_description() { # DOCKERFILE -> the value of the one org.opencontainers.image.description label; fails unless exactly one
@@ -279,16 +280,16 @@ image_description() { # DOCKERFILE -> the value of the one org.opencontainers.im
 description_problems() { # DOCKERFILE -> one line per problem, nothing when the description is right
   local d; d="$(image_description "$1")" || { echo "the description label: $d"; return; }
   [ -n "$d" ] || { echo "the description label has no readable value"; return; }
-  [ "$d" = 'Polls recreation.gov for campsite availability and notifies you of new matches by email or ntfy. Without arguments it monitors unattended (outputTo: Email or Ntfy); with --web it runs the self-hosted web UI on port 8790, which you publish yourself.' ] || echo "not the approved description"
+  [ "$d" = 'Polls recreation.gov for campsite availability and notifies you of new matches by email, ntfy or Pushover. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications); with --web it runs the self-hosted web UI on port 8790, which you publish yourself.' ] || echo "not the approved description"
   ! grep -qiE 'headless' <<< "$d" || echo "the stale wording (headless)"
-  ! grep -qE 'ntfy \(|\(headless' <<< "$d" || echo "outputTo: Email or Ntfy given as the whole container's limit"
+  ! grep -qE '(ntfy|Pushover) \(|\(headless' <<< "$d" || echo "the outputs that notify given as the whole container's limit"
   grep -qF 'self-hosted web UI' <<< "$d" && grep -qF -- '--web' <<< "$d" || echo "the self-hosted web UI and --web are not named"
   grep -qF 'which you publish yourself' <<< "$d" || echo "the port is not said to be the user's to publish"
   ! grep -qiE 'beam|unraid|community applications|firewall|router|reverse proxy|https|automatic|by itself|by default|latest|[0-9]+\.[0-9]+\.[0-9]+' <<< "$d" \
     || echo "Beam, Unraid, a firewall, router, reverse proxy, HTTPS, something automatic, or a version is named"
   [ "${#d}" -le 300 ] || echo "longer than 300 characters"
 }
-expect_eq "Dockerfile: the image description is the approved one (email or ntfy, unattended without arguments, the self-hosted web UI with --web, published by the user)" "" "$(description_problems "$here_root/CampertronConsole/Dockerfile")"
+expect_eq "Dockerfile: the image description is the approved one (email, ntfy or Pushover, unattended without arguments, the self-hosted web UI with --web, published by the user)" "" "$(description_problems "$here_root/CampertronConsole/Dockerfile")"
 ! grep -qF 'headless, outputTo: Email or Ntfy' "$here_root/CampertronConsole/Dockerfile"; expect_rc "Dockerfile: the stale description (headless, outputTo: Email or Ntfy) is gone" 0 $?
 # every instruction of the Dockerfile is as it was approved (D85, D92): the description's change is metadata only. The
 # digest is of the file without the description's line, its comments and its blank lines (the same digest before and
@@ -320,7 +321,8 @@ desc_case() { # description sed-expression: a changed Dockerfile's description m
   if cmp -s "$here_root/CampertronConsole/Dockerfile" "$work/Dockerfile.t"; then failed=$((failed+1)); echo "FAIL  description tamper changed nothing: $1"; return; fi
   [ -n "$(description_problems "$work/Dockerfile.t")" ]; expect_rc "Dockerfile: the description check refuses: $1" 0 $?
 }
-desc_case "the old description restored"       's/ntfy\. Without arguments it monitors unattended (outputTo: Email or Ntfy); with --web it runs the self-hosted web UI on port 8790, which you publish yourself\./ntfy (headless, outputTo: Email or Ntfy)./'
+desc_case "the old description restored"       's/, ntfy or Pushover\. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications); with --web it runs the self-hosted web UI on port 8790, which you publish yourself\./ or ntfy (headless, outputTo: Email or Ntfy)./'
+desc_case "Pushover omitted (the description until D206)" 's/by email, ntfy or Pushover\. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications)/by email or ntfy. Without arguments it monitors unattended (outputTo: Email or Ntfy)/'
 desc_case "the web UI omitted"                 's/; with --web it runs the self-hosted web UI on port 8790, which you publish yourself\././'
 desc_case "automatic exposure claimed"         's/, which you publish yourself\./, published automatically./'
 desc_case "Beam said to be published"          's/, which you publish yourself\./, which you publish yourself; Beam on port 8791./'

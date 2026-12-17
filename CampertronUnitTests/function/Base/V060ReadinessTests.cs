@@ -641,7 +641,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Not.Contain("| whole number | With `autoRefresh: true`").And.Not.Contain("The web UI and the container never refresh by themselves."));
             string Transfer = Read("docs", "transfer.md");
             Assert.That(Transfer, Does.Contain("at most 256 files and secrets together, each file of at most 65,536 bytes")
-                .And.Contain("its ntfy topic and where its password and token come from")
+                .And.Contain("its ntfy topic, its Pushover credentials and where its password, token and key come from")
                 .And.Contain("differs from a file in the settings folder only in upper and lower case stops the import")
                 .And.Not.Contain("holds at most 256 files of at most 65,536 bytes each"));
             Assert.That(Read("docs", "security.md"), Does.Contain("| Beam pairing code | the receiver's memory, until a sender pairs or the receiver stops | on the receiver's screen while it waits for a sender |")
@@ -649,7 +649,7 @@ namespace CampertronUnitTests.function.Base
             // what PR 2 and PR 3 made untrue in the guides
             Assert.That(Read("docs", "notifications.md"), Does.Contain("The desktop app, the web UI and the interactive console say whether `CAMPERTRON_EMAIL_PASSWORD` is set where they run, yes or no, never its value.")
                 .And.Not.Contain("The desktop app doesn't show that"));
-            Assert.That(Read("docs", "desktop.md"), Does.Contain("say whether the environment variables `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set where the app runs, yes or no, never their values")
+            Assert.That(Read("docs", "desktop.md"), Does.Contain("say whether the environment variables for these secrets (such as `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN`) are set where the app runs, yes or no, never their values")
                 .And.Contain("a start first shows that the campground data is being refreshed automatically, with **Cancel**").And.Not.Contain("The app doesn't say whether the environment variables"));
             Assert.That(Read("docs", "troubleshooting.md"), Does.Not.Contain("The desktop app doesn't say whether"));
             foreach (string Guide in new[] { "notifications.md", "searches.md" })

@@ -4,7 +4,7 @@ Campertron's own messages say what happened and what to check, in fixed words: t
 
 ## Starting
 
-**The console or container stops right after it starts (exit code 1).** It writes one error that says what to fix: no enabled search with a campground, an incomplete `Email.yaml`, an `Ntfy.yaml` it can't use, a password or token source it can't read, another Campertron already monitoring the settings folder, or (in a container) an `outputTo` other than `Email` or `Ntfy`. A service or container set to always restart repeats the error until it is fixed. The web UI keeps running instead and shows the reason on its **Monitoring** page.
+**The console or container stops right after it starts (exit code 1).** It writes one error that says what to fix: no enabled search with a campground, `outputTo: Notifications` with no provider turned on, an incomplete `Email.yaml`, an `Ntfy.yaml` or `Pushover.yaml` it can't use, a password, token or key source it can't read, another Campertron already monitoring the settings folder, or (in a container) an `outputTo` other than `Email`, `Ntfy` or `Notifications`. A service or container set to always restart repeats the error until it is fixed. The web UI keeps running instead and shows the reason on its **Monitoring** page.
 
 **A mistyped argument starts the wrong thing.** The console starts as without arguments when it doesn't recognize its command line: `CampertronConsole --clasic` opens the interactive console in a terminal, and elsewhere the classic menu or the Monitoring, not an error. Compare with `CampertronConsole --help`. Web mode's arguments are checked strictly.
 
@@ -12,7 +12,7 @@ Campertron's own messages say what happened and what to check, in fixed words: t
 
 **`CampertronConsole` opens the interactive console, but you wanted the classic menu or its Monitoring.** In a terminal, that is what `CampertronConsole` without arguments does. For the Monitoring, start `CampertronConsole --monitor` ([Unattended Monitoring](console.md#unattended-monitoring)); for the classic menu, `CampertronConsole --classic` ([The classic console](console.md#the-classic-console)).
 
-**`--monitor` stops at once with "--monitor needs outputTo: Email or Ntfy".** `General.yaml`'s `outputTo` is `Console` or `HtmlFile`, so the Monitoring has nothing to send with. Set it with the Guided setup or **Settings** in any interface, then start `CampertronConsole --monitor` again.
+**`--monitor` stops at once with "--monitor needs outputTo: Email, Ntfy or Notifications".** `General.yaml`'s `outputTo` is `Console` or `HtmlFile`, so the Monitoring has nothing to send with. Set it with the Guided setup or **Settings** in any interface, then start `CampertronConsole --monitor` again.
 
 **The desktop app opens with a notice that the automatic refresh of the campground data did not finish or was cancelled.** With `autoRefresh: true` and a refresh due, the app refreshes the campground data while it starts. When that fails or you cancel it, the app opens with the campground data it already had, and its next start tries again. To refresh it yourself, use **Settings** > **System**.
 
@@ -39,7 +39,7 @@ When the operating system refuses a save, the form names the file and one of six
 
 **A save is refused because the file changed on disk.** Another program, or another Campertron, changed the file while you were editing. The form shows the difference and lets you apply your changes to the new file or discard them; it never writes over a change it hasn't shown you.
 
-**"outputTo: Email" can't be saved.** Campertron saves `outputTo: Email` or `Ntfy` only when the Monitoring could start with it: complete notification settings and at least one **Enabled (`autoRun`)** search with a campground. The form says which part is missing.
+**"outputTo: Email", "Ntfy" or "Notifications" can't be saved.** Campertron saves them only when the Monitoring could start with them: complete notification settings, for `Notifications` at least one provider that is turned on, and at least one **Enabled (`autoRun`)** search with a campground. The form says which part is missing.
 
 **A new search shows warnings.** A new search starts blank, so it warns until you choose a campground and fill in the rest. You can save it as it is; it is skipped until it has a campground ([Searches](searches.md#a-new-search-starts-blank)).
 
@@ -57,13 +57,23 @@ When the operating system refuses a save, the form names the file and one of six
 
 ## Monitoring and notifications
 
-**The Monitoring won't start.** The message names the reason: nothing enabled to check, `outputTo` not `Email` or `Ntfy`, incomplete settings, a secret source that can't be used, or another Campertron monitoring this settings folder. Only one can; stop the other first.
+**The Monitoring won't start.** The message names the reason: nothing enabled to check, `outputTo` not `Email`, `Ntfy` or `Notifications`, no provider turned on for `Notifications`, incomplete settings, a secret source that can't be used, or another Campertron monitoring this settings folder. Only one can; stop the other first.
 
 **The Monitoring stopped.** A notification couldn't be sent, or recreation.gov limited the requests. The status says which. Fix the problem and choose **Start**; a console or container set to restart on failure starts again by itself.
 
 **A check says that months were not checked.** The Monitoring asks recreation.gov for a campground's month at most three times in a check. A month that still has no usable answer is left out of that check: nothing of it is notified or recorded, and it is not taken for a month without openings. The check reports what it did check, the Monitoring keeps running, and the month is asked for again at the next check. While recreation.gov doesn't answer, a check can take a few minutes.
 
 **No notification arrives.** Use **Send a test email** or **Send a test notification** where the Monitoring runs. The test says whether the server accepted the message; it can't see whether the message reached your inbox or phone. For ntfy, check that the app is subscribed to exactly the saved topic.
+
+**Email, ntfy or Pushover is set up, but nothing comes from it.** Look at **Output** in `General.yaml`. Pushover sends only with `Notifications`. With `Notifications`, email sends only while `Email.yaml` has `enabled: true`, ntfy while `Ntfy.yaml` has it and Pushover while `Pushover.yaml` has it ([Several providers](notifications.md#several-providers)). Restart the Monitoring after a change.
+
+**Pushover can't be set up: a search file has its name.** A search in the settings folder is called `Pushover.yaml`, the name of Pushover's settings. Rename that file; Campertron never changes it ([A search file named Pushover.yaml](notifications.md#a-search-file-named-pushoveryaml)).
+
+**"Pushover refused the credentials" or "Pushover refused the application token, the user key or the message".** The application token and the user key are easy to mix up, and Campertron can't tell them apart: both have 30 letters and digits. Enter each one again, or check the file or variable it comes from, then send a test notification.
+
+**"Pushover takes no more messages from your account for now".** Your Pushover account's monthly limit may be used up; Pushover shows it on its dashboard. Fewer enabled searches send fewer messages. Email and ntfy don't depend on it.
+
+**"The ntfy server did not answer within …" or "Pushover did not answer within 30 seconds".** The server or the network was too slow. The Monitoring stops after that check; start it again. For ntfy, `timeoutSeconds` in `Ntfy.yaml` sets the limit; Pushover's can't be changed.
 
 **I was not told about an opening again.** An opening is notified once while it stays available ([Repeat notifications](notifications.md#repeat-notifications)).
 
@@ -77,7 +87,11 @@ When the operating system refuses a save, the form names the file and one of six
 
 **The import can't change `outputTo`.** The imported settings would leave the Monitoring unable to start; the preview says why. Import the rest, complete the settings, then set `outputTo` yourself.
 
-**"Manual recovery needed."** An import failed and could not put everything back. The message names the files. The folder `Campertron.transfer.backup` in the settings folder holds the earlier settings without their passwords and topic: restore the files you need from it and enter the passwords and the topic again.
+**"This settings package was made by a newer version of Campertron", or the sender says "The receiver's Campertron is older and can't read these settings."** The settings include `outputTo: Notifications`, `enabled` in `Email.yaml` or `Pushover.yaml`, which an older Campertron can't read. Nothing was changed. Use a newer Campertron at the receiver, or leave those files out ([Which Campertron can read a package](transfer.md#which-campertron-can-read-a-package)).
+
+**"This settings package holds a search file named Pushover.yaml".** That is now the name of Pushover's settings, so none of the package can be read. Rename the search file where the package was made, then export or send it again.
+
+**"Manual recovery needed."** An import failed and could not put everything back. The message names the files. The folder `Campertron.transfer.backup` in the settings folder holds the earlier settings without their passwords, tokens, keys and topic: restore the files you need from it and enter those again.
 
 **Beam can't connect.** Most often the receiver stopped waiting, listens on **This computer only** while the sender chose **Another computer** (or on **Local network** while the sender chose **This computer**), or a firewall on the receiving computer blocks its port. A Campertron in a container can't send to **This computer**: choose **Another computer** and type the host's address. With a receiver in a container, check that the container publishes its Beam port (8791 inside the container), that the address at the sender is the one of the computer that runs the container, not the container's own, and that the port at the sender is the host port you mapped ([Docker](docker.md#beam-in-a-container)). [If Beam can't connect](transfer.md#if-beam-cant-connect) shows how to tell them apart, and [Firewalls](transfer.md#firewalls) how to allow the port narrowly. Export and Import always work as the fallback.
 
@@ -118,7 +132,10 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 
 **Monitoring and notifications**
 
-- Email and ntfy are the only notifications.
+- Email, ntfy and Pushover are the only notifications. No test has used a real Pushover account yet: send a test notification before you rely on it.
+- Pushover messages always have normal priority, and a notification that fails isn't sent again before the next start.
+- The guided setup sets up email or ntfy, not Pushover.
+- While a search file is named `Pushover.yaml`, Pushover can't be set up, and a settings package that holds such a search can't be imported.
 - The desktop app and the interactive console monitor only while they are open, and stop the Monitoring when they end.
 - If the desktop app is closed while a check is still sending, that check can be cut off, and you may be notified about its openings again.
 - An opening booked and freed again between two checks isn't notified again.
@@ -130,7 +147,7 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 
 - The web UI speaks HTTP only, has one password and is meant for one household on a trusted network ([Security and privacy](security.md)).
 - The desktop app's web interface runs only while the app is open. On the local network anyone who can reach the address you choose can open its sign-in page, and Campertron never changes a firewall.
-- `Email.yaml` can hold the SMTP password in plain text, and the container guide's simplest folder permissions let every user of the computer read the settings folder. Prefer a password file and narrower permissions.
+- `Email.yaml` can hold the SMTP password and `Pushover.yaml` your Pushover credentials in plain text, and the container guide's simplest folder permissions let every user of the computer read the settings folder. Prefer files for secrets and narrower permissions.
 - A pairing code or a booking link you copy stays on the clipboard until something replaces it.
 - Deleting or replacing a file doesn't securely erase it from the disk.
 
@@ -138,9 +155,11 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 
 - An import that is interrupted by a crash or a power cut leaves each file complete, old or new, but nothing repairs the set afterwards. The backup folder helps you put it right by hand.
 - Between two computers, Beam was tested only with Linux and Windows, and by receiving from another computer into a container on an Unraid server; not with macOS, two Linux or two Windows computers, a router between networks or a VPN.
+- `outputTo: Notifications`, `enabled` in `Email.yaml` and `Pushover.yaml` can't be imported by an older Campertron, and they were not yet sent between two computers in a test.
 - In a container, Campertron can't see which host port is mapped to its Beam port and doesn't test the address you give a receiver: a wrong one shows only when the sender can't connect.
 - The receiving computer's firewall must allow Beam's port; Campertron never changes a firewall.
 - Beam needs an IP address you type; it doesn't find receivers and doesn't use names.
+- In the web UI, the page of a send or a receiver can, rarely, stop updating at the moment Beam ends. Choose **Show the latest state**: it shows how it ended, and nothing is lost.
 
 **The campground data**
 

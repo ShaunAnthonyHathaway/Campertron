@@ -1,6 +1,6 @@
 # Searches and consecutive stays
 
-A search tells Campertron which campground to look at, on which dates, and which campsites you want. Each search is one `.yaml` file in the [settings folder](getting-started.md#the-settings-folder), with any name. This page explains how to create one, what each part does, how stays of several nights work and what the results show. The [settings reference](../examples/0.1/README.md) lists every key, and [examples/searches](../examples/searches) has files to copy.
+A search tells Campertron which campground to look at, on which dates, and which campsites you want. Each search is one `.yaml` file in the [settings folder](getting-started.md#the-settings-folder), with any name but a settings file's (`General.yaml`, `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml` and `Web.yaml`). This page explains how to create one, what each part does, how stays of several nights work and what the results show. The [settings reference](../examples/0.1/README.md) lists every key, and [examples/searches](../examples/searches) has files to copy.
 
 ## Create a search
 

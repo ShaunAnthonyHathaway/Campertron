@@ -184,10 +184,12 @@ namespace CampertronUnitTests.function.Base
             string Table = Paragraph("**E. The screenshots** [V]");
             foreach ((string Name, int Width, int Height, string Bytes, string Hash_, string Former) in Shots)
             {
-                byte[] File_ = File.ReadAllBytes(DocumentationTests.Repo("docs", Name + ".png"));
+                // (since §IB the README's ss21 is a later recapture, with Pushover.yaml in the settings' row; §HC's file is the site's
+                // copy until the site's update for that version, WebsiteTests)
+                byte[] File_ = File.ReadAllBytes(Name == "ss21" ? DocumentationTests.Repo("site", "img", "ss21.png") : DocumentationTests.Repo("docs", Name + ".png"));
                 Assert.That(Hash(File_), Is.EqualTo(Hash_), Name + " is §HC's recapture");
                 Assert.That(File_.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo(Bytes), Name);
-                Assert.That(Documentation, Does.Contain("| `docs/" + Name + ".png` | " + Width + "×" + Height + " | " + Bytes + " | `" + Hash_ + "` |"), Name + "'s record");
+                Assert.That(Documentation.Contains("| `docs/" + Name + ".png` | " + Width + "×" + Height + " | " + Bytes + " | `" + Hash_ + "` |", StringComparison.Ordinal), Is.EqualTo(Name != "ss21"), Name + "'s record");
                 Assert.That(Table, Does.Contain("| `docs/" + Name + ".png` | " + Width + "×" + Height + " | " + Bytes + " | `" + Hash_ + "` |"), Name + " in §HC");
                 Assert.That(Table, Does.Contain("`" + Former + "`"), Name + "'s former file named");
                 string Site = DocumentationTests.Repo("site", "img", Name + ".png");
@@ -284,10 +286,10 @@ namespace CampertronUnitTests.function.Base
             // (until §HD the index's labels ended at §HC, §HD the next; since §HD: V061WebsiteTests)
             Assert.That(History, Does.Contain("| §HC, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HC (PR #252's completion, and `v0.6.1`'s README publication-time edits with four screenshots recaptured, 2026-12-12) follows §HB; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IB or later"), "since §HE; from §HC §HD, from §HD §HE");
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D206 |"), "no new decision");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IC or later"), "since §HE; from §HC §HD, from §HD §HE");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D207 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-96 |"), "no new item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-99 |"), "no new item");
         }
 
         [Test]

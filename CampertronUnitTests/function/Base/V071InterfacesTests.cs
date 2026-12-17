@@ -19,7 +19,8 @@ namespace CampertronUnitTests.function.Base
         private static string Record() => PublicationTests.RecordHZ();
         private static string Section54() => Part(Context("business-rules-settings.md"), "54. Pushover's settings, `outputTo: Notifications` and email's switch in the interfaces (decision D204; `PushoverSettingsViewModel`, `NotificationsStatus`)");
         private static string Er55() => Context("engineering-rules.md")[Context("engineering-rules.md").IndexOf("\n### ER-55 ", StringComparison.Ordinal)..];
-        private static string Guide() => Part(Read("docs", "notifications.md"), "Pushover and several providers at once");
+        // since PR 6 (§IB) an ordinary section of the guide; until then one marked as not published, "Pushover and several providers at once"
+        private static string Guide() => Part(Read("docs", "notifications.md"), "Pushover");
 
         // §HZ without the text it moved, and without its controls' tables, which name the defects
         private static string Written() => Record()[..Record().IndexOf("**The text moved from the core**", StringComparison.Ordinal)];
@@ -103,7 +104,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That((Hash(Decision("D202")), Hash(Decision("D203"))), Is.EqualTo(("4d998fbefbd89dd8eb12c8608add757de31ad5edfad2106eef2d140d3e9287c8", "cc285060d6ce621c0fdb012557f83d11b2b902329708846c3a765e9949697583")), "both records, byte for byte");
             string Index = Context("decisions.md"), Row = Index.Split('\n').Single(L => L.StartsWith("| D204 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| 2026-12-17 | current (extends D202, D203) | D205 (the transfer) |").And.EndWith("[D204](history/decision-log-d181.md#d204) |"));
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D205 and").And.Contain("A new decision takes the next free ID, D206").And.Contain("| current (extends D202) | D204 (its interfaces), D205 (the transfer) |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D206 and").And.Contain("A new decision takes the next free ID, D207").And.Contain("| current (extends D202) | D204 (its interfaces), D205 (the transfer) |"));
         }
 
         // the sentences §54, the guide and the record give are the shared forms' own
@@ -145,21 +146,23 @@ namespace CampertronUnitTests.function.Base
 
         // the guide's one section: marked as not published, no version named, the files' own keys, the sources in their order, the limits
         [Test]
-        public void TheGuidesSection_SaysItIsNotPublished_AndWhatWorksAndWhatDoesNot()
+        public void TheGuidesSection_SaysTheSourcesInOrder_AndWhatWorksAndWhatDoesNot()
         {
             string Text = Guide();
-            Assert.That(Text, Does.Contain("> **Not in a published version yet.**").And.Not.Match(@"\bv?0\.\d+\.\d+\b").And.Not.Contain("PR "));
+            Assert.That(Text, Does.Not.Contain("published version").And.Not.Match(@"\bv?0\.\d+\.\d+\b").And.Not.Contain("PR "));
             string Yaml_ = Regex.Match(Text, "```yaml\n(.*?)```", RegexOptions.Singleline).Groups[1].Value;
             Assert.That(Regex.Matches(Yaml_, @"(?m)^(\w+):").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "enabled", PushoverCredentials.FileKey(PushoverCredential.AppToken), PushoverCredentials.FileKey(PushoverCredential.UserKey) }));
             int[] Sources = { Text.IndexOf("1. **A file** named by `appTokenFile` or `userKeyFile`", StringComparison.Ordinal), Text.IndexOf("2. **The environment variable** `CAMPERTRON_PUSHOVER_TOKEN` or `CAMPERTRON_PUSHOVER_USER`", StringComparison.Ordinal), Text.IndexOf("3. **`appToken` or `userKey`**", StringComparison.Ordinal) };
             Assert.That(Sources, Has.All.GreaterThan(0));
             Assert.That(Sources, Is.Ordered);
-            foreach (string Said in new[] { "the Monitoring stops with an error instead of trying the next", "**Nothing turns itself on.**", "**A saved credential is never shown again.**", "**Export, Import and Beam** carry these settings only to a Campertron that has them too:", "**The guided setup** sets up email or ntfy only.",
-                "**A search file named `Pushover.yaml`** stays a search", "Campertron brings none." })
+            foreach (string Said in new[] { "the Monitoring stops with an error instead of trying the next", "**A saved credential is never shown again**, in any interface.", "It is used only with `outputTo: Notifications`", "If one of your searches already has that name, it stays a search and works as before",
+                "A settings package made by an older Campertron with such a search in it can't be imported at all", "(Campertron brings none)" })
             {
                 Assert.That(Text, Does.Contain(Said), Said);
             }
             Assert.That(Regex.Matches(Text, @"\b(tested|verified|proven|confirmed)\b", Loose), Is.Empty, "no claim of a real delivery");
+            string Whole = Read("docs", "notifications.md");
+            Assert.That(Whole, Does.Contain("- **Nothing turns itself on.**").And.Contain("The [guided setup](getting-started.md#guided-setup) sets up email or ntfy step by step.").And.Not.Contain("Not in a published version yet"));
         }
 
         // one form sends the test. Until §IA this also held that the settings transfer was format 1 alone (V071PortabilityTests since)
@@ -207,8 +210,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHZ_D204AndSection54_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D206, technical debt TD-96, open questions #69, validation records §IB, §IC and so on").And.Contain("takes the next global number, §56,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IA in `validation/`").And.Contain("A new record takes the next free label: §IB, §IC and so on; D206; R9; TD-96; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-99, open questions #69, validation records §IC, §ID and so on").And.Contain("takes the next global number, §56,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IB in `validation/`").And.Contain("A new record takes the next free label: §IC, §ID and so on; D207; R9; TD-99; #69; ER-56; business rule §56."));
             string Heading = Context("business-rules-settings.md").Split('\n').Single(L => L.StartsWith("## 54. ", StringComparison.Ordinal))[3..];
             string Anchor = Regex.Replace(Heading.ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§54](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");

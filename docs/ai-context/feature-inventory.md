@@ -344,7 +344,7 @@ Each feature's **Tests** entry points to `test-coverage.md` §Coverage by featur
 - **Behavior:** business-rules-settings §53: with `outputTo: Notifications` the unattended monitoring notifies with each provider whose own file has `enabled: true`, and refuses to start when none has. Pushover gets one normal-priority message for each search with an opening. Its settings, the choice, email's switch and the test in the three interfaces: §54.
 - **User-visible changes (unreleased):** since PR 4 the editors, the choice Notifications, email's switch and Pushover's test; since PR 3 the value, the file, `Email.yaml`'s `enabled`, the two variables, Pushover's lines and failures, the refusals that name the values, the name `Pushover.yaml` refused for a new search.
 - **Settings transfer** (PR 5, D205): Export, Import and Beam carry all of it in format 2 of the settings package, business-rules-settings §55; a package without it stays format 1.
-- **Not yet:** the guides and examples (PR 6).
+- **User documentation** (PR 6, D206): `docs/notifications.md`, `docs/transfer.md` §Which Campertron can read a package, the interfaces' guides, `examples/0.1/README.md` and `examples/notifications/`.
 - **Not changed:** what `outputTo: Email` and `Ntfy` do, send, say and record; every existing file; the container, its ports and the Unraid template; dependencies.
 - **Tests:** `test-coverage.md` §Coverage by feature.
 

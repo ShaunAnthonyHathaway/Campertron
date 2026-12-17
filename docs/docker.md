@@ -4,7 +4,7 @@ The console is published on the [GitHub Container Registry](https://github.com/S
 
 The container has two modes:
 
-- **With `--monitor`** it monitors, as [`CampertronConsole --monitor`](console.md#unattended-monitoring) does with `outputTo: Email` or `Ntfy`, with or without `-t`. With any other `outputTo` it stops with an error.
+- **With `--monitor`** it monitors, as [`CampertronConsole --monitor`](console.md#unattended-monitoring) does with `outputTo: Email`, `Ntfy` or `Notifications`, with or without `-t`. With any other `outputTo` it stops with an error.
 - **Without arguments** it monitors too: the [classic console](console.md#the-classic-console)'s start, which with any other `outputTo` stops with an error, since the console's menu isn't available in a container.
 - **With `--web`** it runs the [web UI](web-ui.md), which also runs the Monitoring.
 
@@ -22,7 +22,7 @@ mkdir -p ~/campertron/config ~/campertron/cache
 chmod -R a+rwX ~/campertron
 ```
 
-`chmod a+rwX` lets every user of the computer read and write them, and the settings folder can hold your email password and ntfy topic. On a computer you share, give only user ID 1654 access instead, for example `setfacl -R -m u:1654:rwX ~/campertron` (or `sudo chown -R 1654 ~/campertron`).
+`chmod a+rwX` lets every user of the computer read and write them, and the settings folder can hold your email password, Pushover credentials and ntfy topic. On a computer you share, give only user ID 1654 access instead, for example `setfacl -R -m u:1654:rwX ~/campertron` (or `sudo chown -R 1654 ~/campertron`).
 
 Another user works too, when both folders and everything already in them are writable for it: `--user 99:100`, for example, fits the folders Unraid creates ([Unraid](#unraid)). The two are not interchangeable. Folders written by one user are refused by the other, with one error at the start, until you change their owner.
 
@@ -61,7 +61,7 @@ The web UI speaks plain HTTP: keep it on a network you trust, or put a reverse p
 
 ## The Monitoring without a web UI
 
-Put `General.yaml` with `outputTo: Email` or `Ntfy`, `Email.yaml` or `Ntfy.yaml`, and at least one enabled search in `~/campertron/config` (any interface can create them, and an [import](transfer.md) can bring them from another computer), then:
+Put `General.yaml` with `outputTo: Email`, `Ntfy` or `Notifications`, the files of the providers you use (`Email.yaml`, `Ntfy.yaml`, `Pushover.yaml`) and at least one enabled search in `~/campertron/config` (any interface can create them, and an [import](transfer.md) can bring them from another computer), then:
 
 ```sh
 docker run -d --name campertron \
@@ -76,10 +76,10 @@ Don't run this container and a web UI container on the same `/config` at the sam
 
 ## Secrets and environment variables
 
-- **Files (recommended):** mount the SMTP password file or the ntfy token file read-only, for example `--volume ~/campertron-secrets/smtp_password:/run/secrets/smtp_password:ro`, and write that path in `smtpPasswordFile` (or `tokenFile`). The file must be readable for user ID 1654. [examples/notifications](../examples/notifications/README.md#docker-with-read-only-secret-mounts) shows `docker run` and Docker Compose with both secrets.
-- **Variables:** `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are the only environment variables Campertron reads for its settings. Anyone who can run `docker inspect` can read them, so prefer the files.
-- Don't put a password or token in a Compose file or on a command line.
-- **A password or token imported inside the container** is written to a new file in `/config` and named by its path there. A Campertron that uses the same folder through another path, for example the desktop app on the host, doesn't find the file under that path.
+- **Files (recommended):** mount the SMTP password file, the ntfy token file or the files of Pushover's application token and user key read-only, for example `--volume ~/campertron-secrets/smtp_password:/run/secrets/smtp_password:ro`, and write that path in `smtpPasswordFile` (or `tokenFile`, `appTokenFile` or `userKeyFile`). The file must be readable for user ID 1654. [examples/notifications](../examples/notifications/README.md#docker-with-read-only-secret-mounts) shows `docker run` and Docker Compose with them.
+- **Variables:** `CAMPERTRON_EMAIL_PASSWORD`, `CAMPERTRON_NTFY_TOKEN`, `CAMPERTRON_PUSHOVER_TOKEN` and `CAMPERTRON_PUSHOVER_USER` are the only environment variables Campertron reads for its settings. Anyone who can run `docker inspect` can read them, so prefer the files.
+- Don't put a password, token or key in a Compose file or on a command line.
+- **A password, token or key imported inside the container** is written to a new file in `/config` and named by its path there. A Campertron that uses the same folder through another path, for example the desktop app on the host, doesn't find the file under that path.
 
 ## Ports
 
@@ -128,6 +128,6 @@ Campertron is in Unraid's Community Applications ([its listing](https://ca.unrai
 - **Beam receiving** `8791`, optional: only to receive settings by Beam from another computer ([Beam in a container](#beam-in-a-container)). Campertron listens on it only while a receiver is on, and needs it for nothing else. To leave it out, choose **Remove** beside it before you apply; a field left empty still maps `8791`. If you map another host port, type that one when you receive.
 - **Settings folder** `/mnt/user/appdata/campertron/config` for `/config`, and **Cache folder** `/mnt/user/appdata/campertron/cache` for `/cache`.
 
-The template sets no password or token variable: use a password or token file ([Secrets and environment variables](#secrets-and-environment-variables)), or enter the SMTP password in the web UI, which keeps it in plain text in `Email.yaml`. Keep both ports on your trusted home network, and never forward them from your router. [The template's guide](https://github.com/ShaunAnthonyHathaway/campertron-unraid#readme) has the rest, such as updates.
+The template sets no password or token variable: use a password or token file ([Secrets and environment variables](#secrets-and-environment-variables)), or enter the SMTP password or Pushover's credentials in the web UI, which keeps them in plain text in `Email.yaml` or `Pushover.yaml`. Keep both ports on your trusted home network, and never forward them from your router. [The template's guide](https://github.com/ShaunAnthonyHathaway/campertron-unraid#readme) has the rest, such as updates.
 
 Both folders, and everything already in them, must be writable for user 99 and group 100, which fits the folders Unraid creates under `appdata`. Folders written as the image's own user, 1654, are refused until you change their owner, for example `chown -R 99:100` on Campertron's own `appdata` folder, never on `appdata` itself. To add the container yourself instead, use the image above with the same folders and ports, `--web` as **Post Arguments** (advanced view) and `--user 99:100` as **Extra Parameters**.

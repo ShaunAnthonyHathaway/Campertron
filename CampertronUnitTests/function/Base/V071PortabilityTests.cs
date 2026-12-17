@@ -84,7 +84,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("as `9efabd420d269de1dd265b5db293118f116f7f1a` (parents `8d16867` and `9c47cad`), a merge commit whose tree is the head's exactly (`227402158c40b8d0f129a54415f83633786482e3`)")
                 .And.Contain("Post-merge CI #636 (49977490773, `push`, on `9efabd4`, attempt 1,").And.Contain("(`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept")
                 .And.Contain("`v0.7.0` was read again and is as §HQ has it"));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("PR #276's merge and its post-merge CI #636, which passed, are recorded in §IA; PR #277's merge is owed to the next record."));
+            Assert.That(PublicationTests.MovedIB("§Changes on `master` since `v0.7.0`: the merges"), Does.StartWith("PR #276's merge and its post-merge CI #636, which passed, are recorded in §IA; PR #277's merge is owed to the next record."));
         }
 
         [Test]
@@ -109,7 +109,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(new[] { "D202", "D203", "D204" }.Select(I => Hash(Decision(I))), Is.EqualTo(new[] { "4d998fbefbd89dd8eb12c8608add757de31ad5edfad2106eef2d140d3e9287c8", "cc285060d6ce621c0fdb012557f83d11b2b902329708846c3a765e9949697583", "a37184a7dbaeedd07f304a62433be41e3b408f409ee3e5c39cacf3631bd40722" }), "the three records, byte for byte");
             string Index = Context("decisions.md"), Row = Index.Split('\n').Single(L => L.StartsWith("| D205 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| 2026-12-17 | current (extends D132, D133, D134, D202 to D204) |").And.EndWith("[D205](history/decision-log-d181.md#d205) |"));
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D205 and").And.Contain("A new decision takes the next free ID, D206"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D206 and").And.Contain("A new decision takes the next free ID, D207"));
         }
 
         // §55's sentences are the code's own, and its table gives the format each content makes
@@ -161,10 +161,11 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Regex.Matches(Context(Name), @"[^.\n]*\b(until PR 5 a settings package|what waits for PR 5|Export, Import and Beam \(PR 5\), which refuse)[^.\n]*", Loose).Select(M => Name + ": " + M.Value), Is.Empty);
             }
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **PR 5** (§IA, PR #277, D205):").And.Contain("- **The next step:** Microsoft 365 Copilot's review of PR 5, then the approval of PR 6."));
-            Assert.That(Part(Plan(), "What PR 3 leaves for PR 4 and PR 5"), Does.Contain("**PR 5, Export, Import and Beam** (done, §IA; the list as PR 3 and PR 4 left it):").And.Contain("**PR 6:** the README, the guides"));
-            string Guide = Part(Read("docs", "notifications.md"), "Pushover and several providers at once");
-            Assert.That(Guide, Does.Contain("an older one refuses them and changes nothing, and each screen says so before you export or send.").And.Contain("one that is set only as an environment variable never does.").And.Contain("> **Not in a published version yet.**"));
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **PR 5** (§IA, PR #277, D205):").And.Not.Contain("review of PR 5, then the approval of PR 6"));
+            Assert.That(Part(Plan(), "What PR 3 leaves for PR 4 and PR 5"), Does.Contain("**PR 5, Export, Import and Beam** (done, §IA; the list as PR 3 and PR 4 left it):").And.Contain("**PR 6** (done, §IB; the list as PR 3 to PR 5 left it): the README, the guides"));
+            // until PR 6 (§IB) the notifications guide's marked section said it; since then the transfer guide does
+            string Guide = Read("docs", "transfer.md");
+            Assert.That(Guide, Does.Contain("An older one refuses the whole package, as a file or by Beam, and changes nothing. Export and Beam say so, and why, before you confirm.").And.Contain("A secret that comes only from an environment variable can't be exported"));
             Assert.That(Context("v0.4.0-beam.md"), Does.Contain("Since `v0.7.1`'s PR 5 (D205) there is a format 2 for the notification settings of `v0.7.1`, in the same protocol 1:"));
         }
 
@@ -186,12 +187,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Part(Plan(), "Risks and what stays open"), Does.Contain("- **The new forms on Windows and macOS**:"));
         }
 
+        // (as the current state said it from §IA until §IB, which moved each line it rewrote; V071GuidesTests reads it since)
         [Test]
-        public void TheCurrentState_AuthorizesPR5Alone_AndGrantsNoGatedStep()
+        public void TheCurrentState_AuthorizedPR5Alone_AndGrantedNoGatedStep()
         {
-            string Now = Current(), Position = Part(Now, "Roadmap position");
+            string Now = PublicationTests.MovedIB("The top: Last verified") + "\n" + PublicationTests.MovedIB("Repository: `master`") + "\n" + PublicationTests.MovedIB("Repository: the validation baseline");
+            string Position = PublicationTests.MovedIB("Roadmap position: authorized now, not authorized and what is next");
             Assert.That(Now, Does.Contain(" UTC (after `v0.7.1`'s PR 5, the notification settings in Export, Import and Beam, §IA;").And.Contain("by the settings package's format 2 (D205, §IA), unreleased too."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 5: Export, Import and Beam carry the notification settings in the settings package's format 2 (D205;").And.Contain("are unchanged):** PR #277; §IA.\n"));
+            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 5: Export, Import and Beam carry the notification settings in the settings package's format 2 (D205;").And.Contain("are unchanged):** PR #277; §IA.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #276): `v0.7.1`'s PR 5, the portability of the notification settings in Export, Import and Beam, its tests and its records (D205, §IA), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -201,20 +204,20 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of PR 5's report; then, with the maintainer's own approval, PR 6, the user documentation, the examples and the final integration validation"));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("- **Pushover and the notification settings (§HY to §IA), unreleased:** only its stand-ins were asked, on Linux x64;"));
+            Assert.That(PublicationTests.MovedIB("Open risks: Pushover and the notification settings"), Does.StartWith("- **Pushover and the notification settings (§HY to §IA), unreleased:** only its stand-ins were asked, on Linux x64;"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
-            Assert.That(V071PlanTests.Found(Now).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Section55())).Concat(V071PlanTests.Found(Rule("ER-55"))).Concat(V071PlanTests.Found(Plan())), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Current()).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
+            Assert.That(V071PlanTests.Found(Current()).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Section55())).Concat(V071PlanTests.Found(Rule("ER-55"))).Concat(V071PlanTests.Found(Plan())), Is.Empty);
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §IA: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
-            Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
+            Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 263, 53 and 70 classes;"), "test-coverage's account of §IA");
         }
 
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIA_D205AndSection55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D206, technical debt TD-96, open questions #69, validation records §IB, §IC and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("takes the next global number, §56,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IA in `validation/`").And.Contain("A new record takes the next free label: §IB, §IC and so on; D206; R9; TD-96; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-99, open questions #69, validation records §IC, §ID and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("takes the next global number, §56,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IB in `validation/`").And.Contain("A new record takes the next free label: §IC, §ID and so on; D207; R9; TD-99; #69; ER-56; business rule §56."));
             string Anchor = Regex.Replace(Heading55().ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§55](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");
             string[] Routes = Context("task-routing.md").Split('\n');

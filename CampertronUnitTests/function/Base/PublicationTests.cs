@@ -259,6 +259,10 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordIA() => Record("ia_v0.7.1.md", "IA");
         internal static string MovedIA(string Title) => Moved(RecordIA(), "§IA", Title);
 
+        // PR #277's completion and v0.7.1's PR 6, the user documentation (§IB)
+        internal static string RecordIB() => Record("ia_v0.7.1.md", "IB");
+        internal static string MovedIB(string Title) => Moved(RecordIB(), "§IB", Title);
+
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
 
@@ -445,7 +449,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Readme, @"\[latest release\]\(" + Regex.Escape(Repository) + @"/releases/latest\)").Count, Is.EqualTo(2),
                 "the general link to the latest release is kept: the note's and the download step's");
             // the note of the time before the publication is gone, and no earlier version is named as current or as the latest
-            Assert.That(Regex.Matches(Readme, @"being prepared as|describes the main branch|Until 0\.(6\.[01]|7\.0) is released|\bis 0\.[45]\.0\b|/(blob|tree)/v0\.(?:[0-5]\.\d|6\.[01])|releases/tag/v0\.(?:[0-5]\.\d|6\.[01])|(?<![\d.])v?0\.(?:[0-5]\.\d|6\.[01])\b(?!\.\d)", Loose)
+            // (since §IB the README says once more that it describes the main branch, now as 0.7.1; its publication-time edits remove it)
+            Assert.That(Regex.Matches(Readme, @"being prepared as (?!0\.7\.1:)|describes the main branch(?!, which is being prepared as 0\.7\.1:)|Until 0\.(6\.[01]|7\.0) is released|\bis 0\.[45]\.0\b|/(blob|tree)/v0\.(?:[0-5]\.\d|6\.[01])|releases/tag/v0\.(?:[0-5]\.\d|6\.[01])|(?<![\d.])v?0\.(?:[0-5]\.\d|6\.[01])\b(?!\.\d)", Loose)
                 .Select(M => M.Value), Is.Empty, "the README names no earlier version");
             Assert.That(Regex.IsMatch("the latest release is 0.5.0", @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.[01])\b(?!\.\d)"), Is.True);
             Assert.That(new[] { "the latest release is 0.6.0", "the latest release is 0.6.1" }.All(S => Regex.IsMatch(S, @"(?<![\d.])v?0\.(?:[0-5]\.\d|6\.[01])\b(?!\.\d)")), Is.True, "since §HC 0.6.0 is an earlier version too, since §HS 0.6.1");
@@ -801,8 +806,10 @@ namespace CampertronUnitTests.function.Base
             // moved to §HX: V071PageFocusTests; from §HX until §HY TD-94's correction, moved to §HY: V071TimeLimitTests;
             // from §HY until §HZ v0.7.1's PR 3, moved to §HZ: V071PushoverLibraryTests;
             // from §HZ until §IA v0.7.1's PR 4, moved to §IA: V071InterfacesTests;
-            // since §IA v0.7.1's PR 5: V071PortabilityTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #276): `v0.7.1`'s PR 5, the portability of the notification settings in Export, Import and Beam, its tests and its records (D205, §IA), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // from §IA until §IB v0.7.1's PR 5, moved to §IB: V071PortabilityTests;
+            // since §IB v0.7.1's PR 6: V071GuidesTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #277): `v0.7.1`'s PR 6, the user documentation, the examples, the screenshots, the image's description label and the final integration check, its tests and its records (D206, §IB), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedIB("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #276): `v0.7.1`'s PR 5, the portability of the notification settings in Export, Import and Beam, its tests and its records (D205, §IA), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIA("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #275): `v0.7.1`'s PR 4, the notification settings and test sends of the interactive console, the desktop GUI and the web UI for Pushover, `outputTo: Notifications` and email's switch, its tests and its records (D204, §HZ), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHZ("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR #274): `v0.7.1`'s PR 3, Pushover's shared-library configuration, validation, delivery and test-send infrastructure with `outputTo: Notifications` and email's own switch, its tests and its records (D203, §HY), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHY("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR #273): TD-94's correction, one time limit and a cancellation for a notification's whole HTTP request, its tests and its records (§HX), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -839,7 +846,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(MovedGV("Roadmap position: authorized now"), Does.Contain("this correction's pull request alone (the interactive console's one current screen,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             // (until §HA, moved unchanged there; from §HA until §HB one dispatch authorized and the closed list shorter, moved unchanged to §HB)
             string NotAuthorized = DocumentationTests.Sentences(MovedHB("Roadmap position: authorized now, not authorized and next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
-            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s PR 6, its release readiness, a further change of the settings transfer,"));
+            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s release readiness, a further change of the settings transfer,"));
+            Assert.That(DocumentationTests.Sentences(MovedIB("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s PR 6, its release readiness, a further change of the settings transfer,"));
             Assert.That(DocumentationTests.Sentences(MovedIA("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s PR 5 and every later one, a change of the settings transfer,"));
             Assert.That(DocumentationTests.Sentences(MovedHZ("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s PR 4 and every later one, an editor, page or menu for Pushover,"));
             Assert.That(DocumentationTests.Sentences(MovedHY("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s PR 3 and every later one, Pushover,"));
@@ -1079,7 +1087,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| D193 | `v0.6.1`'s candidate #245 accepted after the maintainer's personal tests, and the pre-tag dry run authorized").And.Contain("[D193](history/decision-log-d181.md#d193)")
                 .And.Contain("| D194 | The Unraid template's Beam port is optional").And.Contain("[D194](history/decision-log-d181.md#d194)")
                 .And.Contain("| D195 | `v0.7.0`, the desktop-managed web interface: the audit accepted, seven decisions approved with the review's refinements, the scope locked").And.Contain("[D195](history/decision-log-d181.md#d195)")
-                .And.Not.Contain("| D206 |"),
+                .And.Not.Contain("| D207 |"),
                 "D183 and D184, since §GE D185, since §GF D186, since §GL D187, since §GM D188, since §GQ D189, since §GT D190, since §GU D191, since §GV D192, since §HA D193, since §HF D194, since §HG D195, and no decision after them");
             // and nothing a user reads, nor the site, announces the release or names its internal name; since the README's edits
             // (§GH) a user's text names v0.6.0 only as the published release (V060ReadinessTests reads where), and since its own
@@ -1286,7 +1294,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Cells(Debt, "TD-89")[7], Does.Contain("§GW"), "PR 4 records no new item");
             // (nor TD-90: §GY's, a Beam listener test's refusal asserted before the cap's close, found by PR #248's post-merge CI #576)
             Assert.That(Cells(Debt, "TD-90")[7], Does.Contain("§GY"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-96 |"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-99 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");

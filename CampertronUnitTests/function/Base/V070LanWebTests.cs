@@ -135,7 +135,7 @@ namespace CampertronUnitTests.function.Base
         public void D198_IsIndexedAndRecorded_AfterD197_AndD195sStatusNamesIt()
         {
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D205 and").And.Contain("A new decision takes the next free ID, D206").And.Not.Contain("| D206 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D206 and").And.Contain("A new decision takes the next free ID, D207").And.Not.Contain("| D207 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D198 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("[D198](history/decision-log-d181.md#d198)").And.Contain("| 2026-12-14 | current | — | ER-54; business-rules-gui §52; `v0.7.0-plan.md` |")
                 .And.Contain("for that start only, nothing saved").And.Contain("never a wildcard").And.Contain("D81's warning confirmed at each such start"));
@@ -279,22 +279,22 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHJ_D198_AndTheNextFreeLabels()
         {
             string Router = DocumentationTests.Router();
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D205 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D206 and R1 to R8;")
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
                 .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201;")
-                .And.Contain("New records take the next free label: decisions D206, technical debt TD-96, open questions #69, validation records §IB, §IC and so on (in `history/validation/ia_v0.7.1.md`, started when `hq_v0.7.0.md` neared")
+                .And.Contain("New records take the next free label: decisions D207, technical debt TD-99, open questions #69, validation records §IC, §ID and so on (in `history/validation/ia_v0.7.1.md`, started when `hq_v0.7.0.md` neared")
                 .And.Contain("engineering rules ER-56 (add its line").And.Contain("- A new business-rule section takes the next global number, §56,"));
             // (the two rows as they were from §HJ until §HK, which named §HK and D199 in them)
             Assert.That(PublicationTests.MovedHK("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197), §HJ (PR D, D198) | `v0.7.0-plan.md` |"));
             Assert.That(PublicationTests.MovedHK("The router's route: `v0.7.0`"), Does.Contain("| records §HG to §HJ; decisions D62, D76, D81, D83, D115, D144, D195 to D198;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IA in `validation/`").And.Contain("`business-rules.md` §1 to §55; decisions D1 to D205 and")
-                .And.Contain("A new record takes the next free label: §IB, §IC and so on; D206; R9; TD-96; #69; ER-56; business rule §56.")
-                .And.Contain("| D1 to D205, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
+            Assert.That(History, Does.Contain("§BA to §IB in `validation/`").And.Contain("`business-rules.md` §1 to §55; decisions D1 to D206 and")
+                .And.Contain("A new record takes the next free label: §IC, §ID and so on; D207; R9; TD-99; #69; ER-56; business rule §56.")
+                .And.Contain("| D1 to D206, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
                 .And.Contain("§HJ (PR #259's completion, and `v0.7.0`'s PR D, the local network's choice, D198, 2026-12-14) follows §HI in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IB or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IC or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-96 |"), "no new item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-99 |"), "no new item");
         }
 
         [Test]

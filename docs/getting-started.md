@@ -28,13 +28,13 @@ The desktop app's **Settings** > **System**, the interactive console's **Status*
 
 The settings folder holds:
 
-- `General.yaml` (where results go), `Email.yaml`, `Ntfy.yaml` and, for the web UI, `Web.yaml`;
-- your searches, one `.yaml` file each, with any name;
+- `General.yaml` (where results go), `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml` if you use it and, for the web UI, `Web.yaml`;
+- your searches, one `.yaml` file each, with any other name;
 - `RecreationDotOrg.db` (the campground data), the folder `Camp.History` (what the monitoring has notified) and `Campertron.monitoring.lock`;
 - for the web UI, `Web.password` (a protected hash of its password) and the folder `Web.keys`;
-- after an import, the folder `Campertron.transfer.backup`, `Campertron.transfer.lock` and, if you imported a password or token, a file named `Email.password.<id>` or `Ntfy.token.<id>` that only you can read.
+- after an import, the folder `Campertron.transfer.backup`, `Campertron.transfer.lock` and, if you imported a password, token or key, a file such as `Email.password.<id>` or `Ntfy.token.<id>` that only you can read.
 
-Keep the folder private: it can hold your email password and your ntfy topic ([Security and privacy](security.md)).
+Keep the folder private: it can hold your email password, your Pushover credentials and your ntfy topic ([Security and privacy](security.md)).
 
 The desktop app and the classic console create the folder and `General.yaml` at their first start and prepare the campground data that comes with Campertron. The interactive console creates nothing by itself: its **Guided setup** offers to create the folder. The web UI creates no settings or search file when it starts.
 
@@ -46,6 +46,8 @@ The guided setup takes you from nothing to a monitoring that checks one search, 
 2. **Email or ntfy settings:** the same form as under Settings, with a test email or a test notification.
 3. **A search to check:** create a search, choose its campground and enable it.
 4. **Review and turn on:** saves `outputTo` in `General.yaml` once everything else is ready.
+
+It sets up email or ntfy. For Pushover, or for several providers at once, use the settings forms instead ([Notifications](notifications.md#several-providers)).
 
 It keeps no record of its own. Each step saves the same files as the full Settings and Searches screens, and the guided setup starts where your saved files say, so you can leave at any time and come back. It never starts the monitoring by itself.
 
@@ -66,13 +68,14 @@ The desktop app, the web UI and the interactive console edit the same files with
 | Edits settings and searches | yes | yes | yes | no |
 | Campgrounds lookup | yes | yes | yes | no |
 | Results | the searches you select | the searches you select | the searches you select | every enabled search |
-| Monitoring starts | when you choose **Start** | with web mode, and with **Start** | when you choose **Start** | at once, with `outputTo: Email` or `Ntfy` |
+| Monitoring starts | when you choose **Start** | with web mode, and with **Start** | when you choose **Start** | at once, with `outputTo: Email`, `Ntfy` or `Notifications` |
 | Monitoring ends | with **Stop**, or when you close the app | with **Stop**, or when web mode stops | with **Stop**, or when the console ends | when you stop the program |
 | Guided setup | yes | yes | yes | no |
 | Export, Import and Beam | yes | yes | yes | no |
 | The SMTP password | masked, with **Show password** | write-only: never shown | typed without being shown | not edited |
 | The ntfy topic | shown in its form | shown in its form | shown only when you ask | not edited |
-| Says whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set | yes or no, never the value | yes or no, never the value | yes or no, never the value | no |
+| Pushover's application token and user key | write-only: never shown | write-only: never shown | typed without being shown | not edited |
+| Says whether the variables for secrets, such as `CAMPERTRON_EMAIL_PASSWORD`, are set | yes or no, never the value | yes or no, never the value | yes or no, never the value | no |
 | A booking link | **Open booking page** and **Copy booking link** | a link | text to copy | text |
 | After a refresh of the campground data | restarts itself, unless its web interface is on | restart web mode yourself | reads the new data | reads the new data |
 | Theme | System, Light, Dark | System, Light, Dark (kept by each browser) | none | none |
@@ -80,7 +83,7 @@ The desktop app, the web UI and the interactive console edit the same files with
 
 The web UI's column is web mode's. When the desktop app runs the web UI, its Monitoring is the desktop app's, as in the desktop app's column, and after a refresh of the campground data you close the desktop app and open it again ([The web UI](web-ui.md#where-it-runs)).
 
-The classic console does a few things only: it searches every enabled search, refreshes the campground data, shows its configuration and, with `outputTo: Email` or `Ntfy`, monitors. Only it creates the example search, and only when it searches while no search file exists ([Searches](searches.md#the-example-search)).
+The classic console does a few things only: it searches every enabled search, refreshes the campground data, shows its configuration and, with `outputTo: Email`, `Ntfy` or `Notifications`, monitors. Only it creates the example search, and only when it searches while no search file exists ([Searches](searches.md#the-example-search)).
 
 ## Next
 

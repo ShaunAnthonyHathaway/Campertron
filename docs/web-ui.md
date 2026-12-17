@@ -35,7 +35,7 @@ By default it listens on port 8790 on **every network interface**, so other devi
 
 A command line with `--web`, `--healthcheck`, `--listen` or `--port` is checked as a whole before anything starts: a wrong value, an unknown argument, an argument given twice, or `--web` together with `--healthcheck` writes one error with the usage line and exits with code 1. If web mode can't start (for example, the port is in use or `Web.yaml` has an error), it says why and exits with code 1.
 
-When `General.yaml` says `outputTo: Email` or `Ntfy` and your settings are complete, web mode also starts the Monitoring. Otherwise it waits for you to set things up; it creates no settings or search file when it starts.
+When `General.yaml` says `outputTo: Email`, `Ntfy` or `Notifications` and your settings are complete, web mode also starts the Monitoring. Otherwise it waits for you to set things up; it creates no settings or search file when it starts.
 
 ## The password and sessions
 
@@ -69,7 +69,7 @@ When nothing is set up yet, the **Start** page leads you to the **guided setup**
 - **Searches:** your search files, **New search file** (a [blank search](searches.md#a-new-search-starts-blank)), each file's form with the campground picker and the filter lists, and **Save as**. A search file can't be deleted, renamed or run here.
 - **Results:** runs the search files you select when you choose **Start**. One search runs at a time for the whole web UI; its progress, **Cancel** and results belong to the browser session that started it. The results stay in the web UI's memory until your next run, until your session ends or until web mode stops, shown 200 openings at a time.
 - **Monitoring:** described below.
-- **Settings:** `General.yaml`, `Email.yaml`, `Ntfy.yaml`, `Web.yaml` and **System**: the theme (**System**, **Light** or **Dark**, kept by each browser), the current configuration without the folders' paths, the campground data with **Refresh campground data…**, and **Export and Import**.
+- **Settings:** `General.yaml`, `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml`, `Web.yaml` and **System**: the theme (**System**, **Light** or **Dark**, kept by each browser), the current configuration without the folders' paths, the campground data with **Refresh campground data…**, and **Export and Import**.
 - **Campgrounds:** **By Park**, **By City** and **By State**, then a campground's ID, contact details, description, directions and fees.
 
 The **Results**, **System**, **Monitoring** and Beam pages update by themselves, in place, while their search, refresh, Monitoring or transfer runs. If the updates stop getting through, the page says so and keeps trying; what it shows keeps running. **Show the latest …** reloads the page, and is how a browser without JavaScript follows a run. If a page is out of date when you send it (the settings changed in another tab or on disk, or the page was sent twice), nothing you entered is applied and the page says so.
@@ -89,10 +89,12 @@ When the desktop app runs the web UI, this page shows and controls the desktop a
 
 ### The settings pages
 
-- **Check changes** shows what each setting does and any problem, and the preview shows exactly the lines **Save** will write. **Save** changes only those lines, keeps your comments and leaves the previous version as `<name>.yaml.bak` (for `Email.yaml` and `Ntfy.yaml` without a plain-text password or topic the save replaced or removed).
-- Campertron never saves an invalid value, and never saves `outputTo: Email` or `Ntfy` before the notification settings are ready and at least one search is **Enabled (`autoRun`)** with a campground.
+- **Check changes** shows what each setting does and any problem, and the preview shows exactly the lines **Save** will write. **Save** changes only those lines, keeps your comments and leaves the previous version as `<name>.yaml.bak` (without a plain-text password, topic, application token or user key the save replaced or removed).
+- Campertron never saves an invalid value, and never saves `outputTo: Email`, `Ntfy` or `Notifications` before the notification settings are ready and at least one search is **Enabled (`autoRun`)** with a campground.
 - If a file changed on disk while you were editing it, the page shows the conflict and never writes over a change it hasn't shown you.
-- On the **Email.yaml** page the plain-text password is write-only: its box is always empty, the page says only whether one is set, and **Remove the plain-text password** clears it. The **Email.yaml** and **Ntfy.yaml** pages say whether `CAMPERTRON_EMAIL_PASSWORD` or `CAMPERTRON_NTFY_TOKEN` is set where web mode runs, yes or no, never its value.
+- On the **Email.yaml** page the plain-text password is write-only: its box is always empty, the page says only whether one is set, and **Remove the plain-text password** clears it. On the **Pushover.yaml** page the application token and the user key are write-only in the same way: type a new one to replace it, leave the box empty to keep it, or choose **Remove the application token** or **Remove the user key**.
+- The pages say whether the environment variables for these secrets (such as `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN`) are set where web mode runs, yes or no, never their values.
+- **Output** on the **General.yaml** page chooses how you are notified, and the lines under it say which providers are on and which of them this Output uses. With **Notifications**, **Enabled** on the **Email.yaml**, **Ntfy.yaml** and **Pushover.yaml** pages turns each provider on or off ([Several providers](notifications.md#several-providers)).
 - **Send a test email** and **Send a test notification** send one message with the saved settings from the computer web mode runs on ([Notifications](notifications.md#test-email-and-test-notification)).
 - A setting takes effect when the program that uses it starts: the Monitoring's settings at its next **Start** or **Restart**, `Web.yaml` at web mode's next start.
 
@@ -167,7 +169,7 @@ It uses the address `/healthz`, which answers `ok` without a password and says n
 
 ## Stopping
 
-Stop web mode with Ctrl+C in its terminal, or by stopping its service or container. It stops a Beam receiver or send, stops the Monitoring, lets a refresh stop or finish installing and an import finish applying, then writes "Web UI: stopped." and exits with code 0. Every session ends; nothing resumes by itself except the Monitoring, which the next start of web mode starts again when `outputTo` is `Email` or `Ntfy`.
+Stop web mode with Ctrl+C in its terminal, or by stopping its service or container. It stops a Beam receiver or send, stops the Monitoring, lets a refresh stop or finish installing and an import finish applying, then writes "Web UI: stopped." and exits with code 0. Every session ends; nothing resumes by itself except the Monitoring, which the next start of web mode starts again when `outputTo` is `Email`, `Ntfy` or `Notifications`.
 
 The desktop app's web UI stops with **Stop** on its card, or when you close the desktop app, which asks first while it is on. Nothing starts it again but **Start**.
 

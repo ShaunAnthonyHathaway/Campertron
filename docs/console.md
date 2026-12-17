@@ -7,15 +7,15 @@
 | `CampertronConsole` | In a terminal, opens the interactive console: numbered choices and questions for everything Campertron does. Without a terminal (a service, a script, its input or output redirected) and in a container, it starts the classic way, as `--classic` does. |
 | `CampertronConsole --web` | Starts the [web UI](web-ui.md). |
 | `CampertronConsole --healthcheck` | Asks a running web UI whether it answers ([web UI guide](web-ui.md#health-check)). |
-| `CampertronConsole --monitor` | Starts the [Monitoring alone](#unattended-monitoring), without a menu: for a service, a scheduled task or a container. It needs `outputTo: Email` or `Ntfy`; with any other `outputTo` it stops with an error. |
-| `CampertronConsole --classic` | Starts the [classic console](#the-classic-console): `General.yaml`'s `outputTo` decides. `Console` or `HtmlFile` opens its menu; `Email` or `Ntfy` starts the Monitoring. |
+| `CampertronConsole --monitor` | Starts the [Monitoring alone](#unattended-monitoring), without a menu: for a service, a scheduled task or a container. It needs `outputTo: Email`, `Ntfy` or `Notifications`; with any other `outputTo` it stops with an error. |
+| `CampertronConsole --classic` | Starts the [classic console](#the-classic-console): `General.yaml`'s `outputTo` decides. `Console` or `HtmlFile` opens its menu; `Email`, `Ntfy` or `Notifications` starts the Monitoring. |
 | `CampertronConsole --interactive` | The same as `CampertronConsole` in a terminal; kept for scripts that use it. |
 | `CampertronConsole --version` | Shows the version and the .NET runtime. |
 | `CampertronConsole --help` | Shows these starts. |
 
 On Windows the program is `CampertronConsole.exe`. `--monitor`, `--classic`, `--interactive`, `--version` and `--help` take no value and no other argument.
 
-**A mistyped argument is not an error.** A command line the console doesn't recognize starts it as without arguments: the interactive console in a terminal; elsewhere the classic start (its menu, or the Monitoring when `outputTo` is `Email` or `Ntfy`). Web mode's own arguments are the exception: they are checked strictly, so a mistyped `--web` line opens no web UI. Check your spelling against `--help`.
+**A mistyped argument is not an error.** A command line the console doesn't recognize starts it as without arguments: the interactive console in a terminal; elsewhere the classic start (its menu, or the Monitoring when `outputTo` is `Email`, `Ntfy` or `Notifications`). Web mode's own arguments are the exception: they are checked strictly, so a mistyped `--web` line opens no web UI. Check your spelling against `--help`.
 
 ## The interactive console
 
@@ -47,7 +47,7 @@ The console is line-oriented: it draws no full-screen interface. Each screen sta
 | Choice | What it does |
 |---|---|
 | **Status** | Shows the version, the settings folder, the cache folder, which settings files exist, the search files, whether the campground data is prepared, the operating system and the .NET runtime. It changes nothing. |
-| **Notifications** | `Email.yaml` and `Ntfy.yaml`, with a test email, a test notification and a random ntfy topic ([Notifications](notifications.md)). |
+| **Notifications** | `Email.yaml`, `Ntfy.yaml` and `Pushover.yaml`, with a test email, test notifications and a random ntfy topic ([Notifications](notifications.md)). Which of them the Monitoring uses is **Output** in `General.yaml`, under **Settings**. |
 | **Settings** | `General.yaml` (where results go, the campground data's automatic update) and `Web.yaml` (the web UI's settings). The web UI's password is set in the web UI only. |
 | **Searches** | Lists the search files; **New search**, every setting of a search, save, save under a new name, revert and reload ([Searches](searches.md)). Nothing here runs a search, and no search file is deleted or renamed. |
 | **Campgrounds** | Looks up a campground by name, city, state, park or exact ID; shows the campground data's status; refreshes the campground data from Recreation.gov (about 570 MB). |
@@ -60,14 +60,14 @@ The console is line-oriented: it draws no full-screen interface. Each screen sta
 
 ### Secrets in a terminal
 
-- **Passwords, passphrases and pairing codes you type are not shown** as you type, and Campertron never writes them back. On a terminal that can't hide what you type, Campertron reads nothing and says so.
+- **Passwords, Pushover's application token and user key, passphrases and pairing codes you type are not shown** as you type, and Campertron never writes them back; it says only whether one is stored. On a terminal that can't hide what you type, Campertron reads nothing and says so.
 - **The ntfy topic is shown only when you ask** for it in its form.
 - **A pairing code that this console's receiver made** is shown on the screen, because the person who sends has to read it. Give it only to that person.
-- The forms say whether `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN` are set, yes or no, never their values.
+- The forms say whether the environment variables for these secrets (such as `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN`) are set, yes or no, never their values.
 
 ### The Monitoring in the interactive console
 
-The Monitoring belongs to the console's session, not to a menu: it goes on while you use the other menus, and every end of the console stops it first. It never starts by itself, also not at the console's next start. A refresh of the campground data pauses it and starts it again afterwards. For monitoring that doesn't depend on an open terminal, use the classic console with `outputTo: Email` or `Ntfy`, the web UI or the container.
+The Monitoring belongs to the console's session, not to a menu: it goes on while you use the other menus, and every end of the console stops it first. It never starts by itself, also not at the console's next start. A refresh of the campground data pauses it and starts it again afterwards. For monitoring that doesn't depend on an open terminal, use `CampertronConsole --monitor`, the web UI or the container.
 
 ## Unattended Monitoring
 
@@ -75,9 +75,9 @@ The Monitoring belongs to the console's session, not to a menu: it goes on while
 ./CampertronConsole --monitor
 ```
 
-`--monitor` starts the Monitoring alone. It never opens a menu or the interactive console, in a terminal or without one, so use it for a service, a scheduled task, a container, or a `tmux` or `screen` session (a terminal, where `CampertronConsole` alone opens the interactive console). It needs `outputTo: Email` or `Ntfy` in `General.yaml`, which the Guided setup saves; with `Console` or `HtmlFile` it stops at once with an error and exit code 1. Like the classic console, its first start prepares the settings folder and the campground data. It writes one line for each check and notification and runs until you press Ctrl+C, stop its service, or a problem stops it (exit code 1, with one error that says what to fix).
+`--monitor` starts the Monitoring alone. It never opens a menu or the interactive console, in a terminal or without one, so use it for a service, a scheduled task, a container, or a `tmux` or `screen` session (a terminal, where `CampertronConsole` alone opens the interactive console). It needs `outputTo: Email`, `Ntfy` or `Notifications` in `General.yaml` (the Guided setup saves one of the first two); with `Console` or `HtmlFile` it stops at once with an error and exit code 1. Like the classic console, its first start prepares the settings folder and the campground data. It writes one line for each check and notification and runs until you press Ctrl+C, stop its service, or a problem stops it (exit code 1, with one error that says what to fix).
 
-`CampertronConsole` without arguments starts the same Monitoring where there is no terminal and in a container, when `outputTo` is `Email` or `Ntfy`.
+`CampertronConsole` without arguments starts the same Monitoring where there is no terminal and in a container, when `outputTo` is `Email`, `Ntfy` or `Notifications`.
 
 ## The classic console
 
@@ -90,14 +90,14 @@ The classic console is a small menu, or the Monitoring. `CampertronConsole --cla
 - **`Console` or `HtmlFile`:** a menu you move through with the Up and Down arrows and Enter:
   - **Search** runs every enabled search once and lists the open sites, each with its booking link, followed by a calendar. With `outputTo: HtmlFile` it opens the results as a web page instead. The first time it finds no search file at all, it creates the example search `ZionConfig.yaml`.
   - **Refresh Ridb Data (slow)** downloads the latest campground data.
-  - **View Config** shows the version, the folders, where results go, the number of search files and the campground data's date. It shows nothing of `Email.yaml` or `Ntfy.yaml`.
+  - **View Config** shows the version, the folders, where results go, the number of search files and the campground data's date. It shows nothing of `Email.yaml`, `Ntfy.yaml` or `Pushover.yaml`.
   - **Exit.**
-- **`Email` or `Ntfy`:** it starts the Monitoring right away, without the menu, writes one line for each check and notification, and runs until you press Ctrl+C or a problem stops it (exit code 1, with one error that says what to fix).
+- **`Email`, `Ntfy` or `Notifications`:** it starts the Monitoring right away, without the menu, writes one line for each check and notification, and runs until you press Ctrl+C or a problem stops it (exit code 1, with one error that says what to fix).
 
-It edits no settings or search file and has no campground lookup, guided setup, Export, Import or Beam: use the interactive console, the desktop app or the web UI for those. Its menu needs a terminal; for a service or a log file, use [`--monitor`](#unattended-monitoring) with `outputTo: Email` or `Ntfy`, or the web UI.
+It edits no settings or search file, so it can't set up email, ntfy or Pushover, and has no campground lookup, guided setup, Export, Import or Beam: use the interactive console, the desktop app or the web UI for those. Its menu needs a terminal; for a service or a log file, use [`--monitor`](#unattended-monitoring) or the web UI.
 
 ## Output and exit codes
 
 - The console writes plain text, with color only in a terminal; warnings and errors go to the error output.
 - Exit code 0: a normal end. Exit code 1: an error that stopped it, written once with what to fix. Exit code 130: Ctrl+C at the interactive console's main menu.
-- Its output never contains a password, a token or an ntfy topic.
+- Its output never contains a password, a token, a user key or an ntfy topic.

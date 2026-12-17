@@ -12,12 +12,20 @@ They are in the desktop app (**Settings** > **System** > **Export and Import**),
 
 | | |
 |---|---|
-| **Transferred** | `General.yaml`, `Email.yaml`, `Ntfy.yaml` and the search files you choose, as they are **saved**. An unsaved change is never included. |
-| **Only if you choose each one** | The secrets: the SMTP password, the ntfy access token and the ntfy topic. |
+| **Transferred** | `General.yaml`, `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml` and the search files you choose, as they are **saved**. An unsaved change is never included. |
+| **Only if you choose each one** | The secrets: the SMTP password, the ntfy access token, the ntfy topic, and Pushover's application token and user key. |
 | **Never** | `Web.yaml` and the web UI's password, `Camp.History`, the campground data, backups and every other file. |
-| **Kept from the receiving computer** | Values that belong to one computer: when its campground data was refreshed, its plain-text SMTP password and, unless you import the secret, its ntfy topic and where its password and token come from. |
+| **Kept from the receiving computer** | Values that belong to one computer: when its campground data was refreshed, its plain-text SMTP password and, unless you import the secret, its ntfy topic, its Pushover credentials and where its password, token and key come from. |
 
-A secret that comes only from an environment variable can't be exported: Campertron never reads a variable for a transfer.
+A secret that comes only from an environment variable can't be exported: Campertron never reads a variable for a transfer. The path of a password, token or key file is never transferred either, because it means nothing on another computer.
+
+### Which Campertron can read a package
+
+Some notification settings can be read only by Campertron 0.7.1 or newer: `outputTo: Notifications`, `enabled` in `Email.yaml` (on or off) and `Pushover.yaml`.
+
+- **A package with one of them** (package format 2, as Import shows it) needs such a Campertron at the receiver. An older one refuses the whole package, as a file or by Beam, and changes nothing. Export and Beam say so, and why, before you confirm.
+- **A package without them** (package format 1) is written as before, and every Campertron that has Import can read it. Campertron chooses this by itself from what you include: to send to an older Campertron, leave `Pushover.yaml` out, and leave out a `General.yaml` with `outputTo: Notifications` or an `Email.yaml` with `enabled`.
+- **An older package** can be imported, with one exception: a package that holds a **search file named `Pushover.yaml`**. That is now the name of Pushover's settings, so none of the package can be read, and nothing is changed. Rename the search file where the package was made, then export or send it again.
 
 ## Export
 
@@ -36,24 +44,26 @@ A settings package holds at most 256 files and secrets together, each file of at
 
 1. Choose **Import settings…** and the package (in the web UI, upload it). An encrypted package asks for its passphrase.
 2. Choose what to import. Every file and every secret the package carries is included at first.
-3. Look at the **preview**: each file that will be created or replaced, what is kept from this computer, what happens to each secret, what `outputTo` will be, any warnings, and anything that stops the import.
+3. Look at the **preview**: each file that will be created or replaced, what is kept from this computer, what happens to each secret, which notification providers are turned on or off, what `outputTo` will be, any warnings, and anything that stops the import.
 4. Confirm. **Apply** writes the changes and can't be cancelled once it has started; it takes a moment.
 
 What an import does and doesn't do:
 
 - **It deletes nothing.** A search file the package doesn't hold stays as it is. A search file with the same name is replaced; the preview names it. A search file whose name differs from a file in the settings folder only in upper and lower case stops the import: leave it out to import the rest.
-- **It keeps a backup** of every file it replaces in the folder `Campertron.transfer.backup` in the settings folder, without passwords or topic. Nothing reads that folder; it is there for you.
-- **An imported password or token goes into a new file** that only you can read (`Email.password.<id>` or `Ntfy.token.<id>` in the settings folder), and `smtpPasswordFile` or `tokenFile` names it. An import never writes a plain-text password into `Email.yaml`.
+- **It keeps a backup** of every file it replaces in the folder `Campertron.transfer.backup` in the settings folder, without passwords, tokens, keys or topic. Nothing reads that folder; it is there for you.
+- **An imported password, token or key goes into a new file** that only you can read (`Email.password.<id>`, `Ntfy.token.<id>`, `Pushover.token.<id>` or `Pushover.user.<id>` in the settings folder), and the setting for that file (such as `smtpPasswordFile`) names it. An import never writes one into `Email.yaml` or `Pushover.yaml`.
+- **What you don't import stays yours.** Without a secret in the package, or if you leave it out, this computer's own password, token or key is kept, and the preview says so.
+- **A provider is turned on only with a word about it:** the preview says when the package turns email, ntfy or Pushover on or off here, and with `outputTo: Notifications` which providers the Monitoring would then use.
 - **`outputTo` changes only if the Monitoring could start with it.** If the imported settings would leave the Monitoring unable to start, the preview says why, and you can import the rest while `outputTo` stays as it was.
-- **It starts, stops and restarts nothing.** A Monitoring that is running keeps the settings it started with and reads the new ones when it next starts. The preview's last part says what reads the new files when: with `outputTo: Email` or `Ntfy`, `CampertronConsole --monitor`, the classic console, a container that starts it so and the web UI monitor by themselves from their next start; the desktop app and the interactive console only after **Start**.
+- **It starts, stops and restarts nothing.** A Monitoring that is running keeps the settings it started with and reads the new ones when it next starts. The preview's last part says what reads the new files when: with `outputTo: Email`, `Ntfy` or `Notifications`, `CampertronConsole --monitor`, the classic console, a container that starts it so and the web UI monitor by themselves from their next start; the desktop app and the interactive console only after **Start**.
 - **A stale preview is refused.** If the settings changed after the preview was made, nothing is imported and you look at the preview again.
-- **If something fails, the import puts back what it wrote.** If even that fails, it says **Manual recovery needed** and names the files; the backup folder holds the earlier settings without their passwords and topic.
+- **If something fails, the import puts back what it wrote.** If even that fails, it says **Manual recovery needed** and names the files; the backup folder holds the earlier settings without their passwords, tokens, keys and topic.
 
 Only one import runs on a settings folder at a time. An import is refused while you have unsaved changes in the same interface, while the campground data is being refreshed there, or while its Monitoring is just starting.
 
 ## Beam
 
-Beam needs a Campertron of version 0.4.0 or newer on both sides: one **receives**, one **sends**. Either can be the desktop app, the web UI or the interactive console, on the same computer or on two computers of your network.
+Beam needs a Campertron of version 0.4.0 or newer on both sides, and [some notification settings](#which-campertron-can-read-a-package) a newer one at the receiver: one **receives**, one **sends**. Either can be the desktop app, the web UI or the interactive console, on the same computer or on two computers of your network.
 
 ### At the receiver
 
@@ -150,4 +160,4 @@ A ping proves little either way: many firewalls don't answer one, and a firewall
 
 Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console as sender and receiver, on a local network. Each time the settings arrived, the receiver showed the preview, and the settings were applied only after the confirmation there. The sender was told only that they were delivered, and the receiver stopped listening afterwards.
 
-In a container, the release checks receive through a published port on one computer, and by hand settings were received from another computer into a container on an Unraid server. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks and a VPN. **Export and Import always work as the fallback.**
+In a container, the release checks receive through a published port on one computer, and by hand settings were received from another computer into a container on an Unraid server. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks and a VPN. **Export and Import always work as the fallback.** Pushover's settings and the other settings that need a newer Campertron were sent by automated tests on one computer only, not yet between two.

@@ -134,13 +134,13 @@ namespace CampertronUnitTests.function.Base
                 "Setting everything up and monitoring on a computer with a desktop, while its window is open. <a href=\"docs/desktop.md\">Guide</a>",
                 "A computer or server that stays on, managed from a browser on your home network. <a href=\"docs/web-ui.md\">Guide</a>",
                 "Everything in a terminal, with numbered menus: for a computer without a desktop, or over SSH. <a href=\"docs/console.md\">Guide</a>",
-                "The Monitoring alone, without a menu: for a service, a scheduled task or a container. It needs <code>outputTo: Email</code> or <code>Ntfy</code>. "
+                "The Monitoring alone, without a menu: for a service, a scheduled task or a container. It needs <code>outputTo: Email</code>, <code>Ntfy</code> or <code>Notifications</code>. "
                     + "<a href=\"docs/console.md#unattended-monitoring\">Guide</a>",
-                "A small menu to search now, or with <code>outputTo: Email</code> or <code>Ntfy</code> the Monitoring (also <code>CampertronConsole</code> without a terminal). "
+                "A small menu to search now, or with the same <code>outputTo</code> the Monitoring (also <code>CampertronConsole</code> without a terminal). "
                     + "<a href=\"docs/console.md#the-classic-console\">Guide</a>",
                 "Unattended monitoring or the web UI on a server. <a href=\"docs/docker.md\">Guide</a>",
             };
-            Assert.That(Body_.Select(R => Cells(R)[2].Inner), Is.EqualTo(BestFor), "each interface's Best for, as the Markdown table had it");
+            Assert.That(Body_.Select(R => Cells(R)[2].Inner), Is.EqualTo(BestFor), "each interface's Best for, as the Markdown table had it (since §IB with the third output that monitors)");
             foreach (string Href in Regex.Matches(Table(), "href=\"([^\"#]+)").Select(M => M.Groups[1].Value))
             {
                 Assert.That(File.Exists(DocumentationTests.Repo(Href.Split('/'))), Is.True, Href + " is a guide of the repository");

@@ -45,6 +45,9 @@ namespace CampertronUnitTests.function.Base
 
         private const string OldDescription = "Polls recreation.gov for campsite availability and notifies you of new matches by email or ntfy (headless, outputTo: Email or Ntfy).";
 
+        // from D165 to v0.7.1's PR 6 (D206): right for an image without Pushover, and no longer what this one does
+        private const string DescriptionUntilPushover = "Polls recreation.gov for campsite availability and notifies you of new matches by email or ntfy. Without arguments it monitors unattended (outputTo: Email or Ntfy); with --web it runs the self-hosted web UI on port 8790, which you publish yourself.";
+
         private static string Dockerfile() => Read("CampertronConsole", "Dockerfile");
 
         private static string Label(string Dockerfile_, string Key)
@@ -59,14 +62,14 @@ namespace CampertronUnitTests.function.Base
         {
             var Problems = new List<string>();
             void Need(string Text, string Why) { if (!Description.Contains(Text, StringComparison.Ordinal)) { Problems.Add("does not say " + Why + " (\"" + Text + "\")"); } }
-            Need("by email or ntfy", "how it notifies");
+            Need("by email, ntfy or Pushover", "how it notifies");
             Need("Without arguments it monitors", "what the image does by default");
-            Need("outputTo: Email or Ntfy", "what the default mode needs");
+            Need("outputTo: Email, Ntfy or Notifications", "what the default mode needs");
             Need("--web", "how the web UI is started");
             Need("self-hosted web UI", "that the image runs the web UI");
             Need("port " + WebArguments.DefaultPort.ToString(System.Globalization.CultureInfo.InvariantCulture), "the web UI's port");
             Need("which you publish yourself", "that nothing is published by the image");
-            if (Regex.IsMatch(Description, @"\bheadless\b|ntfy \(", Loose)) { Problems.Add("the stale wording (headless, outputTo in brackets)"); }
+            if (Regex.IsMatch(Description, @"\bheadless\b|(ntfy|Pushover) \(", Loose)) { Problems.Add("the stale wording (headless, outputTo in brackets)"); }
             foreach (Match Hit in Regex.Matches(Description,
                 @"\bBeam\b|\bUnraid\b|Community Applications|\bfirewall\b|\brouter\b|reverse proxy|\bHTTPS\b|\bautomatic(ally)?\b|\bby itself\b|\bby default\b|\blatest\b|\b\d+\.\d+\.\d+\b|\bexposed?\b", Loose))
             {
@@ -87,6 +90,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(DescriptionProblems(Description), Is.Empty, "org.opencontainers.image.description");
             // the checks see what they must: the label as it was, the web UI left out, a claim the image does not keep
             Assert.That(DescriptionProblems(OldDescription), Is.Not.Empty, "the description of 0.3.0's image is stale");
+            Assert.That(DescriptionProblems(DescriptionUntilPushover), Has.Count.EqualTo(2), "the description of the images without Pushover: how it notifies and what the default mode needs");
             Assert.That(DescriptionProblems(Description.Replace("; with --web it runs the self-hosted web UI on port 8790, which you publish yourself", "")), Is.Not.Empty);
             Assert.That(DescriptionProblems(Description + " Beam's port is exposed automatically."), Is.Not.Empty);
             Assert.That(DescriptionProblems(Description + " Available in Unraid Community Applications."), Is.Not.Empty);
