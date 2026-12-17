@@ -244,6 +244,28 @@ namespace CampertronGUITests
 
         // ---- a search file under the name ----
 
+        // each credential's own variable, Yes or No only (ER-53): never a value, in the window or in what a save writes
+        [AvaloniaTest]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void EachCredentialsVariable_IsSaidAsSetOrNot_NeverItsValue(bool TokenSet, bool UserSet)
+        {
+            string TokenCanary = Made(), UserCanary = Made();
+            PushoverCredentials.GetEnvironment = Name => Name == "CAMPERTRON_PUSHOVER_TOKEN" ? (TokenSet ? TokenCanary : null) : Name == "CAMPERTRON_PUSHOVER_USER" ? (UserSet ? UserCanary : null) : throw new AssertionException(Name);
+            File.WriteAllText(Pushover, Stored("false"));
+            var (Window, _, _, Editor) = Show();
+            TextBlock OfToken = In<TextBlock>(Editor, "AppTokenVariableText"), OfUser = In<TextBlock>(Editor, "UserKeyVariableText");
+            Assert.That(OfToken.Text, Is.EqualTo("CAMPERTRON_PUSHOVER_TOKEN set where this desktop app runs: " + (TokenSet ? "Yes" : "No")));
+            Assert.That(OfUser.Text, Is.EqualTo("CAMPERTRON_PUSHOVER_USER set where this desktop app runs: " + (UserSet ? "Yes" : "No")));
+            Assert.That((OfToken.IsEffectivelyVisible, OfUser.IsEffectivelyVisible), Is.EqualTo((true, true)));
+            AssertNowhere(Window, "a variable set", TokenCanary, UserCanary);
+            In<CheckBox>(Editor, "PushoverEnabledCheckBox").IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            Click(In<Button>(Editor, "SaveButton"));
+            Assert.That(Files.Any(Name => File.ReadAllText(Path.Join(Folder, Name)) is string Text && (Text.Contains(TokenCanary, StringComparison.Ordinal) || Text.Contains(UserCanary, StringComparison.Ordinal))), Is.False, "no value saved");
+            Close(Window);
+        }
+
         [AvaloniaTest]
         public void ASearchNamedPushoverYaml_ShowsWhy_AndNoSettingToEdit()
         {
