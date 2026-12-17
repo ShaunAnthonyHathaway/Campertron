@@ -11,7 +11,7 @@ namespace Campertron
     // a recipient, a topic, a password, a token, an address or a path.
     public static class DesktopMonitoringWording
     {
-        public const string Intro = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email or ntfy, as Output in General.yaml says. "
+        public const string Intro = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email, ntfy or Pushover, as Output in General.yaml says. "
             + "It notifies an opening once, and again only after a check has seen it unavailable. It starts only when you select Start, and it belongs to Campertron, not to this tab: "
             + "it goes on while you use the other tabs, until it is stopped, a check fails or you close Campertron. It never starts by itself when Campertron "
             + "starts, except after the restart that follows a refresh of the campground data that paused it.";

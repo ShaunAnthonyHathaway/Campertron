@@ -95,7 +95,7 @@ namespace CampertronGUITests
         // what the field says about the file in each state (after the setting's own Info)
         private static string? Said(string Key, string File, string Kind, string Name, bool InUse)
         {
-            string Mode = Kind == "password" ? "email mode" : "the monitoring with ntfy on";
+            string Mode = Kind == "password" ? "the monitoring with email on" : "the monitoring with ntfy on";
             string Consequence = "so " + Mode + (InUse ? " refuses" : " would refuse") + " to start on this computer.";
             return Name switch
             {

@@ -20,7 +20,7 @@ namespace CampertronWebTests
             File.WriteAllText(Path.Join(Host.Folder, "General.yaml"), "outputTo: Console\nrefreshRidbDataDayInterval: 30\nautoRefresh: false\n");
             File.WriteAllText(Path.Join(Host.Folder, "Email.yaml"), "smtpServer: smtp.example.invalid\nsmtpPort: 587\nsmtpUsername: u\nsmtpPassword: A11Y-cnry\nsendToAddressList:\n- a@example.invalid\n- b@example.invalid\nsendFromAddress: f@example.invalid\n");
             using Browser Owner = await Host.SignedIn();
-            foreach (string File_ in new[] { "general", "email", "ntfy", "web" })
+            foreach (string File_ in new[] { "general", "email", "ntfy", "pushover", "web" })
             {
                 Found.Add(("the " + File_ + " page", await Owner.Get("/settings/" + File_)));
             }
@@ -41,6 +41,11 @@ namespace CampertronWebTests
             Found.Add(("a missing file", await Owner.Get("/settings/email")));
             File.WriteAllText(Path.Join(Host.Folder, "Ntfy.yaml"), "enabled: true\nserver: http://192.0.2.1\ntopic: ''\n");
             Found.Add(("a file with errors, opened", await Owner.Get("/settings/ntfy")));
+            //v0.7.1's PR 4 (D204): Pushover.yaml with stored credentials, a refused one and a search file under its name
+            File.WriteAllText(Path.Join(Host.Folder, "Pushover.yaml"), "enabled: true\nappToken: A11Y-cnryA11Y\nuserKey: abcdefghijabcdefghijabcdefghij\nuserKeyFile: relative\n");
+            Found.Add(("Pushover.yaml with errors", await Owner.Get("/settings/pushover")));
+            File.WriteAllText(Path.Join(Host.Folder, "Pushover.yaml"), "displayName: Mine\ncampgroundID: '232447'\n");
+            Found.Add(("a search file named Pushover.yaml", await Owner.Get("/settings/pushover")));
             return Found;
         }
 
@@ -48,7 +53,7 @@ namespace CampertronWebTests
         public async Task EverySettingsPage_IsWellFormed_Labelled_KeyboardUsable_AndHasNothingInlineOrFromAnotherSite()
         {
             List<(string What, WebPage Page)> All = await Pages();
-            Assert.That(All, Has.Count.EqualTo(12));
+            Assert.That(All, Has.Count.EqualTo(15));
             foreach ((string What, WebPage Page) in All)
             {
                 Assert.That(Page.Status, Is.EqualTo(HttpStatusCode.OK), What);

@@ -126,7 +126,7 @@ namespace CampertronWebTests
             var Expected = new Dictionary<string, string>
             {
                 ["Heading"] = "Monitoring",
-                ["Intro"] = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email or ntfy, as Output in General.yaml says. It notifies an opening once, and again only after a check has seen it unavailable. It belongs to this web UI, not to a browser: it goes on when you sign out or close the page, until it is stopped, a check fails or the web UI stops, and it starts by itself when the web UI starts.",
+                ["Intro"] = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email, ntfy or Pushover, as Output in General.yaml says. It notifies an opening once, and again only after a check has seen it unavailable. It belongs to this web UI, not to a browser: it goes on when you sign out or close the page, until it is stopped, a check fails or the web UI stops, and it starts by itself when the web UI starts.",
                 ["LiveIntro"] = "While the monitoring runs, this page shows its status as it goes, in a browser that runs the web UI's own script; Show the latest status shows the page as it is now.",
                 ["LiveManual"] = "Select Show the latest status to see how the monitoring is going.",
                 ["LiveUpdating"] = "This page updates by itself while the monitoring runs. Last update: {time}.",

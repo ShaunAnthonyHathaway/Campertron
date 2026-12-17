@@ -152,10 +152,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHS_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D204, technical debt TD-96, open questions #69, validation records §HZ, §IA and so on"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HY in `validation/`").And.Contain("A new record takes the next free label: §HZ, §IA and so on; D204; R9; TD-96; #69; ER-56; business rule §54."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D205, technical debt TD-96, open questions #69, validation records §IA, §IB and so on"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HZ in `validation/`").And.Contain("A new record takes the next free label: §IA, §IB and so on; D205; R9; TD-96; #69; ER-56; business rule §55."));
             Assert.That(Context("task-routing.md"), Does.Contain("§HL (`v0.7.0`'s guides, `ss22`), §HS (its README edits) |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HZ or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IA or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");

@@ -56,7 +56,7 @@ namespace CampertronWebTests
         // ---- the pages and who may use them ----
 
         [Test]
-        public async Task TheSettingsPages_NeedTheOwner_AndNameOnlyTheirFourFiles()
+        public async Task TheSettingsPages_NeedTheOwner_AndNameOnlyTheirFiveFiles()
         {
             await using WebTestHost Host = await WebTestHost.Start(WithPassword: true);
             using Browser Visitor = Host.Browser();
@@ -67,7 +67,7 @@ namespace CampertronWebTests
 
             using Browser Owner = await Host.SignedIn();
             Assert.That((await Owner.Get("/settings")).Location, Is.EqualTo("/settings/general"));
-            foreach (string File_ in new[] { "general", "email", "ntfy", "web" })
+            foreach (string File_ in new[] { "general", "email", "ntfy", "pushover", "web" })
             {
                 WebPage Page = await Owner.Get("/settings/" + File_);
                 Assert.That(Page.Status, Is.EqualTo(HttpStatusCode.OK), File_);
@@ -75,7 +75,7 @@ namespace CampertronWebTests
                 Assert.That(Page.Header("Content-Security-Policy"), Does.Contain("script-src 'self'").And.Contain("form-action 'self'"), File_);
                 Assert.That(Page.Header("X-Frame-Options"), Is.EqualTo("DENY"), File_);
             }
-            foreach (string Other in new[] { "/settings/Email", "/settings/General.yaml", "/settings/search", "/settings/..%2FEmail.yaml", "/settings/web/extra" })
+            foreach (string Other in new[] { "/settings/Email", "/settings/General.yaml", "/settings/Pushover.yaml", "/settings/search", "/settings/..%2FEmail.yaml", "/settings/web/extra" })
             {
                 Assert.That((await Owner.Get(Other)).Status, Is.EqualTo(HttpStatusCode.NotFound), Other);
             }

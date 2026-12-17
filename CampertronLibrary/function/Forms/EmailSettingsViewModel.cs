@@ -22,12 +22,15 @@ namespace CampertronLibrary.function.Forms
         private const string RecipientsKey = "sendToAddressList";
         private const string PasswordFileKey = "smtpPasswordFile";
         private bool _IsPasswordRevealed;
-        // General.yaml's outputTo is Email as the General editor shows it, and as General.yaml has it on disk (D71)
-        private bool _OutputShown;
-        private bool _OutputSaved;
+        // General.yaml's outputTo as the General editor shows it, and as General.yaml has it on disk (D71)
+        private OutputType? _Output;
+        private OutputType? _SavedOutput;
 
         internal EmailSettingsViewModel(ConfigEditSession<EmailConfig> Session) : base(Session)
         {
+            //v0.7.1's PR 4 (D204): email's own switch, which only outputTo: Notifications reads (D203)
+            Enabled = new BoolSettingField("enabled", "_Enabled: send new openings by email with Output Notifications",
+                "On: with Output Notifications, the monitoring emails each search's new openings. Off: with Output Notifications it sends no email; the settings below are kept. Output Email always sends emails, whether this is on or off.");
             SmtpServer = new TextSettingField("smtpServer", "SMTP _server", "The name of your email provider's SMTP server, such as smtp.example.com.");
             SmtpPort = new TextSettingField("smtpPort", "SMTP _port", "The SMTP server's port, usually 587 or 465.");
             SmtpUsername = new TextSettingField("smtpUsername", "_User name", "The user name Campertron signs in with.");
@@ -45,6 +48,7 @@ namespace CampertronLibrary.function.Forms
             //needs at least one recipient, and an address that is not valid blocks Save in every output
             Recipients = new ListSettingField(RecipientsKey, "_Recipients", "The addresses the results are sent to.",
                 "recipient", "An email address the results are sent to.", "One email address per row. Empty rows are ignored.");
+            Add(Enabled);
             Add(SmtpServer);
             Add(SmtpPort);
             Add(SmtpUsername);
@@ -53,14 +57,16 @@ namespace CampertronLibrary.function.Forms
             Add(SendFromAddress);
             Add(Recipients);
             RemovePasswordCommand = new RelayCommand(RemovePassword, () => CanRemovePassword);
-            Test = new TestNotificationForm(this, true, System.IO.Path.GetDirectoryName(FilePath) ?? string.Empty);
+            Test = new TestNotificationForm(this, NotificationProvider.Email, System.IO.Path.GetDirectoryName(FilePath) ?? string.Empty);
             Load();
         }
 
         // the test email (D86, D88): its words, whether it can be sent now, its result
         public TestNotificationForm Test { get; }
+        public override TestNotificationForm? TestForm => Test;
 
         public override string Title => "Email settings";
+        public BoolSettingField Enabled { get; }
         public TextSettingField SmtpServer { get; }
         public TextSettingField SmtpPort { get; }
         public TextSettingField SmtpUsername { get; }
@@ -120,28 +126,29 @@ namespace CampertronLibrary.function.Forms
         public bool CanRemovePasswordFile => IsEditable && SmtpPasswordFile.IsEditable && Session.InFile(PasswordFileKey) && !Session.IsRemoved(PasswordFileKey);
         public RelayCommand RemovePasswordFileCommand { get; }
 
-        public string OutputExplanation => _OutputShown
+        public string OutputExplanation => _Output == OutputType.Email
             ? "Output is Email, so these settings are needed: problems block saving."
-            : _OutputSaved
+            : _SavedOutput == OutputType.Email
             ? "Output is Email in the saved General.yaml, so these settings are needed until you save another Output there: problems block saving."
-            //v0.7.1's PR 3: Email.yaml's own switch, which the form itself doesn't show yet (PR 4)
             : Session.Value("enabled") is true
             ? "Email is turned on here for Output Notifications, so these settings are needed: problems block saving."
-            : "These settings are used only when Output is Email; until then a missing setting is a warning, but a value that is not valid still blocks saving.";
+            : _Output == OutputType.Notifications
+            ? "Output is Notifications, and Enabled is off here: the monitoring sends no email. Until you turn it on a missing setting is a warning, but a value that is not valid still blocks saving."
+            : "These settings are used only when Output is Email, or Notifications while Enabled is on here; until then a missing setting is a warning, but a value that is not valid still blocks saving.";
 
-        // General.yaml's outputTo: Email as the General editor shows it (Shown) and as General.yaml has it on disk (Saved).
-        // D71: either one makes what sending needs an error, so a save here never leaves an Email.yaml that the saved or the
-        // shown outputTo: Email would refuse
-        internal void SetEmailOutput(bool Shown, bool Saved)
+        // General.yaml's outputTo as the General editor shows it (Shown) and as General.yaml has it on disk (Saved). D71: with
+        // Email in either, what sending needs is an error, so a save here never leaves an Email.yaml that the saved or the
+        // shown outputTo: Email would refuse; email's own switch does the same for Notifications (the validation, D203)
+        internal void SetOutput(OutputType? Shown, OutputType? Saved)
         {
-            _OutputShown = Shown;
-            _OutputSaved = Saved;
-            this.RaisePropertyChanged(nameof(OutputExplanation));
-            if (Session.EmailOutput != (Shown || Saved))
+            if (_Output == Shown && _SavedOutput == Saved)
             {
-                Session.EmailOutput = Shown || Saved;
-                Refresh();
+                return;
             }
+            _Output = Shown;
+            _SavedOutput = Saved;
+            Session.EmailOutput = Shown == OutputType.Email || Saved == OutputType.Email;
+            Refresh();
         }
 
         protected override void HideSecrets()
@@ -156,6 +163,7 @@ namespace CampertronLibrary.function.Forms
 
         protected override void Fill()
         {
+            Enabled.Fill(Session.Value("enabled") is true);
             SmtpServer.Fill(Session.Value("smtpServer") as string ?? string.Empty);
             SmtpPort.Fill(Session.Value("smtpPort") is int Port ? Port.ToString(CultureInfo.InvariantCulture) : string.Empty);
             SmtpUsername.Fill(Session.Value("smtpUsername") as string ?? string.Empty);
@@ -186,11 +194,15 @@ namespace CampertronLibrary.function.Forms
 
         protected override void OnRefreshed()
         {
-            // D75: the password file's metadata (never its contents), an error while outputTo Email is shown or saved
+            // D75: the password file's metadata (never its contents), an error while outputTo Email is shown or saved, or
+            // Notifications while email is on (shown or saved): the monitoring then reads the password at its start
             if (!Session.IsRemoved(PasswordFileKey))
             {
-                SecretFileMessages.Show(SmtpPasswordFile, Session.Value(PasswordFileKey) as string, "password", _OutputShown || _OutputSaved);
+                bool On = Enabled.IsChecked || Session.OriginalValue("enabled") is true;
+                bool InUse = _Output == OutputType.Email || _SavedOutput == OutputType.Email || (On && (_Output == OutputType.Notifications || _SavedOutput == OutputType.Notifications));
+                SecretFileMessages.Show(SmtpPasswordFile, Session.Value(PasswordFileKey) as string, "password", InUse);
             }
+            this.RaisePropertyChanged(nameof(OutputExplanation));
             this.RaisePropertyChanged(nameof(CanRemovePasswordFile));
             RemovePasswordFileCommand.Refresh();
             this.RaisePropertyChanged(nameof(PasswordState));
@@ -201,7 +213,16 @@ namespace CampertronLibrary.function.Forms
 
         protected override void Apply(SettingField Field)
         {
-            if (Session.State != ConfigEditState.Editable || Session.Conflict != null || Field is not TextSettingField Text)
+            if (Session.State != ConfigEditState.Editable || Session.Conflict != null)
+            {
+                return;
+            }
+            if (ReferenceEquals(Field, Enabled))
+            {
+                Session.Set(Field.Key, Enabled.IsChecked);
+                return;
+            }
+            if (Field is not TextSettingField Text)
             {
                 return;
             }

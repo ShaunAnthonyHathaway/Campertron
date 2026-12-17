@@ -58,7 +58,7 @@ namespace CampertronUnitTests.function.Parity
             Write(General, GeneralText);
 
             Assert.That(new SettingsViewModel(Folder).General.OutputTo.Hint,
-                Is.EqualTo("How the monitoring notifies you (Email or Ntfy), and where the classic console's Search shows its results (Console or HtmlFile)."));
+                Is.EqualTo("How the monitoring notifies you (Email, Ntfy or Notifications), and where the classic console's Search shows its results (Console or HtmlFile)."));
         }
 
         // ---- PS-06: the search files' words ----

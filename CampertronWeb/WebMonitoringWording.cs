@@ -12,7 +12,7 @@ namespace CampertronWeb
     // address or a path.
     internal static class WebMonitoringWording
     {
-        internal const string Intro = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email or ntfy, as Output in General.yaml says. It notifies an opening once, and again only after a check has seen it unavailable. It belongs to this web UI, not to a browser: it goes on when you sign out or close the page, until it is stopped, a check fails or the web UI stops, and it starts by itself when the web UI starts.";
+        internal const string Intro = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email, ntfy or Pushover, as Output in General.yaml says. It notifies an opening once, and again only after a check has seen it unavailable. It belongs to this web UI, not to a browser: it goes on when you sign out or close the page, until it is stopped, a check fails or the web UI stops, and it starts by itself when the web UI starts.";
         // the page's automatic progress (D109; WebLive): the web UI's own words, as the results page's (D108) are for a search
         internal const string LiveIntro = "While the monitoring runs, this page shows its status as it goes, in a browser that runs the web UI's own script; Show the latest status shows the page as it is now.";
         internal const string LiveManual = "Select Show the latest status to see how the monitoring is going.";

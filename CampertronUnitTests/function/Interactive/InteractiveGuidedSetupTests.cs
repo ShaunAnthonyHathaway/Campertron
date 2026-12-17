@@ -570,6 +570,7 @@ namespace CampertronUnitTests.function.Interactive
             List<string> FormChoices = Terminal.MenusOf("Email.yaml").First();
             Assert.That(FormChoices, Does.Contain(GW.SaveAndContinueLabel).And.Contain(GW.BackLabel).And.Contain(W.LeaveLabel));
             Assert.That(FormChoices, Does.Not.Contain("Save").And.Not.Contain("Back to Notifications"), "Save and continue stands where Save is");
+            Assert.That(FormChoices.Concat(Terminal.Texts).Any(T => T.Contains(Form.Enabled.AccessibleName, StringComparison.Ordinal)), Is.False, "email's switch is Output Notifications', which this setup does not choose (D204)");
             AssertNothingSentOrStarted();
             AssertSafe(Terminal);
         }

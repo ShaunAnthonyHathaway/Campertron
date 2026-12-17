@@ -160,7 +160,7 @@ namespace CampertronUnitTests.function.Base
         public void D199_IsIndexedAndRecorded_AfterD198_AndD195sStatusNamesIt()
         {
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D203 and").And.Contain("A new decision takes the next free ID, D204").And.Not.Contain("| D204 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D204 and").And.Contain("A new decision takes the next free ID, D205").And.Not.Contain("| D205 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D199 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("[D199](history/decision-log-d181.md#d199)").And.Contain("| 2026-12-14 | current | — | ER-28, ER-54; `release-process.md` §Release workflow; business-rules-gui §52; `v0.7.0-plan.md` |")
                 .And.Contain("the GUI smoke test's web interface step").And.Contain("with the target's RID and process architecture").And.Contain("the web UI and its framework required in both apps' packages"));
@@ -314,13 +314,13 @@ namespace CampertronUnitTests.function.Base
             string Router = DocumentationTests.Router();
             // (the router's places as §HK left them, until §HL moved them; since, V070GuidesTests reads the router, the history's
             // labels, the procedures' next label and TD-91)
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D203 and R1 to R8;"));
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D204 and R1 to R8;"));
             Assert.That(PublicationTests.MovedHL("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG to §HK (PR B to PR E: D196 to D199) | `v0.7.0-plan.md` |"));
             Assert.That(PublicationTests.MovedHL("The router's route: `v0.7.0`"), Does.Contain("| records §HG to §HK; decisions D62, D76, D81, D83, D115, D144, D195 to D199; ER-06, ER-28, ER-36,"));
             Assert.That(PublicationTests.MovedHL("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D200, technical debt TD-91, open questions #68, validation records §HL, §HM and so on (in `history/validation/hi_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("decisions D1 to D203 and")
-                .And.Contain("| D1 to D203, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
+            Assert.That(History, Does.Contain("decisions D1 to D204 and")
+                .And.Contain("| D1 to D204, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
                 .And.Contain("§HK (PR #260's completion, and `v0.7.0`'s PR E, the native validation and the packaging checks, D199, 2026-12-14) follows §HJ in `validation/hi_v0.7.0.md`"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             // the core

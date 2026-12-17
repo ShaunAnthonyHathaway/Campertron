@@ -339,11 +339,11 @@ Each feature's **Tests** entry points to `test-coverage.md` §Coverage by featur
 - **Release:** `v0.2.0` (D68). The ready-made settings for ntfy (with and without a token file) and for email and ntfy together, and a Compose file with the token as a read-only secret: `examples/notifications` (§BN).
 - **Tests:** `test-coverage.md` §Coverage by feature.
 
-## Pushover notifications and `outputTo: Notifications` (D203)
-- **Entry:** `OutputType.Notifications`, `PushoverConfig` and `EmailConfig.Enabled` (`class/Base/Config.cs`), `PushoverCredentials`, `PushoverPublisher` and `PushoverMessages` (`PushoverPublisher.cs`), `OpeningsMessages`, `ConfigFiles.KindOf`, `ConfigValidation.CheckPushover`/`ThrowIfPushoverOutputRefused`, `Yaml.PushoverConfigGetConfig`, `TestNotification.SendPushover`, the third entry of `Notifications.Senders` [V].
-- **Behavior:** business-rules-settings §53: with `outputTo: Notifications` the unattended monitoring notifies with each provider whose own file has `enabled: true`, and refuses to start when none has. Pushover gets one normal-priority message for each search with an opening.
-- **User-visible changes (unreleased, by hand-written files only):** the value, the file, `Email.yaml`'s `enabled`, the two variables, Pushover's lines and failures, the refusals that name the values, the name `Pushover.yaml` refused for a new search.
-- **Not yet:** an editor, a test button or a choice in any interface (PR 4); Export, Import and Beam (PR 5); the guides and examples (PR 6).
+## Pushover notifications and `outputTo: Notifications` (D203, D204)
+- **Entry:** `OutputType.Notifications`, `PushoverConfig` and `EmailConfig.Enabled` (`class/Base/Config.cs`), `PushoverCredentials`, `PushoverPublisher` and `PushoverMessages` (`PushoverPublisher.cs`), `OpeningsMessages`, `ConfigFiles.KindOf`, `ConfigValidation.CheckPushover`/`ThrowIfPushoverOutputRefused`, `Yaml.PushoverConfigGetConfig`, `TestNotification.SendPushover`, the third entry of `Notifications.Senders`; since PR 4 `PushoverSettingsViewModel` and `NotificationsStatus` (`Forms/`), the interactive console's Notifications > Pushover, the desktop GUI's `PushoverSettingsView`, the web UI's `/settings/pushover` [V].
+- **Behavior:** business-rules-settings §53: with `outputTo: Notifications` the unattended monitoring notifies with each provider whose own file has `enabled: true`, and refuses to start when none has. Pushover gets one normal-priority message for each search with an opening. Its settings, the choice, email's switch and the test in the three interfaces: §54.
+- **User-visible changes (unreleased):** since PR 4 the editors, the choice Notifications, email's switch and Pushover's test; since PR 3 the value, the file, `Email.yaml`'s `enabled`, the two variables, Pushover's lines and failures, the refusals that name the values, the name `Pushover.yaml` refused for a new search.
+- **Not yet:** Export, Import and Beam (PR 5), which refuse by name what they can't carry; the guides and examples (PR 6).
 - **Not changed:** what `outputTo: Email` and `Ntfy` do, send, say and record; every existing file; the container, its ports and the Unraid template; dependencies.
 - **Tests:** `test-coverage.md` §Coverage by feature.
 

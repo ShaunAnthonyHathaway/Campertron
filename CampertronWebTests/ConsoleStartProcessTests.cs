@@ -546,7 +546,7 @@ namespace CampertronWebTests
             Assert.That(Console.Out.Contains(Sentinel) || Console.Err.Contains(Sentinel), Is.False, "no value of a file and no environment variable is shown");
             string Out = Told().Replace("\r\n", "\n");
             Assert.That(Code, Is.Zero, Out);
-            Assert.That(Out, Does.Contain("  General.yaml: found; outputTo: Email\n  Email.yaml: found\n  Ntfy.yaml: found\n  Web.yaml: not found\n  Search files: 1\n"));
+            Assert.That(Out, Does.Contain("  General.yaml: found; outputTo: Email\n  Email.yaml: found\n  Ntfy.yaml: found\n  Pushover.yaml: not found\n  Web.yaml: not found\n  Search files: 1\n"));
             Assert.That(Out, Does.Not.Contain("Status: Running").And.Not.Contain("Status: Starting").And.Not.Contain("monitoring is").And.Not.Contain("Checking"),
                 "outputTo: Email starts no monitoring here (since phase 11, D127, only Monitoring's Start does)");
             Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "no Camp.History, no lock, no database, nothing written");
@@ -566,33 +566,33 @@ namespace CampertronWebTests
             string Email = Path.Join(Console.Settings, "Email.yaml");
             File.WriteAllText(Email, "smtpServer: smtp.example.invalid\nsmtpPort: 587\nsmtpUsername: someone\nsmtpPassword: " + Old + "\nsendFromAddress: from@example.invalid\nsendToAddressList:\n- to@example.invalid\n");
             string Told() => Console.Out.Replace(Old, "[old]").Replace(New, "[new]");
-            //since phase 17 (D136) the main menu has eleven choices too, so its prompt is counted once before the form's
-            const string Clean = "Choose a number from 1 to 11: ";
-            const string Edited = "Choose a number from 1 to 12: ";
+            //since v0.7.1's PR 4 (D204) the form has email's own switch first: twelve choices, and one more with an edit
+            const string Clean = "Choose a number from 1 to 12: ";
+            const string Edited = "Choose a number from 1 to 13: ";
 
             Console.StartOnTerminal(new[] { "--interactive" });
             Assert.That(Console.WaitFor(Choose), Is.True, Told());
             Console.Type("2\r");
-            Assert.That(Console.WaitFor("Choose a number from 1 to 3: "), Is.True, Told());
+            Assert.That(Console.WaitFor("Choose a number from 1 to 4: "), Is.True, Told());
             Console.Type("1\r");
-            Assert.That(Console.WaitFor(Clean, 2), Is.True, Told());
-            Console.Type("1\r");
+            Assert.That(Console.WaitFor(Clean), Is.True, Told());
+            Console.Type("2\r");
             Assert.That(Console.WaitFor("New value (optional, Enter leaves it empty): "), Is.True, Told());
             Console.Type("\u001b");
-            Assert.That(Console.WaitFor(Clean, 3), Is.True, Told());
-            Console.Type("2\r");
+            Assert.That(Console.WaitFor(Clean, 2), Is.True, Told());
+            Console.Type("3\r");
             Assert.That(Console.WaitFor("New value (optional, Enter leaves it empty): ", 2), Is.True, Told());
             Console.Type("\u0003");
-            Assert.That(Console.WaitFor(Clean, 4), Is.True, Told());
-            Console.Type("5\r");
+            Assert.That(Console.WaitFor(Clean, 3), Is.True, Told());
+            Console.Type("6\r");
             Assert.That(Console.WaitFor("New plain-text password (not shown as you type): "), Is.True, Told());
             Console.Type(New + "\r");
             Assert.That(Console.WaitFor(Edited), Is.True, Told());
-            Console.Type("10\r");
+            Console.Type("11\r");
             Assert.That(Console.WaitFor("Save Email.yaml now? [y/N]: "), Is.True, Told());
             Console.Type("y\r");
             Assert.That(Console.WaitFor("Info: Saved Email.yaml."), Is.True, Told());
-            Assert.That(Console.WaitFor(Clean, 5), Is.True, Told());
+            Assert.That(Console.WaitFor(Clean, 4), Is.True, Told());
             Console.Type("\u0004");
             int Code = Console.Exit();
 
@@ -1087,7 +1087,7 @@ namespace CampertronWebTests
             Directory.CreateDirectory(Console.Settings);
             File.WriteAllText(Path.Join(Console.Settings, "General.yaml"), "outputTo: Console\nrefreshRidbDataDayInterval: 30\n");
             File.WriteAllText(Path.Join(Console.Settings, "Web.yaml"), "passwordProtection: true\nnetworkListening: true\n");
-            File.WriteAllText(Path.Join(Console.Settings, "Email.yaml"), "smtpServer: smtp.example.invalid\nsmtpPort: 587\nsmtpUsername: someone\nsendFromAddress: from@example.invalid\nsendToAddressList:\n- to@example.invalid\n");
+            File.WriteAllText(Path.Join(Console.Settings, "Email.yaml"), "smtpServer: smtp.example.invalid\nsmtpPort: 587\nsmtpUsername: someone\nsmtpPassword: stored-cnry\nsendFromAddress: from@example.invalid\nsendToAddressList:\n- to@example.invalid\n");
             List<string> Before = ConsoleProcess.Snapshot(Console.Settings);
             const string ThreeChoices = "Choose a number from 1 to 3: ";
             const string WebForm = "Choose a number from 1 to 6: ";
@@ -1105,13 +1105,15 @@ namespace CampertronWebTests
             else if (At == CtrlCAt.ASecretQuestion)
             {
                 Console.Type("2\r");
-                Assert.That(Console.WaitFor(ThreeChoices), Is.True, Console.Out);
+                Assert.That(Console.WaitFor("Choose a number from 1 to 4: "), Is.True, Console.Out);
                 Console.Type("1\r");
-                //the email form without a password: ten choices, the fifth the plain-text password's
-                Assert.That(Console.WaitFor("Choose a number from 1 to 10: "), Is.True, Console.Out);
-                Console.Type("5\r");
+                //the email form with a stored password (so its count is not the main menu's eleven): twelve choices, the sixth
+                //the plain-text password's since v0.7.1's PR 4 (D204)
+                Assert.That(Console.WaitFor("Choose a number from 1 to 12: "), Is.True, Console.Out);
+                Console.Type("6\r");
                 Assert.That(Console.WaitFor("New plain-text password" + InteractiveWording.SecretSuffix), Is.True, Console.Out);
-                BackTo = "Choose a number from 1 to 10: ";
+                Assert.That(Console.Out, Does.Not.Contain("stored-cnry"));
+                BackTo = "Choose a number from 1 to 12: ";
             }
             else
             {

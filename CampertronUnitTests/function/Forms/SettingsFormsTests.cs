@@ -175,7 +175,7 @@ namespace CampertronUnitTests.function.Forms
         // ---- composed words ----
 
         [Test]
-        public void OutputTosChoices_AreTheFourOutputs_InTheirWords()
+        public void OutputTosChoices_AreTheFiveOutputs_InTheirWords()
         {
             Write(General, GeneralText);
             GeneralSettingsViewModel Form = Settings().General;
@@ -185,6 +185,7 @@ namespace CampertronUnitTests.function.Forms
                 "Email: check every minute and send new results by email (and with ntfy when Ntfy.yaml enables it)",
                 "HtmlFile: write and open a results page",
                 "Ntfy: check every minute and send new results with ntfy only (Ntfy.yaml)",
+                "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml)",
             }));
             Assert.That(Form.OutputTo.Selected!.Value, Is.EqualTo(OutputType.Console));
             Assert.That(Form.OutputTo.Label, Is.EqualTo("_Output"), "the label carries its access key; AccessibleName is the label without it");
@@ -194,7 +195,7 @@ namespace CampertronUnitTests.function.Forms
             // outputTo: UnitTest is kept as the file has it and never offered
             Write(General, GeneralText.Replace("outputTo: Console", "outputTo: UnitTest"));
             GeneralSettingsViewModel Kept = Settings().General;
-            Assert.That(Kept.OutputTo.Choices, Has.Count.EqualTo(5));
+            Assert.That(Kept.OutputTo.Choices, Has.Count.EqualTo(6));
             Assert.That(Kept.OutputTo.Selected!.Label, Is.EqualTo("UnitTest: for Campertron's tests only (kept as the file has it)"));
         }
 
@@ -307,7 +308,7 @@ namespace CampertronUnitTests.function.Forms
 
             Write(Ntfy, NtfyText);
             Form.RefreshMonitoringCheck();
-            Assert.That(Form.NtfyStatus, Is.EqualTo("Ntfy.yaml: ntfy is on. With Output Email or Ntfy, Campertron also publishes new results to its topic (not shown here)."));
+            Assert.That(Form.NtfyStatus, Is.EqualTo("Ntfy.yaml: ntfy is on. With Output Email, Ntfy or Notifications, Campertron also publishes new results to its topic (not shown here)."));
             Assert.That(Form.NtfyStatus, Does.Not.Contain("formLayerTopic").And.Not.Contain("ntfy.example.invalid"), "never the topic or the server");
 
             // a problem of Ntfy.yaml: the file's name, the severity and the validation's message
@@ -324,7 +325,7 @@ namespace CampertronUnitTests.function.Forms
             Write(General, GeneralText);
             Write(Email, EmailText.Replace("smtpServer: smtp.example.invalid\n", string.Empty));
             SettingsViewModel All = Settings();
-            Assert.That(All.Email.OutputExplanation, Is.EqualTo("These settings are used only when Output is Email; until then a missing setting is a warning, but a value that is not valid still blocks saving."));
+            Assert.That(All.Email.OutputExplanation, Is.EqualTo("These settings are used only when Output is Email, or Notifications while Enabled is on here; until then a missing setting is a warning, but a value that is not valid still blocks saving."));
             Assert.That(All.Email.SmtpServer.IsWarning, Is.True, All.Email.SmtpServer.MessageText);
 
             All.General.OutputTo.Selected = Choice(All.General.OutputTo, OutputType.Email);
@@ -348,7 +349,7 @@ namespace CampertronUnitTests.function.Forms
             SettingsViewModel All = Settings();
             NtfySettingsViewModel Form = All.Ntfy;
             Assert.That(Form.IsNew, Is.True, "no Ntfy.yaml: a new file, written only by Save");
-            Assert.That(Form.ModeText, Is.EqualTo("Output is Console: nothing is sent. ntfy is used only by the monitoring, with Output Ntfy (ntfy only) or Email (email, and ntfy while Enabled is on)."));
+            Assert.That(Form.ModeText, Is.EqualTo("Output is Console: nothing is sent. ntfy is used only by the monitoring, with Output Ntfy (ntfy only), Email (email, and ntfy while Enabled is on) or Notifications (every provider that is on)."));
 
             All.General.OutputTo.Selected = Choice(All.General.OutputTo, OutputType.Email);
             Assert.That(Form.ModeText, Is.EqualTo("Output is Email: the monitoring sends emails only, because Enabled is off."));

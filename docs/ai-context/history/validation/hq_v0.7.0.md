@@ -1114,3 +1114,146 @@ The core (`../../../../CLAUDE.md`, the router, `../../current-state.md`) has 91,
   > | `v0.7.1`, the shared notification infrastructure and Pushover (D202; PR 1, its decisions and plan; PR 2, the shared infrastructure): the approved decisions, the scope, the provider selection's rules, the credentials, the interfaces, the transfer format's extension, the tests, the six pull requests, the risks and the points to confirm; its evidence: records §HU, §HV, §HX | `v0.7.1-plan.md` |
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 84; 462 bytes, SHA-256 `e580b4b50fdd601bface1c4db21bfd30b59f4519fd2376c125e31df7c1e44411`):
   > - New records take the next free label: decisions D203, technical debt TD-96, open questions #69, validation records §HY, §HZ and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### HZ. `v0.7.1`'s PR 4: Pushover, `outputTo: Notifications` and email's switch in the interfaces (D204); PR #275's completion
+
+2026-12-17 UTC, by the branch `v0.7.1/pr-4-notification-interfaces` (PR #276), after Microsoft 365 Copilot had reviewed and accepted PR #275. It records what PR #275 could not record of itself, and PR 4's implementation and validation.
+The product's changes are in the shared library's forms and interactive console, the desktop GUI and the web UI; the rest is tests and documents. No project file, package, workflow, release-policy, Dockerfile, template, README, example, site or release-notes file changed, and one guide gained a marked section. `v0.7.0` is not touched; this is no release.
+[V] marks what was read or run; [I] an inference.
+
+**The approval** [V]: one pasted instruction of 2026-12-17 UTC, "PR 4: NOTIFICATION INTERFACE INTEGRATION": "Shaun authorizes PR 4 by executing this prompt. PR 4 must complete the approved notification configuration and test-send workflows across Campertron's user interfaces. Do not begin PR 5." Its decisions, and how its differences from the plan were settled, are D204's.
+
+**PR #275's checks and merge** [V]: PR #275 (branch `v0.7.1/pr-3-pushover-library`, base `ed6713079fc07de6a04b599b2cb83a8971bae2fa`, opened on 2026-12-17 at 01:09:05 UTC; 122 files, 4,385 lines added and 703 removed) had five commits: `c549307` (the library and its tests), `3d8d540` (the documents), `beedeef` (the records' tests), `49d4c16` (the unit test project's run setting) and the head `4ef5c0f9ec4367628a015b8f66b40b59df0b14a7` (the documents). Its first push's runs, the failed CI #632, which was never rerun, and Release dry run #259, are §HY's.
+On the head CI #633 (49956902371, `pull_request`, attempt 1, 02:09:52 to 02:23:20 UTC) passed in both jobs: `Restore, build, test, vulnerability scan` (153982254385) and `Windows settings files (CM1 to CM3, CM5, CM6)` (153982253809; "Total 2019: passed 1956, failed 0"). Release dry run #260 (49956902368, `pull_request`, attempt 1, 02:09:52 to 02:29:17 UTC) passed: 28 jobs, the two that publish skipped.
+It was merged on 2026-12-17 at 02:29:48 UTC as `8d168673ef77f1ad522ae3c2953eb28abfaef7b8` (parents `ed67130` and `4ef5c0f`), a merge commit whose tree is the head's exactly (`0dad7852fb817b099d90ab982bb53fda5b74ed83`).
+Post-merge CI #634 (49959756439, `push`, on `8d16867`, attempt 1, 02:29:51 to 02:43:09 UTC) passed in both jobs (153991843288 and 153991843685): 6,654 unit tests passed and 44 skipped of 6,698, 956 GUI tests of 956, 1,007 web tests passed and 6 skipped of 1,013; on Windows the default data folders were never created. No Pages run started.
+What it brought is the library's part alone (§HY), with the compatibility it records: `Email` and `Ntfy` never use Pushover, a search named `Pushover.yaml` stays a search, format 1 of the settings transfer is unchanged.
+Its branch held no commit `master` lacked and was deleted locally and remotely, and the references pruned; the one stash of 2026-11-28 (`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept, and is kept by this work. `v0.7.0` was read again and is as §HQ has it: Latest, immutable, 17 assets, the same body and tag.
+
+**What was made** [V] (the rules: business-rules-settings §54, ER-55):
+- **The shared form** (`PushoverSettingsViewModel`, with `PushoverCredentialSettings` for each credential): Enabled, the two files, the two credentials, the order of the sources, the variables' Yes or No, the removals, the test. Its session, validation, writer, backup and file check are PR 3's and the older files'.
+- **Write-only credentials**: the form never puts a saved one into a field, so no interface has one to show; it says one of four states instead.
+- **Output Notifications** in the General form, refused at the field while the start would refuse it, with a line for each provider and the one sentence for a Pushover that is on and unused.
+- **Email's switch** in the Email form; not in the guided setup's email step, which keeps it as it is.
+- **The interactive console**: Notifications > Pushover, its summary, Status's list and answers for Notifications (`NotificationsStatus`, the start's own checks), the credentials typed unseen, the test after a yes.
+- **The desktop GUI**: Settings > `Pushover.yaml` (`PushoverSettingsView`, `PushoverCredentialView`), masked boxes that are never filled from the file, the providers' lines under Output.
+- **The web UI**: `/settings/pushover` on the settings pages' one handler, so behind the same sign-in, antiforgery, revision, rate limits and session; two actions more, the removal of a credential and of its file, each only for a key the form has.
+- **The words** that named only email and ntfy: the introductions of the three monitoring screens and the lock's refusal.
+
+**Shared services reused** [V]: no interface has a validation, a writer, a credential reader, a publisher or a monitoring of its own for this. The console's and the GUI's contract tests, which read the compiled code, hold it: their settings code calls no secret's reader and no sender, and the test reaches the library in one method of the shared form.
+
+**What stays as it is** [V]: what email and ntfy send and their test sends; ntfy's form but one sentence that now names Notifications too; the monitoring, its history, failures and cancellation; the classic console; the guided setup's two methods; the settings transfer's code, format 1, and Beam: no file of `function/Transfer` changed. In `function/Base` and `function/RecDotOrg` four files did, none in what it does: the lock's sentence, the password file check's ("the monitoring with email on" for "email mode") and two comments. The container and the Unraid template are unchanged: Pushover is set up there in the web UI or by files.
+
+**The settings transfer until PR 5** [V]: an export lists `Pushover.yaml` as what it can't offer and refuses, by name, a `General.yaml` with Notifications and an `Email.yaml` with `enabled`. Since a user can now set both in a form, that refusal will be met by people who never wrote a file by hand: PR 5 has to come before any candidate, as the plan has it. `../../v0.7.1-plan.md` §What PR 3 leaves for PR 4 and PR 5 names what the interfaces add to its list.
+
+**Two defects of this work, found by its own tests before the first push** [V]: the interactive console first said that a start would accept a Pushover without credentials, for the validation only warns of a missing one (its variable may be elsewhere); `NotificationsStatus` asks for the sources too. Email's new switch, whose label is long, went over the edge of a 720 pixel wide window; its text wraps now.
+
+**The tests** [V]: five new classes, 59 new test methods and 79 cases: 49 in `CampertronUnitTests`, 16 in `CampertronGUITests`, 14 in `CampertronWebTests` (`../../test-coverage.md`). The shared form, the console's way, the desktop editor (its keyboard order, names, narrow window, Light and Dark, what the accessibility tree gives) and the web pages (the owner, the token, a foreign origin, a GET, two sessions, what no page holds). Every send is answered in memory; the credentials are made up for the test.
+Expectations of existing tests changed only where PR 4 changed a sentence, a list, a menu's numbers or a tab order on purpose; `../../test-coverage.md` names each class. No test was removed, ignored or made explicit.
+The first full run of the suites found one expectation more: `DocumentedExamplesTests` knew two variables, and the guide's new section names Pushover's two. It now also accepts those two, in that guide only; a misspelled one there, and one named in another guide, each failed it on a copy.
+
+**The negative controls** [V]. Five of the first forty were not seen at first: email's password file said as an error with email off, email's switch in two guided setups, a search's file shown with settings in the console, one variable asked for both credentials. Each got a test and was run again with it; the table has the second result. (QC01 on, each a defect put into one file of a copy, never committed, the suite it belongs to rebuilt and its settings, form, console and page classes run; TS01 on, a defect in a document or in a place a later pull request owns, the record classes and `check-docs.sh` run; inside the containment, 0 packets beyond loopback and 0 DNS packets in each):
+
+| Control | The defect | What failed |
+|---|---|---|
+| QC01 | a saved credential put into its field | 7 failed: `AChangeOnDisk_IsShownByACleanForm_AndAConflictForAnEditedOne` and 6 more |
+| QC02 | a saved credential in the sentence that says it is stored | 14 failed: `AChangeOnDisk_IsShownByACleanForm_AndAConflictForAnEditedOne` and 12 more |
+| QC03 | one removal takes both credentials out | 2 failed: `Remove_TakesTheCredentialOut_WithSave_AndNothingElse` and 1 more |
+| QC04 | an empty box takes the stored credential out | 2 failed: `AnEmptiedBox_KeepsTheStoredCredential` |
+| QC05 | a credential entered turns Pushover on | 1 failed: `TheSwitch_IsTheUsersOnly` |
+| QC06 | a search under the name not recognized by the form | 3 failed: `ASearchNamedPushoverYaml_IsNeverShownOrWrittenAsSettings_AndStopsNothingElse` and 2 more |
+| QC07 | a Pushover that is on and not used not said in its form | 4 failed: `TheForm_FollowsTheOutputTheGeneralFormShows_AndTheSavedOne` and 1 more |
+| QC08 | the file's problem an error with Pushover off | 1 failed: `ACredentialsFileThatIsNotThere_IsSaid_AnErrorOnlyWhileItIsUsed_AndNeverBlocksSave` |
+| QC09 | the file's removal leaves an empty path | 2 failed: `ACredentialsFile_IsSetByItsPathOnly_TakenOutWithItsButton_AndNeverOpened` and 1 more |
+| QC10 | a credential kept with the spaces around it | 2 failed: `AnEmptiedBox_KeepsTheStoredCredential` and 1 more |
+| QC11 | Pushover's button sends ntfy's test | 5 failed: `AFailedTest_IsSaidByItsKind` and 4 more |
+| QC12 | a test offered for a search under the name | 1 failed: `ASearchNamedPushoverYaml_IsNeverShownOrWrittenAsSettings_AndStopsNothingElse` |
+| QC13 | a test offered with unsaved changes | 1 failed: `TheTest_SendsTheSavedFile_OnlyWhenNothingIsUnsaved_AndSaysTheResult` |
+| QC14 | a cancellation not passed on to the test | 1 failed: `AFailedTest_IsSaidByItsKind` |
+| QC15 | Notifications not offered | 6 failed: `ChangingOutput_ChangesNoProvidersFile` and 5 more |
+| QC16 | email's line shown for every Output | 2 failed: `TheProvidersLines_SayEachOnesState_EmailsOnlyWhereItsSwitchDecides` and 1 more |
+| QC17 | a Pushover that is on and not used not said under Output | 1 failed: `TheProvidersLines_SayEachOnesState_EmailsOnlyWhereItsSwitchDecides` |
+| QC18 | email's password file an error under Notifications with email off | 1 failed: `ThePasswordFilesProblem_IsAnErrorOnlyWhereTheMonitoringReadsIt` |
+| QC19 | email's switch shown on always | 4 failed: `Notifications_CanBeSaved_OnlyOnceAProviderIsOn` and 3 more |
+| QC20 | email's switch never written | 2 failed: `Notifications_CanBeSaved_OnlyOnceAProviderIsOn` and 1 more |
+| QC21 | the console's summary accepts a Pushover without credentials | 2 failed: `TheInteractiveSummary_SaysWhetherTheStartWouldAcceptNotifications` and 1 more |
+| QC22 | a credential written to the terminal | 6 failed: `TheNotificationsCode_ReachesTheSharedEmailAndNtfyForms_AndNothingThatParsesWritesSendsOrMonitorsByItself` and 5 more |
+| QC23 | email's switch in the console's guided setup | 1 failed: `TheEmailStep_IsTheNotificationsForm_ItsSaveAndContinueSavesThroughTheFlow_AfterAy_ThenTheSearchIsNext` |
+| QC24 | the console's test without a question | 5 failed: `TheTestEmail_IsTheFormsOwn_SentOnceAfterAy_WritingNothing_AndStartingNoMonitoring` and 4 more |
+| QC25 | the console shows settings for a search under the name | 1 failed: `ASearchNamedPushoverYaml_IsSaid_AndHasNothingToChange` |
+| QC26 | a variable's value in its line | 1 failed: `TheSourcesAndTheVariables_AreSaidInOrder_NeverAValue` |
+| QC27 | email's switch in the desktop GUI's guided setup | 1 failed: `Step2_IsTheSettingsTabsEditor_AndSaveAndContinueSavesThroughTheForm_Once` |
+| QC28 | a credential's box in the desktop GUI not masked | 2 failed: `ATypedCredential_IsNotReadBackNorCopied` and 1 more |
+| QC29 | the token's variable asked for both credentials in the desktop GUI | 2 failed: `EachCredentialsVariable_IsSaidAsSetOrNot_NeverItsValue` |
+| QC30 | the desktop GUI's settings card shown for a search under the name | 1 failed: `ASearchNamedPushoverYaml_ShowsWhy_AndNoSettingToEdit` |
+| QC31 | the providers' lines missing in the desktop GUI | 2 failed: `ASearchNamedPushoverYaml_ShowsWhy_AndNoSettingToEdit` and 1 more |
+| QC32 | the desktop GUI's test only while Pushover is on | 1 failed: `TheTest_IsSentOnTheClickOnly_OnAWorkerThread_AndItsResultIsSaid` |
+| QC33 | a saved credential in an attribute of the page | 13 failed: `ACredentialsFile_IsSetByItsPath_AndItsButtonTakesItOut` and 8 more |
+| QC34 | the page's removal takes any key | 1 failed: `AnActionThePageDoesNotOffer_ChangesNothing` |
+| QC35 | the page shows settings for a search under the name | 1 failed: `ASearchNamedPushoverYaml_IsSaid_WithNothingToChange_AndNeverWritten` |
+| QC36 | email's switch in the web UI's guided setup | 1 failed: `EmailsSwitchAndOutputNotifications_AreSetOnThePages_AndTheGuidedSetupKeepsTheSwitchAsItIs` |
+| QC37 | the web UI without Pushover's page | 15 failed: `ACredentialsFile_IsSetByItsPath_AndItsButtonTakesItOut` and 10 more |
+| QC38 | the settings pages without their antiforgery token | 2 failed: `ThePage_NeedsTheOwner_AndEveryChangeItsToken` and 1 more |
+| QC39 | the token's variable asked for both credentials in the web UI | 1 failed: `ThePage_SaysItsSourcesInOrder_AndOnlyWhetherTheVariablesAreSet` |
+| QC40 | the providers' lines missing in the web UI | 1 failed: `ThePage_SaysItsSourcesInOrder_AndOnlyWhetherTheVariablesAreSet` |
+
+| Control | The defect | What failed |
+|---|---|---|
+| TS01 | a quotation of D204 changed | 1 failed: `D204_QuotesTheInstruction_AndD202AndD203StayAsTheyWereWritten` |
+| TS02 | D203's record changed | 2 failed: `D204_QuotesTheInstruction_AndD202AndD203StayAsTheyWereWritten` and 1 more |
+| TS03 | the stored credential's sentence wrong in §54 | 1 failed: `WhatTheRulesAndTheGuideSayOfTheForms_IsTheCodes` |
+| TS04 | the form's sentence changed, §54 as it was | 1 failed: `WhatTheRulesAndTheGuideSayOfTheForms_IsTheCodes` |
+| TS05 | PR 5 no longer called not authorized | 2 failed: `TheSite_NamesV070_AndItsEarlierUpdatesAreDeployed_WithOnlyTheUnraidMilestonesRecordsAuthorized`, `check-docs`: `state.marker` |
+| TS06 | PR #276 said to be merged | 1 failed: `PR275sCompletion_IsRecorded`, `check-docs`: `state.marker` |
+| TS07 | Pushover said to be supported | 3 failed: `TheCurrentState_AuthorizesPR4Alone_AndGrantsNoGatedStep`, `check-docs`: `state.marker` |
+| TS08 | CI #632 said to have been run again | 1 failed: `PR275sCompletion_IsRecorded` |
+| TS09 | Pushover's service said to have been asked | 1 failed: `RecordHZ_FollowsHY_NamesItsApprovalAndItsLimits_AndHasNoPlaceholderOrPrivateValue` |
+| TS10 | the next free record label not moved | 8 failed: `TheRoutesAndLabels_NameRecordHB_AndTheNextFreeLabels`, `check-docs`: `id.next-free` |
+| TS11 | the guide's section without its mark | 2 failed: `TheGuidesSection_SaysItIsNotPublished_AndWhatWorksAndWhatDoesNot` and 1 more |
+| TS12 | a version named in the guide | 1 failed: `TheGuidesSection_SaysItIsNotPublished_AndWhatWorksAndWhatDoesNot` |
+| TS13 | the guide's transfer limit left out | 1 failed: `TheGuidesSection_SaysItIsNotPublished_AndWhatWorksAndWhatDoesNot`, `check-docs`: `state.marker` |
+| TS14 | the package's format raised to 2 | 5 failed: `TheSettingsTransfer_IsFormat1Still_AndTheTestIsSentInOnePlace` and 4 more |
+| TS15 | a moved line changed | 2 failed: `TheLabelsAndTheRoutes_NameRecordHZ_D204AndSection54_AndTheMovedTextIsKept` and 1 more |
+| TS16 | a sender named in the web UI's own code | 2 failed: `TheSettingsTransfer_IsFormat1Still_AndTheTestIsSentInOnePlace` and 1 more |
+| TS17 | a new test class missing from `test-coverage.md` | 2 failed: `check-docs`: `test.count`, `test.project` |
+| TS18 | §54's index row naming the wrong file | 1 failed: `TheLabelsAndTheRoutes_NameRecordHZ_D204AndSection54_AndTheMovedTextIsKept`, `check-docs`: `link.anchor` |
+| TS19 | the word Pushover in an example | 1 failed: `NothingOfPushover_IsInTheImageTheExamplesTheSiteTheReadmeOrAnotherGuide` |
+
+**The size** [V]: 926 product lines added and 133 removed, in `CampertronLibrary`, `CampertronGUI` and `CampertronWeb`; with PR 2's 440 and PR 3's 1,447 the release has about 2,813, below the plan's warning at 5,000, and this pull request is below 2,000. No new project, package, settings file, port or workflow change.
+
+**The validation** [V] (Linux x64, the .NET SDK 11.0.100, Chrome 158): clean Debug and Release builds with 0 errors and the same 43 warnings; the three suites inside `run-contained.sh` in both configurations: 6,747 unit (6,703 passed, 44 skipped), 972 GUI (all passed) and 1,027 web (1,021 passed, 6 skipped), 8,746 in all, 0 failed; 0 packets beyond loopback and 0 DNS packets in each, no process and no listening socket left.
+The Windows job's filter, run here in Release with a fresh data folder: 2,019 selected as before, 1,980 passed, 39 skipped, and the folder stayed empty.
+`check-docs.sh` 0 errors, its tests 113 passed; `test-release-policy.sh` 1,034 passed; `run-contained.sh --self-test` passed.
+No real credential was read, no real settings file was opened, and no email or notification was sent, to Pushover or anyone.
+
+**The records** [V]: this record; D204 (`../decision-log-d181.md`, `../../decisions.md`), D202 and D203 unchanged; business-rules-settings §54 and what its older sections say of the interfaces; ER-55 and ER-39; `../../architecture.md`, `../../repository-map.md`, `../../feature-inventory.md`, `../../console-to-gui-map.md`, `../../business-rules.md`, `../../business-rules-gui.md`; `../../v0.7.1-plan.md`; `../../current-state.md`, `../../README.md`, `../../task-routing.md`, `../README.md`, `../../../../CLAUDE.md` (two lines); `../../build-and-test.md`, `../../test-coverage.md`, `../../maintainer-procedures.md`; and one marked section of `../../../notifications.md`, which says that no published version has this yet.
+The core (`../../../../CLAUDE.md`, the router, `../../current-state.md`) has 92,200 characters, 91,537 before: 33,800 below the tests' cap of 126,000 and 47,800 below the policy's limit of 140,000.
+
+**Owed** [V]: this pull request's checks, merge, post-merge CI and cleanup, to the next record (§IA) and not in a pull request of their own. `v0.7.1`'s PR 5 starts only after Microsoft 365 Copilot's review and with its own approval. TD-79, TD-91 and TD-92 are open.
+
+**What stays uncertain** [I]: Pushover was met by stand-ins only, on Linux x64, and the interfaces by headless windows, a headless browser and scripted terminals: no screen reader, no macOS or Windows window, no person's hands. Whether the forms' sentences make the two ways to say "email" understandable, the plan's own risk, is for the maintainer's test of a candidate. The Windows job's class list, which only a workflow change can extend, names none of the new classes: on Windows and macOS nothing of the new forms ran.
+
+**The text moved from the core** (each block as it stood at `8d16867`, unchanged):
+
+- **The top: Last verified; `../../current-state.md`** (line 5; 238 bytes, SHA-256 `4536901c759e77b2439683dbd241d7feca7d2905b25a9e8728471e03dfeb8f9a`):
+  > Last verified: 2026-12-17 UTC (after `v0.7.1`'s PR 3, Pushover in the library and `outputTo: Notifications`, §HY; earlier ones: §HX back to §DE; former text: §HY). Update this file in the same pull request as any change it describes.
+- **Repository: `master`; `../../current-state.md`** (line 9; 813 bytes, SHA-256 `a98c458c39de4fdd17e16ac0b903f9ccfa8de289111deb9c7d53ce353b6118ea`):
+  > - `master` is `v0.7.0`'s source commit `d3a5d87` (tree `6b2ce4db…`; PR #266's merge) plus its publication's records (§HQ), a GUI test's correction (TD-93, §HR), the README's publication-time edits (§HS), the site's update (§HT), `v0.7.1`'s decisions and plan (§HU) and its first product change, the shared notification infrastructure (§HV), unreleased, which changes nothing a user can see. After it a web test's correction (TD-95, §HW) and the first change a user can meet, unreleased too: an ntfy server that stalls in its answer no longer holds a notification past `timeoutSeconds` (TD-94, §HX). Then Pushover in the shared library, `outputTo: Notifications` and email's own switch (D203, §HY), unreleased too and by hand-written files only: no interface offers them before PR 4. Former text: §HY.
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 384 bytes, SHA-256 `dbf985ef301c47732c6099aa882520796fb2a0c4351d74cef156e32efe0cf031`):
+  > - The .NET validation baseline since §HY: 8,667 tests (6,698 unit, 956 GUI, 1,013 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,034 release-policy cases and 113 documentation-policy tests (in CI 112 and one skipped). Former text: §HY.
+- **§Changes on `master` since `v0.7.0`: the merges; `../../current-state.md`** (line 38; 156 bytes, SHA-256 `33a65f1f170dea71f7ec3cb220c09ec6e07449c7d94df4333fa25cc197bb540b`):
+  > PR #274's merge and its post-merge CI #631, which passed, are recorded in §HY; PR #275's merge is owed to the next record. The earlier ones: §GF to §HX.
+- **Roadmap position: `v0.7.1`; `../../current-state.md`** (line 73; 784 bytes, SHA-256 `d05d731d8d1ef98922f998cbf5dc0b90dfb3f8fa120254d01e1d503c6bff64a7`):
+  > - **`v0.7.1`, the shared notification infrastructure and Pushover, is next** (D202, 2026-12-16, §HU; `v0.7.1-plan.md`): one small shared infrastructure for email, ntfy and Pushover, the only new provider; `outputTo: Notifications`; `Pushover.yaml`; the existing credential rules; every interface and the container; Export, Import and Beam by a versioned format. Six pull requests in order, each with its own approval; PR 1 (PR #271, §HU) is the decisions and the plan; PR 2 (PR #272, §HV) the shared infrastructure; PR 3 (PR #275, §HY, D203) Pushover in the library and the unattended monitoring. Not made: every interface for it (PR 4), Export, Import and Beam (PR 5), the user documentation (PR 6). No candidate comes from a `master` between them. Former text: §HV, then §HY.
+- **Roadmap position: authorized now, not authorized and what is next; `../../current-state.md`** (lines 74 to 76; 1,717 bytes, SHA-256 `864502093b6ca9c5177040d08ae5070860fc9addfad1be75ded0d346223b583a`):
+  > - Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR #274): `v0.7.1`'s PR 3, Pushover's shared-library configuration, validation, delivery and test-send infrastructure with `outputTo: Notifications` and email's own switch, its tests and its records (D203, §HY), its pull request and its merge; then stop for Microsoft 365 Copilot's review.
+  >   Not authorized and not begun: `v0.7.1`'s PR 4 and every later one, an editor, page or menu for Pushover, a change of the settings transfer or of its format, another provider, any other product code, a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, a candidate, another version, a change of published notes, a workflow change, a site change, a manual Pages run, a deployment's recovery, a DNS, Cloudflare or Pages setting, a change of the container, of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, installer work, any later version's work and an announcement. Former lines: §HY.
+  > - Next: Microsoft 365 Copilot's review of PR 3's report; then, with the maintainer's own approval, PR 4, the interfaces (`v0.7.1-plan.md` §What PR 3 leaves for PR 4 and PR 5). If wanted, each with its own approval: the guides' two example versions and TD-91's and TD-92's corrections. What follows `v0.7.1` is §Roadmap boundaries' (D202); nothing later is pulled forward. The public announcement stays deferred (no version assigned, D169). Later, with its own approval: the containment for `release.yml`'s verify job, if wanted (D153 (6)). Former lines: §HY.
+- **Open risks: Pushover; `../../current-state.md`** (line 122; 300 bytes, SHA-256 `2978ccdc58bfd0488e4df72889a365944f7c480152d796b5133e10497b17f44f`):
+  > - **Pushover (§HY), unreleased:** only its stand-ins were asked, on Linux x64; its service, a real account's limits and a real message were never tried, and can't be before a candidate. Until PR 4 and PR 5 it is usable by hand-written files only, and a settings package refuses what it can't carry.
+- **Roadmap boundaries: `v0.7.1`; `../../current-state.md`** (line 146; 439 bytes, SHA-256 `e98c9b2cde6bf003697a89c9dc939bcca8d408b143daeefa461aae3afb7cf8a2`):
+  >   `v0.7.1` Shared notification infrastructure and Pushover (D202, 2026-12-16, §HU; `v0.7.1-plan.md`): email, ntfy and Pushover, the only new provider, on one small shared infrastructure, in every interface, the container, Export, Import and Beam. Its decisions and plan (§HU), its shared infrastructure (§HV) and Pushover's library part (§HY) are made; its interfaces, transfer and documentation are not. Former text: §HV, then §HY.
+- **The authority map: `v0.7.1`; `../../README.md`, the router** (line 43; 464 bytes, SHA-256 `638f0dfbdfc72c8312b431aa0723a8c2b3e0859a27c57bfad98a8fad61e8c903`):
+  > | `v0.7.1`, the shared notification infrastructure and Pushover (D202, D203; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library): the approved decisions, the scope, the provider selection's rules, the credentials, the interfaces, the transfer format's extension, the tests, the six pull requests, the risks, the points settled and what PR 4 and PR 5 need; its evidence: records §HU, §HV, §HX, §HY | `v0.7.1-plan.md` |
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 84; 462 bytes, SHA-256 `79ae662306ded80ab48abc57160848ab8bd76daea7715c3bdc8fe3b19820beab`):
+  > - New records take the next free label: decisions D204, technical debt TD-96, open questions #69, validation records §HZ, §IA and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-56 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).

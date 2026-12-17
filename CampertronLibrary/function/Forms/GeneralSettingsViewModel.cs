@@ -25,11 +25,13 @@ namespace CampertronLibrary.function.Forms
             new SettingChoice(OutputType.Email, "Email: check every minute and send new results by email (and with ntfy when Ntfy.yaml enables it)"),
             new SettingChoice(OutputType.HtmlFile, "HtmlFile: write and open a results page"),
             new SettingChoice(OutputType.Ntfy, "Ntfy: check every minute and send new results with ntfy only (Ntfy.yaml)"),
+            //v0.7.1 (D202, D204): every provider its own file turns on, the only one that sends with Pushover
+            new SettingChoice(OutputType.Notifications, "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml)"),
         };
 
         internal GeneralSettingsViewModel(ConfigEditSession<GeneralConfig> Session) : base(Session)
         {
-            OutputTo = new ChoiceSettingField("outputTo", "_Output", "How the monitoring notifies you (Email or Ntfy), and where the classic console's Search shows its results (Console or HtmlFile).");
+            OutputTo = new ChoiceSettingField("outputTo", "_Output", "How the monitoring notifies you (Email, Ntfy or Notifications), and where the classic console's Search shows its results (Console or HtmlFile).");
             AutoRefresh = new BoolSettingField("autoRefresh", "_Refresh the campground data automatically", "Downloads recreation.gov's campground data again when the interval has passed, at a start of the desktop app, the classic console or CampertronConsole --monitor; never at a start of the interactive console or the web UI.");
             RefreshInterval = new TextSettingField("refreshRidbDataDayInterval", "Refresh _interval (days)", "Days between automatic refreshes; used only when the automatic refresh is on.");
             LastRefresh = new TextSettingField("lastRidbDataRefresh", "_Last refresh (UTC)", "When the campground data was last refreshed, as a UTC date and time such as 2026-01-31T00:00:00Z. Campertron sets it after a refresh.");
@@ -105,7 +107,13 @@ namespace CampertronLibrary.function.Forms
             {
                 string Files = string.Join(" and ", _StartErrors.Select(D => D.FileName).Distinct());
                 string Problems = string.Join(" ", _StartErrors.Select(D => D.FileName + ": " + D.Message).Distinct());
-                Parts.Add(Changed
+                // D204: no provider turned on is no file's problem (D203's refusal of outputTo: Notifications), so it is said
+                // in the forms' own words: what to turn on, where, and in which order to save
+                Parts.Add(_StartErrors.Any(D => D.Code == ConfigCode.NoProviderEnabled)
+                    ? "With Output Notifications, Campertron " + (Changed ? "would refuse" : "refuses") + " to start, because no notification provider is turned on. " + (Changed
+                        ? "Turn Enabled on in Email.yaml, Ntfy.yaml or Pushover.yaml for each one you want and save it first, then save General.yaml."
+                        : "Turn Enabled on in Email.yaml, Ntfy.yaml or Pushover.yaml for each one you want and save it, or choose Output Email or Ntfy.")
+                    : Changed
                     ? "With Output " + OutputToValue + ", Campertron would refuse to start because of " + Files + ". " + Problems + " Fix and save " + Files + " first, then save General.yaml."
                     : "With Output " + OutputToValue + ", Campertron refuses to start because of " + Files + " as saved. " + Problems + " Fix and save " + Files + ".");
             }
@@ -125,17 +133,64 @@ namespace CampertronLibrary.function.Forms
         }
 
 
-        // Email.yaml or Ntfy.yaml was saved, reloaded or changed on disk: the check of outputTo and the ntfy line read them again
+        // a provider's file was saved, reloaded or changed on disk: the check of outputTo and the providers' lines read them again
         internal void RefreshMonitoringCheck()
         {
             Refresh();
-            RaiseNtfyStatus();
+            RaiseProviderLines();
         }
 
-        private void RaiseNtfyStatus()
+        private void RaiseProviderLines()
         {
             this.RaisePropertyChanged(nameof(NtfyStatus));
             this.RaisePropertyChanged(nameof(NtfyStatusSeverity));
+            this.RaisePropertyChanged(nameof(ProviderLines));
+        }
+
+        // The other providers' states for the outputTo the form shows (v0.7.1's PR 4, D204), under ntfy's line and in its
+        // manner: read-only, from each saved file's validation, in fixed words that never show a value. Email's only for
+        // outputTo: Notifications, where its own switch decides (outputTo: Email always sends emails); Pushover's always
+        public IReadOnlyList<NoticeItem> ProviderLines
+        {
+            get
+            {
+                string Folder = System.IO.Path.GetDirectoryName(this.FilePath) ?? string.Empty;
+                var Out = new List<NoticeItem>();
+                if (OutputToValue == OutputType.Notifications)
+                {
+                    Out.Add(ProviderLine(Folder, ConfigFiles.EmailFileName, "email"));
+                }
+                Out.Add(ConfigFiles.PushoverNameIsTaken(Folder) ? new NoticeItem("Warning", ConfigValidation.PushoverNameTakenMessage)
+                    : ProviderLine(Folder, ConfigFiles.PushoverFileName, "Pushover"));
+                return Out;
+            }
+        }
+
+        private NoticeItem ProviderLine(string Folder, string FileName, string Name)
+        {
+            List<ConfigDiagnostic> Found = ConfigValidation.ValidateFile(System.IO.Path.Join(Folder, FileName), DateTime.Now, OutputToValue, out object? Settings);
+            if (Found.Any(D => D.Code == ConfigCode.FileMissing))
+            {
+                return new NoticeItem("Info", FileName + " does not exist, so " + Name + " is off. To add " + Name + " notifications, choose " + FileName + " above.");
+            }
+            bool? On = Settings switch { EmailConfig E => E.Enabled, PushoverConfig P => P.Enabled, _ => null };
+            List<ConfigDiagnostic> Problems = Found.Where(D => D.Severity == ConfigSeverity.Error || D.Severity == ConfigSeverity.Warning).ToList();
+            bool Refused = Problems.Any(D => D.Severity == ConfigSeverity.Error);
+            if (On == false && !Refused)
+            {
+                //off, whatever else its settings lack
+                return new NoticeItem("Info", FileName + ": " + Name + " is off.");
+            }
+            if (On == true && !Refused && Name == "Pushover" && OutputToValue != OutputType.Notifications)
+            {
+                //on, and nothing uses it: the one sentence, the same as in Pushover's own form
+                return new NoticeItem("Warning", FileName + ": " + PushoverSettingsViewModel.NotUsed(OutputToValue));
+            }
+            //(a secret file's problem is said at Output)
+            return Problems.Count > 0
+                ? new NoticeItem(Problems[0].Severity.ToString(), (Problems[0].Message.StartsWith(FileName, StringComparison.Ordinal) ? string.Empty : FileName + ": ") + Problems[0].Message
+                    + (Problems.Count > 1 ? " (" + (Problems.Count - 1).ToString(CultureInfo.InvariantCulture) + " more)" : string.Empty))
+                : new NoticeItem("Info", FileName + ": " + Name + " is on. With Output Notifications, Campertron sends new results with it.");
         }
 
         // ntfy's state for the outputTo the form shows (D67): read-only, from Ntfy.yaml's validation in the same settings
@@ -173,7 +228,7 @@ namespace CampertronLibrary.function.Forms
             {
                 return ("Ntfy.yaml: " + Severity + ": " + Token, Severity);
             }
-            return ("Ntfy.yaml: ntfy is on. With Output Email or Ntfy, Campertron also publishes new results to its topic (not shown here).", "Info");
+            return ("Ntfy.yaml: ntfy is on. With Output Email, Ntfy or Notifications, Campertron also publishes new results to its topic (not shown here).", "Info");
         }
 
         // how the automatic refresh and its interval work together, in words
@@ -190,11 +245,8 @@ namespace CampertronLibrary.function.Forms
             SettingChoice? Selected = Choices.FirstOrDefault(C => Current != null && C.Value.Equals(Current.Value));
             if (Current != null && Selected == null)
             {
-                // outputTo: UnitTest (or a number that is no choice): kept as the file has it, never offered as a choice.
-                // Notifications (v0.7.1's PR 3) is shown for what it is; the form offers it with Pushover's own (PR 4)
-                Selected = new SettingChoice(Current.Value, Current == OutputType.Notifications
-                    ? "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml)"
-                    : Enum.IsDefined(Current.Value)
+                // outputTo: UnitTest (or a number that is no choice): kept as the file has it, never offered as a choice
+                Selected = new SettingChoice(Current.Value, Enum.IsDefined(Current.Value)
                     ? Current.Value + ": for Campertron's tests only (kept as the file has it)"
                     : "Not a valid choice (kept as the file has it)");
                 Choices.Add(Selected);
@@ -205,7 +257,7 @@ namespace CampertronLibrary.function.Forms
             LastRefresh.Fill(Session.Value("lastRidbDataRefresh") is DateTime When ? When.ToString("o", CultureInfo.InvariantCulture) : string.Empty);
             this.RaisePropertyChanged(nameof(IsEmailOutput));
             this.RaisePropertyChanged(nameof(RefreshExplanation));
-            RaiseNtfyStatus();
+            RaiseProviderLines();
         }
 
         protected override void Apply(SettingField Field)
@@ -222,7 +274,7 @@ namespace CampertronLibrary.function.Forms
                         Session.Set("outputTo", (OutputType)OutputTo.Selected.Value);
                     }
                     this.RaisePropertyChanged(nameof(IsEmailOutput));
-                    RaiseNtfyStatus();
+                    RaiseProviderLines();
                     break;
                 case "autoRefresh":
                     Session.Set("autoRefresh", AutoRefresh.IsChecked);

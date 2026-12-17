@@ -212,12 +212,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHA("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §GZ |"), "until §HA");
             Assert.That(PublicationTests.MovedHO("The router's authority map: `v0.6.1`"), Does.Contain("its evidence: records §GM to §HE |"), "until §HO");
             Assert.That(PublicationTests.MovedHO("The router's route: `v0.6.1`"), Does.Contain("its library, adapters and readiness; D189's Send step; its revalidation; candidate #242; D191; D192; TD-89; candidate #245; TD-90; published)"), "until §HO");
-            Assert.That(Router, Does.Contain("New records take the next free label: decisions D204, technical debt TD-96, open questions #69, validation records §HZ, §IA and so on"));
+            Assert.That(Router, Does.Contain("New records take the next free label: decisions D205, technical debt TD-96, open questions #69, validation records §IA, §IB and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §HY in `validation/`").And.Contain("A new record takes the next free label: §HZ, §IA and so on; D204;")
+            Assert.That(History, Does.Contain("§BA to §HZ in `validation/`").And.Contain("A new record takes the next free label: §IA, §IB and so on; D205;")
                 .And.Contain("| §GR, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-10 UTC at its end"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gp_v0.6.1.md"), Does.Not.Contain("\n### GU."));
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D204").And.Not.Contain("| D204 |"), "the revalidation takes no decision (since §GV D192 is the last)");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D205").And.Not.Contain("| D205 |"), "the revalidation takes no decision (since §GV D192 is the last)");
         }
 
         // ---- record §GR ----

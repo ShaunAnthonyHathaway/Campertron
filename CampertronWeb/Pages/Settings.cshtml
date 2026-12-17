@@ -4,7 +4,7 @@
 @{
     //the settings pages (v0.3.0's PR 5): every label, hint, message, state and result is the shared form's (D91); the
     //page arranges them. One form per file posts the user's entries with each button; Check changes is the button Enter
-    //presses. Nothing here holds a password or a token: the SMTP password's box is always empty (D82)
+    //presses. Nothing here holds a password, a token or a key: the SMTP password's box and Pushover's two are always empty (D82, D204)
     SettingsFileViewModel F = Model.Form;
     List<(string Id, string Text)> Errors = Model.Errors();
     ViewData["Title"] = "Settings: " + F.FileName;

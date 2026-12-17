@@ -35,6 +35,21 @@
 					<views:SeverityBlock Severity="{Binding NtfyStatusSeverity}">
 						<TextBlock Name="NtfyStatus" Classes="body" Text="{Binding NtfyStatus}" />
 					</views:SeverityBlock>
+					<!-- v0.7.1's PR 4 (D204): the other providers' states under ntfy's (email's only with Output Notifications) -->
+					<ItemsControl Name="ProviderLinesList" ItemsSource="{Binding ProviderLines}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="4" />
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="forms:NoticeItem">
+								<views:SeverityBlock Severity="{Binding Severity}">
+									<TextBlock Classes="body" Text="{Binding Text}" />
+								</views:SeverityBlock>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
 				</StackPanel>
 
 				<StackPanel Spacing="4">

@@ -290,7 +290,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(MonitoringLock.Describe(MonitoringLockProblem.Held, "email mode"), Is.EqualTo(new[]
             {
                 "email mode can't start: another Campertron is already monitoring this settings folder.",
-                "Only one monitoring runs for a settings folder, so that every opening is notified once. Stop the other one first (another CampertronConsole in email or ntfy mode, or a container that uses the same settings folder), or give this one its own settings folder.",
+                "Only one monitoring runs for a settings folder, so that every opening is notified once. Stop the other one first (another CampertronConsole or Campertron app that monitors, or a container that uses the same settings folder), or give this one its own settings folder.",
                 "Nothing was searched or sent."
             }));
             Assert.That(MonitoringLock.Describe(MonitoringLockProblem.Unavailable, "ntfy mode"), Is.EqualTo(new[]

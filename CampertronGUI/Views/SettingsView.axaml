@@ -7,8 +7,8 @@
              x:DataType="forms:SettingsViewModel"
              x:Class="Campertron.Views.SettingsView">
 	<!--
-	  The Settings tab (CM5, decision D43): a card to choose General.yaml, Email.yaml, since D69 Ntfy.yaml or, since v0.3.0's
-	  PR 5, Web.yaml (the web UI's settings) and open the settings folder, then the chosen file's editor in its own scroll area.
+	  The Settings tab (CM5, decision D43): a card to choose General.yaml, Email.yaml, since D69 Ntfy.yaml, since v0.7.1's PR 4
+	  (D204) Pushover.yaml or, since v0.3.0's PR 5, Web.yaml (the web UI's settings) and open the settings folder, then the chosen file's editor in its own scroll area.
 	  Search files are not edited here. The responsive layout (D106): below the wide width one centered column, the card above
 	  the editor; from it up the card on the left, so the files stay at hand, and the editor beside it at the page's full
 	  height. The editor's scroll area is the main column, so these columns carry the 16 gutter themselves.
@@ -26,6 +26,8 @@
 					             AutomationProperties.Name="Email.yaml" />
 					<RadioButton Name="NtfyFileButton" GroupName="SettingsFile" Content="Ntfy.yaml" IsChecked="{Binding IsNtfySelected}"
 					             AutomationProperties.Name="Ntfy.yaml" ToolTip.Tip="ntfy push notifications of the monitoring" />
+					<RadioButton Name="PushoverFileButton" GroupName="SettingsFile" Content="Pushover.yaml" IsChecked="{Binding IsPushoverSelected}"
+					             AutomationProperties.Name="Pushover.yaml" ToolTip.Tip="Pushover notifications of the monitoring" />
 					<RadioButton Name="WebFileButton" GroupName="SettingsFile" Content="Web.yaml" IsChecked="{Binding IsWebSelected}"
 					             AutomationProperties.Name="Web.yaml" ToolTip.Tip="the settings of Campertron's web UI (CampertronConsole --web)" />
 				</WrapPanel>
@@ -50,6 +52,9 @@
 				</Panel>
 				<Panel IsVisible="{Binding IsNtfySelected}">
 					<views:NtfySettingsView Name="NtfyEditor" DataContext="{Binding Ntfy}" />
+				</Panel>
+				<Panel IsVisible="{Binding IsPushoverSelected}">
+					<views:PushoverSettingsView Name="PushoverEditor" DataContext="{Binding Pushover}" />
 				</Panel>
 				<Panel IsVisible="{Binding IsWebSelected}">
 					<views:WebSettingsView Name="WebEditor" DataContext="{Binding Web}" />

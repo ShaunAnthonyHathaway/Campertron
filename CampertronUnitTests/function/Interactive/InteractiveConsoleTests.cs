@@ -292,7 +292,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Help, Does.Contain("there nothing is marked until you press an arrow"));
             Assert.That(Help, Does.Not.Contain("nothing is marked at first"));
             Assert.That(Help, Does.Contain("Missing or incomplete settings can limit what Campertron can do."));
-            Assert.That(Help, Does.Contain("Notifications: Email.yaml and Ntfy.yaml"), "phase 7's Notifications (D122)");
+            Assert.That(Help, Does.Contain("Notifications: Email.yaml, Ntfy.yaml and Pushover.yaml"), "phase 7's Notifications (D122), Pushover since v0.7.1 (D204)");
             Assert.That(Help, Does.Contain("Nothing is saved or sent until you choose it and answer y"));
             Assert.That(Help, Does.Contain("Settings: General.yaml (where results go, outputTo, and the campground data's automatic update) and Web.yaml (the web UI's settings)"), "phase 7a's Settings (D123)");
             Assert.That(Help, Does.Contain("saving starts, stops and restarts nothing"));
@@ -332,7 +332,7 @@ namespace CampertronUnitTests.function.Interactive
         {
             List<(string Label, string Value)> Facts = InteractiveConsole.Status(Session(new ScriptedTerminal()));
 
-            Assert.That(Facts.Select(F => F.Label), Is.EqualTo(new[] { "Version", "Settings folder", "Cache folder", "General.yaml", "Email.yaml", "Ntfy.yaml", "Web.yaml", "Search files", "Campground data", "Operating system", "Framework" }));
+            Assert.That(Facts.Select(F => F.Label), Is.EqualTo(new[] { "Version", "Settings folder", "Cache folder", "General.yaml", "Email.yaml", "Ntfy.yaml", "Pushover.yaml", "Web.yaml", "Search files", "Campground data", "Operating system", "Framework" }));
             Assert.That(Value(Facts, "Version"), Does.StartWith("CampertronLibrary "));
             Assert.That(Value(Facts, "Settings folder"), Is.EqualTo(Settings + " (not created yet: Guided setup, in the main menu, offers to create it)"));
             Assert.That(Value(Facts, "General.yaml"), Is.EqualTo("not found: Settings, in the main menu, offers to create it (outputTo: Console); CampertronConsole --classic, or the desktop app, creates it too"));

@@ -14,6 +14,7 @@
     EmailSettingsViewModel? Email = F as EmailSettingsViewModel;
     NtfySettingsViewModel? Ntfy = F as NtfySettingsViewModel;
     GeneralSettingsViewModel? General = F as GeneralSettingsViewModel;
+    PushoverCredentialSettings? Credential = (F as PushoverSettingsViewModel)?.CredentialOf(Field.Key);
     string Id = WebSettingsForm.Id(Field);
     string? Message = Field.HasMessage ? Id + "-msg" : null;
     string? Lock = Field.HasLockReason ? Id + "-lock" : null;
@@ -32,7 +33,20 @@
 @if (Email.CanRemovePassword) {<button type="submit" name="action" value="remove-password" class="secondary">Remove the plain-text password</button>}
 </div>
             break;
-        case TextSettingField Text:
+        case TextSettingField Secret when Secret.IsSecret && Credential != null:
+<div class="field">
+<div class="field-head"><label for="@Id">@Field.AccessibleName</label>@if (Field.IsChanged) {<span class="changed">Changed</span>}</div>
+<p class="hint" id="@Id-state">@Credential.State</p>
+@if (Field.HasMessage) {<p class="field-message @Css(Field.Severity)" id="@Message">@Field.MessageText</p>}
+<input type="password" id="@Id" name="@(WebSettingsForm.SecretPrefix + Field.Key)" autocomplete="new-password" spellcheck="false" disabled="@Off(Field.IsEditable)" aria-invalid="@(Field.IsError ? "true" : null)" aria-describedby="@Described(Id + "-state", Message, Lock, Id + "-replace", Hint)" autofocus="@Auto(Id)" />
+<p class="hint" id="@Id-replace">@Credential.ReplaceHelp</p>
+@if (Field.HasLockReason) {<p class="hint" id="@Lock">@Field.LockReason</p>}
+<p class="hint" id="@Hint">@Field.Hint</p>
+@if (Credential.CanRemove) {<button type="submit" name="action" value="@("remove-credential." + Field.Key)" class="secondary">@Credential.RemoveLabel</button>}
+</div>
+            break;
+        //never a secret: a box that shows a value is for what no one must hide
+        case TextSettingField Text when !Text.IsSecret:
 <div class="field">
 <div class="field-head"><label for="@Id">@Field.AccessibleName</label>@if (Field.IsChanged) {<span class="changed">Changed</span>}</div>
 @if (Field.HasMessage) {<p class="field-message @Css(Field.Severity)" id="@Message">@Field.MessageText</p>}
@@ -47,6 +61,10 @@
 @if (Email != null && Field.Key == "smtpPasswordFile" && Email.CanRemovePasswordFile)
 {
 <button type="submit" name="action" value="remove-password-file" class="secondary">Stop using the password file</button>
+}
+@if (Credential != null && Credential.CanRemoveFile)
+{
+<button type="submit" name="action" value="@("remove-credential-file." + Field.Key)" class="secondary">@Credential.RemoveFileLabel</button>
 }
 @if (Ntfy != null && Field.Key == "tokenFile")
 {
@@ -79,6 +97,10 @@
             if (General != null && Field.Key == "outputTo")
             {
 <p class="message @Css(General.NtfyStatusSeverity)" id="ntfy-line">@MessageSeverity.AccessibleText(General.NtfyStatus, General.NtfyStatusSeverity)</p>
+@foreach (NoticeItem Line in General.ProviderLines)
+{
+<p class="message @Css(Line.Severity) provider-line">@Line.Text</p>
+}
             }
             break;
         case ListSettingField List:

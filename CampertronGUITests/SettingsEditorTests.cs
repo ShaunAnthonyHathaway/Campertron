@@ -182,7 +182,7 @@ namespace CampertronGUITests
             var Last = In<TextBox>(G, "LastRefreshBox");
 
             Assert.That(((SettingChoice)Output.SelectedItem!).Value, Is.EqualTo(OutputType.Console));
-            Assert.That(Output.Items.Cast<SettingChoice>().Select(c => c.Value), Is.EqualTo(new object[] { OutputType.Console, OutputType.Email, OutputType.HtmlFile, OutputType.Ntfy }));
+            Assert.That(Output.Items.Cast<SettingChoice>().Select(c => c.Value), Is.EqualTo(new object[] { OutputType.Console, OutputType.Email, OutputType.HtmlFile, OutputType.Ntfy, OutputType.Notifications }));
             Assert.That(Auto.IsChecked, Is.False);
             Assert.That(Interval.Text, Is.EqualTo("30"));
             Assert.That(Last.Text, Is.EqualTo("2020-01-02T03:04:05.0000000Z"));
@@ -226,9 +226,9 @@ namespace CampertronGUITests
             ComboBox Output = In<ComboBox>(Editor(Window, "GeneralEditor"), "OutputToComboBox");
 
             List<SettingChoice> Choices = Output.Items.Cast<SettingChoice>().ToList();
-            Assert.That(Choices.Select(c => c.Value), Is.EqualTo(new object[] { OutputType.Console, OutputType.Email, OutputType.HtmlFile, OutputType.Ntfy, OutputType.UnitTest }));
-            Assert.That(Output.SelectedItem, Is.SameAs(Choices[4]));
-            Assert.That(Choices[4].Label, Is.EqualTo("UnitTest: for Campertron's tests only (kept as the file has it)"));
+            Assert.That(Choices.Select(c => c.Value), Is.EqualTo(new object[] { OutputType.Console, OutputType.Email, OutputType.HtmlFile, OutputType.Ntfy, OutputType.Notifications, OutputType.UnitTest }));
+            Assert.That(Output.SelectedItem, Is.SameAs(Choices[5]));
+            Assert.That(Choices[5].Label, Is.EqualTo("UnitTest: for Campertron's tests only (kept as the file has it)"));
             Assert.That(Settings.General.OutputTo.MessageText, Is.EqualTo("Info: outputTo: UnitTest is for Campertron's tests: a start with it shows and searches nothing."));
             Assert.That(Settings.General.IsDirty, Is.False);
             Window.Close();
@@ -443,7 +443,7 @@ namespace CampertronGUITests
             Assert.That(Settings.General.OutputTo.HasMessage, Is.False, "a usable Ntfy.yaml: nothing to fix");
             Click(In<Button>(G, "SaveButton"));
             Assert.That(File.ReadAllText(General), Is.EqualTo(GeneralText.Replace("outputTo: Console", "outputTo: Ntfy")));
-            Assert.That(Status.Text, Is.EqualTo("Ntfy.yaml: ntfy is on. With Output Email or Ntfy, Campertron also publishes new results to its topic (not shown here)."));
+            Assert.That(Status.Text, Is.EqualTo("Ntfy.yaml: ntfy is on. With Output Email, Ntfy or Notifications, Campertron also publishes new results to its topic (not shown here)."));
 
             // the Ntfy.yaml editor looks at the file (as showing the tab does) and shows its values; nothing else does
             Settings.CheckForExternalChanges();
@@ -660,17 +660,17 @@ namespace CampertronGUITests
             ((TabItem)Tabs(Window).SelectedItem!).Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             var Visited = new List<string?>();
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 13; i++)
             {
                 Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                 Dispatcher.UIThread.RunJobs();
                 IInputElement? F = Focused(Window);
                 Visited.Add(F is TabItem T ? "Tab:" + T.Header : (F as Control)?.Name ?? F?.GetType().Name);
             }
-            // D69: Ntfy.yaml is the third settings file; v0.3.0's PR 5: Web.yaml the fourth
+            // D69: Ntfy.yaml is the third settings file; v0.7.1's PR 4: Pushover.yaml the fourth; v0.3.0's PR 5: Web.yaml the last
             Assert.That(Visited, Is.EqualTo(new[]
             {
-                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "WebFileButton", "OpenFolderButton", "OutputToComboBox", "AutoRefreshCheckBox",
+                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "PushoverFileButton", "WebFileButton", "OpenFolderButton", "OutputToComboBox", "AutoRefreshCheckBox",
                 "RefreshIntervalBox", "LastRefreshBox", "ReloadButton", "Tab:Settings",
             }), string.Join(", ", Visited));
 
@@ -828,6 +828,8 @@ namespace CampertronGUITests
                 typeof(SettingsView), typeof(SecretTextBox), typeof(SecretTextBoxAutomationPeer),
                 // D69: the Ntfy.yaml editor
                 typeof(SettingsFileViewModel<NtfyConfig>), typeof(NtfySettingsViewModel), typeof(NtfySettingsView),
+                // v0.7.1's PR 4 (D204): the Pushover.yaml editor
+                typeof(SettingsFileViewModel<PushoverConfig>), typeof(PushoverSettingsViewModel), typeof(PushoverCredentialSettings), typeof(PushoverSettingsView), typeof(PushoverCredentialView),
             };
             string[] Forbidden =
             {
@@ -837,7 +839,8 @@ namespace CampertronGUITests
                 // D69: the GUI never reads ntfy's token (the file or the variable), the SMTP password's sources or the
                 // environment, and never publishes
                 "CampertronLibrary.function.Base.NtfyToken", "CampertronLibrary.function.Base.SecretFile", "CampertronLibrary.function.Base.SmtpPassword",
-                "CampertronLibrary.function.Base.NtfyPublisher", "CampertronLibrary.function.Base.Notifications", "System.Environment::GetEnvironmentVariable",
+                "CampertronLibrary.function.Base.NtfyPublisher", "CampertronLibrary.function.Base.Notifications", "CampertronLibrary.function.Base.PushoverPublisher",
+                "CampertronLibrary.function.Base.PushoverCredentials::Resolve", "CampertronLibrary.function.Base.PushoverCredentials::ForSending", "System.Environment::GetEnvironmentVariable",
                 "System.IO.FileStream", "System.IO.StreamReader",
             };
             List<string> Called = ReferencedMembers(SettingsTypes).Select(c => c.Member).Distinct().ToList();

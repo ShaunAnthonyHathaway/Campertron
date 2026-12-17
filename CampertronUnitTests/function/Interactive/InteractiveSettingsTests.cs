@@ -928,7 +928,8 @@ namespace CampertronUnitTests.function.Interactive
             foreach (string Needed in new[]
             {
                 "CampertronLibrary.function.Forms.SettingsViewModel::get_General", "CampertronLibrary.function.Forms.SettingsViewModel::get_Web",
-                "CampertronLibrary.function.Forms.GeneralSettingsViewModel::get_NtfyStatus",
+                "CampertronLibrary.function.Forms.GeneralSettingsViewModel::get_NtfyStatus", "CampertronLibrary.function.Forms.GeneralSettingsViewModel::get_ProviderLines",
+                "CampertronLibrary.function.Forms.NotificationsStatus::Accepts",
                 "CampertronLibrary.function.Forms.GeneralSettingsViewModel::get_RefreshExplanation", "CampertronLibrary.function.Forms.WebSettingsViewModel::ConfirmSave",
                 "CampertronLibrary.function.Forms.WebSettingsViewModel::CancelConfirmation", "CampertronLibrary.function.Forms.WebSettingsViewModel::get_Explanation",
                 "CampertronLibrary.function.Forms.WebSettingsViewModel::get_Precedence", "CampertronLibrary.function.Forms.WebSettingsViewModel::get_ConfirmationText",
@@ -946,7 +947,8 @@ namespace CampertronUnitTests.function.Interactive
             List<string> Called = Reached(T => T == typeof(InteractiveSettings) || T.DeclaringType == typeof(InteractiveSettings));
             Assert.That(Called, Does.Contain("CampertronLibrary.function.Forms.SettingsViewModel::get_General").And.Contain("CampertronLibrary.function.Forms.SettingsViewModel::get_Web"));
             Assert.That(Called.Where(C => C.StartsWith("CampertronLibrary.function.Forms.SettingsViewModel::get_Email", StringComparison.Ordinal)
-                || C.StartsWith("CampertronLibrary.function.Forms.SettingsViewModel::get_Ntfy", StringComparison.Ordinal)), Is.Empty, "Email.yaml and Ntfy.yaml are Notifications'");
+                || C.StartsWith("CampertronLibrary.function.Forms.SettingsViewModel::get_Ntfy", StringComparison.Ordinal)
+                || C.StartsWith("CampertronLibrary.function.Forms.SettingsViewModel::get_Pushover", StringComparison.Ordinal)), Is.Empty, "the providers' files are Notifications'");
             foreach (Type T in typeof(InteractiveSettings).Assembly.GetTypes().Where(T => T.Namespace == typeof(InteractiveSettings).Namespace))
             {
                 const BindingFlags Declared = BindingFlags.DeclaredOnly | BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
