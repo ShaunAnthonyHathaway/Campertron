@@ -7,7 +7,7 @@ namespace CampertronUnitTests.function.Base
     // v0.7.0; D202, the maintainer's decisions for the shared notification infrastructure and Pushover, in the instruction's words; the
     // plan, which says of each statement whether it is the maintainer's, verified or a rule of its own; the roadmap after v0.7.0 in each
     // place that gives it, open question #68 answered, and D129's and D169's records as they were written; the current state as it was
-    // until §HV, which authorized PR 1 alone (until §HW PR 2: V071InfrastructureTests); nothing of Pushover in the product; the labels, the core and the text §HU moved out of it. Read-only; nothing
+    // until §HV, which authorized PR 1 alone (until §HW PR 2: V071InfrastructureTests); nothing of Pushover in the interfaces, whose pull request is PR 4; the labels, the core and the text §HU moved out of it. Read-only; nothing
     // is run, fetched or written.
     public class V071PlanTests
     {
@@ -56,14 +56,14 @@ namespace CampertronUnitTests.function.Base
         private static List<string[]> Table(string Section) => Section.Split('\n').Where(L => L.StartsWith("| ", StringComparison.Ordinal))
             .Select(L => L.Trim().Trim('|').Split('|').Select(C => C.Trim()).ToArray()).Skip(1).ToList();
 
-        // what no current document may say while PR 1 is all there is: that a part of v0.7.1 exists, that another provider is planned, that
+        // what no current document may say before PR 4 and PR 5: that Pushover is there for a user, that a later pull request is begun, that another provider is planned, that
         // one of the plan's own rules is the maintainer's word, or that the existing values change
         private const string Not = @"(?<!\b(not|no|nothing|never|until|before|once|neither|nor|none|if|when)\b[^.\n]{0,80})";
         private static readonly (string What, string Pattern)[] NotSo =
         {
             ("Pushover works today", Not + @"\b(Campertron|The monitoring|It) (now )?(supports|sends with|notifies with|sends through) Pushover\b|" + Not + @"\bPushover (is|was|has been) (now )?(implemented|supported|available|added|shipped|released)\b"),
             ("v0.7.1 is made", Not + @"`v0\.7\.1` (is|was|has been) (now )?(implemented|released|published|tagged|complete|completed|done)\b"),
-            ("a later pull request is begun", Not + @"\bPR [3-6] (is|was|has been|has) (now )?(begun|started|merged|done|approved|authorized)\b"),
+            ("a later pull request is begun", Not + @"\bPR [4-6] (is|was|has been|has) (now )?(begun|started|merged|done|approved|authorized)\b"),
             ("another provider is planned", Not + @"\b(Gotify|Apprise|Discord|Telegram|webhooks?|other (notification )?providers?) (is|are|will be|follows?|comes?) (planned|next|added|assigned|in `?v)"),
             ("v1.1.0 has work", Not + @"`v1\.1\.0` (is|holds|brings|adds|gets) (the |its )?(calendar|date|updates|a )"),
         };
@@ -74,7 +74,7 @@ namespace CampertronUnitTests.function.Base
         [TestCase("Campertron supports Pushover.", "Pushover works today")]
         [TestCase("Pushover is implemented.", "Pushover works today")]
         [TestCase("`v0.7.1` is released.", "v0.7.1 is made")]
-        [TestCase("PR 3 has begun.", "a later pull request is begun")]
+        [TestCase("PR 4 has begun.", "a later pull request is begun")]
         [TestCase("Discord is planned.", "another provider is planned")]
         [TestCase("Other notification providers are next.", "another provider is planned")]
         [TestCase("`v1.1.0` brings the calendar.", "v1.1.0 has work")]
@@ -83,7 +83,7 @@ namespace CampertronUnitTests.function.Base
         [TestCase("Nothing of `v0.7.1` is implemented.")]
         [TestCase("Pushover is not implemented: it is `v0.7.1`'s.")]
         [TestCase("No other notification provider is planned (D202).")]
-        [TestCase("PR 3 starts only with its own approval.")]
+        [TestCase("PR 4 starts only with its own approval.")]
         public void ADenial_IsSeenAsNone(string Sentence) => Assert.That(Found(Sentence), Is.Empty);
 
         // ---- the record ----
@@ -157,9 +157,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("**The settings file:** `Pushover.yaml`").And.Contain("Open question #68 is answered.").And.Contain("they are not the maintainer's words").And.Contain("\n**Evidence:**").And.Contain("\n**Stated rationale:**"));
             Assert.That(Text.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             string Index = Context("decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D202 and").And.Contain("A new decision takes the next free ID, D203").And.Not.Contain("| D203 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D203 and").And.Contain("A new decision takes the next free ID, D204").And.Not.Contain("| D204 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D202 |", StringComparison.Ordinal));
-            Assert.That(Row, Does.Contain("| 2026-12-16 | current (PR 2 made, §HV; PR 3 to PR 6 not begun; amends D129's numbers, D169's order and other providers) |").And.EndWith("[D202](history/decision-log-d181.md#d202) |"));
+            Assert.That(Row, Does.Contain("| 2026-12-16 | current (PR 2 and PR 3 made, §HV, §HY; PR 4 to PR 6 not begun; amends D129's numbers, D169's order and other providers) |").And.EndWith("[D202](history/decision-log-d181.md#d202) |"));
             foreach (string Amended in new[] { "D68", "D76", "D129", "D169" })
             {
                 Assert.That(Index.Split('\n').Single(L => L.StartsWith("| " + Amended + " |", StringComparison.Ordinal)), Does.Contain("D202 ("), Amended + " names what changed it");
@@ -188,7 +188,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(Text), Is.LessThan(60_000), "the recommendation for a current document");
             string[] Headings = Regex.Matches(Text, @"(?m)^## (.+)$").Select(M => M.Groups[1].Value).ToArray();
             Assert.That(Headings, Is.EqualTo(new[] { "Where it stands", "The approved decisions (D202)", "Scope", "What exists today", "The shared infrastructure (PR 2)", "Choosing the providers: `outputTo: Notifications` (PR 3)", "Pushover (PR 3)",
-                "The credentials", "`Pushover.yaml` and the searches' names", "The interfaces (PR 4)", "Docker and Unraid", "Export, Import and Beam (PR 5)", "Compatibility with `v0.7.0` and older", "Tests", "The pull requests, in order", "The release's size",
+                "The credentials", "`Pushover.yaml` and the searches' names", "The interfaces (PR 4)", "Docker and Unraid", "Export, Import and Beam (PR 5)", "What PR 3 leaves for PR 4 and PR 5", "Compatibility with `v0.7.0` and older", "Tests", "The pull requests, in order", "The release's size",
                 "Risks and what stays open", "Rejected alternatives", "Points to confirm before PR 3" }));
             // every approved decision of D202 has its place among the plan's eleven, each the maintainer's
             string[] Decisions = Part(Text, "The approved decisions (D202)").Split('\n').Where(L => Regex.IsMatch(L, @"^\d+\. ")).ToArray();
@@ -207,18 +207,20 @@ namespace CampertronUnitTests.function.Base
         public void ThePlansFacts_AreTheCodes()
         {
             string Today = Part(Plan(), "What exists today");
-            // email has no switch of its own; ntfy and the web settings have theirs
+            // (what exists today is what was there before PR 3: the plan says so since §HY) email had no switch of its own; PR 3's is
+            // left out of the file while it is off
+            Assert.That(Today, Does.StartWith("\nAll [V], as it stood before PR 3 (which changed it as business-rules-settings §53 says)."));
             string Config = Read("CampertronLibrary", "class", "Base", "Config.cs");
             string Email = Regex.Match(Config, @"public class EmailConfig\b.*?\n}", RegexOptions.Singleline).Value, Ntfy = Regex.Match(Config, @"public class NtfyConfig\b.*?\n}", RegexOptions.Singleline).Value;
-            Assert.That(Email, Does.Not.Contain(" Enabled ").And.Contain("OmitNull"), "the plan's precedent, smtpPasswordFile, is left out when it isn't set");
+            Assert.That(Email, Does.Contain("OmitDefaults)]\n    public bool Enabled { get; set; }").And.Contain("OmitNull"), "the plan's precedent, smtpPasswordFile, is left out when it isn't set");
             Assert.That(Ntfy, Does.Contain("public bool Enabled { get; set; }"));
             Assert.That(Today, Does.Contain("for `Email.yaml` has no on or off key"));
             // the files that say for themselves which values of outputTo are the monitoring: until PR 2 (§HV) six more did; since it the one
-            // predicate beside the enum, the guided setup's choice between the two methods, and the settings transfer's two (PR 5's)
+            // predicate beside the enum, the guided setup's choice between the two methods, and, until PR 3 (§HY), two of the settings transfer
             List<string> Asking = new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" }
                 .SelectMany(P => Directory.EnumerateFiles(DocumentationTests.Repo(P), "*.cs", SearchOption.AllDirectories)).Where(F => !Regex.IsMatch(F, @"[\\/](bin|obj)[\\/]"))
                 .Where(F => File.ReadLines(F).Any(L => Regex.IsMatch(L, @"OutputType\.Email\b.*OutputType\.Ntfy\b"))).Select(F => Path.GetFileName(F)).Order(StringComparer.Ordinal).ToList();
-            Assert.That(Asking, Is.EqualTo(new[] { "Config.cs", "GuidedSetup.cs", "TransferImport.cs", "TransferImportWording.cs" }));
+            Assert.That(Asking, Is.EqualTo(new[] { "Config.cs", "GuidedSetup.cs" }));
             Assert.That(Today, Does.Contain("has one answer, `OutputTypes.IsMonitoring`, beside the enum. Until PR 2 six files of `CampertronLibrary` compared the two values for it, each for itself; two files of the settings transfer still do (PR 5's). The GUI's, the web UI's and the console's own code compare them nowhere."));
             Assert.That(Read("CampertronLibrary", "function", "Forms", "GeneralSettingsViewModel.cs"), Does.Contain("send new results with ntfy only (Ntfy.yaml)"));
             Assert.That(Read("CampertronLibrary", "function", "Transfer", "TransferWording.cs"), Does.Contain("This settings package was made by a newer version of Campertron. Update Campertron to read it."));
@@ -246,7 +248,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Credentials, Does.Contain("- **No fallback** [D]:").And.Contain("- **Masked** [D] in every interface;").And.Contain("is said as Yes or No only (ER-53)").And.Contain("- **Redacted** [D]:").And.Contain("nothing new is invented [D]"));
             Assert.That(Table(Credentials).Select(R => R[0]), Is.EqualTo(new[] { "1. A file", "2. A variable", "3. `Pushover.yaml`" }), "the SMTP password's order (ER-33)");
             Assert.That(Api, Does.Contain("- **Not sent** [D]: a priority, a retry, an expiry, a sound, a device, a callback or a receipt.").And.Contain("never `api.pushover.net`").And.Contain("each verified again during PR 3 [D]"));
-            Assert.That(File_, Does.Contain("Campertron renames, moves and changes nothing by itself").And.Contain("It is never opened, edited, saved, replaced or imported over as Pushover's settings").And.Contain("| The monitoring's start | Stops with that one error,"));
+            Assert.That(File_, Does.Contain("Campertron renames, moves and changes nothing by itself").And.Contain("It is never opened, edited, saved, replaced or imported over as Pushover's settings").And.Contain("| The monitoring's start | Goes on, the search searched as before, in every `outputTo` (D203,"));
             Assert.That(Transfer, Does.Contain("- **Format 1 stays what it is** [D]:").And.Contain("- **Older versions refuse format 2 safely** [V]:").And.Contain("- **Nothing left out silently** [D]:").And.Contain("encrypted only, read once").And.Contain("Beam's protocol 1 stays"));
             Assert.That(Part(Plan(), "Docker and Unraid"), Does.Contain("- **No change of the image's build, ports, arguments or volumes, and none of the Unraid template** [D]:"));
         }
@@ -263,7 +265,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Rows[At][2], Does.Contain(Says), Rows[At][0]);
             }
             Assert.That(Section, Does.Contain("None is combined with another without an explicit approval [D], and each ends in a stop for Microsoft 365 Copilot's review.").And.Contain("No candidate is made from such a `master`"));
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **Nothing of Pushover is implemented.** No provider, setting, value, word, package entry or test of a Pushover feature exists."));
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **Not made:** any interface for it (PR 4), its part of the settings transfer (PR 5), its guides and examples (PR 6)."));
         }
 
         // ---- the roadmap ----
@@ -353,17 +355,17 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void NothingOfPushover_IsInTheProductTheImageTheGuidesTheExamplesOrTheSite()
+        public void NothingOfPushover_IsInTheInterfacesTheImageTheGuidesTheExamplesOrTheSite()
         {
-            // until PR 3 the word appears in no product, container, guide, example or site file; this test and §HU's sentence change with it
-            string[] Roots = { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb", "examples", "site" };
+            // until PR 3 (§HY) the word was in no file of the library either; until PR 4 and PR 6 it is in no interface, container,
+            // guide, example or site file, for no user can set it up in one
+            string[] Roots = { "CampertronConsole", "CampertronGUI", "CampertronWeb", "examples", "site" };
             var Files = Roots.SelectMany(R => Directory.EnumerateFiles(DocumentationTests.Repo(R), "*", SearchOption.AllDirectories)).Where(F => !Regex.IsMatch(F, @"[\\/](bin|obj)[\\/]"))
                 .Where(F => Regex.IsMatch(Path.GetExtension(F), @"^\.(cs|csproj|axaml|cshtml|css|js|html|md|yaml|yml|txt|json|xml)$") || Path.GetFileName(F) == "Dockerfile")
-                .Concat(Directory.EnumerateFiles(DocumentationTests.Repo("docs"), "*.md")).Concat(new[] { DocumentationTests.Repo("README.md"), DocumentationTests.Repo("CLAUDE.md") }).ToList();
+                .Concat(Directory.EnumerateFiles(DocumentationTests.Repo("docs"), "*.md")).Concat(new[] { DocumentationTests.Repo("README.md") }).ToList();
             // (the published notes of v0.2.0 and v0.3.0 name it as not available, and stay as they are)
-            Assert.That(Files, Has.Count.GreaterThan(300));
+            Assert.That(Files, Has.Count.GreaterThan(150));
             Assert.That(Files.Where(F => File.ReadAllText(F).Contains("pushover", StringComparison.OrdinalIgnoreCase)), Is.Empty);
-            Assert.That(Regex.Match(Read("CampertronLibrary", "class", "Base", "Config.cs"), @"enum OutputType\s*\{([^}]*)\}").Groups[1].Value, Does.Not.Contain("Notifications"));
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo(".github", "release-notes"), "v0.7.1*"), Is.Empty, "no notes of a version that isn't made");
         }
 
@@ -372,12 +374,12 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHUAndD202_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-96, open questions #69, validation records §HY, §HZ and so on").And.Contain("(the index of D1 to D202 and R1 to R8;")
-                .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202; PR 1, its decisions and plan; PR 2, the shared infrastructure):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HX in `validation/`").And.Contain("A new record takes the next free label: §HY, §HZ and so on; D203; R9; TD-96; #69; ER-55; business rule §53."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D204, technical debt TD-96, open questions #69, validation records §HZ, §IA and so on").And.Contain("(the index of D1 to D203 and R1 to R8;")
+                .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202, D203; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library):"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HY in `validation/`").And.Contain("A new record takes the next free label: §HZ, §IA and so on; D204; R9; TD-96; #69; ER-56; business rule §54."));
             string Route = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal));
             Assert.That(Route, Does.Contain("| `v0.7.1-plan.md` (complete); current-state (§Roadmap position);").And.Contain("ER-33, ER-34,").And.Contain("ER-46, ER-47,"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HY or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HZ or later"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("v0.7.1").And.Not.Contain("D202"), "the instructions gain nothing from a plan");
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");

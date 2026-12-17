@@ -79,12 +79,12 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Rules, Does.Contain(Name));
             }
             Assert.That(Rules, Does.Contain("never register, look up or load a provider at run time.").And.Contain("A provider's HTTP request goes only through `NotificationHttp.Send`:"), "D202 (3): small, no framework");
-            Assert.That(Architecture, Does.Contain("Notifications.Senders = [ email, ntfy ]").And.Contain("`NotificationCounts`").And.Contain("NtfyPublisher.Publish → NotificationHttp.Send"));
-            Assert.That(Settings, Does.Contain("the providers are one ordered list, `Notifications.Senders` (email, then ntfy)").And.Contain("There is one time limit for all of it, from the connection to the answer's last byte,"));
-            Assert.That(Notifications.Senders.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy }));
-            Assert.That(Notifications.Senders.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false }), "§HV's seventh invariant");
+            Assert.That(Architecture, Does.Contain("Notifications.Senders = [ email, ntfy, Pushover ]").And.Contain("`NotificationCounts`").And.Contain("NtfyPublisher.Publish → NotificationHttp.Send"));
+            Assert.That(Settings, Does.Contain("the providers are one ordered list, `Notifications.Senders` (email, then ntfy; since PR 3 then Pushover)").And.Contain("There is one time limit for all of it, from the connection to the answer's last byte,"));
+            Assert.That(Notifications.Senders.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy, NotificationProvider.Pushover }), "PR 3's is the third");
+            Assert.That(Notifications.Senders.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false, false }), "§HV's seventh invariant; Pushover by ntfy's rule (D203)");
             Assert.That(NotificationHttp.MaxResponseBytes, Is.EqualTo(64 * 1024));
-            Assert.That(Read("CLAUDE.md"), Does.Contain("The providers are one ordered list, `Notifications.Senders` (email, ntfy),").And.Not.Contain("v0.7.1").And.Not.Contain("D202"));
+            Assert.That(Read("CLAUDE.md"), Does.Contain("The providers are one ordered list, `Notifications.Senders` (email, ntfy, Pushover),").And.Not.Contain("v0.7.1").And.Not.Contain("D202"));
         }
 
         // the two classes that describe v0.7.0's behavior are the branch's first commit's, byte for byte: what they expect was
@@ -103,8 +103,8 @@ namespace CampertronUnitTests.function.Base
         {
             string Plan = Context("v0.7.1-plan.md"), Stands = Part(Plan, "Where it stands"), Infrastructure = Part(Plan, "The shared infrastructure (PR 2)"), Points = Part(Plan, "Points to confirm before PR 3");
             Assert.That(Stands, Does.Contain("- **PR 2** (§HV, PR #272): the shared infrastructure, with email and ntfy on it; what they do, say, record and refuse is unchanged.")
-                .And.Contain("- **Nothing of Pushover is implemented.** No provider, setting, value, word, package entry or test of a Pushover feature exists."));
-            Assert.That(Infrastructure, Does.Contain("Made by PR 2 (§HV), with email and ntfy only;").And.Contain("What PR 3 finds left to do for a third provider [V]:"));
+                .And.Contain("- **PR 3** (§HY, PR #275, D203): Pushover in the shared library and the unattended monitoring:"));
+            Assert.That(Infrastructure, Does.Contain("Made by PR 2 (§HV), with email and ntfy only;").And.Contain("What PR 3 found left to do for a third provider, and did (§HY) [V]:"));
             Assert.That(Points, Does.Contain("They are proposals of this plan, not approved product behavior;").And.Contain("\"These are implementation proposals requiring precise compatibility review before the relevant product changes.\"").And.Contain("- **An answer that stalls** (TD-94):"));
             Assert.That(Plan, Does.Contain("It is a proposal, not approved product behavior: the pull request that would implement it reviews its compatibility first."));
         }
@@ -128,7 +128,7 @@ namespace CampertronUnitTests.function.Base
             string Was = PublicationTests.MovedHW("Roadmap position: authorized now, not authorized and what is next"), Position = Part(Current(), "Roadmap position") + "\n" + Was;
             Assert.That(Now, Does.Contain("Last verified: 2026-12-16 UTC (after `v0.7.1`'s PR 2, its shared notification infrastructure, §HV;").And.Contain("the shared notification infrastructure (§HV), unreleased, which changes nothing a user can see."));
             Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 2: the shared notification infrastructure (one ordered list of providers, one delivery, one bounded HTTP request; what email and ntfy do is unchanged):** PR #272; §HV.\n"));
-            Assert.That(Position, Does.Contain("PR 2 (PR #272, §HV) the shared infrastructure, on which email and ntfy do what they did. Nothing of Pushover is implemented: no setting, value, word or request."));
+            Assert.That(PublicationTests.MovedHY("Roadmap position: `v0.7.1`"), Does.Contain("PR 2 (PR #272, §HV) the shared infrastructure, on which email and ntfy do what they did. Nothing of Pushover is implemented: no setting, value, word or request."));
             Assert.That(Was.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR 1): `v0.7.1`'s PR 2, the shared notification infrastructure with email's and ntfy's behavior unchanged, its tests and its records (D202, §HV), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Was.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -146,13 +146,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 249, 52 and 69 classes; 42 new test methods (79 cases)"), "test-coverage's account of §HV");
         }
 
-        // nothing of a later pull request came with this one: no key, value, format or provider
+        // nothing of a later pull request came with PR 2: no key, value, format or provider. PR 3 added the value, the provider and
+        // email's switch (V071PushoverLibraryTests); the transfer's format waits for PR 5
         [Test]
         public void NothingOfALaterPullRequest_IsInTheProduct()
         {
-            Assert.That(Enum.GetNames<OutputType>(), Is.EqualTo(new[] { "Console", "Email", "HtmlFile", "UnitTest", "Ntfy" }));
-            Assert.That(Enum.GetNames<NotificationProvider>(), Is.EqualTo(new[] { "Email", "Ntfy" }));
-            Assert.That(typeof(EmailConfig).GetProperty("Enabled"), Is.Null, "email has no switch of its own");
+            Assert.That(Enum.GetNames<OutputType>(), Is.EqualTo(new[] { "Console", "Email", "HtmlFile", "UnitTest", "Ntfy", "Notifications" }));
+            Assert.That(Enum.GetNames<NotificationProvider>(), Is.EqualTo(new[] { "Email", "Ntfy", "Pushover" }));
+            Assert.That(new EmailConfig().Enabled, Is.False, "email's switch is off when nothing says so (D203)");
             Assert.That(Read("CampertronLibrary", "function", "Transfer", "TransferWording.cs"), Does.Contain("This settings package was made by a newer version of Campertron."));
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("CampertronLibrary", "function", "Transfer"), "*.cs", SearchOption.AllDirectories)
                 .Where(F => Regex.IsMatch(File.ReadAllText(F), @"\bNotification(Sender|Http|Counts)\b|Notifications\.Senders")), Is.Empty, "the transfer is as it was");
@@ -161,11 +162,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHVAndTD94_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-96, open questions #69, validation records §HY, §HZ and so on").And.Contain("`technical-debt.md` (TD-01 to TD-95;")
-                .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202; PR 1, its decisions and plan; PR 2, the shared infrastructure):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HX in `validation/`").And.Contain("A new record takes the next free label: §HY, §HZ and so on; D203; R9; TD-96; #69; ER-55; business rule §53."));
-            Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("records §HU, §HV (").And.Contain("TD-49, TD-94 |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HY or later"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D204, technical debt TD-96, open questions #69, validation records §HZ, §IA and so on").And.Contain("`technical-debt.md` (TD-01 to TD-95;")
+                .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202, D203; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library):"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HY in `validation/`").And.Contain("A new record takes the next free label: §HZ, §IA and so on; D204; R9; TD-96; #69; ER-56; business rule §54."));
+            Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("records §HU, §HV (").And.Contain("ER-55; business-rules-settings §53; TD-49, TD-94 |"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HZ or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 88,316 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);
