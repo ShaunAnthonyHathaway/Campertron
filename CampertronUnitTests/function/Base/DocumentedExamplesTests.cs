@@ -259,6 +259,8 @@ namespace CampertronUnitTests.function.Base
         public void TheDocumentedEnvironmentVariables_AreTheOnesCampertronReads()
         {
             var Known = new[] { SmtpPassword.EnvironmentVariable, NtfyToken.EnvironmentVariable };
+            //in no published version yet (v0.7.1's PR 4): only the notifications guide's marked section names them, until PR 6
+            string[] Unpublished = { PushoverCredentials.AppTokenVariable, PushoverCredentials.UserKeyVariable };
             var Named = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             foreach (string Document in Documents())
             {
@@ -268,11 +270,15 @@ namespace CampertronUnitTests.function.Base
                     Named[M.Value].Add(Path.GetRelativePath(RepositoryRoot(), Document));
                 }
             }
-            Assert.That(Named.Keys.Except(Known), Is.Empty, string.Join("\n", Named.Select(N => N.Key + ": " + string.Join(", ", N.Value))));
+            Assert.That(Named.Keys.Except(Known).Except(Unpublished), Is.Empty, string.Join("\n", Named.Select(N => N.Key + ": " + string.Join(", ", N.Value))));
             foreach (string Variable in Known)
             {
                 Assert.That(Named.ContainsKey(Variable) && Named[Variable].Contains("README.md") && Named[Variable].Any(D => D.StartsWith("examples")), Is.True,
                     Variable + " is documented in README.md and the examples");
+            }
+            foreach (string Variable in Unpublished)
+            {
+                Assert.That(Named.GetValueOrDefault(Variable), Is.EqualTo(new[] { Path.Join("docs", "notifications.md") }), Variable);
             }
         }
 
