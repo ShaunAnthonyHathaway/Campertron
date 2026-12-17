@@ -116,7 +116,7 @@ namespace CampertronWeb.Pages
 
         public async Task<IActionResult> OnGetAsync()
         {
-            WebSettingsWorkspaces.Workspace Space = await Open();
+            WebSettingsWorkspaces.Workspace Space = await Open(WithCode: true);
             (FocusId, Notice, string? Severity) = Session.TakeAfter();
             NoticeSeverity = Severity ?? MessageSeverity.Error;
             if (ExpiredNow)
@@ -153,16 +153,13 @@ namespace CampertronWeb.Pages
 
         private string ExpiredWords => Session.ExpiredCameByBeam ? BeamFlowWording.PackageExpired : WebTransferWording.Expired;
 
-        // what the page shows of the session's receiver or send while it is on (the code while it is live), and its live line
+        // The live line of the session's receiver or send while it is on, as Open's one look found it (TakeBeamEnd): never a second
+        // look, between which it could end. Every page of a step that goes on has it, also when its flow shows its end and that end
+        // is not recorded yet: the page's script then finds the end (TD-97)
         private void ShowBeam(WebSettingsWorkspaces.Workspace Space)
         {
             BeamElsewhere = _Beam.OnElsewhere(Owner);
-            if (Session.Stage is not (WebTransferStage.BeamListening or WebTransferStage.BeamSending))
-            {
-                return;
-            }
-            (Beam, Code) = _Beam.Shown(Owner, Session.BeamKey);
-            if (Beam != null && !Beam.Ended)
+            if (Beam != null)
             {
                 Live = new WebLiveView(Beam.Key, WebBeam.LiveState(Beam), WebBeam.LiveRank(Beam), Space.Observation, WebBeam.LiveView(Beam),
                     WebLive.Milliseconds(_Settings.LiveInterval), WebLive.Milliseconds(_Settings.LiveTimeout), WebTransferWording.Live);
@@ -998,7 +995,7 @@ namespace CampertronWeb.Pages
 
         // the workspace of the session (or of the web UI without password protection) with its lock held until the response is
         // written, and its export or import with an uploaded package that was kept too long discarded
-        private async Task<WebSettingsWorkspaces.Workspace> Open(bool TakeEnd = true)
+        private async Task<WebSettingsWorkspaces.Workspace> Open(bool TakeEnd = true, bool WithCode = false)
         {
             string Key = _Settings.Access.PasswordProtection
                 ? User.FindFirstValue(CampertronWebHost.SessionClaim) ?? throw new InvalidOperationException("A signed-in request has no session.")
@@ -1011,15 +1008,16 @@ namespace CampertronWeb.Pages
             ExpiredNow = Session.Expire(Now);
             if (TakeEnd)
             {
-                TakeBeamEnd();
+                TakeBeamEnd(WithCode);
             }
             return Space;
         }
 
         // Once the session's receiver or send ended, its end goes into the session's steps, once: what arrived into the import's
         // choices (exactly as an uploaded package that was read), else the end's words. An activity that is gone without an end
-        // (web mode's stop, the session's own end) is a stop
-        private void TakeBeamEnd()
+        // (web mode's stop, the session's own end) is a stop. While it is on, what the page shows of it (Beam and, for a page that
+        // shows it, Code) is this same look's
+        private void TakeBeamEnd(bool WithCode = false)
         {
             WebTransferStage Stage = Session.Stage;
             if (Stage is not (WebTransferStage.BeamListening or WebTransferStage.BeamSending))
@@ -1028,9 +1026,10 @@ namespace CampertronWeb.Pages
             }
             string? Key = Session.BeamKey;
             WebTransferStage ResultStage = Stage == WebTransferStage.BeamListening ? WebTransferStage.BeamReceiveResult : WebTransferStage.BeamSendResult;
-            (bool On, WebBeamEnd? Ended) = _Beam.Settle(Owner, Key);
-            if (On)
+            (Beam, Code, WebBeamEnd? Ended) = _Beam.Settle(Owner, Key, WithCode);
+            if (Beam != null)
             {
+                _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamSeenOn, (int)Beam.Kind);
                 return;
             }
             if (Ended is WebBeamEnd End)
