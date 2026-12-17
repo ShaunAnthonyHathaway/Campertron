@@ -212,6 +212,21 @@ namespace CampertronLibrary.function.Base
             return Out;
         }
 
+        // The credentials that a Pushover.yaml that is on (the folder's, or a Candidate's) gives no source for where this runs: no
+        // file, no variable set here (yes or no only, ER-53) and no text in it, with the validation's own warning of each. The
+        // validation only warns, since a variable of another computer may give it; the start here would refuse (v0.7.1's PR 4,
+        // D204; since PR 5 also what an import asks before it takes Output Notifications)
+        internal static List<ConfigDiagnostic> MissingPushoverCredentials(string ConfigPath, DateTime Now, ConfigCandidate? Candidate = null)
+        {
+            if (!(Candidate?.Exists(ConfigPath, ConfigFiles.PushoverFileName) ?? File.Exists(Path.Join(ConfigPath, ConfigFiles.PushoverFileName))) || ConfigFiles.PushoverNameIsTaken(ConfigPath))
+            {
+                return new List<ConfigDiagnostic>();
+            }
+            List<ConfigDiagnostic> Found = ValidateFile(ConfigPath, ConfigFiles.PushoverFileName, Candidate, Now, OutputType.Notifications, out object? Settings);
+            return Settings is not PushoverConfig { Enabled: true } ? new List<ConfigDiagnostic>()
+                : Found.Where(D => D.Code == ConfigCode.PushoverCredentialMissing && !PushoverCredentials.All.Any(C => PushoverCredentials.Key(C) == D.Key && PushoverCredentials.VariableIsSet(C))).ToList();
+        }
+
         private static ConfigDiagnostic NoProvider(string ConfigPath) =>
             Make(ConfigCode.NoProviderEnabled, ConfigSeverity.Error, ConfigFileKind.General, ConfigFiles.GeneralFileName, "outputTo", null, null,
                 NoProviderMessage + " " + NoProviderFix + (ConfigFiles.PushoverNameIsTaken(ConfigPath) ? " " + PushoverNameTakenMessage : string.Empty));

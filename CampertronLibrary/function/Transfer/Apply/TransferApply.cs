@@ -69,7 +69,7 @@ namespace CampertronLibrary.function.Transfer.Apply
     //     from here on nothing is cancelled: the apply ends applied or rolled back;
     //  4. the owner-only, secret-free backup set (TransferBackupSet) takes the previous set's place;
     //  5. each imported secret's new file is created owner-only (TransferProtection) and read back before anything names it;
-    //  6. the search files, then Ntfy.yaml, then Email.yaml, and General.yaml last, each through the safe writers
+    //  6. the search files, then Pushover.yaml, Ntfy.yaml and Email.yaml, and General.yaml last, each through the safe writers
     //     (ConfigFileReplace.Replace, or Create for a new file) and read back; a file whose text is unchanged is not written;
     //  7. every written file is read again through the bounded loader and the validation, with the values it must hold, each
     //     secret file through SecretFile and its protection, the receiver's search files still there, the web UI's files untouched;
@@ -231,11 +231,11 @@ namespace CampertronLibrary.function.Transfer.Apply
             // ---- the writes ----
 
             // An imported secret's new file: a temporary file created owner-only with the secret, verified, then moved into place
-            // only if the name is free (create-only: never Email.password, Ntfy.token, an earlier transaction's file or a user's
+            // only if the name is free (create-only: never Email.password, Ntfy.token, Pushover.token, Pushover.user, an earlier transaction's file or a user's
             // file), and verified again: owner-only, the secret's bytes
             private void CreateSecret(TransferSecretWrite Secret)
             {
-                string Kind = Secret.Kind == TransferSecretKind.SmtpPassword ? "smtp-password" : "ntfy-token";
+                string Kind = StepName(Secret.Kind);
                 Step("secret-create:" + Kind, Secret.FullPath);
                 if (TransferProtection.Exists(Secret.FullPath))
                 {
@@ -331,13 +331,8 @@ namespace CampertronLibrary.function.Transfer.Apply
                 Step("secret-reference", null);
                 foreach (TransferSecretWrite Secret in Plan.Secrets)
                 {
-                    TransferWrite Names = Plan.Writes.Single(W => W.Kind == (Secret.Kind == TransferSecretKind.SmtpPassword ? ConfigFileKind.Email : ConfigFileKind.Ntfy));
-                    string? Reference = LoadAs(Names.Kind, ConfigFileReplace.Read(Names.FullPath).Text) switch
-                    {
-                        EmailConfig E => E.SmtpPasswordFile,
-                        NtfyConfig N => N.TokenFile,
-                        _ => null
-                    };
+                    TransferWrite Names = Plan.Writes.Single(W => W.Kind == TransferImport.FileKindOf(Secret.Kind));
+                    string? Reference = TransferImport.ReferenceOf(LoadAs(Names.Kind, ConfigFileReplace.Read(Names.FullPath).Text), Secret.Kind);
                     if (!string.Equals(Reference, Secret.FullPath, StringComparison.Ordinal) || !TransferProtection.IsOwnerOnlyFile(Secret.FullPath))
                     {
                         throw new IOException("A new secret file is not named or not owner-only.");
@@ -360,6 +355,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                         ConfigFileKind.General => Yaml.LoadSettingsText<GeneralConfig>(Text),
                         ConfigFileKind.Email => Yaml.LoadSettingsText<EmailConfig>(Text),
                         ConfigFileKind.Ntfy => Yaml.LoadSettingsText<NtfyConfig>(Text),
+                        ConfigFileKind.Pushover => Yaml.LoadSettingsText<PushoverConfig>(Text),
                         _ => Yaml.LoadSettingsText<CampertronConfig>(Text)
                     };
                 }
@@ -377,6 +373,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                     ConfigFileKind.General => ConfigValidation.ValidateGeneral(Text, DateTime.Now, Write.Name),
                     ConfigFileKind.Email => ConfigValidation.ValidateEmail(Text, Plan.ResultOutput == OutputType.Email, Write.Name),
                     ConfigFileKind.Ntfy => ConfigValidation.ValidateNtfy(Text, Plan.ResultOutput == OutputType.Ntfy, Write.Name),
+                    ConfigFileKind.Pushover => ConfigValidation.ValidatePushover(Text, Write.Name),
                     _ => ConfigValidation.ValidateSearch(Text, Write.Name, DateTime.Now, Plan.ResultOutput)
                 };
                 return Found.Any(D => D.Severity == ConfigSeverity.Error && !(Write.Kind == ConfigFileKind.Ntfy && D.Code == ConfigCode.NtfyTopicMissing));
@@ -509,11 +506,12 @@ namespace CampertronLibrary.function.Transfer.Apply
                 return !TransferProtection.Exists(Secret.FullPath);
             }
 
-            // whether Email.yaml's smtpPasswordFile or Ntfy.yaml's tokenFile names the file now; true when it can't be told
+            // whether Email.yaml's smtpPasswordFile, Ntfy.yaml's tokenFile or one of Pushover.yaml's two names the file now; true
+            // when it can't be told. A search under Pushover's name names none
             private bool IsNamed(string FullPath)
             {
                 StringComparison Names = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-                foreach (string File_ in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName })
+                foreach (string File_ in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName })
                 {
                     string Settings = Path.Join(Plan.ConfigPath, File_);
                     if (!TransferProtection.Exists(Settings))
@@ -523,19 +521,19 @@ namespace CampertronLibrary.function.Transfer.Apply
                     object? Model;
                     try
                     {
-                        Model = LoadAs(File_ == ConfigFiles.EmailFileName ? ConfigFileKind.Email : ConfigFileKind.Ntfy, ConfigFileReplace.Read(Settings).Text);
+                        string Text = ConfigFileReplace.Read(Settings).Text;
+                        if (File_ == ConfigFiles.PushoverFileName && ConfigFiles.IsSearchText(Text))
+                        {
+                            continue;
+                        }
+                        Model = LoadAs(ConfigFiles.Classify(File_), Text);
                     }
                     catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
                     {
                         return true;
                     }
-                    string? Reference = Model switch
-                    {
-                        EmailConfig E => E.SmtpPasswordFile,
-                        NtfyConfig N => N.TokenFile,
-                        _ => null
-                    };
-                    if (Model == null || (Reference != null && Path.IsPathFullyQualified(Reference) && string.Equals(Path.GetFullPath(Reference), FullPath, Names)))
+                    if (Model == null || Enum.GetValues<TransferSecretKind>().Select(Kind => TransferImport.ReferenceOf(Model, Kind))
+                        .Any(Reference => Reference != null && Path.IsPathFullyQualified(Reference) && string.Equals(Path.GetFullPath(Reference), FullPath, Names)))
                     {
                         return true;
                     }
@@ -545,8 +543,8 @@ namespace CampertronLibrary.function.Transfer.Apply
 
             // ---- after the commit ----
 
-            // Each earlier secret file of Campertron's the import superseded (its name Email.password.<id> or Ntfy.token.<id> in
-            // this settings folder, named before the apply): removed only when its metadata is still what the build read under
+            // Each earlier secret file of Campertron's the import superseded (its kind's name with an identifier, such as
+            // Email.password.<id>, in this settings folder, named before the apply): removed only when its metadata is still what the build read under
             // the lock, it is owner-only, it is not this apply's, and no settings file names it now. Anything uncertain stays,
             // with one fixed warning that holds no path; the import stays applied. Never a secure deletion
             private List<string> CleanUpSuperseded()
@@ -556,7 +554,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                 {
                     try
                     {
-                        Step("cleanup:" + (Old.Kind == TransferSecretKind.SmtpPassword ? "smtp-password" : "ntfy-token"), Old.FullPath);
+                        Step("cleanup:" + StepName(Old.Kind), Old.FullPath);
                         if (!TransferProtection.Exists(Old.FullPath))
                         {
                             continue;
@@ -579,6 +577,9 @@ namespace CampertronLibrary.function.Transfer.Apply
             }
 
             // ---- helpers ----
+
+            // a secret in a step's name: its entry kind without "secret-", such as "smtp-password"
+            private static string StepName(TransferSecretKind Kind) => TransferFormat.KindText(TransferFormat.EntryKindOf(Kind)).Substring("secret-".Length);
 
             private static bool SameBytes(string FullPath, byte[] Expected)
             {

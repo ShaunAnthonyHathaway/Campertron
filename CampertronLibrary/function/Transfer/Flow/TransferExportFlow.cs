@@ -62,7 +62,7 @@ namespace CampertronLibrary.function.Transfer.Flow
             }
             int Secrets = Expected.Count(E => TransferFormat.IsSecret(E.Kind));
             int Files = Expected.Count - Secrets;
-            return new TransferExportOutcome(true, TransferFlowWording.Exported(Files, Built.Encrypted, Secrets), Files, Secrets, Built.Encrypted);
+            return new TransferExportOutcome(true, TransferFlowWording.Exported(Files, Built.Encrypted, Secrets, Built.FormatVersion), Files, Secrets, Built.Encrypted);
         }
 
         // An export for a download (v0.4.0's phase 19, D139; v0.4.0-settings-transfer.md §Web adapter): the same package of the
@@ -88,7 +88,7 @@ namespace CampertronLibrary.function.Transfer.Flow
             }
             int Secrets = Expected.Count(E => TransferFormat.IsSecret(E.Kind));
             int Files = Expected.Count - Secrets;
-            return new TransferExportPackage(Made, new TransferExportOutcome(true, TransferFlowWording.Made(Files, Built.Encrypted, Secrets), Files, Secrets, Built.Encrypted));
+            return new TransferExportPackage(Made, new TransferExportOutcome(true, TransferFlowWording.Made(Files, Built.Encrypted, Secrets, Built.FormatVersion), Files, Secrets, Built.Encrypted));
         }
 
         // the bytes read back are the package made, the shared reader reads them (an encrypted one with the passphrase), and

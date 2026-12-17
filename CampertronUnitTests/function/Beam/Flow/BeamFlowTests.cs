@@ -142,7 +142,7 @@ namespace CampertronUnitTests.function.Beam.Flow
             // not a package, damaged, a plain package that claims a secret, a newer format, over the package limit
             byte[] Plain = TransferTestBase.Plain(TransferTestBase.Package(TransferTestBase.General()));
             byte[] SecretInPlain = TransferTestBase.Bytes(TransferTestBase.PlainJson(TransferTestBase.PayloadJson(new[] { ("general", "General.yaml", "outputTo: Console\n"), ("secret-smtp-password", "smtpPassword", "x") })));
-            byte[] Newer = TransferTestBase.Bytes(TransferTestBase.PlainJson(TransferTestBase.PayloadJson(new[] { ("general", "General.yaml", "outputTo: Console\n") }), Version: "2"));
+            byte[] Newer = TransferTestBase.Bytes(TransferTestBase.PlainJson(TransferTestBase.PayloadJson(new[] { ("general", "General.yaml", "outputTo: Console\n") }), Version: "3"));
             var Cases = new (byte[] Bytes, BeamReceiptCode Code, string Words)[]
             {
                 (TransferTestBase.Bytes("hello"), BeamReceiptCode.PackageRefused, BeamFlowWording.NotForThisTransfer),

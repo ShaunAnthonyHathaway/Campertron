@@ -177,7 +177,7 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 }
                 //the secrets, apart and named by their kind only: never a value
                 Prompts.Say(W.SecretsHeading);
-                foreach (TransferSecretKind Secret in TransferExportChoices.Secrets)
+                foreach (TransferSecretKind Secret in Choices.SecretsListed)
                 {
                     string Words = TransferWording.SecretWords(Secret);
                     TransferFailure? Note = Choices.IsChosen(Secret) ? null : Choices.SecretNote(Secret);
@@ -227,12 +227,22 @@ namespace CampertronLibrary.function.Interactive.Transfer
             Prompts.Say(W.WillHold(Names.Take(InteractiveTransfer.PartSize).ToList(), Math.Max(0, Names.Count - InteractiveTransfer.PartSize)));
             if (Choices.Encrypted)
             {
-                Prompts.Say(W.WillHoldSecrets(TransferExportChoices.Secrets.Where(Choices.IsChosen).Select(TransferWording.SecretWords).ToList()));
+                Prompts.Say(W.WillHoldSecrets(Choices.SecretsListed.Where(Choices.IsChosen).Select(TransferWording.SecretWords).ToList()));
                 Prompts.Say(F.EncryptedPackage);
             }
             else
             {
                 Prompts.Say(F.PlainPackage);
+            }
+            SayNeedsNewer(Prompts, Choices);
+        }
+
+        // what these choices need at the receiver (format 2), before an export or a send is confirmed; nothing for format 1
+        internal static void SayNeedsNewer(InteractivePrompts Prompts, TransferExportChoices Choices)
+        {
+            if (Choices.NeedsNewer is string Newer)
+            {
+                Prompts.Say(Newer);
             }
         }
 

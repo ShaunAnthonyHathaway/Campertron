@@ -150,7 +150,7 @@ string Name = C.Searches[At];
 <legend>@WebTransferWording.SecretsHeading</legend>
 <p class="hint" id="secrets-explanation">@(Beaming ? BeamFlowWording.SecretsExplanation : TransferFlowWording.SecretsExplanation)</p>
 <p class="hint" id="secrets-note">@WebTransferWording.SecretsNote</p>
-@foreach (TransferSecretKind Secret in TransferExportChoices.Secrets)
+@foreach (TransferSecretKind Secret in C.SecretsListed)
 {
 TransferFailure? Note = C.IsChosen(Secret) ? null : C.SecretNote(Secret);
 string Id = "secret-" + Secret;
@@ -174,7 +174,7 @@ case WebTransferStage.ExportReview:
 {
 TransferExportChoices C = S.Choices!;
 List<string> Names = C.Files.Where(C.IsChosen).Select(TransferExportChoices.FileName).Concat(C.Searches.Where(C.IsChosen).Select(V)).ToList();
-List<string> Secrets = TransferExportChoices.Secrets.Where(C.IsChosen).Select(TransferModel.SecretLabel).ToList();
+List<string> Secrets = C.SecretsListed.Where(C.IsChosen).Select(TransferModel.SecretLabel).ToList();
 <section aria-labelledby="step-heading">
 <h2 id="step-heading" tabindex="-1" autofocus="@Auto("step-heading")">@WebTransferWording.ReviewHeading</h2>
 <h3>@WebTransferWording.WillHoldHeading</h3>
@@ -195,6 +195,10 @@ List<string> Secrets = TransferExportChoices.Secrets.Where(C.IsChosen).Select(Tr
 </ul>
 }
 <p id="package-kind">@(C.Encrypted ? TransferFlowWording.EncryptedPackage : TransferFlowWording.PlainPackage)</p>
+@if (C.NeedsNewer is string Newer)
+{
+<p id="needs-newer">@Newer</p>
+}
 <p class="hint" id="download-name">@WebTransferWording.WillDownloadAs(TransferModel.SuggestedName)</p>
 <form method="post" action="/settings/transfer?handler=download" novalidate="novalidate">
 @Html.AntiForgeryToken()
@@ -545,7 +549,7 @@ case WebTransferStage.BeamSendReview:
 {
 TransferExportChoices C = S.Choices!;
 List<string> Names = C.Files.Where(C.IsChosen).Select(TransferExportChoices.FileName).Concat(C.Searches.Where(C.IsChosen).Select(V)).ToList();
-List<string> Secrets = TransferExportChoices.Secrets.Where(C.IsChosen).Select(TransferModel.SecretLabel).ToList();
+List<string> Secrets = C.SecretsListed.Where(C.IsChosen).Select(TransferModel.SecretLabel).ToList();
 int.TryParse(S.BeamPort.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int SendPort);
 BeamDestinationKind Kind = S.Destination ?? BeamDestinationKind.AnotherComputer;
 string SendAddress = Kind == BeamDestinationKind.ThisComputer ? BeamSendDestinations.ThisComputerAddress : S.BeamAddress.Trim();
@@ -562,11 +566,15 @@ string SendAddress = Kind == BeamDestinationKind.ThisComputer ? BeamSendDestinat
 </ul>
 @if (Secrets.Count > 0)
 {
-<div class="message warning" id="beam-secrets"><p>@MessageSeverity.AccessibleText(BeamFlowWording.SendSecrets(TransferExportChoices.Secrets.Where(C.IsChosen).Select(TransferWording.SecretWords).ToList()), MessageSeverity.Warning)</p></div>
+<div class="message warning" id="beam-secrets"><p>@MessageSeverity.AccessibleText(BeamFlowWording.SendSecrets(C.SecretsListed.Where(C.IsChosen).Select(TransferWording.SecretWords).ToList()), MessageSeverity.Warning)</p></div>
 }
 else
 {
 <p id="beam-secrets">@BeamFlowWording.SendNoSecret</p>
+}
+@if (C.NeedsNewer is string Newer)
+{
+<p id="needs-newer">@Newer</p>
 }
 <p class="hint" id="delivery-only">@BeamFlowWording.DeliveryOnly</p>
 <p id="beam-roles">@BeamFlowWording.SendRoles</p>

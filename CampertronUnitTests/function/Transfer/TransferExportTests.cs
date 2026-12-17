@@ -9,7 +9,7 @@ namespace CampertronUnitTests.function.Transfer
     // state, §Secret classification, §Secret opt-in, §Environment-variable handling, §Text-preserving YAML edits): each test
     // has its own temporary settings folder (an explicit fixture: phase 16a never finds a real one), whose every entry is
     // compared before and after, so no test and no code path writes, creates, deletes or changes anything in it
-    public class TransferExportTests : TransferTestBase
+    public partial class TransferExportTests : TransferTestBase
     {
         private string Folder = string.Empty;
         private Func<string, string?> OriginalSmtpEnvironment = null!;
@@ -140,33 +140,11 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Offer.SecretNote(TransferSecretKind.NtfyToken, Everything())!.Problem, Is.EqualTo(TransferProblem.ExportSecretNotConfigured), "no token source");
         }
 
-        // ---- what v0.7.1 adds and format 1 does not carry (v0.7.1's PR 3; the format that does is PR 5's) ----
+        // ---- what v0.7.1 adds is in TransferExportTests.FormatTwo.cs (its PR 5); here only that a search keeps its name's meaning ----
 
-        private const string PushoverKey = "CANARYpushoverkey0123456789abc", PushoverFile = "enabled: true\nappToken: " + PushoverKey + "\nuserKey: " + PushoverKey + "\n";
-
-        // Pushover's settings are named beside what can't be offered, never offered and never left out without a word; what
-        // is exported beside them is as without them
+        // a search named Pushover.yaml is the user's own search, never Pushover's settings: named once as not exported, and why
         [Test]
-        public void PushoversSettings_AreNamedAsNotExported_AndNeverInAPackage()
-        {
-            Settings();
-            TransferExportResult Without = Export(Everything());
-            Write("Pushover.yaml", PushoverFile);
-            Freeze();
-            TransferExportOffer Offer = TransferExport.Offer(Folder);
-            Assert.That(Offer.Searches, Is.EqualTo(new[] { "Other trip.yaml", "Trip.yaml" }));
-            Assert.That(Offer.SearchesNotOffered, Is.EqualTo(new[] { "Pushover.yaml" }));
-            Assert.That(CampertronLibrary.function.Transfer.Flow.TransferFlowWording.SearchNotOffered("Pushover.yaml"),
-                Is.EqualTo("Pushover.yaml can't be exported: a settings package does not carry Pushover's settings yet, nor a search file with their name."));
-            TransferExportResult With = Export(Everything());
-            Assert.That(With.Package, Is.EqualTo(Without.Package));
-            Assert.That(Encoding.UTF8.GetString(With.Package!), Does.Not.Contain(PushoverKey).And.Not.Contain("ushover"));
-            Assert.That(Export(new TransferExportSelection { Searches = new[] { "Pushover.yaml" } }).Failure, Is.Not.Null, "nor when it is asked for");
-        }
-
-        // a search of that name: an import would put it in the settings' place
-        [Test]
-        public void ASearchNamedPushoverYaml_IsNamedOnceAsNotExported()
+        public void ASearchNamedPushoverYaml_IsNamedOnceAsNotExported_AndNeverTakenForPushoversSettings()
         {
             Settings();
             Write("Pushover.yaml", SearchText);
@@ -174,23 +152,11 @@ namespace CampertronUnitTests.function.Transfer
             TransferExportOffer Offer = TransferExport.Offer(Folder);
             Assert.That(Offer.Searches, Is.EqualTo(new[] { "Other trip.yaml", "Trip.yaml" }));
             Assert.That(Offer.SearchesNotOffered, Is.EqualTo(new[] { "Pushover.yaml" }));
-            Assert.That(Export(new TransferExportSelection { Searches = new[] { "Pushover.yaml" } }).Failure, Is.Not.Null);
-        }
-
-        [TestCase("General.yaml", "outputTo: Notifications\nautoRefresh: false\n", "General.yaml can't be exported yet: a settings package does not carry the Output Notifications.")]
-        [TestCase("General.yaml", "outputTo: 5\nautoRefresh: false\n", "General.yaml can't be exported yet: a settings package does not carry the Output Notifications.")]
-        [TestCase("Email.yaml", "smtpServer: mail.example.com\nenabled: true\n", "Email.yaml can't be exported yet: a settings package does not carry email's own Enabled setting.")]
-        [TestCase("Email.yaml", "smtpServer: mail.example.com\nenabled: false\n", "Email.yaml can't be exported yet: a settings package does not carry email's own Enabled setting.")]
-        public void ASettingThatFormatOneDoesNotCarry_StopsTheExportOfItsFile_AndSaysSo(string Name, string Text, string Words)
-        {
-            Settings();
-            Write(Name, Text);
-            Freeze();
-            TransferExportResult Result = Export(Everything());
-            Assert.That((Result.Failure!.Problem, Result.Failure.Message, Result.Package), Is.EqualTo((TransferProblem.ExportFileNotCarried, Words, (byte[]?)null)));
-            // without that file the rest is exported
-            var Rest = new TransferExportSelection { General = Name != "General.yaml", Email = Name != "Email.yaml", Ntfy = true, Searches = new[] { "Trip.yaml" } };
-            Assert.That(ReadBack(Export(Rest)).Entries.Select(E => E.Name), Does.Not.Contain(Name).And.Contain("Ntfy.yaml").And.Contain("Trip.yaml"));
+            Assert.That(Offer.Pushover, Is.False);
+            Assert.That(CampertronLibrary.function.Transfer.Flow.TransferFlowWording.SearchNotOffered("Pushover.yaml"),
+                Is.EqualTo("Pushover.yaml can't be exported: it is a search file with the name of Pushover's settings. Rename it to export it."));
+            Assert.That(Export(new TransferExportSelection { Searches = new[] { "Pushover.yaml" } }).Failure, Is.Not.Null, "nor as a search when it is asked for");
+            Assert.That(Export(new TransferExportSelection { Pushover = true }).Failure!.Problem, Is.EqualTo(TransferProblem.ExportFileMissing), "nor as Pushover's settings");
         }
 
         [Test]
@@ -265,7 +231,8 @@ namespace CampertronUnitTests.function.Transfer
                 (TransferEntryKind.SecretNtfyToken, TokenCanary),
                 (TransferEntryKind.SecretNtfyTopic, TopicCanary)
             }));
-            foreach (TransferSecretKind Only in Enum.GetValues<TransferSecretKind>())
+            // (Pushover's two: TransferExportTests.FormatTwo.cs)
+            foreach (TransferSecretKind Only in Enum.GetValues<TransferSecretKind>().Where(S => TransferFormat.CredentialOf(S) == null))
             {
                 var Selection = Everything(Password: Only == TransferSecretKind.SmtpPassword, Token: Only == TransferSecretKind.NtfyToken, Topic: Only == TransferSecretKind.NtfyTopic);
                 TransferPackage One = ReadBack(Export(Selection, PassphraseCanary), PassphraseCanary);
@@ -353,6 +320,7 @@ namespace CampertronUnitTests.function.Transfer
         {
             Write("Email.yaml", "smtpServer: mail.example.com\nsmtpPassword: ''\n");
             Write("Ntfy.yaml", "enabled: false\n");
+            Write("Pushover.yaml", "enabled: false\nappToken: ''\n");
             Freeze();
             TransferExportOffer Offer = TransferExport.Offer(Folder);
             foreach (TransferSecretKind Secret in Enum.GetValues<TransferSecretKind>())

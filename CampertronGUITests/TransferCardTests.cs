@@ -34,7 +34,7 @@ namespace CampertronGUITests
     // beside the settings folder, never into it. Every scenario carries canaries (the settings folder's plain-text SMTP password,
     // an ntfy topic, a passphrase) and searches the window for them. Recreation.gov, email and ntfy are the monitoring tests'
     // in-memory stand-ins (DesktopMonitoringTestBase): nothing reaches the network, and nothing may start a search or a send.
-    public class TransferCardTests : DesktopMonitoringTestBase
+    public partial class TransferCardTests : DesktopMonitoringTestBase
     {
         private const string Topic = "cnryTopic18desktop";
         private const string Passphrase = "cnry-passphrase-18-desktop";

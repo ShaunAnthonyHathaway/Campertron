@@ -17,6 +17,9 @@ namespace CampertronUnitTests.function.Transfer
         internal const string SmtpCanary = "CANARY-smtp-3f9a1c7e5b2d4086";
         internal const string TokenCanary = "CANARY-token-8e2b6d0a4c1f9375";
         internal const string TopicCanary = "campertron-canarytopic7q2w9e4r";
+        // in Pushover's form of both credentials (30 letters and digits)
+        internal const string PushoverTokenCanary = "CANARYpushovertoken7c1e5b2d40a";
+        internal const string PushoverUserCanary = "CANARYpushoveruser93f9a1c7e5b2";
         internal const string PassphraseCanary = "CANARY-passphrase-5d8c1a6f";
         internal const string ExportedBy = "0.4.0";
 
@@ -59,7 +62,7 @@ namespace CampertronUnitTests.function.Transfer
             Err.Dispose();
         }
 
-        internal static readonly string[] Canaries = { SmtpCanary, TokenCanary, TopicCanary, PassphraseCanary };
+        internal static readonly string[] Canaries = { SmtpCanary, TokenCanary, TopicCanary, PushoverTokenCanary, PushoverUserCanary, PassphraseCanary };
 
         internal static void AssertNoCanary(string What, params string[] Texts)
         {
@@ -93,9 +96,22 @@ namespace CampertronUnitTests.function.Transfer
         internal static (TransferEntryKind, string, string) Email(string Text = "smtpServer: mail.example.com\nsmtpPort: 587\n") => (TransferEntryKind.Email, "Email.yaml", Text);
         internal static (TransferEntryKind, string, string) Ntfy(string Text = "enabled: true\nserver: https://ntfy.example.com\n") => (TransferEntryKind.Ntfy, "Ntfy.yaml", Text);
         internal static (TransferEntryKind, string, string) Search(string Name, string Text = "displayName: Trip\ncampgroundID: '232447'\n") => (TransferEntryKind.Search, Name, Text);
+        internal static (TransferEntryKind, string, string) Pushover(string Text = "enabled: true\n") => (TransferEntryKind.Pushover, "Pushover.yaml", Text);
         internal static (TransferEntryKind, string, string) SmtpSecret(string Value = SmtpCanary) => (TransferEntryKind.SecretSmtpPassword, "smtpPassword", Value);
         internal static (TransferEntryKind, string, string) TokenSecret(string Value = TokenCanary) => (TransferEntryKind.SecretNtfyToken, "ntfyToken", Value);
         internal static (TransferEntryKind, string, string) TopicSecret(string Value = TopicCanary) => (TransferEntryKind.SecretNtfyTopic, "ntfyTopic", Value);
+
+        internal static (TransferEntryKind, string, string) PushoverTokenSecret(string Value = PushoverTokenCanary) => (TransferEntryKind.SecretPushoverToken, "pushoverToken", Value);
+        internal static (TransferEntryKind, string, string) PushoverUserSecret(string Value = PushoverUserCanary) => (TransferEntryKind.SecretPushoverUser, "pushoverUser", Value);
+
+        // a format 1 package written by the test itself, as an earlier version of Campertron wrote it, whatever it holds
+        internal static TransferPackage FormatOne(params (string Kind, string Name, string Text)[] Entries)
+        {
+            TransferReadResult Result = Read(Bytes(PlainJson(PayloadJson(Entries))));
+            Assert.That(Result.Failure, Is.Null, "the test's format 1 package was refused");
+            Assert.That(Result.Package!.FormatVersion, Is.EqualTo(1));
+            return Result.Package;
+        }
 
         internal static byte[] Plain(TransferPackage Package_)
         {
@@ -134,7 +150,7 @@ namespace CampertronUnitTests.function.Transfer
             return Bytes(Text_.Replace(From, To, StringComparison.Ordinal));
         }
 
-        // ---- an independent second writer of format 1, from the design's text (the oracle) ----
+        // ---- an independent second writer of the formats, from the design's text (the oracle) ----
 
         internal static string Sha(string Text_) => System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Text_)));
 
@@ -158,10 +174,10 @@ namespace CampertronUnitTests.function.Transfer
         }
 
         // a payload object; Manifest null for the entries' own
-        internal static string PayloadJson(IEnumerable<(string Kind, string Name, string Text)> Entries, string? Manifest = null, string Extra = "")
+        internal static string PayloadJson(IEnumerable<(string Kind, string Name, string Text)> Entries, string? Manifest = null, string Extra = "", int Version = 1)
         {
             var List = Entries.ToList();
-            string ManifestValue = Manifest ?? ManifestOf(1, List.Select(E => (E.Kind, E.Name, Sha(E.Text))));
+            string ManifestValue = Manifest ?? ManifestOf(Version, List.Select(E => (E.Kind, E.Name, Sha(E.Text))));
             return "{" + Q("entries") + ":[" + string.Join(",", List.Select(E => EntryJson(E.Kind, E.Name, E.Text))) + "]," + Q("manifestSha256") + ":" + Q(ManifestValue) + Extra + "}";
         }
 

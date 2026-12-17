@@ -215,7 +215,7 @@ namespace CampertronWeb.Pages
                 Choices.Choose(Name, Searches.Contains(Name));
             }
             string? Note = null;
-            foreach (TransferSecretKind Secret in TransferExportChoices.Secrets)
+            foreach (TransferSecretKind Secret in Choices.SecretsListed)
             {
                 Note ??= Choices.Choose(Secret, Secrets.Contains(Secret.ToString()))?.Message;
             }

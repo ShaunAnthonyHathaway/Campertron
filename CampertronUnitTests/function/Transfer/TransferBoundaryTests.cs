@@ -49,7 +49,15 @@ namespace CampertronUnitTests.function.Transfer
             "CampertronLibrary.function.Base.SecretFile::Read", "CampertronLibrary.function.Base.SecretFile::FromBytes", "CampertronLibrary.function.Base.SecretFileCheck::Locate",
             "CampertronLibrary.function.Base.SmtpPassword::SelectedSource", "CampertronLibrary.function.Base.SmtpPassword::ReadFile",
             "CampertronLibrary.function.Base.SmtpPasswordResult::get_Succeeded", "CampertronLibrary.function.Base.SmtpPasswordResult::get_Password", "CampertronLibrary.function.Base.SmtpPasswordResult::get_Problem",
-            "CampertronLibrary.function.Base.NtfyToken::SelectedSource", "CampertronLibrary.function.Base.NtfyToken::IsValidToken"
+            "CampertronLibrary.function.Base.NtfyToken::SelectedSource", "CampertronLibrary.function.Base.NtfyToken::IsValidToken",
+            // v0.7.1's PR 5: Pushover's settings, told from a search of their name by the one reader of that; its credentials by their
+            // source, text and form, never by a resolver (below), which could read a variable's value
+            "CampertronLibrary.function.Base.ConfigFiles::IsSearchText", "CampertronLibrary.function.Base.ConfigFiles::PushoverNameIsTaken", "CampertronLibrary.function.Base.Yaml::TopLevelKeys",
+            "CampertronLibrary.function.Base.PushoverCredentials::All", "CampertronLibrary.function.Base.PushoverCredentials::Key", "CampertronLibrary.function.Base.PushoverCredentials::FileKey",
+            "CampertronLibrary.function.Base.PushoverCredentials::Variable", "CampertronLibrary.function.Base.PushoverCredentials::Words", "CampertronLibrary.function.Base.PushoverCredentials::Plain",
+            "CampertronLibrary.function.Base.PushoverCredentials::FilePath", "CampertronLibrary.function.Base.PushoverCredentials::SelectedSource", "CampertronLibrary.function.Base.PushoverCredentials::IsValid",
+            "CampertronLibrary.function.Base.PushoverCredential::PushoverCredential", "CampertronLibrary.function.Base.PushoverCredentialSource::PushoverCredentialSource",
+            "CampertronLibrary.function.Base.Notifications::Listed"
         };
 
         [Test]
@@ -87,7 +95,7 @@ namespace CampertronUnitTests.function.Transfer
                 .ToList();
             Assert.That(Base.Except(LibraryAllowed), Is.Empty, "a library member the core may not use (a writer, a resolver of a secret or of a settings folder)");
             // the settings models' getters only: the core changes a copy of a model by reflection, never writes one
-            Assert.That(Members.Where(M => Regex.IsMatch(M, @"^(GeneralConfig|EmailConfig|NtfyConfig|CampertronConfig)::(?!get_)")), Is.Empty);
+            Assert.That(Members.Where(M => Regex.IsMatch(M, @"^(GeneralConfig|EmailConfig|NtfyConfig|PushoverConfig|CampertronConfig)::(?!get_)")), Is.Empty);
         }
 
         [Test]
@@ -99,7 +107,8 @@ namespace CampertronUnitTests.function.Transfer
                 "System.Environment::", "System.Console::", "CampertronLibrary.function.Base.ConsoleUi", "System.Diagnostics.", "System.IO.Compression.", "System.Formats.Tar.",
                 "System.Net.", "System.Text.Json.JsonSerializer", "System.Text.Json.JsonDocument", "System.Text.Json.Nodes.",
                 "SmtpPassword::Resolve", "SmtpPassword::ResolveOnce", "SmtpPassword::ForSending", "SmtpPassword::FromEnvironment", "SmtpPassword::KnownSecrets", "SmtpPassword::VariableIsSet",
-                "NtfyToken::Resolve", "NtfyToken::ResolveOnce", "NtfyToken::ForPublishing", "NtfyToken::FromEnvironment", "NtfyToken::KnownSecrets", "NtfyToken::VariableIsSet", "::get_GetEnvironment"
+                "NtfyToken::Resolve", "NtfyToken::ResolveOnce", "NtfyToken::ForPublishing", "NtfyToken::FromEnvironment", "NtfyToken::KnownSecrets", "NtfyToken::VariableIsSet", "::get_GetEnvironment",
+                "PushoverCredentials::Resolve", "PushoverCredentials::ResolveOnce", "PushoverCredentials::ForSending", "PushoverCredentials::KnownSecrets", "PushoverCredentials::VariableIsSet", "PushoverCredentialResult::"
             };
             foreach (string Prefix in Forbidden)
             {

@@ -104,8 +104,8 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Preview.Refusals.Select(R => (R.Problem, R.Name)), Is.EqualTo(new[] { (TransferImportProblem.PackageFileUnloadable, (string?)"General.yaml") }), "an unknown key is never dropped");
         }
 
-        // v0.7.1's settings that format 1 does not carry (PR 3): Campertron until v0.7.0 refuses a package that has one, as one
-        // it can't read, and so does this version; its own packages never have one (TransferExportTests)
+        // v0.7.1's settings that format 1 does not carry: Campertron until v0.7.0 refuses a package that has one, as one it can't
+        // read, and so does this version, which writes them as format 2 only (TransferExportTests.FormatTwo.cs)
         [TestCase("General.yaml", "outputTo: Notifications\nrefreshRidbDataDayInterval: 30\nautoRefresh: false\n")]
         [TestCase("Email.yaml", PackageEmail + "enabled: true\n")]
         [TestCase("Email.yaml", PackageEmail + "enabled: false\n")]
@@ -113,7 +113,7 @@ namespace CampertronUnitTests.function.Transfer
         {
             Receiver();
             Dictionary<string, string> Before = Snapshot();
-            TransferPreview Preview = PreviewOf(ImportPackage(Name == "General.yaml" ? General(Text) : Email(Text), Search("Trip.yaml", PackageSearch)));
+            TransferPreview Preview = PreviewOf(FormatOne((Name == "General.yaml" ? "general" : "email", Name, Text), ("search", "Trip.yaml", PackageSearch)));
             Assert.That(Preview.Refusals.Select(R => (R.Problem, R.Name)), Is.EqualTo(new[] { (TransferImportProblem.PackageFileUnloadable, (string?)Name) }));
             Assert.That(Preview.CanApply, Is.False);
             Assert.That(Snapshot(), Is.EqualTo(Before));

@@ -156,7 +156,7 @@ Each credential comes from the first of these you set up. If Campertron can't us
 
 ### Known limitations
 
-- **Export, Import and Beam can't carry these settings yet.** An export never offers `Pushover.yaml`, and refuses a `General.yaml` with `outputTo: Notifications` and an `Email.yaml` that has `enabled`. Set them up on the other computer.
+- **Export, Import and Beam** carry these settings only to a Campertron that has them too: an older one refuses them and changes nothing, and each screen says so before you export or send. The two credentials go along only if you choose them, encrypted; one that is set only as an environment variable never does.
 - **The guided setup** sets up email or ntfy only.
 - **A search file named `Pushover.yaml`** stays a search and works as before, but Pushover can't be set up until you rename it.
 - Messages have Pushover's normal priority, and a message that fails isn't sent again by itself. Openings that no provider delivered are reported again at the next start.

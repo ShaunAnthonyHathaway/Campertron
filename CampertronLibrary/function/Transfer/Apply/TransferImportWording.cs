@@ -13,6 +13,8 @@ namespace CampertronLibrary.function.Transfer.Apply
         ReceiverUnreadable,
         ReceiverUnloadable,
         ReceiverNotReplaceable,
+        // Pushover's settings for a computer whose Pushover.yaml is a search file (v0.7.1's PR 5)
+        ReceiverIsSearch,
         PackageFileUnloadable,
         PackageFileRefused,
         PackageFileNotEditable,
@@ -66,11 +68,12 @@ namespace CampertronLibrary.function.Transfer.Apply
             TransferImportProblem.ReceiverUnreadable => $"{Name} on this computer can't be read (or is not a file Campertron replaces), so the import can't replace it.",
             TransferImportProblem.ReceiverUnloadable => $"{Name} on this computer has settings Campertron can't read, so the import can't replace it. Fix or remove it first.",
             TransferImportProblem.ReceiverNotReplaceable => $"{Name} on this computer can't be replaced by the import.",
+            TransferImportProblem.ReceiverIsSearch => $"{Name} on this computer is a search file, so Pushover's settings can't be imported: the import never writes over a search file with them. Leave {Name} out of the import, or rename the search file first.",
             TransferImportProblem.PackageFileUnloadable => $"{Name} in this settings package has settings Campertron can't read, so it can't be imported.",
             TransferImportProblem.PackageFileRefused => $"{Name} can't be imported as it would be: {Detail}",
             TransferImportProblem.PackageFileNotEditable => $"Campertron can't put this computer's own settings into {Name} without changing the rest of it, so it can't be imported.",
             TransferImportProblem.PackageFileHoldsSecret => $"{Name} in this settings package holds a password, token or topic outside its setting (for example in a comment), so it can't be imported.",
-            TransferImportProblem.BackupNotSecretFree => $"Campertron can't keep a backup of {Name} without its password or topic, so the import can't replace it.",
+            TransferImportProblem.BackupNotSecretFree => $"Campertron can't keep a backup of {Name} without its {(Name == ConfigFiles.PushoverFileName ? "credentials" : "password or topic")}, so the import can't replace it.",
             _ => throw new ArgumentException("Not a preview's problem.", nameof(Problem))
         }, Name);
 
@@ -99,10 +102,10 @@ namespace CampertronLibrary.function.Transfer.Apply
             "The import failed, and not everything could be put back. "
             + (Restored.Count > 0 ? "As before: " + string.Join(", ", Restored) + ". " : string.Empty)
             + "Not restored: " + string.Join(", ", NotRestored) + ". "
-            + "The backup in the settings folder (" + TransferBackupSet.FolderName + ") holds the earlier settings without their passwords and topic, so enter them again if you restore a file from it. Campertron does nothing more about it by itself.");
+            + "The backup in the settings folder (" + TransferBackupSet.FolderName + ") holds the earlier settings without their passwords, topic and Pushover credentials, so enter them again if you restore a file from it. Campertron does nothing more about it by itself.");
 
         // a new secret file's logical name in a result: its secret's kind, never its file name or path
-        internal static string SecretFileWords(TransferSecretKind Secret) => Secret == TransferSecretKind.SmtpPassword ? "the new file for the SMTP password" : "the new file for ntfy's access token";
+        internal static string SecretFileWords(TransferSecretKind Secret) => "the new file for " + TransferWording.SecretWords(Secret);
 
         internal const string CleanupWarning = "An earlier secret file of Campertron's was left in the settings folder, because Campertron could not prove that nothing needs it any more; the import itself was applied.";
 
@@ -129,6 +132,7 @@ namespace CampertronLibrary.function.Transfer.Apply
         {
             TransferSecretKind.SmtpPassword => "The SMTP password will be imported into a new file of Campertron's that only you can read, and Email.yaml will name it as the SMTP password file; no plain-text password is written into Email.yaml.",
             TransferSecretKind.NtfyToken => "ntfy's access token will be imported into a new file of Campertron's that only you can read, and Ntfy.yaml will name it as the access token file.",
+            TransferSecretKind.PushoverToken or TransferSecretKind.PushoverUser => $"{Capitalized(TransferWording.SecretWords(Secret))} will be imported into a new file of Campertron's that only you can read, and Pushover.yaml will name it as the {PushoverCredentials.Noun(TransferFormat.CredentialOf(Secret)!.Value)} file; it is not written into Pushover.yaml.",
             _ => "ntfy's topic will be imported into Ntfy.yaml, which only you can read."
         };
 
@@ -138,9 +142,15 @@ namespace CampertronLibrary.function.Transfer.Apply
 
         internal static string SourceBefore(TransferImportSecretSource Source, TransferSecretKind Secret) => Source switch
         {
-            TransferImportSecretSource.File => Secret == TransferSecretKind.SmtpPassword ? "the password file set before" : "the token file set before",
-            TransferImportSecretSource.VariableOrPlainText => "Email.yaml's plain-text password (or " + SmtpPassword.EnvironmentVariable + ", where it is set)",
-            TransferImportSecretSource.VariableOrNone => (Secret == TransferSecretKind.SmtpPassword ? SmtpPassword.EnvironmentVariable : NtfyToken.EnvironmentVariable) + ", where it is set",
+            TransferImportSecretSource.File => Secret switch
+            {
+                TransferSecretKind.SmtpPassword => "the password file set before",
+                TransferSecretKind.PushoverUser => "the user key file set before",
+                _ => "the token file set before"
+            },
+            TransferImportSecretSource.VariableOrPlainText => (Secret == TransferSecretKind.SmtpPassword ? "Email.yaml's plain-text password" : "the one stored in Pushover.yaml")
+                + " (or " + TransferWording.VariableOf(Secret) + ", where it is set)",
+            TransferImportSecretSource.VariableOrNone => TransferWording.VariableOf(Secret) + ", where it is set",
             _ => "Ntfy.yaml's topic"
         };
 
@@ -149,10 +159,11 @@ namespace CampertronLibrary.function.Transfer.Apply
         internal static string SecretNotImported(TransferSecretKind Secret, TransferImportSecretDecision Decision) => Capitalized(TransferWording.SecretWords(Secret)) + Decision switch
         {
             TransferImportSecretDecision.LeftOut => " is left out of the import, as chosen; this computer's own stays as it is.",
-            TransferImportSecretDecision.FileLeftOut => $" is not imported, because {(Secret == TransferSecretKind.SmtpPassword ? ConfigFiles.EmailFileName : ConfigFiles.NtfyFileName)} is left out of the import.",
+            TransferImportSecretDecision.FileLeftOut => $" is not imported, because {TransferWording.FileOf(Secret)} is left out of the import.",
             TransferImportSecretDecision.RefusedReadableByOthers => " is not imported: other users of this computer could read Ntfy.yaml. This computer's own topic stays as it is.",
             TransferImportSecretDecision.RefusedUnusable => Secret == TransferSecretKind.NtfyTopic
                 ? " is not imported: it is not a topic ntfy accepts. This computer's own topic stays as it is."
+                : TransferFormat.CredentialOf(Secret) != null ? $" is not imported: it is not {TransferWording.CredentialForm}. This computer's own setting stays as it is."
                 : " is not imported: it holds characters a token can't have. This computer's own setting stays as it is.",
             _ => " is not imported."
         };
@@ -162,6 +173,14 @@ namespace CampertronLibrary.function.Transfer.Apply
         internal static string OutputToResult(OutputType Output) => OutputTypes.IsMonitoring(Output)
             ? $"Output will be {Output}. With it, CampertronConsole --monitor, --classic or started without a terminal, a container that starts it so, and the web UI at its start monitor by themselves; the desktop app and the interactive console monitor only after you select Start."
             : $"Output will be {Output}. With it, no start of Campertron monitors.";
+
+        // a provider that the import turns on or off here (a format 2 package's file), and whether the resulting Output uses it
+        internal static string ProviderTurned(string File, string Provider, bool On, bool Used) =>
+            $"{File} turns {Provider} {(On ? "on" : "off")} for this computer." + (Used ? string.Empty : " Only Output Notifications looks at that.");
+
+        // the providers of this computer that Output Notifications sends with after the import
+        internal static string ProvidersUsed(IReadOnlyList<string> Providers) =>
+            "With Output Notifications, the monitoring of this computer then sends with " + TransferWording.Listed(Providers) + ".";
 
         internal static string OutputToExcluded(OutputType Package, OutputType Kept, IEnumerable<ConfigDiagnostic> Findings) =>
             $"Output's change to {Package} can't be applied, because the monitoring would refuse to start with it: {Findings_(Findings)} The rest of this settings package can be imported, and Output stays {Kept}.";
@@ -178,7 +197,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             "The web UI decides at its own start whether it monitors, so a changed Output takes effect when it next starts."
         };
 
-        internal const string BackupWords = "Before anything is written, Campertron keeps a backup of every file the import replaces, without passwords or topic, in the settings folder (" + TransferBackupSet.FolderName + "); nothing reads it.";
+        internal const string BackupWords = "Before anything is written, Campertron keeps a backup of every file the import replaces, without passwords, topic or Pushover credentials, in the settings folder (" + TransferBackupSet.FolderName + "); nothing reads it.";
 
         internal static string Validation(ConfigDiagnostic Finding) => Finding.FileName + ": " + Finding.Message;
 

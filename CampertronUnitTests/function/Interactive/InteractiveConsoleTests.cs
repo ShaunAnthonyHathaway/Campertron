@@ -312,7 +312,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Help, Does.Contain("starts where the saved files say, so you can leave at any time and come back later"));
             Assert.That(Help, Does.Contain("It never starts the monitoring by itself: at the end it offers Start the monitoring."));
             Assert.That(Help, Does.Contain("Export and Import: Export writes the saved settings files and the search files you choose into one settings package file"), "phase 17's Export and Import (D136)");
-            Assert.That(Help, Does.Contain("Secrets (the SMTP password, ntfy's access token and ntfy's topic) are left out unless you include each one"));
+            Assert.That(Help, Does.Contain("Secrets (the SMTP password, ntfy's access token, ntfy's topic, and Pushover's application token and user key) are left out unless you include each one"));
             //D166: --monitor, the unattended monitoring alone, is named as a start (not a capability the console offers)
             Assert.That(Help, Does.Contain("CampertronConsole --monitor starts the unattended monitoring alone, without a menu, where nobody is at a terminal (a container, a scheduled start)."));
             //since phase 17 (D136) Export and Import are offered; Beam stays a later phase's

@@ -119,12 +119,13 @@ namespace CampertronLibrary.function.Interactive.Transfer
                 Prompts.Say(BF.SendSummary(Destination.Address, Destination.Port, Choices.FilesChosenCount));
                 if (Choices.Encrypted)
                 {
-                    Prompts.Say(BF.SendSecrets(TransferExportChoices.Secrets.Where(Choices.IsChosen).Select(TransferWording.SecretWords).ToList()));
+                    Prompts.Say(BF.SendSecrets(Choices.SecretsListed.Where(Choices.IsChosen).Select(TransferWording.SecretWords).ToList()));
                 }
                 else
                 {
                     Prompts.Say(BF.SendNoSecret);
                 }
+                InteractiveTransferExport.SayNeedsNewer(Prompts, Choices);
                 Prompts.Say(BF.DeliveryOnly);
                 Prompts.Say(BF.SendRoles);
                 PromptResult<bool> Go = Prompts.Confirm(BF.SendQuestion, false);

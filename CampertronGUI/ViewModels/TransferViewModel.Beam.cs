@@ -471,7 +471,7 @@ namespace Campertron.ViewModels
             }
         }
         public string BeamSummarySecrets => _Choices != null && _Choices.Encrypted
-            ? BF.SendSecrets(TransferExportChoices.Secrets.Where(_Choices.IsChosen).Select(TransferWording.SecretWords).ToList())
+            ? BF.SendSecrets(_Choices.SecretsListed.Where(_Choices.IsChosen).Select(TransferWording.SecretWords).ToList())
             : BF.SendNoSecret;
 
         private void RaiseSendSummary()
@@ -1080,7 +1080,7 @@ namespace Campertron.ViewModels
                     () => Choices.IsChosen(Kind), Chosen => { Choices.Choose(Kind, Chosen); return null; }, () => true, () => null, ChoicesChanged)),
                 Choices.Searches.Select(Name => new TransferChoice(Visible(Name), Visible(Name), false,
                     () => Choices.IsChosen(Name), Chosen => { Choices.Choose(Name, Chosen); return null; }, () => true, () => null, ChoicesChanged)),
-                TransferExportChoices.Secrets.Select(Secret => new TransferChoice(SecretLabel(Secret), W.SecretName(SecretLabel(Secret)), true,
+                Choices.SecretsListed.Select(Secret => new TransferChoice(SecretLabel(Secret), W.SecretName(SecretLabel(Secret)), true,
                     () => Choices.IsChosen(Secret), Chosen => Choices.Choose(Secret, Chosen)?.Message,
                     () => Choices.IsChosen(Secret) || Choices.SecretNote(Secret) == null,
                     () => Choices.IsChosen(Secret) ? null : Choices.SecretNote(Secret)?.Message, ChoicesChanged)));

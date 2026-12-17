@@ -24,12 +24,13 @@ namespace CampertronLibrary.function.Transfer
 
     // An encrypted package after its structure was read, before its passphrase: what Unlock needs, kept in memory only. Its
     // header values were checked when it was opened, and the result of that check is kept here, hidden: Unlock refuses a
-    // header that is not format 1's in the same sentence as a wrong passphrase and without deriving a key, so neither the
+    // header that is not the format's in the same sentence as a wrong passphrase and without deriving a key, so neither the
     // package nor its answer says which part was wrong (v0.4.0-settings-transfer.md §Integrity and authenticated encryption).
     internal sealed class TransferLockedPackage
     {
-        internal TransferLockedPackage(string ExportedBy, string Salt64, string Nonce64, byte[]? Salt, byte[]? Nonce, byte[]? Ciphertext, byte[]? Tag, bool HeaderPassed)
+        internal TransferLockedPackage(int FormatVersion, string ExportedBy, string Salt64, string Nonce64, byte[]? Salt, byte[]? Nonce, byte[]? Ciphertext, byte[]? Tag, bool HeaderPassed)
         {
+            this.FormatVersion = FormatVersion;
             this.ExportedBy = ExportedBy;
             this.Salt64 = Salt64;
             this.Nonce64 = Nonce64;
@@ -39,6 +40,8 @@ namespace CampertronLibrary.function.Transfer
             this.Tag = Tag;
             this.HeaderPassed = HeaderPassed;
         }
+        // the format the header says, which its associated data binds
+        internal int FormatVersion { get; }
         internal string ExportedBy { get; }
         internal string Salt64 { get; }
         internal string Nonce64 { get; }
@@ -55,7 +58,8 @@ namespace CampertronLibrary.function.Transfer
     // unpacked or written anywhere: everything is built in memory. In the design's order: the length; the bytes within the
     // limit; strict UTF-8 without a byte-order mark; the strict JSON document; the header; for the encrypted form the
     // passphrase, one derivation and the decryption with its tag; the payload's strict JSON; the entry count (while the list
-    // is read); each entry's kind, name and length; each text's SHA-256; the manifest's SHA-256; the secrets' rules. A newer
+    // is read); each entry's kind, name and length; each text's SHA-256; the manifest's SHA-256; the secrets' rules. Format 1 and
+    // format 2 are read by these same steps, each with its own kinds (TransferFormat.KindOf). A newer
     // format is refused as one; nothing is ever read "as far as it can be". Every refusal is a fixed sentence (TransferWording).
     internal static class TransferPackageReader
     {
@@ -180,16 +184,23 @@ namespace CampertronLibrary.function.Transfer
             {
                 return Refused(Claims ? TransferProblem.Damaged : TransferProblem.NotAPackage);
             }
+            int Format;
             switch (ScanVersion(Bytes))
             {
+                case VersionScan.Version1:
+                    Format = TransferFormat.Version;
+                    break;
+                case VersionScan.Version2:
+                    Format = TransferFormat.NotificationsVersion;
+                    break;
                 case VersionScan.Syntax:
                     return Refused(Claims ? TransferProblem.Damaged : TransferProblem.NotAPackage);
                 case VersionScan.None:
                     return Refused(TransferProblem.NotAPackage);
-                case VersionScan.Invalid:
-                    return Refused(TransferProblem.Damaged);
                 case VersionScan.Newer:
                     return Refused(TransferProblem.NewerFormat);
+                default:
+                    return Refused(TransferProblem.Damaged);
             }
             Envelope E;
             try
@@ -211,10 +222,10 @@ namespace CampertronLibrary.function.Transfer
                 {
                     return Refused(TransferProblem.Damaged);
                 }
-                List<TransferEntry>? Entries = TransferPackage.CheckEntries(TransferFormat.Version, E.Entries!, false, E.Manifest, out TransferFailure? Failure);
+                List<TransferEntry>? Entries = TransferPackage.CheckEntries(Format, E.Entries!, false, E.Manifest, out TransferFailure? Failure);
                 return Entries == null
                     ? TransferReadResult.Refused(Failure!)
-                    : TransferReadResult.Read(TransferPackage.FromRead(TransferFormat.Version, E.ExportedBy!, false, Entries));
+                    : TransferReadResult.Read(TransferPackage.FromRead(Format, E.ExportedBy!, false, Entries));
             }
             if (E.Protection == TransferFormat.ProtectionPassphrase && E.Has(EncryptedMembers) && !E.HasAny(PlainOnlyMembers))
             {
@@ -222,13 +233,13 @@ namespace CampertronLibrary.function.Transfer
                 {
                     return Refused(TransferProblem.EncryptionUnavailable);
                 }
-                return TransferReadResult.NeedsPassphrase(Locked(E));
+                return TransferReadResult.NeedsPassphrase(Locked(E, Format));
             }
             return Refused(TransferProblem.Damaged);
         }
 
         // The plaintext of an encrypted package with this passphrase, read and checked like a plain package's payload; one
-        // derivation for each call, none for a passphrase the rules refuse or a header that is not format 1's. A wrong
+        // derivation for each call, none for a passphrase the rules refuse or a header that is not the format's. A wrong
         // passphrase, a changed header, ciphertext or tag all give the same sentence.
         internal static TransferReadResult Unlock(TransferLockedPackage Package, string? Passphrase)
         {
@@ -250,9 +261,9 @@ namespace CampertronLibrary.function.Transfer
                     return Refused(TransferProblem.WrongPassphraseOrChanged);
                 }
                 Key = TransferCrypto.DeriveKey(Secret, Package.Salt!);
-                // the values read: exportedBy, the salt and the nonce as their texts, and the version and iteration count,
-                // which the header's check required to be exactly format 1's (1 and 600000)
-                byte[] Associated = TransferCrypto.AssociatedData(TransferFormat.Version, Package.ExportedBy, TransferFormat.Iterations, Package.Salt64, Package.Nonce64);
+                // the values read: the version, exportedBy, the salt and the nonce as their texts, and the iteration count,
+                // which the header's check required to be exactly the formats' (600000)
+                byte[] Associated = TransferCrypto.AssociatedData(Package.FormatVersion, Package.ExportedBy, TransferFormat.Iterations, Package.Salt64, Package.Nonce64);
                 Plaintext = TransferCrypto.Open(Key, Package.Nonce!, Package.Ciphertext!, Package.Tag!, Associated);
                 if (Plaintext == null)
                 {
@@ -281,10 +292,10 @@ namespace CampertronLibrary.function.Transfer
                 {
                     return Refused(TransferProblem.Damaged);
                 }
-                List<TransferEntry>? Entries = TransferPackage.CheckEntries(TransferFormat.Version, Payload.Raw, true, Payload.Manifest, out TransferFailure? Failure);
+                List<TransferEntry>? Entries = TransferPackage.CheckEntries(Package.FormatVersion, Payload.Raw, true, Payload.Manifest, out TransferFailure? Failure);
                 return Entries == null
                     ? TransferReadResult.Refused(Failure!)
-                    : TransferReadResult.Read(TransferPackage.FromRead(TransferFormat.Version, Package.ExportedBy, true, Entries));
+                    : TransferReadResult.Read(TransferPackage.FromRead(Package.FormatVersion, Package.ExportedBy, true, Entries));
             }
             finally
             {
@@ -305,7 +316,7 @@ namespace CampertronLibrary.function.Transfer
         // the encrypted header's values (§Header fields), all checked before Unlock may derive a key: exportedBy, the KDF's name
         // and iteration count, the cipher's name, the salt (16 bytes), the nonce (12), the tag (16) and the ciphertext, each
         // strict base64. The result is kept hidden in the locked package
-        private static TransferLockedPackage Locked(Envelope E)
+        private static TransferLockedPackage Locked(Envelope E, int Format)
         {
             byte[]? Salt = TransferFormat.FromBase64Strict(E.Salt, TransferFormat.SaltBytes);
             byte[]? Nonce = TransferFormat.FromBase64Strict(E.Nonce, TransferFormat.NonceBytes);
@@ -320,8 +331,8 @@ namespace CampertronLibrary.function.Transfer
                 && Tag != null && Tag.Length == TransferFormat.TagBytes
                 && Ciphertext != null && Ciphertext.Length > 0;
             return Passed
-                ? new TransferLockedPackage(E.ExportedBy!, E.Salt!, E.Nonce!, Salt, Nonce, Ciphertext, Tag, true)
-                : new TransferLockedPackage(string.Empty, string.Empty, string.Empty, null, null, null, null, false);
+                ? new TransferLockedPackage(Format, E.ExportedBy!, E.Salt!, E.Nonce!, Salt, Nonce, Ciphertext, Tag, true)
+                : new TransferLockedPackage(Format, string.Empty, string.Empty, string.Empty, null, null, null, null, false);
         }
 
         // whether the bytes look like a package Campertron wrote (an object whose text names the format's member): a refusal
@@ -342,6 +353,7 @@ namespace CampertronLibrary.function.Transfer
         private enum VersionScan
         {
             Version1,
+            Version2,
             Newer,
             None,
             Invalid,
@@ -403,10 +415,15 @@ namespace CampertronLibrary.function.Transfer
             {
                 return VersionScan.Invalid;
             }
-            return Digits.Length == 1 && Digits[0] == (byte)'1' ? VersionScan.Version1 : VersionScan.Newer;
+            return Digits.Length != 1 ? VersionScan.Newer : Digits[0] switch
+            {
+                (byte)'1' => VersionScan.Version1,
+                (byte)'2' => VersionScan.Version2,
+                _ => VersionScan.Newer
+            };
         }
 
-        // ---- format 1's strict document ----
+        // ---- the strict document, the same in both formats ----
 
         private const string Version = TransferFormat.VersionMember;
         private const string Protection = TransferFormat.ProtectionMember;
@@ -498,7 +515,7 @@ namespace CampertronLibrary.function.Transfer
                         break;
                     case TransferFormat.IterationsMember:
                         Next(ref R, JsonTokenType.Number);
-                        // the number exactly as written: format 1 has one value for it, compared as text (no conversion)
+                        // the number exactly as written: the formats have one value for it, compared as text (no conversion)
                         E.Iterations = R.HasValueSequence ? null : TransferFormat.StrictUtf8.GetString(R.ValueSpan);
                         break;
                     case TransferFormat.SaltMember:

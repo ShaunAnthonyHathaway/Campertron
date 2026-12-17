@@ -5,32 +5,49 @@ using CampertronLibrary.function.Base;
 namespace CampertronLibrary.function.Transfer
 {
     // The kinds of a settings-transfer package's entries (D132; v0.4.0-settings-transfer.md §Entry kinds): an allow-list.
-    // An entry of any other kind makes the whole package refused, never skipped.
+    // An entry of any other kind makes the whole package refused, never skipped. The values' order is the writer's; Pushover
+    // and its two secrets are format 2's (v0.7.1's PR 5), so format 1's kinds keep their order.
     internal enum TransferEntryKind
     {
         General,
         Email,
         Ntfy,
+        Pushover,
         Search,
         SecretSmtpPassword,
         SecretNtfyToken,
-        SecretNtfyTopic
+        SecretNtfyTopic,
+        SecretPushoverToken,
+        SecretPushoverUser
     }
 
-    // The three secrets a transfer can carry, each only after its own opt-in (D132 points 1 and 6; §Secret classification)
+    // The secrets a transfer can carry, each only after its own opt-in (D132 points 1 and 6; §Secret classification)
     internal enum TransferSecretKind
     {
         SmtpPassword,
         NtfyToken,
-        NtfyTopic
+        NtfyTopic,
+        PushoverToken,
+        PushoverUser
     }
 
-    // Format 1 of the settings-transfer package (v0.4.0's phase 16a; D132; v0.4.0-settings-transfer.md, the design that is the
+    // The formats of the settings-transfer package (v0.4.0's phase 16a; D132; v0.4.0-settings-transfer.md, the design that is the
     // authority for every name and number here). One UTF-8 JSON document, never compressed and never an archive, of a header
     // and entries; names, never paths. The limits are the reader's policy, not the format (§Format versioning).
+    //  - Format 1 is v0.4.0's, unchanged: its kinds, its bytes, its reader.
+    //  - Format 2 (v0.7.1's PR 5, D205) is format 1 with the notification settings v0.7.1 added: Pushover.yaml and its two
+    //    secrets as kinds, the Output Notifications in General.yaml and email's own switch in Email.yaml. The envelope, the
+    //    members, the limits, the order of the checks and the cryptography are format 1's.
+    // A package is written as format 1 unless something in it needs format 2 (VersionFor), so a Campertron from v0.4.0 to
+    // v0.7.0 still reads every package it can understand, and refuses any other as a newer version's.
     internal static class TransferFormat
     {
         internal const int Version = 1;
+        internal const int NotificationsVersion = 2;
+        // the newest format this Campertron reads and writes
+        internal const int NewestVersion = NotificationsVersion;
+        // the Campertron that reads format 2: what the one who receives such a package needs
+        internal const string NotificationsVersionNeeds = "0.7.1";
 
         // the document's members, in the writer's order (§Plain envelope, §Encrypted envelope)
         internal const string VersionMember = "campertronSettingsPackage";
@@ -81,22 +98,30 @@ namespace CampertronLibrary.function.Transfer
             (TransferEntryKind.General, "general"),
             (TransferEntryKind.Email, "email"),
             (TransferEntryKind.Ntfy, "ntfy"),
+            (TransferEntryKind.Pushover, "pushover"),
             (TransferEntryKind.Search, "search"),
             (TransferEntryKind.SecretSmtpPassword, "secret-smtp-password"),
             (TransferEntryKind.SecretNtfyToken, "secret-ntfy-token"),
-            (TransferEntryKind.SecretNtfyTopic, "secret-ntfy-topic")
+            (TransferEntryKind.SecretNtfyTopic, "secret-ntfy-topic"),
+            (TransferEntryKind.SecretPushoverToken, "secret-pushover-token"),
+            (TransferEntryKind.SecretPushoverUser, "secret-pushover-user")
         };
+
+        // the format that introduced a kind: a package of an older format with it is refused as one with an unknown kind,
+        // which is what that format's own readers say
+        internal static int VersionOf(TransferEntryKind Kind) =>
+            Kind is TransferEntryKind.Pushover or TransferEntryKind.SecretPushoverToken or TransferEntryKind.SecretPushoverUser ? NotificationsVersion : Version;
 
         internal static string KindText(TransferEntryKind Kind) => Kinds.First(K => K.Kind == Kind).Text;
 
-        // the kind of a text, compared exactly; null for any other text
-        internal static TransferEntryKind? KindOf(string Text)
+        // the kind of a text in a format, compared exactly; null for any other text
+        internal static TransferEntryKind? KindOf(string Text, int FormatVersion = NewestVersion)
         {
             foreach ((TransferEntryKind Kind, string KindText_) in Kinds)
             {
                 if (string.Equals(KindText_, Text, StringComparison.Ordinal))
                 {
-                    return Kind;
+                    return VersionOf(Kind) <= FormatVersion ? Kind : null;
                 }
             }
             return null;
@@ -108,24 +133,32 @@ namespace CampertronLibrary.function.Transfer
             TransferEntryKind.General => ConfigFiles.GeneralFileName,
             TransferEntryKind.Email => ConfigFiles.EmailFileName,
             TransferEntryKind.Ntfy => ConfigFiles.NtfyFileName,
+            TransferEntryKind.Pushover => ConfigFiles.PushoverFileName,
             TransferEntryKind.SecretSmtpPassword => "smtpPassword",
             TransferEntryKind.SecretNtfyToken => "ntfyToken",
             TransferEntryKind.SecretNtfyTopic => "ntfyTopic",
+            TransferEntryKind.SecretPushoverToken => "pushoverToken",
+            TransferEntryKind.SecretPushoverUser => "pushoverUser",
             _ => null
         };
 
         internal const string EmailEnabledKey = "enabled";
 
-        // What v0.7.1 added to a settings file that format 1 does not carry, in words (null: nothing): the Output Notifications
-        // and email's own switch. Campertron until v0.7.0 refuses a file that has one, and format 1 stays as it is, so an
-        // export says it instead of making such a package, and an import refuses a package that has one. The format that
-        // carries them and Pushover.yaml is v0.7.1's PR 5 (v0.7.1-plan.md)
+        // What v0.7.1 added that format 1 does not carry, in words (null: nothing): Pushover's settings, the Output
+        // Notifications and email's own switch, on or off. Campertron until v0.7.0 refuses a file that has one. The one place
+        // that decides a package's format (VersionFor), what an interface says about it beforehand, and why an import refuses
+        // a format 1 package that has one
         internal static string? NotInFormatOne(TransferEntryKind Kind, string Text) => Kind switch
         {
             TransferEntryKind.General => Output(Text) == OutputType.Notifications ? "the Output Notifications" : null,
-            TransferEntryKind.Email => YamlDocument.Analyze(Text).Properties.Any(P => P.Key == EmailEnabledKey) ? "email's own Enabled setting" : null,
+            TransferEntryKind.Email => Yaml.TopLevelKeys(Text, out _).Contains(EmailEnabledKey) ? "email's own Enabled setting" : null,
+            TransferEntryKind.Pushover => "Pushover's settings",
             _ => null
         };
+
+        // the format a package of these entries is written as: format 1 unless one of them needs format 2
+        internal static int VersionFor(IEnumerable<(TransferEntryKind Kind, string Text)> Entries) =>
+            Entries.Any(E => VersionOf(E.Kind) > Version || NotInFormatOne(E.Kind, E.Text) != null) ? NotificationsVersion : Version;
 
         // General.yaml's outputTo as the loader reads it; null when the loader refuses the text (its caller says that)
         private static OutputType? Output(string Text)
@@ -141,15 +174,31 @@ namespace CampertronLibrary.function.Transfer
         }
 
         internal static bool IsSecret(TransferEntryKind Kind) =>
-            Kind == TransferEntryKind.SecretSmtpPassword || Kind == TransferEntryKind.SecretNtfyToken || Kind == TransferEntryKind.SecretNtfyTopic;
+            Kind is TransferEntryKind.SecretSmtpPassword or TransferEntryKind.SecretNtfyToken or TransferEntryKind.SecretNtfyTopic
+                or TransferEntryKind.SecretPushoverToken or TransferEntryKind.SecretPushoverUser;
 
         // the settings file a secret belongs to, which must be in the same package
-        internal static TransferEntryKind OwnerOf(TransferSecretKind Secret) => Secret == TransferSecretKind.SmtpPassword ? TransferEntryKind.Email : TransferEntryKind.Ntfy;
+        internal static TransferEntryKind OwnerOf(TransferSecretKind Secret) => Secret switch
+        {
+            TransferSecretKind.SmtpPassword => TransferEntryKind.Email,
+            TransferSecretKind.PushoverToken or TransferSecretKind.PushoverUser => TransferEntryKind.Pushover,
+            _ => TransferEntryKind.Ntfy
+        };
+
+        // the Pushover credential a secret is; null for the others
+        internal static PushoverCredential? CredentialOf(TransferSecretKind Secret) => Secret switch
+        {
+            TransferSecretKind.PushoverToken => PushoverCredential.AppToken,
+            TransferSecretKind.PushoverUser => PushoverCredential.UserKey,
+            _ => null
+        };
 
         internal static TransferEntryKind EntryKindOf(TransferSecretKind Secret) => Secret switch
         {
             TransferSecretKind.SmtpPassword => TransferEntryKind.SecretSmtpPassword,
             TransferSecretKind.NtfyToken => TransferEntryKind.SecretNtfyToken,
+            TransferSecretKind.PushoverToken => TransferEntryKind.SecretPushoverToken,
+            TransferSecretKind.PushoverUser => TransferEntryKind.SecretPushoverUser,
             _ => TransferEntryKind.SecretNtfyTopic
         };
 
@@ -158,6 +207,8 @@ namespace CampertronLibrary.function.Transfer
             TransferEntryKind.SecretSmtpPassword => TransferSecretKind.SmtpPassword,
             TransferEntryKind.SecretNtfyToken => TransferSecretKind.NtfyToken,
             TransferEntryKind.SecretNtfyTopic => TransferSecretKind.NtfyTopic,
+            TransferEntryKind.SecretPushoverToken => TransferSecretKind.PushoverToken,
+            TransferEntryKind.SecretPushoverUser => TransferSecretKind.PushoverUser,
             _ => throw new ArgumentException("Not a secret's kind.", nameof(Kind))
         };
 

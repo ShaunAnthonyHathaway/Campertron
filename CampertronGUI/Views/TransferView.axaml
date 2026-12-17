@@ -144,6 +144,9 @@
 				<views:SeverityBlock Name="PackageKindBlock" Severity="Info" IsVisible="{Binding IsExportChoices}">
 					<TextBlock Name="PackageKindText" Classes="body" Text="{Binding PackageKindText}" IsVisible="{Binding IsExportChoices}" />
 				</views:SeverityBlock>
+				<views:SeverityBlock Name="NeedsNewerBlock" Severity="Info">
+					<TextBlock Name="NeedsNewerText" Classes="body" Text="{Binding NeedsNewerText}" IsVisible="{Binding HasNeedsNewer}" />
+				</views:SeverityBlock>
 				<views:SeverityBlock Name="ChoicesProblemBlock" Severity="Error">
 					<TextBlock Name="ChoicesProblemText" Classes="body" Text="{Binding ChoicesProblem}" IsVisible="{Binding HasChoicesProblem}" AutomationProperties.LiveSetting="Polite" />
 				</views:SeverityBlock>
@@ -171,6 +174,9 @@
 				</StackPanel>
 				<views:SeverityBlock Name="ReviewKindBlock" Severity="Info">
 					<TextBlock Name="ReviewKindText" Classes="body" Text="{Binding PackageKindText}" IsVisible="{Binding IsExportReview}" />
+				</views:SeverityBlock>
+				<views:SeverityBlock Name="ReviewNeedsNewerBlock" Severity="Info">
+					<TextBlock Name="ReviewNeedsNewerText" Classes="body" Text="{Binding NeedsNewerText}" IsVisible="{Binding HasNeedsNewer}" />
 				</views:SeverityBlock>
 				<TextBlock Name="DestinationText" Classes="body" Text="{Binding DestinationText}" />
 				<StackPanel Name="ReplacePanel" Spacing="4" IsVisible="{Binding DestinationExists}">
@@ -238,6 +244,9 @@
 				</StackPanel>
 				<TextBlock Name="BeamSummaryText" Classes="body" Text="{Binding BeamSummary}" TextWrapping="Wrap" Margin="0,6,0,0" />
 				<TextBlock Name="BeamSummarySecretsText" Classes="body" Text="{Binding BeamSummarySecrets}" TextWrapping="Wrap" />
+				<views:SeverityBlock Name="BeamNeedsNewerBlock" Severity="Info">
+					<TextBlock Name="BeamNeedsNewerText" Classes="body" Text="{Binding NeedsNewerText}" IsVisible="{Binding HasNeedsNewer}" />
+				</views:SeverityBlock>
 				<views:SeverityBlock Name="BeamDeliveryOnlyBlock" Severity="Info">
 					<TextBlock Name="BeamDeliveryOnlyText" Classes="body" Text="{x:Static vm:TransferViewModel.BeamDeliveryOnly}" IsVisible="{Binding IsBeamSendTarget}" />
 				</views:SeverityBlock>
