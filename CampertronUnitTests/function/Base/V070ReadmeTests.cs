@@ -38,6 +38,10 @@ namespace CampertronUnitTests.function.Base
             return Found.Groups[1].Value;
         }
 
+        // since §IB the README says under its current release that it describes the main branch, as v0.7.0's did from §HL to §HS; the
+        // publication-time edits of v0.7.1 remove the line, and this constant with it
+        internal const string Preparing = "> This README describes the main branch, which is being prepared as 0.7.1: Pushover, and choosing several notification providers at once, come with that release.";
+
         // what a user document must not say of the published version: that it is in preparation, unreleased or another branch's
         private const string InPreparation = @"\b(is |being |still )?(being )?prepared as\b|\bin preparation\b|\bdescribes the main branch\b|\bcomes with (that|the next|a later) (release|version)\b" +
             @"|\b(not yet|isn't yet|hasn't been) (released|published)\b|\bunreleased\b|\bupcoming (release|version)\b|\bnext release\b|\buntil `?v?0\.7\.0`? is (released|published)\b|\bwill (come|arrive|be released|be published)\b";
@@ -60,14 +64,15 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Readme(), @"[^\n]*0\.7[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
             {
                 "> **Current release:** [Campertron 0.7.0](" + Repository + "/releases/tag/v0.7.0), the [latest release](" + Repository + "/releases/latest).",
+                Preparing,
                 "ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.0 --web",
             }));
-            Assert.That(Regex.Matches(Readme(), @"(?m)^>.*$").Count, Is.EqualTo(1), "the note is one line");
+            Assert.That(Regex.Matches(Readme(), @"(?m)^>.*$").Count, Is.EqualTo(2), "the note is one line, and since §IB the main branch's");
             Assert.That(Readme(), Does.Contain("  --publish 8790:8790 \\\n  ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.0 --web\n```"), "the command publishes the web UI's port only, as before");
             string Root = DocumentationTests.RepositoryRoot();
             foreach (string Document in Directory.EnumerateFiles(Path.Combine(Root, "docs"), "*.md").Concat(Directory.EnumerateFiles(Path.Combine(Root, "examples"), "*.md", SearchOption.AllDirectories)).Append(Path.Combine(Root, "README.md")))
             {
-                Assert.That(Regex.Matches(File.ReadAllText(Document), InPreparation, Loose).Select(M => M.Value), Is.Empty, Path.GetRelativePath(Root, Document));
+                Assert.That(Regex.Matches(File.ReadAllText(Document).Replace(Preparing, string.Empty), InPreparation, Loose).Select(M => M.Value), Is.Empty, Path.GetRelativePath(Root, Document));
             }
         }
 
@@ -152,10 +157,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHS_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D206, technical debt TD-96, open questions #69, validation records §IB, §IC and so on"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IA in `validation/`").And.Contain("A new record takes the next free label: §IB, §IC and so on; D206; R9; TD-96; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-99, open questions #69, validation records §IC, §ID and so on"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IB in `validation/`").And.Contain("A new record takes the next free label: §IC, §ID and so on; D207; R9; TD-99; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md"), Does.Contain("§HL (`v0.7.0`'s guides, `ss22`), §HS (its README edits) |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IB or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IC or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");

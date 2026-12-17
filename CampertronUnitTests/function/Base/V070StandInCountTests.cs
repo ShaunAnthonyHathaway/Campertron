@@ -146,7 +146,7 @@ namespace CampertronUnitTests.function.Base
             string Row = Context("technical-debt.md").Split('\n').Single(L => L.StartsWith("| TD-93 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| resolved (§HR, 2026-12-15; tests only): the stand-in counts before it sends; no assertion changed, nothing waits;").And.Contain("CI #616 stays a failure, never rerun; no product, workflow or release-policy file changed; not TD-79 | resolved |")
                 .And.EndWith("| [TD-93](history/technical-debt.md#td-93) |"));
-            Assert.That(Context("technical-debt.md"), Does.Contain("\nResolved or closed items of this section: TD-93 (`history/technical-debt.md`).\n").And.Not.Contain("\n| TD-96 |"));
+            Assert.That(Context("technical-debt.md"), Does.Contain("\nResolved or closed items of this section: TD-93 (`history/technical-debt.md`).\n").And.Not.Contain("\n| TD-99 |"));
             string Debt = Context("history/technical-debt.md");
             Debt = Debt[Debt.IndexOf("\n### TD-93\n", StringComparison.Ordinal)..];
             Assert.That(Debt, Does.Contain("its required job (152906940683) in one GUI test").And.Contain("**Disposition:** resolved (§HR, 2026-12-15; tests only, PR #268, the branch `tests/td93-stand-in-answer-count`)"));
@@ -174,10 +174,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHR_AndItHoldsTheTextItMoved()
         {
-            Assert.That(Context("README.md"), Does.Contain("technical debt TD-96, open questions #69, validation records §IB, §IC and so on").And.Contain("`technical-debt.md` (TD-01 to TD-95;"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IA in `validation/`").And.Contain("A new record takes the next free label: §IB, §IC and so on; D206; R9; TD-96; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("technical debt TD-99, open questions #69, validation records §IC, §ID and so on").And.Contain("`technical-debt.md` (TD-01 to TD-98;"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IB in `validation/`").And.Contain("A new record takes the next free label: §IC, §ID and so on; D207; R9; TD-99; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md"), Does.Contain("§GY (TD-90, a Beam test's timing), §HR (TD-93, a GUI test's stand-in server), §HW (TD-95, a web test's scroll before the page's focus) |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IB or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IC or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§HR holds five blocks of the current state and two of the router");

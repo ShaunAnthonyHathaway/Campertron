@@ -162,6 +162,10 @@ namespace CampertronUnitTests.function.Base
         // the site's copy of ss18 from §GJ to §HD: the README's recapture of §GH byte for byte; until §GJ phase 25's file (§FH)
         private const string Ss18 = "c376bcfcffa2bcda97e73ff0f38b227a0605e548ac1c0094331b0572de25ffc0";
         private const string Ss18Former = "6234c3454883734bf176df5b641ec5cb7374262d1a7459578be6c7babf31aa3b";
+        // the screenshots the guides show as later recaptures than the site does: the site names only what is published (D87), so
+        // its update for v0.7.1 takes them over and empties this list. ss21: §IB's shows Pushover.yaml in the settings' row
+        private static readonly string[] WaitingForTheSite = { "ss21.png" };
+
         // the site's copies the update for v0.6.1 replaced by the README's recaptures of §HC: the files Pages run #5 served
         private static readonly Dictionary<string, string> FormerCopies = new()
         {
@@ -278,7 +282,7 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Shot, string Former) in FormerCopies)
             {
                 byte[] Copy = File.ReadAllBytes(DocumentationTests.Repo("site", "img", Shot));
-                Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Shot))), "site/img/" + Shot + " is the README's recapture byte for byte");
+                Assert.That(Copy.SequenceEqual(File.ReadAllBytes(DocumentationTests.Repo("docs", Shot))), Is.EqualTo(!WaitingForTheSite.Contains(Shot)), "site/img/" + Shot + " is the README's recapture byte for byte");
                 Assert.That(System.Convert.ToHexString(SHA256.HashData(Copy)).ToLowerInvariant(), Is.Not.EqualTo(Former).And.Not.EqualTo(Ss18Former), "site/img/" + Shot + " is not the former copy");
             }
             foreach ((string File_, string Sha256) in UnchangedFiles)
@@ -673,8 +677,9 @@ namespace CampertronUnitTests.function.Base
                 byte[] Copy = File.ReadAllBytes(Path.Join(Folder, Src));
                 // (from the README's edits, §GH, to the site's update, §GJ, the site kept phase 25's ss18 while the README's was
                 // the recapture; from §GJ to §HC every copy was the README's; from §HC to the site's update for 0.6.1, §HD, the site
-                // kept the files of ss14, ss18 and ss21 the README showed before; since §HD every copy is the README's again)
-                Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Src + " is the README's file byte for byte");
+                // kept the files of ss14, ss18 and ss21 the README showed before; since §HD every copy is the README's again; since
+                // §IB the site waits for v0.7.1's publication with ss21)
+                Assert.That(Copy.SequenceEqual(File.ReadAllBytes(DocumentationTests.Repo("docs", Src))), Is.EqualTo(!WaitingForTheSite.Contains(Src)), Src + " is the README's file byte for byte");
                 (int Width, int Height, List<string> Chunks) = PngInfo(Copy);
                 Assert.That(Chunks.Distinct(), Is.EquivalentTo(new[] { "IHDR", "IDAT", "IEND" }), Src + " carries no metadata");
                 Assert.That(Regex.Match(Attributes, @"width=""(\d+)""").Groups[1].Value, Is.EqualTo(Width.ToString()), Src + "'s width");

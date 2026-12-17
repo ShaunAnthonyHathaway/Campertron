@@ -237,7 +237,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Row, Does.Contain("The Unraid template's Beam port is optional").And.Contain("supersedes D188 (12)'s required \"Beam receive port\"").And.Contain("[D194](history/decision-log-d181.md#d194)"));
             string D188 = Index.Split('\n').Single(L => L.StartsWith("| D188 |", StringComparison.Ordinal));
             Assert.That(D188, Does.Contain("| current (published, §HB; amends D148, D154, D187; (12) superseded by D194) | D189 (the Send step); D194 (the port optional) |"));
-            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D206").And.Contain("the decisions D1 to D205 and").And.Not.Contain("| D206 |"));
+            Assert.That(Index, Does.Contain("A new decision takes the next free ID, D207").And.Contain("the decisions D1 to D206 and").And.Not.Contain("| D207 |"));
             string Log = Read("docs", "ai-context", "history", "decision-log-d181.md");
             Assert.That(Log.IndexOf("\n### D194\n", StringComparison.Ordinal), Is.GreaterThan(Log.IndexOf("\n### D193\n", StringComparison.Ordinal)), "D194's record after D193's");
             string Record194 = Log[Log.IndexOf("\n### D194\n", StringComparison.Ordinal)..];
@@ -267,7 +267,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("[The template's guide](https://github.com/ShaunAnthonyHathaway/campertron-unraid#readme)"));
             Assert.That(Unraid, Does.Not.Contain("not yet listed"));
             // the template sets no secret variable: the recommended file first, the web UI's SMTP password named as plain text (TD-49), no token in the web UI
-            Assert.That(Unraid, Does.Contain("The template sets no password or token variable: use a password or token file ([Secrets and environment variables](#secrets-and-environment-variables)), or enter the SMTP password in the web UI, which keeps it in plain text in `Email.yaml`."));
+            Assert.That(Unraid, Does.Contain("The template sets no password or token variable: use a password or token file ([Secrets and environment variables](#secrets-and-environment-variables)), or enter the SMTP password or Pushover's credentials in the web UI, which keeps them in plain text in `Email.yaml` or `Pushover.yaml`."));
             // the manual guidance stays for everyone else: the ports' table, EXPOSE publishing nothing, Beam in a container, the two users
             Assert.That(Guide, Does.Contain("| 8791 | a Beam receiver, only while one is on | no: you publish it deliberately |").And.Contain("The image names both ports, which publishes neither.")
                 .And.Contain("A container you start yourself runs as user ID 1654 (the image's own user)"));
@@ -369,17 +369,17 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHF_D194_AndTheNextFreeLabels()
         {
             string Router = DocumentationTests.Router();
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D205 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D206 and R1 to R8;")
                 .And.Contain("since D194 the optional Beam port, the phases passed, the submission, the listing and the completion; its evidence: records §GL, §GM, §HF | `unraid-ca-plan.md` |")
                 .And.Contain("§HF (the completion), §GK; decisions D59, D184, D187, D188, D194;")
-                .And.Contain("New records take the next free label: decisions D206, technical debt TD-96, open questions #69, validation records §IB, §IC and so on (in `history/validation/ia_v0.7.1.md`, started when `hq_v0.7.0.md` neared"));
+                .And.Contain("New records take the next free label: decisions D207, technical debt TD-99, open questions #69, validation records §IC, §ID and so on (in `history/validation/ia_v0.7.1.md`, started when `hq_v0.7.0.md` neared"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IA in `validation/`").And.Contain("decisions D1 to D205 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §IB, §IC and so on; D206; R9; TD-96;")
-                .And.Contain("| D1 to D205, R1 to R8 |")
+            Assert.That(History, Does.Contain("§BA to §IB in `validation/`").And.Contain("decisions D1 to D206 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §IC, §ID and so on; D207; R9; TD-99;")
+                .And.Contain("| D1 to D206, R1 to R8 |")
                 .And.Contain("§HF (PR #255's completion and the Unraid Community Applications milestone's completion, with D194, 2026-12-13) follows §HE; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IB or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IC or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-96 |"), "no new item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-99 |"), "no new item");
         }
 
         [Test]
