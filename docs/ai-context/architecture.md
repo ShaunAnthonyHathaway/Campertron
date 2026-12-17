@@ -30,12 +30,13 @@ Determined in `Load.GetConfig()` (`CampertronLibrary/function/RecDotOrg/data/Loa
 ## Console data flow (search)
 ```
 Program.Main
- └─ Load.GetConfig()                         → CampertronInternalConfig {GeneralConfig, EmailConfig, NtfyConfig, paths, ContainerMode}
+ └─ Load.GetConfig()                         → CampertronInternalConfig {GeneralConfig, EmailConfig, NtfyConfig, PushoverConfig, paths, ContainerMode}
       ├─ Yaml.GeneralConfigGetConfig / EmailConfigGetConfig   (generate samples if missing)
       ├─ Yaml.NtfyConfigGetConfig   (only for the monitoring, D67; null without Ntfy.yaml, never created here)
+      ├─ Yaml.PushoverConfigGetConfig   (only for outputTo: Notifications; null without Pushover.yaml or when it is a search)
       └─ Load.DbExistsCheck → extract embedded DB, or auto-refresh RIDB (failure-safe: staging DB + BackupDatabase, D26)
  └─ Load.RunConsole(cfg) → RunConsoleSearch(cfg) → RunConsoleSearch(cfg, ForceSearch:false)  (Main returns its exit code, D64)
-      ├─ if the monitoring (OutputTo Email or Ntfy, D67) → MonitoringConsole.Run (D90): MonitoringService.Start, then its checks (§Monitoring service)
+      ├─ if the monitoring (OutputTo Email, Ntfy or Notifications) → MonitoringConsole.Run (D90): MonitoringService.Start, then its checks (§Monitoring service)
       ├─ if ForceSearch → ConsoleSearch.Run (since D131 the menu's Search on the shared search: below)
       └─ else Menu.Init(cfg) → interactive menu (Search → RunConsoleSearch(cfg, true))
 
@@ -102,23 +103,29 @@ Every later check starts with Load.RegenerateSearchDates, so relative dates foll
 - [V] Since beta.9 (decision D29) the producers also tag their values with presentation metadata: `ConsoleConfigValue.Kind` (`OutputKind`: `SearchHeader`, `MonthHeader`, `NoEntries`, `Availability`, `ConsecutiveSite`, `ConsecutiveDate`, `Detail` for the rest of a record, `Text` = untyped) and `Metadata` (`OutputMetadata`: search, campground, month or date, campsite, equipment, check-in/out). Producers: `Cache.WriteProgress` and `AvailabilityApi.MonthHeaderValues`, `NoEntriesValues`, `AvailabilityValues`. The producers' text is unchanged (`ConsoleOutputGoldenTests` pins it at the value level). Since D34 `Calendar.GenerateCalendar` tags its values `OutputKind.Calendar` (they are only in Console streams). `ResultsHtml.Render` (`function/Base/ResultsHtml.cs`) builds the HTML results page from the metadata only, never from the console text and never from `RunData.FilteredAvailableData` (business-rules §6). It renders the streams as supplied; since D35 (TD-04 fixed) each stream holds only its own search's results.
 - [V] Desktop interactive flow recurses: `ConsoleSearch.Run` (until D131 `PostProcess`) → `Menu.Init` → `WriteMenu` (infinite `while(true)` reading keys) → `ProcessInput` → `RunConsoleSearch` → `ConsoleSearch.Run` → `Menu.Init`, and so on. Nothing returns: each Search, Refresh and View Config starts one nested menu. Since D47 (TD-12) a key that is not Enter no longer goes deeper: `Menu.ProcessInput` moves the selection or does nothing and returns to the loop in `Menu.WriteMenu`, which draws the options again and reads the next key (before, `ProcessInput` called `WriteMenu` for every key and the stack grew with each key press).
 
-## Notification providers (D67, business-rules-settings §28)
+## Notification providers (D67, D203; business-rules-settings §28, §53)
 ```
-Notifications (one definition):  IsMonitoring = OutputTypes.IsMonitoring = OutputTo Email | Ntfy;  EmailEnabled = OutputTo Email;
-                                 NtfyEnabled = the monitoring and Ntfy.yaml enabled: true;  NtfyRequired = OutputTo Ntfy
-Notifications.Senders = [ email, ntfy ]: NotificationSender { Enabled, Required | CheckSettings, SecretProblem | Notifies, Prepare | SentEvent, SentText | KnownSecrets, DropSecrets }
-start:  each used provider's CheckSettings, then each enabled one's SecretProblem, in the list's order; ntfy's:
+Notifications (one definition):  IsMonitoring = OutputTypes.IsMonitoring = OutputTo Email | Ntfy | Notifications;
+                                 EmailEnabled = OutputTo Email, or Notifications and Email.yaml enabled: true;
+                                 NtfyEnabled = the monitoring and Ntfy.yaml enabled: true;  NtfyRequired = OutputTo Ntfy;
+                                 PushoverEnabled = Notifications and Pushover.yaml enabled: true
+Notifications.Senders = [ email, ntfy, Pushover ]: NotificationSender { Enabled, Required | CheckSettings, SecretProblem | Notifies, Prepare | SentEvent, SentText | KnownSecrets, DropSecrets }
+start:  no provider used (Notifications) → refused;  each used provider's CheckSettings, then each enabled one's SecretProblem, in the list's order; ntfy's:
         ConfigValidation.ThrowIfNtfyOutputRefused (CheckNtfy: server, topic, tags, priority, timeout, tokenFile's form; no connection)
         NtfyToken.ResolveOnce → NtfyConfig.ResolvedToken (SecretFile for tokenFile; never serialized)
+        Pushover's: ThrowIfPushoverOutputRefused; PushoverCredentials.ResolveOnce for the token and the key (the same SecretFile)
 check:  Notifications.Deliver(config, ordered searches, Record):
           per search, each enabled provider in the list's order, unless it failed in this check: Prepare → send → Output.Sent (the event or the line)
           email (CampsiteConfig.SendSearchEmail) | ntfy (NtfyMessages.Build → Notifications.PublishNtfy = NtfyPublisher.Publish)
+          | Pushover (PushoverMessages.Build → Notifications.PublishPushover = PushoverPublisher.Publish)
           → Record(search) once any provider delivered;  after the loop: one failure rethrown as it is, several → NotificationException
 NtfyPublisher.Publish → NotificationHttp.Send: HttpClient(SocketsHttpHandler: no redirects, no cookies), one token (timeoutSeconds, the caller's cancellation) to the answer's last byte, a 2xx answer up to 64 KiB
           POST <server root> application/json {topic, title, message, priority, tags, click} [+ Authorization: Bearer <token>]
           → 2xx with ntfy's JSON message id = delivered; anything else → NtfyException(NtfyFailure, status)
+PushoverPublisher.Publish → NotificationHttp.Send: the same, 30 seconds;  POST https://api.pushover.net/1/messages.json, a form {token, user, title, message, url}
+          → 200 with Pushover's status 1 = delivered; anything else → PushoverException(PushoverFailure, status)
 ```
-- [V] **The providers' list since `v0.7.1`'s PR 2** (D202, §HV; ER-34): `NotificationSender` is one provider as the start, a check, its events and a failure's report need it, functions and words only; `Notifications.Senders` lists email, then ntfy. Whatever is done for each provider goes through it: `MonitoringService.StartRun` (settings, then secrets), `Planned` and `Deliver`, `MonitoringConsole.Write` and `MonitoringController` (a sent notification's event, by `AnnouncedBy`), `Load.CheckText` and `MonitoringWording` (the counts' words), `ConsoleUi` (a report's names and the secrets to hide).
+- [V] **The providers' list since `v0.7.1`'s PR 2** (D202, §HV; ER-34): `NotificationSender` is one provider as the start, a check, its events and a failure's report need it, functions and words only; `Notifications.Senders` lists email, ntfy and, since PR 3 (D203, §HY; ER-55), Pushover. Whatever is done for each provider goes through it: `MonitoringService.StartRun` (settings, then secrets), `Planned` and `Deliver`, `MonitoringConsole.Write` and `MonitoringController` (a sent notification's event, by `AnnouncedBy`), `Load.CheckText` and `MonitoringWording` (the counts' words), `ConsoleUi` (a report's names and the secrets to hide).
   How many notifications each provider has or has sent is a `NotificationCounts` (`MonitoringEvent.Planned`, `MonitoringControlCheck.Planned` and `Sent`); the former `Emails`, `NtfyMessages`, `EmailsSent` and `NtfySent` read it. A further provider is one entry of the list with its own settings, secret and publisher. Nothing is registered, discovered or loaded.
   `NotificationHttp.Send` is the HTTP part that is not ntfy's: one bounded request with a client of its own, one time limit for all of it (since TD-94's correction, §HX; before, until the answer's head), failures by kind (`NotificationHttpFailure`) without an address or a message; the provider writes the request, reads the answer and says the failure. Email (SMTP) has no part in it.
 - [V] `Notifications` is the only place that decides which providers a run has; `Load` asks it for the start, the check line, the history policy (`UsesNotificationHistory` is `IsMonitoring`) and the delivery. The providers share one search per check and one result set; each search's openings are recorded once any provider delivered them (the maintainer's decision of 2026-11-22). `Notifications.PublishNtfy` is the seam tests replace (a recorder; `NtfyPublishTests` use a recording handler and a loopback listener, never ntfy.sh). Reports hide ntfy's token and topic (`ConsoleUi.ReportFailure(Exception, CampertronInternalConfig)`).
@@ -442,6 +449,7 @@ Close by the user while a write or an apply runs → MainWindowViewModel.HoldsCl
 | `General.yaml` | `GeneralConfig` | `Yaml.GeneralConfigGetConfig` | `outputTo`, `refreshRidbDataDayInterval`, `lastRidbDataRefresh`, `autoRefresh` |
 | `Email.yaml` | `EmailConfig` | `Yaml.EmailConfigGetConfig` | `smtpServer`, `smtpPort`, `smtpUsername`, `smtpPassword`, `sendToAddressList`, `sendFromAddress`; since D66 the optional `smtpPasswordFile` (written only when set) |
 | `Ntfy.yaml` (optional, D67; no sample; created and edited only by the GUI's `Ntfy.yaml` editor, D69) | `NtfyConfig` | `Yaml.NtfyConfigGetConfig` (only for the monitoring) | `enabled`, `server`, `topic`, `tokenFile` (written only when set), `priority`, `tags`, `timeoutSeconds` (business-rules-settings §28) |
+| `Pushover.yaml` (optional, `v0.7.1`'s PR 3; no sample; no interface creates it before PR 4) | `PushoverConfig` | `Yaml.PushoverConfigGetConfig` (only for `outputTo: Notifications`) | `enabled`, `appToken`, `appTokenFile`, `userKey`, `userKeyFile` (business-rules-settings §53) |
 | any other `*.yaml` | `CampertronConfig` | `Yaml.CampertronConfigGetConfigs` | see `business-rules.md` §1 (Search config) |
 
 - [V] Missing `General.yaml` or `Email.yaml` → sample written (`GeneralConfigGenerateSampleConfig`: `OutputTo=Console`, `RefreshRidbDataDayInterval=30`, `AutoRefresh=false`, `LastRidbDataRefresh=UtcNow-50y`; `EmailConfigGenerateSampleConfig`: empty strings, port 0). Since D40 (CM2) every sample is created atomically and only if the name is free (`ConfigFileReplace.Create`); a file another program created meanwhile is kept and loaded (business-rules §9, §14).
@@ -482,6 +490,7 @@ Close by the user while a write or an apply runs → MainWindowViewModel.HoldsCl
 | RIDB bulk export | `https://ridb.recreation.gov/downloads/RIDBFullExport_V1_JSON.zip` | `RidbRefreshService.Run` (since D61; the console's `RefreshRidbRecreationData.RefreshData` and the GUI's Campground data) → `Web.Download` (one `HttpClient` per refresh, the system's proxy settings, HttpClient's 100 s for the answer, a 60 s stall timeout for the body) |
 | SMTP | `EmailConfig.SmtpServer:SmtpPort`, `EnableSsl=true`, `NetworkCredential` (since D66 `CampsiteConfig.SmtpCredential`: the password of its source, resolved once by email mode's start) | `CampsiteConfig.ProcessConsoleConfig` → `CampsiteConfig.CreateResultsEmail` (D72: `multipart/alternative`, plain text and HTML, base64; the page attached only when the results don't fit in the body, `ResultsEmail`) → `CampsiteConfig.SendResultsEmail` (production `SendWithSmtp`, `System.Net.Mail.SmtpClient`; replaceable for tests since D36) |
 | ntfy (D67) | the root of `NtfyConfig.Server` (`https://ntfy.sh` or a self-hosted server; `http` only as written), one JSON `POST` per search with new openings, `Authorization: Bearer` only with a token | `Notifications.Deliver` → `Notifications.PublishNtfy` = `NtfyPublisher.Publish` → `NotificationHttp.Send` (one `HttpClient` per publish, `SocketsHttpHandler` without redirects or cookies, `timeoutSeconds`; replaceable for tests: `CreateHandler`, `PublishNtfy`) |
+| Pushover (D203) | `https://api.pushover.net/1/messages.json`, fixed; one form `POST` per search with an opening, both credentials in the body | `Notifications.Deliver` → `Notifications.PublishPushover` = `PushoverPublisher.Publish` → `NotificationHttp.Send` (as ntfy's, 30 seconds; replaceable for tests: `CreateHandler`, `PublishPushover`) |
 | Campsite links in output | `https://www.recreation.gov/camping/campsites/{CampsiteID}` | console text: `AvailabilityApi.AvailabilityValues`; HTML booking links: `ResultsHtml` (ID URL-escaped and HTML-encoded) |
 | OS shell | opens the HTML results with `UseShellExecute=true`, once per `HtmlFile` run | `CampsiteConfig.OpenHtmlFile` (default `OpenWithShell`; replaceable for tests), called by `WriteAndOpenHtmlResults` |
 | A new GUI process (D62) | `Environment.ProcessPath` (the apphost, or the dotnet host with the entry assembly), `ProcessStartInfo.ArgumentList`, `UseShellExecute=false`, the one-time token in `CAMPERTRON_RESTART_HANDOFF`; once, after a successful refresh | `AutomaticRestart.Run` → `AutomaticRestart.StartProcess` (replaceable; the GUI tests forbid it) |
