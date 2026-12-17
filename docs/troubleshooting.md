@@ -159,7 +159,6 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 - In a container, Campertron can't see which host port is mapped to its Beam port and doesn't test the address you give a receiver: a wrong one shows only when the sender can't connect.
 - The receiving computer's firewall must allow Beam's port; Campertron never changes a firewall.
 - Beam needs an IP address you type; it doesn't find receivers and doesn't use names.
-- In the web UI, the page of a send or a receiver can, rarely, stop updating at the moment Beam ends. Choose **Show the latest state**: it shows how it ended, and nothing is lost.
 
 **The campground data**
 
