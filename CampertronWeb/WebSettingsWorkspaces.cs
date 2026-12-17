@@ -12,7 +12,7 @@ namespace CampertronWeb
     //    replaced (Generation): a page sends the revision it showed, and entries from a page that is out of date are never
     //    applied (another tab, the back button, a file changed on disk), so nothing is overwritten unseen;
     //  - a workspace ends with its session (a sign-out, a password change, the idle time, WebSessions.Ended), so an SMTP
-    //    password that was entered and not saved does not outlive the session. Nothing of a workspace is written to disk;
+    //    password or a Pushover credential that was entered and not saved does not outlive the session. Nothing of a workspace is written to disk;
     //  - one test notification at a time in this web UI (TryBeginTest), so a send can't be started twice by two tabs.
     // No secret source is read here: the test notification reads it only in the library's TestNotification, when the user
     // asks for one (D88). An object is one web UI's; it has no static state.
@@ -30,7 +30,7 @@ namespace CampertronWeb
     internal sealed class WebSettingsWorkspaces
     {
         internal const string OpenKey = "open";
-        internal static readonly string[] FileNames = { "general", "email", "ntfy", "web" };
+        internal static readonly string[] FileNames = { "general", "email", "ntfy", "pushover", "web" };
 
         internal sealed class Workspace
         {
@@ -71,6 +71,7 @@ namespace CampertronWeb
                 "general" => Settings.General,
                 "email" => Settings.Email,
                 "ntfy" => Settings.Ntfy,
+                "pushover" => Settings.Pushover,
                 "web" => Settings.Web,
                 _ => throw new ArgumentOutOfRangeException(nameof(Name))
             };

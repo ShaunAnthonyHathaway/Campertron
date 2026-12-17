@@ -290,9 +290,10 @@ namespace CampertronGUITests
                 typeof(SettingsViewModel), typeof(SettingsFileViewModel), typeof(SettingsFileViewModel<GeneralConfig>), typeof(SettingsFileViewModel<EmailConfig>),
                 typeof(SettingsFileViewModel<NtfyConfig>), typeof(SettingsFileViewModel<WebConfig>), typeof(GeneralSettingsViewModel), typeof(EmailSettingsViewModel),
                 typeof(NtfySettingsViewModel), typeof(WebSettingsViewModel), typeof(TestNotificationForm),
+                typeof(SettingsFileViewModel<PushoverConfig>), typeof(PushoverSettingsViewModel), typeof(PushoverCredentialSettings),
             };
             string[] Senders = { "CampertronLibrary.function.Base.TestNotification::", "CampertronLibrary.function.Base.SmtpPassword::", "CampertronLibrary.function.Base.NtfyToken::",
-                "CampertronLibrary.function.Base.SecretFile::", "CampertronLibrary.function.Base.NtfyPublisher::", "CampertronLibrary.function.Base.CampsiteConfig::", "System.Net.Mail" };
+                "CampertronLibrary.function.Base.SecretFile::", "CampertronLibrary.function.Base.NtfyPublisher::", "CampertronLibrary.function.Base.PushoverPublisher::", "CampertronLibrary.function.Base.CampsiteConfig::", "System.Net.Mail" };
             var Reaching = new List<string>();
             const BindingFlags Declared = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
             foreach (Type T in Forms)
@@ -307,7 +308,8 @@ namespace CampertronGUITests
             }
             Assert.That(Reaching, Is.EqualTo(new[] { "TestNotificationForm.Send" }));
             Assert.That(ReferencedMembers(typeof(TestNotificationForm).GetMethod("Send", Declared)!).Where(M => Senders.Any(S => M.StartsWith(S, StringComparison.Ordinal))),
-                Is.EquivalentTo(new[] { "CampertronLibrary.function.Base.TestNotification::SendEmail", "CampertronLibrary.function.Base.TestNotification::SendNtfy" }));
+                Is.EquivalentTo(new[] { "CampertronLibrary.function.Base.TestNotification::SendEmail", "CampertronLibrary.function.Base.TestNotification::SendNtfy",
+                    "CampertronLibrary.function.Base.TestNotification::SendPushover" }));
 
             //the desktop GUI's own code never calls a test or a sender: only the button's command does, through the form
             List<string> Gui = ReferencedMembers(typeof(MainWindow).Assembly.GetTypes()).Select(R => R.Member).ToList();

@@ -17,7 +17,7 @@ namespace CampertronLibrary.function.Interactive.Settings
     // reads it when it starts.
     //
     // Entering it reads and changes nothing but what it shows: a summary in the console's words (whether each file exists;
-    // General.yaml's outputTo and, for Email or Ntfy, whether the monitoring's start would accept the saved settings, by the
+    // General.yaml's outputTo and, for Email, Ntfy or (v0.7.1's PR 4) Notifications, whether the monitoring's start would accept the saved settings, by the
     // start's own checks, GuidedSetupStatus; Web.yaml's two switches as saved, which hold no secret). The menu's loop is
     // InteractiveSettingsMenu's, the Notifications menu's too.
     internal static class InteractiveSettings
@@ -60,6 +60,7 @@ namespace CampertronLibrary.function.Interactive.Settings
                     null => W.CantBeEdited,
                     OutputType.Email => Status.FilesReady(GuidedSetupMethod.Email) ? W.MonitoringAccepts(Output.Value.ToString()) : W.MonitoringRefuses(Output.Value.ToString()),
                     OutputType.Ntfy => Status.FilesReady(GuidedSetupMethod.Ntfy) ? W.MonitoringAccepts(Output.Value.ToString()) : W.MonitoringRefuses(Output.Value.ToString()),
+                    OutputType.Notifications => NotificationsStatus.Accepts(Settings, Now) ? W.MonitoringAccepts(Output.Value.ToString()) : W.MonitoringRefuses(Output.Value.ToString()),
                     _ => W.GeneralFound(Output.Value.ToString())
                 };
             }

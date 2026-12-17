@@ -23,6 +23,24 @@
 		<views:SettingsFileStatusView Name="EmailStatus" />
 		<Border Name="EmailForm" Classes="card" IsVisible="{Binding !IsMissing}">
 			<StackPanel Spacing="16">
+				<!-- v0.7.1's PR 4 (D204): email's own switch, which only Output Notifications reads (D203); not in the guided setup -->
+				<StackPanel Name="EmailEnabledPanel" Spacing="4">
+					<!-- its label is long: in a narrow window it goes on in a second line -->
+					<WrapPanel Orientation="Horizontal" ItemSpacing="8">
+						<CheckBox Name="EmailEnabledCheckBox" IsChecked="{Binding Enabled.IsChecked}"
+						          IsEnabled="{Binding Enabled.IsEditable}" AutomationProperties.Name="{Binding Enabled.AccessibleName}"
+						          AutomationProperties.HelpText="{Binding Enabled.HelpText}">
+							<AccessText Text="{Binding Enabled.Label}" TextWrapping="Wrap" />
+						</CheckBox>
+						<TextBlock Classes="secondary" VerticalAlignment="Center" Text="Changed" IsVisible="{Binding Enabled.IsChanged}" />
+					</WrapPanel>
+					<views:SeverityBlock IsError="{Binding Enabled.IsError}">
+						<TextBlock Classes="body" Text="{Binding Enabled.MessageText}" IsVisible="{Binding Enabled.HasMessage}" />
+					</views:SeverityBlock>
+					<TextBlock Classes="secondary body" Text="{Binding Enabled.LockReason}" IsVisible="{Binding Enabled.HasLockReason}" />
+					<TextBlock Classes="secondary body" Text="{Binding Enabled.Hint}" />
+				</StackPanel>
+
 				<StackPanel Spacing="4">
 					<StackPanel Orientation="Horizontal" Spacing="8">
 						<Label Classes="fieldLabel" Content="{Binding SmtpServer.Label}" Target="{Binding #SmtpServerBox}" />

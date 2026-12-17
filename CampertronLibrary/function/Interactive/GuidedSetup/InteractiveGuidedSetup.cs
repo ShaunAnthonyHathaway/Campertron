@@ -384,6 +384,8 @@ namespace CampertronLibrary.function.Interactive.GuidedSetup
                 Continue = () => ContinueNotifications(Form, Known),
                 Exits = new[] { GW.BackLabel, W.LeaveLabel },
                 CancelExit = 1,
+                //email's own switch is for outputTo: Notifications only (D203), which the guided setup doesn't set up (D202)
+                Shows = Field => !ReferenceEquals(Field, Forms.Email.Enabled),
                 AfterState = () => NotificationsState(Form, Known)
             };
             ScreenEnd End = InteractiveSettingsForm.Run(Prompts, Form, W.LeaveLabel, () => DateTime.Now, SmtpPassword.VariableIsSet, NtfyToken.VariableIsSet, Way);

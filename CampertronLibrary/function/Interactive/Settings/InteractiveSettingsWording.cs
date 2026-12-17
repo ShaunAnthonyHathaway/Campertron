@@ -12,6 +12,7 @@ namespace CampertronLibrary.function.Interactive.Settings
         public const string Notifications = "Notifications";
         public const string Email = "Email";
         public const string Ntfy = "ntfy";
+        public const string Pushover = "Pushover";
         public const string BackToMainMenu = "Back to the main menu";
         public const string NotificationsTitle = "Notifications (nothing is saved or sent until you choose to)";
 
@@ -24,9 +25,17 @@ namespace CampertronLibrary.function.Interactive.Settings
         public const string NtfyOff = "found; ntfy is off";
         public const string NtfyReady = "found; ntfy is on, and the monitoring's start would accept it as it is saved";
         public const string NtfyNotReady = "found; ntfy is on, but the monitoring's start would refuse it as it is saved: choose ntfy to see why";
+        // with outputTo: Notifications email is sent only while Email.yaml turns it on (v0.7.1, D203, D204)
+        public const string EmailOff = "found; email is off, so outputTo: Notifications sends no emails";
+        public const string EmailOnReady = "found; email is on, and the monitoring's start would accept it as it is saved";
+        public const string EmailOnNotReady = "found; email is on, but the monitoring's start would refuse it as it is saved: choose Email to see why";
+        public const string PushoverOff = "found; Pushover is off";
+        public const string PushoverReady = "found; Pushover is on, and a start with outputTo: Notifications would accept it as it is saved";
+        public const string PushoverNotReady = "found; Pushover is on, but a start with outputTo: Notifications would refuse it as it is saved: choose Pushover to see why";
+        public const string PushoverNameTaken = "a search file has this name, so Pushover can't be set up: choose Pushover to see why";
         public const string OutputLabel = "outputTo (General.yaml)";
         public const string OutputUnknown = "not set up (General.yaml is missing or can't be used)";
-        public const string OutputNote = "General.yaml's outputTo decides whether the unattended monitoring sends emails, ntfy notifications or nothing; choose it in Settings > General settings.";
+        public const string OutputNote = "General.yaml's outputTo decides whether the unattended monitoring sends emails (Email), ntfy notifications (Ntfy), with every provider that is turned on here (Notifications) or nothing; choose it in Settings > General settings.";
 
         // the settings folder is needed before a file in it can be created or changed (the console never creates it)
         public const string NoFolder = "This computer gives Campertron no folder for its settings, so there are no notification settings to change.";
@@ -89,6 +98,9 @@ namespace CampertronLibrary.function.Interactive.Settings
         public static string Now(string Value) => "Now: " + Value;
         public const string SecretHow = "Type the new plain-text password and press Enter. It is not shown as you type, and Esc keeps the password as it is.";
         public const string NewPassword = "New plain-text password";
+        // one of Pushover's two credentials (v0.7.1's PR 4), named by the form's own word for it
+        public static string CredentialHow(string Noun) => "Type the new " + Noun + " and press Enter. It is not shown as you type, and Esc keeps what is stored.";
+        public static string NewCredential(string Noun) => "New " + Noun;
         public const string ChoiceHow = "Esc keeps the choice as it is.";
         public static string TurnOn(string Field) => Field + "?";
         public static string SaveQuestion(string FileName) => "Save " + FileName + " now?";

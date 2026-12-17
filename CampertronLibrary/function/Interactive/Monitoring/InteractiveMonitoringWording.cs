@@ -18,8 +18,8 @@ namespace CampertronLibrary.function.Interactive.Monitoring
 
         public const string Monitoring = MonitoringWording.Heading;
         public const string MonitoringTitle = "Monitoring (nothing starts or stops until you choose it)";
-        public const string Intro = "The monitoring checks the Enabled (autoRun) search files every minute and notifies new openings by email or ntfy, as outputTo "
-            + "in General.yaml says (Email or Ntfy), exactly as CampertronConsole's email and ntfy mode do: openings it notified are recorded in Camp.History and "
+        public const string Intro = "The monitoring checks the Enabled (autoRun) search files every minute and notifies new openings by email, ntfy or Pushover, as outputTo "
+            + "in General.yaml says (Email, Ntfy or Notifications), exactly as CampertronConsole --monitor does: openings it notified are recorded in Camp.History and "
             + "notified again only after a check has seen them unavailable. It starts only when you choose Start, and it belongs to this interactive console, "
             + "not to this menu: it goes on while you use the other menus, until it is stopped, a check fails or the console ends. It never starts by itself, "
             + "and a later start of the console does not start it again.";

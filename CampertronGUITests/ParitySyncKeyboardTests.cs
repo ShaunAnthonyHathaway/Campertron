@@ -245,7 +245,7 @@ namespace CampertronGUITests
 
             Assert.That(TabTo(Window, Interval), Is.EqualTo(new[]
             {
-                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "WebFileButton", "OpenFolderButton", "OutputToComboBox", "AutoRefreshCheckBox", "RefreshIntervalBox"
+                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "PushoverFileButton", "WebFileButton", "OpenFolderButton", "OutputToComboBox", "AutoRefreshCheckBox", "RefreshIntervalBox"
             }));
             Replace(Window, Interval, "45");
             Assert.That((Save.IsEffectivelyEnabled, Revert.IsEffectivelyEnabled, Reload.IsEffectivelyEnabled), Is.EqualTo((true, true, false)), "typing makes a change to save or revert");
@@ -331,7 +331,7 @@ namespace CampertronGUITests
             Button Test = In<Button>(Email, "EmailTestButton");
             Assert.That(TabTo(Window, Test), Is.EqualTo(new[]
             {
-                "NtfyFileButton", "WebFileButton", "OpenFolderButton", "SmtpServerBox", "SmtpPortBox", "SmtpUsernameBox", "SmtpPasswordFileBox", "SmtpPasswordBox", "RevealPasswordButton",
+                "NtfyFileButton", "PushoverFileButton", "WebFileButton", "OpenFolderButton", "EmailEnabledCheckBox", "SmtpServerBox", "SmtpPortBox", "SmtpUsernameBox", "SmtpPasswordFileBox", "SmtpPasswordBox", "RevealPasswordButton",
                 "SendFromAddressBox", "RecipientBox", "RecipientRemoveButton", "AddRecipientButton", "ReloadButton", "EmailTestButton"
             }));
             Assert.That(Test.Content, Is.EqualTo("Send a test email"));
@@ -381,7 +381,7 @@ namespace CampertronGUITests
             Button Test = In<Button>(Ntfy, "NtfyTestButton");
             Assert.That(TabTo(Window, Test), Is.EqualTo(new[]
             {
-                "WebFileButton", "OpenFolderButton", "ShowGeneralButton", "NtfyEnabledCheckBox", "NtfyServerBox", "NtfyTopicBox", "GenerateTopicButton", "NtfyTokenFileBox",
+                "PushoverFileButton", "WebFileButton", "OpenFolderButton", "ShowGeneralButton", "NtfyEnabledCheckBox", "NtfyServerBox", "NtfyTopicBox", "GenerateTopicButton", "NtfyTokenFileBox",
                 "NtfyPriorityComboBox", "AddTagButton", "NtfyTimeoutBox", "ReloadButton", "NtfyTestButton"
             }));
             Assert.That(Test.Content, Is.EqualTo("Send a test notification"));
@@ -948,7 +948,7 @@ namespace CampertronGUITests
             }
             Assert.That(Order.Select(Describe), Is.EqualTo(new[]
             {
-                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "WebFileButton", "OpenFolderButton",
+                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "PushoverFileButton", "WebFileButton", "OpenFolderButton",
                 "OutputToComboBox", "AutoRefreshCheckBox", "RefreshIntervalBox", "LastRefreshBox", "PreviewText", "SaveButton", "RevertButton", "Tab:Settings"
             }), "the fields before Save and Revert, then out of the form to the tab's header");
             Assert.That(Order.Distinct().Count(), Is.EqualTo(Order.Count), "no control twice: nothing holds the focus");

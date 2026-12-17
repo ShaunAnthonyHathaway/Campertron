@@ -37,9 +37,9 @@ namespace CampertronLibrary.function.Base
     // NewWebText: the defaults, a password required and reachable from the network) that only Save creates, owner-only.
     // The one confirmation its save can need is WebAccessRule's, above this session.
     //
-    // Since v0.7.1's PR 3 also Pushover.yaml (T = PushoverConfig; business-rules-settings §53; no interface opens it before PR
-    // 4): a new file (NewPushoverText, Pushover off) that only Save creates, owner-only; its two credentials' files are never
-    // opened and their variables never read. A search file under that name (ConfigFiles.KindOf) is neither shown nor written.
+    // Since v0.7.1's PR 3 also Pushover.yaml (T = PushoverConfig; business-rules-settings §53, its form §54): a new file
+    // (NewPushoverText, Pushover off) that only Save creates, owner-only; its two credentials' files are never opened and
+    // their variables never read. A search file under that name (ConfigFiles.KindOf) is neither shown nor written.
     internal sealed class ConfigEditSession<T> where T : class, new()
     {
         internal const string Mask = ConfigEditPreview.Mask;

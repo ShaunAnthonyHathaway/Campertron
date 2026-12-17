@@ -172,21 +172,22 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts, Does.Contain("Notifications (nothing is saved or sent until you choose to)"));
             Assert.That(Terminal.Texts, Does.Contain("  Email.yaml: not found"));
             Assert.That(Terminal.Texts, Does.Contain("  Ntfy.yaml: not found"));
+            Assert.That(Terminal.Texts, Does.Contain("  Pushover.yaml: not found"));
             Assert.That(Terminal.Texts, Does.Contain("  outputTo (General.yaml): Console"));
-            Assert.That(Terminal.Texts, Does.Contain("General.yaml's outputTo decides whether the unattended monitoring sends emails, ntfy notifications or nothing; choose it in Settings > General settings."));
+            Assert.That(Terminal.Texts, Does.Contain("General.yaml's outputTo decides whether the unattended monitoring sends emails (Email), ntfy notifications (Ntfy), with every provider that is turned on here (Notifications) or nothing; choose it in Settings > General settings."));
             Assert.That(Terminal.LastChoices, Is.EqualTo(new[] { "Status", "Notifications", "Settings", "Searches", "Campgrounds", "Results", "Monitoring", "Guided setup", "Export and Import", "Help", "Exit" }));
             Assert.That(Fingerprint(), Is.EqualTo(Before), "nothing was created, changed or deleted");
         }
 
         [Test]
-        public void TheNotificationsMenu_IsEmailNtfyAndBack_Only_NoGeneralOrWebYaml()
+        public void TheNotificationsMenu_IsEmailNtfyPushoverAndBack_Only_NoGeneralOrWebYaml()
         {
             Write(General, "outputTo: Console\n");
             var Terminal = new MenuTerminal(P("Notifications"), End);
 
             Run(Terminal);
 
-            Assert.That(Terminal.LastChoices, Is.EqualTo(new[] { "Email", "ntfy", "Back to the main menu" }), "General.yaml and Web.yaml are phase 7a's");
+            Assert.That(Terminal.LastChoices, Is.EqualTo(new[] { "Email", "ntfy", "Pushover", "Back to the main menu" }), "General.yaml and Web.yaml are phase 7a's");
         }
 
         [Test]
@@ -234,6 +235,7 @@ namespace CampertronUnitTests.function.Interactive
             {
                 ("Email.yaml", "found; email mode's start would accept it as it is saved"),
                 ("Ntfy.yaml", "found; ntfy is on, and the monitoring's start would accept it as it is saved"),
+                ("Pushover.yaml", "not found"),
                 ("outputTo (General.yaml)", "Email")
             }));
 
@@ -250,7 +252,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(InteractiveNotifications.Summary(Folder, Now)[0].Value, Is.EqualTo("found, but it can't be used as it is: choose it to see why"));
 
             File.Delete(General);
-            Assert.That(InteractiveNotifications.Summary(Folder, Now)[2].Value, Is.EqualTo("not set up (General.yaml is missing or can't be used)"));
+            Assert.That(InteractiveNotifications.Summary(Folder, Now)[3].Value, Is.EqualTo("not set up (General.yaml is missing or can't be used)"));
             string Said = string.Join("\n", Ready.Concat(Refused).Select(F => F.Label + F.Value));
             Assert.That(Said.Contains(OldPassword) || Said.Contains(OldTopic) || Said.Contains(NewPassword) || Said.Contains("example.invalid"), Is.False, "no value of a file or variable");
         }
@@ -914,7 +916,8 @@ namespace CampertronUnitTests.function.Interactive
                 "CampertronLibrary.function.Base.ConfigValidation", "CampertronLibrary.function.Base.TestNotification::", "CampertronLibrary.function.Base.SmtpPassword::ResolveOnce",
                 "CampertronLibrary.function.Base.SmtpPassword::Resolve", "CampertronLibrary.function.Base.NtfyToken::Resolve", "CampertronLibrary.function.Base.NtfyPublisher",
                 "CampertronLibrary.function.Base.SecretFile", "CampertronLibrary.function.Base.NtfyTopic", "CampertronLibrary.function.Base.CampsiteConfig",
-                "CampertronLibrary.function.Base.Notifications", "System.Security.Cryptography.", "System.Random",
+                "CampertronLibrary.function.Base.Notifications", "CampertronLibrary.function.Base.PushoverPublisher", "CampertronLibrary.function.Base.PushoverCredentials::Resolve",
+                "CampertronLibrary.function.Base.PushoverCredentials::Plain", "System.Security.Cryptography.", "System.Random",
                 //no search, campground, results, refresh, monitoring, guided setup or transfer (General.yaml and Web.yaml are the
                 //Settings menu's since phase 7a, D123: InteractiveSettingsTests checks them; the Notifications menu's own code below)
                 "CampertronLibrary.function.Forms.Searches", "CampertronLibrary.function.Forms.SearchFile", "CampertronLibrary.function.Forms.Campground",
@@ -940,7 +943,8 @@ namespace CampertronUnitTests.function.Interactive
                 "CampertronLibrary.function.Forms.SettingsFileViewModel::CheckForExternalChanges", "CampertronLibrary.function.Forms.TestNotificationForm::Send",
                 "CampertronLibrary.function.Forms.NtfySettingsViewModel::get_GenerateTopicCommand", "CampertronLibrary.function.Forms.GuidedSetupStatus::Read",
                 "CampertronLibrary.function.Interactive.InteractivePrompts::Secret", "CampertronLibrary.function.Base.SmtpPassword::VariableIsSet",
-                "CampertronLibrary.function.Base.NtfyToken::VariableIsSet"
+                "CampertronLibrary.function.Base.NtfyToken::VariableIsSet", "CampertronLibrary.function.Forms.SettingsViewModel::get_Pushover",
+                "CampertronLibrary.function.Base.PushoverCredentials::VariableIsSet", "CampertronLibrary.function.Forms.NotificationsStatus::PushoverReady"
             })
             {
                 Assert.That(Called, Does.Contain(Needed));

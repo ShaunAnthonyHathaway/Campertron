@@ -92,7 +92,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                 return new List<string>
                 {
                     Mode + " can't start: another Campertron is already monitoring this settings folder.",
-                    "Only one monitoring runs for a settings folder, so that every opening is notified once. Stop the other one first (another CampertronConsole in email or ntfy mode, or a container that uses the same settings folder), or give this one its own settings folder.",
+                    "Only one monitoring runs for a settings folder, so that every opening is notified once. Stop the other one first (another CampertronConsole or Campertron app that monitors, or a container that uses the same settings folder), or give this one its own settings folder.",
                     Nothing
                 };
             }

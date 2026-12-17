@@ -5,11 +5,11 @@ using System.Threading.Tasks;
 
 namespace CampertronLibrary.function.Forms
 {
-    // The test notification of the Email.yaml and Ntfy.yaml editors (decisions D86 and D88, v0.3.0's PR 5;
-    // business-rules-gui §17, business-rules-settings §32): its words, whether it can be sent now and why not, that one is
-    // being sent, and its result. The send itself is the library's TestNotification (the saved file, the monitoring's
-    // secret source and transport), never this form's: the form holds no setting, no password and no token, only fixed
-    // words and the result's fixed words.
+    // The test notification of the Email.yaml and Ntfy.yaml editors, since v0.7.1's PR 4 also Pushover.yaml's (decisions D86
+    // and D88, v0.3.0's PR 5; D204; business-rules-gui §17, business-rules-settings §32, §54): its words, whether it can be
+    // sent now and why not, that one is being sent, and its result. The send itself is the library's TestNotification (the
+    // saved file, the monitoring's secret source and transport), never this form's: the form holds no setting, no password,
+    // no token and no key, only fixed words and the result's fixed words.
     //  - It is offered only for a file that exists and has no unsaved change: the test uses the file as it is saved (D86).
     //  - One at a time: while one is being sent, the button is not offered and TryBegin refuses another.
     //  - The desktop GUI runs it with Start: the send on a worker thread, its end posted back through the host's thread
@@ -19,16 +19,16 @@ namespace CampertronLibrary.function.Forms
     public sealed class TestNotificationForm : FormObject
     {
         private readonly SettingsFileViewModel _File;
-        private readonly bool _Email;
+        private readonly NotificationProvider _Provider;
         private readonly string _ConfigPath;
         private bool _IsSending;
         private string? _ResultText;
         private string _ResultSeverity = string.Empty;
 
-        internal TestNotificationForm(SettingsFileViewModel File, bool Email, string ConfigPath)
+        internal TestNotificationForm(SettingsFileViewModel File, NotificationProvider Provider, string ConfigPath)
         {
             _File = File;
-            _Email = Email;
+            _Provider = Provider;
             _ConfigPath = ConfigPath;
             SendCommand = new RelayCommand(Start, () => CanSend);
         }
@@ -36,13 +36,17 @@ namespace CampertronLibrary.function.Forms
         // the desktop GUI's thread (GuiHost.Avalonia); the web UI gives none and runs the send itself
         internal FormHost? Host { get; set; }
 
-        public string Heading => _Email ? "Test email" : "Test notification";
-        public string ButtonLabel => _Email ? TestNotification.EmailAction : TestNotification.NtfyAction;
-        public string BusyText => _Email ? "Sending a test email…" : "Sending a test notification…";
+        private bool IsEmail => _Provider == NotificationProvider.Email;
+        public string Heading => IsEmail ? "Test email" : "Test notification";
+        public string ButtonLabel => IsEmail ? TestNotification.EmailAction : TestNotification.NtfyAction;
+        public string BusyText => IsEmail ? "Sending a test email…" : "Sending a test notification…";
 
-        public string Explanation => _Email
-            ? "Sends one test email with Email.yaml as it is saved: its SMTP server, port, user name, From address and recipients, and the SMTP password from the source the monitoring would use, in its order (the password file, then CAMPERTRON_EMAIL_PASSWORD as this program sees it, then the plain-text password). The password is read only when you press the button, for this one email; it is never shown, kept or written. The test works whatever Output is. It searches nothing, writes no file, marks nothing as notified and does not start, stop or change the monitoring."
-            : "Publishes one test notification with Ntfy.yaml as it is saved: its server, topic, priority and tags, and the access token from the source the monitoring would use, in its order (the token file, then CAMPERTRON_NTFY_TOKEN as this program sees it, then none). The token is read only when you press the button, for this one notification; it is never shown, kept or written. The test works whether Enabled is on or off. It searches nothing, writes no file, marks nothing as notified and does not start, stop or change the monitoring.";
+        public string Explanation => _Provider switch
+        {
+            NotificationProvider.Email => "Sends one test email with Email.yaml as it is saved: its SMTP server, port, user name, From address and recipients, and the SMTP password from the source the monitoring would use, in its order (the password file, then CAMPERTRON_EMAIL_PASSWORD as this program sees it, then the plain-text password). The password is read only when you press the button, for this one email; it is never shown, kept or written. The test works whatever Output is, and whether Enabled is on or off. It searches nothing, writes no file, marks nothing as notified and does not start, stop or change the monitoring.",
+            NotificationProvider.Ntfy => "Publishes one test notification with Ntfy.yaml as it is saved: its server, topic, priority and tags, and the access token from the source the monitoring would use, in its order (the token file, then CAMPERTRON_NTFY_TOKEN as this program sees it, then none). The token is read only when you press the button, for this one notification; it is never shown, kept or written. The test works whether Enabled is on or off. It searches nothing, writes no file, marks nothing as notified and does not start, stop or change the monitoring.",
+            _ => "Sends one test notification to your Pushover devices with Pushover.yaml as it is saved: the application token and the user key, each from the source the monitoring would use, in its order (its file, then " + PushoverCredentials.AppTokenVariable + " or " + PushoverCredentials.UserKeyVariable + " as this program sees it, then the plain text). They are read only when you press the button, for this one notification; they are never shown, kept or written. The test works whatever Output is, and whether Enabled is on or off. It searches nothing, writes no file, marks nothing as notified and does not start, stop or change the monitoring."
+        };
 
         public bool IsSending
         {
@@ -56,11 +60,18 @@ namespace CampertronLibrary.function.Forms
             get
             {
                 string Name = _File.FileName;
-                if (_File.IsMissing || (_File is NtfySettingsViewModel Ntfy && Ntfy.IsNew))
+                if (_File is PushoverSettingsViewModel { NameIsTaken: true })
                 {
-                    return _Email
-                        ? Name + " does not exist yet: create and save it first."
-                        : Name + " does not exist yet: enter the server and the topic, and save it first.";
+                    return "Pushover's settings can't be used while a search file has the name " + Name + ".";
+                }
+                if (_File.IsMissing || _File is NtfySettingsViewModel { IsNew: true } or PushoverSettingsViewModel { IsNew: true })
+                {
+                    return _Provider switch
+                    {
+                        NotificationProvider.Email => Name + " does not exist yet: create and save it first.",
+                        NotificationProvider.Ntfy => Name + " does not exist yet: enter the server and the topic, and save it first.",
+                        _ => Name + " does not exist yet: set up the application token and the user key, and save it first."
+                    };
                 }
                 if (_File.IsDirty || _File.HasConflict)
                 {
@@ -122,7 +133,12 @@ namespace CampertronLibrary.function.Forms
         {
             try
             {
-                return _Email ? TestNotification.SendEmail(_ConfigPath, Now) : TestNotification.SendNtfy(_ConfigPath, Now, Cancel);
+                return _Provider switch
+                {
+                    NotificationProvider.Email => TestNotification.SendEmail(_ConfigPath, Now),
+                    NotificationProvider.Ntfy => TestNotification.SendNtfy(_ConfigPath, Now, Cancel),
+                    _ => TestNotification.SendPushover(_ConfigPath, Now, Cancel)
+                };
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {

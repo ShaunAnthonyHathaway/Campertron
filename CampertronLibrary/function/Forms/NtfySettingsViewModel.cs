@@ -55,12 +55,13 @@ namespace CampertronLibrary.function.Forms
             RemoveTokenFileCommand = new RelayCommand(RemoveTokenFile, () => CanRemoveTokenFile);
             ShowGeneralCommand = new RelayCommand(() => ShowGeneral?.Invoke());
             GenerateTopicCommand = new RelayCommand(GenerateTopic, () => CanGenerateTopic);
-            Test = new TestNotificationForm(this, false, System.IO.Path.GetDirectoryName(FilePath) ?? string.Empty);
+            Test = new TestNotificationForm(this, NotificationProvider.Ntfy, System.IO.Path.GetDirectoryName(FilePath) ?? string.Empty);
             Load();
         }
 
         // the test notification (D86, D88): its words, whether it can be sent now, its result
         public TestNotificationForm Test { get; }
+        public override TestNotificationForm? TestForm => Test;
 
         // ---- the random topic (D86) ----
 
@@ -127,7 +128,7 @@ namespace CampertronLibrary.function.Forms
                     OutputType.Notifications => On
                         ? "Output is Notifications: the monitoring sends ntfy notifications while Enabled is on, with every other provider that is on."
                         : "Output is Notifications: the monitoring sends no ntfy notification, because Enabled is off.",
-                    _ => "Output is " + (_Output?.ToString() ?? "not known") + ": nothing is sent. ntfy is used only by the monitoring, with Output Ntfy (ntfy only) or Email (email, and ntfy while Enabled is on).",
+                    _ => "Output is " + (_Output?.ToString() ?? "not known") + ": nothing is sent. ntfy is used only by the monitoring, with Output Ntfy (ntfy only), Email (email, and ntfy while Enabled is on) or Notifications (every provider that is on).",
                 };
             }
         }

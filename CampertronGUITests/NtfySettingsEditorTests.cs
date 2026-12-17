@@ -121,7 +121,8 @@ namespace CampertronGUITests
             Assert.That(Card.GetVisualDescendants().OfType<RadioButton>().Select(r => (r.Name, r.Content as string, AutomationProperties.GetName(r))), Is.EqualTo(new[]
             {
                 ("GeneralFileButton", "General.yaml", "General.yaml"), ("EmailFileButton", "Email.yaml", "Email.yaml"), ("NtfyFileButton", "Ntfy.yaml", "Ntfy.yaml"),
-                // v0.3.0's PR 5: Web.yaml, the fourth settings file
+                // v0.7.1's PR 4: Pushover.yaml; v0.3.0's PR 5: Web.yaml
+                ("PushoverFileButton", "Pushover.yaml", "Pushover.yaml"),
                 ("WebFileButton", "Web.yaml", "Web.yaml"),
             }));
             Assert.That(In<RadioButton>(View, "NtfyFileButton").IsChecked, Is.True);
@@ -665,17 +666,17 @@ namespace CampertronGUITests
             In<RadioButton>(Named<SettingsView>(Window, "SettingsContent"), "NtfyFileButton").Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             var Visited = new List<string?>();
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < 13; i++)
             {
                 Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                 Dispatcher.UIThread.RunJobs();
                 IInputElement? F = Focused(Window);
                 Visited.Add(F is TabItem T ? "Tab:" + T.Header : (F as Control)?.Name ?? F?.GetType().Name);
             }
-            // v0.3.0's PR 5: the fourth file's button (Web.yaml) and Generate a random topic, after the topic's box
+            // v0.3.0's PR 5: Web.yaml's button and Generate a random topic, after the topic's box; v0.7.1's PR 4: Pushover.yaml's
             Assert.That(Visited, Is.EqualTo(new[]
             {
-                "WebFileButton", "OpenFolderButton", "ShowGeneralButton", "NtfyEnabledCheckBox", "NtfyServerBox", "NtfyTopicBox", "GenerateTopicButton", "NtfyTokenFileBox",
+                "PushoverFileButton", "WebFileButton", "OpenFolderButton", "ShowGeneralButton", "NtfyEnabledCheckBox", "NtfyServerBox", "NtfyTopicBox", "GenerateTopicButton", "NtfyTokenFileBox",
                 "NtfyPriorityComboBox", "AddTagButton", "NtfyTimeoutBox", "ReloadButton",
             }), string.Join(", ", Visited));
             foreach (Label L in Editor.GetVisualDescendants().OfType<Label>())

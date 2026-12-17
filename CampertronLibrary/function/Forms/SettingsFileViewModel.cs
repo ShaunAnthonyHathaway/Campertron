@@ -160,6 +160,9 @@ namespace CampertronLibrary.function.Forms
         // the form's settings in the order the editor shows them (a UI that renders every field the same way, the web UI)
         public abstract IReadOnlyList<SettingField> FieldList { get; }
 
+        // the test notification of a provider's file (D86, D88), or null for a file that has none
+        public virtual TestNotificationForm? TestForm => null;
+
         // how many times the fields were filled from the session (opening, a save, a revert, a reload, a change on disk, a
         // conflict's resolution): a host that sends the user's entries later (the web UI) applies them only to the values
         // it showed, never to values that were replaced meanwhile

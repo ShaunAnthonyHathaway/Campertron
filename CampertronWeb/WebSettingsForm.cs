@@ -75,7 +75,8 @@ namespace CampertronWeb
                 switch (Field)
                 {
                     case TextSettingField Secret when Secret.IsSecret:
-                        //write-only (D82): an empty box keeps the password; text replaces it. It is never shown back
+                        //write-only (D82; Pushover's credentials, D204): an empty box keeps what is stored or was entered; text
+                        //replaces it. It is never shown back
                         if (Posted.TryGetValue(SecretPrefix + Field.Key, out var NewSecret) && NewSecret.ToString() is string Entered && Entered.Length > 0)
                         {
                             Secret.Text = Entered;
@@ -261,6 +262,20 @@ namespace CampertronWeb
             }
             //a list's rows: "row-add.KEY", "row-remove.KEY.N", "row-up.KEY.N", "row-down.KEY.N"
             string[] Parts = (Action ?? string.Empty).Split('.');
+            //one of Pushover's credentials (D204): "remove-credential.KEY", "remove-credential-file.KEY"
+            if (Parts.Length == 2 && (Form as PushoverSettingsViewModel)?.CredentialOf(Parts[1]) is PushoverCredentialSettings Credential)
+            {
+                switch (Parts[0])
+                {
+                    case "remove-credential" when Parts[1] == Credential.Plain.Key:
+                        Credential.RemoveCommand.Execute(null);
+                        return Id(Credential.Plain);
+                    case "remove-credential-file" when Parts[1] == Credential.File.Key:
+                        Credential.RemoveFileCommand.Execute(null);
+                        return Id(Credential.File);
+                }
+                return null;
+            }
             //a selector's buttons: "find.KEY", "sel-all.KEY", "sel-clear.KEY", "custom-add.KEY", "other-remove.KEY.N"
             if (Parts.Length >= 2 && Form.FieldList.OfType<FilterSelectorField>().FirstOrDefault(F => F.Key == Parts[1]) is FilterSelectorField Selector)
             {

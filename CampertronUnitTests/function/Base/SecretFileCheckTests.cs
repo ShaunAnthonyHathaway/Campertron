@@ -154,8 +154,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(SecretFileCheck.Inspect(Write("no", "secret\n", OwnerOnly)).Problem, Is.EqualTo(SecretFileProblem.NotReadable));
         }
 
-        [TestCase("smtpPasswordFile", "password", true, "smtpPasswordFile: smtp_password doesn't exist on this computer, so email mode refuses to start on this computer. If Campertron runs somewhere else, such as in a container, the file only has to exist there.")]
-        [TestCase("smtpPasswordFile", "password", false, "smtpPasswordFile: smtp_password doesn't exist on this computer, so email mode would refuse to start on this computer. If Campertron runs somewhere else, such as in a container, the file only has to exist there.")]
+        [TestCase("smtpPasswordFile", "password", true, "smtpPasswordFile: smtp_password doesn't exist on this computer, so the monitoring with email on refuses to start on this computer. If Campertron runs somewhere else, such as in a container, the file only has to exist there.")]
+        [TestCase("smtpPasswordFile", "password", false, "smtpPasswordFile: smtp_password doesn't exist on this computer, so the monitoring with email on would refuse to start on this computer. If Campertron runs somewhere else, such as in a container, the file only has to exist there.")]
         [TestCase("tokenFile", "token", true, "tokenFile: smtp_password doesn't exist on this computer, so the monitoring with ntfy on refuses to start on this computer. If Campertron runs somewhere else, such as in a container, the file only has to exist there.")]
         public void TheWords_NameTheSettingAndTheFileOnly(string Key, string Kind, bool InUse, string Expected)
         {

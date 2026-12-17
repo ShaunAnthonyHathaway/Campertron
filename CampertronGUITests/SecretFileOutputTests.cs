@@ -104,7 +104,7 @@ namespace CampertronGUITests
         // D75's words for a file in each state, in use (null: nothing to say)
         private static string? Said(string Key, string File, string Kind, string Name, bool InUse = true)
         {
-            string Mode = Kind == "password" ? "email mode" : "the monitoring with ntfy on";
+            string Mode = Kind == "password" ? "the monitoring with email on" : "the monitoring with ntfy on";
             string Consequence = "so " + Mode + (InUse ? " refuses" : " would refuse") + " to start on this computer.";
             return Name switch
             {

@@ -218,7 +218,7 @@ namespace CampertronGUITests
             // D75: a path to a file that doesn't exist on this computer is said at the field (an error while outputTo is
             // Email), but never blocks the save: the file may exist only where Campertron runs
             Assert.That(E.SmtpPasswordFile.MessageText, Is.EqualTo((Output == "Email" ? "Error" : "Warning") + FileSet.Substring(FileSet.IndexOf(':'))
-                + " smtpPasswordFile: other_password doesn't exist on this computer, so email mode " + (Output == "Email" ? "refuses" : "would refuse")
+                + " smtpPasswordFile: other_password doesn't exist on this computer, so the monitoring with email on " + (Output == "Email" ? "refuses" : "would refuse")
                 + " to start on this computer. If Campertron runs somewhere else, such as in a container, the file only has to exist there."));
             Click(Save);
             Assert.That(File.ReadAllBytes(Email), Is.EqualTo(new System.Text.UTF8Encoding(true).GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(Text.Substring(1).Replace(PasswordFile, Other))).ToArray()));

@@ -115,7 +115,7 @@ namespace CampertronLibrary.function.Interactive
     // It needs a person at a terminal (standard input and output both a terminal, as the no-argument menu does) and
     // otherwise says so and ends with exit code 1, having read and created nothing. It reads no settings to start and needs
     // none to be valid: the main menu shows at once, line by line (no cursor movement; since D130 each new screen starts on a
-    // cleared screen where the terminal can, and the main menu shows the Campertron logo at its top), its choices numbered: Status (read only), Notifications (since phase 7, D122: Email.yaml and Ntfy.yaml in
+    // cleared screen where the terminal can, and the main menu shows the Campertron logo at its top), its choices numbered: Status (read only), Notifications (since phase 7, D122: Email.yaml and Ntfy.yaml, since v0.7.1 Pushover.yaml, in
     // their shared forms, InteractiveNotifications), Settings (since phase 7a, D123: General.yaml and Web.yaml in their
     // shared forms, InteractiveSettings), Searches (since phase 8, D124: the search files in their shared forms,
     // InteractiveSearches), Campgrounds (since phase 9, D125: the campground lookup, the campground data's status and its
@@ -187,7 +187,7 @@ namespace CampertronLibrary.function.Interactive
             return new List<InteractiveMenuItem>
             {
                 new InteractiveMenuItem(InteractiveWording.Status, ShowStatus),
-                //v0.4.0's phase 7 (D122): Email.yaml and Ntfy.yaml in their shared forms, with their tests and the random topic
+                //v0.4.0's phase 7 (D122; v0.7.1's PR 4, D204): Email.yaml, Ntfy.yaml and Pushover.yaml in their shared forms, with their tests and the random topic
                 new InteractiveMenuItem(Settings.InteractiveSettingsWording.Notifications, Settings.InteractiveNotifications.Run),
                 //v0.4.0's phase 7a (D123): General.yaml and Web.yaml in their shared forms
                 new InteractiveMenuItem(Settings.InteractiveSettingsWording.Settings, Settings.InteractiveSettings.Run),
@@ -343,7 +343,8 @@ namespace CampertronLibrary.function.Interactive
 
         // The status: what is set up, read only and redacted. The version; the settings folder (its path, as View Config
         // shows it); for General.yaml whether it can be used and its outputTo (read through CurrentConfiguration.ReadGeneral,
-        // which never creates it); for Email.yaml, Ntfy.yaml and Web.yaml only whether they exist (never opened); how many
+        // which never creates it); for Email.yaml, Ntfy.yaml, Pushover.yaml and Web.yaml only whether they exist (never opened, but for a
+        // Pushover.yaml, to see whether it is a search file: ConfigFiles.KindOf, D203); how many
         // search files there are (their names only, as View Config counts them); and whether the campground data is
         // prepared (the database file exists; never opened). Since D182 (PS-11) also the cache folder (its path, as View
         // Config shows it), the operating system and the framework, each as the shared CurrentConfiguration words it for the
@@ -391,9 +392,10 @@ namespace CampertronLibrary.function.Interactive
                 GeneralConfig? General = CurrentConfiguration.ReadGeneral(Settings, Session.UtcNow());
                 return General == null ? InteractiveWording.GeneralUnusable : InteractiveWording.GeneralFound(General.OutputTo.ToString());
             })));
-            foreach (string Name in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.WebFileName })
+            foreach (string Name in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName, ConfigFiles.WebFileName })
             {
-                Facts.Add((Name, Fact(() => File.Exists(Path.Join(Settings, Name)) ? InteractiveWording.Found : InteractiveWording.NotFound)));
+                Facts.Add((Name, Fact(() => !File.Exists(Path.Join(Settings, Name)) ? InteractiveWording.NotFound
+                    : Name == ConfigFiles.PushoverFileName && ConfigFiles.PushoverNameIsTaken(Settings) ? InteractiveWording.FoundSearchFile : InteractiveWording.Found)));
             }
             Facts.Add((InteractiveWording.SearchFilesLabel, Fact(() => FolderExists
                 ? CurrentConfiguration.SearchFileCount(Settings).ToString("N0", CultureInfo.CurrentCulture)

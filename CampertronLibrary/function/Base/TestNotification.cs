@@ -22,8 +22,8 @@ namespace CampertronLibrary.function.Base
     }
 
     // The test notification of decisions D86 and D88 (v0.3.0's PR 5; business-rules-settings §32): on the user's action in
-    // the desktop GUI or the web UI, one test message to the settings as Email.yaml, Ntfy.yaml or (since v0.7.1's PR 3, in no
-    // interface before PR 4) Pushover.yaml is saved, through the same
+    // the desktop GUI, the web UI or the interactive console, one test message to the settings as Email.yaml, Ntfy.yaml or
+    // (since v0.7.1) Pushover.yaml is saved, through the same
     // loader, the same validation, the same secret source and the same transport the unattended monitoring uses:
     //  - the file is read by the bounded loader and never created (a missing file is said, never written);
     //  - the settings are judged by the monitoring start's own check of the file (ConfigValidation's TestEmailErrors and

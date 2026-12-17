@@ -6,10 +6,10 @@ using System.Threading.Tasks;
 
 namespace CampertronLibrary.function.Forms
 {
-    // The Settings tab (CM5, decision D43): editors for General.yaml, Email.yaml, since D69 Ntfy.yaml and, since v0.3.0's
-    // PR 5, Web.yaml in the settings folder Load.GetConfig uses (created only after the startup succeeded, like the lookup
+    // The Settings tab (CM5, decision D43): editors for General.yaml, Email.yaml, since D69 Ntfy.yaml, since v0.3.0's
+    // PR 5 Web.yaml and, since v0.7.1's PR 4 (D204), Pushover.yaml in the settings folder Load.GetConfig uses (created only after the startup succeeded, like the lookup
     // tabs). Search files are not edited here (CM6), and nothing here searches, connects, sends or publishes, but for the
-    // test email and the test notification the user asks for (D86, D88). Email.yaml's and Ntfy.yaml's checks follow the
+    // test email and the test notification the user asks for (D86, D88). The providers' checks and words follow the
     // outputTo the General editor shows; no editor changes another file. The web UI uses the same form (one for each
     // browser session), so both UIs edit the same files with the same rules and words (the Full UI rule, D84).
     public sealed class SettingsViewModel : FormObject
@@ -20,6 +20,7 @@ namespace CampertronLibrary.function.Forms
             General,
             Email,
             Ntfy,
+            Pushover,
             Web,
         }
 
@@ -47,14 +48,18 @@ namespace CampertronLibrary.function.Forms
             General = new GeneralSettingsViewModel(new ConfigEditSession<GeneralConfig>(ConfigPath, Now));
             Email = new EmailSettingsViewModel(new ConfigEditSession<EmailConfig>(ConfigPath, Now));
             Ntfy = new NtfySettingsViewModel(new ConfigEditSession<NtfyConfig>(ConfigPath, Now));
+            Pushover = new PushoverSettingsViewModel(new ConfigEditSession<PushoverConfig>(ConfigPath, Now));
             Web = new WebSettingsViewModel(new ConfigEditSession<WebConfig>(ConfigPath, Now)) { ListensOnNetwork = ListensOnNetwork };
             Email.Test.Host = Host;
             Ntfy.Test.Host = Host;
+            Pushover.Test.Host = Host;
             FollowOutput();
             Ntfy.ShowGeneral = () => IsGeneralSelected = true;
+            Pushover.ShowGeneral = () => IsGeneralSelected = true;
             General.PropertyChanged += General_PropertyChanged;
             Email.PropertyChanged += Other_PropertyChanged;
             Ntfy.PropertyChanged += Other_PropertyChanged;
+            Pushover.PropertyChanged += Other_PropertyChanged;
             OpenFolderCommand = new RelayCommand(() => _ = OpenFolder());
         }
 
@@ -62,9 +67,10 @@ namespace CampertronLibrary.function.Forms
         public GeneralSettingsViewModel General { get; }
         public EmailSettingsViewModel Email { get; }
         public NtfySettingsViewModel Ntfy { get; }
+        public PushoverSettingsViewModel Pushover { get; }
         public WebSettingsViewModel Web { get; }
 
-        // which file the tab shows (three radio buttons): a radio button that is unchecked sets false, which changes nothing
+        // which file the tab shows (a row of radio buttons): a radio button that is unchecked sets false, which changes nothing
         public bool IsGeneralSelected
         {
             get => _Selected == Shown.General;
@@ -98,6 +104,17 @@ namespace CampertronLibrary.function.Forms
                 }
             }
         }
+        public bool IsPushoverSelected
+        {
+            get => _Selected == Shown.Pushover;
+            set
+            {
+                if (value)
+                {
+                    Select(Shown.Pushover);
+                }
+            }
+        }
         public bool IsWebSelected
         {
             get => _Selected == Shown.Web;
@@ -120,6 +137,7 @@ namespace CampertronLibrary.function.Forms
             this.RaisePropertyChanged(nameof(IsGeneralSelected));
             this.RaisePropertyChanged(nameof(IsEmailSelected));
             this.RaisePropertyChanged(nameof(IsNtfySelected));
+            this.RaisePropertyChanged(nameof(IsPushoverSelected));
             this.RaisePropertyChanged(nameof(IsWebSelected));
             Email.HidePassword();
         }
@@ -164,6 +182,7 @@ namespace CampertronLibrary.function.Forms
             General.CheckForExternalChanges();
             Email.CheckForExternalChanges();
             Ntfy.CheckForExternalChanges();
+            Pushover.CheckForExternalChanges();
             Web.CheckForExternalChanges();
             General.RefreshMonitoringCheck();
         }
@@ -175,7 +194,7 @@ namespace CampertronLibrary.function.Forms
         }
 
         // whether any of the editors holds unsaved changes (an automatic restart waits for them, D62)
-        public bool HasUnsavedChanges => General.IsDirty || Email.IsDirty || Ntfy.IsDirty || Web.IsDirty;
+        public bool HasUnsavedChanges => General.IsDirty || Email.IsDirty || Ntfy.IsDirty || Pushover.IsDirty || Web.IsDirty;
 
         private void General_PropertyChanged(object? Sender, PropertyChangedEventArgs e)
         {
@@ -185,17 +204,18 @@ namespace CampertronLibrary.function.Forms
             }
         }
 
-        // Email.yaml's and Ntfy.yaml's checks follow outputTo as the General form shows it and as General.yaml has it on disk
+        // the providers' checks and words follow outputTo as the General form shows it and as General.yaml has it on disk
         // (D71: a save there is judged by both, so neither the saved nor the shown outputTo meets a file it would refuse)
         private void FollowOutput()
         {
             OutputType? Saved = General.SavedOutputToValue;
-            Email.SetEmailOutput(General.IsEmailOutput, Saved == OutputType.Email);
+            Email.SetOutput(General.OutputToValue, Saved);
             Ntfy.SetOutput(General.OutputToValue, Saved);
+            Pushover.SetOutput(General.OutputToValue, Saved);
         }
 
-        // a save, reload or conflict resolution of Email.yaml or Ntfy.yaml: the General form checks its outputTo against them
-        // again (D71) and its read-only line about ntfy reads Ntfy.yaml again
+        // a save, reload or conflict resolution of a provider's file: the General form checks its outputTo against them again
+        // (D71) and its read-only lines about the providers read their files again
         private void Other_PropertyChanged(object? Sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(SettingsFileViewModel.StatusText))
