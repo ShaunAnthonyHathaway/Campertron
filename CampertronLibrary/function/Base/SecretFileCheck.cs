@@ -196,7 +196,7 @@ namespace CampertronLibrary.function.Base
         internal static (string Message, bool IsProblem)? Describe(string Key, string? FilePath, SecretFileStatus Status, string Kind, bool InUse)
         {
             string Name = Path.GetFileName(FilePath ?? string.Empty);
-            string Mode = Kind == "password" ? "email mode" : "the monitoring with ntfy on";
+            string Mode = Kind == "password" ? "email mode" : Kind == "token" ? "the monitoring with ntfy on" : "the monitoring with Pushover on";
             string Consequence = InUse ? "so " + Mode + " refuses to start on this computer." : "so " + Mode + " would refuse to start on this computer.";
             string? Problem = Status.Problem switch
             {

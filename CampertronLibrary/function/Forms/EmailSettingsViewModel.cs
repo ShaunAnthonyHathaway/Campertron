@@ -124,6 +124,9 @@ namespace CampertronLibrary.function.Forms
             ? "Output is Email, so these settings are needed: problems block saving."
             : _OutputSaved
             ? "Output is Email in the saved General.yaml, so these settings are needed until you save another Output there: problems block saving."
+            //v0.7.1's PR 3: Email.yaml's own switch, which the form itself doesn't show yet (PR 4)
+            : Session.Value("enabled") is true
+            ? "Email is turned on here for Output Notifications, so these settings are needed: problems block saving."
             : "These settings are used only when Output is Email; until then a missing setting is a warning, but a value that is not valid still blocks saving.";
 
         // General.yaml's outputTo: Email as the General editor shows it (Shown) and as General.yaml has it on disk (Saved).

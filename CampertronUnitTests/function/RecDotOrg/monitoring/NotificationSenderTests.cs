@@ -85,22 +85,23 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
         private int MarkersOf(string Campground) => Markers().Count(M => M.EndsWith("/" + Sites(Campground)[0], StringComparison.Ordinal));
 
-        // ---- the two providers ----
+        // ---- the three providers (Pushover since PR 3) ----
 
         [Test]
-        public void TheProviders_AreEmailThenNtfy_EachOnce_AndNoOther()
+        public void TheProviders_AreEmailNtfyAndPushover_EachOnce_AndNoOther()
         {
-            Assert.That(Original.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy }), "the sending order");
+            Assert.That(Original.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy, NotificationProvider.Pushover }), "the sending order");
             Assert.That(Enum.GetValues<NotificationProvider>(), Is.EqualTo(Original.Select(S => S.Provider)));
-            Assert.That(Original.Select(S => (S.Name, S.One, S.Many)), Is.EqualTo(new[] { ("Email", "email", "emails"), ("ntfy", "ntfy notification", "ntfy notifications") }));
-            Assert.That(Original.Select(S => S.SentEvent), Is.EqualTo(new[] { MonitoringEventKind.EmailSent, MonitoringEventKind.NtfySent }));
-            Assert.That(Original.Select(S => S.SecretRefused), Is.EqualTo(new[] { MonitoringStartProblem.SmtpPassword, MonitoringStartProblem.NtfyToken }));
-            Assert.That(Original.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false }));
-            Assert.That(Enum.GetValues<MonitoringEventKind>().Where(K => Notifications.AnnouncedBy(K) != null), Is.EqualTo(new[] { MonitoringEventKind.EmailSent, MonitoringEventKind.NtfySent }));
-            Assert.That(Enum.GetNames<OutputType>(), Is.EqualTo(new[] { "Console", "Email", "HtmlFile", "UnitTest", "Ntfy" }), "no output more");
+            Assert.That(Original.Select(S => (S.Name, S.One, S.Many)), Is.EqualTo(new[] { ("Email", "email", "emails"), ("ntfy", "ntfy notification", "ntfy notifications"), ("Pushover", "Pushover notification", "Pushover notifications") }));
+            Assert.That(Original.Select(S => S.SentEvent), Is.EqualTo(new[] { MonitoringEventKind.EmailSent, MonitoringEventKind.NtfySent, MonitoringEventKind.PushoverSent }));
+            Assert.That(Original.Select(S => S.SecretRefused), Is.EqualTo(new[] { MonitoringStartProblem.SmtpPassword, MonitoringStartProblem.NtfyToken, MonitoringStartProblem.PushoverCredential }));
+            Assert.That(Original.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false, false }));
+            Assert.That(Enum.GetValues<MonitoringEventKind>().Where(K => Notifications.AnnouncedBy(K) != null), Is.EqualTo(new[] { MonitoringEventKind.EmailSent, MonitoringEventKind.NtfySent, MonitoringEventKind.PushoverSent }));
+            Assert.That(Enum.GetNames<OutputType>(), Is.EqualTo(new[] { "Console", "Email", "HtmlFile", "UnitTest", "Ntfy", "Notifications" }), "no output more");
         }
 
-        // who sends, for every outputTo and every state of Ntfy.yaml: as before PR 2, where each case was written out
+        // who sends, for every outputTo and every state of Ntfy.yaml, without Pushover.yaml and email's switch: as before PR 2,
+        // where each case was written out; Notifications (PR 3) has ntfy only here (its whole table: NotificationsModeTests)
         [Test]
         public void WhoSends_FollowsOutputToAndNtfyYaml_ForEveryValue()
         {
@@ -109,11 +110,11 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 foreach (bool? Ntfy in new bool?[] { null, false, true })
                 {
                     var Config = new CampertronInternalConfig { GeneralConfig = new GeneralConfig { OutputTo = Output }, NtfyConfig = Ntfy == null ? null : new NtfyConfig { Enabled = Ntfy.Value } };
-                    bool Email = Output == OutputType.Email, OnlyNtfy = Output == OutputType.Ntfy, WithNtfy = (Email || OnlyNtfy) && Ntfy == true;
+                    bool Email = Output == OutputType.Email, OnlyNtfy = Output == OutputType.Ntfy, Chosen = Output == OutputType.Notifications, WithNtfy = (Email || OnlyNtfy || Chosen) && Ntfy == true;
                     string Case = Output + " " + Ntfy;
-                    Assert.That(Original.Select(S => S.Enabled(Config)), Is.EqualTo(new[] { Email, WithNtfy }), Case);
-                    Assert.That(Original.Select(S => S.Used(Config)), Is.EqualTo(new[] { Email, WithNtfy || OnlyNtfy }), Case);
-                    Assert.That(Notifications.IsMonitoring(Output), Is.EqualTo(Email || OnlyNtfy), Case);
+                    Assert.That(Original.Select(S => S.Enabled(Config)), Is.EqualTo(new[] { Email, WithNtfy, false }), Case);
+                    Assert.That(Original.Select(S => S.Used(Config)), Is.EqualTo(new[] { Email, WithNtfy || OnlyNtfy, false }), Case);
+                    Assert.That(Notifications.IsMonitoring(Output), Is.EqualTo(Email || OnlyNtfy || Chosen), Case);
                     if (Email || OnlyNtfy)
                     {
                         Assert.That(Notifications.OutputText(Config), Is.EqualTo(Email ? (WithNtfy ? "Email and ntfy" : "Email") : "Ntfy"), Case);
@@ -121,7 +122,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                     }
                 }
             }
-            Assert.That(Original.Select(S => S.Used(null)), Is.EqualTo(new[] { false, false }));
+            Assert.That(Original.Select(S => S.Used(null)), Is.EqualTo(new[] { false, false, false }));
         }
 
         // ---- the settings and secrets ----
@@ -132,7 +133,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             CampertronInternalConfig Config = Settings(Ntfy: true);
             Config.EmailConfig!.ResolvedPassword = SmtpPasswordResult.Found(SmtpPasswordSource.Environment, "other-" + Password);
             Config.NtfyConfig!.ResolvedToken = NtfyTokenResult.Found(NtfyTokenSource.Environment, "tk_sender");
-            Assert.That(Original.Select(S => string.Join("|", S.KnownSecrets(Config))), Is.EqualTo(new[] { "other-" + Password + "|" + Password, "tk_sender|" + Topic }));
+            Assert.That(Original.Select(S => string.Join("|", S.KnownSecrets(Config))), Is.EqualTo(new[] { "other-" + Password + "|" + Password, "tk_sender|" + Topic, string.Empty }));
             Assert.That(Notifications.KnownSecrets(Config), Is.EquivalentTo(new[] { "other-" + Password, Password, "tk_sender", Topic }));
             Assert.That(Notifications.KnownSecrets(null), Is.Empty);
             Original[0].DropSecrets(Config);
@@ -380,7 +381,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             string Library = DocumentationTests.Repo("CampertronLibrary");
             string[] Both = Directory.GetFiles(Library, "*.cs", SearchOption.AllDirectories).Where(F => !Regex.IsMatch(F, @"[\\/](bin|obj)[\\/]"))
                 .SelectMany(F => File.ReadAllLines(F).Where(L => Regex.IsMatch(L, @"OutputType\.Email\b.*OutputType\.Ntfy\b")).Select(L => Path.GetFileName(F))).OrderBy(F => F, StringComparer.Ordinal).ToArray();
-            Assert.That(Both, Is.EqualTo(new[] { "Config.cs", "GuidedSetup.cs", "TransferImport.cs", "TransferImportWording.cs" }));
+            Assert.That(Both, Is.EqualTo(new[] { "Config.cs", "GuidedSetup.cs" }));
             // and no host sets the list of providers: only the tests do
             string[] Sets = new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" }
                 .SelectMany(P => Directory.GetFiles(DocumentationTests.Repo(P), "*.cs", SearchOption.AllDirectories)).Where(F => !Regex.IsMatch(F, @"[\\/](bin|obj)[\\/]"))

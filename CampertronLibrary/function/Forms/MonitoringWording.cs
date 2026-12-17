@@ -73,8 +73,9 @@ namespace CampertronLibrary.function.Forms
     // WebMonitoringWording, unchanged; the web UI is the only host so far). A start's refusal is said in the monitoring
     // start's own words (D83 point 2: MonitoringStartResult.Lines, which hold no value, secret or path), and a failure in
     // fixed words of its kind: the test notification's words for a failed email (TestNotification.DescribeSmtpFailure: the
-    // failure's kind and the SMTP status number, never the server's text), ntfy's own (NtfyPublisher.Describe), the
-    // secrets' sources' (SmtpPassword.Describe, NtfyToken.Describe), a block, or an unexpected problem by its type's name.
+    // failure's kind and the SMTP status number, never the server's text), ntfy's and Pushover's own (NtfyPublisher.Describe,
+    // PushoverPublisher.Describe), the secrets' sources' (SmtpPassword.Describe, NtfyToken.Describe,
+    // PushoverCredentials.Describe), a block, or an unexpected problem by its type's name.
     // Never an exception's message, a server's answer, a recipient, a topic, a password, a token, an address or a path.
     // What only one host says is its MonitoringHostWords.
     public static class MonitoringWording
@@ -129,7 +130,8 @@ namespace CampertronLibrary.function.Forms
         internal static string LastFinishedText(MonitoringStatus Status) => Status.LastCheckAt is DateTime At
             ? "Check " + Status.CheckNumber.ToString(CultureInfo.InvariantCulture) + " at " + When(At) : NoFinishedCheck;
 
-        // the mode's name in the start's words ("email mode", "ntfy mode"), or "the monitoring" before General.yaml was read
+        // the mode's name in the start's words ("email mode", "ntfy mode", for Notifications "the monitoring"), or "the
+        // monitoring" before General.yaml was read
         internal static string Mode(CampertronInternalConfig? Config) => Config?.GeneralConfig == null ? "the monitoring" : Notifications.ModeName(Config);
 
         internal static string When(DateTime At) => At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
@@ -475,6 +477,15 @@ namespace CampertronLibrary.function.Forms
             {
                 List<string> Own = NtfyToken.Describe(Token.Result);
                 return new[] { "the ntfy notification could not be sent: " + Own[0] }.Concat(Own.Skip(1)).ToList();
+            }
+            if (Chain.OfType<PushoverException>().FirstOrDefault() is PushoverException Pushover)
+            {
+                return PushoverPublisher.Describe(Pushover.Failure, Pushover.Status, Pushover.TimeoutSeconds, Pushover.ExceptionType, EndsTheProcess: false);
+            }
+            if (Chain.OfType<PushoverCredentialException>().FirstOrDefault() is PushoverCredentialException Credential)
+            {
+                List<string> Own = PushoverCredentials.Describe(Credential.Result);
+                return new[] { "the Pushover notification could not be sent: " + Own[0] }.Concat(Own.Skip(1)).ToList();
             }
             if (Chain.OfType<SmtpPasswordException>().FirstOrDefault() is SmtpPasswordException Password)
             {

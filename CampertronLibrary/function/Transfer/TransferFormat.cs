@@ -114,6 +114,32 @@ namespace CampertronLibrary.function.Transfer
             _ => null
         };
 
+        internal const string EmailEnabledKey = "enabled";
+
+        // What v0.7.1 added to a settings file that format 1 does not carry, in words (null: nothing): the Output Notifications
+        // and email's own switch. Campertron until v0.7.0 refuses a file that has one, and format 1 stays as it is, so an
+        // export says it instead of making such a package, and an import refuses a package that has one. The format that
+        // carries them and Pushover.yaml is v0.7.1's PR 5 (v0.7.1-plan.md)
+        internal static string? NotInFormatOne(TransferEntryKind Kind, string Text) => Kind switch
+        {
+            TransferEntryKind.General => Output(Text) == OutputType.Notifications ? "the Output Notifications" : null,
+            TransferEntryKind.Email => YamlDocument.Analyze(Text).Properties.Any(P => P.Key == EmailEnabledKey) ? "email's own Enabled setting" : null,
+            _ => null
+        };
+
+        // General.yaml's outputTo as the loader reads it; null when the loader refuses the text (its caller says that)
+        private static OutputType? Output(string Text)
+        {
+            try
+            {
+                return Yaml.LoadSettingsText<GeneralConfig>(Text)?.OutputTo;
+            }
+            catch (Exception ex) when (ex is YamlDotNet.Core.YamlException || ex is Yaml.SettingsLimitException)
+            {
+                return null;
+            }
+        }
+
         internal static bool IsSecret(TransferEntryKind Kind) =>
             Kind == TransferEntryKind.SecretSmtpPassword || Kind == TransferEntryKind.SecretNtfyToken || Kind == TransferEntryKind.SecretNtfyTopic;
 

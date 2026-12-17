@@ -105,7 +105,7 @@ namespace CampertronLibrary.function.RecDotOrg.search
         // without the console's warnings (the validation already has them). Discovery at a start is not involved
         internal static SearchPlanEntry LoadEntry(string ConfigPath, string FileName, DateTime Now)
         {
-            if (!IsSearchFileName(FileName))
+            if (!IsSearchFileName(ConfigPath, FileName))
             {
                 return Entry(FileName, SearchPlanState.Invalid, null, Issue(SearchIssueCode.NotASearchFile, SearchIssueSeverity.Error, FileName));
             }
@@ -198,10 +198,10 @@ namespace CampertronLibrary.function.RecDotOrg.search
         }
 
         // a file directly in the settings folder that the console would read as a search file
-        private static bool IsSearchFileName(string Name) =>
+        private static bool IsSearchFileName(string ConfigPath, string Name) =>
             !string.IsNullOrWhiteSpace(Name) && Name == Path.GetFileName(Name) && Name.IndexOfAny(new[] { '/', '\\' }) < 0 &&
             Name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && Name.Length > ".yaml".Length &&
-            Name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) && ConfigFiles.Classify(Name) == ConfigFileKind.Search;
+            Name.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) && ConfigFiles.KindOf(Path.Join(ConfigPath, Name)) == ConfigFileKind.Search;
 
         private static SearchPlanEntry Entry(string FileName, SearchPlanState State, CampertronConfig? Loaded, SearchIssue? Problem,
             IEnumerable<ConfigDiagnostic>? Diagnostics = null, CampertronConfig? Snapshot = null) =>

@@ -66,7 +66,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("as `09a186df2e5c29a2ae6ec06f101e0a8e856ee8bb` (parents `782fc5d` and `2efe895`), a merge commit whose tree is the head's exactly (`1090903a546680094484bf557b4eb18f9c7fcf82`)")
                 .And.Contain("(`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept"));
             Assert.That(Paragraph("**`master`'s check is green again** [V]"), Does.Contain("post-merge CI #628 (49879538310, `push`, on `09a186d`, attempt 1,").And.Contain("passed in both jobs (153711106094 and 153711105329)").And.Contain("CI #626 stays a failure, never rerun (§HW)."));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("PR #273's merge and its post-merge CI #628, which passed, are recorded in §HX; PR #274's merge is owed to the next record."));
+            Assert.That(PublicationTests.MovedHY("§Changes on `master` since `v0.7.0`: the merges"), Does.StartWith("PR #273's merge and its post-merge CI #628, which passed, are recorded in §HX; PR #274's merge is owed to the next record."));
             Assert.That(Regex.Matches(Current() + Stated(), @"CI #626 (passed|succeeded|was green|is green)", Loose).Select(M => M.Value), Is.Empty);
         }
 
@@ -130,16 +130,18 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Context("engineering-rules.md"), Does.Contain("One time limit and a cancellation hold for all of it, the answer's body too, and end the operation, not only the wait for it (TD-94, §HX)").And.Not.Contain("TD-94, open"));
             Assert.That(Context("architecture.md"), Does.Contain("one token (timeoutSeconds, the caller's cancellation) to the answer's last byte").And.Not.Contain("Timeout = timeoutSeconds"));
             string Plan = Context("v0.7.1-plan.md");
-            Assert.That(Part(Plan, "Points to confirm before PR 3"), Does.Contain("- **An answer that stalls** (TD-94): corrected before PR 3 (§HX), in `NotificationHttp.Send` alone.").And.Contain("They are proposals of this plan, not approved product behavior;"));
-            Assert.That(Part(Plan, "Where it stands"), Does.Contain("- **Nothing of Pushover is implemented.**").And.Contain("- **The next step:** the maintainer's decisions on §Points to confirm before PR 3, then the approval of PR 3."));
+            Assert.That(Part(Plan, "Points to confirm before PR 3"), Does.Contain("- **An answer that stalls** (TD-94): corrected before PR 3 (§HX), in `NotificationHttp.Send` alone.").And.Contain("**Settled by D203 (2026-12-16) and PR 3:**"));
+            Assert.That(Part(Plan, "Where it stands"), Does.Contain("PR #274 (§HX) TD-94, so the shared request PR 3 uses has one time limit for all of it."));
         }
 
+        // (as the current state said it from §HX until §HY, which moved each line it rewrote; V071PushoverLibraryTests reads it since)
         [Test]
-        public void TheCurrentState_AuthorizesTheCorrectionAlone_AndGrantsNoGatedStep()
+        public void TheCurrentState_AuthorizedTheCorrectionAlone_AndGrantedNoGatedStep()
         {
-            string Now = Current(), Position = Part(Now, "Roadmap position");
-            Assert.That(Now, Does.Contain("\nLast verified: 2026-12-16 UTC (after TD-94's correction, one time limit for a notification's whole request, §HX;").And.Contain("an ntfy server that stalls in its answer no longer holds a notification past `timeoutSeconds` (TD-94, §HX)."));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **TD-94 corrected: one time limit, and a cancellation, for a notification's whole HTTP request, its answer's body too (`NotificationHttp`; email and everything else ntfy does are unchanged):** PR #274; §HX.\n"));
+            string Now = PublicationTests.MovedHY("The top: Last verified") + "\n" + PublicationTests.MovedHY("Repository: `master`") + "\n" + PublicationTests.MovedHY("Repository: the validation baseline");
+            string Position = PublicationTests.MovedHY("Roadmap position: authorized now, not authorized and what is next");
+            Assert.That(Now, Does.Contain("Last verified: 2026-12-16 UTC (after TD-94's correction, one time limit for a notification's whole request, §HX;").And.Contain("an ntfy server that stalls in its answer no longer holds a notification past `timeoutSeconds` (TD-94, §HX)."));
+            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **TD-94 corrected: one time limit, and a cancellation, for a notification's whole HTTP request, its answer's body too (`NotificationHttp`; email and everything else ntfy does are unchanged):** PR #274; §HX.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR #273): TD-94's correction, one time limit and a cancellation for a notification's whole HTTP request, its tests and its records (§HX), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -150,20 +152,20 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this correction's report; then, each with the maintainer's own approval, the plan's proposals (`v0.7.1-plan.md` §Points to confirm before PR 3) and PR 3,"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Current()).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
             Assert.That(V071PlanTests.Found(Now).Concat(V071PlanTests.Found(Stated())), Is.Empty);
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §HX: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
-            Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
+            Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 252, 52 and 69 classes;"), "test-coverage's account of §HX");
         }
 
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHX_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D203, technical debt TD-96, open questions #69, validation records §HY, §HZ and so on").And.Contain("the risks and the points to confirm; its evidence: records §HU, §HV, §HX | `v0.7.1-plan.md` |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HX in `validation/`").And.Contain("A new record takes the next free label: §HY, §HZ and so on; D203; R9; TD-96; #69; ER-55; business rule §53."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D204, technical debt TD-96, open questions #69, validation records §HZ, §IA and so on").And.Contain("its evidence: records §HU, §HV, §HX, §HY | `v0.7.1-plan.md` |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §HY in `validation/`").And.Contain("A new record takes the next free label: §HZ, §IA and so on; D204; R9; TD-96; #69; ER-56; business rule §54."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| ntfy notifications", StringComparison.Ordinal)), Does.Contain("§HX (the request's one time limit, TD-94)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HY or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §HZ or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(8), "§HX holds six blocks of the current state and two of the router");
             Assert.That(PublicationTests.MovedHX("The router's maintenance: the next labels"), Does.Contain("validation records §HX, §HY and so on (in `history/validation/hq_v0.7.0.md`,"));

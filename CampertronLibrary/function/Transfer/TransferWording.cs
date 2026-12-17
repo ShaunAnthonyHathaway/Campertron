@@ -46,7 +46,9 @@ namespace CampertronLibrary.function.Transfer
         ExportSecretFileUnusable,
         ExportSecretUnusable,
         ExportTooLarge,
-        ExportTooManyEntries
+        ExportTooManyEntries,
+        // a setting of v0.7.1 that format 1 does not carry (TransferFormat.NotInFormatOne)
+        ExportFileNotCarried
     }
 
     // A refusal: its kind and its fixed sentence. The sentence holds at most a settings or search file's name that passed the
@@ -142,6 +144,10 @@ namespace CampertronLibrary.function.Transfer
             TransferProblem.DuplicateName => $"{Name} is chosen more than once (or with a name that differs only in upper and lower case).",
             _ => throw new ArgumentException("Not an export file's problem.", nameof(Problem))
         }, Name);
+
+        // a file with a setting that format 1 does not carry: said, never exported without it
+        internal static TransferFailure ExportNotCarried(string Name, string Setting) =>
+            new TransferFailure(TransferProblem.ExportFileNotCarried, $"{Name} can't be exported yet: a settings package does not carry {Setting}.", Name);
 
         // an export's choice of a secret that can't be made: why it is disabled, or why the export stopped
         internal static TransferFailure ExportSecret(TransferProblem Problem, TransferSecretKind Secret, string? Reason = null) => new TransferFailure(Problem, Problem switch

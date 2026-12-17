@@ -33,9 +33,9 @@ internal enum MonitoringStartProblem
     None,
     // this service is already monitoring
     AlreadyRunning,
-    // outputTo is not Email or Ntfy: there is no monitoring to start
+    // outputTo is not Email, Ntfy or Notifications: there is no monitoring to start
     NotMonitoring,
-    // the start threw (MonitoringStartResult.Error): Email.yaml or Ntfy.yaml refused, a search file refused, or anything
+    // the start threw (MonitoringStartResult.Error): a provider's settings file refused, a search file refused, or anything
     // else. The console rethrows it, so the failure is reported as it always was
     StartFailed,
     // the SMTP password's configured source can't be used (D66)
@@ -47,7 +47,11 @@ internal enum MonitoringStartProblem
     // another monitoring holds the settings folder's monitoring lock (D83)
     LockHeld,
     // the monitoring lock's file can't be created or opened in the settings folder
-    LockUnavailable
+    LockUnavailable,
+    // outputTo: Notifications, and no provider is turned on (v0.7.1's PR 3)
+    NoProvider,
+    // a source of one of Pushover's credentials can't be used, or there is none (v0.7.1's PR 3)
+    PushoverCredential
 }
 
 // how a start ended. Lines are the words for the user, the first one the problem (the console writes it after
@@ -89,7 +93,9 @@ internal enum MonitoringEventKind
     // one search's ntfy notification was published (SearchName, Openings)
     NtfySent,
     // every notification of the check was sent and recorded; the next check follows after the wait
-    DeliveriesFinished
+    DeliveriesFinished,
+    // one search's Pushover notification was sent (SearchName, Openings)
+    PushoverSent
 }
 
 // What a Warning event is about (v0.6.0's PR 2, PS-03), so a host that keeps a view of the monitoring can tell a lasting

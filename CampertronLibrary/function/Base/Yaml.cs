@@ -64,10 +64,10 @@ namespace CampertronLibrary.function.Base
             internal bool ValidUtf8 { get; init; } = true;
         }
 
-        internal static SettingsText ReadSettingsText(string FilePath)
+        internal static SettingsText ReadSettingsText(string FilePath, FileShare Share = FileShare.Read)
         {
             byte[] Bytes;
-            using (var Stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var Stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, Share))
             {
                 if (Stream.CanSeek && Stream.Length > ConfigFileReplace.MaxBytes)
                 {
@@ -123,14 +123,59 @@ namespace CampertronLibrary.function.Base
 
         //the YAML events of a settings text, counted against the limits by YamlDotNet's parser (the deserializer's own);
         //throws SettingsLimitException over a limit and YamlException for text that is not YAML (as the deserializer did)
-        internal static List<ParsingEvent> ScanSettings(string Text)
+        internal static List<ParsingEvent> ScanSettings(string Text) => ScanSettings(Text, new List<ParsingEvent>());
+
+        //the top-level keys of a settings text, also of one the scan refuses further down (Whole is then false): only what
+        //ConfigFiles.IsSearchText asks, never a value
+        internal static List<string> TopLevelKeys(string Text, out bool Whole)
+        {
+            var Events = new List<ParsingEvent>();
+            Whole = true;
+            try
+            {
+                ScanSettings(Text, Events);
+            }
+            catch (Exception ex) when (ex is YamlException || ex is SettingsLimitException)
+            {
+                Whole = false;
+            }
+            var Keys = new List<string>();
+            int Depth = 0;
+            bool AtKey = true;
+            foreach (ParsingEvent Event in Events)
+            {
+                if (Event is MappingEnd or SequenceEnd)
+                {
+                    Depth--;
+                }
+                //a node directly in the document's mapping is a key, then its value, in turn
+                if (Depth == 1 && Event is Scalar or AnchorAlias or MappingStart or SequenceStart)
+                {
+                    if (AtKey && Event is Scalar Key)
+                    {
+                        Keys.Add(Key.Value);
+                    }
+                    AtKey = !AtKey;
+                }
+                if (Event is MappingStart or SequenceStart)
+                {
+                    if (Depth == 0 && Event is SequenceStart)
+                    {
+                        break;
+                    }
+                    Depth++;
+                }
+            }
+            return Keys;
+        }
+
+        private static List<ParsingEvent> ScanSettings(string Text, List<ParsingEvent> Events)
         {
             if (Text.Length > YamlDocument.MaxDocumentLength)
             {
                 throw TooLarge();
             }
             string Body = Text.Length > 0 && Text[0] == (char)0xFEFF ? Text.Substring(1) : Text;
-            var Events = new List<ParsingEvent>();
             var Reader = new Parser(new StringReader(Body));
             int Depth = 0;
             int Aliases = 0;
@@ -404,6 +449,24 @@ namespace CampertronLibrary.function.Base
                 return LoadSettingsFile<NtfyConfig>(NtfyFile);
             }
             catch (Exception ex) when (ConsoleUi.NoteFile(ex, NtfyFile))
+            {
+                throw;
+            }
+        }
+        //Pushover.yaml (v0.7.1's PR 3, D202): null when the file does not exist, holds no settings or is a search
+        //(ConfigFiles.KindOf), so Pushover is off. Read as Ntfy.yaml is; the error message never quotes it
+        public static PushoverConfig? PushoverConfigGetConfig(string configpath)
+        {
+            String PushoverFile = System.IO.Path.Join(configpath, ConfigFiles.PushoverFileName);
+            if (!File.Exists(PushoverFile) || ConfigFiles.KindOf(PushoverFile) != ConfigFileKind.Pushover)
+            {
+                return null;
+            }
+            try
+            {
+                return LoadSettingsFile<PushoverConfig>(PushoverFile);
+            }
+            catch (Exception ex) when (ConsoleUi.NoteFile(ex, PushoverFile))
             {
                 throw;
             }

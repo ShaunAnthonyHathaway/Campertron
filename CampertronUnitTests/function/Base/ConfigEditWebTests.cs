@@ -29,7 +29,7 @@ namespace CampertronUnitTests.function.Base
             Write(Path.Join(Folder, "Trip.yaml"), "displayName: Trip\n");
             Assert.That(ConfigFiles.SortedSearchFileNames(Folder), Is.EqualTo(new[] { "Trip.yaml" }), "the console's Search and the monitoring never read Web.yaml as a search");
             Assert.That(SearchFileName.Check(Path.GetFileNameWithoutExtension(Name), out string FileName),
-                Is.EqualTo("General.yaml, Email.yaml, Ntfy.yaml and Web.yaml are Campertron's settings files, not search files; choose another name."));
+                Is.EqualTo("General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml and Web.yaml are Campertron's settings files, not search files; choose another name."));
             Assert.That(FileName, Is.Empty);
         }
 

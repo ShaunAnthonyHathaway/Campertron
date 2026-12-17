@@ -1,0 +1,152 @@
+using System.Globalization;
+using static ConsoleConfig;
+
+namespace CampertronLibrary.function.Base
+{
+    // One push notification of one search's new openings (decision D67, business-rules §28): a title, a plain-text body and,
+    // when the campground's page is known, its URL. Built only from the search's results (ResultsHtml's model, the email
+    // page's authority), never from settings: no password, token, topic, path or other value of a file
+    internal class OpeningsMessage
+    {
+        internal OpeningsMessage(string Title, string Body, string? Click, int Openings)
+        {
+            this.Title = Title;
+            this.Body = Body;
+            this.Click = Click;
+            this.Openings = Openings;
+        }
+        internal string Title { get; }
+        internal string Body { get; }
+        internal string? Click { get; }
+        internal int Openings { get; }
+    }
+
+    // How much a provider's message holds: the title in characters, the body in the provider's own measure (Size) and, where
+    // the body is short, the characters of the search's name and of its place (null: as long as they are)
+    internal sealed record OpeningsLimits(int TitleChars, int Body, Func<string, int> Size, int? LineChars = null);
+
+    // The one builder of the push notifications' text (ntfy's until v0.7.1's PR 3; what it makes for ntfy is the same, byte
+    // for byte): every provider says the same of the same openings, as much of it as its limits hold
+    internal static class OpeningsMessages
+    {
+        // the campground's page on recreation.gov (the email's booking links open single campsites)
+        internal const string CampgroundUrlPrefix = "https://www.recreation.gov/camping/campgrounds/";
+
+        // the notification of one search, or null when its results hold no opening (a push provider is told only about
+        // openings; the email of D57/TD-06 is sent for every search of a check that has news)
+        internal static OpeningsMessage? Build(ConsoleConfigItem Search, OpeningsLimits Limits)
+        {
+            ResultsHtml.SearchModel Model = ResultsHtml.Build(Search, 1);
+            if (Model.Entries == 0)
+            {
+                return null;
+            }
+            OutputMetadata? Header = Model.Header;
+            string Campground = !string.IsNullOrWhiteSpace(Header?.CampgroundName) ? Header!.CampgroundName!.Trim()
+                : !string.IsNullOrWhiteSpace(Header?.CampgroundID) ? "campground " + Header!.CampgroundID!.Trim() : "the campground";
+            string Title = Count(Model.Entries, "new opening", "new openings") + " at " + Campground;
+            if (Title.Length > Limits.TitleChars)
+            {
+                Title = Title.Substring(0, Limits.TitleChars - 1) + "…";
+            }
+
+            // every opening as a date and a site, from the model's date groups and consecutive-night cards, by date
+            var ByDate = new SortedDictionary<DateTime, SortedSet<string>>();
+            void Add(OutputMetadata Hit)
+            {
+                if (Hit.Date is DateTime Date)
+                {
+                    string Site = !string.IsNullOrWhiteSpace(Hit.CampsiteName) ? Hit.CampsiteName!.Trim() : Hit.CampsiteID ?? "?";
+                    if (!ByDate.TryGetValue(Date.Date, out SortedSet<string>? Sites))
+                    {
+                        Sites = new SortedSet<string>(StringComparer.Ordinal);
+                        ByDate.Add(Date.Date, Sites);
+                    }
+                    Sites.Add(Site);
+                }
+            }
+            foreach (ResultsHtml.Block Block in Model.Blocks)
+            {
+                switch (Block)
+                {
+                    case ResultsHtml.MonthBlock Month:
+                        foreach (ResultsHtml.DateGroup Group in Month.Groups)
+                        {
+                            Group.Hits.ForEach(Add);
+                        }
+                        break;
+                    case ResultsHtml.DateGroup Group:
+                        Group.Hits.ForEach(Add);
+                        break;
+                    case ResultsHtml.SiteCard Card:
+                        Card.Dates.ForEach(Add);
+                        break;
+                    case ResultsHtml.StayBlock Stay:
+                        foreach (ResultsHtml.DateGroup Night in Stay.NightGroups)
+                        {
+                            Night.Hits.ForEach(Add);
+                        }
+                        break;
+                }
+            }
+
+            var Lines = new List<string> { Cut(Model.Name, Limits.LineChars) };
+            string Place = string.Join(", ", new[] { Header?.CampgroundName, Header?.ParkName }.Where(P => !string.IsNullOrWhiteSpace(P)).Select(P => P!.Trim()));
+            if (Place.Length > 0)
+            {
+                Lines.Add(Cut(Place, Limits.LineChars));
+            }
+            string Summary = Count(Model.Entries, "opening", "openings") + " at " + Count(Model.Sites, "site", "sites") + " on " + Count(Model.Dates, "date", "dates");
+            if (Header != null && Header.ConsecutiveDays > 1)
+            {
+                Summary += ", " + StayWording.NightsRule(Header.ConsecutiveDays, Header.StayAtOneCampsite, CultureInfo.InvariantCulture);
+            }
+            Lines.Add(Summary + ".");
+            Lines.Add(string.Empty);
+            string Text = string.Join("\n", Lines);
+
+            // the dates, while they fit; then one line that says how many are left (deterministic: by date, sites by name)
+            var DateLines = ByDate.Select(P => P.Key.ToString("ddd yyyy-MM-dd", CultureInfo.InvariantCulture) + ": " + SitesText(P.Value)).ToList();
+            int Shown = 0;
+            foreach (string Line in DateLines)
+            {
+                string More = "\n…and " + Count(DateLines.Count - Shown - 1, "more date", "more dates") + "; recreation.gov shows them all.";
+                bool Last = Shown == DateLines.Count - 1;
+                if (Limits.Size(Text + "\n" + Line + (Last ? string.Empty : More)) > Limits.Body)
+                {
+                    break;
+                }
+                Text += "\n" + Line;
+                Shown++;
+            }
+            if (Shown < DateLines.Count)
+            {
+                Text += "\n…and " + Count(DateLines.Count - Shown, "more date", "more dates") + "; recreation.gov shows them all.";
+            }
+
+            string? CampgroundId = Header?.CampgroundID?.Trim();
+            string? Click = !string.IsNullOrEmpty(CampgroundId) && CampgroundId.All(char.IsAsciiDigit) ? CampgroundUrlPrefix + CampgroundId : null;
+            return new OpeningsMessage(Title, Text, Click, Model.Entries);
+        }
+
+        // at most ten site names on a date's line, then how many more
+        private static string SitesText(SortedSet<string> Sites)
+        {
+            List<string> Names = Sites.Take(10).ToList();
+            return string.Join(", ", Names) + (Sites.Count > 10 ? " and " + (Sites.Count - 10).ToString(CultureInfo.InvariantCulture) + " more" : string.Empty);
+        }
+
+        // a line of at most Max characters, never ending in half of one
+        private static string Cut(string Line, int? Max)
+        {
+            if (Max is not int Length || Line.Length <= Length)
+            {
+                return Line;
+            }
+            return Line.Substring(0, char.IsHighSurrogate(Line[Length - 2]) ? Length - 2 : Length - 1) + "…";
+        }
+
+        private static string Count(int Value, string Singular, string Plural) =>
+            Value.ToString(CultureInfo.InvariantCulture) + " " + (Value == 1 ? Singular : Plural);
+    }
+}

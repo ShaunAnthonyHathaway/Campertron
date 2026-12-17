@@ -61,6 +61,10 @@ namespace CampertronLibrary.function.Base
         {
             return "ntfy notification sent: " + SearchName + " (" + ConsoleUi.Count(Openings, "opening", "openings") + ")";
         }
+        internal static string PushoverSentText(string SearchName, int Openings)
+        {
+            return "Pushover notification sent: " + SearchName + " (" + ConsoleUi.Count(Openings, "opening", "openings") + ")";
+        }
         //sends one results email through the SMTP server of Email.yaml, or throws. Replaceable so tests can record the
         //messages and make a send fail without a network
         internal static Action<EmailConfig, MailMessage> SendResultsEmail { get; set; } = SendWithSmtp;

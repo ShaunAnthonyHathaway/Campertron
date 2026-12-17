@@ -104,6 +104,53 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Preview.Refusals.Select(R => (R.Problem, R.Name)), Is.EqualTo(new[] { (TransferImportProblem.PackageFileUnloadable, (string?)"General.yaml") }), "an unknown key is never dropped");
         }
 
+        // v0.7.1's settings that format 1 does not carry (PR 3): Campertron until v0.7.0 refuses a package that has one, as one
+        // it can't read, and so does this version; its own packages never have one (TransferExportTests)
+        [TestCase("General.yaml", "outputTo: Notifications\nrefreshRidbDataDayInterval: 30\nautoRefresh: false\n")]
+        [TestCase("Email.yaml", PackageEmail + "enabled: true\n")]
+        [TestCase("Email.yaml", PackageEmail + "enabled: false\n")]
+        public void AFormatOnePackage_WithASettingOfLaterFormats_IsRefused_AndNothingIsWritten(string Name, string Text)
+        {
+            Receiver();
+            Dictionary<string, string> Before = Snapshot();
+            TransferPreview Preview = PreviewOf(ImportPackage(Name == "General.yaml" ? General(Text) : Email(Text), Search("Trip.yaml", PackageSearch)));
+            Assert.That(Preview.Refusals.Select(R => (R.Problem, R.Name)), Is.EqualTo(new[] { (TransferImportProblem.PackageFileUnloadable, (string?)Name) }));
+            Assert.That(Preview.CanApply, Is.False);
+            Assert.That(Snapshot(), Is.EqualTo(Before));
+        }
+
+        // this computer's own switch for email is kept, as its password's source is: an import never turns email off by it
+        [Test]
+        public void ThisComputersEmailSwitch_IsKept_WhenItIsOn()
+        {
+            Receiver();
+            Write("Email.yaml", ReceiverEmail + "enabled: true\n");
+            TransferPreview Preview = PreviewOf(ImportPackage(Email(PackageEmail)));
+            Assert.That(Preview.Kept, Does.Contain(("Email.yaml", "enabled")));
+            Applied(Preview);
+            EmailConfig Written = Yaml.LoadSettingsText<EmailConfig>(Read_("Email.yaml"))!;
+            Assert.That((Written.Enabled, Written.SmtpServer, Written.SmtpPassword), Is.EqualTo((true, "mail.example.com", ReceiverPasswordCanary)));
+
+            // off, or not written: the key is not added
+            Receiver();
+            Import(ImportPackage(Email(PackageEmail)));
+            Assert.That(Read_("Email.yaml"), Does.Not.Contain("enabled"));
+        }
+
+        // Pushover's settings here are this computer's: no package names them, and an import never touches them
+        [Test]
+        public void ThisComputersPushoverSettings_AreNeverTouched_AndASearchOfThatNameIsNotImported()
+        {
+            Receiver();
+            Write("Pushover.yaml", "enabled: true\nappToken: CANARYtoken\n");
+            byte[] Before = BytesOf("Pushover.yaml");
+            TransferPreview Preview = PreviewOf(ImportPackage(General(PackageGeneral), Email(PackageEmail), Search("Trip.yaml", PackageSearch)));
+            Assert.That(string.Join("\n", Preview.Lines()), Does.Not.Contain("CANARYtoken"));
+            Applied(Preview);
+            Assert.That(BytesOf("Pushover.yaml"), Is.EqualTo(Before));
+            Assert.That(ConfigFiles.SortedSearchFileNames(Folder), Is.EqualTo(new[] { "Trip.yaml" }));
+        }
+
         [Test]
         public void AReceiverFileThatCanNotBeRead_OrLoaded_IsNotReplaced()
         {

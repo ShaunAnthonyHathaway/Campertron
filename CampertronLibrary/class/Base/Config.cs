@@ -48,6 +48,11 @@ public class EmailConfig
     //the password email mode's start resolved, kept for every send of the process (SmtpPassword.ResolveOnce); never
     //serialized, edited or shown
     internal CampertronLibrary.function.Base.SmtpPasswordResult? ResolvedPassword { get; set; }
+    //email's own switch for outputTo: Notifications (v0.7.1's PR 3, D202): without the key email is off there, so a complete
+    //Email.yaml never sends by itself. outputTo: Email and outputTo: Ntfy ignore it. The serializer writes it only when it is
+    //true, so the sample Email.yaml keeps its bytes
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitDefaults)]
+    public bool Enabled { get; set; }
 }
 public enum OutputType
 {
@@ -57,14 +62,17 @@ public enum OutputType
     UnitTest,
     //unattended monitoring that notifies with ntfy only (D67): the checks of outputTo: Email without email; Ntfy.yaml
     //must enable ntfy. outputTo: Email keeps email and adds ntfy when Ntfy.yaml enables it
-    Ntfy
+    Ntfy,
+    //unattended monitoring that notifies with every provider whose own file has enabled: true (v0.7.1's PR 3, D202): email,
+    //ntfy and Pushover, in any combination; without one the start refuses. The two values above never use Pushover
+    Notifications
 }
 internal static class OutputTypes
 {
     //whether this outputTo is the unattended monitoring: asked here by the start, the validation and every form (v0.7.1's
     //PR 2, D202), so that another such value is one change. Beside the enum, not in Notifications: a settings form asks it
     //too, and nothing of one may reach what sends
-    internal static bool IsMonitoring(OutputType? OutputTo) => OutputTo == OutputType.Email || OutputTo == OutputType.Ntfy;
+    internal static bool IsMonitoring(OutputType? OutputTo) => OutputTo is OutputType.Email or OutputType.Ntfy or OutputType.Notifications;
 }
 //ntfy's priorities (https://docs.ntfy.sh/publish/: 1=min, 3=default, 5=max), written by name or number
 public enum NtfyPriority
@@ -111,6 +119,50 @@ public class NtfyConfig
     //the tags a message carries: the file's, or the default (a tent emoji) when the file has none
     internal static readonly IReadOnlyList<string> DefaultTags = new[] { "tent" };
     internal IReadOnlyList<string> EffectiveTags => Tags ?? (IReadOnlyList<string>)DefaultTags;
+}
+//Pushover.yaml (v0.7.1's PR 3, D202, business-rules-settings §53): Pushover, the third notification provider, used only with
+//outputTo: Notifications and enabled: true. Never created by Campertron itself; without the file Pushover is off. Its two
+//credentials are the user's own: the API token of the application they registered at Pushover and their user (or group) key.
+//Each comes from its file, else its environment variable, else this file (PushoverCredentials), and is never written into a
+//message, a diagnostic or a page
+public class PushoverConfig
+{
+    public bool Enabled { get; set; }
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public string? AppToken { get; set; }
+    //the absolute path of a file that holds the application's API token; as smtpPasswordFile (D66), the setter records the key
+    //even when its value is empty: a configured source that can't be used is a problem, never a reason to use another one
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public string? AppTokenFile
+    {
+        get => _AppTokenFile;
+        set
+        {
+            _AppTokenFile = value;
+            AppTokenFileWritten = true;
+        }
+    }
+    private string? _AppTokenFile;
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public string? UserKey { get; set; }
+    //the same for the user (or group) key
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public string? UserKeyFile
+    {
+        get => _UserKeyFile;
+        set
+        {
+            _UserKeyFile = value;
+            UserKeyFileWritten = true;
+        }
+    }
+    private string? _UserKeyFile;
+    internal bool AppTokenFileWritten { get; private set; }
+    internal bool UserKeyFileWritten { get; private set; }
+    //the credentials the monitoring's start resolved, kept for every send of these settings (PushoverCredentials.ResolveOnce);
+    //never serialized, edited or shown
+    internal CampertronLibrary.function.Base.PushoverCredentialResult? ResolvedAppToken { get; set; }
+    internal CampertronLibrary.function.Base.PushoverCredentialResult? ResolvedUserKey { get; set; }
 }
 public class CampertronConfig
 {
@@ -437,8 +489,10 @@ public class CampertronInternalConfig
 {
     public GeneralConfig? GeneralConfig { get; set; }
     public EmailConfig? EmailConfig { get; set; }
-    //Ntfy.yaml, loaded only for unattended monitoring (outputTo: Email or Ntfy) and only if the file exists (D67)
+    //Ntfy.yaml, loaded only for unattended monitoring (OutputTypes.IsMonitoring) and only if the file exists (D67)
     public NtfyConfig? NtfyConfig { get; set; }
+    //Pushover.yaml, loaded only for outputTo: Notifications and only if the file exists and is not a search (D202)
+    public PushoverConfig? PushoverConfig { get; set; }
     public bool ContainerMode { get; set; }
     public string? ConfigPath { get; set; }
     public string? CachePath { get; set; }

@@ -86,9 +86,10 @@ namespace CampertronLibrary.function.RecDotOrg.data
         {
             return RunConsoleSearch(InternalConfig, CheckWait) ? 0 : 1;
         }
-        //--monitor (D166): the unattended monitoring alone, wherever it starts. outputTo: Email or Ntfy starts it exactly as the
-        //classic start does (MonitoringConsole, its checks, its words, its refusals and its exit code); any other outputTo is
-        //refused with one error and exit code 1, before anything is searched, and never opens the menu
+        //--monitor (D166): the unattended monitoring alone, wherever it starts. outputTo: Email, Ntfy or Notifications
+        //starts it exactly as the classic start does (MonitoringConsole, its checks, its words, its refusals and its exit
+        //code); any other outputTo is refused with one error and exit code 1, before anything is searched, and never opens
+        //the menu
         public static int RunMonitoring(CampertronInternalConfig InternalConfig)
         {
             return RunMonitoring(InternalConfig, null);
@@ -128,10 +129,10 @@ namespace CampertronLibrary.function.RecDotOrg.data
         }
         public static bool RunConsoleSearch(CampertronInternalConfig InternalConfig, bool ForceSearch)
         {            
-            //the unattended monitoring: outputTo: Email (email, plus ntfy when Ntfy.yaml enables it) or, since D67, outputTo:
-            //Ntfy (ntfy only). Since D90 its start, its checks and its wait are the monitoring service's
-            //(MonitoringService); the console is its adapter, which writes a log: one timestamped line per check instead of
-            //per-search progress
+            //the unattended monitoring: outputTo: Email (email, plus ntfy when Ntfy.yaml enables it), since D67 outputTo:
+            //Ntfy (ntfy only) and since v0.7.1's PR 3 Notifications (every provider that is on). Since D90 its start, its
+            //checks and its wait are the monitoring service's (MonitoringService); the console is its adapter, which
+            //writes a log: one timestamped line per check instead of per-search progress
             if (Notifications.IsMonitoring(InternalConfig?.GeneralConfig?.OutputTo))
             {
                 return MonitoringConsole.Run(InternalConfig!, null);
@@ -176,6 +177,32 @@ namespace CampertronLibrary.function.RecDotOrg.data
                 throw;
             }
         }
+        //Pushover's start check (v0.7.1's PR 3), when it is on: Pushover.yaml holds no value that can't be used
+        //(ConfigValidation.CheckPushover). Throws as the two above do, with Pushover.yaml for the failure message
+        internal static void CheckPushoverOutputSettings(CampertronInternalConfig InternalConfig)
+        {
+            string PushoverFile = Path.Join(InternalConfig.ConfigPath, ConfigFiles.PushoverFileName);
+            try
+            {
+                ConfigValidation.ThrowIfPushoverOutputRefused(InternalConfig.PushoverConfig);
+            }
+            catch (Exception ex) when (ConsoleUi.NoteFile(ex, PushoverFile))
+            {
+                throw;
+            }
+        }
+        //the start: resolves Pushover's two credentials once (PushoverCredentials.ResolveOnce) and keeps them for every send.
+        //Null when both can be used, else the start's error as the next one's
+        internal static List<string>? PushoverCredentialStartProblem(CampertronInternalConfig InternalConfig)
+        {
+            if (PushoverCredentials.Problem(InternalConfig.PushoverConfig!) is not PushoverCredentialResult Unusable)
+            {
+                return null;
+            }
+            List<string> Lines = PushoverCredentials.Describe(Unusable);
+            Lines[0] = Notifications.ModeName(InternalConfig) + " can't start: " + Lines[0];
+            return Lines;
+        }
         //the start: resolves ntfy's access token once (NtfyToken.ResolveOnce, D67) and keeps it for every publish. Null
         //when it can be used; else the start's error, which names no token, path, topic or value: the problem (the console
         //writes it after "Error: ") and what to do. Writes nothing itself (the monitoring service's start returns the lines)
@@ -202,7 +229,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
                 return null;
             }
             List<string> Lines = SmtpPassword.Describe(Password);
-            Lines[0] = "email mode can't start: " + Lines[0];
+            Lines[0] = Notifications.ModeName(InternalConfig) + " can't start: " + Lines[0];
             return Lines;
         }
         //why email mode does not start its checks (D64): what its start loaded holds no search to check
@@ -341,10 +368,10 @@ namespace CampertronLibrary.function.RecDotOrg.data
         {
             return "Next check " + Now.AddMinutes(1).ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + ".";
         }
-        //Camp.History is the notification history of the unattended monitoring, the only periodic mode (outputTo: Email and,
-        //since D67, Ntfy): only it reads it (AvailabilityApi.FilterData) and writes it (RecordNotificationHistory). Console,
-        //HtmlFile and UnitTest are one-pass searches that show every current match and leave Camp.History untouched; a
-        //missing config is not the monitoring
+        //Camp.History is the notification history of the unattended monitoring, the only periodic mode (outputTo: Email,
+        //since D67 Ntfy and since v0.7.1's PR 3 Notifications): only it reads it (AvailabilityApi.FilterData) and writes
+        //it (RecordNotificationHistory). Console, HtmlFile and UnitTest are one-pass searches that show every current
+        //match and leave Camp.History untouched; a missing config is not the monitoring
         internal static bool UsesNotificationHistory(CampertronInternalConfig? InternalConfig)
         {
             return Notifications.IsMonitoring(InternalConfig?.GeneralConfig?.OutputTo);
@@ -478,6 +505,11 @@ namespace CampertronLibrary.function.RecDotOrg.data
             if (Notifications.IsMonitoring(ReturnConfig.GeneralConfig.OutputTo))
             {
                 ReturnConfig.NtfyConfig = Yaml.NtfyConfigGetConfig(ConfigPath);
+                //Pushover.yaml only where it can be used, so nothing about it stops outputTo: Email or Ntfy
+                if (ReturnConfig.GeneralConfig.OutputTo == OutputType.Notifications)
+                {
+                    ReturnConfig.PushoverConfig = Yaml.PushoverConfigGetConfig(ConfigPath);
+                }
             }
             DbExistsCheck(ReturnConfig, StartRefresh);
 

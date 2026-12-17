@@ -90,6 +90,25 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(NotCarried.OutputTo.ResultFindings, Is.Not.Empty);
         }
 
+        // a computer on outputTo: Notifications (v0.7.1's PR 3) that keeps it is judged by that start's checks, as one on Email
+        [Test]
+        public void AnOutputToThatStaysNotifications_GetsItsOwnChecksFindings_AsWarnings()
+        {
+            Write("General.yaml", "outputTo: Notifications\nrefreshRidbDataDayInterval: 30\nautoRefresh: false\n");
+            Write("Email.yaml", ReceiverEmail);
+            TransferPreview Nothing = PreviewOf(ImportPackage(Email(PackageEmail), Search("Trip.yaml", PackageSearch)));
+            Assert.That((Nothing.OutputTo.Decision, Nothing.OutputTo.Result), Is.EqualTo((TransferOutputToDecision.NotCarried, (OutputType?)OutputType.Notifications)), "the package has no General.yaml");
+            Assert.That(Nothing.OutputTo.ResultFindings.Select(F => F.Code), Is.EqualTo(new[] { ConfigCode.NoProviderEnabled }));
+            Assert.That(Nothing.CanApply, Is.True, "warned, not refused");
+
+            Write("Email.yaml", ReceiverEmail + "enabled: true\n");
+            TransferPreview Ready = PreviewOf(ImportPackage(Email(PackageEmail), Search("Trip.yaml", PackageSearch)));
+            Assert.That(Ready.OutputTo.ResultFindings, Is.Empty);
+            Assert.That(TransferImportWording.OutputToResult(OutputType.Notifications), Does.Contain("monitor by themselves").And.Contain("only after you select Start"));
+            // and it can be replaced by a package's Email, as any other
+            Assert.That(PreviewOf(ImportPackage(General(EmailOutput), Email(PackageEmail), Search("Trip.yaml", PackageSearch))).OutputTo.Decision, Is.EqualTo(TransferOutputToDecision.Accepted));
+        }
+
         [Test]
         public void TheGate_SeesTheCandidatesSearchFiles_ThatDoNotExistYet()
         {

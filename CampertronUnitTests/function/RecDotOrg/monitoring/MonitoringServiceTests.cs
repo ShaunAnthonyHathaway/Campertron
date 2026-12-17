@@ -423,7 +423,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Recorder Run = NewService();
             MonitoringStartResult Result = Run.Service.Start(Settings(Output));
             AssertRefused(Run, Result, MonitoringStartProblem.NotMonitoring);
-            Assert.That(Result.Lines, Is.EqualTo(new[] { "the monitoring is not turned on: Output in General.yaml is not Email or Ntfy." }));
+            Assert.That(Result.Lines, Is.EqualTo(new[] { "the monitoring is not turned on: Output in General.yaml is not Email, Ntfy or Notifications." }));
             Assert.That(Run.Events, Is.Empty);
         }
 

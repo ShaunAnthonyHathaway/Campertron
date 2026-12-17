@@ -13,7 +13,10 @@ internal enum ConfigFileKind
     //Ntfy.yaml (D67)
     Ntfy,
     //Web.yaml (D92): the web UI's own settings; never a search file
-    Web
+    Web,
+    //Pushover.yaml (v0.7.1's PR 3): Pushover's settings, or a search an earlier version accepted under that name
+    //(ConfigFiles.KindOf)
+    Pushover
 }
 
 internal enum ConfigSeverity
@@ -90,6 +93,18 @@ internal enum ConfigCode
     NtfyTokenFileSet,
     //D71: an empty item of tags (the GUI never writes one)
     NtfyTagEmpty,
+    //Pushover.yaml (v0.7.1's PR 3); Key says which credential. Pushover off, a credential this file does not give (a warning:
+    //its environment variable may), one that is not in Pushover's form, its file's path, and one its file makes unused
+    PushoverDisabled,
+    PushoverCredentialMissing,
+    PushoverCredentialInvalid,
+    PushoverCredentialFilePathEmpty,
+    PushoverCredentialFilePathNotAbsolute,
+    PushoverCredentialFileSet,
+    PushoverCredentialNotUsed,
+    //Pushover.yaml is a search file, so Pushover can't be set up (ConfigFiles.KindOf)
+    //outputTo: Notifications without a provider that is turned on
+    NoProviderEnabled,
     //Web.yaml (D92): an item of allowedHosts that is empty or no host name or IP address, and an item of trustedProxies
     //that is empty or no IP address or network (address/prefix length)
     WebHostEmpty,

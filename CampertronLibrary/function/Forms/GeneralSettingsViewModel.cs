@@ -190,8 +190,11 @@ namespace CampertronLibrary.function.Forms
             SettingChoice? Selected = Choices.FirstOrDefault(C => Current != null && C.Value.Equals(Current.Value));
             if (Current != null && Selected == null)
             {
-                // outputTo: UnitTest (or a number that is no choice): kept as the file has it, never offered as a choice
-                Selected = new SettingChoice(Current.Value, Enum.IsDefined(Current.Value)
+                // outputTo: UnitTest (or a number that is no choice): kept as the file has it, never offered as a choice.
+                // Notifications (v0.7.1's PR 3) is shown for what it is; the form offers it with Pushover's own (PR 4)
+                Selected = new SettingChoice(Current.Value, Current == OutputType.Notifications
+                    ? "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml)"
+                    : Enum.IsDefined(Current.Value)
                     ? Current.Value + ": for Campertron's tests only (kept as the file has it)"
                     : "Not a valid choice (kept as the file has it)");
                 Choices.Add(Selected);

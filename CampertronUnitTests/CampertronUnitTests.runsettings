@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <!-- NUnit's adapter drops a run's filter once it selects more than this many tests (2,000 without this setting): it then runs
+       every test of the assembly and reports only the selected ones. CI's Windows job filters this assembly, and the tests it
+       leaves out use Campertron's default settings and cache folders, which only XDG_DATA_HOME moves, on Linux (CI #632,
+       docs/ai-context/build-and-test.md, Test warnings). Far above the number of tests, so a filter always applies. -->
+  <NUnit>
+    <AssemblySelectLimit>1000000</AssemblySelectLimit>
+  </NUnit>
+</RunSettings>
