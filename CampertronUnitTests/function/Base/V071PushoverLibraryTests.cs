@@ -195,6 +195,21 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
         }
 
+        // CI #632: NUnit's adapter drops a run's filter above its limit (2,000 tests without a setting) and runs the whole assembly, so
+        // the Windows job ran the tests of the default folders too. The project names a setting far above the assembly's number of tests
+        [Test]
+        public void AFilteredRunOfTheUnitTests_StaysFiltered_HoweverManyTestsItSelects()
+        {
+            System.Xml.Linq.XDocument Project = System.Xml.Linq.XDocument.Parse(Read("CampertronUnitTests", "CampertronUnitTests.csproj").TrimStart('\uFEFF'));
+            Assert.That(Project.Descendants("RunSettingsFilePath").Select(P => P.Value), Is.EqualTo(new[] { "$(MSBuildProjectDirectory)/CampertronUnitTests.runsettings" }));
+            System.Xml.Linq.XElement Settings = System.Xml.Linq.XDocument.Parse(Read("CampertronUnitTests", "CampertronUnitTests.runsettings")).Root!;
+            Assert.That(Settings.Descendants().Select(S => S.Name.LocalName), Is.EqualTo(new[] { "NUnit", "AssemblySelectLimit" }), "nothing else of a run is changed");
+            int Cases = typeof(V071PushoverLibraryTests).Assembly.GetTypes().SelectMany(T => T.GetMethods())
+                .Sum(M => M.GetCustomAttributes(false).Count(A => A is TestAttribute or TestCaseAttribute or TestCaseSourceAttribute));
+            Assert.That(Cases, Is.GreaterThan(5000));
+            Assert.That(int.Parse(Settings.Descendants("AssemblySelectLimit").Single().Value, System.Globalization.CultureInfo.InvariantCulture), Is.GreaterThan(Cases * 20));
+        }
+
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHY_D203AndER55_AndTheMovedTextIsKept()
         {
