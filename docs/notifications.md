@@ -114,6 +114,53 @@ topic: campertron-<random>
 
 Each check sends one notification for each search with new openings; tapping it opens the campground on recreation.gov. The public `ntfy.sh` keeps messages for some hours and, to reach Android phones, passes them through Google's Firebase service ([ntfy's FAQ](https://docs.ntfy.sh/faq/)).
 
+## Pushover and several providers at once
+
+> **Not in a published version yet.** This section describes what the next version brings. The published versions know only email and ntfy and refuse `outputTo: Notifications`.
+
+`outputTo: Notifications` (**Output** > **Notifications**) sends new openings with every provider you turned on, and with no other:
+
+| Provider | Turned on by | With `outputTo: Email` | With `outputTo: Ntfy` |
+|---|---|---|---|
+| Email | `enabled: true` in `Email.yaml` | always sends, whatever `enabled` says | not used |
+| ntfy | `enabled: true` in `Ntfy.yaml` | sends too while it is on | sends |
+| Pushover | `enabled: true` in `Pushover.yaml` | not used | not used |
+
+- **Nothing turns itself on.** A complete `Email.yaml` without `enabled: true` sends no email with `outputTo: Notifications`, and a `Pushover.yaml` alone changes nothing. While no provider is on, the Monitoring refuses to start, and a form doesn't save that Output.
+- **The providers don't depend on each other.** An opening counts as delivered once one of them delivered it; when one fails, the Monitoring stops after that check and says which.
+
+### Set up Pushover
+
+Pushover (`pushover.net`) needs two credentials of your own: the API token of an application you register there, and your user key (or a group's key). Campertron brings none. Set them up in:
+
+- the desktop app or the web UI: **Settings** > **Pushover.yaml**;
+- the interactive console: **Notifications** > **Pushover**.
+
+Or write `Pushover.yaml` in the settings folder:
+
+```yaml
+enabled: true
+appTokenFile: /run/secrets/pushover_token
+userKeyFile: /run/secrets/pushover_user
+```
+
+Each credential comes from the first of these you set up. If Campertron can't use that one, the Monitoring stops with an error instead of trying the next:
+
+1. **A file** named by `appTokenFile` or `userKeyFile` (recommended; for example a Docker secret).
+2. **The environment variable** `CAMPERTRON_PUSHOVER_TOKEN` or `CAMPERTRON_PUSHOVER_USER`, where the Monitoring runs.
+3. **`appToken` or `userKey`** in `Pushover.yaml`, as plain text.
+
+**A saved credential is never shown again.** The forms say only whether one is stored. Type a new one to replace it, leave the box empty to keep it, or choose **Remove the application token** or **Remove the user key**; each takes effect when you save, and the backup `Pushover.yaml.bak` doesn't keep the old one.
+
+**Send a test notification** works as it does for ntfy: one message with the saved settings, when you ask for it.
+
+### Known limitations
+
+- **Export, Import and Beam can't carry these settings yet.** An export never offers `Pushover.yaml`, and refuses a `General.yaml` with `outputTo: Notifications` and an `Email.yaml` that has `enabled`. Set them up on the other computer.
+- **The guided setup** sets up email or ntfy only.
+- **A search file named `Pushover.yaml`** stays a search and works as before, but Pushover can't be set up until you rename it.
+- Messages have Pushover's normal priority, and a message that fails isn't sent again by itself. Openings that no provider delivered are reported again at the next start.
+
 ## Test email and test notification
 
 **Send a test email** and **Send a test notification**, in the settings forms and the guided setup of the desktop app, the web UI and the interactive console, send one message with the **saved** settings and say whether the server accepted it. They read the password or token only for that message, work whatever `outputTo` is, and record and change nothing.
