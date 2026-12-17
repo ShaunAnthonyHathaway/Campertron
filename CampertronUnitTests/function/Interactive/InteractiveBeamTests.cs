@@ -303,7 +303,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Sent.AllText, Does.Not.Contain(BF.ShownAddressField).And.Not.Contain(BF.AnotherComputerInstruction), "This computer asks for no address");
             Assert.That(Sent.Texts.Any(T => T.Contains(TransferImportWording.Applied) || T.Contains("What the import would change") || T.Contains("Restart")), Is.False, "the sender learns nothing of the receiver's import");
             // "applied" only in the fixed sentences that say a delivery applies nothing
-            Assert.That(Sent.Texts.Where(T => T.Contains("appl", StringComparison.OrdinalIgnoreCase)), Is.EqualTo(new[]
+            Assert.That(Sent.Texts.Where(T => T.Replace("Pushover's application token", string.Empty).Contains("appl", StringComparison.OrdinalIgnoreCase)), Is.EqualTo(new[]
             {
                 BF.DeliveryOnly, "Info: The receiver has the settings. They are applied only if the person at the receiver confirms them there.", BF.DeliveryOnly
             }));

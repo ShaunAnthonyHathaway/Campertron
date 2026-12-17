@@ -17,6 +17,11 @@ namespace CampertronUnitTests.function.Transfer
         internal const string ReceiverPasswordCanary = "CANARY-receiverpassword-7c1e";
         internal const string ReceiverTopicCanary = "receivertopic5k2m8p3q";
         internal const string ReceiverTokenCanary = "CANARY-receivertoken-9d4f";
+        internal const string ReceiverPushoverTokenCanary = "CANARYreceiverpushovertoken4e8";
+        internal const string ReceiverPushoverUserCanary = "CANARYreceiverpushoveruser6b1d";
+
+        // the value of a variable that is set: it must appear nowhere
+        internal const string EnvironmentValueCanary = "CANARYpushoverenvironment5d2a7";
 
         protected string Folder = string.Empty;
         private Action<string, string?> OriginalStep = null!;
@@ -24,6 +29,9 @@ namespace CampertronUnitTests.function.Transfer
         private Func<string> OriginalTransactionId = null!;
         private Func<string, string?> OriginalSmtpEnvironment = null!;
         private Func<string, string?> OriginalNtfyEnvironment = null!;
+        private Func<string, string?> OriginalPushoverEnvironment = null!;
+        // Pushover's two variables: whether they are set is all an import may ask (yes or no, for Output Notifications only)
+        protected readonly HashSet<string> PushoverVariablesSet = new();
         protected bool EnvironmentRead;
         // the steps of the apply and of the safe writer, as they ran
         protected readonly List<string> Steps = new();
@@ -40,6 +48,9 @@ namespace CampertronUnitTests.function.Transfer
             OriginalTransactionId = TransferImport.NewTransactionId;
             OriginalSmtpEnvironment = SmtpPassword.GetEnvironment;
             OriginalNtfyEnvironment = NtfyToken.GetEnvironment;
+            OriginalPushoverEnvironment = PushoverCredentials.GetEnvironment;
+            PushoverVariablesSet.Clear();
+            PushoverCredentials.GetEnvironment = Name => PushoverVariablesSet.Contains(Name) ? EnvironmentValueCanary : null;
             EnvironmentRead = false;
             SmtpPassword.GetEnvironment = Name => { EnvironmentRead = true; return null; };
             NtfyToken.GetEnvironment = Name => { EnvironmentRead = true; return null; };
@@ -56,6 +67,7 @@ namespace CampertronUnitTests.function.Transfer
             TransferImport.NewTransactionId = OriginalTransactionId;
             SmtpPassword.GetEnvironment = OriginalSmtpEnvironment;
             NtfyToken.GetEnvironment = OriginalNtfyEnvironment;
+            PushoverCredentials.GetEnvironment = OriginalPushoverEnvironment;
             try
             {
                 Assert.That(EnvironmentRead, Is.False, "the import read an environment variable");
@@ -101,6 +113,7 @@ namespace CampertronUnitTests.function.Transfer
         internal const string ReceiverGeneral = "# this computer's general settings\noutputTo: Console\nrefreshRidbDataDayInterval: 14\nlastRidbDataRefresh: 2026-10-01T08:00:00.0000000Z # refreshed here\nautoRefresh: true\n";
         internal const string ReceiverEmail = "# this computer's email\nsmtpServer: old.example.org\nsmtpPort: 25\nsmtpUsername: here@example.org\nsmtpPassword: " + ReceiverPasswordCanary + "\nsendToAddressList:\n- here@example.org\nsendFromAddress: here@example.org\n";
         internal const string ReceiverNtfy = "enabled: false # off here\nserver: https://ntfy.example.org\ntopic: " + ReceiverTopicCanary + "\npriority: low\n";
+        internal const string ReceiverPushover = "# this computer's Pushover\nenabled: false\nappToken: " + ReceiverPushoverTokenCanary + "\nuserKey: " + ReceiverPushoverUserCanary + "\n";
         internal const string ReceiverSearch = "# kept here\ndisplayName: Here\nautoRun: false\ncampgroundID: '1'\n";
 
         protected void Receiver(bool General = true, bool Email = true, bool Ntfy = true, params string[] Searches)
@@ -131,11 +144,21 @@ namespace CampertronUnitTests.function.Transfer
             }
         }
 
+        protected void WritePushover(string Text = ReceiverPushover)
+        {
+            Write(ConfigFiles.PushoverFileName, Text);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(In(ConfigFiles.PushoverFileName), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+        }
+
         // ---- the package (as Export leaves this computer's keys out) ----
 
         internal const string PackageGeneral = "# the other computer's general settings\noutputTo: Console\nrefreshRidbDataDayInterval: 30\nautoRefresh: false\n";
         internal const string PackageEmail = "# from the other computer\nsmtpServer: mail.example.com # the relay\nsmtpPort: 587\nsmtpUsername: there@example.com\nsendToAddressList:\n- there@example.com\nsendFromAddress: there@example.com\n";
         internal const string PackageNtfy = "enabled: true\nserver: https://ntfy.example.com # theirs\npriority: high\n";
+        internal const string PackagePushover = "# their Pushover\nenabled: true # on there\n";
         internal const string PackageSearch = "# a trip\ndisplayName: Trip\nautoRun: true\ncampgroundID: '232447'\nsearchBy: DaysOut\nsearchValue: 7\n";
 
         internal static TransferPackage ImportPackage(params (TransferEntryKind Kind, string Name, string Text)[] Entries) => Package(Entries);
@@ -215,7 +238,8 @@ namespace CampertronUnitTests.function.Transfer
 
         protected string? SecretFileOf(string Prefix) => Directory.EnumerateFiles(Folder).Select(F => Path.GetFileName(F)).SingleOrDefault(N => N.StartsWith(Prefix, StringComparison.Ordinal));
 
-        internal static readonly string[] AllCanaries = { SmtpCanary, TokenCanary, TopicCanary, PassphraseCanary, ReceiverPasswordCanary, ReceiverTopicCanary, ReceiverTokenCanary };
+        internal static readonly string[] AllCanaries = { SmtpCanary, TokenCanary, TopicCanary, PassphraseCanary, ReceiverPasswordCanary, ReceiverTopicCanary, ReceiverTokenCanary,
+            PushoverTokenCanary, PushoverUserCanary, ReceiverPushoverTokenCanary, ReceiverPushoverUserCanary, EnvironmentValueCanary };
 
         // a canary appears only where it belongs: Allowed maps a file's name (relative) to the canaries it may hold
         protected void AssertCanariesOnlyIn(IReadOnlyDictionary<string, string[]> Allowed)

@@ -10,7 +10,7 @@ namespace CampertronUnitTests.function.Transfer
     // Campertron's whose name holds the transaction's random identifier, created only, named by the settings file only after it
     // read back; never smtpPassword; the topic into Ntfy.yaml only where that file is owner-only; an earlier file of Campertron's
     // removed only when nothing can need it; a user's own file never touched; no value anywhere it does not belong
-    public class TransferSecretImportTests : TransferApplyTestBase
+    public partial class TransferSecretImportTests : TransferApplyTestBase
     {
         private static readonly Regex PasswordName = new Regex(@"^Email\.password\.([0-9a-f]{32})$");
         private static readonly Regex TokenName = new Regex(@"^Ntfy\.token\.([0-9a-f]{32})$");

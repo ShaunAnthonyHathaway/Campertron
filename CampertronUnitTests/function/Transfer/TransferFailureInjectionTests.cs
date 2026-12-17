@@ -159,7 +159,7 @@ namespace CampertronUnitTests.function.Transfer
                 Assert.That(Result.NotRestored, Is.EqualTo(Expected), Failing);
                 Assert.That(Result.Restored, Does.Not.Contain(File_).And.Contain("General.yaml").Or.Contain("Email.yaml"));
                 Assert.That(Result.Message, Does.StartWith("The import failed, and not everything could be put back.").And.Contain("Not restored: " + string.Join(", ", Expected) + ".")
-                    .And.Contain("holds the earlier settings without their passwords and topic"));
+                    .And.Contain("holds the earlier settings without their passwords, topic and Pushover credentials"));
                 string Set = Path.Join(Folder, TransferBackupSet.FolderName);
                 Assert.That(File.ReadAllText(Path.Join(Set, TransferBackupSet.ContentsName)), Does.Contain("  " + File_ + "\n"), Failing + ": the backup set names it");
                 if (File_ != "Trip.yaml")

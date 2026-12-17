@@ -143,15 +143,15 @@ namespace CampertronUnitTests.function.Transfer
         public void TheFormatVersion_IsAWholeNumber_ANewerOneRefusedAsNewer_NeverReadAsFarAsItCanBe()
         {
             string Payload = PayloadJson(new[] { ("general", "General.yaml", "x: 1\n") });
-            foreach (string Version in new[] { "2", "17", "99999999999999999999" })
+            foreach (string Version in new[] { "3", "17", "99999999999999999999" })
             {
                 TransferReadResult Result = Read(Bytes(PlainJson(Payload, Version: Version)));
                 Assert.That(Result.Failure!.Problem, Is.EqualTo(TransferProblem.NewerFormat), Version);
                 Assert.That(Result.Failure.Message, Does.Contain("newer version of Campertron"));
             }
-            // a newer format may hold members, kinds and nesting format 1 does not know: still "newer", not "damaged"
-            Assert.That(Problem(Bytes("{\"campertronSettingsPackage\":2,\"protection\":\"quantum\",\"x\":{\"y\":{\"z\":[[[[1]]]]}}}")), Is.EqualTo(TransferProblem.NewerFormat));
-            Assert.That(Problem(Bytes("{\"future\":[1,2],\"campertronSettingsPackage\":3}")), Is.EqualTo(TransferProblem.NewerFormat));
+            // a newer format may hold members, kinds and nesting formats 1 and 2 do not know: still "newer", not "damaged"
+            Assert.That(Problem(Bytes("{\"campertronSettingsPackage\":3,\"protection\":\"quantum\",\"x\":{\"y\":{\"z\":[[[[1]]]]}}}")), Is.EqualTo(TransferProblem.NewerFormat));
+            Assert.That(Problem(Bytes("{\"future\":[1,2],\"campertronSettingsPackage\":4}")), Is.EqualTo(TransferProblem.NewerFormat));
             foreach (string Version in new[] { "0", "-1", "1.0", "1e0", "\"1\"", "true", "null" })
             {
                 Assert.That(Problem(Bytes(PlainJson(Payload, Version: Version))), Is.EqualTo(TransferProblem.Damaged), Version);
@@ -160,7 +160,7 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Problem(Bytes("[{\"campertronSettingsPackage\":1}]")), Is.EqualTo(TransferProblem.NotAPackage));
             Assert.That(Problem(Bytes("{\"x\":{\"campertronSettingsPackage\":1}}")), Is.EqualTo(TransferProblem.NotAPackage));
             // the newer format in the encrypted form: its version is in the header, refused before a passphrase is asked
-            byte[] Newer = HandEncrypted(Bytes(Payload), Version: "2");
+            byte[] Newer = HandEncrypted(Bytes(Payload), Version: "3");
             Assert.That(TransferPackageReader.Open(Newer).Failure!.Problem, Is.EqualTo(TransferProblem.NewerFormat));
         }
 
@@ -210,8 +210,7 @@ namespace CampertronUnitTests.function.Transfer
                 }
                 Failure ??= Try(() => TransferWording.Entry(Each, "Trip.yaml")) ?? Try(() => TransferWording.Secret(Each, TransferSecretKind.NtfyTopic))
                     ?? Try(() => TransferWording.Passphrase(Each)) ?? Try(() => TransferWording.ExportFile(Each, "Trip.yaml"))
-                    ?? Try(() => TransferWording.ExportSecret(Each, TransferSecretKind.SmtpPassword, "it is a folder")) ?? Try(() => TransferWording.Export(Each))
-                    ?? (Each == TransferProblem.ExportFileNotCarried ? TransferWording.ExportNotCarried("General.yaml", "the Output Notifications") : null);
+                    ?? Try(() => TransferWording.ExportSecret(Each, TransferSecretKind.SmtpPassword, "it is a folder")) ?? Try(() => TransferWording.Export(Each));
                 Assert.That(Failure, Is.Not.Null, $"{Each} has no sentence");
                 Assert.That(Failure!.Message, Does.Not.Contain(Path_).And.Not.Contain(Path.GetTempPath()).And.Not.Contain("{").And.Not.Contain("Exception"));
                 AssertNoCanary(Each.ToString(), Failure.Message, Failure.ToString());
