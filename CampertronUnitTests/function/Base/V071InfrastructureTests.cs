@@ -115,7 +115,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Debt = Context("technical-debt.md"), Row = Debt.Split('\n').Single(L => L.StartsWith("| TD-94 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("found by `v0.7.1`'s PR 2's characterization tests;").And.Contain("| resolved (§HX,").And.EndWith("| [TD-94](history/technical-debt.md#td-94) |"));
-            Assert.That(Debt, Does.Contain("\n## Found by `v0.7.1`'s PR 2 (2026-12-16, §HV)\nResolved or closed items of this section: TD-94 (`history/technical-debt.md`).\n").And.Contain("a new item takes TD-100 ("));
+            Assert.That(Debt, Does.Contain("\n## Found by `v0.7.1`'s PR 2 (2026-12-16, §HV)\nResolved or closed items of this section: TD-94 (`history/technical-debt.md`).\n").And.Contain("a new item takes TD-101 ("));
             Assert.That(Context("history/technical-debt.md"), Does.Contain("\n## Found by `v0.7.1`'s PR 2 (2026-12-16, §HV)\n\n### TD-94\n"));
             Assert.That(PublicationTests.MovedHX("Open risks: TD-94"), Does.StartWith("- **TD-94, unresolved (§HV; since `v0.2.0`):**"));
         }
@@ -162,9 +162,9 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHVAndTD94_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IF, §IG and so on").And.Contain("`technical-debt.md` (TD-01 to TD-99;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("records §HU, §HV (").And.Contain("ER-55; business-rules-settings §53 to §55; TD-49, TD-94 |"));
             Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IF or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");

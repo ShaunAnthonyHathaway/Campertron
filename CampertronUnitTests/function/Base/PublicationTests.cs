@@ -1314,7 +1314,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Cells(Debt, "TD-89")[7], Does.Contain("§GW"), "PR 4 records no new item");
             // (nor TD-90: §GY's, a Beam listener test's refusal asserted before the cap's close, found by PR #248's post-merge CI #576)
             Assert.That(Cells(Debt, "TD-90")[7], Does.Contain("§GY"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-100 |"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-101 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");

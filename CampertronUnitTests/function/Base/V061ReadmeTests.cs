@@ -289,7 +289,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IF or later"), "since §HE; from §HC §HD, from §HD §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D207 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-100 |"), "no new item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
         }
 
         [Test]

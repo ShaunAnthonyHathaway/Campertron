@@ -72,7 +72,7 @@ namespace CampertronUnitTests.function.Base
             // after §GR's
             Assert.That(PublicationTests.MovedGR("The router's authority map: `v0.6.1`"), Does.Contain("candidate plan; its evidence: records §GM to §GQ |"));
             Assert.That(PublicationTests.MovedGR("The router's task routing: `v0.6.1`"), Does.Contain("its library, its adapters, its readiness; D189's Send step)").And.Contain("§GQ (the Send step); decisions D148, D150, D151, D154, D184, D187 to D189;"));
-            Assert.That(Router, Does.Contain("New records take the next free label: decisions D207, technical debt TD-100, open questions #69, validation records §IF, §IG and so on"));
+            Assert.That(Router, Does.Contain("New records take the next free label: decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("§BA to §IE in `validation/`").And.Contain("decisions D1 to D206 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207;")
                 .And.Contain("| §GQ, with the text moved from `../current-state.md` and `../README.md` (the router) and the `CLAUDE.md` line it replaced on 2026-12-10 UTC at its end"));

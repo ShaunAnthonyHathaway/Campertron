@@ -212,8 +212,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHT_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IF, §IG and so on"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Landing page work", StringComparison.Ordinal)), Does.Contain("§HD (the site after `v0.6.1`), §HT (after `v0.7.0`);"));
             Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IF or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;

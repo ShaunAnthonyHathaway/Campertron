@@ -287,7 +287,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(new[] { "`v1.1.0` calendar and date selection", "`v1.2.0` Updates and Distribution Management" }.Select(V => Former.IndexOf(V, StringComparison.Ordinal)), Is.Ordered.And.All.GreaterThan(0), "D129's numbers until D202");
             Assert.That(Former, Does.Contain("Other notification providers").And.Contain("no version assigned (D169)").And.Not.Contain("v0.7.1"));
             Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D207").And.Not.Contain("| D207 |"), "D202, §HU's, is the one after D201");
-            Assert.That(Context("technical-debt.md"), Does.Not.Contain("\n| TD-100 |").And.Contain("**After `v0.7.0`'s publication** [V] (2026-12-15, §HQ): no occurrence"));
+            Assert.That(Context("technical-debt.md"), Does.Not.Contain("\n| TD-101 |").And.Contain("**After `v0.7.0`'s publication** [V] (2026-12-15, §HQ): no occurrence"));
             Assert.That(Context("open-questions.md"), Does.Not.Contain("| #69 |"));
         }
 
@@ -297,12 +297,12 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHQ_AndTheNextFreeLabels()
         {
             Assert.That(Context("README.md"), Does.Contain("| `v0.7.0`, the desktop-managed web interface (D195; published): the decisions M1 to M7").And.Contain("its pre-tag dry run, its tag and its publication (§HQ); its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) |")
-                .And.Contain("New records take the next free label: decisions D207, technical debt TD-100, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`, started when `hq_v0.7.0.md` neared its size recommendation;"));
+                .And.Contain("New records take the next free label: decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`, started when `hq_v0.7.0.md` neared its size recommendation;"));
             string Table = Context("task-routing.md");
             Assert.That(Table, Does.Contain("§HO (the notes, D201), §HQ (dry run #254, the tag, the publication);").And.Contain("the last release's record (§HQ for `v0.7.0`, with §HN, §HO and `v0.7.0-readiness.md`; §HB for `v0.6.1`;")
                 .And.Contain("§HB (`v0.6.1`), §HQ (`v0.7.0`); history/releases").And.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) |"));
             string History = Context("history/README.md");
-            Assert.That(History, Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-100; #69; ER-56; business rule §56.")
+            Assert.That(History, Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101; #69; ER-56; business rule §56.")
                 .And.Contain("| §HI to §HP | `validation/hi_v0.7.0.md` (§Validation record index) |").And.Contain("| §HQ to §HZ | `validation/hq_v0.7.0.md` (§Validation record index) |")
                 .And.Contain("starts a new file, `validation/hq_v0.7.0.md`, named for the version it closes; §HI to §HP stay in `hi_v0.7.0.md`."));
             Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IF or later"));

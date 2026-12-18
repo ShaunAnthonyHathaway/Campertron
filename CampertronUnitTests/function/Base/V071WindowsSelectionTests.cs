@@ -24,7 +24,7 @@ namespace CampertronUnitTests.function.Base
 
         // §IE without the text it moved, and without its controls' tables, which name the defects
         private static string Written() => Record()[..Record().IndexOf("**The text moved from the core**", StringComparison.Ordinal)];
-        private static string Stated() => Regex.Replace(Written(), @"(?m)^\| X[EF]\d{2} \|[^\n]*\n", string.Empty);
+        private static string Stated() => Regex.Replace(Written(), @"(?m)^\| X[EFG]\d{2} \|[^\n]*\n", string.Empty);
 
         private static string Paragraph(string Lead)
         {
@@ -85,7 +85,13 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Approval, Does.Contain("\"" + Quoted + "\""), Quoted);
             }
-            foreach ((string Set, int AtLeast) in new[] { ("XE", 21), ("XF", 8) })
+            string Later = Paragraph("**The approval of TD-100's correction** [V]");
+            foreach (string Quoted in new[] { "Correct the demonstrated GUI test race before merging PR #281.", "Do not rerun CI #647.", "Implement the smallest deterministic test-only synchronization correction.",
+                "Do not change production GUI behavior.", "Do not lower the expected count.", "Use TD-100 if it remains the next available technical-debt identifier.", "Mark it resolved only after the correction is verified." })
+            {
+                Assert.That(Later, Does.Contain("\"" + Quoted + "\""), Quoted);
+            }
+            foreach ((string Set, int AtLeast) in new[] { ("XE", 21), ("XF", 8), ("XG", 9) })
             {
                 string[] Controls = Regex.Matches(Record(), @"(?m)^\| (" + Set + @"\d{2}) \| [^|\n]+ \| [1-9]\d* failed[^|\n]* \|$").Select(M => M.Groups[1].Value).ToArray();
                 Assert.That(Controls, Is.EqualTo(Enumerable.Range(1, Controls.Length).Select(I => $"{Set}{I:00}")).And.Length.GreaterThanOrEqualTo(AtLeast), "each control seen");
@@ -93,11 +99,12 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Context("history/README.md"), Does.Contain("\n| §IE, with the text moved from `../current-state.md` and `../README.md` (the router) on "));
             Assert.That(PublicationTests.RecordID(), Does.Contain("this pull request's checks, merge, post-merge CI and cleanup, to the next record (§IE)"), "what §ID owed");
-            Assert.That(Paragraph("**Owed** [V]"), Does.Contain("to the next record (§IF)").And.Contain("the Windows job's run of the 13 classes with the corrected stand-in, and of the selection's checks, on the corrected head").And.Contain("this pull request changes no user-facing text."));
-            Assert.That(Paragraph("**What stays uncertain** [I]"), Does.Contain("the 13 classes have passed on Linux x64 only in this work; CI #646 ran them on Windows with one failure, the stand-in's (above), whose cause is inferred, not seen."));
-            // what Windows and macOS ran is PR #280's checks' and this pull request's first checks' alone; this work claims no other run there
+            Assert.That(Paragraph("**Owed** [V]"), Does.Contain("to the next record (§IF)").And.Contain("among them the Windows job's run on the final head, whose selection is CI #647's").And.Contain("this pull request changes no user-facing text."));
+            Assert.That(Paragraph("**What stays uncertain** [I]"), Does.Contain("the 13 classes have one Windows run of the corrected head, CI #647's, every case of it passed; the stand-in's cause in CI #646 stays inferred:").And.Contain("Which of TD-100's two paths CI #647 met was not observed."));
+            // what Windows and macOS ran is PR #280's checks' and this pull request's own checks' (CI #646, CI #647) alone; this work claims no other run there
             string Claimable = Stated().Replace(Paragraph("**What PR #280's checks showed on Windows and on each release target** [V]"), string.Empty)
-                .Replace(Paragraph("**This pull request's first checks, and the defect they found** [V]"), string.Empty);
+                .Replace(Paragraph("**This pull request's first checks, and the defect they found** [V]"), string.Empty)
+                .Replace(Paragraph("**The corrected head's checks, and an older test's race** [V]"), string.Empty);
             Assert.That(Regex.Matches(Claimable, @"\b(ran|passed|was run|were run) (natively )?(on|in) (Windows|macOS|the Windows job)\b", Loose).Select(M => M.Value), Is.Empty, "no Windows or macOS run is claimed");
         }
 
@@ -213,9 +220,9 @@ namespace CampertronUnitTests.function.Base
         {
             string Now = Current(), Position = Part(Now, "Roadmap position");
             Assert.That(Now, Does.Contain(" UTC (after the release-readiness corrections' second pull request: the Windows CI job's test selection, §IE;"));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s release-readiness corrections, their second pull request:").And.Contain("(the workflow change the maintainer's instruction approved; no product code, permission, trigger, action or notes change):** PR #281; §IE.\n"));
+            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s release-readiness corrections, their second pull request:").And.Contain("(the workflow change the maintainer's instruction approved; no product code, permission, trigger, action or notes change), and TD-100 corrected (a desktop GUI test's helper waits for each start's browser opening; a test alone):** PR #281; §IE.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
-                "- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the first corrections' report): the readiness corrections' second pull request, the Windows CI job's test selection (the focused workflow change that instruction approved), its regression checks, its tests and its records (§IE), its pull request and its merge; then stop."));
+                "- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the first corrections' report): the readiness corrections' second pull request, the Windows CI job's test selection (the focused workflow change that instruction approved), its regression checks, its tests and its records (§IE), its pull request and its merge, and, by the instruction of the same day after this pull request's progress report, TD-100's correction in it (tests only); then stop."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
             foreach (string Closed in new[] { "the readiness corrections' third pull request", "the separate final release-readiness review", "`v0.7.1`'s release readiness", "a further change of the settings transfer, of its format or of Beam",
                 "another provider", "any product code", "a rerun", "another dispatch", "publication recovery", "a replaced asset", "a moved or recreated tag", "a candidate, another version", "a change of published notes",
@@ -224,29 +231,30 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
             Assert.That(Position, Does.Contain("- Next: the maintainer's review of this pull request's report; then, each with the maintainer's own approval, the readiness corrections' third pull request (the readiness documents and the release notes' template), a separate final release-readiness review and `v0.7.1`'s release readiness"));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("- **The new forms on Windows and macOS, in part (§HZ, §IA, §IE):** since §IE the Windows job runs").And.Contain("their first native run, PR #281's CI #646, found one test's stand-in unusable there, corrected in §IE; the corrected run is owed to the next record"));
+            Assert.That(Part(Now, "Open risks"), Does.Contain("- **The new forms on Windows and macOS, in part (§HZ, §IA, §IE):** since §IE the Windows job runs").And.Contain("their first native run, PR #281's CI #646, found one test's stand-in unusable there, corrected in §IE; with it CI #647 ran all 13 there, their 241 cases passed"));
+            Assert.That(Part(Now, "Open risks"), Does.Contain("(TD-99, §IC) is corrected since §ID. One that counted the hosted web UI's browser openings before a start had ended (TD-100, PR #281's CI #647) is corrected since §IE. Former text: §IB, §IC, §ID, then §IE."));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
             Assert.That(V071PlanTests.Found(Now).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Plan())), Is.Empty);
-            foreach ((string Id, string Status) in new[] { ("TD-79", "open"), ("TD-91", "open"), ("TD-92", "open"), ("TD-98", "open"), ("TD-96", "resolved"), ("TD-99", "resolved") })
+            foreach ((string Id, string Status) in new[] { ("TD-79", "open"), ("TD-91", "open"), ("TD-92", "open"), ("TD-98", "open"), ("TD-96", "resolved"), ("TD-99", "resolved"), ("TD-100", "resolved") })
             {
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith("| " + Id + " |", StringComparison.Ordinal)), Does.Match(@"\| " + Status + @" \|"), Id);
             }
-            Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-100 |"), "no new technical debt");
+            Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no technical debt but TD-100");
             Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D207").And.Not.Contain("| D207 |"), "no new decision");
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EqualTo(new[] { "v0.7.1-plan.md" }), "no readiness, notes' draft or candidate plan yet");
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo(".github", "release-notes"), "v0.7.1*"), Is.Empty, "no notes yet");
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §IE: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
             Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
-            Assert.That(Now, Does.Contain(", 1,038 release-policy cases and 116 documentation-policy tests"));
+            Assert.That(Now, Does.Contain(", 1,038 release-policy cases and 118 documentation-policy tests (in CI 117 and one skipped)"));
         }
 
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIE_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IE | `v0.7.1-plan.md` |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IE | `v0.7.1-plan.md` |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101; #69; ER-56; business rule §56.").And.Contain("TD-01 to TD-100; open questions #1 to #68;"));
             string[] Routes = Context("task-routing.md").Split('\n');
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IE (PR #280's completion; the Windows job's selection)"));
             Assert.That(Routes.Single(L => L.StartsWith("| CI |", StringComparison.Ordinal)), Does.Contain("§IE (the Windows job's selection checked against its intent)"));
@@ -256,9 +264,40 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Sizes.Success, Is.True);
             int[] Numbers = Sizes.Groups.Cast<Group>().Skip(1).Select(G => int.Parse(G.Value.Replace(",", ""))).ToArray();
             Assert.That(new[] { Numbers[0] + Numbers[2], Numbers[0] + Numbers[3] }, Is.EqualTo(new[] { 126_000, 140_000 }), "the record's numbers agree");
-            Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(10), "§IE holds eight blocks of the current state and two of the router");
+            Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(12), "§IE holds nine blocks of the current state and three of the router");
+            Assert.That(PublicationTests.MovedIE("The authority map: the technical debt"), Does.Contain("`technical-debt.md` (TD-01 to TD-99;"));
+            Assert.That(PublicationTests.MovedIE("Open risks: TD-79"), Does.EndWith("(TD-99, §IC) is corrected since §ID. Former text: §IB, §IC, then §ID."));
             Assert.That(PublicationTests.MovedIE("The router's maintenance: the next labels"), Does.Contain("validation records §IE, §IF and so on (in `history/validation/ia_v0.7.1.md`,"));
             Assert.That(PublicationTests.MovedIE("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §ID: 8,920 tests (6,862 unit, 977 GUI, 1,081 web;"));
+        }
+
+        // the corrected head's checks (CI #647): the 13 classes passed in the Windows job; its required job met an older GUI test's race,
+        // TD-100, corrected in the test's helper (StartOn waits for the start's browser opening), the expected count kept, with a
+        // regression test; the product's rule, a start that still runs at its end opens the browser, unchanged
+        [Test]
+        public void TheCorrectedHeadsChecks_RanTheThirteenOnWindows_AndMetTD100_ATestsRaceCorrectedInItsHelper()
+        {
+            string Text = Paragraph("**The corrected head's checks, and an older test's race** [V]");
+            Assert.That(Text, Does.Contain("CI #647 (50246436646, `pull_request`, attempt 1, on `381cc6b`").And.Contain("\"Total 2326: passed 2261, failed 0, not executed 0\"")
+                .And.Contain("the Windows job ran the 13 classes with the corrected stand-in").And.Contain("`WebInterfaceTests.Stop_ClosesThePort_AndAStartAgain_IsANewWebInterface_OpenedOnceMore`")
+                .And.Contain("\"Expected: (5, 5)\"").And.Contain("\"But was: (5, 4)\"").And.Contain("CI #647 is not rerun").And.Contain("Release dry run #268 (50246436631"));
+            string Debt = Paragraph("**TD-100** [V]");
+            Assert.That(Debt, Does.Contain("[I] Which of the two CI #647 met was not observed").And.Contain("No product defect").And.Contain("`BrowserAsked`"));
+            string Row = Context("technical-debt.md").Split('\n').Single(L => L.StartsWith("| TD-100 |", StringComparison.Ordinal));
+            Assert.That(Row, Does.Contain("| resolved (§IE, 2026-12-18, PR #281; tests only)").And.EndWith("| [TD-100](history/technical-debt.md#td-100) |"));
+            Assert.That(Context("technical-debt.md"), Does.Contain("\n## Found by PR #281's CI #647 (2026-12-18, §IE)\nResolved or closed items of this section: TD-100 (`history/technical-debt.md`).\n"));
+            Assert.That(Context("history/technical-debt.md"), Does.Contain("\n## Found by PR #281's CI #647 (2026-12-18, §IE)\n\n### TD-100\n**Issue:** ").And.Contain("\n**Disposition:** resolved (§IE, 2026-12-18;"));
+            string Tests = Read("CampertronGUITests", "WebInterfaceTests.cs").Replace("\r\n", "\n");
+            string Start = Tests[Tests.IndexOf("internal static int StartOn(", StringComparison.Ordinal)..];
+            Start = Start[..Start.IndexOf("\n        }\n", StringComparison.Ordinal)];
+            Assert.That(Start, Does.Contain("int Asked = Card.BrowserOpenings;").And.Contain("BrowserAsked(Card, Asked);").And.Not.Contain("Sleep"), "StartOn waits for the opening, by the bounded wait");
+            Assert.That(Tests, Does.Contain("WaitUntil(() => Card.BrowserOpenings > Before,").And.Contain("public void TheBrowsersOpening_ComesWithTheStartsEnd_AfterTheCardShowsRunning_AndStartOnWaitsForIt()"));
+            Assert.That(Tests, Does.Contain("Assert.That((Web.Hosts.Count, Web.Opened.Count), Is.EqualTo((5, 5)));").And.Contain("Assert.That(Web.Opened, Has.Count.EqualTo(2), \"once for each start\");"), "the counts kept");
+            Assert.That(Read("CampertronGUI", "DesktopWebHost.cs"), Does.Contain("if (Started && State == WebInterfaceState.Running && this.Address is Uri Shown)"), "the product's rule");
+            string Checker = Read(".github", "docs-policy", "check-docs.sh");
+            Assert.That(Regex.Matches(Checker, Regex.Escape(@"TD-[0-9][0-9][0-9]? \|/")).Count, Is.EqualTo(3), "the checker reads an index row of three digits, TD-100's");
+            Assert.That(Checker, Does.Not.Contain(@"/^\| TD-[0-9][0-9] \|/"), "and none of two digits only");
+            Assert.That(Context("test-coverage.md"), Does.Contain("| `WebInterfaceTests` | `CampertronGUITests` | `CampertronGUITests/WebInterfaceTests.Network.cs`, `CampertronGUITests/WebInterfaceTests.cs` | 42 | 56 | — |"));
         }
 
         [Test]
@@ -269,7 +308,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("since §IE (the readiness corrections' second pull request, a workflow change the maintainer's instruction approved) the notification settings' library and console classes of `v0.7.1` (13:")
                 .And.Contain(" Since §IE also: a class the job should run joins `WINDOWS_CLASSES` (the summary) and the filter together, or `--check-selection`"));
             Assert.That(Coverage, Does.Contain("  Since §IE (the readiness corrections' second pull request; a workflow change the maintainer's instruction of 2026-12-18 UTC approved) the list also names `v0.7.1`'s notification classes:")
-                .And.Contain("(13 classes, 241 cases): 52 entries, 80 classes (37 by name, 18 transfer, 25 Beam), 2,326 cases on Linux. Their first native Windows run, this pull request's CI #646, found one test's stand-in unusable there (`PushoverPublishTests`' certificate, corrected in §IE); the corrected head's run is owed to the record after §IE.")
+                .And.Contain("(13 classes, 241 cases): 52 entries, 80 classes (37 by name, 18 transfer, 25 Beam), 2,326 cases on Linux. Their first native Windows run, this pull request's CI #646, found one test's stand-in unusable there (`PushoverPublishTests`' certificate, corrected in §IE); with it the corrected head's CI #647 ran all 13 there, their 241 cases passed.")
                 .And.Contain("| The Windows CI job's test summary (`.github/release-policy/test-windows-test-summary.py`, Python, any platform; one case of the release policy) | 1 | 39 | — | 39 passed (15 more since §IE) |")
                 .And.Contain("| Release policy (`.github/release-policy/test-release-policy.sh`) | — | 1,038 | — | 1,038 passed (1,035 from §IB, which this row did not count, to §ID; 3 more since §IE) |"));
             foreach (string Name in Added)

@@ -265,19 +265,19 @@ namespace CampertronUnitTests.function.Base
             // (the two rows of v0.6.1 until §HO, which moved them)
             Assert.That(PublicationTests.MovedHO("The router's authority map: `v0.6.1`"), Does.Contain("D191, D192, TD-89, candidate #245, TD-90, D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it and the site's deployment; its evidence: records §GM to §HE |"));
             Assert.That(PublicationTests.MovedHO("The router's route: `v0.6.1`"), Does.Contain("TD-89; candidate #245; TD-90; published) |").And.Contain("| records §GM to §HB (each named"));
-            Assert.That(Router, Does.Contain("(TD-01 to TD-99;")
+            Assert.That(Router, Does.Contain("(TD-01 to TD-100;")
                 .And.Contain("TD-89 (resolved, §GX); D191 (§GU); TD-90 (resolved, §GZ);")
-                .And.Contain("New records take the next free label: decisions D207, technical debt TD-100, open questions #69, validation records §IF, §IG and so on"));
+                .And.Contain("New records take the next free label: decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on"));
             // (from §HB until §HM the release operation's route named these records, moved unchanged to §HM; since §HM they are its earlier ones)
             Assert.That(PublicationTests.MovedHM("The router's routes: release notes and release operation"), Does.Contain("§GW (TD-89), §GX (candidate #245), §GY, §GZ (TD-90), §HA (D193), §HB (the pre-tag dry run #246, the tag and the publication);"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IE in `validation/`").And.Contain("TD-01 to TD-99; open questions #1 to #68;").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-100;")
+            Assert.That(History, Does.Contain("§BA to §IE in `validation/`").And.Contain("TD-01 to TD-100; open questions #1 to #68;").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101;")
                 .And.Contain("| §GZ, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§GZ (TD-90 resolved, with PR #249's completion and its post-merge CI #578, 2026-12-12) follows §GY;"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GZ. TD-90 resolved: PR #249's completion, its post-merge CI #578 and the release's readiness\n").And.Not.Contain("\n### HB."));
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D207").And.Not.Contain("| D207 |"), "the resolution takes no decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
-            Assert.That(Debt(), Does.Not.Contain("| TD-100 |"), "no new item");
+            Assert.That(Debt(), Does.Not.Contain("| TD-101 |"), "no new item");
             Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IF or later"));
         }
 
