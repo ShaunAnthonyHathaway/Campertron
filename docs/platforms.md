@@ -5,7 +5,7 @@ Which platforms Campertron is built for, what was actually run on each before a 
 ## What each word means
 
 - **Built:** the release workflow produces the download for this platform from the same source.
-- **Started natively:** before publishing, the release workflow runs the download on a machine of that platform: the version, a clean first start that prepares the campground data, the web UI on this computer only (its answers, its pages behind the password, its health check and its stop), and two self-tests of the settings package's encryption and of Beam on this computer only. The desktop app opens its real window, looks at its data, starts its web interface on this computer only, checks its answers, stops it and closes. These checks don't search, monitor or send anything, and they sign in only in the container images, to receive by Beam.
+- **Started natively:** before publishing, the release workflow runs the download on a machine of that platform: the version, a clean first start that prepares the campground data, the web UI on this computer only (its answers, its pages behind the password, its health check and its stop), and two self-tests of the settings package's encryption and of Beam on this computer only. The desktop app opens its real window, looks at its data, starts its web interface on this computer only, checks its answers, stops it and closes. It also checks that its Pushover settings are ready to edit, with both credential boxes masked and empty. These checks don't search, monitor or send anything, and they sign in only in the container images, to receive by Beam.
 - **Compatibility run:** started the same way, but not on a machine of that platform.
 - **Emulated:** run under an emulator, not on the processor it is built for.
 - **Automated tests:** Campertron's full test suites, which exercise the features themselves.
@@ -17,7 +17,7 @@ Which platforms Campertron is built for, what was actually run on each before a 
 | Linux, 64-bit Intel or AMD | `linux-x64` | yes | started natively | started natively | all suites: the consoles in terminals, the desktop app without a real window, the web UI in headless Chrome |
 | Linux, 64-bit ARM | `linux-arm64` | yes | started natively | started natively | none of its own |
 | Linux, 32-bit ARM | `linux-arm` | yes | emulated: the two self-tests only | not started | none of its own |
-| Windows, 64-bit Intel or AMD | `win-x64` | yes | started natively | started natively | the settings-file, settings-transfer and Beam tests; not the desktop, web or terminal tests |
+| Windows, 64-bit Intel or AMD | `win-x64` | yes | started natively | started natively | a selection: the settings-file, notification, settings-transfer and Beam tests ([The tests on Windows](#the-tests-on-windows)); not the desktop, web or terminal tests |
 | Windows on ARM | `win-arm64` | yes | started natively | started natively | none of its own |
 | Windows, 32-bit | `win-x86` | yes | compatibility run as a 32-bit program on 64-bit Windows | compatibility run the same way | none of its own |
 | macOS, Apple silicon | `osx-arm64` | yes | started natively | started natively | none of its own |
@@ -27,15 +27,21 @@ Which platforms Campertron is built for, what was actually run on each before a 
 
 The Linux ARM build is exercised under pinned QEMU user-mode emulation during release validation. This is compatibility evidence, not native-hardware testing.
 
+## The tests on Windows
+
+Each change runs a selection of the automated tests natively on 64-bit Windows: for this version 80 test classes with 2,326 tests. Among them are the 241 tests this version added for its notifications that need no window, browser or Linux terminal: Pushover's settings, credentials, sending and test message against local stand-ins, the sending that email, ntfy and Pushover share, ntfy's time limit, `outputTo: Notifications`, the rules the settings forms share, and the interactive console's Pushover form. One of them has a server whose certificate Windows doesn't trust: the send stops before Pushover's credentials are sent, and the error says that the certificate is not trusted. The selection also checks that an imported password, token or Pushover credential file can be read only by your user account.
+
+The desktop app's own release check, on the seven GUI downloads it starts (`win-x86` as a compatibility run), sees Pushover's settings form initialize. Neither is the use of the desktop app or the web UI in a window or a browser: their own tests run on Linux only.
+
 ## What that leaves untested
 
 - **macOS beyond the starts.** No workflow of the desktop app, the web UI or the interactive console was run on macOS by a person or by automation for this version: only the starts above, which don't show appearance, the terminal's keys, the automatic restart after a refresh or the window's icon. On Windows, a person used Beam in all three (next point).
 - **A screen reader**, on any platform.
 - **Browsers other than Chrome.** The web UI's pages are plain forms that also work without JavaScript, but Firefox and Safari were not part of the tests.
 - **The desktop app's web interface beyond this computer.** Its local network choice was tested on Linux only, in an isolated network; no test let the app open a real browser or answer a firewall's question.
-- **Beam beyond Linux and Windows.** Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console, and its self-test runs on every platform above. By hand, settings were also received from another computer into a container on an Unraid server. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks and a VPN ([What was tested](transfer.md#what-was-tested)).
+- **Beam beyond Linux and Windows.** Beam was tested between a Linux computer and a Windows computer, in both directions, with every pairing of the desktop app, the web UI and the interactive console, and its self-test runs on every platform above. By hand, settings were also received from another computer into a container on an Unraid server. Not tested: macOS with another computer, two Linux or two Windows computers, a router between two networks and a VPN ([What was tested](transfer.md#what-was-tested)). The newer notification settings, such as Pushover's, were sent by automated tests on one computer only, not yet between two ([Which Campertron can read a package](transfer.md#which-campertron-can-read-a-package)).
 - **Real email, ntfy, Pushover and recreation.gov servers.** The automated tests use local stand-ins and never reach the network. No message has been sent through the real Pushover service yet.
-- **The settings forms for Pushover, for several providers and for email's Enabled setting on Windows and macOS.** Their automated tests ran on Linux only.
+- **The desktop app's and the web UI's settings forms for Pushover, for several providers and for email's Enabled setting on Windows and macOS.** Their own automated tests ran on Linux only. On Windows the rules they share and the interactive console's Pushover form are tested ([above](#the-tests-on-windows)), and on every platform it starts the desktop app's release check sees Pushover's form initialize.
 - **32-bit systems.** `win-x86` was not run on 32-bit Windows, and `linux-arm` was not run on 32-bit ARM hardware. Avalonia, the desktop app's UI framework, supports 32-bit Windows commercially only and doesn't list 32-bit ARM Linux desktops.
 
 If something doesn't work on your platform, please [open an issue](https://github.com/ShaunAnthonyHathaway/Campertron/issues) with the output of `CampertronConsole --version`.
