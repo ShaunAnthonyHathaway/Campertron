@@ -282,7 +282,9 @@ namespace CampertronUnitTests.function.Base
         {
             Assert.That(Read("README.md"), Does.Contain("Pushover was tested with a local stand-in only, not yet with the real service."));
             Assert.That(Guide("troubleshooting.md"), Does.Contain("No test has used a real Pushover account yet: send a test notification before you rely on it.").And.Contain("they were not yet sent between two computers in a test."));
-            Assert.That(Guide("platforms.md"), Does.Contain("No message has been sent through the real Pushover service yet.").And.Contain("- **The settings forms for Pushover, for several providers and for email's Enabled setting on Windows and macOS.** Their automated tests ran on Linux only."));
+            Assert.That(Guide("platforms.md"), Does.Contain("No message has been sent through the real Pushover service yet.").And.Contain("- **The desktop app's and the web UI's settings forms for Pushover, for several providers and for email's Enabled setting on Windows and macOS.** Their own automated tests ran on Linux only."));
+            // (until §IF "The settings forms for Pushover, … Their automated tests ran on Linux only."; since §IF the line names the
+            // desktop app's and the web UI's forms, and the guide's section The tests on Windows what the Windows job runs, V071ReadinessTests)
             Assert.That(Guide("transfer.md"), Does.Contain("were sent by automated tests on one computer only, not yet between two."));
             Assert.That(UserDocuments().Append(("§IB", Stated())).Append(("plan", Plan())).Append(("state", Current())).SelectMany(D => Regex.Matches(D.Item2, Claim, Loose).Select(M => D.Item1 + ": " + M.Value)), Is.Empty);
             string Job = Read(".github", "workflows", "ci.yml");
@@ -374,7 +376,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith(Open, StringComparison.Ordinal)), Does.Match(@"\bopen\b"), Open);
             }
-            Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EqualTo(new[] { "v0.7.1-plan.md" }), "no readiness, notes' draft or candidate plan yet");
+            Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EquivalentTo(new[] { "v0.7.1-plan.md", "v0.7.1-readiness.md", "v0.7.1-release-notes-draft.md", "v0.7.1-candidate-testing.md" }), "no readiness, notes' draft or candidate plan until §IF; since §IF those three, no other");
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §IB: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
             Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 264, 53 and 70 classes;"), "test-coverage's account of §IB");
@@ -383,8 +385,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IG, §IH and so on (in `history/validation/ia_v0.7.1.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IF in `validation/`").And.Contain("A new record takes the next free label: §IG, §IH and so on; D207; R9; TD-101; #69; ER-56; business rule §56."));
             string[] Routes = Context("task-routing.md").Split('\n');
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (PR #278's completion; TD-97)"));
             string Claude = Read("CLAUDE.md");

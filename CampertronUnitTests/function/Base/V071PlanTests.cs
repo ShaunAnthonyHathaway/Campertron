@@ -265,7 +265,9 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Rows[At][2], Does.Contain(Says), Rows[At][0]);
             }
             Assert.That(Section, Does.Contain("None is combined with another without an explicit approval [D], and each ends in a stop for Microsoft 365 Copilot's review.").And.Contain("No candidate is made from such a `master`"));
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **Not made:** the release's readiness, which is a step of its own (D206)."));
+            // (until §IF "the release's readiness, which is a step of its own (D206)"; since §IF the readiness documents are made, and
+            // the final review, the candidate and every later gate are not)
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **Not made:** the separate final release-readiness review, a candidate and every later gate (`v0.7.1-candidate-testing.md`)."));
         }
 
         // ---- the roadmap ----
@@ -375,12 +377,12 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHUAndD202_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on").And.Contain("(the index of D1 to D206 and R1 to R8;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IG, §IH and so on").And.Contain("(the index of D1 to D206 and R1 to R8;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IF in `validation/`").And.Contain("A new record takes the next free label: §IG, §IH and so on; D207; R9; TD-101; #69; ER-56; business rule §56."));
             string Route = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal));
             Assert.That(Route, Does.Contain("| `v0.7.1-plan.md` (complete); current-state (§Roadmap position);").And.Contain("ER-33, ER-34,").And.Contain("ER-46, ER-47,"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IF or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IG or later"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("v0.7.1").And.Not.Contain("D202"), "the instructions gain nothing from a plan");
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
