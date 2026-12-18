@@ -286,7 +286,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Guide("transfer.md"), Does.Contain("were sent by automated tests on one computer only, not yet between two."));
             Assert.That(UserDocuments().Append(("§IB", Stated())).Append(("plan", Plan())).Append(("state", Current())).SelectMany(D => Regex.Matches(D.Item2, Claim, Loose).Select(M => D.Item1 + ": " + M.Value)), Is.Empty);
             string Job = Read(".github", "workflows", "ci.yml");
-            Assert.That(new[] { "PushoverFormTests", "NotificationsFormsTests", "InteractivePushoverTests" }.Where(C => Job.Contains(C, StringComparison.Ordinal)), Is.Empty, "no workflow was changed to look as if the forms had run there");
+            // (until §IE no workflow named them; since §IE the Windows job does, by the workflow change the maintainer approved, and
+            // their run there is the job's, owed to the record after §IE: V071WindowsSelectionTests)
+            Assert.That(new[] { "PushoverFormTests", "NotificationsFormsTests", "InteractivePushoverTests" }.Where(C => Job.Contains("'FullyQualifiedName~CampertronUnitTests.function." + (C == "InteractivePushoverTests" ? "Interactive." : "Forms.") + C + "'", StringComparison.Ordinal)).ToArray(), Has.Length.EqualTo(3), "named since §IE");
+            Assert.That(PublicationTests.RecordIE(), Does.Contain("Their first native Windows run is this pull request's CI").Or.Contain("the Windows job's first run of the 13 classes"), "their run there is owed, never claimed");
         }
 
         // ---- the records ----
@@ -380,8 +383,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IE, §IF and so on (in `history/validation/ia_v0.7.1.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §ID in `validation/`").And.Contain("A new record takes the next free label: §IE, §IF and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
             string[] Routes = Context("task-routing.md").Split('\n');
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (PR #278's completion; TD-97)"));
             string Claude = Read("CLAUDE.md");

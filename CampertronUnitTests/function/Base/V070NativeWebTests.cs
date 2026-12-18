@@ -130,7 +130,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Smoke, Does.Contain("public void Answers_AskEachLoopbackAddressOnItsOwn_AndSayASessionCookie(string Address, string Expected)"));
             Assert.That(Regex.Matches(Smoke, @"(?m)^\s*\[(Test|AvaloniaTest|TestCase)\b").Count, Is.EqualTo(28), "17 cases until §HR, ten more since (TD-93), one more since §ID");
             // the policy's count is the run's: test-coverage names it
-            Assert.That(Read("docs", "ai-context", "test-coverage.md"), Does.Contain("| Release policy (`.github/release-policy/test-release-policy.sh`) | — | 1,034 | — | 1,034 passed |"));
+            // (the row said 1,034 until §IE, which counted §IB's 1,035 and its own three)
+            Assert.That(Read("docs", "ai-context", "test-coverage.md"), Does.Contain("| Release policy (`.github/release-policy/test-release-policy.sh`) | — | 1,038 | — | 1,038 passed (1,035 from §IB, which this row did not count, to §ID; 3 more since §IE) |"));
         }
 
         [Test]

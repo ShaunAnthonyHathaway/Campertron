@@ -169,21 +169,23 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Context("v0.4.0-beam.md"), Does.Contain("Since `v0.7.1`'s PR 5 (D205) there is a format 2 for the notification settings of `v0.7.1`, in the same protocol 1:"));
         }
 
-        // PR 4's forms never ran on Windows or macOS: said as open, with no workflow changed to make it look otherwise
+        // PR 4's forms never ran on Windows or macOS: said as open, with no workflow changed to make it look otherwise until §IE,
+        // whose workflow change, the maintainer's approved correction, names them in the Windows job (V071WindowsSelectionTests)
         [Test]
-        public void TheWindowsAndMacOSGap_IsSaidAsOpen_AndNoWorkflowNamesTheNewForms()
+        public void TheWindowsAndMacOSGap_WasSaidAsOpen_AndOnlySinceIEDoesTheWindowsJobNameTheNewForms()
         {
             string Job = Read(".github", "workflows", "ci.yml");
             foreach (string Class in new[] { "PushoverFormTests", "NotificationsFormsTests", "InteractivePushoverTests" })
             {
-                Assert.That(Job, Does.Not.Contain(Class), Class);
+                Assert.That(Job, Does.Contain(Class), Class + " (since §IE)");
                 Assert.That(Paragraph("**Outstanding, not resolved here** [V]"), Does.Contain("`" + Class + "`"), Class);
             }
             foreach (string Class in new[] { "TransferExportTests", "TransferSecretImportTests", "InteractiveTransferTests" })
             {
                 Assert.That(Job, Does.Contain(Class), "PR 5's parts of this class run in the Windows job");
             }
-            Assert.That(Part(Current(), "Open risks"), Does.Contain("- **The new forms on Windows and macOS, outstanding (§HZ, §IA):** nothing of PR 4's forms ran there,").And.Contain("a release would not have that evidence."));
+            // (the current state's line as it stood until §IE, which moved it: V071WindowsSelectionTests reads it since)
+            Assert.That(PublicationTests.MovedIE("Open risks: the new forms on Windows and macOS"), Does.StartWith("- **The new forms on Windows and macOS, outstanding (§HZ, §IA):** nothing of PR 4's forms ran there,").And.Contain("a release would not have that evidence."));
             Assert.That(Part(Plan(), "Risks and what stays open"), Does.Contain("- **The new forms on Windows and macOS**:"));
         }
 
@@ -216,8 +218,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIA_D205AndSection55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IE, §IF and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("takes the next global number, §56,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §ID in `validation/`").And.Contain("A new record takes the next free label: §IE, §IF and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("takes the next global number, §56,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
             string Anchor = Regex.Replace(Heading55().ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§55](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");
             string[] Routes = Context("task-routing.md").Split('\n');
