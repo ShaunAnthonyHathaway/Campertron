@@ -359,7 +359,9 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Sent.Texts, Does.Not.Contain(BF.SendNoSecret));
             Assert.That(Sent.Prompts.Count(P_ => P_.StartsWith(W.PassphraseQuestion, StringComparison.Ordinal)), Is.Zero, "no passphrase is typed for a beam");
             Assert.That(Receiving.Prompts.Count(P_ => P_.StartsWith(W.PassphraseImportQuestion, StringComparison.Ordinal)), Is.Zero);
-            Assert.That(Receiving.Texts.Any(T => T.StartsWith("This settings package was made by Campertron ", StringComparison.Ordinal) && T.EndsWith(" It was encrypted with a passphrase.", StringComparison.Ordinal)), Is.True);
+            //TD-96: encrypted for this one transfer, never with a passphrase nobody typed
+            Assert.That(Receiving.Texts.Any(T => T.StartsWith("This settings package was made by Campertron ", StringComparison.Ordinal) && T.EndsWith(" It was encrypted for this one transfer.", StringComparison.Ordinal)), Is.True);
+            Assert.That(Receiving.Texts.Any(T => T.EndsWith(" It was encrypted with a passphrase.", StringComparison.Ordinal)), Is.False);
             // the receiver's Ntfy.yaml and its topic stay; the SMTP password is in a new owner-only file
             Assert.That(File.ReadAllText(Path.Join(Receiver, "Ntfy.yaml")), Is.EqualTo(TransferApplyTestBase.ReceiverNtfy));
             Assert.That(SecretFileText(Receiver, "Email.password."), Is.EqualTo(TransferTestBase.SmtpCanary));

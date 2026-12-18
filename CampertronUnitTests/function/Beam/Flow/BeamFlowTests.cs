@@ -136,6 +136,32 @@ namespace CampertronUnitTests.function.Beam.Flow
             Assert.That(Wrong.RefusalWords, Does.Not.Contain("passphrase"));
         }
 
+        // TD-96: what the judge hands on is said as what came by Beam, encrypted for this one transfer and never with a passphrase; a
+        // plain one keeps the plain package's words, and the same bytes read as a file keep the passphrase's
+        [Test]
+        public void WhatTheJudgeHandsOn_IsSaidAsWhatCameByBeam_NeverAsEncryptedWithAPassphrase()
+        {
+            string Key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+            TransferPackage Made = TransferTestBase.Package(TransferTestBase.Email(), TransferTestBase.SmtpSecret());
+            byte[] Bytes = TransferTestBase.Encrypted(Made, Key);
+            var Handoff = new BeamHandoff();
+            Assert.That(Handoff.Judge(Bytes, Key), Is.EqualTo(BeamReceiptCode.Received));
+            TransferPackage Taken = Handoff.Take()!;
+            string Made_ = "This settings package was made by Campertron " + Made.ExportedBy + " (package format 1).";
+            Assert.That((Taken.CameByBeam, Taken.Encrypted, TransferImportWording.PackageWords(Taken)), Is.EqualTo((true, true, Made_ + " It was encrypted for this one transfer.")));
+            Assert.That(TransferTestBase.Contents(Taken), Is.EqualTo(TransferTestBase.Contents(Made)), "the same package");
+
+            TransferPackage AFile = TransferPackageReader.Unlock(TransferPackageReader.Open(Bytes).Locked!, Key).Package!;
+            Assert.That((AFile.CameByBeam, TransferImportWording.PackageWords(AFile)), Is.EqualTo((false, Made_ + " It was encrypted with a passphrase.")));
+
+            TransferPackage PlainMade = TransferTestBase.Package(TransferTestBase.General(), TransferTestBase.Search("Trip.yaml"));
+            var Plain = new BeamHandoff();
+            Assert.That(Plain.Judge(TransferTestBase.Plain(PlainMade), "not used for a plain package"), Is.EqualTo(BeamReceiptCode.Received));
+            TransferPackage PlainTaken = Plain.Take()!;
+            Assert.That((PlainTaken.CameByBeam, TransferImportWording.PackageWords(PlainTaken)), Is.EqualTo((true,
+                "This settings package was made by Campertron " + PlainMade.ExportedBy + " (package format 1). It is not encrypted: its checksums detect damage only, not a change someone made on purpose.")));
+        }
+
         [Test]
         public void TheJudge_RefusesWhatTheSharedReaderRefuses_ANewerFormatAsNewer()
         {

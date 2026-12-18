@@ -53,8 +53,11 @@ namespace CampertronUnitTests.function.Transfer
                 return;
             }
             Receiver();
-            Import(Secrets());
-            foreach (string Prefix in new[] { "Email.password.", "Ntfy.token." })
+            //since v0.7.1's readiness corrections: Pushover's two credentials too (format 2, D205), written by the same owner-only
+            //creation as the others (TransferProtection.CreateOwnerOnlyFile)
+            Import(ImportPackage(General(PackageGeneral), Email(PackageEmail), Ntfy(PackageNtfy), Pushover(PackagePushover), Search("Here.yaml", PackageSearch),
+                SmtpSecret(), TokenSecret(), TopicSecret(), PushoverTokenSecret(), PushoverUserSecret()));
+            foreach (string Prefix in new[] { "Email.password.", "Ntfy.token.", "Pushover.token.", "Pushover.user." })
             {
                 string File_ = In(SecretFileOf(Prefix)!);
                 AssertOneProtectedEntryForTheUser(new FileInfo(File_).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner), Prefix, false);

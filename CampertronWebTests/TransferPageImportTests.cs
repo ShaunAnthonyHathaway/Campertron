@@ -129,6 +129,8 @@ namespace CampertronWebTests
             await Act(Owner, "cancel");
             WebPage Choices = await ImportToChoices(Owner, Bytes, Passphrase);
             Answers.Add(Choices);
+            //an exported file keeps its passphrase's words (TD-96: only what came by Beam is said to be encrypted for this one transfer)
+            Assert.That(Said(Choices, "package-words"), Does.EndWith(TransferImportWording.EncryptedWithAPassphrase));
             Assert.That(Checked(Choices, "select").Select(C => C.Item2), Does.Contain("SmtpPassword"), "a carried secret is checked at first");
             Answers.Add(await Preview(Owner));
             WebPage Applied = await Apply(Owner);

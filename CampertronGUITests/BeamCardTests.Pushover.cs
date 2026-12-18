@@ -48,8 +48,12 @@ namespace CampertronGUITests
                 Press(Window, Card.SendNowCommand);
                 WaitUntil(() => Card.IsBeamSendResult && Other.IsImportChoices, () => "delivered: " + Card + " / " + Other);
                 Assert.That(Card.ResultText, Does.StartWith("The receiver has the settings."));
+                //TD-96: what came by Beam was encrypted for this one transfer, never with a passphrase; in the preview too
+                const string ForThisTransfer = " (package format 2). It was encrypted for this one transfer.";
+                Assert.That(Other.PackageText, Does.StartWith("This settings package was made by Campertron ").And.EndWith(ForThisTransfer));
                 Other.ShowPreviewCommand.Execute(null);
                 WaitUntil(() => Other.IsImportPreview, () => "the preview: " + Other);
+                Assert.That(Other.PreviewParts[0].Lines, Has.Count.EqualTo(1).And.All.EndWith(ForThisTransfer));
                 Other.ApplyCommand.Execute(null);
                 Other.ApplyNowCommand.Execute(null);
                 WaitUntil(() => Other.IsImportResult && !Other.IsBusy, () => "the apply's end: " + Other);

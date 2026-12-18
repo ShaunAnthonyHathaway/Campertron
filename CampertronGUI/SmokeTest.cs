@@ -73,6 +73,8 @@ namespace Campertron
         // everything the process wrote to standard output and standard error so far (Run: the console's recorder); the web-secrets
         // line looks in it. Tests: their two writers
         internal Func<string> Written { get; init; } = () => string.Empty;
+        // Pushover.yaml's editor's check (tests: one that names a problem); production: PushoverEditorProblem
+        internal Func<SettingsView, SettingsViewModel, string?> PushoverEditor { get; init; } = PushoverEditorProblem;
 
         public static bool IsRequest(string[]? Args)
         {
@@ -283,7 +285,8 @@ namespace Campertron
                 return;
             }
             SettingsViewModel? Settings = _ViewModel.Settings;
-            bool Shown = _Window.FindControl<SettingsView>("SettingsContent") is { IsEffectivelyVisible: true };
+            SettingsView? SettingsContent = _Window.FindControl<SettingsView>("SettingsContent");
+            bool Shown = SettingsContent is { IsEffectivelyVisible: true };
             if (!Shown || Settings == null)
             {
                 Line("settings-tab", "no");
@@ -296,6 +299,14 @@ namespace Campertron
                 + " email=" + (Settings.Email.IsEditable ? "editable" : "not-editable")
                 + " ntfy=" + (Settings.Ntfy.IsNew ? "new" : Settings.Ntfy.IsEditable ? "editable" : "not-editable")
                 + " web=" + (Settings.Web.IsNew ? "new" : Settings.Web.IsEditable ? "editable" : "not-editable"));
+            // v0.7.1's readiness corrections: Pushover.yaml's editor (D204) initialized beside them. No word of its own on the line,
+            // which the release policy checks as it is: an editor that did not initialize fails the smoke test instead
+            string? PushoverProblem = PushoverEditor(SettingsContent!, Settings);
+            if (PushoverProblem != null)
+            {
+                Fail("the Pushover.yaml editor did not initialize: " + PushoverProblem);
+                return;
+            }
             // D50: Settings > System with the theme the application started with (on a new computer: System, no file)
             _Waiting = "the System settings tab";
             TabControl? SettingsRow = _Window.FindControl<TabControl>("SettingsTabControl");
@@ -675,6 +686,38 @@ namespace Campertron
             Line("shutdown", "clean exit-code=" + LifetimeExitCode.ToString(CultureInfo.InvariantCulture));
             Line("result", "pass");
             return PassExitCode;
+        }
+
+        // Pushover.yaml's editor in the Settings tab (D204), whichever file is chosen there: its view bound to its form, each of the
+        // two credentials' views bound to its own part of it with its masked box, empty (a saved credential is never put into a
+        // box, so the box is empty on every computer), and Pushover.yaml not written by showing it. Nothing is read from a
+        // credential's file or variable and nothing is sent; null when it initialized, else what did not
+        internal static string? PushoverEditorProblem(SettingsView Content, SettingsViewModel Settings)
+        {
+            PushoverSettingsViewModel Form = Settings.Pushover;
+            PushoverSettingsView? Editor = Content.FindControl<PushoverSettingsView>("PushoverEditor");
+            if (Editor == null || !ReferenceEquals(Editor.DataContext, Form))
+            {
+                return "its view is not bound to its form";
+            }
+            foreach ((string Name, PushoverCredentialSettings Credential) in new[] { ("AppTokenEditor", Form.AppToken), ("UserKeyEditor", Form.UserKey) })
+            {
+                PushoverCredentialView? View = Editor.FindControl<PushoverCredentialView>(Name);
+                SecretTextBox? Box = View?.FindControl<SecretTextBox>("CredentialBox");
+                if (View == null || !ReferenceEquals(View.DataContext, Credential) || Box == null)
+                {
+                    return "the " + Credential.Noun + "'s view is not bound to its form";
+                }
+                if (Box.PasswordChar == default || !string.IsNullOrEmpty(Box.Text))
+                {
+                    return "the " + Credential.Noun + "'s box is not masked and empty";
+                }
+            }
+            if (Form.IsNew && File.Exists(Form.FilePath))
+            {
+                return "showing it wrote Pushover.yaml";
+            }
+            return null;
         }
 
         // Records the first failure and closes the window so the lifetime ends; Finish reports it. Any thread (an unhandled

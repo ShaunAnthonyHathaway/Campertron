@@ -215,8 +215,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHY_D203AndER55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §ID, §IE and so on").And.Contain("`engineering-rules.md` (ER-01 to ER-55)").And.Contain("takes the next global number, §56,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IC in `validation/`").And.Contain("A new record takes the next free label: §ID, §IE and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IE, §IF and so on").And.Contain("`engineering-rules.md` (ER-01 to ER-55)").And.Contain("takes the next global number, §56,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §ID in `validation/`").And.Contain("A new record takes the next free label: §IE, §IF and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§53](business-rules-settings.md#53-"));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| ntfy notifications (the monitoring's providers, Pushover too)", StringComparison.Ordinal)), Does.Contain("ER-55").And.Contain("§53 (Pushover, `outputTo: Notifications`)").And.Contain("§HY (Pushover, its API, `PC01` to `PC42`)"));
             string Claude = Read("CLAUDE.md"), Line = Claude.Split('\n').Single(L => L.StartsWith("- ER-55 ", StringComparison.Ordinal));

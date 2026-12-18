@@ -73,7 +73,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("as `f2f4ccd1cd10135588d1e4b1a8c739db26ea9d84` (parents `78cb9f9` and `422ca7d`), a merge commit whose tree is the head's exactly (`cca4f96b5a5ff3db364ab327821cebede4b77a01`)")
                 .And.Contain("Post-merge CI #640 (50119095223, `push`, on `f2f4ccd`, attempt 1,").And.Contain("(§IB, D206)").And.Contain("(`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept"));
             Assert.That(Text, Does.Contain("PR #271 (§HU), PR #272 (§HV), PR #275 (§HY), PR #276 (§HZ), PR #277 (§IA) and PR #278 (§IB). The release's readiness is not begun."));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("PR #278's merge and its post-merge CI #640, which passed, are recorded in §IC; PR #279's merge is owed to the next record."));
+            Assert.That(PublicationTests.MovedID("§Changes on `master` since `v0.7.0`: the merges"), Does.StartWith("PR #278's merge and its post-merge CI #640, which passed, are recorded in §IC; PR #279's merge is owed to the next record."));
             Assert.That(Paragraph("**The start** [V]"), Does.Contain("release 483757107, Latest, immutable, 17 assets"));
         }
 
@@ -119,26 +119,29 @@ namespace CampertronUnitTests.function.Base
         {
             string Debt = Context("technical-debt.md"), Row = Debt.Split('\n').Single(L => L.StartsWith("| TD-97 |", StringComparison.Ordinal)), Kept = Context("history/technical-debt.md");
             Assert.That(Row, Does.Contain("| resolved (§IC, 2026-12-17, PR #279; unreleased): a page is written from one look,").And.Contain("| resolved | — | no | — |").And.EndWith("| [TD-97](history/technical-debt.md#td-97) |"));
-            Assert.That(Debt, Does.Contain("\nResolved or closed items of this section: TD-97 (`history/technical-debt.md`).\n").And.Not.Contain("\n### TD-97\n").And.Contain("\n### TD-96\n").And.Contain("\n### TD-98\n"));
+            Assert.That(Debt, Does.Contain("\nResolved or closed items of this section: TD-96, TD-97 (`history/technical-debt.md`).\n").And.Not.Contain("\n### TD-97\n").And.Contain("\n### TD-98\n"));
             Assert.That(Kept, Does.Contain("\n### TD-97\n**Issue:** **The web UI's Beam page can stay at a step that is over.**").And.Contain("**Disposition:** resolved (§IC, 2026-12-17; PR #279,").And.Contain("Released versions, `v0.4.0` to `v0.7.0`, keep the defect;"));
-            Assert.That(Part(Current(), "Open risks"), Does.Not.Contain("TD-97").And.Contain("a test host that is still ending (TD-98) and, since §IC, a desktop GUI test that looks at the window's Beam before its end is published (TD-99), each classified first and never rerun without approval."));
-            Assert.That(Debt, Does.Contain("\n## Found by TD-97's correction (2026-12-17, §IC)\n\n### TD-99\n**Issue:** **A desktop GUI test can look at the window's Beam before its receiver has published its end.**")
+            Assert.That(PublicationTests.MovedID("Open risks: TD-79"), Does.Not.Contain("TD-97").And.Contain("a test host that is still ending (TD-98) and, since §IC, a desktop GUI test that looks at the window's Beam before its end is published (TD-99), each classified first and never rerun without approval."));
+            Assert.That(Kept, Does.Contain("\n## Found by TD-97's correction (2026-12-17, §IC)\n\n### TD-99\n**Issue:** **A desktop GUI test can look at the window's Beam before its receiver has published its end.**")
                 .And.Contain("with nothing changed but the receiver's end published 300 ms later, it fails in 3 of 3 runs without that load: the race is the test's, older than TD-97's correction.")
-                .And.Contain("  [V] Since §IC two more, both in the GUI suite of the second of TD-97's correction's two full contained validations"), "TD-99 opened, TD-98 met again");
+                , "TD-99 opened (resolved since §ID, its record moved)");
+            Assert.That(Debt, Does.Contain("  [V] Since §IC two more, both in the GUI suite of the second of TD-97's correction's two full contained validations"), "TD-98 met again");
             Assert.That(Context("business-rules-settings.md"), Does.Contain("- [V] **Its end always reaches the page** (TD-97, record §IC;").And.Contain("A page is written from one look at the session's activity (`WebBeam.Settle`):"));
             Assert.That(Context("engineering-rules.md"), Does.Contain("A page is written from one look at its operation: never ask \"is it still on?\" and then what to show, for an end can fall between (TD-97, record §IC)."));
             Assert.That(Read("docs", "troubleshooting.md"), Does.Not.Contain("stop updating at the moment Beam ends"), "no longer a known limitation of the main branch");
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **After PR 6**, none of the six: PR #279 (§IC) corrected TD-97,").And.Contain("- **The next step:** Microsoft 365 Copilot's review of PR #279, then the approval of the release's readiness."));
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **After PR 6**, none of the six: PR #279 (§IC) corrected TD-97,").And.Not.Contain("Copilot's review of PR #279, then the approval"));
             Assert.That(Part(Plan(), "What PR 6 leaves for the readiness"), Does.Contain("with the lines on the stalled answer (TD-94) and the web UI's Beam page (TD-97, §IC)").And.Contain("nothing of it is begun"));
             Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D207").And.Not.Contain("| D207 |"), "no new decision");
         }
 
+        // (as the current state said it from §IC until §ID, which moved each line it rewrote; V071ReadinessFixesTests reads it since)
         [Test]
-        public void TheCurrentState_AuthorizesTheCorrectionAlone_AndReadinessWaitsForItsOwnApproval()
+        public void TheCurrentState_AuthorizedTheCorrectionAlone_AndReadinessWaitedForItsOwnApproval()
         {
-            string Now = Current(), Position = Part(Now, "Roadmap position");
+            string Now = PublicationTests.MovedID("The top: Last verified") + "\n" + PublicationTests.MovedID("Repository: the validation baseline");
+            string Position = PublicationTests.MovedID("Roadmap position: authorized now, not authorized and what is next");
             Assert.That(Now, Does.Contain(" UTC (after TD-97's correction, the web UI's Beam page written from one look, §IC;"));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **TD-97 corrected: ").And.Contain("PR #279; §IC.\n"));
+            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **TD-97 corrected: ").And.Contain("PR #279; §IC.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #278): TD-97's correction, the web UI's Beam page written from one look, its tests and its records (§IC), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -149,25 +152,26 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this correction's report; then, with the maintainer's own approval, `v0.7.1`'s release readiness"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
-            Assert.That(V071PlanTests.Found(Now).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Plan())), Is.Empty);
-            foreach (string Open in new[] { "| TD-79 |", "| TD-91 |", "| TD-92 |", "| TD-96 |", "| TD-98 |", "| TD-99 |" })
+            Assert.That(V070PublicationTests.Claims(Current()).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
+            Assert.That(V071PlanTests.Found(Current()).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Plan())), Is.Empty);
+            foreach (string Open in new[] { "| TD-79 |", "| TD-91 |", "| TD-92 |", "| TD-98 |" })
             {
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith(Open, StringComparison.Ordinal)), Does.Match(@"\| open \|"), Open);
             }
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EqualTo(new[] { "v0.7.1-plan.md" }), "no readiness, notes' draft or candidate plan yet");
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §IC: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
-            Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
+            Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 265, 53 and 70 classes"));
+            Assert.That(Baseline.Groups[1].Value, Is.EqualTo("8,909"));
         }
 
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIC_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §ID, §IE and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IC | `v0.7.1-plan.md` |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IC in `validation/`").And.Contain("A new record takes the next free label: §ID, §IE and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IE, §IF and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §ID | `v0.7.1-plan.md` |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §ID in `validation/`").And.Contain("A new record takes the next free label: §IE, §IF and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IC (PR #278's completion; TD-97)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §ID or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IE or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 94,464 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

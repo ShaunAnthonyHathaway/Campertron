@@ -11,6 +11,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Campertron;
 using Campertron.ViewModels;
 using Campertron.Views;
 using CampertronLibrary.function.Base;
@@ -447,6 +448,43 @@ namespace CampertronGUITests
                 Assert.That(Own.GetVisualDescendants().OfType<TextBox>().All(T => (AutomationProperties.GetHelpText(T) ?? "").Length > 20), Is.True);
             }
             Close(Window);
+        }
+
+        // v0.7.1's readiness corrections: the --smoke-test's check that this editor initialized (SmokeTest.PushoverEditorProblem),
+        // which the smoke test runs while General.yaml is chosen: it passes on a new file and on a saved one with both credentials,
+        // reads neither, writes nothing and sends nothing; and it names what did not initialize, never a credential
+        [AvaloniaTest]
+        public void TheSmokeTestsCheck_PassesOnANewOrSavedEditor_AndNamesWhatDidNotInitialize_NeverACredential()
+        {
+            var (Window, Settings, View, Editor) = Show();
+            Settings.IsGeneralSelected = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.That((Settings.Pushover.IsNew, SmokeTest.PushoverEditorProblem((SettingsView)View, Settings)), Is.EqualTo((true, (string?)null)), "a new file, while another file is chosen");
+            Assert.That(File.Exists(Pushover), Is.False, "showing it writes nothing");
+
+            Type(Box(Editor, "AppTokenEditor"), Token);
+            Assert.That(SmokeTest.PushoverEditorProblem((SettingsView)View, Settings), Is.EqualTo("the application token's box is not masked and empty"), "never the credential");
+            Type(Box(Editor, "AppTokenEditor"), string.Empty);
+            Box(Editor, "UserKeyEditor").PasswordChar = default;
+            Assert.That(SmokeTest.PushoverEditorProblem((SettingsView)View, Settings), Is.EqualTo("the user key's box is not masked and empty"));
+            Box(Editor, "UserKeyEditor").PasswordChar = '\u2022';
+            Assert.That(SmokeTest.PushoverEditorProblem((SettingsView)View, Settings), Is.Null, "masked again");
+            File.WriteAllText(Pushover, "enabled: false\n");
+            Assert.That(SmokeTest.PushoverEditorProblem((SettingsView)View, Settings), Is.EqualTo("showing it wrote Pushover.yaml"));
+            File.Delete(Pushover);
+            In<Control>(Editor, "UserKeyEditor").DataContext = Settings.Pushover.AppToken;
+            Assert.That(SmokeTest.PushoverEditorProblem((SettingsView)View, Settings), Is.EqualTo("the user key's view is not bound to its form"));
+            Editor.DataContext = Settings.Email;
+            Assert.That(SmokeTest.PushoverEditorProblem((SettingsView)View, Settings), Is.EqualTo("its view is not bound to its form"));
+            Close(Window);
+
+            File.WriteAllText(Pushover, Stored());
+            var (Saved, SavedSettings, SavedView, _) = Show();
+            SavedSettings.IsGeneralSelected = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.That((SavedSettings.Pushover.IsNew, SmokeTest.PushoverEditorProblem((SettingsView)SavedView, SavedSettings)), Is.EqualTo((false, (string?)null)), "a saved file with both credentials");
+            Assert.That(File.ReadAllText(Pushover), Is.EqualTo(Stored()), "nothing written");
+            Close(Saved);
         }
     }
 }
