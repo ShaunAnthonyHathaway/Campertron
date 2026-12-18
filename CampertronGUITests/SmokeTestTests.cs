@@ -56,13 +56,15 @@ namespace CampertronGUITests
             public bool Closed;
 
             public Harness(Func<CampertronInternalConfig>? Loader = null, Func<TopLevel, IPlatformHandle?>? Handle = null,
-                Action<TopLevel, Action>? Frame = null, double TimeoutSeconds = 30, Func<int>? WebPort = null)
+                Action<TopLevel, Action>? Frame = null, double TimeoutSeconds = 30, Func<int>? WebPort = null,
+                Func<SettingsView, SettingsViewModel, string?>? PushoverEditor = null)
             {
                 Smoke = new SmokeTest(Out, Err, TimeSpan.FromSeconds(TimeoutSeconds), Code => Interlocked.Exchange(ref _Aborted, Code),
                     Handle ?? (_ => new PlatformHandle(new IntPtr(0x2a), "TEST")), Frame ?? SmokeTest.WaitForRenderedFrame)
                 {
                     WebPort = WebPort ?? WebInterfaceProbe.FreeLoopbackPort,
                     Written = () => Out.ToString() + Err.ToString(),
+                    PushoverEditor = PushoverEditor ?? SmokeTest.PushoverEditorProblem,
                 };
                 ViewModel = Loader == null ? new MainWindowViewModel() : new MainWindowViewModel(Loader);
                 Window = new MainWindow { DataContext = ViewModel };
@@ -225,6 +227,29 @@ namespace CampertronGUITests
             Assert.That(Run.Value("result"), Is.EqualTo("fail"));
             Assert.That(Run.Lines.Any(l => l.StartsWith("SMOKE ready=")), Is.False);
             Assert.That(Run.Lines.Any(l => l.StartsWith("SMOKE shutdown=")), Is.False);
+        }
+
+        // v0.7.1's readiness corrections: Pushover.yaml's editor is checked on the Settings tab after its line, which keeps its words
+        // (the release policy checks each line as it is); one that did not initialize fails the smoke test there, and nothing after
+        // the line runs. The check itself: PushoverSettingsEditorTests; that it passes on a clean start: the success test above
+        [AvaloniaTest]
+        public void APushoverEditorThatDidNotInitialize_FailsTheSmokeTest_AfterTheSettingsTabsLine()
+        {
+            SettingsViewModel? Checked = null;
+            var Run = new Harness(PushoverEditor: (View, Settings) =>
+            {
+                Checked = Settings;
+                return "its view is not bound to its form";
+            });
+            Run.PumpUntil(() => Run.Closed);
+
+            Assert.That(Run.Smoke.Finish(0), Is.EqualTo(SmokeTest.FailExitCode));
+            Assert.That(Checked, Is.SameAs(Run.ViewModel.Settings), "the window's own settings");
+            Assert.That(Run.Err.ToString(), Does.Contain("the Pushover.yaml editor did not initialize: its view is not bound to its form"));
+            Assert.That(Run.Value("settings-tab"), Is.EqualTo("yes general=editable email=editable ntfy=new web=new"), "its line as it was");
+            Assert.That(Run.Lines.Select(l => l.Substring(6, l.IndexOf('=') - 6)).SkipWhile(K => K != "settings-tab").Skip(1), Is.EqualTo(new[] { "result" }),
+                string.Join("\n", Run.Lines));
+            Assert.That(Run.Value("result"), Is.EqualTo("fail"));
         }
 
         [AvaloniaTest]

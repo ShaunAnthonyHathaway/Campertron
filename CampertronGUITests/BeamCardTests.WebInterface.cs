@@ -91,7 +91,10 @@ namespace CampertronGUITests
             WaitUntil(() => BeamPorts.CanBind(IPAddress.Loopback, HostedPort), () => "the hosted web interface's receiver stopped");
             Assert.That((Card.IsBeamListening, BeamPorts.CanBind(IPAddress.Loopback, WindowsPort)), Is.EqualTo((true, false)));
             Press(Window, Card.StopReceiverCommand);
-            WaitUntil(() => BeamPorts.CanBind(IPAddress.Loopback, WindowsPort), () => "the window's receiver stopped");
+            //TD-99: the receiver's end is published once its port closed and every task of it ended (ER-49), and the window's Beam is
+            //busy until then: the port alone can be free a moment before that end
+            WaitUntil(() => !Apps.Any(A => A.Busy), () => "the window's receiver stopped");
+            WaitUntil(() => BeamPorts.CanBind(IPAddress.Loopback, WindowsPort), () => "the window's receiver's port closed");
             Assert.That(Web.State, Is.EqualTo(WebInterfaceState.Running), "Beam's stops leave the web interface running");
         }
 

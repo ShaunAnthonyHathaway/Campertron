@@ -39,6 +39,11 @@ namespace CampertronUnitTests.function.Interactive
                 Assert.That((Got.Enabled, Got.AppToken, Got.UserKey), Is.EqualTo((true, (string?)null, (string?)null)));
                 Assert.That((SecretFileText(Receiver, "Pushover.token."), SecretFileText(Receiver, "Pushover.user.")), Is.EqualTo((TransferTestBase.PushoverTokenCanary, TransferTestBase.PushoverUserCanary)));
                 AssertNoCanary(Receiving, Sent);
+                //TD-96: what came by Beam, on its screen and in the preview, was encrypted for this one transfer, never with a passphrase
+                List<string> Package = Receiving.Texts.Where(T => T.Contains("This settings package was made by Campertron ", StringComparison.Ordinal)).ToList();
+                Assert.That(Package, Has.Count.GreaterThanOrEqualTo(2), "the arrival's screen and the preview");
+                Assert.That(Package.All(T => T.EndsWith(" (package format 2). It was encrypted for this one transfer.", StringComparison.Ordinal)), Is.True, string.Join("\n", Package));
+                Assert.That(Receiving.Texts.Any(T => T.EndsWith(" It was encrypted with a passphrase.", StringComparison.Ordinal)), Is.False);
             }
             finally
             {

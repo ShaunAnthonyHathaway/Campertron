@@ -33,7 +33,13 @@ namespace CampertronWebTests
                 Assert.That(Said(Delivered, "status"), Does.StartWith("Info: The receiver has the settings."));
                 WebPage Arrived = await Settled(Owner, Receiving);
                 Assert.That(Said(Arrived, "came-by-beam"), Is.Not.Null);
-                WebPage Applied = await PreviewAndApply(Owner);
+                //TD-96: what came by Beam was encrypted for this one transfer, never with a passphrase; in the preview too
+                const string ForThisTransfer = " (package format 2). It was encrypted for this one transfer.";
+                Assert.That(Said(Arrived, "package-words"), Does.StartWith("This settings package was made by Campertron ").And.EndWith(ForThisTransfer));
+                WebPage Previewed = await Act(Owner, "select", Checked(await Owner.Get(TransferPageTests.Address), "select").Append(("action", "show")).ToArray());
+                Assert.That(FormOf(Previewed, "apply"), Is.Not.Null, Previewed.Body);
+                Assert.That(Previewed.Body, Does.Contain(ForThisTransfer).And.Not.Contain("It was encrypted with a passphrase."));
+                WebPage Applied = await Act(Owner, "apply", ("confirm", CampertronWeb.Pages.TransferModel.ConfirmValue));
                 string Text = File.ReadAllText(Receiving.In("Pushover.yaml"));
                 PushoverConfig Got = Yaml.LoadSettingsText<PushoverConfig>(Text)!;
                 Assert.That(PushoverCredentials.All.Select(C => PushoverCredentials.Resolve(Got, C).Value), Is.EqualTo(new[] { PushoverToken, PushoverUser }));
