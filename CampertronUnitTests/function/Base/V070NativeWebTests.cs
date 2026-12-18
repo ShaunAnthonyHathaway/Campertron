@@ -298,7 +298,8 @@ namespace CampertronUnitTests.function.Base
             // the open risks: where it was seen, and the macOS runners' line shorter, its full text in §HK
             string Risks = Part(Now, "Open risks");
             Assert.That(Risks, Does.Contain("- **Seen on Linux only** (the full text: §FL; former text: §HK):").And.Contain("D192's words and D197's and D198's web interface (elsewhere D199's smoke test only);")
-                .And.Contain("- **Hosted macOS arm64 runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV);").And.Contain("The full text: §HK; former text: §HQ."));
+                .And.Contain("- **Hosted macOS runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV);").And.Contain("The full text: §HK; former text: §HQ, then §IE."));
+            Assert.That(PublicationTests.MovedIE("Open risks: the hosted macOS runners"), Does.StartWith("- **Hosted macOS arm64 runners (§GG):**").And.EndWith("The full text: §HK; former text: §HQ."), "until §IE");
             Assert.That(PublicationTests.MovedHQ("Open risks: the hosted macOS arm64 runners"), Does.EndWith("A tag run's artifacts last 7 days. The full text: §HK."), "until §HQ");
             Assert.That(PublicationTests.MovedHK("Open risks: hosted macOS arm64 runners"), Does.Contain("was three times never given a runner on 2026-12-08, and again in PR #245's dry run #243 (§GV)"));
             Assert.That(PublicationTests.MovedHK("Open risks: seen on Linux only"), Does.Contain("(the full text: §FL; earlier accounts: §EM, §EN, §EO, §ER, §FK; former text: §GV, §HI, then §HJ)"));

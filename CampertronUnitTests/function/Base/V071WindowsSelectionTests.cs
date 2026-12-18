@@ -93,11 +93,32 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Context("history/README.md"), Does.Contain("\n| §IE, with the text moved from `../current-state.md` and `../README.md` (the router) on "));
             Assert.That(PublicationTests.RecordID(), Does.Contain("this pull request's checks, merge, post-merge CI and cleanup, to the next record (§IE)"), "what §ID owed");
-            Assert.That(Paragraph("**Owed** [V]"), Does.Contain("to the next record (§IF)").And.Contain("the Windows job's first run of the 13 classes and of the selection's checks").And.Contain("this pull request changes no user-facing text."));
-            Assert.That(Paragraph("**What stays uncertain** [I]"), Does.Contain("the 13 classes have run on Linux x64 only in this work"));
-            // what Windows and macOS ran is PR #280's checks' alone; this work claims no run there
-            string Claimable = Stated().Replace(Paragraph("**What PR #280's checks showed on Windows and on each release target** [V]"), string.Empty);
+            Assert.That(Paragraph("**Owed** [V]"), Does.Contain("to the next record (§IF)").And.Contain("the Windows job's run of the 13 classes with the corrected stand-in, and of the selection's checks, on the corrected head").And.Contain("this pull request changes no user-facing text."));
+            Assert.That(Paragraph("**What stays uncertain** [I]"), Does.Contain("the 13 classes have passed on Linux x64 only in this work; CI #646 ran them on Windows with one failure, the stand-in's (above), whose cause is inferred, not seen."));
+            // what Windows and macOS ran is PR #280's checks' and this pull request's first checks' alone; this work claims no other run there
+            string Claimable = Stated().Replace(Paragraph("**What PR #280's checks showed on Windows and on each release target** [V]"), string.Empty)
+                .Replace(Paragraph("**This pull request's first checks, and the defect they found** [V]"), string.Empty);
             Assert.That(Regex.Matches(Claimable, @"\b(ran|passed|was run|were run) (natively )?(on|in) (Windows|macOS|the Windows job)\b", Loose).Select(M => M.Value), Is.Empty, "no Windows or macOS run is claimed");
+        }
+
+        // the first Windows run of the 13 classes (CI #646) found one test's stand-in unusable there; the stand-in is corrected, the assertion kept
+        [Test]
+        public void TheFirstWindowsRun_FoundTheStandInsEphemeralKey_AndItsCorrectionKeepsTheAssertion()
+        {
+            string Text = Paragraph("**This pull request's first checks, and the defect they found** [V]");
+            Assert.That(Text, Does.Contain("CI #646 (50236936808, `pull_request`, attempt 1, on `e03d915`").And.Contain("its required job (154940063264,")
+                .And.Contain("Its Windows job (154940063036,").And.Contain("\"Total 2326: passed 2260, failed 1, not executed 0\"")
+                .And.Contain("\"Other test classes the job intends: 37; run: 37; classes with results: 80\"").And.Contain("\"A test outside the selection ran: no\"")
+                .And.Contain("`PushoverPublishTests.ACertificateTheSystemDoesNotTrust_EndsTheSend_BeforeTheCredentialsAreSent`, \"Expected: Tls But was: Network\"")
+                .And.Contain("[I] So the stand-in's own handshake ended").And.Contain("its three assertions are unchanged"));
+            Assert.That(Text, Does.Not.Contain("@DRY267@"));
+            Assert.That(Paragraph("**Why these 13 suit Windows** [V]"), Does.Contain("That reading missed one thing Windows lacks: its TLS (Schannel) cannot serve a certificate whose key is ephemeral"));
+            string Test = Read("CampertronUnitTests", "function", "Base", "PushoverPublishTests.cs").Replace("\r\n", "\n");
+            int From = Test.IndexOf("public void ACertificateTheSystemDoesNotTrust_EndsTheSend_BeforeTheCredentialsAreSent()", StringComparison.Ordinal);
+            Assert.That(From, Is.GreaterThan(0));
+            string Body = Test[From..Test.IndexOf("\n        }\n", From, StringComparison.Ordinal)];
+            Assert.That(Body, Does.Contain("X509CertificateLoader.LoadPkcs12(Created.Export(X509ContentType.Pkcs12), null)").And.Contain("await Secure.AuthenticateAsServerAsync(Certificate);"), "the stand-in serves the reloaded certificate");
+            Assert.That(Body, Does.Contain("Assert.That(Seen, Is.EqualTo(PushoverFailure.Tls),").And.Contain("Assert.That((Received, Handler.Passed), Is.EqualTo((0, 1)),"), "the assertions kept");
         }
 
         [Test]
@@ -203,7 +224,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
             Assert.That(Position, Does.Contain("- Next: the maintainer's review of this pull request's report; then, each with the maintainer's own approval, the readiness corrections' third pull request (the readiness documents and the release notes' template), a separate final release-readiness review and `v0.7.1`'s release readiness"));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("- **The new forms on Windows and macOS, in part (§HZ, §IA, §IE):** since §IE the Windows job runs").And.Contain("their first native run is PR #281's checks, owed to the next record"));
+            Assert.That(Part(Now, "Open risks"), Does.Contain("- **The new forms on Windows and macOS, in part (§HZ, §IA, §IE):** since §IE the Windows job runs").And.Contain("their first native run, PR #281's CI #646, found one test's stand-in unusable there, corrected in §IE; the corrected run is owed to the next record"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
             Assert.That(V071PlanTests.Found(Now).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Plan())), Is.Empty);
@@ -235,7 +256,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Sizes.Success, Is.True);
             int[] Numbers = Sizes.Groups.Cast<Group>().Skip(1).Select(G => int.Parse(G.Value.Replace(",", ""))).ToArray();
             Assert.That(new[] { Numbers[0] + Numbers[2], Numbers[0] + Numbers[3] }, Is.EqualTo(new[] { 126_000, 140_000 }), "the record's numbers agree");
-            Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(9), "§IE holds seven blocks of the current state and two of the router");
+            Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(10), "§IE holds eight blocks of the current state and two of the router");
             Assert.That(PublicationTests.MovedIE("The router's maintenance: the next labels"), Does.Contain("validation records §IE, §IF and so on (in `history/validation/ia_v0.7.1.md`,"));
             Assert.That(PublicationTests.MovedIE("Repository: the validation baseline"), Does.StartWith("- The .NET validation baseline since §ID: 8,920 tests (6,862 unit, 977 GUI, 1,081 web;"));
         }
@@ -248,7 +269,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("since §IE (the readiness corrections' second pull request, a workflow change the maintainer's instruction approved) the notification settings' library and console classes of `v0.7.1` (13:")
                 .And.Contain(" Since §IE also: a class the job should run joins `WINDOWS_CLASSES` (the summary) and the filter together, or `--check-selection`"));
             Assert.That(Coverage, Does.Contain("  Since §IE (the readiness corrections' second pull request; a workflow change the maintainer's instruction of 2026-12-18 UTC approved) the list also names `v0.7.1`'s notification classes:")
-                .And.Contain("(13 classes, 241 cases): 52 entries, 80 classes (37 by name, 18 transfer, 25 Beam), 2,326 cases on Linux. Their first native Windows run is this pull request's CI, owed to the record after §IE.")
+                .And.Contain("(13 classes, 241 cases): 52 entries, 80 classes (37 by name, 18 transfer, 25 Beam), 2,326 cases on Linux. Their first native Windows run, this pull request's CI #646, found one test's stand-in unusable there (`PushoverPublishTests`' certificate, corrected in §IE); the corrected head's run is owed to the record after §IE.")
                 .And.Contain("| The Windows CI job's test summary (`.github/release-policy/test-windows-test-summary.py`, Python, any platform; one case of the release policy) | 1 | 39 | — | 39 passed (15 more since §IE) |")
                 .And.Contain("| Release policy (`.github/release-policy/test-release-policy.sh`) | — | 1,038 | — | 1,038 passed (1,035 from §IB, which this row did not count, to §ID; 3 more since §IE) |"));
             foreach (string Name in Added)

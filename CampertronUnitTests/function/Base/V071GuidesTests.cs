@@ -289,7 +289,7 @@ namespace CampertronUnitTests.function.Base
             // (until §IE no workflow named them; since §IE the Windows job does, by the workflow change the maintainer approved, and
             // their run there is the job's, owed to the record after §IE: V071WindowsSelectionTests)
             Assert.That(new[] { "PushoverFormTests", "NotificationsFormsTests", "InteractivePushoverTests" }.Where(C => Job.Contains("'FullyQualifiedName~CampertronUnitTests.function." + (C == "InteractivePushoverTests" ? "Interactive." : "Forms.") + C + "'", StringComparison.Ordinal)).ToArray(), Has.Length.EqualTo(3), "named since §IE");
-            Assert.That(PublicationTests.RecordIE(), Does.Contain("Their first native Windows run is this pull request's CI").Or.Contain("the Windows job's first run of the 13 classes"), "their run there is owed, never claimed");
+            Assert.That(PublicationTests.RecordIE(), Does.Contain("Their first native Windows run is this pull request's CI").Or.Contain("the Windows job's run of the 13 classes with the corrected stand-in"), "their run there is owed, never claimed");
         }
 
         // ---- the records ----
