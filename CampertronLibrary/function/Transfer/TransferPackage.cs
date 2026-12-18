@@ -28,18 +28,22 @@ namespace CampertronLibrary.function.Transfer
     // or writes a file. A package with a secret entry is always the encrypted form.
     internal sealed class TransferPackage
     {
-        private TransferPackage(int FormatVersion, string ExportedBy, bool Encrypted, IReadOnlyList<TransferEntry> Entries)
+        private TransferPackage(int FormatVersion, string ExportedBy, bool Encrypted, IReadOnlyList<TransferEntry> Entries, bool CameByBeam = false)
         {
             this.FormatVersion = FormatVersion;
             this.ExportedBy = ExportedBy;
             this.Encrypted = Encrypted;
             this.Entries = Entries;
+            this.CameByBeam = CameByBeam;
         }
         internal int FormatVersion { get; }
         internal string ExportedBy { get; }
         // read from the encrypted envelope (a package built for writing says whether it holds a secret instead)
         internal bool Encrypted { get; }
         internal IReadOnlyList<TransferEntry> Entries { get; }
+        // read by Beam's handoff (TD-96): an encrypted one was then encrypted with a key of that one transfer, which nobody typed,
+        // never with a passphrase; what it holds and how it is checked are the same
+        internal bool CameByBeam { get; }
         internal bool HasSecret => Entries.Any(E => E.IsSecret);
         public override string ToString() => $"TransferPackage {FormatVersion} by {ExportedBy}: {Entries.Count} entries" + (Encrypted ? ", encrypted" : string.Empty);
 
@@ -79,6 +83,9 @@ namespace CampertronLibrary.function.Transfer
         // a package the reader read and checked
         internal static TransferPackage FromRead(int FormatVersion, string ExportedBy, bool Encrypted, List<TransferEntry> Entries) =>
             new TransferPackage(FormatVersion, ExportedBy, Encrypted, Entries);
+
+        // the same package, as Beam's handoff hands it on (TD-96)
+        internal TransferPackage ArrivedByBeam() => new TransferPackage(FormatVersion, ExportedBy, Encrypted, Entries, CameByBeam: true);
 
         // The rules of a package's entries, in the read order of v0.4.0-settings-transfer.md §Limits after the count: each
         // entry's kind, name and length; each text's SHA-256 (Sha256 given: the reader); the manifest (given: the reader); the

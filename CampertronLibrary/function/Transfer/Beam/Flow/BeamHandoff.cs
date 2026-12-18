@@ -43,7 +43,8 @@ namespace CampertronLibrary.function.Transfer.Beam.Flow
             {
                 if (Read.Package != null)
                 {
-                    Opened = Read.Package;
+                    //said as what came by Beam (TD-96): its words never name a passphrase
+                    Opened = Read.Package.ArrivedByBeam();
                     return BeamReceiptCode.Received;
                 }
                 Refusal = Read.Failure;

@@ -111,11 +111,16 @@ namespace CampertronLibrary.function.Transfer.Apply
 
         // ---- a preview's words ----
 
+        // a package that came by Beam was encrypted with a key of that one transfer, in the words of Beam's own screens
+        // (BeamFlowWording.CameByBeam), never with a passphrase (TD-96)
+        internal const string EncryptedWithAPassphrase = " It was encrypted with a passphrase.";
+        internal const string EncryptedForThisTransfer = " It was encrypted for this one transfer.";
+
         internal static string PackageWords(TransferPackage Package)
         {
             string Made = $"This settings package was made by Campertron {Package.ExportedBy} (package format {Package.FormatVersion}).";
             return Package.Encrypted
-                ? Made + " It was encrypted with a passphrase."
+                ? Made + (Package.CameByBeam ? EncryptedForThisTransfer : EncryptedWithAPassphrase)
                 : Made + " It is not encrypted: its checksums detect damage only, not a change someone made on purpose.";
         }
 
