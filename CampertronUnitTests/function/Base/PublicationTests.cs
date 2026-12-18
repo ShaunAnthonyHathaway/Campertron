@@ -271,6 +271,10 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordID() => Record("ia_v0.7.1.md", "ID");
         internal static string MovedID(string Title) => Moved(RecordID(), "§ID", Title);
 
+        // PR #280's completion and the release-readiness corrections' second pull request, the Windows CI job's selection (§IE)
+        internal static string RecordIE() => Record("ia_v0.7.1.md", "IE");
+        internal static string MovedIE(string Title) => Moved(RecordIE(), "§IE", Title);
+
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
 
@@ -817,8 +821,10 @@ namespace CampertronUnitTests.function.Base
             // from §IA until §IB v0.7.1's PR 5, moved to §IB: V071PortabilityTests;
             // from §IB until §IC v0.7.1's PR 6, moved to §IC: V071GuidesTests;
             // from §IC until §ID TD-97's correction, moved to §ID: V071BeamEndTests;
-            // since §ID the readiness corrections' first pull request: V071ReadinessFixesTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the read-only release-readiness audit of `v0.7.1`): the readiness corrections' first pull request, TD-99's and TD-96's corrections, Pushover's two credential files in the Windows owner-only test and Pushover's editor in the GUI's release smoke test, their tests and their records (§ID), its pull request and its merge; then stop."));
+            // from §ID until §IE the readiness corrections' first pull request, moved to §IE: V071ReadinessFixesTests;
+            // since §IE their second, the Windows CI job's test selection: V071WindowsSelectionTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the first corrections' report): the readiness corrections' second pull request, the Windows CI job's test selection (the focused workflow change that instruction approved), its regression checks, its tests and its records (§IE), its pull request and its merge").And.Contain("; then stop."));
+            Assert.That(MovedIE("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the read-only release-readiness audit of `v0.7.1`): the readiness corrections' first pull request, TD-99's and TD-96's corrections, Pushover's two credential files in the Windows owner-only test and Pushover's editor in the GUI's release smoke test, their tests and their records (§ID), its pull request and its merge; then stop."));
             Assert.That(MovedID("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #278): TD-97's correction, the web UI's Beam page written from one look, its tests and its records (§IC), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIC("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #277): `v0.7.1`'s PR 6, the user documentation, the examples, the screenshots, the image's description label and the final integration check, its tests and its records (D206, §IB), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIB("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #276): `v0.7.1`'s PR 5, the portability of the notification settings in Export, Import and Beam, its tests and its records (D205, §IA), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -858,7 +864,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(MovedGV("Roadmap position: authorized now"), Does.Contain("this correction's pull request alone (the interactive console's one current screen,").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             // (until §HA, moved unchanged there; from §HA until §HB one dispatch authorized and the closed list shorter, moved unchanged to §HB)
             string NotAuthorized = DocumentationTests.Sentences(MovedHB("Roadmap position: authorized now, not authorized and next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
-            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the readiness corrections' second and third pull requests, `v0.7.1`'s release readiness, a further change of the settings transfer,"));
+            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the readiness corrections' third pull request, the separate final release-readiness review, `v0.7.1`'s release readiness, a further change of the settings transfer,"));
+            Assert.That(DocumentationTests.Sentences(MovedIE("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the readiness corrections' second and third pull requests, `v0.7.1`'s release readiness, a further change of the settings transfer,"));
             Assert.That(DocumentationTests.Sentences(MovedID("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s release readiness, a further change of the settings transfer,"));
             Assert.That(DocumentationTests.Sentences(MovedIB("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s PR 6, its release readiness, a further change of the settings transfer,"));
             Assert.That(DocumentationTests.Sentences(MovedIA("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: `v0.7.1`'s PR 5 and every later one, a change of the settings transfer,"));
@@ -1307,7 +1314,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Cells(Debt, "TD-89")[7], Does.Contain("§GW"), "PR 4 records no new item");
             // (nor TD-90: §GY's, a Beam listener test's refusal asserted before the cap's close, found by PR #248's post-merge CI #576)
             Assert.That(Cells(Debt, "TD-90")[7], Does.Contain("§GY"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-100 |"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-101 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");

@@ -62,7 +62,7 @@ namespace CampertronUnitTests.function.Base
         public void TechnicalDebt89_WasAHarnessGap_NoProductDefect_AndSinceGXIsResolved_WithItsRecordHistory()
         {
             string Debt_ = Debt();
-            Assert.That(Debt_, Does.Contain("the current authority for the technical debt TD-01 to TD-99:").And.Contain("a new item takes TD-100"));
+            Assert.That(Debt_, Does.Contain("the current authority for the technical debt TD-01 to TD-100:").And.Contain("a new item takes TD-101"));
             string[] Row = Rows(Debt_, "TD-89").Single();
             Assert.That(Row[1], Does.Contain("`BrowserGuardTests.AChromeKilledAtOnce_LeavesNothing_AndItsLogIsStillRead_WholeOrCut`").And.Contain("Release dry run #244's verify job failed")
                 .And.Contain("which the reader (`ChromeNetLog`) did not read").And.Contain("the same test passed in CI #571 and #572"));
@@ -260,7 +260,7 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordGW_Td89_AndTheNextFreeLabels()
         {
             string Router = DocumentationTests.Router();
-            Assert.That(Router, Does.Contain("`technical-debt.md` (TD-01 to TD-99;").And.Contain("§GS (TD-88, a Windows Beam test's race), §GW (TD-89, a killed browser's NetLog)")
+            Assert.That(Router, Does.Contain("`technical-debt.md` (TD-01 to TD-100;").And.Contain("§GS (TD-88, a Windows Beam test's race), §GW (TD-89, a killed browser's NetLog)")
                 .And.Contain("TD-88 (resolved, §GT); TD-89 (resolved, §GX); D191 (§GU)"));
             // (from §HB until §HM the release operation's route named these records, moved unchanged to §HM; since §HM they are its earlier ones)
             Assert.That(PublicationTests.MovedHM("The router's routes: release notes and release operation"), Does.Contain("records §GT (D190), §GU (D191), §GV (D192), §GW (TD-89),"));
@@ -273,8 +273,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (until §GX: §BA to §GW and the next free label §GX)
-            Assert.That(History, Does.Contain("§BA to §ID in `validation/`").And.Contain("TD-01 to TD-99; open questions").And.Contain("A new record takes the next free label: §IE, §IF and so on; D207; R9; TD-100;")
-                .And.Contain("| TD-01 to TD-99 | the index and the open items")
+            Assert.That(History, Does.Contain("§BA to §IE in `validation/`").And.Contain("TD-01 to TD-100; open questions").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101;")
+                .And.Contain("| TD-01 to TD-100 | the index and the open items")
                 .And.Contain("| §GW, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end")
                 .And.Contain("and §GW (TD-89's correction, with PR #246's completion and Release dry run #244, 2026-12-11) follows §GV"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GX."), "since §GX the next record follows §GW");

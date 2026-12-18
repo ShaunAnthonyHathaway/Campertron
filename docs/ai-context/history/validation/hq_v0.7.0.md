@@ -1115,6 +1115,8 @@ The core (`../../../../CLAUDE.md`, the router, `../../current-state.md`) has 91,
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 84; 462 bytes, SHA-256 `e580b4b50fdd601bface1c4db21bfd30b59f4519fd2376c125e31df7c1e44411`):
   > - New records take the next free label: decisions D203, technical debt TD-96, open questions #69, validation records §HY, §HZ and so on (in `history/validation/hq_v0.7.0.md`, started when `hi_v0.7.0.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-55 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
 
+**Correction, 2026-12-18 UTC (recorded by PR #281, §IE; the record above is unchanged):** the Windows job ran none of PR 3's own classes; its list named them only since §IE, which says what it ran.
+
 ### HZ. `v0.7.1`'s PR 4: Pushover, `outputTo: Notifications` and email's switch in the interfaces (D204); PR #275's completion
 
 2026-12-17 UTC, by the branch `v0.7.1/pr-4-notification-interfaces` (PR #276), after Microsoft 365 Copilot had reviewed and accepted PR #275. It records what PR #275 could not record of itself, and PR 4's implementation and validation.

@@ -370,10 +370,14 @@ namespace CampertronUnitTests.function.Base
             Names.AddDnsName("api.pushover.net");
             Names.AddIpAddress(IPAddress.Loopback);
             Asked.CertificateExtensions.Add(Names.Build());
-            using X509Certificate2 Certificate = Asked.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+            // the stand-in's certificate through PKCS #12: Windows' TLS (Schannel) cannot serve one whose key is ephemeral, as
+            // CreateSelfSigned's is, and its handshake would end before the client judged the certificate (record §IE)
+            using X509Certificate2 Created = Asked.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+            using X509Certificate2 Certificate = X509CertificateLoader.LoadPkcs12(Created.Export(X509ContentType.Pkcs12), null);
             using var Listener = new TcpListener(IPAddress.Loopback, 0);
             Listener.Start();
             int Received = -1;
+            Exception? ServersEnd = null;
             Task Serving = Task.Run(async () =>
             {
                 using TcpClient Client = await Listener.AcceptTcpClientAsync();
@@ -386,11 +390,13 @@ namespace CampertronUnitTests.function.Base
                 catch (Exception ex) when (ex is IOException or System.Security.Authentication.AuthenticationException)
                 {
                     Received = 0;
+                    ServersEnd = ex;
                 }
             });
             ToStandIn Handler = Through("https://127.0.0.1:" + ((IPEndPoint)Listener.LocalEndpoint).Port + "/1/messages.json");
-            Assert.That(Fails().Failure, Is.EqualTo(PushoverFailure.Tls));
+            PushoverFailure Seen = Fails().Failure;
             Assert.That(Serving.Wait(Guard), Is.True);
+            Assert.That(Seen, Is.EqualTo(PushoverFailure.Tls), "the stand-in's end of the handshake: " + (ServersEnd?.ToString() ?? "none"));
             Assert.That((Received, Handler.Passed), Is.EqualTo((0, 1)), "no byte of the request, and no second attempt");
         }
 

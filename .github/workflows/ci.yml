@@ -337,7 +337,8 @@ jobs:
 
       # A fresh folder in the runner user's LocalApplicationData, where Campertron keeps its settings, for the tests'
       # ordinary-file checks (CAMPERTRON_TEST_USER_FOLDER); never CampertronConfig or CampertronCache, which must not
-      # exist. Prints the access rules a new file gets there, for the record.
+      # exist. Prints the access rules a new file gets there, for the record. Since v0.7.1's readiness (record §IE) also
+      # the file a test outside the selection writes if it runs (CAMPERTRON_OUTSIDE_SELECTION_MARK), absent until then.
       - name: Prepare an isolated user folder and record Windows ACL facts
         run: |
           $ErrorActionPreference = 'Stop'
@@ -358,6 +359,9 @@ jobs:
           }
           Remove-Item -LiteralPath $file
           "CAMPERTRON_TEST_USER_FOLDER=$probe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $mark = Join-Path $env:RUNNER_TEMP ('outside-selection-' + [guid]::NewGuid().ToString('N') + '.mark')
+          if (Test-Path -LiteralPath $mark) { Write-Output "::error::the mark of a test outside the selection exists before the tests"; exit 1 }
+          "CAMPERTRON_OUTSIDE_SELECTION_MARK=$mark" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Test the settings-file suites (Release)
         timeout-minutes: 15
@@ -379,10 +383,23 @@ jobs:
             'FullyQualifiedName~CampertronUnitTests.function.Base.SmtpPasswordTests'
             'FullyQualifiedName~CampertronUnitTests.function.Base.NtfyConfigTests'
             'FullyQualifiedName~CampertronUnitTests.function.Base.SecretFileCheckTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Base.NotificationHttpTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Base.NotificationHttpTimeLimitTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Base.NtfyTransportCharacterizationTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Base.PushoverCredentialsTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Base.PushoverSettingsTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Base.PushoverPublishTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Base.TestNotificationPushoverTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringLockTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringServiceTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringConsoleTests'
+            'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.NotificationsModeTests'
+            'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.NotificationSenderTests'
+            'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.NotificationProviderCharacterizationTests'
             'FullyQualifiedName~CampertronUnitTests.function.Forms.MonitoringControllerTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Forms.NotificationsFormsTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Forms.PushoverFormTests'
+            'FullyQualifiedName~CampertronUnitTests.function.Interactive.InteractivePushoverTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferApplyBoundaryTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferApplyTests'
             'FullyQualifiedName~CampertronUnitTests.function.Transfer.TransferBackupAndPermissionTests'
@@ -417,12 +434,18 @@ jobs:
       # results here, at least one executed and none failed, a transfer class that ran here must be one the sources' scan
       # found, every Windows ACL test of the transfer must have passed (none skipped), the AES-GCM self-test must have passed
       # and the counts must match the run's own. Since TD-73 every Beam test class the sources hold (CampertronUnitTests/function/Beam,
-      # recursively) by the same rules, and Beam's self-test must have passed. Every problem is reported before the step fails.
+      # recursively) by the same rules, and Beam's self-test must have passed. Since v0.7.1's readiness (record §IE) the job's
+      # selection itself (--workflow): the filter one entry a line, each selecting a test class, together exactly the classes
+      # the job intends (its WINDOWS_CLASSES, the transfer and the Beam classes), each of them run, none failed, and no other
+      # class with results; and a test that no entry selects must not have run (--outside-mark), so a filter the adapter
+      # dropped, which runs the whole assembly and still reports only the selected tests (CI #632), fails the job. Every
+      # problem is reported before the step fails.
       - name: Summarize the Windows test results
         if: always()
         timeout-minutes: 5
         run: |
-          python -I .github/release-policy/windows-test-summary.py --root . --results "$env:RUNNER_TEMP\test-results" --summary "$env:GITHUB_STEP_SUMMARY"
+          python -I .github/release-policy/windows-test-summary.py --root . --results "$env:RUNNER_TEMP\test-results" --summary "$env:GITHUB_STEP_SUMMARY" `
+            --workflow .github/workflows/ci.yml --outside-mark "$env:CAMPERTRON_OUTSIDE_SELECTION_MARK"
           exit $LASTEXITCODE
 
       - name: Check that no real data folder was used, and remove the user folder

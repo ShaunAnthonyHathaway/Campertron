@@ -581,6 +581,9 @@ expect "an ID with a leading zero beyond two digits is malformed" "$d" 1 '^ERROR
 d="$(case_dir)"; echo 'See TD-100.' >> "$d/docs/ai-context/repository-map.md"
 expect "an ID of three digits beyond its family is undefined" "$d" 1 '^ERROR \[id.undefined\] docs/ai-context/repository-map.md:[0-9]+: TD-100 is not defined'
 if printf '%s\n' "$out" | grep -q 'TD-100 is malformed'; then fail "an ID of three digits is well formed" "$out"; else pass "an ID of three digits is well formed"; fi
+d="$(case_dir)"; replace "$d/docs/ai-context/technical-debt.md" '| TD-20 | Twenty |' $'| TD-100 | Hundred | resolved | resolved | \u2014 | no | \u2014 | \u2014 | [TD-100](history/technical-debt.md#td-100) |\n| TD-20 | Twenty |'; printf '\n### TD-100\n**Issue:** item 100, resolved.\n' >> "$d/docs/ai-context/history/technical-debt.md"; echo 'See TD-100.' >> "$d/docs/ai-context/repository-map.md"
+expect "an index row of three digits defines its ID (the family then runs to it)" "$d" 1 'TD-21 is missing: the family runs to TD-100'
+if printf '%s\n' "$out" | grep -qE 'TD-100 is not defined|TD-100: no record|record TD-100 has no index row'; then fail "an index row of three digits is read whole, with its record" "$out"; else pass "an index row of three digits is read whole, with its record"; fi
 d="$(case_dir)"; drop "$d/docs/ai-context/history/decision-log.md" '### D2'
 expect "an index row without its record is an error" "$d" 1 '^ERROR \[id.index\] docs/ai-context/decisions.md:[0-9]+: D2 has no record'
 # A later decision log (history/decision-log-<suffix>.md, since D79): the index links to the log that holds the record

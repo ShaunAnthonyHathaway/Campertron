@@ -61,7 +61,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHF("Authority map: the Unraid milestone"), Does.Contain("the decisions UCA-D1 to UCA-D8, the template's design, persistence, network, secrets and Beam, native image updates, installed templates, the staged testing plan (its Phases A to G), the gates, the blocker classes, the open questions; since D188 the proven defect, the phases' state, the portal and the GitHub App; its evidence: records §GL, §GM | `unraid-ca-plan.md` |"));
             Assert.That(Router, Does.Contain("since D188 the proven defect, the phases' state, the portal and the GitHub App; since D194 the optional Beam port, the phases passed, the submission, the listing and the completion; its evidence: records §GL, §GM, §HF | `unraid-ca-plan.md` |")
                 .And.Contain("| The Unraid Community Applications milestone (D184, D187: the template repository `campertron-unraid`, its template, its tests on Unraid, its submission, the documentation after it) | `unraid-ca-plan.md` (complete); `v0.6.1-plan.md`;")
-                .And.Contain("New records take the next free label: decisions D207, technical debt TD-100, open questions #69, validation records §IE, §IF and so on"));
+                .And.Contain("New records take the next free label: decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on"));
             // (from §GW until §GX §GX was next, the router's line moved unchanged to §GX)
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             // (from §GV until §GW TD-89 and §GW were next, the router's line moved unchanged to §GW)
@@ -73,7 +73,7 @@ namespace CampertronUnitTests.function.Base
             string History = Read("docs", "ai-context", "history", "README.md");
             Assert.That(History, Does.Contain("| §GK | PR #235's completion (CI #547, the tested merge, merge, tree identity, post-merge CI #548, each identity in full)")
                 .And.Contain("| §GL, with the text moved from `../current-state.md` on 2026-12-09 UTC at its end (each block with its bytes and SHA-256) | The Unraid Community Applications milestone's read-only audit and scope lock (D187, PR #236)")
-                .And.Contain("A new record takes the next free label: §IE, §IF and so on; D207;").And.Contain("decisions D1 to D206"));
+                .And.Contain("A new record takes the next free label: §IF, §IG and so on; D207;").And.Contain("decisions D1 to D206"));
             string Records = Read("docs", "ai-context", "history", "validation", "gi_v0.6.0.md");
             Assert.That(Records, Does.Contain("\n### GK. PR #235's completion: the site's update for `v0.6.0`, merged, deployed and checked live\n")
                 .And.Contain("\n### GL. The Unraid Community Applications milestone's read-only audit and scope lock (D187)\n").And.Contain("\n### GM. ").And.Contain("\n### GN. ").And.Contain("\n### GO. ").And.Not.Contain("\n### GP."));
@@ -359,7 +359,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Questions, Does.Contain(Question), Question);
             }
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Contain("\n| TD-87 |").And.Not.Contain("\n| TD-100 |"), "no new technical-debt item");
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Contain("\n| TD-87 |").And.Not.Contain("\n| TD-101 |"), "no new technical-debt item");
             // (TD-88 is §GS's, a Windows Beam test helper's race found by PR #242's post-merge CI, not the milestone's; resolved by §GT;
             // TD-89 is §GW's, a browser-guard test's NetLog cut in its end found by Release dry run #244, not the milestone's either;
             // resolved by §GX; TD-90 is §GY's, a Beam listener test's refusal asserted before the cap's close, found by PR #248's
