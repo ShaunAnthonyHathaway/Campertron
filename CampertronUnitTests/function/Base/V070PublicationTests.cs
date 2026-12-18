@@ -297,15 +297,15 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHQ_AndTheNextFreeLabels()
         {
             Assert.That(Context("README.md"), Does.Contain("| `v0.7.0`, the desktop-managed web interface (D195; published): the decisions M1 to M7").And.Contain("its pre-tag dry run, its tag and its publication (§HQ); its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) |")
-                .And.Contain("New records take the next free label: decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`, started when `hq_v0.7.0.md` neared its size recommendation;"));
+                .And.Contain("New records take the next free label: decisions D207, technical debt TD-101, open questions #69, validation records §IG, §IH and so on (in `history/validation/ia_v0.7.1.md`, started when `hq_v0.7.0.md` neared its size recommendation;"));
             string Table = Context("task-routing.md");
             Assert.That(Table, Does.Contain("§HO (the notes, D201), §HQ (dry run #254, the tag, the publication);").And.Contain("the last release's record (§HQ for `v0.7.0`, with §HN, §HO and `v0.7.0-readiness.md`; §HB for `v0.6.1`;")
                 .And.Contain("§HB (`v0.6.1`), §HQ (`v0.7.0`); history/releases").And.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) |"));
             string History = Context("history/README.md");
-            Assert.That(History, Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101; #69; ER-56; business rule §56.")
+            Assert.That(History, Does.Contain("§BA to §IF in `validation/`").And.Contain("A new record takes the next free label: §IG, §IH and so on; D207; R9; TD-101; #69; ER-56; business rule §56.")
                 .And.Contain("| §HI to §HP | `validation/hi_v0.7.0.md` (§Validation record index) |").And.Contain("| §HQ to §HZ | `validation/hq_v0.7.0.md` (§Validation record index) |")
                 .And.Contain("starts a new file, `validation/hq_v0.7.0.md`, named for the version it closes; §HI to §HP stay in `hi_v0.7.0.md`."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IF or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IG or later"));
         }
 
         [Test]

@@ -48,22 +48,26 @@ for spec in "0.1.0-beta.5 true" "1.2.3 false"; do
   validate_notes "$work/notes-$1.md" "$1" "$2" "$image" "$work/expected-$1.txt" > "$work/out.txt"; rc=$?
   expect_rc "notes for $1 (prerelease=$2) validate" 0 $rc
   grep -q "marked Latest" "$work/notes-$1.md"; expect_rc "notes for $1 say the GitHub release is marked Latest" 0 $?
-  # the Downloads sentence says what each program does: the console searches, notifies by email or, since D67, ntfy, and
+  # the Downloads sentence says what each program does: the console searches, notifies by email or, since D67, ntfy, and since
+  # D203 Pushover (v0.7.1's readiness, record §IF; until then "by email or ntfy", stale since D203), and
   # since D113 names the web UI it hosts (D92) and since D165 the interactive console (D121); the GUI is the campground
   # lookup, edits the settings and search files (D43, D44), searches on request (D46) and since D165 is said to run the
   # Monitoring while its window is open (D118), so "lookup" alone, "email notifications" alone, a console without the web UI
   # or the interactive console, and a GUI that does not monitor are stale
-  grep -qxF 'Each platform has a **console** archive (search, notifications by email or ntfy, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run `CampertronConsole` or `CampertronGUI`. No .NET installation is needed.' "$work/notes-$1.md"
-  expect_rc "notes for $1 describe the console archive (email or ntfy, the interactive console, the web UI) and the GUI archive (lookup, editing, searches on request, the Monitoring)" 0 $?
+  grep -qxF 'Each platform has a **console** archive (search, notifications by email, ntfy or Pushover, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run `CampertronConsole` or `CampertronGUI`. No .NET installation is needed.' "$work/notes-$1.md"
+  expect_rc "notes for $1 describe the console archive (email, ntfy or Pushover, the interactive console, the web UI) and the GUI archive (lookup, editing, searches on request, the Monitoring)" 0 $?
+  grep -qF 'notifications by email or ntfy' "$work/notes-$1.md"; expect_rc "notes for $1 no longer say the console notifies by email or ntfy only (stale since D203, Pushover)" nonzero $?
   grep -qF '(search, notifications by email or ntfy, and the web UI)' "$work/notes-$1.md"; expect_rc "notes for $1 no longer describe a console archive without the interactive console" nonzero $?
   grep -qF 'and searches on request)' "$work/notes-$1.md"; expect_rc "notes for $1 no longer describe a GUI archive that does not monitor" nonzero $?
   grep -qF 'The [README](' "$work/notes-$1.md"; expect_rc "notes for $1 no longer say the README shows the folders, Docker Compose and secrets (the Docker guide does)" nonzero $?
   grep -qF '(search and email notifications)' "$work/notes-$1.md"; expect_rc "notes for $1 no longer say the console notifies by email only" nonzero $?
   grep -qF '(search, and notifications by email or ntfy)' "$work/notes-$1.md"; expect_rc "notes for $1 no longer describe a console archive without the web UI" nonzero $?
-  # the Docker section names both unattended outputs the container runs with (Email, and Ntfy since D67), and since D113
+  # the Docker section names the unattended outputs the container runs with (Email, Ntfy since D67 and, since v0.7.1's readiness,
+  # record §IF, Notifications, D203; until then "Email or Ntfy", stale since D203), and since D113
   # the two folders, the user that must write to them, and --web with port 8790 for the web UI
-  grep -qxF '`docker pull '"$image:$1"'` (linux/amd64 and linux/arm64). Both images are run in CI before publication. Mount two folders: `/config` for your settings, searches, `Camp.History` and the campground list (back it up), and `/cache`, into which a refresh of the campground data downloads. The container refuses to start without them, and its user, ID 1654, must be able to write to both. Without `--web` it runs the monitoring headless, with `outputTo: Email` or `outputTo: Ntfy`. For the web UI, add `--web` and publish port 8790:' "$work/notes-$1.md"
-  expect_rc "notes for $1 say the container needs /config and /cache, runs the monitoring with outputTo: Email or Ntfy, and the web UI with --web on port 8790" 0 $?
+  grep -qxF '`docker pull '"$image:$1"'` (linux/amd64 and linux/arm64). Both images are run in CI before publication. Mount two folders: `/config` for your settings, searches, `Camp.History` and the campground list (back it up), and `/cache`, into which a refresh of the campground data downloads. The container refuses to start without them, and its user, ID 1654, must be able to write to both. Without `--web` it runs the monitoring headless, with `outputTo: Email`, `outputTo: Ntfy` or `outputTo: Notifications`. For the web UI, add `--web` and publish port 8790:' "$work/notes-$1.md"
+  expect_rc "notes for $1 say the container needs /config and /cache, runs the monitoring with outputTo: Email, Ntfy or Notifications, and the web UI with --web on port 8790" 0 $?
+  grep -qF 'with `outputTo: Email` or `outputTo: Ntfy`.' "$work/notes-$1.md"; expect_rc "notes for $1 no longer give the container's monitoring Email or Ntfy only (stale since D203, Notifications)" nonzero $?
   grep -qF 'The container runs headless with' "$work/notes-$1.md"; expect_rc "notes for $1 no longer say the container only runs headless" nonzero $?
   grep -qF '(campground lookup)' "$work/notes-$1.md"; expect_rc "notes for $1 no longer call the GUI archive a campground lookup only" nonzero $?
 done
@@ -118,7 +122,7 @@ web_problems() { # NOTES_FILE VERSION -> one line per problem, nothing when the 
   # web mode, its command, its address and port, local-only listening, the password and the setup code
   grep -qxF -- '**The web UI:** run `CampertronConsole --web` (on Windows `CampertronConsole.exe --web`), then open `http://<this computer'"'"'s name or address>:8790/` in a browser, or `http://localhost:8790/` on the same computer. Web mode listens on port 8790 on every network interface; `--listen 127.0.0.1` (or `--listen localhost`) keeps it to this computer, and `--port` chooses another port. A password is on by default: the first start writes a one-time setup code to its output; enter it in the browser, choose the password and continue the setup there.' "$gen" \
     || echo "the web UI: CampertronConsole --web, its address on port 8790, every interface by default, --listen 127.0.0.1, the password and the setup code"
-  grep -qF '(search, notifications by email or ntfy, the interactive console and the web UI)' "$gen" || echo "the console archive's description without the interactive console or the web UI"
+  grep -qF '(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)' "$gen" || echo "the console archive's description without Pushover, the interactive console or the web UI"
   grep -qF '(campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open)' "$gen" || echo "the GUI archive's description without the Monitoring"
   # the plain-HTTP limitation, no exposure to the Internet, an HTTPS reverse proxy the user runs; HTTPS named only there
   grep -qxF -- '**It speaks plain HTTP only.** Campertron has no HTTPS server of its own, and the password protects the pages, not the connection: whoever can watch the network traffic can read the password and the session. Use it on this computer or on a home network you trust, and never forward a router port to it or expose it to the Internet. For access from outside your network, put it behind an HTTPS reverse proxy that you run and set up as the guide describes, and keep the web UI itself off the network.' "$gen" \
@@ -135,8 +139,8 @@ web_problems() { # NOTES_FILE VERSION -> one line per problem, nothing when the 
   ! grep -qiE '\bPWA\b|progressive web app|installable|home screen' "$gen" || echo "an installable web app claimed"
   ! grep -qF '/healthz' "$gen" || echo "/healthz described (the guide's subject)"
   # the container: the folders, its user, --web, port 8790, this version's image, the setup code in its log, local-only publishing
-  grep -qF 'Mount two folders: `/config` for your settings, searches, `Camp.History` and the campground list (back it up), and `/cache`, into which a refresh of the campground data downloads. The container refuses to start without them, and its user, ID 1654, must be able to write to both. Without `--web` it runs the monitoring headless, with `outputTo: Email` or `outputTo: Ntfy`. For the web UI, add `--web` and publish port 8790:' "$gen" \
-    || echo "the Docker statement: /config and /cache required, user ID 1654, the monitoring without --web, --web and port 8790"
+  grep -qF 'Mount two folders: `/config` for your settings, searches, `Camp.History` and the campground list (back it up), and `/cache`, into which a refresh of the campground data downloads. The container refuses to start without them, and its user, ID 1654, must be able to write to both. Without `--web` it runs the monitoring headless, with `outputTo: Email`, `outputTo: Ntfy` or `outputTo: Notifications`. For the web UI, add `--web` and publish port 8790:' "$gen" \
+    || echo "the Docker statement: /config and /cache required, user ID 1654, the monitoring without --web (Email, Ntfy or Notifications), --web and port 8790"
   block="$(awk '/^```sh$/ {f = 1; next} /^```$/ {f = 0} f' "$gen")"
   expected_block="docker run -d --name campertron \\
   --volume ~/campertron/config:/config \\
@@ -219,8 +223,10 @@ web_tamper() { # description sed-expression validate|claims|both
 web_tamper "web mode omitted"                         '/^\*\*The web UI:\*\*/d' both
 web_tamper "--web omitted from the start command"     's/run `CampertronConsole --web` (on Windows `CampertronConsole.exe --web`)/run `CampertronConsole`/' both
 web_tamper "port 8790 omitted"                        's/:8790\//\//g; s/ on port 8790 on every/ on every/' both
-web_tamper "the console archive without the web UI"   's/(search, notifications by email or ntfy, the interactive console and the web UI)/(search, notifications by email or ntfy, and the interactive console)/' claims
-web_tamper "the console archive as 0.3.0's (no interactive console)" 's/(search, notifications by email or ntfy, the interactive console and the web UI)/(search, notifications by email or ntfy, and the web UI)/' claims
+web_tamper "the console archive without the web UI"   's/(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)/(search, notifications by email, ntfy or Pushover, and the interactive console)/' claims
+web_tamper "the console archive as 0.3.0's (no interactive console)" 's/(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)/(search, notifications by email, ntfy or Pushover, and the web UI)/' claims
+web_tamper "the console archive without Pushover (the template until v0.7.1's readiness)" 's/(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)/(search, notifications by email or ntfy, the interactive console and the web UI)/' claims
+web_tamper "the container's monitoring without Notifications (the template until v0.7.1's readiness)" 's/with `outputTo: Email`, `outputTo: Ntfy` or `outputTo: Notifications`\./with `outputTo: Email` or `outputTo: Ntfy`./' both
 web_tamper "the GUI archive as 0.3.0's (no Monitoring)"  's/(campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open)/(campground lookup, settings and search editing, and searches on request)/' claims
 web_tamper "local-only listening wrong (0.0.0.0)"     's/`--listen 127.0.0.1` (or `--listen localhost`) keeps it/`--listen 0.0.0.0` keeps it/' both
 web_tamper "the web UI's address as https://"         's#`http://localhost:8790/`#`https://localhost:8790/`#' both

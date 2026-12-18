@@ -158,7 +158,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith(Open, StringComparison.Ordinal)), Does.Match(@"\| open \|"), Open);
             }
-            Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EqualTo(new[] { "v0.7.1-plan.md" }), "no readiness, notes' draft or candidate plan yet");
+            Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EquivalentTo(new[] { "v0.7.1-plan.md", "v0.7.1-readiness.md", "v0.7.1-release-notes-draft.md", "v0.7.1-candidate-testing.md" }), "no readiness, notes' draft or candidate plan until §IF; since §IF those three, no other");
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §IC: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
             Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 265, 53 and 70 classes"));
@@ -168,10 +168,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIC_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IF, §IG and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IE | `v0.7.1-plan.md` |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IE in `validation/`").And.Contain("A new record takes the next free label: §IF, §IG and so on; D207; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-101, open questions #69, validation records §IG, §IH and so on (in `history/validation/ia_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IF | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan) |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IF in `validation/`").And.Contain("A new record takes the next free label: §IG, §IH and so on; D207; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IC (PR #278's completion; TD-97)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IF or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IG or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 94,464 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

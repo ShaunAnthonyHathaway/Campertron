@@ -31,7 +31,7 @@ CONTAINER_SMOKE_STATEMENT="Both images are run in CI before publication."
 # curated notes do, because a release body does not resolve a repository-relative link. validate_notes checks these texts.
 WEB_UI_STATEMENT="**The web UI:** run \`CampertronConsole --web\` (on Windows \`CampertronConsole.exe --web\`), then open \`http://<this computer's name or address>:8790/\` in a browser, or \`http://localhost:8790/\` on the same computer. Web mode listens on port 8790 on every network interface; \`--listen 127.0.0.1\` (or \`--listen localhost\`) keeps it to this computer, and \`--port\` chooses another port. A password is on by default: the first start writes a one-time setup code to its output; enter it in the browser, choose the password and continue the setup there."
 WEB_HTTP_STATEMENT="**It speaks plain HTTP only.** Campertron has no HTTPS server of its own, and the password protects the pages, not the connection: whoever can watch the network traffic can read the password and the session. Use it on this computer or on a home network you trust, and never forward a router port to it or expose it to the Internet. For access from outside your network, put it behind an HTTPS reverse proxy that you run and set up as the guide describes, and keep the web UI itself off the network."
-CONTAINER_MOUNT_STATEMENT="Mount two folders: \`/config\` for your settings, searches, \`Camp.History\` and the campground list (back it up), and \`/cache\`, into which a refresh of the campground data downloads. The container refuses to start without them, and its user, ID 1654, must be able to write to both. Without \`--web\` it runs the monitoring headless, with \`outputTo: Email\` or \`outputTo: Ntfy\`. For the web UI, add \`--web\` and publish port 8790:"
+CONTAINER_MOUNT_STATEMENT="Mount two folders: \`/config\` for your settings, searches, \`Camp.History\` and the campground list (back it up), and \`/cache\`, into which a refresh of the campground data downloads. The container refuses to start without them, and its user, ID 1654, must be able to write to both. Without \`--web\` it runs the monitoring headless, with \`outputTo: Email\`, \`outputTo: Ntfy\` or \`outputTo: Notifications\`. For the web UI, add \`--web\` and publish port 8790:"
 CONTAINER_WEB_STATEMENT="Then read the setup code with \`docker logs campertron\` and open \`http://<the computer's name or address>:8790/\`. To keep the web UI to the computer Docker runs on, publish \`127.0.0.1:8790:8790\` instead."
 
 # web_ui_guide_url REPOSITORY -> the web UI guide on master; docker_guide_url REPOSITORY -> the Docker guide on master (until
@@ -80,7 +80,7 @@ render_notes() {
   echo "$status"
   echo
   echo "## Downloads"
-  echo "Each platform has a **console** archive (search, notifications by email or ntfy, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run \`CampertronConsole\` or \`CampertronGUI\`. No .NET installation is needed."
+  echo "Each platform has a **console** archive (search, notifications by email, ntfy or Pushover, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run \`CampertronConsole\` or \`CampertronGUI\`. No .NET installation is needed."
   echo
   echo "| Platform | Console | GUI | Smoke test in CI |"
   echo "|---|---|---|---|"
