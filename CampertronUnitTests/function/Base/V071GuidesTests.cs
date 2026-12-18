@@ -366,7 +366,8 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Left, Does.Contain(Needed), Needed);
             }
             Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **PR 6** (§IB, PR #278, D206):").And.Not.Contain("Copilot's review of PR 6, then the approval"));
-            foreach (string Open in new[] { "| TD-79 |", "| TD-91 |", "| TD-92 |", "| TD-96 |", "| TD-98 |" })
+            // (TD-96 resolved since §ID)
+            foreach (string Open in new[] { "| TD-79 |", "| TD-91 |", "| TD-92 |", "| TD-98 |" })
             {
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith(Open, StringComparison.Ordinal)), Does.Match(@"\bopen\b"), Open);
             }
@@ -379,10 +380,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §ID, §IE and so on (in `history/validation/ia_v0.7.1.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IC in `validation/`").And.Contain("A new record takes the next free label: §ID, §IE and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §IE, §IF and so on (in `history/validation/ia_v0.7.1.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §ID in `validation/`").And.Contain("A new record takes the next free label: §IE, §IF and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
             string[] Routes = Context("task-routing.md").Split('\n');
-            Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (PR #278's completion; TD-97); decisions D202 to D206"));
+            Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (PR #278's completion; TD-97)"));
             string Claude = Read("CLAUDE.md");
             Assert.That(Claude.Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 93,278 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
