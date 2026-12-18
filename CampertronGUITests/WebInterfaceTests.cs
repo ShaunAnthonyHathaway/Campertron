@@ -138,17 +138,26 @@ namespace CampertronGUITests
             CardView(Window).FindControl<T>(Name) ?? CardView(Window).GetVisualDescendants().OfType<T>().FirstOrDefault(C => C.Name == Name)
             ?? throw new AssertionException(Name + " not found in the card");
 
-        // the card's Start on a free port (or the one given), until it runs
+        // the card's Start on a free port (or the one given), until it runs and the card has asked for the browser for this start
         internal static int StartOn(MainWindow Window, WebInterfaceViewModel Card, int? Port = null)
         {
             int Chosen = Port ?? BeamPorts.Free();
+            int Asked = Card.BrowserOpenings;
             Card.PortText = Chosen.ToString(CultureInfo.InvariantCulture);
             Press(Card.StartCommand);
             Ended(Card);
             Settle(Window);
             Assert.That(Card.State, Is.EqualTo(WebInterfaceState.Running), Card.ProblemText);
+            BrowserAsked(Card, Asked);
             return Chosen;
         }
+
+        // until the card has asked for the browser since it had asked Before times: the card shows Running before its start has
+        // ended, and a start's opening comes with that end, a job of its own (DesktopWebHost's StartEnded, then Ready), so a test that
+        // counts the openings or stops next waits for it (TD-100)
+        internal static void BrowserAsked(WebInterfaceViewModel Card, int Before) =>
+            WaitUntil(() => Card.BrowserOpenings > Before, () => "the card asked for the browser for this start ("
+                + Card.BrowserOpenings.ToString(CultureInfo.InvariantCulture) + " asked, " + Before.ToString(CultureInfo.InvariantCulture) + " before)");
 
         internal static void Ended(WebInterfaceViewModel Card) =>
             WaitUntil(() => Card.State is WebInterfaceState.Running or WebInterfaceState.Failed or WebInterfaceState.Stopped, () => "the start ended: " + Card.StateText);
@@ -461,6 +470,81 @@ namespace CampertronGUITests
             Assert.That((Web.Opened.Count, Card.BrowserOpenings), Is.EqualTo((0, 0)), "no browser for a start that was stopped");
             Assert.That(Card.CanStart, Is.True);
             StartOn(Window, Card, Port);
+        }
+
+        // TD-100: the card shows Running before its start has ended, and the browser's opening comes only with that end (DesktopWebHost's
+        // StartEnded, then Ready), a job of its own. Held at that moment: the web interface's start hands the setup code to its callback
+        // after it runs and before its start ends, and the test's callback waits there. A count read then is one short; a Stop then
+        // means no browser for that start, as for a start a stop met (above); StartOn waits for the opening, however late it comes.
+        // Before the correction StartOn returned once the card showed Running, and CI #647 failed with one opening short (record §IE)
+        [AvaloniaTest]
+        public void TheBrowsersOpening_ComesWithTheStartsEnd_AfterTheCardShowsRunning_AndStartOnWaitsForIt()
+        {
+            TaskCompletionSource[] Gates = { new(), new(), new() };
+            Gates[1].SetResult();
+            int Starts = 0, Held = 0;
+            Web.Change = Given =>
+            {
+                TaskCompletionSource Gate = Gates[Interlocked.Increment(ref Starts) - 1];
+                return WithSetupCode(Given, Code =>
+                {
+                    Interlocked.Increment(ref Held);
+                    Gate.Task.Wait(Long);
+                    Given.SetupCode!(Code);
+                });
+            };
+            try
+            {
+                var (Window, ViewModel, Card) = Open();
+                int Port = BeamPorts.Free();
+
+                // StartOn's steps before TD-100's correction: the card's Start, until it runs; its start held where it runs and has not ended
+                Card.PortText = Port.ToString(CultureInfo.InvariantCulture);
+                Press(Card.StartCommand);
+                Ended(Card);
+                Settle(Window);
+                WaitUntil(() => Volatile.Read(ref Held) == 1, () => "the first start, held at its setup code");
+                Settle(Window);
+                Assert.That((Card.State, Web.Hosts.Single().State, Answers(new Uri(Card.AddressText!))), Is.EqualTo((WebInterfaceState.Running, WebInterfaceState.Running, true)),
+                    "it runs and answers, and the card says so");
+                Assert.That((Card.BrowserOpenings, Web.Opened.Count), Is.EqualTo((0, 0)), "its start has not ended: no opening yet, so a count read now is one short");
+
+                // a Stop at that moment: the start ends after it, and that start never opens the browser
+                Press(Card.StopCommand);
+                Stopped(Card);
+                Assert.That(Closed(Port), Is.True);
+                Gates[0].SetResult();
+
+                // the second start, not held: StartOn returns with its opening, the only one
+                StartOn(Window, Card, Port);
+                Assert.That((Web.Hosts.Count, Card.BrowserOpenings, Web.Opened.Count), Is.EqualTo((2, 1, 1)), "the stopped start opened nothing, this one once");
+
+                // the third, held until 300 ms after the card shows it running, then let go from a thread of the pool: its opening comes
+                // that late, StartOn as it was had returned before, and StartOn as corrected waits for it
+                Press(Card.StopCommand);
+                Stopped(Card);
+                void LetGo()
+                {
+                    if (Card.State == WebInterfaceState.Running)
+                    {
+                        _ = Task.Delay(300).ContinueWith(_ => Gates[2].TrySetResult(), TaskScheduler.Default);
+                    }
+                }
+                Card.Host.Changed += LetGo;
+                StartOn(Window, Card, Port);
+                Card.Host.Changed -= LetGo;
+                Assert.That((Web.Hosts.Count, Volatile.Read(ref Held), Card.BrowserOpenings, Web.Opened.Count), Is.EqualTo((3, 3, 2, 2)), "once more, with its start's end");
+                Press(Card.StopCommand);
+                Stopped(Card);
+                Assert.That(Closed(Port), Is.True);
+            }
+            finally
+            {
+                foreach (TaskCompletionSource Gate in Gates)
+                {
+                    Gate.TrySetResult();
+                }
+            }
         }
 
         // ---- the browser ----
