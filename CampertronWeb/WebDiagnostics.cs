@@ -14,6 +14,8 @@ namespace CampertronWeb
         TransferShutdownEnded,
         BeamActivityStarted,
         BeamActivityEnded,
+        // a page looked at its session's activity, which was on, and is not written yet (TD-97)
+        BeamSeenOn,
         BeamFlowDisposed,
         BeamShutdownBegan,
         BeamShutdownEnded,

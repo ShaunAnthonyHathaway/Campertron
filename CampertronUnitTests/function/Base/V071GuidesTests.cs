@@ -315,7 +315,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("CI #637 (50051914048, `pull_request`, attempt 1,").And.Contain("Release dry run #262 (50051914258, `pull_request`, attempt 1,")
                 .And.Contain("as `78cb9f9b21eeccc36dd234df7dace007a430da7c` (parents `9efabd4` and `05467ef`), a merge commit whose tree is the head's exactly (`b3991199fd50de5bb6706fbcacd4ea9bb49e6683`)")
                 .And.Contain("Post-merge CI #638 (50055180026, `push`, on `78cb9f9`, attempt 1,").And.Contain("(`06ed0fa7a54985d01b54ce2f51c1926325cc41b6`) was kept"));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("PR #277's merge and its post-merge CI #638, which passed, are recorded in §IB; PR #278's merge is owed to the next record."));
+            Assert.That(PublicationTests.MovedIC("§Changes on `master` since `v0.7.0`: the merges"), Does.StartWith("PR #277's merge and its post-merge CI #638, which passed, are recorded in §IB; PR #278's merge is owed to the next record."));
         }
 
         [Test]
@@ -340,12 +340,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Index, Does.Contain("the current index of the decisions D1 to D206 and").And.Contain("A new decision takes the next free ID, D207"));
         }
 
+        // (as the current state said it from §IB until §IC, which moved each line it rewrote; V071BeamEndTests reads it since)
         [Test]
-        public void TheCurrentState_AuthorizesPR6Alone_AndReadinessWaitsForItsOwnApproval()
+        public void TheCurrentState_AuthorizedPR6Alone_AndReadinessWaitedForItsOwnApproval()
         {
-            string Now = Current(), Position = Part(Now, "Roadmap position");
+            string Now = PublicationTests.MovedIC("The top: Last verified") + "\n" + PublicationTests.MovedIC("Repository: `master`") + "\n" + PublicationTests.MovedIC("Repository: the validation baseline");
+            string Position = PublicationTests.MovedIC("Roadmap position: authorized now, not authorized and what is next");
             Assert.That(Now, Does.Contain(" UTC (after `v0.7.1`'s PR 6, its user documentation, examples and integration check, §IB;"));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 6: ").And.Contain("PR #278; §IB.\n"));
+            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 6: ").And.Contain("PR #278; §IB.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #277): `v0.7.1`'s PR 6, the user documentation, the examples, the screenshots, the image's description label and the final integration check, its tests and its records (D206, §IB), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -356,31 +358,31 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of PR 6's report; then, with the maintainer's own approval, `v0.7.1`'s release readiness"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
-            Assert.That(V071PlanTests.Found(Now).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Plan())), Is.Empty);
+            Assert.That(V070PublicationTests.Claims(Current()).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
+            Assert.That(V071PlanTests.Found(Current()).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Plan())), Is.Empty);
             string Left = Part(Plan(), "What PR 6 leaves for the readiness");
             foreach (string Needed in new[] { "- **A real Pushover account** [V]: no message was ever sent through the service.", "- **The new forms on Windows and macOS** [V]: nothing of them ran there", "- **Two physical computers** [V]: a format 2 package was exchanged on one computer only." })
             {
                 Assert.That(Left, Does.Contain(Needed), Needed);
             }
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **PR 6** (§IB, PR #278, D206):").And.Contain("- **The next step:** Microsoft 365 Copilot's review of PR 6, then the approval of the release's readiness."));
-            foreach (string Open in new[] { "| TD-79 |", "| TD-91 |", "| TD-92 |", "| TD-96 |", "| TD-97 |", "| TD-98 |" })
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **PR 6** (§IB, PR #278, D206):").And.Not.Contain("Copilot's review of PR 6, then the approval"));
+            foreach (string Open in new[] { "| TD-79 |", "| TD-91 |", "| TD-92 |", "| TD-96 |", "| TD-98 |" })
             {
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith(Open, StringComparison.Ordinal)), Does.Match(@"\bopen\b"), Open);
             }
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EqualTo(new[] { "v0.7.1-plan.md" }), "no readiness, notes' draft or candidate plan yet");
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §IB: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
-            Assert.That(Baseline.Groups.Cast<Group>().Skip(1).Where(G => !Context("test-coverage.md").Contains(" | " + G.Value + " | ")).Select(G => G.Value), Is.Empty, "test-coverage's totals");
+            Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases in 264, 53 and 70 classes;"), "test-coverage's account of §IB");
         }
 
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-99, open questions #69, validation records §IC, §ID and so on (in `history/validation/ia_v0.7.1.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IB in `validation/`").And.Contain("A new record takes the next free label: §IC, §ID and so on; D207; R9; TD-99; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D207, technical debt TD-100, open questions #69, validation records §ID, §IE and so on (in `history/validation/ia_v0.7.1.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IC in `validation/`").And.Contain("A new record takes the next free label: §ID, §IE and so on; D207; R9; TD-100; #69; ER-56; business rule §56."));
             string[] Routes = Context("task-routing.md").Split('\n');
-            Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation); decisions D202 to D206"));
+            Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (PR #278's completion; TD-97); decisions D202 to D206"));
             string Claude = Read("CLAUDE.md");
             Assert.That(Claude.Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 93,278 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");

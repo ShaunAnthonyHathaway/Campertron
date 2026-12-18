@@ -263,6 +263,10 @@ namespace CampertronUnitTests.function.Base
         internal static string RecordIB() => Record("ia_v0.7.1.md", "IB");
         internal static string MovedIB(string Title) => Moved(RecordIB(), "§IB", Title);
 
+        // PR #278's completion and TD-97's correction (§IC)
+        internal static string RecordIC() => Record("ia_v0.7.1.md", "IC");
+        internal static string MovedIC(string Title) => Moved(RecordIC(), "§IC", Title);
+
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
 
@@ -807,8 +811,10 @@ namespace CampertronUnitTests.function.Base
             // from §HY until §HZ v0.7.1's PR 3, moved to §HZ: V071PushoverLibraryTests;
             // from §HZ until §IA v0.7.1's PR 4, moved to §IA: V071InterfacesTests;
             // from §IA until §IB v0.7.1's PR 5, moved to §IB: V071PortabilityTests;
-            // since §IB v0.7.1's PR 6: V071GuidesTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #277): `v0.7.1`'s PR 6, the user documentation, the examples, the screenshots, the image's description label and the final integration check, its tests and its records (D206, §IB), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            // from §IB until §IC v0.7.1's PR 6, moved to §IC: V071GuidesTests;
+            // since §IC TD-97's correction: V071BeamEndTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #278): TD-97's correction, the web UI's Beam page written from one look, its tests and its records (§IC), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedIC("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #277): `v0.7.1`'s PR 6, the user documentation, the examples, the screenshots, the image's description label and the final integration check, its tests and its records (D206, §IB), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIB("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #276): `v0.7.1`'s PR 5, the portability of the notification settings in Export, Import and Beam, its tests and its records (D205, §IA), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIA("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #275): `v0.7.1`'s PR 4, the notification settings and test sends of the interactive console, the desktop GUI and the web UI for Pushover, `outputTo: Notifications` and email's switch, its tests and its records (D204, §HZ), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedHZ("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR #274): `v0.7.1`'s PR 3, Pushover's shared-library configuration, validation, delivery and test-send infrastructure with `outputTo: Notifications` and email's own switch, its tests and its records (D203, §HY), its pull request and its merge").And.Contain("; then stop for Microsoft 365 Copilot's review."));
@@ -1294,7 +1300,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Cells(Debt, "TD-89")[7], Does.Contain("§GW"), "PR 4 records no new item");
             // (nor TD-90: §GY's, a Beam listener test's refusal asserted before the cap's close, found by PR #248's post-merge CI #576)
             Assert.That(Cells(Debt, "TD-90")[7], Does.Contain("§GY"), "PR 4 records no new item");
-            Assert.That(Debt, Does.Not.Contain("| TD-99 |"), "PR 4 records no new item");
+            Assert.That(Debt, Does.Not.Contain("| TD-100 |"), "PR 4 records no new item");
 
             // the record: PR #216's completion with its full identities, and nothing of this pull request's own checks or merge
             string Records = Read("docs", "ai-context", "history", "validation", "fp_v0.5.0.md");

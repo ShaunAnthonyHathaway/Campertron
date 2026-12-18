@@ -32,7 +32,8 @@ namespace CampertronWeb
     }
 
     // What the owner's page shows of its Beam activity now: the flow's view (never the code), and the code itself while it is live,
-    // for the receiver's own page only (WebBeam.Shown gives it to the owner, never to another session)
+    // for the receiver's own page only (WebBeam.Shown gives it to the owner, never to another session). Its flow can show its end
+    // (Ended) a moment before the end is recorded: until then the activity is still on, and its page still follows it (TD-97)
     internal sealed class WebBeamShown
     {
         internal WebBeamKind Kind { get; init; }
@@ -90,7 +91,9 @@ namespace CampertronWeb
             internal bool Finished { get; set; }
             // its session ended, or web mode stops: its end is recorded for nobody, and what arrived is discarded
             internal bool Abandoned { get; set; }
-            internal Task Completion => (Task?)Receive?.Completion ?? Send!.Completion;
+            internal Task Completion => Held ?? (Task?)Receive?.Completion ?? Send!.Completion;
+            // a test's later completion in the flow's place (WebHostSettings.BeamCompletion); null in web mode
+            internal Task? Held { get; set; }
         }
 
         private readonly object _Lock = new object();
@@ -309,6 +312,7 @@ namespace CampertronWeb
         private void Watch(Activity Started)
         {
             _Settings.Diagnostics?.Invoke(WebDiagnosticPoint.BeamActivityStarted, (int)Started.Kind);
+            Started.Held = _Settings.BeamCompletion?.Invoke(Started.Completion);
             Started.Completion.ContinueWith(_ =>
             {
                 lock (_Lock)
@@ -419,24 +423,16 @@ namespace CampertronWeb
             }
         }
 
-        // In one look, so nothing can end between two: whether the owner's activity with this key is still on, else its end (once; null
-        // when there is none to take: never this owner's, already taken, or gone with the session or web mode)
-        internal (bool On, WebBeamEnd? End) Settle(string Owner, string? Key)
+        // In one look, so nothing can end between two (TD-97): what the page shows of the owner's activity with this key while it is
+        // on (Shown's, with the code when asked for), else its end (once; null when there is none to take: never this owner's, already
+        // taken, or gone with the session or web mode). A page is written from this look alone: what ends after it was on for that
+        // page, whose script then finds the end
+        internal (WebBeamShown? On, string? Code, WebBeamEnd? End) Settle(string Owner, string? Key, bool WithCode)
         {
             lock (_Lock)
             {
-                FinishIfEndedLocked();
-                Activity? A = _Current;
-                if (A != null && Key != null && string.Equals(A.Owner, Owner, StringComparison.Ordinal) && string.Equals(A.Key, Key, StringComparison.Ordinal))
-                {
-                    return (true, null);
-                }
-                if (Key == null || !_Ended.TryGetValue(Owner, out WebBeamEnd? End) || !string.Equals(End.Key, Key, StringComparison.Ordinal))
-                {
-                    return (false, null);
-                }
-                _Ended.Remove(Owner);
-                return (false, End);
+                (WebBeamShown? On, string? Code) = Shown(Owner, Key, WithCode);
+                return On != null ? (On, Code, null) : (null, null, TakeEnd(Owner, Key));
             }
         }
 

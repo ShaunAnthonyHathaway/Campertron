@@ -87,6 +87,9 @@ namespace CampertronWeb
         internal Func<IReadOnlyList<(IPAddress Address, int PrefixLength)>?>? BeamSubnetList { get; set; }
         // how long Stop and Cancel wait for a receiver's or a send's end before the page is shown again (its end is then the page's)
         internal TimeSpan BeamStopWait { get; set; } = TimeSpan.FromSeconds(5);
+        // a test's hold between a Beam flow's own end and the web UI's record of it (TD-97): it gets the flow's completion and gives the
+        // one the web UI watches in its place, later than the flow's; never set in web mode, which watches the flow's
+        internal Func<Task, Task>? BeamCompletion { get; set; }
         // a test's view of the transfer's and Beam's lifecycle (CI run 461's investigation, D155): each fixed point as it passes, with a
         // step's kind or -1; never set in web mode (WebDiagnostics)
         internal Action<WebDiagnosticPoint, int>? Diagnostics { get; set; }
