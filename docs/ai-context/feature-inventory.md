@@ -159,7 +159,7 @@ Each feature's **Tests** entry points to `test-coverage.md` §Coverage by featur
 - **Behavior [V]:** for exactly the one argument `--version`, prints `<app> <informational version>` and `Framework => <FrameworkDescription> (<arch>)` and exits 0, before any configuration, DB, cache or window is touched. Rules in business-rules §11.
 - **Purpose:** identifies which build a copy is and which .NET runtime it runs on (business-rules §10), and is used by the release smoke tests and the container check (release-process.md §Release workflow).
 - **Tests:** `test-coverage.md` §Coverage by feature.
-- **GUI only, `--smoke-test` (R8, D33):** a release smoke test of the real GUI (console-to-gui-map.md §GUI-only features); since D199 also of the web interface it hosts, on loopback (ER-28); `SmokeTestTests`.
+- **GUI only, `--smoke-test` (R8, D33):** a release smoke test of the real GUI (console-to-gui-map.md §GUI-only features); since D199 also of the web interface it hosts, on loopback (ER-28), and since §ID of Pushover's editor in the Settings tab; `SmokeTestTests`.
 
 ## F14. The interactive console (`--interactive`) and `--help` (D115, D121 to D128, D130, D136, `v0.4.0`'s phases 6 to 13 and 17)
 - **Entry points** [V]: `Program.Main` → `ConsoleArguments.Parse` → `ConsoleArguments.WriteHelp`, or `ConsoleArguments.Route` → `InteractiveConsole.RunInTerminal` (`CampertronLibrary/function/Interactive/`) or the classic start (`Load.RunConsole(Load.GetConfig())`), or for `--monitor` the monitoring alone (`Load.RunMonitoring(Load.GetConfig())`); `--interactive`, `--classic`, `--monitor` or `--help`, each the whole command line, after `--version` and web mode's arguments.
