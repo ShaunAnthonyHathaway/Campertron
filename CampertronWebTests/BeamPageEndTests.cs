@@ -151,6 +151,17 @@ namespace CampertronWebTests
 
         internal void Break() => Connected().Close();
 
+        // the send connected and spoke: its first bytes wait here, unread (Through still carries them on). Its connection is then made,
+        // so a time limit that runs out from now on ends its exchange, never its connect (Release dry run #264, §IC)
+        internal void Spoken()
+        {
+            Socket Sender = Connected();
+            if (!Sender.Poll(BeamPageTests.Long, SelectMode.SelectRead) || Sender.Available == 0)
+            {
+                throw new TimeoutException("the send did not speak");
+            }
+        }
+
         private Socket Connected() => Accepted.Wait(BeamPageTests.Long) ? Accepted.Result : throw new TimeoutException("the send did not connect");
 
         private static async Task Copy(Socket From, Socket To)
@@ -356,6 +367,8 @@ namespace CampertronWebTests
                     Cause = Crossing.Break;
                     break;
                 case SendEnds.TimedOut:
+                    //its two minutes run out once it is past its connect, whose own end would be another one
+                    Crossing.Spoken();
                     Cause = () => Clock.Advance(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(1));
                     break;
                 case SendEnds.Stopped:
