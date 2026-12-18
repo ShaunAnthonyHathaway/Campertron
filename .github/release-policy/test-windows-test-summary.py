@@ -7,7 +7,11 @@ Each test writes a small source tree of its own (C# files by the repository's co
 writes it, in a temporary folder, then runs the summary on them: the transfer test classes it finds, recursively, and the
 helpers, Unix-only and other classes it does not require; a class missing from the run, one that ran no test, one skipped as
 a whole and one that failed each fail it, a partial skip does not; the Windows ACL tests, the self-test and the job's earlier
-checks; the counts by class and their sum. The last test reads the repository itself.
+checks; the counts by class and their sum. Since v0.7.1's readiness (record §IE) the job's selection: a small ci.yml of the
+job's form, also with Windows line endings, its entries checked against the tree's classes (an omitted, an unintended, a
+misspelt entry, a broken line, a filter that is no filter, one with no entry), the other classes the job intends required
+from the run, a class it does not intend refused, and the mark of a test outside the selection. The last tests read the
+repository itself.
 """
 
 import contextlib
@@ -72,6 +76,54 @@ BEAM_NETWORK = ["BeamActivityTests", "BeamAddressTests", "BeamListenerPolicyTest
                 "BeamSendTests", "BeamTcpConnectionTests"]
 BEAM_LAN = "CampertronUnitTests.function.Beam.Network.BeamLanNamespaceTests"
 BEAM_REQUIRED = sorted(["CampertronUnitTests.function.Beam." + c for c in BEAM_DIRECT] + ["CampertronUnitTests.function.Beam.Network." + c for c in BEAM_NETWORK])
+# The job's other classes in these trees (WINDOWS_CLASSES while a test runs): the earlier checks' and two that a prefix entry selects
+YAML = "CampertronUnitTests.function.Base.YamlDocumentTests"
+YAML_REFUSAL = "CampertronUnitTests.function.Base.YamlDocumentRefusalTests"
+NAMED = tuple(sorted([cls for cls, _ in EARLIER] + [YAML, YAML_REFUSAL]))
+OTHER = "CampertronUnitTests.function.Base.DocumentationTests"
+# the job's entries in these trees: the earlier checks' classes by name, the YamlDocument prefix, every transfer class, the Beam prefix
+ENTRIES = ["CampertronUnitTests.function.Base.YamlDocument"] + [cls for cls, _ in EARLIER] + REQUIRED + ["CampertronUnitTests.function.Beam."]
+WORKFLOW = """name: CI
+jobs:
+  build-test:
+    name: Restore, build, test, vulnerability scan
+    steps:
+      - name: Test the settings-file suites (Release)
+        run: echo another job's step of the same name
+  windows-settings-files:
+    name: Windows settings files (CM1 to CM3, CM5, CM6)
+    steps:
+      - name: Test the settings-file suites (Release)
+        timeout-minutes: 15
+        run: |
+          $filter = @(
+{entries}          ) -join '|'
+          dotnet test CampertronUnitTests/CampertronUnitTests.csproj --configuration Release --no-build --blame-hang-timeout 10m `
+            {filter}--logger 'console;verbosity=normal' --logger 'trx;LogFileName=windows-settings-files.trx' `
+            --results-directory "$env:RUNNER_TEMP\\test-results"
+          exit $LASTEXITCODE
+
+      - name: Summarize the Windows test results
+        run: echo
+  later:
+    steps:
+      - name: Test the settings-file suites (Release)
+        run: |
+          $filter = @(
+            'FullyQualifiedName~CampertronUnitTests.function.Base.Anything'
+          ) -join '|'
+"""
+
+
+@contextlib.contextmanager
+def named(classes=NAMED):
+    """The module's WINDOWS_CLASSES replaced by these trees' own while a test runs."""
+    saved = summary.WINDOWS_CLASSES
+    summary.WINDOWS_CLASSES = tuple(classes)
+    try:
+        yield
+    finally:
+        summary.WINDOWS_CLASSES = saved
 
 
 class Tree:
@@ -139,6 +191,18 @@ class Tree:
     def drop(self, cls):
         self.results = [r for r in self.results if r[0] != cls]
         return self
+
+    def selectable(self, entries=None, lines=None, filter_option="--filter $filter "):
+        """The job's other classes, the class outside the selection and one more, and the workflow with the job's filter."""
+        for cls in (YAML, YAML_REFUSAL, OTHER, summary.OUTSIDE_CLASS):
+            namespace, name = cls.rsplit(".", 1)
+            self.fixture("CampertronUnitTests/function/Base/" + name + ".cs", namespace, name)
+        written = lines if lines is not None else ["            'FullyQualifiedName~%s'" % e for e in (ENTRIES if entries is None else entries)]
+        self.write(".github/workflows/ci.yml", WORKFLOW.replace("{entries}", "".join(l + "\n" for l in written)).replace("{filter}", filter_option))
+        return self
+
+    def workflow(self):
+        return os.path.join(self.root, ".github", "workflows", "ci.yml")
 
     def set_outcome(self, cls, outcome, reason="", only=None):
         self.results = [(c, t, outcome if c == cls and (only is None or t == only) else o, reason if c == cls and (only is None or t == only) else m)
@@ -427,6 +491,234 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual([t.full_name for t in found if t.unix_only], list(summary.EXCLUDED_BEAM))
         done = subprocess.run([sys.executable, "-I", SCRIPT, "--root", ROOT, "--list-beam-classes"], capture_output=True, text=True, check=True)
         self.assertEqual(done.stdout.split(), [t.full_name for t in found if t.full_name not in summary.EXCLUDED_BEAM])
+
+    # ---- the job's selection (v0.7.1's readiness, record §IE) ----
+
+    def run_selected(self, results, mark=None, workflow=True):
+        out = io.StringIO()
+        args = ["--root", self.folder, "--results", results]
+        if workflow:
+            args += ["--workflow", self.tree.workflow()]
+        if mark is not None:
+            args += ["--outside-mark", mark]
+        with contextlib.redirect_stdout(out), named():
+            rc = summary.main(args)
+        return rc, out.getvalue()
+
+    def selection(self):
+        with named():
+            return summary.selection_problems(self.folder, self.tree.workflow())
+
+    def full(self, outcome="Passed"):
+        """A complete run of the job's selection in these trees: the usual results and the prefix entry's second class."""
+        self.tree.passing(outcome)
+        self.tree.results.append((YAML_REFUSAL, "Refuses", outcome, ""))
+        return self.tree
+
+    def test_the_jobs_selection_of_these_trees_passes(self):
+        self.tree.usual().selectable()
+        self.assertEqual(self.selection(), [])
+        entries, problems = summary.filter_entries(self.tree.workflow())
+        self.assertEqual((entries, problems), (ENTRIES, []), "the windows job's entries only, never another job's step of the same name")
+        with named():
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = summary.main(["--root", self.folder, "--check-selection", "--workflow", self.tree.workflow()])
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.getvalue().strip(), "The Windows job's selection: every entry selects a test class, and they select exactly the %d classes it intends."
+                         % (len(NAMED) + len(REQUIRED) + len(BEAM_REQUIRED) + 1))
+
+    def test_a_workflow_with_windows_line_endings_is_read_the_same(self):
+        # a Windows runner may check ci.yml out with CRLF line endings (.gitattributes: text=auto); the job reads it there
+        self.tree.usual().selectable()
+        path = self.tree.workflow()
+        with open(path, "rb") as f:
+            data = f.read()
+        self.assertNotIn(b"\r\n", data)
+        with open(path, "wb") as f:
+            f.write(data.replace(b"\n", b"\r\n"))
+        self.assertEqual(summary.filter_entries(path), (ENTRIES, []))
+        self.assertEqual(self.selection(), [])
+        with open(path, "wb") as f:
+            f.write(data.replace(b"            'FullyQualifiedName~CampertronUnitTests.function.Base.SecretFileCheckTests'\n", b"").replace(b"\n", b"\r\n"))
+        self.assertEqual(self.selection(), ["the test class CampertronUnitTests.function.Base.SecretFileCheckTests is not selected by the job's filter, but the job intends it (omitted from the list?)"])
+
+    def test_an_intended_class_omitted_fails(self):
+        for omitted in ("CampertronUnitTests.function.Base.SecretFileCheckTests", REQUIRED[3]):
+            with self.subTest(omitted=omitted):
+                self.tearDown(); self.setUp()
+                self.tree.usual().selectable([e for e in ENTRIES if e != omitted])
+                self.assertEqual(self.selection(), ["the test class %s is not selected by the job's filter, but the job intends it (omitted from the list?)" % omitted])
+        self.tearDown(); self.setUp()
+        self.tree.usual().selectable([e for e in ENTRIES if e != "CampertronUnitTests.function.Beam."])
+        problems = self.selection()
+        self.assertEqual(len(problems), len(BEAM_REQUIRED) + 1, "every Beam class, the Linux-only one too")
+        self.assertTrue(all(p.endswith("is not selected by the job's filter, but the job intends it (omitted from the list?)") for p in problems))
+
+    def test_an_unintended_class_selected_fails_by_name_or_by_too_broad_an_entry(self):
+        self.tree.usual().selectable(ENTRIES + [OTHER])
+        self.assertEqual(self.selection(), ["the job's filter selects %s, which the job does not intend (an unintended or too broad entry?)" % OTHER])
+        self.tearDown(); self.setUp()
+        self.tree.usual().selectable(ENTRIES + ["CampertronUnitTests.function.Base."])
+        problems = self.selection()
+        self.assertIn("the job's filter selects %s, which the job does not intend (an unintended or too broad entry?)" % OTHER, problems)
+        self.assertIn("the job's filter selects %s, which the job does not intend (an unintended or too broad entry?)" % summary.OUTSIDE_CLASS, problems,
+                      "the class outside the selection, selected, is unintended too")
+        self.tearDown(); self.setUp()
+        self.tree.usual().selectable(ENTRIES + ["CampertronUnitTests.function.Interactive.InteractiveSearch"])
+        self.assertEqual(self.selection(), ["the job's filter selects CampertronUnitTests.function.Interactive.InteractiveSearchesTests, which the job does not intend (an unintended or too broad entry?)"],
+                         "an entry selects what contains it: a prefix of another class's name selects it")
+
+    def test_a_misspelt_or_renamed_entry_selects_nothing_and_fails(self):
+        misspelt = [e if e != "CampertronUnitTests.function.Base.SecretFileCheckTests" else "CampertronUnitTests.function.Base.SecretFileChecksTests" for e in ENTRIES]
+        self.tree.usual().selectable(misspelt)
+        self.assertEqual(self.selection(), ["the filter entry CampertronUnitTests.function.Base.SecretFileChecksTests selects no test class of the sources (misspelt, or a class renamed?)",
+                                            "the test class CampertronUnitTests.function.Base.SecretFileCheckTests is not selected by the job's filter, but the job intends it (omitted from the list?)"])
+        other_case = [e if e != "CampertronUnitTests.function.Base.SecretFileCheckTests" else "CampertronUnitTests.function.Base.secretFileCheckTests" for e in ENTRIES]
+        self.tree.selectable(other_case)
+        self.assertEqual(self.selection(), ["the filter entry CampertronUnitTests.function.Base.secretFileCheckTests selects no test class of the sources (misspelt, or a class renamed?)",
+                                            "the test class CampertronUnitTests.function.Base.SecretFileCheckTests is not selected by the job's filter, but the job intends it (omitted from the list?)"],
+                         "a name in another case is refused, whether the filter would take it or not")
+
+    def test_a_broken_filter_line_fails(self):
+        cases = {
+            "            'FullyQualifiedName=CampertronUnitTests.function.Base.OtherTests'": "not one entry",
+            "            'FullyQualifiedName~CampertronUnitTests.function.Base.A|FullyQualifiedName~CampertronUnitTests.function.Base.B'": "not one entry",
+            "            'FullyQualifiedName~CampertronUnitTests.function.Base.A)'": "not one entry",
+            "            'FullyQualifiedName!~CampertronUnitTests.function.Base.A'": "not one entry",
+            "            FullyQualifiedName~CampertronUnitTests.function.Base.A": "not one entry",
+            "            'FullyQualifiedName~Campertron'": "not one entry",
+            "            'FullyQualifiedName~'": "not one entry",
+            "            # a comment": "not one entry",
+            "": "not one entry",
+        }
+        for line, problem in cases.items():
+            with self.subTest(line=line):
+                self.tearDown(); self.setUp()
+                self.tree.usual().selectable(lines=["            'FullyQualifiedName~%s'" % e for e in ENTRIES] + [line])
+                problems = self.selection()
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn(problem, problems[0])
+        self.tearDown(); self.setUp()
+        self.tree.usual().selectable(ENTRIES + [ENTRIES[0]])
+        self.assertEqual(self.selection(), ["the job's filter names %s twice" % ENTRIES[0]])
+
+    def test_a_filter_that_is_not_the_jobs_filter_fails(self):
+        self.tree.usual().selectable(filter_option="")
+        self.assertEqual(self.selection(), ["the job's test step does not run dotnet test once with --filter $filter"], "a dotnet test without the filter runs everything")
+        self.tree.selectable(filter_option="--filter FullyQualifiedName~CampertronUnitTests ")
+        self.assertEqual(self.selection(), ["the job's test step does not run dotnet test once with --filter $filter"])
+        self.tree.selectable()
+        with open(self.tree.workflow(), encoding="utf-8") as f:
+            text = f.read()
+        for broken, problem in ((text.replace("          ) -join '|'\n", "          ) -join '&'\n", 1), "does not build its filter once"),
+                                (text.replace("          $filter = @(\n", "          $filter = @( # the list\n", 1), "does not build its filter once"),
+                                (text.replace("      - name: Test the settings-file suites (Release)\n        timeout-minutes", "      - name: Test the suites\n        timeout-minutes", 1), "was not found in the workflow")):
+            with open(self.tree.workflow(), "w", encoding="utf-8") as f:
+                f.write(broken)
+            problems = self.selection()
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn(problem, problems[0])
+        os.remove(self.tree.workflow())
+        self.assertEqual(self.selection(), ["the workflow %s was not found" % self.tree.workflow()])
+
+    def test_a_filter_with_no_entry_fails_and_a_run_of_nothing_fails(self):
+        self.tree.usual().selectable([])
+        self.assertEqual(self.selection(), ["the job's filter has no entry"])
+        os.makedirs(os.path.join(self.folder, "results"))
+        rc, out = self.run_selected(os.path.join(self.folder, "results"))
+        self.assertEqual((rc, out.strip()), (1, "::error::no test results"), "a run that wrote no results")
+        self.tree.results = []
+        rc, out = self.run_selected(self.tree.trx())
+        self.assertEqual(rc, 1)
+        errors = self.errors(out)
+        self.assertIn("the test class SecretFileCheckTests did not run on Windows (no result: is it in the job's list?)", errors)
+        self.assertIn("the transfer test class TransferFlowTests did not run on Windows (no result: is it in the job's list?)", errors)
+        self.assertIn("the Beam test class BeamSendTests did not run on Windows (no result: is it in the job's list?)", errors)
+
+    def test_a_complete_run_of_the_selection_passes_and_reports_the_other_classes(self):
+        self.tree.usual().selectable()
+        rc, out = self.run_selected(self.full().trx(), mark=os.path.join(self.folder, "never-written.mark"))
+        self.assertEqual((rc, self.errors(out)), (0, []), out)
+        self.assertIn("### The job's other test classes on Windows", out)
+        self.assertIn("| %s | 1 | 1 | 1 | 0 | 0 |" % "CampertronUnitTests.function.Base.ConfigEditEmailTests", out)
+        self.assertIn("| %s | 1 | 1 | 1 | 0 | 0 |" % YAML_REFUSAL, out)
+        self.assertIn("Other test classes the job intends: %d; run: %d; classes with results: %d" % (len(NAMED), len(NAMED), len(NAMED) + len(REQUIRED) + len(BEAM_REQUIRED) + 1), out)
+        self.assertIn("A test outside the selection ran: no", out)
+        rc, out = self.run_selected(self.tree.trx(), workflow=False)
+        self.assertEqual((rc, self.errors(out)), (0, []))
+        self.assertNotIn("### The job's other test classes on Windows", out, "without --workflow, the summary as before")
+
+    def test_an_intended_class_missing_skipped_as_a_whole_or_failed_in_the_run_fails(self):
+        self.tree.usual().selectable()
+        rc, out = self.run_selected(self.full().drop(YAML_REFUSAL).trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the test class YamlDocumentRefusalTests did not run on Windows (no result: is it in the job's list?)"]))
+        self.tree.results = []
+        rc, out = self.run_selected(self.full().set_outcome(YAML, "NotExecuted", "skipped").trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the test class YamlDocumentTests ran no test on Windows: all 1 were skipped"]))
+        self.tree.results = []
+        rc, out = self.run_selected(self.full().set_outcome(YAML_REFUSAL, "Failed", "Expected: x").trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the test class YamlDocumentRefusalTests failed on Windows (1 of 1 executed)"]))
+
+    def test_a_class_with_results_that_the_job_does_not_intend_fails(self):
+        self.tree.usual().selectable()
+        self.full().results.append((OTHER, "Reads", "Passed", ""))
+        rc, out = self.run_selected(self.tree.trx())
+        self.assertEqual((rc, self.errors(out)), (1, ["the test class %s ran here, but the job does not intend it" % OTHER]))
+
+    def test_the_mark_of_a_test_outside_the_selection_fails_the_run_and_so_does_no_name_for_it(self):
+        self.tree.usual().selectable()
+        mark = os.path.join(self.folder, "outside.mark")
+        with open(mark, "w", encoding="utf-8") as f:
+            f.write("A test outside the Windows job's selection ran: the filter did not apply.\n")
+        rc, out = self.run_selected(self.full().trx(), mark=mark)
+        self.assertEqual((rc, self.errors(out)), (1, ["a test outside the job's selection ran here (OutsideTheWindowsSelectionTests left its mark): the filter did not apply, and the whole assembly ran"]),
+                         "the run's results hold only the selected tests, so the mark alone shows that everything ran")
+        self.assertIn("A test outside the selection ran: yes", out)
+        rc, out = self.run_selected(self.tree.trx(), mark="")
+        self.assertEqual((rc, self.errors(out)), (1, ["no file was named for the mark of a test outside the job's selection"]), "an empty variable fails closed")
+        os.remove(mark)
+        rc, out = self.run_selected(self.tree.trx(), mark=mark)
+        self.assertEqual((rc, self.errors(out)), (0, []))
+
+    def test_the_class_outside_the_selection_must_be_in_the_sources(self):
+        self.tree.usual().selectable()
+        os.remove(os.path.join(self.folder, "CampertronUnitTests", "function", "Base", "OutsideTheWindowsSelectionTests.cs"))
+        self.assertEqual(self.selection(), ["the test class %s was not found in the sources: nothing would show that the filter applied" % summary.OUTSIDE_CLASS])
+
+    def test_the_selection_runs_isolated_as_the_job_runs_it(self):
+        # the command's form, isolated, with --workflow and --outside-mark: the module's own WINDOWS_CLASSES are the repository's,
+        # so this tree's run fails for them too, and the mark is said among its problems
+        self.tree.usual().selectable()
+        mark = os.path.join(self.folder, "outside.mark")
+        with open(mark, "w", encoding="utf-8") as f:
+            f.write("ran\n")
+        done = subprocess.run([sys.executable, "-I", SCRIPT, "--root", self.folder, "--results", self.full().trx(), "--workflow", self.tree.workflow(), "--outside-mark", mark],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, done.stderr), (1, ""))
+        self.assertIn("::error::a test outside the job's selection ran here (OutsideTheWindowsSelectionTests left its mark)", done.stdout)
+        done = subprocess.run([sys.executable, "-I", SCRIPT, "--root", self.folder, "--check-selection", "--workflow", self.tree.workflow()], capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, done.stderr), (1, ""))
+        self.assertIn("::error::the test class CampertronUnitTests.function.Base.PushoverSettingsTests is not selected by the job's filter, but the job intends it", done.stdout)
+
+    def test_the_repositorys_own_selection(self):
+        done = subprocess.run([sys.executable, "-I", SCRIPT, "--root", ROOT, "--check-selection"], capture_output=True, text=True, timeout=120)
+        self.assertEqual((done.returncode, done.stderr), (0, ""), done.stdout)
+        every = [t.full_name for t in summary.all_classes(ROOT)]
+        self.assertEqual(list(summary.WINDOWS_CLASSES), sorted(set(summary.WINDOWS_CLASSES)), "sorted, each once")
+        for name in summary.WINDOWS_CLASSES + (summary.OUTSIDE_CLASS,):
+            self.assertIn(name, every)
+        for name in ("Base.NotificationHttpTests", "Base.NotificationHttpTimeLimitTests", "Base.NtfyTransportCharacterizationTests", "Base.PushoverCredentialsTests",
+                     "Base.PushoverPublishTests", "Base.PushoverSettingsTests", "Base.TestNotificationPushoverTests", "Forms.NotificationsFormsTests",
+                     "Forms.PushoverFormTests", "Interactive.InteractivePushoverTests", "RecDotOrg.monitoring.NotificationProviderCharacterizationTests",
+                     "RecDotOrg.monitoring.NotificationSenderTests", "RecDotOrg.monitoring.NotificationsModeTests"):
+            self.assertIn("CampertronUnitTests.function." + name, summary.WINDOWS_CLASSES, "v0.7.1's notification classes (record §IE)")
+        entries, problems = summary.filter_entries(os.path.join(ROOT, *summary.WORKFLOW))
+        self.assertEqual(problems, [])
+        self.assertFalse(any(summary.selects(e, summary.OUTSIDE_CLASS) for e in entries))
+        self.assertEqual(len(summary.WINDOWS_CLASSES), 37)
+        with open(os.path.join(ROOT, "CampertronUnitTests", "function", "Base", "OutsideTheWindowsSelectionTests.cs"), encoding="utf-8-sig") as f:
+            self.assertIn('internal const string MarkVariable = "CAMPERTRON_OUTSIDE_SELECTION_MARK";', f.read())
 
     def test_the_repositorys_own_transfer_classes(self):
         found = summary.transfer_classes(ROOT)

@@ -2026,7 +2026,9 @@ rc=$?; expect_rc "workflow structure: the Windows CI job's list names every tran
 summary_py="$here/windows-test-summary.py"
 summary_step="$(awk '$0 == "      - name: Summarize the Windows test results" {f = 1; print; next} f && /^      - name: / {exit} f {print}' <<< "$ci_windows")"
 ( grep -qxF '        if: always()' <<< "$summary_step" && grep -qxF '        timeout-minutes: 5' <<< "$summary_step" \
-  && grep -qxF '          python -I .github/release-policy/windows-test-summary.py --root . --results "$env:RUNNER_TEMP\test-results" --summary "$env:GITHUB_STEP_SUMMARY"' <<< "$summary_step" \
+  && grep -qxF '          python -I .github/release-policy/windows-test-summary.py --root . --results "$env:RUNNER_TEMP\test-results" --summary "$env:GITHUB_STEP_SUMMARY" `' <<< "$summary_step" \
+  && grep -qxF '            --workflow .github/workflows/ci.yml --outside-mark "$env:CAMPERTRON_OUTSIDE_SELECTION_MARK"' <<< "$summary_step" \
+  && [ "$(grep -c 'windows-test-summary.py' <<< "$summary_step")" = 1 ] \
   && grep -qxF '          exit $LASTEXITCODE' <<< "$summary_step" \
   && grep -qF '"the transfer test class %s did not run on Windows (no result: is it in the job'"'"'s list?)"' "$summary_py" \
   && grep -qF '"the transfer test class %s ran no test on Windows: all %d were skipped"' "$summary_py" \
@@ -2045,6 +2047,31 @@ bt_classes="$(python3 -I "$here/windows-test-summary.py" --root "$here_root" --l
   && grep -qF '"the Beam test class %s did not run on Windows (no result: is it in the job'"'"'s list?)"' "$summary_py" \
   && grep -qF "\"Beam's self-test did not pass on Windows\"" "$summary_py" )
 rc=$?; expect_rc "workflow structure: the Windows CI job runs every Beam test class ($(wc -l <<< "$bt_classes" | tr -d ' ') required, the self-test's among them) and its summary requires each" 0 "$rc"
+# Since v0.7.1's readiness (record §IE): the job's selection, checked against the sources without a run (one entry a line,
+# each selecting a test class, together exactly the classes the job intends, the class outside the selection in the sources),
+# the mark that shows a dropped filter named before the tests, and the data-folder check kept.
+python3 -I "$here/windows-test-summary.py" --root "$here_root" --check-selection > "$work/windows-selection.txt" 2>&1; rc=$?
+sed 's/^/      /' "$work/windows-selection.txt"
+expect_rc "workflow structure: the Windows CI job's filter selects exactly the classes it intends (none omitted, none unintended, every entry a class of the sources)" 0 "$rc"
+prepare_step="$(awk '$0 == "      - name: Prepare an isolated user folder and record Windows ACL facts" {f = 1; print; next} f && /^      - name: / {exit} f {print}' <<< "$ci_windows")"
+test_step="$(awk '$0 == "      - name: Test the settings-file suites (Release)" {f = 1; print; next} f && /^      - name: / {exit} f {print}' <<< "$ci_windows")"
+( grep -qxF '          $mark = Join-Path $env:RUNNER_TEMP ('"'"'outside-selection-'"'"' + [guid]::NewGuid().ToString('"'"'N'"'"') + '"'"'.mark'"'"')' <<< "$prepare_step" \
+  && grep -qxF '          if (Test-Path -LiteralPath $mark) { Write-Output "::error::the mark of a test outside the selection exists before the tests"; exit 1 }' <<< "$prepare_step" \
+  && grep -qxF '          "CAMPERTRON_OUTSIDE_SELECTION_MARK=$mark" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8' <<< "$prepare_step" \
+  && ! grep -q 'CAMPERTRON_OUTSIDE_SELECTION_MARK' <<< "$test_step" \
+  && grep -qF 'internal const string MarkVariable = "CAMPERTRON_OUTSIDE_SELECTION_MARK";' "$here_root/CampertronUnitTests/function/Base/OutsideTheWindowsSelectionTests.cs" \
+  && grep -qxF 'OUTSIDE_CLASS = "CampertronUnitTests.function.Base.OutsideTheWindowsSelectionTests"' "$summary_py" \
+  && grep -qxF '    <AssemblySelectLimit>1000000</AssemblySelectLimit>' "$here_root/CampertronUnitTests/CampertronUnitTests.runsettings" )
+expect_rc "workflow structure: the Windows CI job names the mark of a test outside its selection before the tests, its summary fails when it exists, and the adapter's limit stays raised" 0 $?
+data_step="$(awk '$0 == "      - name: Check that no real data folder was used, and remove the user folder" {f = 1; print; next} f && /^      - name: / {exit} f {print}' <<< "$ci_windows")"
+( grep -qxF '        if: always()' <<< "$data_step" \
+  && grep -qxF "          foreach (\$name in 'CampertronConfig', 'CampertronCache') {" <<< "$data_step" \
+  && grep -qxF '            if (Test-Path -LiteralPath (Join-Path $local $name)) { Write-Output "::error::$name was created"; $bad = $true }' <<< "$data_step" \
+  && grep -qxF '          if ($bad) { exit 1 }' <<< "$data_step" \
+  && grep -qxF '            if (Test-Path -LiteralPath (Join-Path $local $name)) { Write-Output "::error::$name exists before the tests"; exit 1 }' <<< "$prepare_step" \
+  && [ "$(awk '/^      - name: /{n=$0} END {print n}' <<< "$ci_windows")" = '      - name: Check that no real data folder was used, and remove the user folder' ] \
+  && ! grep -q 'continue-on-error' <<< "$ci_windows" )
+expect_rc "workflow structure: the Windows CI job's data-folder check always runs last and fails the job when CampertronConfig or CampertronCache was created or existed before" 0 $?
 
 
 # --- release.yml: web mode's release smoke test (v0.3.0's PR 12, D102). The harness's own tests (a fake web mode, a stub

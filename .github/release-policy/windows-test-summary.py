@@ -2,8 +2,10 @@
 """The Windows CI job's test summary (ci.yml, windows-settings-files; standard library only).
 
   python -I .github/release-policy/windows-test-summary.py --root . --results <folder with the run's TRX> [--summary <file>]
+         [--workflow .github/workflows/ci.yml --outside-mark <file>]
   python -I .github/release-policy/windows-test-summary.py --root . --list-transfer-classes
   python -I .github/release-policy/windows-test-summary.py --root . --list-beam-classes
+  python -I .github/release-policy/windows-test-summary.py --root . --check-selection [--workflow <ci.yml>]
 
 Reads the TRX file the job's `dotnet test` wrote and prints, to standard output and to the job summary, the run's totals and,
 class by class, its tests, executed, passed, failed and skipped results, with every skipped test and its reason. Then it checks
@@ -27,9 +29,21 @@ what must have run natively on Windows and prints one ::error:: line for each pr
   - at least MIN_TRANSFER_CLASSES transfer classes found, so a scan that finds too few can't pass;
   - each of TransferWindowsAclTests' tests passed exactly once and none of that class skipped or failed (TD-70);
   - the transfer self-test (AES-GCM) passed (TD-69);
-  - the per-class counts add up to the run's own counters (its tests, executed and passed).
+  - the per-class counts add up to the run's own counters (its tests, executed and passed);
+  - with --workflow (since v0.7.1's readiness, record §IE): the job's selection, which --check-selection checks alone,
+    without a run. The filter of the job's test step (ci.yml, windows-settings-files) must be one entry a line, each
+    'FullyQualifiedName~' and a name of CampertronUnitTests.function (no other operator, character or line), none twice,
+    each selecting at least one test class of the sources, and together exactly the classes the job intends: WINDOWS_CLASSES,
+    every transfer class required here and every Beam class. A class omitted, an unintended one, a misspelt or renamed entry
+    and a broken line each fail. OUTSIDE_CLASS, a test class no entry may select, must be in the sources. Then, from the run:
+    each of WINDOWS_CLASSES with results, at least one executed and none failed, and no class with results that the job
+    does not intend;
+  - with --outside-mark: the file OUTSIDE_CLASS writes when it runs, and only then, must not exist. It runs only when the
+    whole assembly ran, the filter dropped (NUnit's adapter does so above its AssemblySelectLimit and still reports only
+    the selected tests: CI #632, record §HY), so a selection that silently ran everything fails the job.
 
-It reads the sources and the TRX file only: it runs, writes and sends nothing else (the summary file is appended to).
+It reads the sources, the workflow, the TRX file and whether the mark exists only: it runs, writes and sends nothing else (the
+summary file is appended to).
 """
 
 import argparse
@@ -82,6 +96,61 @@ REQUIRED_PASSES = (
     ("MonitoringLockTests", "OnWindows_AnotherProcess_IsRefusedWhileTheLockIsHeld_AndHoldsItUntilItEnds_EvenWhenItIsKilled",
      "the monitoring lock test with a second process on Windows (D90) did not run"),
 )
+
+# The test classes the job names outside the transfer and Beam rules (ci.yml's list, its two prefix entries, YamlDocument and
+# ConfigFileReplace, expanded): the settings files' (CM1 to CM6), the secrets' and the monitoring's since CM2 to §CD, the shared
+# monitoring controller's since D196 and, since v0.7.1's readiness (record §IE), v0.7.1's notification classes: the shared
+# request and its time limit, ntfy's transport, Pushover's credentials, settings, send and test, the providers' list and
+# senders, outputTo: Notifications, the two forms and the console's Pushover. Each must run here (one test executed, none
+# failed), and the job's filter must select exactly these, the transfer classes and the Beam classes.
+WINDOWS_CLASSES = (
+    "CampertronUnitTests.function.Base.ConfigEditEmailTests",
+    "CampertronUnitTests.function.Base.ConfigEditNtfyTests",
+    "CampertronUnitTests.function.Base.ConfigEditSessionTests",
+    "CampertronUnitTests.function.Base.ConfigFileReplaceSecretBackupTests",
+    "CampertronUnitTests.function.Base.ConfigFileReplaceTests",
+    "CampertronUnitTests.function.Base.ConfigFileReplaceWindowsTests",
+    "CampertronUnitTests.function.Base.ConfigFilesTests",
+    "CampertronUnitTests.function.Base.ConfigValidationTests",
+    "CampertronUnitTests.function.Base.EmailOutputValidationTests",
+    "CampertronUnitTests.function.Base.GeneralYamlTimestampTests",
+    "CampertronUnitTests.function.Base.NotificationHttpTests",
+    "CampertronUnitTests.function.Base.NotificationHttpTimeLimitTests",
+    "CampertronUnitTests.function.Base.NtfyConfigTests",
+    "CampertronUnitTests.function.Base.NtfyTransportCharacterizationTests",
+    "CampertronUnitTests.function.Base.PushoverCredentialsTests",
+    "CampertronUnitTests.function.Base.PushoverPublishTests",
+    "CampertronUnitTests.function.Base.PushoverSettingsTests",
+    "CampertronUnitTests.function.Base.SearchFileSessionTests",
+    "CampertronUnitTests.function.Base.SearchFilesTests",
+    "CampertronUnitTests.function.Base.SecretFileCheckTests",
+    "CampertronUnitTests.function.Base.SettingsBootstrapTests",
+    "CampertronUnitTests.function.Base.SettingsLoaderLimitsTests",
+    "CampertronUnitTests.function.Base.SmtpPasswordTests",
+    "CampertronUnitTests.function.Base.TestNotificationPushoverTests",
+    "CampertronUnitTests.function.Base.YamlDocumentPreservationTests",
+    "CampertronUnitTests.function.Base.YamlDocumentRefusalTests",
+    "CampertronUnitTests.function.Base.YamlDocumentTests",
+    "CampertronUnitTests.function.Forms.MonitoringControllerTests",
+    "CampertronUnitTests.function.Forms.NotificationsFormsTests",
+    "CampertronUnitTests.function.Forms.PushoverFormTests",
+    "CampertronUnitTests.function.Interactive.InteractivePushoverTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringConsoleTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringLockTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringServiceTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.NotificationProviderCharacterizationTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.NotificationSenderTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.NotificationsModeTests",
+)
+# The class no entry may select: it writes the file --outside-mark names (its environment variable, set by the job) when it runs,
+# which it does only when the filter did not apply.
+OUTSIDE_CLASS = "CampertronUnitTests.function.Base.OutsideTheWindowsSelectionTests"
+WORKFLOW = (".github", "workflows", "ci.yml")
+JOB_LINE = "  windows-settings-files:"
+TEST_STEP = "      - name: Test the settings-file suites (Release)"
+FILTER_START_RE = re.compile(r"^ +\$filter = @\($")
+FILTER_END_RE = re.compile(r"^ +\) -join '\|'$")
+ENTRY_RE = re.compile(r"^ +'FullyQualifiedName~(CampertronUnitTests\.function\.[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\.?)'$")
 
 PASSED = "Passed"
 SKIPPED_OUTCOMES = {"NotExecuted", "Inconclusive", "NotRunnable", "Pending"}
@@ -199,6 +268,108 @@ def beam_classes(root):
     return [found[name] for name in sorted(found)]
 
 
+def all_classes(root):
+    """Every test class of CampertronUnitTests, recursively, by the repository's convention, in the order of their full names."""
+    tests = os.path.join(root, TEST_ROOT)
+    found = {}
+    if not os.path.isdir(tests):
+        raise SystemExit("windows-test-summary: no " + TEST_ROOT + " folder under --root")
+    for folder, subfolders, files in os.walk(tests):
+        subfolders[:] = sorted(f for f in subfolders if f not in SKIPPED_FOLDERS and not f.startswith("."))
+        for file in sorted(files):
+            if not file.endswith(".cs"):
+                continue
+            path = os.path.join(folder, file)
+            with open(path, encoding="utf-8-sig") as source:
+                text = source.read()
+            for full_name, unix_only in classes_in(text):
+                found.setdefault(full_name, TestClass(full_name, relative(root, path), unix_only))
+    return [found[name] for name in sorted(found)]
+
+
+def filter_entries(workflow):
+    """The entries of the job's filter, as written, and the problems of its form: (entries, problems)."""
+    if not os.path.isfile(workflow):
+        return [], ["the workflow %s was not found" % workflow]
+    with open(workflow, encoding="utf-8-sig") as f:
+        lines = f.read().replace("\r\n", "\n").split("\n")
+    job = []
+    for line in lines:
+        if line == JOB_LINE:
+            job = [line]
+        elif job and re.match(r"^  [A-Za-z0-9_-]+:$", line):
+            break
+        elif job:
+            job.append(line)
+    step = []
+    for line in job:
+        if line == TEST_STEP:
+            step = [line]
+        elif step and line.startswith("      - name: "):
+            break
+        elif step:
+            step.append(line)
+    if not step:
+        return [], ["the job's test step (%s) was not found in the workflow" % TEST_STEP.strip()]
+    starts = [i for i, line in enumerate(step) if FILTER_START_RE.match(line)]
+    ends = [i for i, line in enumerate(step) if FILTER_END_RE.match(line)]
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        return [], ["the job's test step does not build its filter once, as $filter = @( ... ) -join '|'"]
+    problems, entries = [], []
+    for line in step[starts[0] + 1:ends[0]]:
+        match = ENTRY_RE.match(line)
+        if match is None:
+            problems.append("a line of the job's filter is not one entry FullyQualifiedName~<a name of CampertronUnitTests.function>: %s" % line.strip())
+        elif match.group(1) in entries:
+            problems.append("the job's filter names %s twice" % match.group(1))
+        else:
+            entries.append(match.group(1))
+    joined, current = [], ""
+    for line in step:
+        current += line.strip()[:-1] + " " if line.endswith(" `") else line.strip()
+        if not line.endswith(" `"):
+            joined.append(current)
+            current = ""
+    commands = [line for line in joined if "dotnet test " in line]
+    if len(commands) != 1 or " --filter $filter " not in commands[0] + " ":
+        problems.append("the job's test step does not run dotnet test once with --filter $filter")
+    if not entries:
+        problems.append("the job's filter has no entry")
+    return entries, problems
+
+
+def selects(entry, full_name):
+    """Whether a FullyQualifiedName~ entry selects a class's tests: it is contained in the class's full name and a dot. Case
+    counts here, so an entry the filter might take in another case is one that selects nothing, a problem either way."""
+    return entry in full_name + "."
+
+
+def intended_classes(root):
+    """The classes the job intends to run: WINDOWS_CLASSES, the transfer classes required here and every Beam class."""
+    transfer = [t.full_name for t in transfer_classes(root) if t.full_name not in EXCLUDED]
+    return set(WINDOWS_CLASSES) | set(transfer) | {t.full_name for t in beam_classes(root)}
+
+
+def selection_problems(root, workflow):
+    """The problems of the job's selection, from the workflow and the sources alone (no run)."""
+    entries, problems = filter_entries(workflow)
+    if not entries:
+        return problems
+    every = [t.full_name for t in all_classes(root)]
+    for entry in entries:
+        if not any(selects(entry, name) for name in every):
+            problems.append("the filter entry %s selects no test class of the sources (misspelt, or a class renamed?)" % entry)
+    selected = {name for name in every if any(selects(entry, name) for entry in entries)}
+    intended = intended_classes(root)
+    for name in sorted(intended - selected):
+        problems.append("the test class %s is not selected by the job's filter, but the job intends it (omitted from the list?)" % name)
+    for name in sorted(selected - intended):
+        problems.append("the job's filter selects %s, which the job does not intend (an unintended or too broad entry?)" % name)
+    if OUTSIDE_CLASS not in every:
+        problems.append("the test class %s was not found in the sources: nothing would show that the filter applied" % OUTSIDE_CLASS)
+    return problems
+
+
 def beam_like(full_name):
     return full_name == BEAM_NAMESPACE or full_name.startswith(BEAM_NAMESPACE + ".")
 
@@ -244,8 +415,8 @@ def find_trx(folder):
     return found[0] if found else None
 
 
-def summarize(root, trx):
-    """The summary's lines and the problems, from the sources under root and the TRX file."""
+def summarize(root, trx, workflow=None, outside_mark=None):
+    """The summary's lines and the problems, from the sources under root, the TRX file and, if given, the workflow and the mark."""
     results = Results(trx)
     lines, problems = [], []
     c = results.counters
@@ -338,6 +509,32 @@ def summarize(root, trx):
     if sum(1 for row in results.of_short(BEAM_SELF_TEST[0]) if row[1] == BEAM_SELF_TEST[1] and row[2] == PASSED) != 1:
         problems.append(BEAM_SELF_TEST[2])
     lines += ["", "Beam test classes found in the sources: %d; required and run: %d" % (len(beam), sum(1 for t in required if counts(results.of(t.full_name))["executed"] > 0))]
+
+    if workflow is not None:
+        problems += selection_problems(root, workflow)
+        lines += ["", "### The job's other test classes on Windows", "",
+                  "| Class | Tests | Executed | Passed | Failed | Skipped |", "|---|---|---|---|---|---|"]
+        for name in WINDOWS_CLASSES:
+            n = counts(results.of(name))
+            lines.append("| %s | %d | %d | %d | %d | %d |" % (name, n["tests"], n["executed"], n["passed"], n["failed"], n["skipped"]))
+            if n["tests"] == 0:
+                problems.append("the test class %s did not run on Windows (no result: is it in the job's list?)" % short(name))
+            elif n["executed"] == 0:
+                problems.append("the test class %s ran no test on Windows: all %d were skipped" % (short(name), n["tests"]))
+            if n["failed"] > 0:
+                problems.append("the test class %s failed on Windows (%d of %d executed)" % (short(name), n["failed"], n["executed"]))
+        intended = intended_classes(root)
+        for name in names:
+            if name not in intended:
+                problems.append("the test class %s ran here, but the job does not intend it" % name)
+        lines += ["", "Other test classes the job intends: %d; run: %d; classes with results: %d"
+                  % (len(WINDOWS_CLASSES), sum(1 for name in WINDOWS_CLASSES if counts(results.of(name))["executed"] > 0), len(names))]
+    if outside_mark is not None:
+        if not outside_mark:
+            problems.append("no file was named for the mark of a test outside the job's selection")
+        elif os.path.lexists(outside_mark):
+            problems.append("a test outside the job's selection ran here (%s left its mark): the filter did not apply, and the whole assembly ran" % short(OUTSIDE_CLASS))
+        lines += ["", "A test outside the selection ran: %s" % ("yes" if outside_mark and os.path.lexists(outside_mark) else "no" if outside_mark else "unknown")]
     return lines, problems
 
 
@@ -348,6 +545,9 @@ def main(argv):
     parser.add_argument("--summary", help="a file the summary is appended to (the job summary)")
     parser.add_argument("--list-transfer-classes", action="store_true", help="print the full name of each transfer test class required on Windows")
     parser.add_argument("--list-beam-classes", action="store_true", help="print the full name of each Beam test class required on Windows")
+    parser.add_argument("--workflow", help="the workflow whose Windows job's selection is checked (with --results, or --check-selection)")
+    parser.add_argument("--outside-mark", help="the file the test outside the selection writes when it runs (with --results)")
+    parser.add_argument("--check-selection", action="store_true", help="check the job's selection against the sources only, without a run")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -361,11 +561,19 @@ def main(argv):
             if t.full_name not in EXCLUDED_BEAM:
                 print(t.full_name)
         return 0
+    if args.check_selection:
+        problems = selection_problems(args.root, args.workflow or os.path.join(args.root, *WORKFLOW))
+        for problem in problems:
+            print("::error::" + problem)
+        if not problems:
+            print("The Windows job's selection: every entry selects a test class, and they select exactly the %d classes it intends."
+                  % len(intended_classes(args.root)))
+        return 1 if problems else 0
     trx = find_trx(args.results) if args.results and os.path.isdir(args.results) else None
     if trx is None:
         print("::error::no test results")
         return 1
-    lines, problems = summarize(args.root, trx)
+    lines, problems = summarize(args.root, trx, args.workflow, args.outside_mark)
     for line in lines:
         print(line)
     if args.summary:
