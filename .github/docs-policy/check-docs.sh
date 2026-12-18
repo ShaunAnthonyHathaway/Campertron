@@ -551,8 +551,8 @@ FILENAME ~ /headings\.tsv$/ {
     else emit("ERROR", "id.index", f, l, "D" n ": the record link should be [D" n "](history/decision-log.md#d" n ") or [D" n "](history/decision-log-<suffix>.md#d" n "), naming the log that holds the record")
   }
   if (f == AI "decisions.md" && match(t, /^\| R[0-9]+ \|/)) def("R", substr(t, 4, RLENGTH - 5) + 0, f, l)
-  if (f == AI "technical-debt.md" && match(t, /^\| TD-[0-9][0-9] \|/)) {
-    n = substr(t, 6, 2) + 0; def("TD", n, f, l); nc = cellsof(t, c); tdindex[n] = trim(c[nc]); tdline[n] = l
+  if (f == AI "technical-debt.md" && match(t, /^\| TD-[0-9][0-9][0-9]? \|/)) {
+    n = substr(t, 6, RLENGTH - 7) + 0; def("TD", n, f, l); nc = cellsof(t, c); tdindex[n] = trim(c[nc]); tdline[n] = l
   }
   if (f == AI "technical-debt.md" && t ~ /^\| TD-[0-9][0-9], TD-[0-9][0-9]/) {
     cellsof(t, c); m = split(c[1], ids, /,/)
@@ -791,7 +791,7 @@ if [ -f "$CS" ]; then
   function cellsof(s, c,   n) { s = trim(s); sub(/^\|/, "", s); sub(/\|$/, "", s); n = split(s, c, /\|/); return n }
   FILENAME ~ /cs\.blockers$/ { blk = blk " " $2; next }
   FILENAME ~ /cs\.risks$/ { rsk = rsk " " $2; next }
-  $1 == TDF && $3 ~ /^\| TD-[0-9][0-9] \|/ {
+  $1 == TDF && $3 ~ /^\| TD-[0-9][0-9][0-9]? \|/ {
     cellsof($3, c); id = trim(c[1]); b = trim(c[6]); ev = c[8]
     if (b != "no" && b != "\342\200\224" && b != "") {
       gsub(/\*/, "", b); w = b; sub(/^the /, "", w)
@@ -992,7 +992,7 @@ fi
 "$AWK" -F '\t' -v FINDINGS="$F" -v ROUTER="$ROUTES" -v TDF="$AI/technical-debt.md" "$AWKLIB"'
   function cellsof(s, c,   n) { s = trim(s); sub(/^\|/, "", s); sub(/\|$/, "", s); n = split(s, c, /\|/); return n }
   FILENAME ~ /routes$/ { if ($2 ~ /^\| Release operation \|/) { op = $2; opl = $1 } if ($2 ~ /^\| Release/) rel = rel " " $2; next }
-  $1 == TDF && $3 ~ /^\| TD-[0-9][0-9] \|/ { cellsof($3, c); b = trim(c[6]); if (b != "no" && b != "\342\200\224" && b != "") blocking[trim(c[1])] = 1 }
+  $1 == TDF && $3 ~ /^\| TD-[0-9][0-9][0-9]? \|/ { cellsof($3, c); b = trim(c[6]); if (b != "no" && b != "\342\200\224" && b != "") blocking[trim(c[1])] = 1 }
   END {
     if (op == "") emit("ERROR", "rel.routing", ROUTER, 0, "§Task routing has no Release operation route")
     else {
