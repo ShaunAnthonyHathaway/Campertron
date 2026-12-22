@@ -157,7 +157,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("**The settings file:** `Pushover.yaml`").And.Contain("Open question #68 is answered.").And.Contain("they are not the maintainer's words").And.Contain("\n**Evidence:**").And.Contain("\n**Stated rationale:**"));
             Assert.That(Text.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             string Index = Context("decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D209 and").And.Contain("A new decision takes the next free ID, D210").And.Not.Contain("| D210 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D210 and").And.Contain("A new decision takes the next free ID, D211").And.Not.Contain("| D211 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D202 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| 2026-12-16 | current (PR 2 to PR 6 made, §HV, §HY, §HZ, §IA, §IB; the readiness not begun; amends D129's numbers, D169's order and other providers) |").And.EndWith("[D202](history/decision-log-d181.md#d202) |"));
             foreach (string Amended in new[] { "D68", "D76", "D129", "D169" })
@@ -268,8 +268,8 @@ namespace CampertronUnitTests.function.Base
             // (until §IF "the release's readiness, which is a step of its own (D206)"; since §IF the readiness documents are made, and
             // the final review, the candidate and every later gate are not; from §IG, which records candidate #272 and the YamlDotNet fix that
             // supersedes it, a new candidate and every later gate are not; since §IH, which records candidate #274's acceptance, the curated notes' fragment
-            // and every later gate are not)
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **Not made:** the curated notes' fragment, the pre-tag dry run, the tag and the publication, and every later gate (`v0.7.1-candidate-testing.md`)."));
+            // and every later gate were not until §II; since §II, which records the notes (D210), the pre-tag dry run and every later gate are not)
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **Not made:** the pre-tag dry run, the tag and the publication, and every later gate (`v0.7.1-candidate-testing.md`)."));
         }
 
         // ---- the roadmap ----
@@ -371,7 +371,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Files, Has.Count.GreaterThan(1));
             Assert.That(Files.Where(F => File.ReadAllText(F).Contains("pushover", StringComparison.OrdinalIgnoreCase)), Is.Empty);
             Assert.That(Files.Where(F => Regex.IsMatch(File.ReadAllText(F), @"outputTo: Notifications|\b0\.7\.1\b")), Is.Empty);
-            Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo(".github", "release-notes"), "v0.7.1*"), Is.Empty, "no notes of a version that isn't made");
+            // no notes of a version that isn't made: until §II none; since §II its curated fragment alone, before its publication (D210)
+            V071CuratedNotesTests.OnlyItsFragment();
         }
 
         // ---- the labels and the core ----
@@ -379,13 +380,15 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHUAndD202_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D210, technical debt TD-101, open questions #69, validation records §II, §IJ and so on").And.Contain("(the index of D1 to D209 and R1 to R8;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on").And.Contain("(the index of D1 to D210 and R1 to R8;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IH in `validation/`").And.Contain("A new record takes the next free label: §II, §IJ and so on; D210; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             string Route = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal));
             Assert.That(Route, Does.Contain("| `v0.7.1-plan.md` (complete); current-state (§Roadmap position);").And.Contain("ER-33, ER-34,").And.Contain("ER-46, ER-47,"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §II or later"));
-            Assert.That(Read("CLAUDE.md"), Does.Not.Contain("v0.7.1").And.Not.Contain("D202"), "the instructions gain nothing from a plan");
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"));
+            // the instructions gain nothing from a plan; since §II ER-25's index line names the fragment's exception (D210), and only it
+            Assert.That(Read("CLAUDE.md").Split('\n').Where(L => L.Contains("v0.7.1", StringComparison.Ordinal)), Is.EqualTo(new[] { V071CuratedNotesTests.Er25Line }));
+            Assert.That(Read("CLAUDE.md"), Does.Not.Contain("D202"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");

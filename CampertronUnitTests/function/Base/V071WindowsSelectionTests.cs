@@ -243,9 +243,10 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith("| " + Id + " |", StringComparison.Ordinal)), Does.Match(@"\| " + Status + @" \|"), Id);
             }
             Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no technical debt but TD-100");
-            Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D210").And.Not.Contain("| D210 |"), "no new decision");
+            Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D211").And.Not.Contain("| D211 |"), "no new decision");
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EquivalentTo(new[] { "v0.7.1-plan.md", "v0.7.1-readiness.md", "v0.7.1-release-notes-draft.md", "v0.7.1-candidate-testing.md" }), "no readiness, notes' draft or candidate plan until §IF; since §IF those three, no other");
-            Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo(".github", "release-notes"), "v0.7.1*"), Is.Empty, "no notes yet");
+            // no notes until §II; since §II D210's fragment alone
+            V071CuratedNotesTests.OnlyItsFragment();
             // (§IE's baseline, 8,934 tests, 1,038 release-policy cases, moved to §IF; test-coverage's totals are §IF's since)
             string BaselineIE = PublicationTests.MovedIF("Repository: the validation baseline");
             Match Baseline = Regex.Match(BaselineIE, @"- The \.NET validation baseline since §IE: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
@@ -257,12 +258,12 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIE_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D210, technical debt TD-101, open questions #69, validation records §II, §IJ and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IH | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan) |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IH in `validation/`").And.Contain("A new record takes the next free label: §II, §IJ and so on; D210; R9; TD-101; #69; ER-56; business rule §56.").And.Contain("TD-01 to TD-100; open questions #1 to #68;"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §II | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56.").And.Contain("TD-01 to TD-100; open questions #1 to #68;"));
             string[] Routes = Context("task-routing.md").Split('\n');
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IE (PR #280's completion; the Windows job's selection)"));
             Assert.That(Routes.Single(L => L.StartsWith("| CI |", StringComparison.Ordinal)), Does.Contain("§IE (the Windows job's selection checked against its intent)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §II or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);
@@ -322,9 +323,9 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Context("repository-map.md"), Does.Contain("Its tests are `test-windows-test-summary.py` (39 since §IE;"));
             Assert.That(Context("engineering-rules.md"), Does.Contain("  Since §IE the summary also checks the job's whole selection against what it intends (`WINDOWS_CLASSES`, the transfer's and Beam's rules):"));
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The readiness audit's second correction** (PR #281, §IE):").And.Contain("- **The next step:** the maintainer's review of candidate #274's records; then the curated notes' fragment (G6), with its own approval."));
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The readiness audit's second correction** (PR #281, §IE):").And.Contain("- **The next step:** the maintainer's review of the notes' records; then the pre-tag dry run (G7), with its own approval."));
             // (the next step was the maintainer's review of PR #281 until §IF; from §IF until §IG PR #282's; from §IG until §IH the fix's, then a new
-            // candidate; since §IH candidate #274's records, then G6)
+            // candidate; from §IH until §II candidate #274's records, then G6; since §II the notes' records, then G7)
             Assert.That(Part(Plan(), "Risks and what stays open"), Does.Contain(" Since §IE the job names the library's and the console's classes of them (13), its summary requiring each; the desktop GUI's and the web UI's stay Linux-only."));
             string Outside = Paragraph("**What stays outside the selection, and why** [V]");
             foreach (string Kept in new[] { "`ConsoleStartProcessTests`", "`InteractiveBeamTests`", "`BeamLanNamespaceTests`", "`BeamContainerNamespaceTests`", "`NtfyStartTests`", "the bounded obligation's (§DJ, §DO)" })
