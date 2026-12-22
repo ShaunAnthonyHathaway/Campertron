@@ -318,7 +318,8 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Named.GetValueOrDefault(Variable), Is.SupersetOf(new[] { Path.Join("docs", "notifications.md"), Path.Join("docs", "security.md"), Path.Join("docs", "docker.md"),
                     Path.Join("examples", "0.1", "README.md"), Path.Join("examples", "notifications", "README.md") }), Variable);
-                Assert.That(Named[Variable].Where(D => D.Contains("release-notes", StringComparison.Ordinal)), Is.Empty, "no published notes name it");
+                // no notes of an earlier version name it; since §II the notes of v0.7.1, which brings it, do (D210)
+                Assert.That(Named[Variable].Where(D => D.Contains("release-notes", StringComparison.Ordinal)), Is.EqualTo(new[] { Path.Join(".github", "release-notes", "v0.7.1.md") }), Variable);
             }
         }
 

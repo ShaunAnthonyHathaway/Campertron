@@ -109,7 +109,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(new[] { "D202", "D203", "D204" }.Select(I => Hash(Decision(I))), Is.EqualTo(new[] { "4d998fbefbd89dd8eb12c8608add757de31ad5edfad2106eef2d140d3e9287c8", "cc285060d6ce621c0fdb012557f83d11b2b902329708846c3a765e9949697583", "a37184a7dbaeedd07f304a62433be41e3b408f409ee3e5c39cacf3631bd40722" }), "the three records, byte for byte");
             string Index = Context("decisions.md"), Row = Index.Split('\n').Single(L => L.StartsWith("| D205 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| 2026-12-17 | current (extends D132, D133, D134, D202 to D204) |").And.EndWith("[D205](history/decision-log-d181.md#d205) |"));
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D209 and").And.Contain("A new decision takes the next free ID, D210"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D210 and").And.Contain("A new decision takes the next free ID, D211"));
         }
 
         // §55's sentences are the code's own, and its table gives the format each content makes
@@ -218,8 +218,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIA_D205AndSection55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D210, technical debt TD-101, open questions #69, validation records §II, §IJ and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("takes the next global number, §56,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IH in `validation/`").And.Contain("A new record takes the next free label: §II, §IJ and so on; D210; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("takes the next global number, §56,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             string Anchor = Regex.Replace(Heading55().ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§55](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");
             string[] Routes = Context("task-routing.md").Split('\n');

@@ -141,7 +141,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Context("release-process.md"), Does.Contain("since §ID Pushover's editor initialized (no line of its own: the run fails)"));
             Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The readiness audit's first corrections** (PR #280, §ID)").And.Not.Contain("- **The next step:** the maintainer's review of PR #280;"), "the next step since §IE: V071WindowsSelectionTests");
             Assert.That(Part(Plan(), "What PR 6 leaves for the readiness"), Does.Contain("the words for a package that came by Beam (TD-96, §ID)").And.Contain("nothing of it is begun"));
-            Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D210").And.Not.Contain("| D210 |"), "no new decision");
+            Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D211").And.Not.Contain("| D211 |"), "no new decision");
         }
 
         // (as the current state said it from §ID until §IE, which moved each line it rewrote; V071WindowsSelectionTests reads it since)
@@ -171,7 +171,8 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith("| " + Id + " |", StringComparison.Ordinal)), Does.Match(@"\| " + Status + @" \|"), Id);
             }
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EquivalentTo(new[] { "v0.7.1-plan.md", "v0.7.1-readiness.md", "v0.7.1-release-notes-draft.md", "v0.7.1-candidate-testing.md" }), "no readiness, notes' draft or candidate plan until §IF; since §IF those three, no other");
-            Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo(".github", "release-notes"), "v0.7.1*"), Is.Empty, "no notes yet");
+            // no notes until §II; since §II D210's fragment alone
+            V071CuratedNotesTests.OnlyItsFragment();
             Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §ID: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
             Assert.That(Context("test-coverage.md"), Does.Contain("counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases"), "test-coverage's count of §ID");
@@ -181,10 +182,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordID_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D210, technical debt TD-101, open questions #69, validation records §II, §IJ and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IH | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan) |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IH in `validation/`").And.Contain("A new record takes the next free label: §II, §IJ and so on; D210; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §II | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§ID (PR #279's completion; the readiness audit's first corrections)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §II or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 94,889 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

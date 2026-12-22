@@ -287,6 +287,8 @@ namespace CampertronUnitTests.function.Base
         // its file, ih_v0.7.1.md, since ia_v0.7.1.md passed its size recommendation with §IG)
         internal static string RecordIH() => Record("ih_v0.7.1.md", "IH");
         internal static string MovedIH(string Title) => Moved(RecordIH(), "§IH", Title);
+        internal static string RecordII() => Record("ih_v0.7.1.md", "II");
+        internal static string MovedII(string Title) => Moved(RecordII(), "§II", Title);
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -838,8 +840,10 @@ namespace CampertronUnitTests.function.Base
             // from §IE until §IF their second, the Windows CI job's test selection, moved to §IF: V071WindowsSelectionTests;
             // from §IF until §IG their third, the readiness documents, the notes' draft and the generated notes, moved to §IG: V071ReadinessTests;
             // from §IG until §IH YamlDotNet 18.1.2 with candidate #272's records, moved to §IH: V071Candidate272Tests;
-            // since §IH candidate #274's acceptance (D209) and its records: V071Candidate274Tests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-22 UTC for G5, after Microsoft 365 Copilot's review of candidate #274,").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
+            // from §IH until §II candidate #274's acceptance (D209) and its records, moved to §II: V071Candidate274Tests;
+            // since §II the curated notes (D210) and their records: V071CuratedNotesTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-22 UTC for G6, after Microsoft 365 Copilot's review of G5's report): the curated notes' fragment `.github/release-notes/v0.7.1.md` (D210)").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedII("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-22 UTC for G5, after Microsoft 365 Copilot's review of candidate #274,").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIH("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval of 2026-12-22 UTC, \"yes, open the YamlDotNet upgrade PR\", after the report on CVE-2026-142212;").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIG("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the second corrections' report): the readiness corrections' third pull request: the readiness assessment, the release notes' draft and the candidate plan").And.Contain("its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIF("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the first corrections' report): the readiness corrections' second pull request, the Windows CI job's test selection (the focused workflow change that instruction approved), its regression checks, its tests and its records (§IE), its pull request and its merge").And.Contain("; then stop."));
@@ -884,7 +888,8 @@ namespace CampertronUnitTests.function.Base
             // (until §HA, moved unchanged there; from §HA until §HB one dispatch authorized and the closed list shorter, moved unchanged to §HB)
             string NotAuthorized = DocumentationTests.Sentences(MovedHB("Roadmap position: authorized now, not authorized and next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
             Assert.That(DocumentationTests.Sentences(MovedIG("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the separate final release-readiness review, a further change of the settings transfer,").And.Contain("a candidate or any later gate, the curated notes' fragment,"));
-            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the curated notes' fragment (G6), the pre-tag dry run (G7), the tag, a release, a publication, any dependency or product change,"), "since §IH");
+            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the pre-tag dry run (G7), the tag, a release, a publication, any dependency or product change,").And.Contain("the README's publication-time edits, a site change,"), "since §II");
+            Assert.That(DocumentationTests.Sentences(MovedII("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the curated notes' fragment (G6), the pre-tag dry run (G7), the tag, a release, a publication, any dependency or product change,"), "from §IH until §II");
             Assert.That(DocumentationTests.Sentences(MovedIH("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: a new candidate (its dispatch), the curated notes' fragment (G6), the pre-tag dry run (G7), the tag, a release, any other dependency or product change,"), "from §IG until §IH");
             Assert.That(DocumentationTests.Sentences(MovedIF("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the readiness corrections' third pull request, the separate final release-readiness review, `v0.7.1`'s release readiness, a further change of the settings transfer,"));
             Assert.That(DocumentationTests.Sentences(MovedIE("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the readiness corrections' second and third pull requests, `v0.7.1`'s release readiness, a further change of the settings transfer,"));
@@ -1108,8 +1113,8 @@ namespace CampertronUnitTests.function.Base
             // fragment and no other file of a later version (V060ReadinessTests reads the draft, the fragment, the plan, the parity
             // record and the readiness assessment)
             Assert.That(Plan, Does.Contain("| `V060-TEST` | PR 4, the identified ones only: **done** (D183, §GD;").And.Contain("| `V060-DOC` | PR 4: **done** (D183, §GD;"));
-            // (since D190 also v0.6.1's fragment, a patch release's; since D201 v0.7.0's too, and still none of a later version)
-            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => Regex.IsMatch(N!, @"^v0\.([6-9]|\d{2,})\.")).Order(StringComparer.Ordinal), Is.EqualTo(new[] { "v0.6.0.md", "v0.6.1.md", "v0.7.0.md" }));
+            // (since D190 also v0.6.1's fragment, a patch release's; since D201 v0.7.0's too; since D210 v0.7.1's, and still none of a later version)
+            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes")).Select(Path.GetFileName).Where(N => Regex.IsMatch(N!, @"^v0\.([6-9]|\d{2,})\.")).Order(StringComparer.Ordinal), Is.EqualTo(new[] { "v0.6.0.md", "v0.6.1.md", "v0.7.0.md", "v0.7.1.md" }));
             Assert.That(Directory.GetFiles(DocumentationTests.Repo("docs", "ai-context")).Select(Path.GetFileName).Where(N => Regex.IsMatch(N!, @"^v0\.6\.0-")).OrderBy(N => N, StringComparer.Ordinal),
                 Is.EqualTo(new[] { "v0.6.0-candidate-testing.md", "v0.6.0-parity-record.md", "v0.6.0-plan.md", "v0.6.0-readiness.md", "v0.6.0-release-notes-draft.md" }));
             string Decisions = Read("docs", "ai-context", "decisions.md");
@@ -1129,7 +1134,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| D193 | `v0.6.1`'s candidate #245 accepted after the maintainer's personal tests, and the pre-tag dry run authorized").And.Contain("[D193](history/decision-log-d181.md#d193)")
                 .And.Contain("| D194 | The Unraid template's Beam port is optional").And.Contain("[D194](history/decision-log-d181.md#d194)")
                 .And.Contain("| D195 | `v0.7.0`, the desktop-managed web interface: the audit accepted, seven decisions approved with the review's refinements, the scope locked").And.Contain("[D195](history/decision-log-d181.md#d195)")
-                .And.Not.Contain("| D210 |"),
+                .And.Not.Contain("| D211 |"),
                 "D183 and D184, since §GE D185, since §GF D186, since §GL D187, since §GM D188, since §GQ D189, since §GT D190, since §GU D191, since §GV D192, since §HA D193, since §HF D194, since §HG D195, and no decision after them");
             // and nothing a user reads, nor the site, announces the release or names its internal name; since the README's edits
             // (§GH) a user's text names v0.6.0 only as the published release (V060ReadinessTests reads where), and since its own

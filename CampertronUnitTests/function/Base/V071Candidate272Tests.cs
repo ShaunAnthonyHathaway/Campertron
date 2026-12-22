@@ -135,12 +135,12 @@ namespace CampertronUnitTests.function.Base
         public void D207AndD208_AreIndexedAndRecorded_AndD208SupersedesTheCandidate()
         {
             string Index = Context("decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D209 and"), "D209, §IH's, follows them");
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D210 and"), "D209, §IH's, follows them");
             Assert.That(Row(Index, "D207"), Does.Contain("current; candidate #272 superseded by D208 before G6 | D208 |").And.Contain("[D207](history/decision-log-d181.md#d207)"));
             Assert.That(Row(Index, "D208"), Does.Contain("YamlDotNet 18.1.2 for CVE-2026-142212").And.Contain("\"yes, open the YamlDotNet upgrade PR\"")
                 .And.Contain("candidate #272, which holds 16.3.0, is superseded before G6, and a new candidate needs its own approval").And.Contain("[D208](history/decision-log-d181.md#d208)"));
             string Log = Context("history/decision-log-d181.md");
-            Assert.That(Regex.Matches(Log, @"(?m)^### D(\d+)$").Select(M => M.Groups[1].Value).TakeLast(3), Is.EqualTo(new[] { "207", "208", "209" }), "D208 was the log's last record until D209 (§IH)");
+            Assert.That(Regex.Matches(Log, @"(?m)^### D(\d+)$").Select(M => M.Groups[1].Value).TakeLast(4), Is.EqualTo(new[] { "207", "208", "209", "210" }), "D208 was the log's last record until D209 (§IH), D209 until D210 (§II)");
             string D208 = Log[Log.IndexOf("\n### D208\n", StringComparison.Ordinal)..Log.IndexOf("\n### D209\n", StringComparison.Ordinal)];
             Assert.That(D208, Does.Contain("the maintainer's approval of 2026-12-22 01:24:16 UTC").And.Contain("D207 stays as it was written")
                 .And.Contain("GHSA-r5w3-c3gf-w53h, CVE-2026-142212, high (CVSS 7.5, CWE-674)").And.Contain("(5) **Candidate #272 is superseded:**")
@@ -179,9 +179,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(CandidatePlan(), Does.Contain("Since §IG candidate #272 exists, was accepted and is superseded by the YamlDotNet fix (D208), so a new candidate is owed (§Candidate #272).")
                 .And.Contain("so it is superseded before G6: G2 to G5 are owed again for a new candidate on the fix's merge, each with its own approval, and nothing of #272 is reused for it."));
             // (until §IH G2 was "**next, for a new candidate on D208's merge; not approved**" and G6 "not begun; after the new candidate's
-            // acceptance"; since §IH G2 to G5 are done for candidate #274 and G6 is next: V071Candidate274Tests)
+            // acceptance"; from §IH until §II G2 to G5 were done for candidate #274 and G6 next: V071Candidate274Tests; since §II G6 is done:
+            // V071CuratedNotesTests)
             Assert.That(Row(CandidatePlan(), "G2"), Does.Contain("Before it for candidate #272 (Release dry run #272 on `57011ca`, after #271 failed without a runner), superseded by D208 (§Candidate #272, record §IG)"));
-            Assert.That(Row(CandidatePlan(), "G6"), Does.Contain("not approved, not begun"));
+            Assert.That(Row(CandidatePlan(), "G6"), Does.Contain("| **done**: `.github/release-notes/v0.7.1.md` merged by G6's records pull request"));
             string Readiness = Part(Assessment(), "Candidate #272, its acceptance and the YamlDotNet fix");
             Assert.That(Readiness, Does.Contain("**Classification of candidate #272: accepted, then superseded by the YamlDotNet fix (D208) before G6; a new candidate (G2) is next, with its own approval.**")
                 .And.Contain("- **Not authorized:** the new candidate and every later gate, each with its own approval; a rerun."));
@@ -198,7 +199,8 @@ namespace CampertronUnitTests.function.Base
             string Corrections = Part(Fragment.Groups[1].Value, "Corrections", "### ");
             Assert.That(Corrections, Does.Contain("- Campertron now uses version 18.1.2 of YamlDotNet, the library that reads its YAML files, which corrects a security problem in that library (CVE-2026-142212)."));
             Assert.That(V071ReadinessTests.Claims(Fragment.Groups[1].Value), Is.Empty, "no internal name or unsupported claim");
-            Assert.That(File.Exists(DocumentationTests.Repo(".github", "release-notes", "v0.7.1.md")), Is.False, "the fragment follows a new candidate's acceptance");
+            // the fragment followed a new candidate's acceptance: until §II none existed; since §II D210's alone
+            V071CuratedNotesTests.OnlyItsFragment();
         }
 
         [Test]
@@ -241,9 +243,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("§IG (PR #282's completion; the final readiness review, dry run #270, candidates #271 and #272, the maintainer's builds and tests, the acceptance, D207; YamlDotNet 18.1.2 for CVE-2026-142212, which supersedes #272, D208), §IH (PR #283's completion;"), "§IH follows it since §IH");
             string History = Context("history/README.md");
             // (the labels after §IG were §IH and D209 until §IH; since §IH §II and D210)
-            Assert.That(History, Does.Contain("A new record takes the next free label: §II, §IJ and so on; D210;").And.Contain("§BA to §IH in `validation/`").And.Contain("| D1 to D209, R1 to R8 |")
+            Assert.That(History, Does.Contain("A new record takes the next free label: §IJ, §IK and so on; D211;").And.Contain("§BA to §II in `validation/`").And.Contain("| D1 to D210, R1 to R8 |")
                 .And.Contain("Two new labels, D207 and D208; no rule, technical debt, open question or business-rule section."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §II or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"));
             Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IH\. "), Is.False, "§IH is free");
             Assert.That(PublicationTests.MovedIG("The router's maintenance: the next labels"), Does.Contain("decisions D207,").And.Contain("validation records §IG, §IH and so on"));
         }
