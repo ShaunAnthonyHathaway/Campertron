@@ -108,7 +108,8 @@ namespace CampertronUnitTests.function.Base
             foreach (string Check in Numbered("YW", 11))
             {
                 Assert.That(Row(Written(), Check), Does.StartWith("| " + Check + " | passed"), Check + " in the record");
-                Assert.That(Row(CandidatePlan(), Check), Does.Contain("passed for candidate #272").And.Contain("not run for the new candidate"), Check + " in the plan");
+                // (until §IH "passed for candidate #272, superseded (record §IG); not run for the new candidate"; since §IH candidate #274's first)
+                Assert.That(Row(CandidatePlan(), Check), Does.Contain("before it for candidate #272, superseded (record §IG)"), Check + " in the plan");
             }
             Assert.That(Row(Written(), "YW03"), Does.Contain("28 jobs a success and the two publication jobs skipped, attempt 1, no rerun"));
         }
@@ -134,13 +135,13 @@ namespace CampertronUnitTests.function.Base
         public void D207AndD208_AreIndexedAndRecorded_AndD208SupersedesTheCandidate()
         {
             string Index = Context("decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D208 and"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D209 and"), "D209, §IH's, follows them");
             Assert.That(Row(Index, "D207"), Does.Contain("current; candidate #272 superseded by D208 before G6 | D208 |").And.Contain("[D207](history/decision-log-d181.md#d207)"));
             Assert.That(Row(Index, "D208"), Does.Contain("YamlDotNet 18.1.2 for CVE-2026-142212").And.Contain("\"yes, open the YamlDotNet upgrade PR\"")
                 .And.Contain("candidate #272, which holds 16.3.0, is superseded before G6, and a new candidate needs its own approval").And.Contain("[D208](history/decision-log-d181.md#d208)"));
             string Log = Context("history/decision-log-d181.md");
-            Assert.That(Regex.Matches(Log, @"(?m)^### D(\d+)$").Select(M => M.Groups[1].Value).TakeLast(2), Is.EqualTo(new[] { "207", "208" }));
-            string D208 = Log[Log.IndexOf("\n### D208\n", StringComparison.Ordinal)..];
+            Assert.That(Regex.Matches(Log, @"(?m)^### D(\d+)$").Select(M => M.Groups[1].Value).TakeLast(3), Is.EqualTo(new[] { "207", "208", "209" }), "D208 was the log's last record until D209 (§IH)");
+            string D208 = Log[Log.IndexOf("\n### D208\n", StringComparison.Ordinal)..Log.IndexOf("\n### D209\n", StringComparison.Ordinal)];
             Assert.That(D208, Does.Contain("the maintainer's approval of 2026-12-22 01:24:16 UTC").And.Contain("D207 stays as it was written")
                 .And.Contain("GHSA-r5w3-c3gf-w53h, CVE-2026-142212, high (CVSS 7.5, CWE-674)").And.Contain("(5) **Candidate #272 is superseded:**")
                 .And.Contain("(6) **Not authorized and not done:** a dispatch, a rerun, the new candidate"));
@@ -177,12 +178,15 @@ namespace CampertronUnitTests.function.Base
         {
             Assert.That(CandidatePlan(), Does.Contain("Since §IG candidate #272 exists, was accepted and is superseded by the YamlDotNet fix (D208), so a new candidate is owed (§Candidate #272).")
                 .And.Contain("so it is superseded before G6: G2 to G5 are owed again for a new candidate on the fix's merge, each with its own approval, and nothing of #272 is reused for it."));
-            Assert.That(Row(CandidatePlan(), "G2"), Does.Contain("**next, for a new candidate on D208's merge; not approved**"));
-            Assert.That(Row(CandidatePlan(), "G6"), Does.Contain("not begun; after the new candidate's acceptance"));
+            // (until §IH G2 was "**next, for a new candidate on D208's merge; not approved**" and G6 "not begun; after the new candidate's
+            // acceptance"; since §IH G2 to G5 are done for candidate #274 and G6 is next: V071Candidate274Tests)
+            Assert.That(Row(CandidatePlan(), "G2"), Does.Contain("Before it for candidate #272 (Release dry run #272 on `57011ca`, after #271 failed without a runner), superseded by D208 (§Candidate #272, record §IG)"));
+            Assert.That(Row(CandidatePlan(), "G6"), Does.Contain("not approved, not begun"));
             string Readiness = Part(Assessment(), "Candidate #272, its acceptance and the YamlDotNet fix");
             Assert.That(Readiness, Does.Contain("**Classification of candidate #272: accepted, then superseded by the YamlDotNet fix (D208) before G6; a new candidate (G2) is next, with its own approval.**")
                 .And.Contain("- **Not authorized:** the new candidate and every later gate, each with its own approval; a rerun."));
-            Assert.That(Plan(), Does.Contain("- **The YamlDotNet fix** (§IG, D208):").And.Contain("- **The next step:** the maintainer's review of the fix and its records; then a new candidate (G2) on its merge, with its own approval."));
+            // (the plan's next step was the fix's review and a new candidate until §IH; since §IH candidate #274's records, then G6)
+            Assert.That(Plan(), Does.Contain("- **The YamlDotNet fix** (§IG, D208):").And.Contain("- **The new candidate** (§IH, D209):"));
         }
 
         [Test]
@@ -201,13 +205,14 @@ namespace CampertronUnitTests.function.Base
         public void TheCurrentState_AuthorizesTheFixAndItsRecords_AndNoCandidate()
         {
             string State = Current();
-            Assert.That(State, Does.Contain("- Authorized now (the maintainer's approval of 2026-12-22 UTC, \"yes, open the YamlDotNet upgrade PR\", after the report on CVE-2026-142212;")
+            // (what the core said from §IG until §IH, moved unchanged to §IH; since §IH candidate #274's acceptance: V071Candidate274Tests)
+            Assert.That(PublicationTests.MovedIH("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval of 2026-12-22 UTC, \"yes, open the YamlDotNet upgrade PR\", after the report on CVE-2026-142212;")
                 .And.Contain("  Not authorized and not begun: a new candidate (its dispatch), the curated notes' fragment (G6), the pre-tag dry run (G7), the tag, a release, any other dependency or product change,")
-                .And.Contain("- Next: the maintainer's review of this pull request's report; then, each with the maintainer's own approval, a new candidate on its merge (G2, one manual dispatch, preferably between 00:00 and 13:30 UTC)")
-                .And.Contain("**Its gates G1 to G5 were done for candidate #272** (§IG)").And.Contain("Then YamlDotNet 18.1.2 for CVE-2026-142212 superseded it (D208): a new candidate is owed.")
-                .And.Contain("then superseded by YamlDotNet 18.1.2 (D208), which resolves the dependency scan's failure on CVE-2026-142212 since 2026-12-21;"));
-            Assert.That(State, Does.Match(@"- The \.NET validation baseline since §IG: [\d,]+ tests \([\d,]+ unit, 978 GUI, 1,081 web;[^\n]*1,045 release-policy cases and 118 documentation-policy tests"));
-            Assert.That(State, Does.Contain("PR #282's merge and its post-merge CI #651, which passed, are recorded in §IG; PR #283's merge is owed to the next record."));
+                .And.Contain("- Next: the maintainer's review of this pull request's report; then, each with the maintainer's own approval, a new candidate on its merge (G2, one manual dispatch, preferably between 00:00 and 13:30 UTC)"));
+            Assert.That(PublicationTests.MovedIH("Roadmap position: `v0.7.1`, its gates"), Does.Contain("**Its gates G1 to G5 were done for candidate #272** (§IG)").And.Contain("Then YamlDotNet 18.1.2 for CVE-2026-142212 superseded it (D208): a new candidate is owed."));
+            Assert.That(State, Does.Contain("then superseded by YamlDotNet 18.1.2 (D208), which resolves the dependency scan's failure on CVE-2026-142212 since 2026-12-21;"));
+            Assert.That(PublicationTests.MovedIH("Repository: the validation baseline"), Does.Match(@"^- The \.NET validation baseline since §IG: [\d,]+ tests \([\d,]+ unit, 978 GUI, 1,081 web;[^\n]*1,045 release-policy cases and 118 documentation-policy tests"));
+            Assert.That(PublicationTests.MovedIH("§Changes on `master` since `v0.7.0`: the merges"), Does.Contain("PR #282's merge and its post-merge CI #651, which passed, are recorded in §IG; PR #283's merge is owed to the next record."));
             Assert.That(PublicationTests.MovedIG("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the second corrections' report): the readiness corrections' third pull request"));
             Assert.That(Regex.Matches(State, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
         }
@@ -226,16 +231,19 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRoutesAndLabels_NameRecordIG_AndTheNextFreeLabels()
         {
-            string Router = Context("README.md");
-            Assert.That(Router, Does.Contain("validation records §IH, §II and so on").And.Contain("decisions D209,").And.Contain("the index of D1 to D208 and")
-                .And.Contain("since §IG candidate #272, accepted (D207), and YamlDotNet 18.1.2, which supersedes it (D208); its evidence: records §HU, §HV, §HX to §IG |"));
+            // (the router's lines from §IG until §IH, moved unchanged to §IH; since §IH the next labels are §II and D210: V071Candidate274Tests)
+            Assert.That(PublicationTests.MovedIH("The router's maintenance: the next labels"), Does.Contain("validation records §IH, §II and so on").And.Contain("decisions D209,"));
+            Assert.That(PublicationTests.MovedIH("The authority map: decisions"), Does.Contain("the index of D1 to D208 and"));
+            Assert.That(PublicationTests.MovedIH("The authority map: `v0.7.1`"), Does.Contain("since §IG candidate #272, accepted (D207), and YamlDotNet 18.1.2, which supersedes it (D208); its evidence: records §HU, §HV, §HX to §IG |"));
+            Assert.That(Context("README.md"), Does.Contain("since §IG candidate #272, accepted (D207), and YamlDotNet 18.1.2, which supersedes it (D208); since §IH"));
             string Routing = Context("task-routing.md");
             Assert.That(Routing, Does.Contain("§IG (D208: YamlDotNet 18.1.2, CVE-2026-142212, `YamlRecursionAdvisoryTests`) |")
-                .And.Contain("§IG (PR #282's completion; the final readiness review, dry run #270, candidates #271 and #272, the maintainer's builds and tests, the acceptance, D207; YamlDotNet 18.1.2 for CVE-2026-142212, which supersedes #272, D208);"));
+                .And.Contain("§IG (PR #282's completion; the final readiness review, dry run #270, candidates #271 and #272, the maintainer's builds and tests, the acceptance, D207; YamlDotNet 18.1.2 for CVE-2026-142212, which supersedes #272, D208), §IH (PR #283's completion;"), "§IH follows it since §IH");
             string History = Context("history/README.md");
-            Assert.That(History, Does.Contain("A new record takes the next free label: §IH, §II and so on; D209;").And.Contain("§BA to §IG in `validation/`").And.Contain("| D1 to D208, R1 to R8 |")
+            // (the labels after §IG were §IH and D209 until §IH; since §IH §II and D210)
+            Assert.That(History, Does.Contain("A new record takes the next free label: §II, §IJ and so on; D210;").And.Contain("§BA to §IH in `validation/`").And.Contain("| D1 to D209, R1 to R8 |")
                 .And.Contain("Two new labels, D207 and D208; no rule, technical debt, open question or business-rule section."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IH or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §II or later"));
             Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IH\. "), Is.False, "§IH is free");
             Assert.That(PublicationTests.MovedIG("The router's maintenance: the next labels"), Does.Contain("decisions D207,").And.Contain("validation records §IG, §IH and so on"));
         }
