@@ -31,7 +31,7 @@ Only `CampertronWebTests` references `CampertronConsole` (it starts the console'
 
 ### CampertronLibrary (`CampertronLibrary/CampertronLibrary.csproj`)
 - `net11.0` [V]. Embeds `content/RecreationDotOrg.db.br` as an `EmbeddedResource` [V]. It is the Brotli-compressed `RecreationDotOrg.db` (26,616,039 bytes; 226,471,936 bytes extracted; SHA-256 of the DB `8712856097a91ee1…`), built from the RIDB export of 2026-11-10 with only the 6 used tables. It replaced `content/RecreationDotOrg.zip` (81,232,118 bytes, holding a 328,126,464-byte DB dated 2024-11-18).
-- Packages [V]: EF Core Sqlite 11.0.0 (brings Microsoft.Data.Sqlite 11.0.0, SQLitePCLRaw 3.0.5 and the native `SQLite` 3.53.4 package), FileProviders.Embedded 11.0.0, Newtonsoft.Json 13.0.3, YamlDotNet 16.3.0 (D31; EF Core Tools removed).
+- Packages [V]: EF Core Sqlite 11.0.0 (brings Microsoft.Data.Sqlite 11.0.0, SQLitePCLRaw 3.0.5 and the native `SQLite` 3.53.4 package), FileProviders.Embedded 11.0.0, Newtonsoft.Json 13.0.3, YamlDotNet 18.1.2 (D31; EF Core Tools removed; 16.3.0 until D208, CVE-2026-142212, record §IG).
 
 | Directory | Responsibility | Key symbols |
 |---|---|---|
