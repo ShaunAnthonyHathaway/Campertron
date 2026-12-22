@@ -9,7 +9,7 @@ The maintainer's decision of 2026-12-16 (D202), which answers open question #68.
 
 | Version | What | Its scope |
 |---|---|---|
-| `v0.7.1` | Shared notification infrastructure and Pushover | `v0.7.1-plan.md` (D202) |
+| `v0.7.1` | Shared notification infrastructure and Pushover | `v0.7.1-plan.md` (D202); **published** on 2026-12-22 (§IJ) |
 | `v0.8.0` | Installer and distribution foundations | D93, D169; §`v0.8.0` installer design: the update-check preference |
 | `v0.9.0` | Operational resilience | D103; `current-state.md` §Roadmap boundaries |
 | `v0.10.0` | Stabilization and formal 1.0 readiness | D103; `current-state.md` §Roadmap boundaries |
