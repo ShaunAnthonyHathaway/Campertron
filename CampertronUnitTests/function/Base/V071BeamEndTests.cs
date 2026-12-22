@@ -141,7 +141,7 @@ namespace CampertronUnitTests.function.Base
             string Now = PublicationTests.MovedID("The top: Last verified") + "\n" + PublicationTests.MovedID("Repository: the validation baseline");
             string Position = PublicationTests.MovedID("Roadmap position: authorized now, not authorized and what is next");
             Assert.That(Now, Does.Contain(" UTC (after TD-97's correction, the web UI's Beam page written from one look, §IC;"));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **TD-97 corrected: ").And.Contain("PR #279; §IC.\n"));
+            Assert.That(PublicationTests.ChangesSinceV070UntilIJ(), Does.Contain("- **TD-97 corrected: ").And.Contain("PR #279; §IC.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #278): TD-97's correction, the web UI's Beam page written from one look, its tests and its records (§IC), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -168,10 +168,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIC_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §II | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
-            Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IC (PR #278's completion; TD-97)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            // (until §IJ also "PR #278's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
+            Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IC (TD-97)"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 94,464 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

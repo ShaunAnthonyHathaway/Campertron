@@ -196,7 +196,7 @@ namespace CampertronUnitTests.function.Base
             string Now = PublicationTests.MovedIB("The top: Last verified") + "\n" + PublicationTests.MovedIB("Repository: `master`") + "\n" + PublicationTests.MovedIB("Repository: the validation baseline");
             string Position = PublicationTests.MovedIB("Roadmap position: authorized now, not authorized and what is next");
             Assert.That(Now, Does.Contain(" UTC (after `v0.7.1`'s PR 5, the notification settings in Export, Import and Beam, §IA;").And.Contain("by the settings package's format 2 (D205, §IA), unreleased too."));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 5: Export, Import and Beam carry the notification settings in the settings package's format 2 (D205;").And.Contain("are unchanged):** PR #277; §IA.\n"));
+            Assert.That(PublicationTests.ChangesSinceV070UntilIJ(), Does.Contain("- **`v0.7.1`'s PR 5: Export, Import and Beam carry the notification settings in the settings package's format 2 (D205;").And.Contain("are unchanged):** PR #277; §IA.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #276): `v0.7.1`'s PR 5, the portability of the notification settings in Export, Import and Beam, its tests and its records (D205, §IA), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -218,8 +218,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIA_D205AndSection55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("takes the next global number, §56,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on (in `history/validation/ih_v0.7.1.md`,").And.Contain("takes the next global number, §56,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             string Anchor = Regex.Replace(Heading55().ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§55](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");
             string[] Routes = Context("task-routing.md").Split('\n');

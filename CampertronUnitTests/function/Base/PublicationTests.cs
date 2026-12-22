@@ -289,6 +289,20 @@ namespace CampertronUnitTests.function.Base
         internal static string MovedIH(string Title) => Moved(RecordIH(), "§IH", Title);
         internal static string RecordII() => Record("ih_v0.7.1.md", "II");
         internal static string MovedII(string Title) => Moved(RecordII(), "§II", Title);
+        // PR #285's completion and v0.7.1's publication: the pre-tag dry run #275, the tag and Release run #276 at its attempt 6, verified (§IJ)
+        internal static string RecordIJ() => Record("ih_v0.7.1.md", "IJ");
+        internal static string MovedIJ(string Title) => Moved(RecordIJ(), "§IJ", Title);
+
+        // the current state's places §IJ rewrote at v0.7.1's publication, as they stood until it (fourteen blocks of current-state.md)
+        internal static string StateUntilIJ()
+        {
+            MatchCollection Blocks = Regex.Matches(RecordIJ(), @"\n- \*\*([^\n]*?); `\.\./\.\./current-state\.md`\*\*[^\n]*\n");
+            Assert.That(Blocks.Count, Is.EqualTo(14), "§IJ moved fourteen blocks of current-state.md");
+            return string.Join("\n", Blocks.Select(B => MovedIJ(B.Groups[1].Value)));
+        }
+
+        // §Changes on `master` since `v0.7.0` as it stood until §IJ, which moved it whole, its heading with it, at v0.7.1's publication
+        internal static string ChangesSinceV070UntilIJ() => Section("\n" + MovedIJ("§Changes on `master` since `v0.7.0`, whole"), "Changes on `master` since `v0.7.0`");
 
         // §Changes on `master` since `v0.6.0` as it stood until §HB, which moved it whole, its heading with it, at v0.6.1's publication
         internal static string ChangesSinceV060UntilHB() => Section("\n" + MovedHB("§Changes on `master` since `v0.6.0`"), "Changes on `master` since `v0.6.0`");
@@ -399,9 +413,11 @@ namespace CampertronUnitTests.function.Base
             string Ordered = Boundaries.TrimStart('\n').Split('\n')[0];
             Assert.That(Ordered, Does.StartWith("- The roadmap after `v0.2.0` (D76, 2026-11-22), as D169 (2026-12-05) orders it after `v0.4.0`, D184 (2026-12-08) places the Unraid milestone and D202 (2026-12-16) reconciles it after `v0.7.0`;"));
             Boundaries = Boundaries.Replace(Ordered, MovedHU("Roadmap boundaries: the order"));
-            // (since §HB it names v0.6.1 too, and since §HQ v0.7.0; the line as it was from §GO until §HB is in §HB, from §HB until §HQ in §HQ)
-            string Short = "  Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.7.0` (D79, D114, D76, D169, D180, D188, D195), each **PUBLISHED**, immutable and verified (§DE, §FM, §FY, §GG, §HB, §HQ). Former text: §GH, §GO, §HB, then §HQ.";
+            // (since §HB it names v0.6.1 too, since §HQ v0.7.0 and since §IJ v0.7.1; the line as it was from §GO until §HB is in §HB, from §HB
+            // until §HQ in §HQ, from §HQ until §IJ in §IJ)
+            string Short = "  Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.7.1` (D79, D114, D76, D169, D180, D188, D195, D202), each **PUBLISHED**, immutable and verified (§DE, §FM, §FY, §GG, §HB, §HQ, §IJ). Former text: §GH, §GO, §HB, §HQ, then §IJ.";
             Assert.That(Boundaries.Split('\n'), Has.Exactly(1).EqualTo(Short), "the completed items are one short line");
+            Assert.That(MovedIJ("Roadmap boundaries: done"), Is.EqualTo("  Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.7.0` (D79, D114, D76, D169, D180, D188, D195), each **PUBLISHED**, immutable and verified (§DE, §FM, §FY, §GG, §HB, §HQ). Former text: §GH, §GO, §HB, then §HQ."), "from §HQ until §IJ");
             Assert.That(MovedHQ("Roadmap boundaries: done"), Is.EqualTo("  Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.6.1` (D79, D114, D76, D169, D180, D188), each **PUBLISHED**, immutable and verified (§DE, §FM, §FY, §GG, §HB). Former text: §GH, §GO, then §HB."), "from §HB until §HQ");
             Assert.That(MovedHB("Roadmap boundaries: done"), Is.EqualTo("  Done: the campertron.com landing page after `v0.2.0`, live but not promoted (**COMPLETE**, §CA), and `v0.3.0` to `v0.6.0` (D79, D114, D76, D169, D180), each **PUBLISHED**, immutable and verified (§DE, §FM, §FY, §GG). Former text: §GH, then §GO."), "until §HB");
             // (since §HF the Unraid milestone is complete; its line and `v0.6.1`'s as they were until §HF are in §HF)
@@ -639,8 +655,8 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Row.Value, Does.Contain(Value), "the release index's row gives " + Value);
             }
-            // (until §HB the last; since §HB v0.6.1's follows it, and since §HQ v0.7.0's)
-            Assert.That(Index.TrimEnd().Split('\n').Where(L => L.StartsWith("| `v", StringComparison.Ordinal)).SkipLast(2).Last(), Is.EqualTo(Row.Value), "v0.6.0's row is the last but v0.6.1's and v0.7.0's");
+            // (until §HB the last; since §HB v0.6.1's follows it, since §HQ v0.7.0's and since §IJ v0.7.1's)
+            Assert.That(Index.TrimEnd().Split('\n').Where(L => L.StartsWith("| `v", StringComparison.Ordinal)).SkipLast(3).Last(), Is.EqualTo(Row.Value), "v0.6.0's row is the last but v0.6.1's, v0.7.0's and v0.7.1's");
             string Entry = ReleaseEntry();
             string Record_ = Record();
             foreach (string Value in new[] { TagObject, Commit, Tree, ReleaseId, RunId, Body, Image })
@@ -841,8 +857,10 @@ namespace CampertronUnitTests.function.Base
             // from §IF until §IG their third, the readiness documents, the notes' draft and the generated notes, moved to §IG: V071ReadinessTests;
             // from §IG until §IH YamlDotNet 18.1.2 with candidate #272's records, moved to §IH: V071Candidate272Tests;
             // from §IH until §II candidate #274's acceptance (D209) and its records, moved to §II: V071Candidate274Tests;
-            // since §II the curated notes (D210) and their records: V071CuratedNotesTests)
-            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-22 UTC for G6, after Microsoft 365 Copilot's review of G5's report): the curated notes' fragment `.github/release-notes/v0.7.1.md` (D210)").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
+            // from §II until §IJ the curated notes (D210) and their records, moved to §IJ: V071CuratedNotesTests;
+            // since §IJ the publication's records: V071PublicationTests)
+            Assert.That(Authorized.Value, Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-22 UTC for these records, after Microsoft 365 Copilot's review of the G8 and G9 report): these records alone (§IJ)").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
+            Assert.That(MovedIJ("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-22 UTC for G6, after Microsoft 365 Copilot's review of G5's report): the curated notes' fragment `.github/release-notes/v0.7.1.md` (D210)").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedII("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's instruction of 2026-12-22 UTC for G5, after Microsoft 365 Copilot's review of candidate #274,").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIH("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval of 2026-12-22 UTC, \"yes, open the YamlDotNet upgrade PR\", after the report on CVE-2026-142212;").And.Contain("their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             Assert.That(MovedIG("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the second corrections' report): the readiness corrections' third pull request: the readiness assessment, the release notes' draft and the candidate plan").And.Contain("its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
@@ -888,7 +906,8 @@ namespace CampertronUnitTests.function.Base
             // (until §HA, moved unchanged there; from §HA until §HB one dispatch authorized and the closed list shorter, moved unchanged to §HB)
             string NotAuthorized = DocumentationTests.Sentences(MovedHB("Roadmap position: authorized now, not authorized and next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal));
             Assert.That(DocumentationTests.Sentences(MovedIG("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the separate final release-readiness review, a further change of the settings transfer,").And.Contain("a candidate or any later gate, the curated notes' fragment,"));
-            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the pre-tag dry run (G7), the tag, a release, a publication, any dependency or product change,").And.Contain("the README's publication-time edits, a site change,"), "since §II");
+            Assert.That(DocumentationTests.Sentences(MovedIJ("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the pre-tag dry run (G7), the tag, a release, a publication, any dependency or product change,").And.Contain("the README's publication-time edits, a site change,"), "from §II until §IJ");
+            Assert.That(DocumentationTests.Sentences(Authorized.Value).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the README's or the site's edits or a deployment (G10), a rerun, another dispatch,").And.Contain("any product code").And.Contain("an announcement"), "since §IJ");
             Assert.That(DocumentationTests.Sentences(MovedII("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the curated notes' fragment (G6), the pre-tag dry run (G7), the tag, a release, a publication, any dependency or product change,"), "from §IH until §II");
             Assert.That(DocumentationTests.Sentences(MovedIH("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: a new candidate (its dispatch), the curated notes' fragment (G6), the pre-tag dry run (G7), the tag, a release, any other dependency or product change,"), "from §IG until §IH");
             Assert.That(DocumentationTests.Sentences(MovedIF("Roadmap position: authorized now, not authorized and what is next")).Single(S => S.StartsWith("Not authorized and not begun:", StringComparison.Ordinal)), Does.StartWith("Not authorized and not begun: the readiness corrections' third pull request, the separate final release-readiness review, `v0.7.1`'s release readiness, a further change of the settings transfer,"));
@@ -992,7 +1011,9 @@ namespace CampertronUnitTests.function.Base
             // (until §HB, moved unchanged there; since §HB `v0.6.1` beside them)
             Assert.That(MovedHB("Roadmap position: the published versions"), Does.Contain("`v0.5.0` (2026-12-06, §FY) and `v0.6.0` (2026-12-08, §GG) are published, and the campertron.com landing page (D76) is COMPLETE**"));
             Assert.That(MovedHQ("Roadmap position: the published versions"), Does.Contain("`v0.6.0` (2026-12-08, §GG) and `v0.6.1` (2026-12-12, §HB) are published, and the campertron.com landing page (D76) is COMPLETE**"), "from §HB until §HQ");
-            Assert.That(Position, Does.Contain("`v0.6.1` (2026-12-12, §HB) and `v0.7.0` (2026-12-15, §HQ) are published, and the campertron.com landing page (D76) is COMPLETE**")
+            // (from §HQ until §IJ "`v0.6.1` (2026-12-12, §HB) and `v0.7.0` (2026-12-15, §HQ) are published"; since §IJ `v0.7.1` too)
+            Assert.That(MovedIJ("Roadmap position: the published versions"), Does.Contain("`v0.6.1` (2026-12-12, §HB) and `v0.7.0` (2026-12-15, §HQ) are published, and the campertron.com landing page (D76) is COMPLETE**"));
+            Assert.That(Position, Does.Contain("`v0.7.0` (2026-12-15, §HQ) and `v0.7.1` (2026-12-22, §IJ) are published, and the campertron.com landing page (D76) is COMPLETE**")
                 .And.Not.Contain("Parity Sync is in work"));
             Assert.That(MovedGO("Roadmap position: `v0.6.0` is published"), Does.StartWith("- **`v0.6.0` is published** (2026-12-08, §GG; D180 to D186)").And.Contain("Release run #236 published release 474459389 at its attempt 2"));
             // (until §HB, which moved both sections at `v0.6.1`'s publication)
@@ -1808,7 +1829,8 @@ namespace CampertronUnitTests.function.Base
             // (since §GD the roadmap position pointed to the blockers' account, its former sentence in that record; since §GH that
             // bullet is in §GH, and the published versions' bullet points to it)
             Assert.That(MovedGH("Roadmap position: `v0.5.0`'s bullet"), Does.Contain("Release run #225 published release 471572897; its candidates and their acceptance: §Release blockers."));
-            Assert.That(Section(Current_, "Roadmap position"), Does.Contain("§GH, §HB, then §HQ (with `v0.4.0`'s and `v0.5.0`'s own bullets)").And.Contain("`v0.5.0` (2026-12-06, §FY)"));
+            Assert.That(Section(Current_, "Roadmap position"), Does.Contain("§GH, §HB, §HQ, then §IJ (with `v0.4.0`'s and `v0.5.0`'s own bullets)").And.Contain("`v0.5.0` (2026-12-06, §FY)"));
+            Assert.That(MovedIJ("Roadmap position: the published versions"), Does.Contain("§GH, §HB, then §HQ (with `v0.4.0`'s and `v0.5.0`'s own bullets)"), "from §HQ until §IJ");
             Assert.That(MovedHQ("Roadmap position: the published versions"), Does.Contain("§GH, then §HB (with `v0.4.0`'s and `v0.5.0`'s own bullets)"), "from §HB until §HQ");
             Assert.That(MovedHB("Roadmap position: the published versions"), Does.Contain("then §GH (with `v0.4.0`'s and `v0.5.0`'s own bullets)"), "until §HB");
             Assert.That(Moved("Release blockers"), Does.Contain("Candidates #217 and #219 each failed the maintainer's personal test and are rejected (D177, D178), and Release dry run #221 failed and is no candidate (§FW)")

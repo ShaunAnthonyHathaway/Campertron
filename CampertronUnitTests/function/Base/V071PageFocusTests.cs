@@ -130,7 +130,7 @@ namespace CampertronUnitTests.function.Base
             string Now = PublicationTests.MovedHX("The top: Last verified") + "\n" + PublicationTests.MovedHX("Repository: `master`") + "\n" + PublicationTests.MovedHX("Repository: the validation baseline");
             string Position = PublicationTests.MovedHX("Roadmap position: authorized now, not authorized and what is next");
             Assert.That(Now, Does.Contain("Last verified: 2026-12-16 UTC (after a web test's race corrected, TD-95, §HW;").And.Contain("which changes nothing a user can see. After it a web test's correction (TD-95, §HW)."));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **A web test's race, which failed post-merge CI #626, corrected: TD-95 (a test alone, no product code):** PR #273; §HW.\n"));
+            Assert.That(PublicationTests.ChangesSinceV070UntilIJ(), Does.Contain("- **A web test's race, which failed post-merge CI #626, corrected: TD-95 (a test alone, no product code):** PR #273; §HW.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-16 UTC, after Microsoft 365 Copilot's review and acceptance of PR 2): the correction of the web test's race that failed post-merge CI #626 (TD-95, a test alone), its regression test and its records (§HW), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -150,10 +150,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHWAndTD95_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Testing |", StringComparison.Ordinal)), Does.Contain("§HW (TD-95, a web test's scroll before the page's focus)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§HW holds five blocks of the current state and two of the router");
             Assert.That(PublicationTests.MovedHW("The router's maintenance: the next labels"), Does.Contain("validation records §HW, §HX and so on (in `history/validation/hq_v0.7.0.md`,"));
