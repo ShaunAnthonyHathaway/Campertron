@@ -211,7 +211,7 @@ namespace CampertronLibrary.function.Base
             return Events;
         }
 
-        //YamlDotNet 16.3.0's scanner throws InvalidOperationException for some malformed text (an unclosed flow list
+        //YamlDotNet's scanner (16.3.0, and still 18.1.2) throws InvalidOperationException for some malformed text (an unclosed flow list
         //followed by another line); its deserializer reported it as a YamlException ("Exception during deserialization")
         //at the current event, and so does this scan, so the loaders' messages and exception types stay as they were
         private static bool MoveNext(Parser Reader, List<ParsingEvent> Events)
