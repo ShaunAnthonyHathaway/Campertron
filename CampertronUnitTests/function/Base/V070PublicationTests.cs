@@ -180,13 +180,16 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Assets.Single(A => A[1] == "`SHA256SUMS.txt`").Skip(2), Is.EqualTo(new[] { "1,670", "`e77da441e62c9a032c95e534b287db5962ab2e6d2bd8e75f98e7bd5aad83600a`" }));
             Assert.That(Paragraph("**The attestations** [V]"), Does.Contain("passed for 17 of 17 files").And.Contain("for the image's three tags").And.Contain("each naming `refs/tags/v0.7.0`, `d3a5d87` and run " + RunId + ", attempt 4"));
             // the current state, the release index, the release history, the readiness and the plan's gates agree with it
-            string Latest = Part(Current(), "Latest release");
+            // (the section as it stood from §HQ until §IJ, which moved it when `v0.7.1` was published; since §IJ `v0.7.1` is Latest: V071PublicationTests)
+            string Latest = PublicationTests.MovedIJ("Latest release: `v0.7.0`");
+            Assert.That(Part(Current(), "Latest release"), Does.Contain("- **`v0.7.1`, Latest and immutable:**").And.Contain("`v0.7.0` is release " + ReleaseId + " (tag object `e92cb024…` on `d3a5d87`, body `667ff33d…`, §HQ)").And.Not.Contain("`v0.7.0`, Latest"));
             foreach (string Value in new[] { "- **`v0.7.0`, Latest and immutable:** the ninth stable version, published 2026-12-15 19:19:04 UTC", "object `" + TagObject + "`", "on commit `" + Commit + "` (tree `" + Tree + "`)",
                 "Release run #255 (" + RunId + ") published it at its attempt 4, all 30 jobs", "GitHub release " + ReleaseId + ": immutable, Latest, not a draft, `prerelease: false`; 17 assets", "body 11,814 bytes, SHA-256 `" + Body + "`", "`0.7.0`, `0.7` and `latest` at `" + Image + "` (D59)" })
             {
                 Assert.That(Latest, Does.Contain(Value), Value);
             }
-            Assert.That(Part(Context("history/README.md"), "Release index").TrimEnd().Split('\n').Last(L => L.StartsWith("| `v", StringComparison.Ordinal)),
+            // (the index's last row until §IJ; since §IJ `v0.7.1`'s follows it)
+            Assert.That(Part(Context("history/README.md"), "Release index").TrimEnd().Split('\n').Where(L => L.StartsWith("| `v", StringComparison.Ordinal)).SkipLast(1).Last(),
                 Is.EqualTo("| `v0.7.0` | 2026-12-15 19:19:04 | `e92cb024` → `d3a5d87` | " + RunId + " | " + ReleaseId + " | §HQ |"));
             string Entry = Context("history/releases.md")[Context("history/releases.md").IndexOf("\n**`v0.7.0`, published 2026-12-15 19:19:04 UTC** [V]\n", StringComparison.Ordinal)..];
             string Publication = Part(Context("v0.7.0-readiness.md"), "The publication");
@@ -205,7 +208,8 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("No other tag moved or went: `0.6.1` and `0.6` at `sha256:61f32d4afc3219bc905baef44dc281a03917ba872637655d2c87f8544274fff8`, `0.6.0` at `sha256:5d5dcad211729a990763395a4be3d97fdff3de055fdc3cdf02de4da255e94b58`"));
             Assert.That(Part(Context("release-process.md"), "Versions, candidates and publication"), Does.Contain("- [V] `v0.7.0` (Release run #255, at its attempt 4) created `0.7.0` and `0.7` and moved `latest` forward from `0.6.1`'s image, while `0.6.1`, `0.6` and the older tags stayed, all read back anonymously (§HQ)."));
             Assert.That(Paragraph("**`v0.6.1` and the rest, unchanged** [V]"), Does.Contain("`v0.6.1` (release 479468453, tag object `6376b3cb…` on `72b4f3d`, 17 assets, body `f924961cd31d716e5c082fa614b7e86be909957a65e32c1ba85a2a36bee5361b`) changed only in no longer being Latest."));
-            Assert.That(Part(Current(), "Latest release"), Does.Contain("`0.6.1` and `0.6` unchanged at `sha256:61f32d4a…`").And.Contain("`v0.6.1` is release 479468453 (tag object `6376b3cb…` on `72b4f3d`, body `f924961c…`, §HB)")
+            // (the section as it stood from §HQ until §IJ, moved unchanged to §IJ; since §IJ `0.7.0` stays at its image: V071PublicationTests)
+            Assert.That(PublicationTests.MovedIJ("Latest release: `v0.7.0`"), Does.Contain("`0.6.1` and `0.6` unchanged at `sha256:61f32d4a…`").And.Contain("`v0.6.1` is release 479468453 (tag object `6376b3cb…` on `72b4f3d`, body `f924961c…`, §HB)")
                 .And.Contain("`v0.7.0` is final, like `v0.1.x` to `v0.6.1`: its tag, release, body, assets, attestations and GHCR tag `0.7.0` are never changed, and a fix is a new version."));
         }
 
@@ -218,7 +222,7 @@ namespace CampertronUnitTests.function.Base
             string Position = Part(Now, "Roadmap position");
             // (as the current state said it from §HQ until §HR, which moved each line it rewrote; V070StandInCountTests reads it since)
             Assert.That(PublicationTests.MovedHR("The top: Last verified") + PublicationTests.MovedHR("Repository: `master`"), Does.Contain("Last verified: 2026-12-15 UTC (after `v0.7.0`'s publication, §HQ;").And.Contain("- `master` is `v0.7.0`'s source commit `d3a5d87` (tree `6b2ce4db…`; PR #266's merge) plus its publication's records (§HQ)"));
-            Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.0`'s publication records:** PR #267; §HQ.\n"));
+            Assert.That(PublicationTests.ChangesSinceV070UntilIJ(), Does.Contain("- **`v0.7.0`'s publication records:** PR #267; §HQ.\n"));
             Assert.That(PublicationTests.MovedHR("§Changes on `master` since `v0.7.0`: the merges"), Does.Contain("PR #266's merge is recorded in §HQ; PR #267's is owed to the next record."));
             Assert.That(Part(Now, "Changes on `master` since `v0.6.1`"), Is.EqualTo("\nUntil `v0.7.0`'s publication: this section's list moved unchanged to `history/validation/hq_v0.7.0.md` §HQ on 2026-12-15.\n"));
             Assert.That(Position, Does.Contain("- **`v0.7.0`, the desktop-managed web interface, is published** (2026-12-15, D195 to D201, §HQ; `v0.7.0-plan.md`)").And.Contain("Its six pull requests, A to F (PR #257 to PR #262, §HG to §HL), are complete.").And.Contain("**Its gates G1 to G10 are done**"));
@@ -297,15 +301,17 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordHQ_AndTheNextFreeLabels()
         {
             Assert.That(Context("README.md"), Does.Contain("| `v0.7.0`, the desktop-managed web interface (D195; published): the decisions M1 to M7").And.Contain("its pre-tag dry run, its tag and its publication (§HQ); its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) |")
-                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed its size recommendation;"));
+                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed its size recommendation;"));
             string Table = Context("task-routing.md");
-            Assert.That(Table, Does.Contain("§HO (the notes, D201), §HQ (dry run #254, the tag, the publication);").And.Contain("the last release's record (§HQ for `v0.7.0`, with §HN, §HO and `v0.7.0-readiness.md`; §HB for `v0.6.1`;")
-                .And.Contain("§HB (`v0.6.1`), §HQ (`v0.7.0`); history/releases").And.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) |"));
+            // (from §HQ until §IJ the release operation's route named `v0.7.0`'s documents and records §HM to §HQ, §HQ the last release's record,
+            // and the release verification's route ended with §HQ; since §IJ they are the earlier ones, §IJ the last: V071PublicationTests)
+            Assert.That(Table, Does.Contain("the earlier ones (`v0.7.0-`, `v0.6.1-`, `v0.6.0-` and `v0.4.0-candidate-testing.md` and their `-readiness.md`; records §HM to §HQ, §GT to §HB)").And.Contain("; §HQ for `v0.7.0`; §HB for `v0.6.1`;")
+                .And.Contain("§HB (`v0.6.1`), §HQ (`v0.7.0`), §IJ (`v0.7.1`); history/releases").And.Contain("| `v0.7.0`: the desktop-managed web interface (D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) |"));
             string History = Context("history/README.md");
-            Assert.That(History, Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56.")
+            Assert.That(History, Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56.")
                 .And.Contain("| §HI to §HP | `validation/hi_v0.7.0.md` (§Validation record index) |").And.Contain("| §HQ to §HZ | `validation/hq_v0.7.0.md` (§Validation record index) |")
                 .And.Contain("starts a new file, `validation/hq_v0.7.0.md`, named for the version it closes; §HI to §HP stay in `hi_v0.7.0.md`."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"));
         }
 
         [Test]
@@ -325,7 +331,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.StateUntilHQ(), Does.Contain("Last verified: 2026-12-15 UTC (after the routing table's move, §HP;").And.Contain("- **`v0.6.1`, Latest and immutable:**")
                 .And.Contain("then the pre-tag dry run (G7, one manual dispatch on this pull request's merge:"));
             Assert.That(PublicationTests.ChangesSinceV061UntilHQ(), Does.Contain("- **`v0.6.1`'s publication records:** PR #252; §HB.\n").And.Contain("PR #266; §HP.\n").And.Contain("\nREADME and site (D87): since §HC the README names the published `v0.6.1`"));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("\nKept: unpromoted until the public announcement"), "kept in the current state");
+            Assert.That(Part(Current(), "Changes on `master` since `v0.7.1`"), Does.Contain("\nKept: unpromoted until the public announcement"), "kept in the current state (since §IJ in its list since `v0.7.1`)");
             Assert.That(PublicationTests.MovedHQ("The router's maintenance: the next labels"), Does.Contain("validation records §HQ, §HR and so on (in `history/validation/hi_v0.7.0.md`,"));
         }
     }

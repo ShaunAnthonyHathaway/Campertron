@@ -257,7 +257,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("the scope, the risks; its readiness, the notes' draft and the candidate plan (§HM); candidate #253, accepted (D200, §HN); its curated notes (D201, §HO); its pre-tag dry run, its tag and its publication (§HQ); its evidence: records §HG to §HQ (PR B to PR F: D196 to D199)")
                 .And.Contain("§Product rules; ER-54; then each area's route (web mode, GUI work, the monitoring) | records §HG to §HQ")
                 .And.Contain("§EL (D140, TD-71: the handler's one identity); decisions D79 to D86, D92, D140, D196;")
-                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed")
+                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed")
                 .And.Contain("engineering rules ER-56 (add its line"));
             // (the two rows as PR B wrote them; since §HI they name §HI and D197 too, and §HI keeps the rows they replaced)
             Assert.That(PublicationTests.MovedHI("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG, §HH (PR B, D196) | `v0.7.0-plan.md` |"));
@@ -266,10 +266,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHK("The router's route: `v0.7.0`"), Does.Contain("§Product rules; ER-54; then each area's route (web mode, GUI work, the monitoring) | records §HG to §HJ"));
             Assert.That(PublicationTests.MovedHI("The router's route: `v0.7.0`"), Does.Contain("| records §HG, §HH; decisions D62, D76, D81, D83, D115, D144, D195, D196;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56;")
+            Assert.That(History, Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56;")
                 .And.Contain("| D1 to D210, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
                 .And.Contain("§HH (PR #257's completion, and `v0.7.0`'s PR B, the hosted web infrastructure, D196, 2026-12-13) follows §HG; the file stays under its size recommendation; new label: ER-54."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
         }

@@ -188,7 +188,7 @@ namespace CampertronUnitTests.function.Base
             string Now = PublicationTests.MovedIA("The top: Last verified") + "\n" + PublicationTests.MovedIA("Repository: `master`") + "\n" + PublicationTests.MovedIA("Repository: the validation baseline");
             string Position = PublicationTests.MovedIA("Roadmap position: authorized now, not authorized and what is next");
             Assert.That(Now, Does.Contain(" UTC (after `v0.7.1`'s PR 4, Pushover, `outputTo: Notifications` and email's switch in the interfaces, §HZ;").And.Contain("unreleased too; no settings package carries them before PR 5."));
-            Assert.That(Part(Current(), "Changes on `master` since `v0.7.0`"), Does.Contain("- **`v0.7.1`'s PR 4: Pushover's settings and test, ").And.Contain("what email, ntfy, the older outputs and the monitoring do is unchanged):** PR #276; §HZ.\n"));
+            Assert.That(PublicationTests.ChangesSinceV070UntilIJ(), Does.Contain("- **`v0.7.1`'s PR 4: Pushover's settings and test, ").And.Contain("what email, ntfy, the older outputs and the monitoring do is unchanged):** PR #276; §HZ.\n"));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's approval, by the instruction of 2026-12-17 UTC, after Microsoft 365 Copilot's review and acceptance of PR #275): `v0.7.1`'s PR 4, the notification settings and test sends of the interactive console, the desktop GUI and the web UI for Pushover, `outputTo: Notifications` and email's switch, its tests and its records (D204, §HZ), its pull request and its merge; then stop for Microsoft 365 Copilot's review."));
             string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
@@ -210,8 +210,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHZ_D204AndSection54_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on").And.Contain("takes the next global number, §56,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on").And.Contain("takes the next global number, §56,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             string Heading = Context("business-rules-settings.md").Split('\n').Single(L => L.StartsWith("## 54. ", StringComparison.Ordinal))[3..];
             string Anchor = Regex.Replace(Heading.ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§54](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");

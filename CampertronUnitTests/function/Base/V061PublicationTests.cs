@@ -175,7 +175,9 @@ namespace CampertronUnitTests.function.Base
             // the current state, the history index and the release history give the same identity
             // (the current state until §HQ, which moved the section when `v0.7.0` was published; since §HQ `v0.6.1` keeps its identity in one line)
             string Latest = PublicationTests.MovedHQ("Latest release: `v0.6.1`");
-            Assert.That(Part(Current(), "Latest release"), Does.Contain("`v0.6.1` is release " + ReleaseId + " (tag object `6376b3cb…` on `72b4f3d`, body `f924961c…`, §HB)").And.Not.Contain("`v0.6.1`, Latest"));
+            // (from §HQ until §IJ, which moved the section when `v0.7.1` was published; since §IJ `v0.7.0` keeps its identity in one line)
+            Assert.That(PublicationTests.MovedIJ("Latest release: `v0.7.0`"), Does.Contain("`v0.6.1` is release " + ReleaseId + " (tag object `6376b3cb…` on `72b4f3d`, body `f924961c…`, §HB)"));
+            Assert.That(Part(Current(), "Latest release"), Does.Not.Contain("`v0.6.1`, Latest"));
             foreach (string Value in new[] { "- **`v0.6.1`, Latest and immutable:**", TagObject, Commit, Tree, "Release run #247 (" + RunId + ") published it at its attempt 1, all 30 jobs",
                 "GitHub release " + ReleaseId + ": immutable, Latest, not a draft, `prerelease: false`; 17 assets (16 archives and `SHA256SUMS.txt`), each with its attestation", Body,
                 "`0.6.1`, `0.6` and `latest` at `" + Image + "` (D59)" })
@@ -184,8 +186,8 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Latest, Does.Contain("`v0.6.0` is release 474459389 (tag object `977474d1…` on `6384b21`, body `ae86ecf4…`, §GG)").And.Not.Contain("`v0.6.0`, Latest"));
             string Index = Part(Read("docs", "ai-context", "history", "README.md"), "Release index");
-            // (the last until §HQ, whose row of `v0.7.0` follows it)
-            Assert.That(Index.TrimEnd().Split('\n').Where(L => L.StartsWith("| `v", StringComparison.Ordinal)).SkipLast(1).Last(), Is.EqualTo("| `v0.6.1` | 2026-12-12 12:48:22 | `6376b3cb` → `72b4f3d` | " + RunId + " | " + ReleaseId + " | §HB |"));
+            // (the last until §HQ, whose row of `v0.7.0` follows it, and since §IJ `v0.7.1`'s)
+            Assert.That(Index.TrimEnd().Split('\n').Where(L => L.StartsWith("| `v", StringComparison.Ordinal)).SkipLast(2).Last(), Is.EqualTo("| `v0.6.1` | 2026-12-12 12:48:22 | `6376b3cb` → `72b4f3d` | " + RunId + " | " + ReleaseId + " | §HB |"));
             Assert.That(Read("docs", "ai-context", "history", "releases.md"), Does.Contain("**`v0.6.1`, published 2026-12-12 12:48:22 UTC** [V]").And.Contain("object `" + TagObject + "` (\"Campertron 0.6.1\"), pointing to commit `" + Commit + "`"));
         }
 
@@ -314,17 +316,19 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHO("The router's route: `v0.6.1`"), Does.Contain("TD-89; candidate #245; TD-90; published) |")
                 .And.Contain("| records §GM to §HB (each named in `v0.6.1-plan.md` §Where it stands); decisions D148, D150, D151, D154, D184, D187 to D193;"));
             Assert.That(Router, Does.Contain("(D188 to D193; published; this row's former text: record §HO)")
-                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IJ, §IK and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed its size recommendation;"));
+                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed its size recommendation;"));
             // (from §HB until §HM the release operation's route named `v0.6.1`'s records, moved unchanged to §HM; since §HM they are its earlier ones)
             Assert.That(PublicationTests.MovedHM("The router's routes: release notes and release operation"), Does.Contain("§HA (D193), §HB (the pre-tag dry run #246, the tag and the publication);"));
-            Assert.That(Router, Does.Contain("the earlier ones (`v0.6.1-candidate-testing.md`, `v0.6.0-` and `v0.4.0-candidate-testing.md` and their `-readiness.md`; `v0.6.1`'s records §GT to §HB)"));
+            // (from §HM until §IJ "the earlier ones (`v0.6.1-candidate-testing.md`, `v0.6.0-` and `v0.4.0-candidate-testing.md` and their `-readiness.md`;
+            // `v0.6.1`'s records §GT to §HB)"; since §IJ `v0.7.0`'s are earlier ones too)
+            Assert.That(Router, Does.Contain("the earlier ones (`v0.7.0-`, `v0.6.1-`, `v0.6.0-` and `v0.4.0-candidate-testing.md` and their `-readiness.md`; records §HM to §HQ, §GT to §HB)"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (§HB's file held §HB and the records after it until §HI started `hi_v0.7.0.md`; since §HI its row ends at §HH)
-            Assert.That(History, Does.Contain("§BA to §II in `validation/`").And.Contain("A new record takes the next free label: §IJ, §IK and so on; D211; R9; TD-101;")
+            Assert.That(History, Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101;")
                 .And.Contain("| §GU to §HA | `validation/gu_v0.6.1.md` (§Validation record index) | historical |").And.Contain("| §HB to §HH | `validation/hb_v0.6.1.md` (§Validation record index) | historical |")
                 .And.Contain("| §HB, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("so §HB (PR #251's completion, and `v0.6.1`'s pre-tag dry run #246, tag, publication and the records after it, 2026-12-12) starts a new file, `validation/hb_v0.6.1.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IJ or later"), "since §HE; from §HC until §HD §HD, from §HD until §HE §HE");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"), "since §HE; from §HC until §HD §HD, from §HD until §HE §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D211").And.Not.Contain("| D211 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
