@@ -309,10 +309,13 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("It authorizes nothing, and at its writing no candidate of `v0.7.1` existed and no item of it was run;"));
             List<string[]> Gates = Rows(Part(Text, "The gates, in order"), @"G\d{1,2}");
             Assert.That(Gates.Select(R => R[0]), Is.EqualTo(Enumerable.Range(1, 10).Select(N => "G" + N)));
-            Assert.That(Gates.Select(R => R[2]), Is.All.Matches<string>(S => Regex.IsMatch(S, "^not (begun|approved|run|done)$")), "no gate done or approved");
+            // (until §IG every gate "not begun", "not approved", "not run" or "not done", and every check "not run"; since §IG G1 done,
+            // G2 to G5 done for candidate #272 and owed for a new one, which D208 makes needed, G6 on: V071Candidate272Tests)
+            Assert.That(Gates.Skip(6).Select(R => R[2]), Is.All.Matches<string>(S => Regex.IsMatch(S, "^not (begun|approved|run|done)$")), "no gate after G6 done or approved");
+            Assert.That(Gates[1][2], Does.StartWith("**next, for a new candidate on D208's merge; not approved**"));
             List<string[]> Checks = Rows(Part(Text, "Automated candidate validation"), @"YW\d{2}");
             Assert.That(Checks.Select(R => R[0]), Is.EqualTo(Numbered("YW", 11)));
-            Assert.That(Checks.Select(R => R[2]), Is.All.EqualTo("not run"));
+            Assert.That(Checks.Select(R => R[2]), Is.All.EqualTo("passed for candidate #272, superseded (record §IG); not run for the new candidate"));
             string Create = Part(Text, "Creating the candidate");
             Assert.That(Create, Does.Contain("Done only after G2's approval").And.Contain("`gh workflow run release.yml --ref master` (the workflow has no inputs; `workflow_dispatch: {}`)")
                 .And.Contain("Expected: 30 jobs, 28 a success and the two publication jobs (`Publish image to GHCR`, `Create GitHub release`) skipped, at attempt 1.")
@@ -337,7 +340,9 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheCurrentState_AuthorizesTheThirdCorrectionAlone_AndNoCandidate()
         {
-            string State = Current();
+            // (the current state as §IF wrote it, until §IG, which moved these lines unchanged; since §IG V071Candidate272Tests)
+            string State = string.Join("\n", new[] { "Repository: the validation baseline", "§Changes on `master` since `v0.7.0`: the merges", "Roadmap position: `v0.7.1`, after its six pull requests",
+                "Roadmap position: authorized now, not authorized and what is next", "Roadmap boundaries: `v0.7.1`" }.Select(PublicationTests.MovedIG));
             Assert.That(State, Does.Contain("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the second corrections' report): the readiness corrections' third pull request: the readiness assessment,")
                 .And.Contain("its pull request and its merge; then stop for Microsoft 365 Copilot's review.")
                 .And.Contain("  Not authorized and not begun: the separate final release-readiness review,")
@@ -348,20 +353,22 @@ namespace CampertronUnitTests.function.Base
             Assert.That(State, Does.Match(@"- The \.NET validation baseline since §IF: [\d,]+ tests \([\d,]+ unit, 978 GUI, 1,081 web;[^\n]*1,045 release-policy cases and 118 documentation-policy tests"));
             Assert.That(State, Does.Contain("PR #281's merge and its post-merge CI #649, which passed, are recorded in §IF;"));
             Assert.That(PublicationTests.MovedIF("Roadmap position: authorized now, not authorized and what is next"), Does.StartWith("- Authorized now (the maintainer's approval, by the instruction of 2026-12-18 UTC, after the review of the first corrections' report): the readiness corrections' second pull request,"));
-            Assert.That(Context("v0.7.1-plan.md"), Does.Contain("- **Not made:** the separate final release-readiness review, a candidate and every later gate (`v0.7.1-candidate-testing.md`)."));
-            Assert.That(Regex.Matches(State, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
+            // (the plan said "Not made: the separate final release-readiness review, a candidate and every later gate" until §IG; since §IG a new candidate is owed)
+            Assert.That(Context("v0.7.1-plan.md"), Does.Contain("- **Not made:** a new candidate, the curated notes' fragment, the pre-tag dry run, the tag and the publication, and every later gate (`v0.7.1-candidate-testing.md`)."));
+            Assert.That(Regex.Matches(Current(), V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty);
         }
 
         [Test]
         public void TheRoutesAndLabels_NameRecordIF_TheNewDocuments_AndTheNextFreeLabels()
         {
             string Router = Context("README.md");
-            Assert.That(Router, Does.Contain("validation records §IG, §IH and so on").And.Contain("its evidence: records §HU, §HV, §HX to §IF | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan) |"));
+            // (§IF named §IG next, and its own record last; since §IG the next is §IH: V071Candidate272Tests)
+            Assert.That(Router, Does.Contain("validation records §IH, §II and so on").And.Contain("its evidence: records §HU, §HV, §HX to §IG | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan) |"));
             Assert.That(Context("task-routing.md"), Does.Contain("| `v0.7.1`'s readiness, its candidate and its release notes (since §IF; each gate with its own approval) |")
                 .And.Contain("`v0.7.1-release-notes-draft.md` (`v0.7.1`'s proposed fragment, a draft, §IF;"));
-            Assert.That(Context("history/README.md"), Does.Contain("A new record takes the next free label: §IG, §IH and so on;").And.Contain("§BA to §IF in `validation/`"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IG or later"));
-            Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IG\. "), Is.False, "§IG is free");
+            Assert.That(Context("history/README.md"), Does.Contain("A new record takes the next free label: §IH, §II and so on;").And.Contain("§BA to §IG in `validation/`"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IH or later"));
+            Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IH\. "), Is.False, "§IH is free (§IG was until §IG)");
             Assert.That(PublicationTests.MovedIF("The router's maintenance: the next labels"), Does.Contain("validation records §IF, §IG and so on"));
         }
     }

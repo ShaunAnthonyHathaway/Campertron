@@ -263,15 +263,15 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGZ("The router's task routing: `v0.6.1`"), Does.Contain("TD-89; candidate #245; TD-90) |").And.Contain("| records §GM to §GY (each named"));
             Assert.That(PublicationTests.MovedGZ("The router's maintenance: the next labels"), Does.Contain("validation records §GZ, §HA and so on"));
             Assert.That(Router, Does.Contain("(TD-01 to TD-100;").And.Contain("§GW (TD-89, a killed browser's NetLog), §GY (TD-90, a Beam test's timing), §HR (TD-93, a GUI test's stand-in server), §HW (TD-95, a web test's scroll before the page's focus) |")
-                .And.Contain("New records take the next free label: decisions D207, technical debt TD-101, open questions #69, validation records §IG, §IH and so on"));
+                .And.Contain("New records take the next free label: decisions D209, technical debt TD-101, open questions #69, validation records §IH, §II and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IF in `validation/`").And.Contain("TD-01 to TD-100; open questions #1 to #68;").And.Contain("A new record takes the next free label: §IG, §IH and so on; D207; R9; TD-101;")
+            Assert.That(History, Does.Contain("§BA to §IG in `validation/`").And.Contain("TD-01 to TD-100; open questions #1 to #68;").And.Contain("A new record takes the next free label: §IH, §II and so on; D209; R9; TD-101;")
                 .And.Contain("| §GY, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("and §GY (TD-90's correction, with PR #248's completion and its post-merge CI #576, 2026-12-12) follows §GX"));
             // (until §GZ no record after §GY; since §GZ its record follows, V061Td90ResolvedTests)
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GZ. TD-90 resolved").And.Not.Contain("\n### HB."));
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D207").And.Not.Contain("| D207 |"), "the correction takes no decision");
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IG or later"));
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D209").And.Not.Contain("| D209 |"), "the correction takes no decision");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IH or later"));
         }
 
         // ---- the core ----

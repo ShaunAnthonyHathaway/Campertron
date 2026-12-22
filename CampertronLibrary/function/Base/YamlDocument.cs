@@ -299,7 +299,7 @@ namespace CampertronLibrary.function.Base
             }
             catch (InvalidOperationException)
             {
-                // YamlDotNet 16.3.0's scanner throws this for some malformed text (an unclosed flow list followed by
+                // YamlDotNet's scanner (16.3.0, and still 18.1.2) throws this for some malformed text (an unclosed flow list followed by
                 // another line) instead of a YamlException; refused the same way (D41)
                 Mark Last = D.Events.Count > 0 ? D.Events[^1].Start : Mark.Empty;
                 throw Refuse(YamlDocumentCode.Malformed, null, (int)Last.Line, (int)Last.Column, "The document is not valid YAML.");

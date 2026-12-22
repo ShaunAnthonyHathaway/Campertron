@@ -132,7 +132,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheScannersInvalidOperation_IsAYamlErrorForTheLoader_AndARefusalForTheEditor()
         {
-            // YamlDotNet 16.3.0 throws InvalidOperationException for an unclosed flow list followed by another line
+            // YamlDotNet (16.3.0, and still 18.1.2) throws InvalidOperationException for an unclosed flow list followed by another line
             const string Text = "outputTo: [Console\nrefreshRidbDataDayInterval: 30\n";
             Assert.That(() => Yaml.LoadSettingsText<GeneralConfig>(Text), Throws.TypeOf<YamlDotNet.Core.YamlException>());
             Assert.That(EditorRefuses(Text, YamlDocumentCode.Malformed), Is.True, "the editor refuses it instead of throwing");
