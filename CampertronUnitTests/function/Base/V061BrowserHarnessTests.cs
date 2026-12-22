@@ -273,12 +273,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedGX("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D193, technical debt TD-90, open questions #68, validation records §GX, §GY and so on"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (until §GX: §BA to §GW and the next free label §GX)
-            Assert.That(History, Does.Contain("§BA to §IF in `validation/`").And.Contain("TD-01 to TD-100; open questions").And.Contain("A new record takes the next free label: §IG, §IH and so on; D207; R9; TD-101;")
+            Assert.That(History, Does.Contain("§BA to §IG in `validation/`").And.Contain("TD-01 to TD-100; open questions").And.Contain("A new record takes the next free label: §IH, §II and so on; D209; R9; TD-101;")
                 .And.Contain("| TD-01 to TD-100 | the index and the open items")
                 .And.Contain("| §GW, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-11 UTC at its end")
                 .And.Contain("and §GW (TD-89's correction, with PR #246's completion and Release dry run #244, 2026-12-11) follows §GV"));
             Assert.That(Read("docs", "ai-context", "history", "validation", "gu_v0.6.1.md"), Does.Contain("\n### GX."), "since §GX the next record follows §GW");
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D207").And.Not.Contain("| D207 |"), "the correction takes no decision");
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("A new decision takes the next free ID, D209").And.Not.Contain("| D209 |"), "the correction takes no decision");
             Assert.That(Read("docs", "ai-context", "engineering-rules.md"), Does.Contain("  Since TD-89 (§GW) a log cut in its end, after the events' `]`"));
             Assert.That(Read("docs", "ai-context", "build-and-test.md"), Does.Contain("Since TD-89 a change of `ChromeNetLog`'s reading of a cut log also gets the controls TB01 to TB07"));
         }

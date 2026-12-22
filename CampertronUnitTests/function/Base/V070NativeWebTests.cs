@@ -161,7 +161,7 @@ namespace CampertronUnitTests.function.Base
         public void D199_IsIndexedAndRecorded_AfterD198_AndD195sStatusNamesIt()
         {
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D206 and").And.Contain("A new decision takes the next free ID, D207").And.Not.Contain("| D207 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D208 and").And.Contain("A new decision takes the next free ID, D209").And.Not.Contain("| D209 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D199 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("[D199](history/decision-log-d181.md#d199)").And.Contain("| 2026-12-14 | current | — | ER-28, ER-54; `release-process.md` §Release workflow; business-rules-gui §52; `v0.7.0-plan.md` |")
                 .And.Contain("the GUI smoke test's web interface step").And.Contain("with the target's RID and process architecture").And.Contain("the web UI and its framework required in both apps' packages"));
@@ -298,7 +298,7 @@ namespace CampertronUnitTests.function.Base
             // the open risks: where it was seen, and the macOS runners' line shorter, its full text in §HK
             string Risks = Part(Now, "Open risks");
             Assert.That(Risks, Does.Contain("- **Seen on Linux only** (the full text: §FL; former text: §HK):").And.Contain("D192's words and D197's and D198's web interface (elsewhere D199's smoke test only);")
-                .And.Contain("- **Hosted macOS runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV);").And.Contain("The full text: §HK; former text: §HQ, then §IE."));
+                .And.Contain("- **Hosted macOS runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV);").And.Contain("The full text: §HK; former text: §HQ, §IE, then §IG."));
             Assert.That(PublicationTests.MovedIE("Open risks: the hosted macOS runners"), Does.StartWith("- **Hosted macOS arm64 runners (§GG):**").And.EndWith("The full text: §HK; former text: §HQ."), "until §IE");
             Assert.That(PublicationTests.MovedHQ("Open risks: the hosted macOS arm64 runners"), Does.EndWith("A tag run's artifacts last 7 days. The full text: §HK."), "until §HQ");
             Assert.That(PublicationTests.MovedHK("Open risks: hosted macOS arm64 runners"), Does.Contain("was three times never given a runner on 2026-12-08, and again in PR #245's dry run #243 (§GV)"));
@@ -316,13 +316,13 @@ namespace CampertronUnitTests.function.Base
             string Router = DocumentationTests.Router();
             // (the router's places as §HK left them, until §HL moved them; since, V070GuidesTests reads the router, the history's
             // labels, the procedures' next label and TD-91)
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D206 and R1 to R8;"));
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D208 and R1 to R8;"));
             Assert.That(PublicationTests.MovedHL("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG to §HK (PR B to PR E: D196 to D199) | `v0.7.0-plan.md` |"));
             Assert.That(PublicationTests.MovedHL("The router's route: `v0.7.0`"), Does.Contain("| records §HG to §HK; decisions D62, D76, D81, D83, D115, D144, D195 to D199; ER-06, ER-28, ER-36,"));
             Assert.That(PublicationTests.MovedHL("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D200, technical debt TD-91, open questions #68, validation records §HL, §HM and so on (in `history/validation/hi_v0.7.0.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("decisions D1 to D206 and")
-                .And.Contain("| D1 to D206, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
+            Assert.That(History, Does.Contain("decisions D1 to D208 and")
+                .And.Contain("| D1 to D208, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
                 .And.Contain("§HK (PR #260's completion, and `v0.7.0`'s PR E, the native validation and the packaging checks, D199, 2026-12-14) follows §HJ in `validation/hi_v0.7.0.md`"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             // the core
