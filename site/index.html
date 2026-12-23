@@ -8,13 +8,13 @@
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111513" media="(prefers-color-scheme: dark)">
   <title>Campertron: get notified when a campsite opens up on Recreation.gov</title>
-  <meta name="description" content="Campertron watches Recreation.gov for campsites that open up at the campgrounds you choose and tells you by email or with ntfy. Free, open source and self-hosted: an interactive console, a desktop app, a web UI and a Docker image for Windows, macOS and Linux.">
+  <meta name="description" content="Campertron watches Recreation.gov for campsites that open up at the campgrounds you choose and tells you by email, with ntfy or with Pushover. Free, open source and self-hosted: an interactive console, a desktop app, a web UI and a Docker image for Windows, macOS and Linux.">
   <link rel="canonical" href="https://campertron.com/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Campertron">
   <meta property="og:url" content="https://campertron.com/">
   <meta property="og:title" content="Campertron: get notified when a campsite opens up on Recreation.gov">
-  <meta property="og:description" content="Free, open source and self-hosted: Campertron watches Recreation.gov for the campgrounds and dates you choose and tells you by email or with ntfy.">
+  <meta property="og:description" content="Free, open source and self-hosted: Campertron watches Recreation.gov for the campgrounds and dates you choose and tells you by email, with ntfy or with Pushover.">
   <meta property="og:image" content="https://campertron.com/img/logo.jpg">
   <meta property="og:image:width" content="512">
   <meta property="og:image:height" content="512">
@@ -52,9 +52,9 @@
           <h1>Campertron</h1>
           <p class="lead">Get notified when a campsite opens up on Recreation.gov.</p>
           <p>Popular campgrounds are booked months ahead, but people cancel, and those openings are usually gone again within minutes. Campertron checks Recreation.gov for the campgrounds and dates you choose, shows you what is open right now, and tells you by email or with a push notification when a matching campsite opens up. You book it on Recreation.gov yourself.</p>
-          <p class="release">Current release: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0">Campertron 0.7.0</a></p>
+          <p class="release">Current release: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.1">Campertron 0.7.1</a></p>
           <p class="actions">
-            <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0">Download Campertron 0.7.0</a>
+            <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.1">Download Campertron 0.7.1</a>
             <a class="button button-secondary" href="https://github.com/ShaunAnthonyHathaway/Campertron">See the source code on GitHub</a>
           </p>
           <p class="note">Free, open source and self-hosted: it runs on your own computer or home server. For Windows, macOS and Linux, in a terminal, as a desktop app, in your browser or as a Docker container.</p>
@@ -124,8 +124,8 @@
             <p>The Monitoring checks your enabled searches every minute and tells you about each new opening once. When a later check finds that night booked again and a check after that finds it open, you're told again. It sees only what its checks find: a site booked and freed between two checks looks as if it never closed.</p>
           </div>
           <div class="card">
-            <h3>Email and ntfy notifications</h3>
-            <p>Get the open campsites in an email, as a push notification with <a href="https://ntfy.sh">ntfy</a>, or both. The interactive console, the desktop app and the web UI send a test email or test notification with your saved settings, and can pick a random ntfy topic for you.</p>
+            <h3>Email, ntfy and Pushover notifications</h3>
+            <p>Get the open campsites in an email, as a push notification with <a href="https://ntfy.sh">ntfy</a> or Pushover, or with several of them. Pushover needs your own application token and user key, and the Output <strong>Notifications</strong>, which sends through every provider you turned on with its own <strong>Enabled</strong> setting, and no other: nothing turns itself on. The interactive console, the desktop app and the web UI send a test email or test notification with your saved settings, and can pick a random ntfy topic for you.</p>
           </div>
           <div class="card">
             <h3>Guided setup</h3>
@@ -200,7 +200,7 @@
     <section id="security">
       <div class="wrap">
         <h2>Self-hosted and private</h2>
-        <p>Campertron runs on your own computer or server. There's no Campertron account or cloud service: it checks Recreation.gov from where you run it, sends your notifications through the email or ntfy server you choose, and keeps your settings in a folder on that computer.</p>
+        <p>Campertron runs on your own computer or server. There's no Campertron account or cloud service: it checks Recreation.gov from where you run it, sends your notifications through the email or ntfy server you choose, or through Pushover if you set it up, and keeps your settings in a folder on that computer.</p>
         <h3>The web UI on your network</h3>
         <ul class="points">
           <li><strong>It asks for a password by default.</strong> The first start gives you a one-time setup code, in its output or in the desktop app; you enter it in the browser and choose the password.</li>
@@ -216,10 +216,10 @@
     <section id="download" class="band">
       <div class="wrap">
         <h2>Get started</h2>
-        <p>Open the <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class="nowrap">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>
+        <p>Open the <a href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.1">current release on GitHub</a>, download the archive for your computer and extract it. Then start <code>CampertronGUI</code>, the desktop app, or <code>CampertronConsole</code> in a terminal for the interactive console, or with <code class="nowrap">--web</code> for the web UI. You don't need to install anything else, and the guided setup takes you from there.</p>
         <p>There are downloads for Windows, macOS and Linux, for Intel or AMD and for ARM processors: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#which-file-do-i-need">which file do I need?</a> Your computer may warn you the first time you start a program: <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#if-your-computer-blocks-the-program">if your computer blocks the program</a> explains what to do.</p>
         <p class="actions">
-          <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0">Download Campertron 0.7.0</a>
+          <a class="button button-primary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.1">Download Campertron 0.7.1</a>
           <a class="button button-secondary" href="https://github.com/ShaunAnthonyHathaway/Campertron/releases">All releases</a>
         </p>
         <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/getting-started.md">Getting started</a> walks through the first start, the settings folder and the guided setup in each interface. For a server, <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/docker.md">the Docker guide</a> covers the folders, the ports and the web UI in a container.</p>
@@ -236,7 +236,7 @@
         <ul class="points">
           <li>Campertron finds openings; it doesn't book them, and an opening can be gone before you book it. It relies on Recreation.gov's public data, which can change at any time.</li>
           <li>The desktop app and the interactive console monitor only while they are open, and the web UI the desktop app runs stops with it. For monitoring around the clock, use the web UI on its own, <code>CampertronConsole <span class="nowrap">--monitor</span></code> or the container.</li>
-          <li>Email and ntfy are the only notifications, and the web UI has one password and no HTTPS of its own.</li>
+          <li>Email, ntfy and Pushover are the only notifications, and the automated tests didn't use the real Pushover service. The web UI has one password and no HTTPS of its own.</li>
           <li>The programs aren't code-signed, the macOS programs aren't notarized, there are no installers, and Campertron doesn't update itself.</li>
         </ul>
         <p><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/docs/troubleshooting.md#known-limitations">Troubleshooting and known limitations</a> has the full list.</p>
@@ -265,7 +265,7 @@
           <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron">See the source code</a> on GitHub.</li>
           <li><a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/LICENSE">MIT License</a>: Campertron is free to use, change and share.</li>
         </ul>
-        <p>Please don't post your settings files, passwords, tokens, ntfy topics, setup codes or pairing codes when you ask for help. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#questions-and-problems">Questions and problems</a> lists the details that help.</p>
+        <p>Please don't post your settings files, passwords, tokens, keys, ntfy topics, setup codes or pairing codes when you ask for help. <a href="https://github.com/ShaunAnthonyHathaway/Campertron/blob/master/README.md#questions-and-problems">Questions and problems</a> lists the details that help.</p>
       </div>
     </section>
   </main>
