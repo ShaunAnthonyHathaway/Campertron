@@ -12,8 +12,7 @@ Popular campgrounds are booked months ahead, but people cancel, and those openin
 
 It runs on Windows, macOS and Linux as a desktop app, in a terminal, in your web browser or as a Docker container. Campertron is free and open source (MIT license). It is not affiliated with Recreation.gov, and it doesn't book anything: you book on recreation.gov.
 
-> **Current release:** [Campertron 0.7.0](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.0), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
-> This README describes the main branch, which is being prepared as 0.7.1: Pushover, and choosing several notification providers at once, come with that release.
+> **Current release:** [Campertron 0.7.1](https://github.com/ShaunAnthonyHathaway/Campertron/releases/tag/v0.7.1), the [latest release](https://github.com/ShaunAnthonyHathaway/Campertron/releases/latest).
 
 ## What it does
 
@@ -153,7 +152,7 @@ docker run -d --name campertron \
   --volume ~/campertron/config:/config \
   --volume ~/campertron/cache:/cache \
   --publish 8790:8790 \
-  ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.0 --web
+  ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.1 --web
 ```
 
 Read the setup code with `docker logs campertron`. To receive settings by Beam in the container, also publish its Beam port, for example `--publish 8791:8791`, and keep it on your home network: the sender types this computer's address and that host port. [The Docker guide](docs/docker.md) covers the folders and their permissions, Docker Compose, secrets, the health check, image tags, [Beam in a container](docs/docker.md#beam-in-a-container) and Unraid.
@@ -180,7 +179,7 @@ The Linux ARM build is exercised under pinned QEMU user-mode emulation during re
 - The web UI has one password and no HTTPS of its own.
 - The desktop app and the interactive console monitor only while they are open, and the web UI the desktop app runs stops with it; for monitoring around the clock use web mode, the classic console or the container.
 - Beam needs an IP address you type and a firewall that lets the receiver accept its port; in a container, a published port. Between two computers it was tested with Linux and Windows, and by receiving from another computer into a container on an Unraid server: not with macOS or across a router or VPN.
-- Email, ntfy and Pushover are the only notifications. Pushover was tested with a local stand-in only, not yet with the real service.
+- Email, ntfy and Pushover are the only notifications. The automated tests didn't use the real Pushover service.
 - The programs aren't code-signed, the macOS programs aren't notarized, and there are no installers.
 
 [Troubleshooting and known limitations](docs/troubleshooting.md#known-limitations) has the full list.
