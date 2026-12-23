@@ -369,11 +369,11 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = Context("README.md");
             // (§IF named §IG next, and its own record last; since §IG the next is §IH: V071Candidate272Tests)
-            Assert.That(Router, Does.Contain("validation records §IM, §IN and so on").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Router, Does.Contain("validation records §IN, §IO and so on").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
             Assert.That(Context("task-routing.md"), Does.Contain("| `v0.7.1`'s readiness, its candidate and its release notes (since §IF; each gate with its own approval) |")
                 .And.Contain("`.github/release-notes/v0.7.1.md` (`v0.7.1`'s fragment, D210, §II) and its draft, `v0.7.1-release-notes-draft.md` (§IF);"), "until §II the draft was the proposed fragment; since §II the fragment is merged");
-            Assert.That(Context("history/README.md"), Does.Contain("A new record takes the next free label: §IM, §IN and so on;").And.Contain("§BA to §IL in `validation/`"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"));
+            Assert.That(Context("history/README.md"), Does.Contain("A new record takes the next free label: §IN, §IO and so on;").And.Contain("§BA to §IM in `validation/`"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IN or later"));
             Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IH\. "), Is.False, "§IH is free (§IG was until §IG)");
             Assert.That(PublicationTests.MovedIF("The router's maintenance: the next labels"), Does.Contain("validation records §IF, §IG and so on"));
         }
