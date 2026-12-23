@@ -150,10 +150,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHWAndTD95_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IL, §IM and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IK in `validation/`").And.Contain("A new record takes the next free label: §IL, §IM and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Testing |", StringComparison.Ordinal)), Does.Contain("§HW (TD-95, a web test's scroll before the page's focus)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§HW holds five blocks of the current state and two of the router");
             Assert.That(PublicationTests.MovedHW("The router's maintenance: the next labels"), Does.Contain("validation records §HW, §HX and so on (in `history/validation/hq_v0.7.0.md`,"));

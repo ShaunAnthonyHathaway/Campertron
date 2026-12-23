@@ -38,9 +38,8 @@ namespace CampertronUnitTests.function.Base
             return Found.Groups[1].Value;
         }
 
-        // since §IB the README says under its current release that it describes the main branch, as v0.7.0's did from §HL to §HS; the
-        // publication-time edits of v0.7.1 remove the line, and this constant with it
-        internal const string Preparing = "> This README describes the main branch, which is being prepared as 0.7.1: Pushover, and choosing several notification providers at once, come with that release.";
+        // (from §IB until §IK the README said under its current release that it described the main branch, being prepared as 0.7.1, as
+        // v0.7.0's did from §HL to §HS; §IK's publication-time edits removed the line, and the constant that held it)
 
         // what a user document must not say of the published version: that it is in preparation, unreleased or another branch's
         private const string InPreparation = @"\b(is |being |still )?(being )?prepared as\b|\bin preparation\b|\bdescribes the main branch\b|\bcomes with (that|the next|a later) (release|version)\b" +
@@ -61,18 +60,18 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheReadme_NamesV070_OnlyAsThePublishedRelease_AndCallsNothingUnreleased()
         {
+            // (0.7.0 in these two places from §HS until §IK, whose edits name the published 0.7.1, V071ReadmeTests; from §IB until §IK the main branch's line between them)
             Assert.That(Regex.Matches(Readme(), @"[^\n]*0\.7[^\n]*").Select(M => M.Value.Trim()), Is.EqualTo(new[]
             {
-                "> **Current release:** [Campertron 0.7.0](" + Repository + "/releases/tag/v0.7.0), the [latest release](" + Repository + "/releases/latest).",
-                Preparing,
-                "ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.0 --web",
+                "> **Current release:** [Campertron 0.7.1](" + Repository + "/releases/tag/v0.7.1), the [latest release](" + Repository + "/releases/latest).",
+                "ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.1 --web",
             }));
-            Assert.That(Regex.Matches(Readme(), @"(?m)^>.*$").Count, Is.EqualTo(2), "the note is one line, and since §IB the main branch's");
-            Assert.That(Readme(), Does.Contain("  --publish 8790:8790 \\\n  ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.0 --web\n```"), "the command publishes the web UI's port only, as before");
+            Assert.That(Regex.Matches(Readme(), @"(?m)^>.*$").Count, Is.EqualTo(1), "the note is one line; from §IB until §IK the main branch's too");
+            Assert.That(Readme(), Does.Contain("  --publish 8790:8790 \\\n  ghcr.io/shaunanthonyhathaway/campertronconsole:0.7.1 --web\n```"), "the command publishes the web UI's port only, as before");
             string Root = DocumentationTests.RepositoryRoot();
             foreach (string Document in Directory.EnumerateFiles(Path.Combine(Root, "docs"), "*.md").Concat(Directory.EnumerateFiles(Path.Combine(Root, "examples"), "*.md", SearchOption.AllDirectories)).Append(Path.Combine(Root, "README.md")))
             {
-                Assert.That(Regex.Matches(File.ReadAllText(Document).Replace(Preparing, string.Empty), InPreparation, Loose).Select(M => M.Value), Is.Empty, Path.GetRelativePath(Root, Document));
+                Assert.That(Regex.Matches(File.ReadAllText(Document), InPreparation, Loose).Select(M => M.Value), Is.Empty, Path.GetRelativePath(Root, Document));
             }
         }
 
@@ -147,7 +146,8 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("Since §HS G10's README part is done, and its site part by PR #270 (§HT), each with its own approval;"));
             Assert.That(Context("v0.7.0-plan.md"), Does.Contain("- **The README** (§HS, PR #269): its publication-time edits (G10's README part):").And.Contain("\n- **The site** (§HT, PR #270): its update (G10's site part)"), "until §HT the plan's Not begun");
             Assert.That(Part(Context("v0.7.0-readiness.md"), "The publication"), Does.Contain("the README's publication-time edits are made (G10's README part, PR #269).\n"));
-            Assert.That(Context("release-process.md"), Does.Contain("for `v0.7.0` likewise, the README alone, by PR #269, §HS)").And.Contain("For `v0.7.0` it is PR #270's, after the README's edits, with its own approval (G10, §HT):"));
+            // (the parenthesis closed after §HS until §IK, which added v0.7.1's README edits after it)
+            Assert.That(Context("release-process.md"), Does.Contain("for `v0.7.0` likewise, the README alone, by PR #269, §HS; for `v0.7.1` likewise").And.Contain("For `v0.7.0` it is PR #270's, after the README's edits, with its own approval (G10, §HT):"));
             // the files agreed: §HS did not change the site (§HT did), and the guides' example is a published version
             Assert.That(WebsiteTests.PageOfV061(), Does.Contain("Current release: <a href=\"" + Repository + "/releases/tag/v0.6.1\">").And.Not.Contain("0.7.0"));
             Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.1`."));
@@ -157,10 +157,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHS_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
-            Assert.That(Context("task-routing.md"), Does.Contain("§HL (`v0.7.0`'s guides, `ss22`), §HS (its README edits) |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IL, §IM and so on"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IK in `validation/`").And.Contain("A new record takes the next free label: §IL, §IM and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("task-routing.md"), Does.Contain("§HL (`v0.7.0`'s guides, `ss22`), §HS (its README edits), §IB"), "the route ended at §HS until §IK");
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");

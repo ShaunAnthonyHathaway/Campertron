@@ -398,8 +398,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Paragraph("**Where `v0.7.0` stands** [V]"), Does.Contain("Nothing of `v0.7.0` is tagged, released or published: no tag, release or draft, no GHCR `0.7` or `0.7.0`, no curated fragment;")
                 .And.Contain("No workflow was dispatched by hand for this record, and nothing was rerun."));
             // (until §HO no fragment of 0.7.0 either; since §HO one, unpublished: V070CuratedNotesTests)
-            // and the README still names the main branch as being prepared, until the publication's edits (G10)
-            Assert.That(Read("README.md"), Does.Contain("0.7.0"));
+            // and the README still named the main branch as being prepared, until the publication's edits (G10, §HS); since §IK it names the published 0.7.1 (V071ReadmeTests)
+            Assert.That(Read("README.md"), Does.Contain("0.7.1"));
         }
 
         // ---- the routes, the labels and the core ----
@@ -416,13 +416,13 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| records §HQ (the tag run's artifacts against the pre-tag dry run #254), §HN (candidate #253), §HB (the published archives against the pre-tag dry run #246), §GX (candidate #245),")
                 .And.Contain("(D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) |")
                 .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201;")
-                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed"));
+                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IL, §IM and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IJ in `validation/`").And.Contain("decisions D1 to D210 and recommendations R1 to R8")
-                .And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56.")
+            Assert.That(History, Does.Contain("§BA to §IK in `validation/`").And.Contain("decisions D1 to D210 and recommendations R1 to R8")
+                .And.Contain("A new record takes the next free label: §IL, §IM and so on; D211; R9; TD-101; #69; ER-56; business rule §56.")
                 .And.Contain("| D1 to D210, R1 to R8 |")
                 .And.Contain("§HN (PR #263's completion, and `v0.7.0`'s candidate #253: its creation, its automated validation, the maintainer's tests and its acceptance, D200, 2026-12-15) follows §HM in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"));
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("\n| TD-101 |"), "no new debt");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HN").And.Not.Contain("D200"), "the acceptance adds nothing to CLAUDE.md");
