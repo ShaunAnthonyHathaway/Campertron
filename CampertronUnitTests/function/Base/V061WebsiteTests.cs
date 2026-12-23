@@ -163,9 +163,17 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Name, int Width, int Height, string Bytes, string Hash_, string Blob, string Former) in Copies)
             {
                 byte[] Site = File.ReadAllBytes(DocumentationTests.Repo("site", "img", Name + ".png"));
-                // (since §IB the README's ss21 is a later recapture; the site keeps §HD's copy until its own update)
-                Assert.That(Site.SequenceEqual(File.ReadAllBytes(DocumentationTests.Repo("docs", Name + ".png"))), Is.EqualTo(Name != "ss21"), Name + " is the README's file");
-                Assert.That((Hash(Site), GitBlob(Site), Site.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)), Is.EqualTo((Hash_, Blob, Bytes)), Name);
+                // (from §IB the README's ss21 was a later recapture and the site kept §HD's copy until its own update, §IL; since §IL the
+                // site's copy is the README's file again, and §HD's ss21 is kept by its size and hash in WebsiteTests)
+                Assert.That(Site.SequenceEqual(File.ReadAllBytes(DocumentationTests.Repo("docs", Name + ".png"))), Is.True, Name + " is the README's file");
+                if (Name == "ss21")
+                {
+                    Assert.That((Hash_, Bytes), Is.EqualTo((WebsiteTests.Ss21OfHC, WebsiteTests.Ss21OfHCBytes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture))), Name);
+                }
+                else
+                {
+                    Assert.That((Hash(Site), GitBlob(Site), Site.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)), Is.EqualTo((Hash_, Blob, Bytes)), Name);
+                }
                 Assert.That(Table, Does.Contain("| `site/img/" + Name + ".png` | " + Width + "×" + Height + " | " + Bytes + " | `" + Hash_ + "` | `" + Blob + "` | `" + Former + "…`"), Name + "'s row");
                 // its size is the former copy's, so the page keeps its width and height
                 Assert.That(Read("site", "index.html"), Does.Contain("src=\"img/" + Name + ".png\" width=\"" + Width + "\" height=\"" + Height + "\""), Name + "'s attributes");
@@ -276,13 +284,13 @@ namespace CampertronUnitTests.function.Base
             string Router = DocumentationTests.Router();
             // (§HD's authority row and line of labels, which since §HE say §HE, read where §HE keeps them)
             Assert.That(PublicationTests.MovedHE("Authority map: `v0.6.1`"), Does.Contain("D193, the pre-tag dry run #246, the tag and the publication, the README's and the site's edits after it; its evidence: records §GM to §HD |"));
-            Assert.That(Router, Does.Contain("§GJ (the site after `v0.6.0`: its version and its copy of `ss18`), §HD (the site after `v0.6.1`), §HT (after `v0.7.0`); test-coverage (`WebsiteTests`)"));
+            Assert.That(Router, Does.Contain("§GJ (the site after `v0.6.0`: its version and its copy of `ss18`), §HD (the site after `v0.6.1`), §HT (after `v0.7.0`), §IL (after `v0.7.1`); test-coverage (`WebsiteTests`)"), "(§HT since §HT, §IL since §IL)");
             Assert.That(PublicationTests.MovedHE("The router's maintenance: the next labels"), Does.Contain("validation records §HE, §HF and so on (in `history/validation/hb_v0.6.1.md`,"));
             string History = Read("docs", "ai-context", "history", "README.md");
             // (from §HD until §HE the labels ended at §HD, §HE the next; since §HE: V061SiteDeploymentTests)
             Assert.That(History, Does.Contain("| §HD, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HD (PR #253's completion, and the site's update for the published `v0.6.1`, 2026-12-12) follows §HC; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"), "since §HE; from §HD until it §HE");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"), "since §HE; from §HD until it §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D211 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");

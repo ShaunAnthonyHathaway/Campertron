@@ -114,17 +114,21 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("CI #622 (49699956384, `push`, on `7f17ec3`, attempt 1,").And.Contain("Pages run #7 (49699956357, `push`, attempt 1,").And.Contain("`sha256:842770bc8f9b0365aa78abdf1ef2b00b30333229299e7cf6ee2904d64f5ac09b`")
                 .And.Contain("the branch held no commit `master` lacked and was deleted locally and remotely").And.Contain("`master`, the one worktree and the stash were kept. Nothing was dispatched or rerun.")
                 .And.Contain("release 483757107, Latest, immutable").And.Contain("on `d3a5d872d368756e251253c6e960bdc53133fffb`").And.Contain("`sha256:83a52c568ad840819a3ac30d4a1f6e89dd0d30b3a32af76481f7fa8299274949`"));
-            // the live page it names is the repository's
-            byte[] Page = File.ReadAllBytes(DocumentationTests.Repo("site", "index.html"));
+            // the live page it names is the repository's (until §IL the present page, since §IL v0.7.0's, which WebsiteTests rebuilds from it)
+            byte[] Page = System.Text.Encoding.UTF8.GetBytes(WebsiteTests.PageOfV070());
             Assert.That(Completion, Does.Contain("`index.html` " + Page.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " bytes, SHA-256 `" + Convert.ToHexStringLower(SHA256.HashData(Page)) + "`"));
             Assert.That(PublicationTests.RecordHT(), Does.Contain("to the next record (§HU), with the next work and not in a pull request of their own."), "what §HT owed");
             // every place that called the deployment owed says it is done
             Assert.That(Context("v0.7.0-plan.md"), Does.Contain("Its merge deployed it, and the live site was checked against the merged `site/`, file by file (§HU).").And.Contain("- **Closed:** nothing of G1 to G10 is left (§HU, 2026-12-16)."));
             Assert.That(Context("v0.7.0-candidate-testing.md"), Does.Contain("**the site's part done**: PR #270, approved by the maintainer's instruction of 2026-12-16 (record §HT), deployed by its merge and checked live (record §HU) |").And.Contain("so every gate is closed."));
             Assert.That(Part(Context("v0.7.0-readiness.md"), "The publication"), Does.Contain("its merge deployed it, and the live site was checked (§HU). Nothing of §Left for after the publication is left."));
+            // (since §IL the current state and the release procedure call v0.7.1's site deployment owed, to the record after §IL:
+            // V071WebsiteTests; what they say of v0.7.0's is read in the lines that name it alone)
             foreach (string Name in new[] { "current-state.md", "v0.7.0-plan.md", "v0.7.0-readiness.md", "v0.7.0-candidate-testing.md", "release-process.md" })
             {
-                Assert.That(Regex.Matches(Context(Name), @"\bdeployment('s record)?\b[^.;|\n]{0,60}\b(owed|the next record)", Loose).Select(M => M.Value), Is.Empty, Name + " calls the site's deployment owed");
+                string Text = Name.StartsWith("v0.7.0", StringComparison.Ordinal) ? Context(Name)
+                    : string.Join("\n", Context(Name).Split('\n').Where(L => L.Contains("`v0.7.0`", StringComparison.Ordinal) && !L.Contains("`v0.7.1`", StringComparison.Ordinal)));
+                Assert.That(Regex.Matches(Text, @"\bdeployment('s record)?\b[^.;|\n]{0,60}\b(owed|the next record)", Loose).Select(M => M.Value), Is.Empty, Name + " calls the site's deployment owed");
             }
         }
 
@@ -269,8 +273,8 @@ namespace CampertronUnitTests.function.Base
             // the final review, the candidate and every later gate are not; from §IG, which records candidate #272 and the YamlDotNet fix that
             // supersedes it, a new candidate and every later gate are not; since §IH, which records candidate #274's acceptance, the curated notes' fragment
             // and every later gate were not until §II; since §II, which records the notes (D210), the pre-tag dry run and every later gate are not)
-            // (from §II until §IJ "Not made: the pre-tag dry run, the tag and the publication, and every later gate"; from §IJ until §IK the publication made and G10 not begun, its next step the README's edits; since §IK the README's edits made and the site's update not begun: V071ReadmeTests)
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The publication** (§IJ): the pre-tag dry run #275 on `5594ee5`").And.Contain("- **Not begun:** the site's update (G10's site part)."));
+            // (from §II until §IJ "Not made: the pre-tag dry run, the tag and the publication, and every later gate"; from §IJ until §IK the publication made and G10 not begun, its next step the README's edits; since §IK the README's edits made and the site's update not begun: V071ReadmeTests; since §IL the site's update in PR #288: V071WebsiteTests)
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **The publication** (§IJ): the pre-tag dry run #275 on `5594ee5`").And.Contain("- **The site** (§IL, PR #288): its update (G10's site part), with its own approval:"));
         }
 
         // ---- the roadmap ----
@@ -363,15 +367,18 @@ namespace CampertronUnitTests.function.Base
         public void NothingOfPushover_IsOnTheSite_OrInTheNotesOfAVersion_UntilThePublication()
         {
             // until PR 3 (§HY) the word was in no file of the library either, until PR 4 (§HZ) in no interface and no guide, until PR 6
-            // (§IB) in no container, example, README or other guide; the site names it only once v0.7.1 is published (D87)
+            // (§IB) in no container, example, README or other guide; the site names it only once v0.7.1 is published (D87): until §IL,
+            // the site's update for the published v0.7.1, in no file of site/, since §IL in its page alone (V071WebsiteTests), whose
+            // former text WebsiteTests rebuilds and which named neither
             string[] Roots = { "site" };
             var Files = Roots.SelectMany(R => Directory.EnumerateFiles(DocumentationTests.Repo(R), "*", SearchOption.AllDirectories)).Where(F => !Regex.IsMatch(F, @"[\\/](bin|obj)[\\/]"))
                 .Where(F => Regex.IsMatch(Path.GetExtension(F), @"^\.(cs|csproj|axaml|cshtml|css|js|html|md|yaml|yml|txt|json|xml)$") || Path.GetFileName(F) == "Dockerfile")
                 .ToList();
+            List<string> Texts = Files.Where(F => Path.GetFileName(F) != "index.html").Select(File.ReadAllText).Append(WebsiteTests.PageOfV070()).ToList();
             // (the published notes of v0.2.0 and v0.3.0 name it as not available, and stay as they are)
             Assert.That(Files, Has.Count.GreaterThan(1));
-            Assert.That(Files.Where(F => File.ReadAllText(F).Contains("pushover", StringComparison.OrdinalIgnoreCase)), Is.Empty);
-            Assert.That(Files.Where(F => Regex.IsMatch(File.ReadAllText(F), @"outputTo: Notifications|\b0\.7\.1\b")), Is.Empty);
+            Assert.That(Texts.Where(T => T.Contains("pushover", StringComparison.OrdinalIgnoreCase)), Is.Empty);
+            Assert.That(Texts.Where(T => Regex.IsMatch(T, @"outputTo: Notifications|\b0\.7\.1\b")), Is.Empty);
             // no notes of a version that isn't made: until §II none; since §II its curated fragment alone, before its publication (D210)
             V071CuratedNotesTests.OnlyItsFragment();
         }
@@ -381,13 +388,13 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHUAndD202_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IL, §IM and so on").And.Contain("(the index of D1 to D210 and R1 to R8;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IM, §IN and so on").And.Contain("(the index of D1 to D210 and R1 to R8;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; published; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IK in `validation/`").And.Contain("A new record takes the next free label: §IL, §IM and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IL in `validation/`").And.Contain("A new record takes the next free label: §IM, §IN and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             string Route = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal));
             // (current-state's §Roadmap position alone until §IJ; since §IJ §Latest release too)
             Assert.That(Route, Does.Contain("| `v0.7.1-plan.md` (complete); current-state (§Latest release, §Roadmap position);").And.Contain("ER-33, ER-34,").And.Contain("ER-46, ER-47,"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"));
             // the instructions gain nothing from a plan; since §II ER-25's index line names the fragment's exception (D210), and only it
             Assert.That(Read("CLAUDE.md").Split('\n').Where(L => L.Contains("v0.7.1", StringComparison.Ordinal)), Is.EqualTo(new[] { V071CuratedNotesTests.Er25Line }));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("D202"));

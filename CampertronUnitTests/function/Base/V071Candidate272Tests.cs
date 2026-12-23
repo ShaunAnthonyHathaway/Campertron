@@ -244,9 +244,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("§IG (PR #282's completion; the final readiness review, dry run #270, candidates #271 and #272, the maintainer's builds and tests, the acceptance, D207; YamlDotNet 18.1.2 for CVE-2026-142212, which supersedes #272, D208), §IH (PR #283's completion;"), "§IH follows it since §IH");
             string History = Context("history/README.md");
             // (the labels after §IG were §IH and D209 until §IH; since §IH §II and D210)
-            Assert.That(History, Does.Contain("A new record takes the next free label: §IL, §IM and so on; D211;").And.Contain("§BA to §IK in `validation/`").And.Contain("| D1 to D210, R1 to R8 |")
+            Assert.That(History, Does.Contain("A new record takes the next free label: §IM, §IN and so on; D211;").And.Contain("§BA to §IL in `validation/`").And.Contain("| D1 to D210, R1 to R8 |")
                 .And.Contain("Two new labels, D207 and D208; no rule, technical debt, open question or business-rule section."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"));
             Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IH\. "), Is.False, "§IH is free");
             Assert.That(PublicationTests.MovedIG("The router's maintenance: the next labels"), Does.Contain("decisions D207,").And.Contain("validation records §IG, §IH and so on"));
         }
