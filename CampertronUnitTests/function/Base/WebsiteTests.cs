@@ -19,11 +19,13 @@ namespace CampertronUnitTests.function.Base
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
         private const string Repository = "https://github.com/ShaunAnthonyHathaway/Campertron";
-        // the release the site describes: v0.7.0 since its own, separately approved update (§HT; D87, D170), before it v0.6.1
-        // (§HD), whose page is the one this page differs from only by the version and the sentences on the web UI the desktop app
-        // runs, v0.6.0 (§GJ), v0.5.0 (§FZ) and v0.4.0 (§FN)
-        private const string PublishedVersion = "0.7.0";
-        private const string EarlierVersion = "0.6.1";
+        // the release the site describes: v0.7.1 since its own, separately approved update (§IL; D87, D170), before it v0.7.0
+        // (§HT), whose page is the one this page differs from only by the version and the sentences on the notifications, v0.6.1
+        // (§HD), whose page v0.7.0's differs from only by the version and the sentences on the web UI the desktop app runs, v0.6.0
+        // (§GJ), v0.5.0 (§FZ) and v0.4.0 (§FN)
+        private const string PublishedVersion = "0.7.1";
+        private const string EarlierVersion = "0.7.0";
+        private const string V061Version = "0.6.1";
         private const string Release = Repository + "/releases/tag/v" + PublishedVersion;
         // v0.6.0's release page, which the site named from §GJ to §HD and §GJ and §GK record
         private const string V060Version = "0.6.0";
@@ -69,7 +71,7 @@ namespace CampertronUnitTests.function.Base
         private static string Metadata(string Html) => Title(Html) + "\n" + string.Join("\n", Metas(Html).Select(M => M.Content));
 
         // everything a visitor, a screen reader or a link preview can read
-        private static string Readable(string Html) => Visible(Html) + "\n" + string.Join("\n", AttributeValues(Html, "alt")) + "\n" + Metadata(Html);
+        internal static string Readable(string Html) => Visible(Html) + "\n" + string.Join("\n", AttributeValues(Html, "alt")) + "\n" + Metadata(Html);
 
         private static string Section(string Html, string Id)
         {
@@ -146,8 +148,12 @@ namespace CampertronUnitTests.function.Base
             Assert.That(VersionsIn("v0.5.0-beta.1"), Does.Contain("0.5.0"));
         }
 
-        // ---- the site's update for the published v0.7.0 (record §HT; before it v0.6.1's, §HD, v0.6.0's, §GJ, and v0.5.0's, §FZ) ----
+        // ---- the site's update for the published v0.7.1 (record §IL; before it v0.7.0's, §HT, v0.6.1's, §HD, v0.6.0's, §GJ, and
+        // v0.5.0's, §FZ) ----
 
+        // site/index.html as v0.7.0's update made it and Pages run #7 deployed it (§HT, §HU); the update for v0.7.1 changed the page's
+        // version and the sentences of SentencesOfV071sUpdate, and the site's copy of ss21, nothing else
+        private const string V070PageSha256 = "d31bf0ba5339591dac29ecc01820f9a8ea23648e35c6ad827c17572e989e84a3";
         // site/index.html as v0.6.1's update made it and Pages run #6 deployed it (§HD, §HE); the update for v0.7.0 changed the page's
         // version and the sentences of SentencesOfV070sUpdate, nothing else: no image, no other file of site/
         private const string V061PageSha256 = "df25d7212c27eed3f582b920e017fbc95ba44760551eb59adaeb2347ce853993";
@@ -163,8 +169,12 @@ namespace CampertronUnitTests.function.Base
         private const string Ss18 = "c376bcfcffa2bcda97e73ff0f38b227a0605e548ac1c0094331b0572de25ffc0";
         private const string Ss18Former = "6234c3454883734bf176df5b641ec5cb7374262d1a7459578be6c7babf31aa3b";
         // the screenshots the guides show as later recaptures than the site does: the site names only what is published (D87), so
-        // its update for v0.7.1 takes them over and empties this list. ss21: §IB's shows Pushover.yaml in the settings' row
-        private static readonly string[] WaitingForTheSite = { "ss21.png" };
+        // a site's update takes them over and empties this list. From §IB to §IL ss21 waited (§IB's shows Pushover.yaml in the
+        // settings' row); since §IL the site's copy is that file, and none waits
+        private static readonly string[] WaitingForTheSite = { };
+        // the site's copy of ss21 from §HC to §IL: §HC's recapture, without Pushover.yaml, which Pages runs #6 and #7 served
+        internal const string Ss21OfHC = "0d601bb30b48eae9d0baba2ca121039d7cd11c765305ad976ee224cf528122a5";
+        internal const int Ss21OfHCBytes = 221_605;
 
         // the site's copies the update for v0.6.1 replaced by the README's recaptures of §HC: the files Pages run #5 served
         private static readonly Dictionary<string, string> FormerCopies = new()
@@ -205,6 +215,22 @@ namespace CampertronUnitTests.function.Base
              "<li>The desktop app and the interactive console monitor only while they are open, and the web UI the desktop app runs stops with it. For monitoring around the clock, use the web UI on its own, <code>"),
         };
 
+        // what the update for v0.7.1 changed, each as the page had it and as it has it: Pushover and the Output Notifications
+        // (D203 to D206), so the description and its preview, the notifications' card, where notifications go, the limitation in the
+        // published notes' words and what not to post name them; V071WebsiteTests reads them against the README, the guides and the notes
+        internal static readonly (string Before, string After)[] SentencesOfV071sUpdate =
+        {
+            ("and tells you by email or with ntfy. Free, open source", "and tells you by email, with ntfy or with Pushover. Free, open source"),
+            ("the campgrounds and dates you choose and tells you by email or with ntfy.\">", "the campgrounds and dates you choose and tells you by email, with ntfy or with Pushover.\">"),
+            ("<h3>Email and ntfy notifications</h3>", "<h3>Email, ntfy and Pushover notifications</h3>"),
+            (@"as a push notification with <a href=""https://ntfy.sh"">ntfy</a>, or both. The interactive console",
+             @"as a push notification with <a href=""https://ntfy.sh"">ntfy</a> or Pushover, or with several of them. Pushover needs your own application token and user key, and the Output <strong>Notifications</strong>, which sends through every provider you turned on with its own <strong>Enabled</strong> setting, and no other: nothing turns itself on. The interactive console"),
+            ("through the email or ntfy server you choose, and keeps", "through the email or ntfy server you choose, or through Pushover if you set it up, and keeps"),
+            ("<li>Email and ntfy are the only notifications, and the web UI has one password",
+             "<li>Email, ntfy and Pushover are the only notifications, and the automated tests didn't use the real Pushover service. The web UI has one password"),
+            ("passwords, tokens, ntfy topics,", "passwords, tokens, keys, ntfy topics,"),
+        };
+
         // the page with one update undone: the version before in its places, and each changed sentence as it was
         private static string Undone(string Html, string Version, string Before_, (string Before, string After)[] Sentences)
         {
@@ -217,11 +243,21 @@ namespace CampertronUnitTests.function.Base
             return Earlier;
         }
 
-        // site/index.html as §HD made it and Pages run #6 deployed it, rebuilt from the present page: what §HD's, §HE's and the
-        // v0.6.1 readiness's tests read since §HT
+        // site/index.html as §HT made it and Pages run #7 deployed it, rebuilt from the present page: what §HT's and §HU's tests
+        // read since §IL
+        internal static string PageOfV070()
+        {
+            string Earlier = Undone(Page(), PublishedVersion, EarlierVersion, SentencesOfV071sUpdate);
+            Assert.That(System.Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Earlier))), Is.EqualTo(V070PageSha256),
+                "the page differs from v0.7.0's only by its version and the sentences of v0.7.1's update");
+            return Earlier;
+        }
+
+        // site/index.html as §HD made it and Pages run #6 deployed it, rebuilt from v0.7.0's page (until §IL from the present one):
+        // what §HD's, §HE's and the v0.6.1 readiness's tests read since §HT
         internal static string PageOfV061()
         {
-            string Earlier = Undone(Page(), PublishedVersion, EarlierVersion, SentencesOfV070sUpdate);
+            string Earlier = Undone(PageOfV070(), EarlierVersion, V061Version, SentencesOfV070sUpdate);
             Assert.That(System.Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Earlier))), Is.EqualTo(V061PageSha256),
                 "the page differs from v0.6.1's only by its version and the sentences of v0.7.0's update");
             return Earlier;
@@ -234,12 +270,12 @@ namespace CampertronUnitTests.function.Base
             ("favicon.png", "170764b32db92c2d3927d79118c64295570bb4f0f2aa9602a3926fe5037d20ed"),
             ("img/icon.svg", "0aaeaebc4a5d75c88f114d6433fcf167c2ff1c47a8cbcf6de2f0c3a4a5609bdb"),
             ("img/logo.jpg", "60f58d6c67fd103c90c972972c3a89d9f24c35ff4f815147ca6eb058aa78f2dd"),
-            // (the three copies of the README's recaptures, v0.6.1's update: §HD)
+            // (the copies of the README's recaptures: ss14's and ss18's v0.6.1's update, §HD; ss21's v0.7.1's, §IL, before it §HD's)
             ("img/ss14.png", "7e33b07957a4e01eccf919224dcbdedf57ba792ae2516fcee311acbb5885097e"),
             ("img/ss17.png", "841a79e7cd20b8d8b922db027e9ba20efe593875b61111e09c591470549b3249"),
             ("img/ss18.png", "bf667aa16f7dfe7ab64a6bd328028582cfcfdee0262d3f15cfed9e23cd4b1317"),
             ("img/ss19.png", "3815777293877abb32cb924e08c96ae95ca331f9a9701c00551cd2463673ae9b"),
-            ("img/ss21.png", "0d601bb30b48eae9d0baba2ca121039d7cd11c765305ad976ee224cf528122a5"),
+            ("img/ss21.png", "7b20ebc36997e3eb4e6b8fb7c43a85fa2fa17a1f1efbcc6c8251d50b9fb25bd3"),
             ("style.css", "0c295a897c26b75227059e1a781ca08b1d1659ecd281142b5d98087adf8af8d5"),
         };
 
@@ -249,10 +285,11 @@ namespace CampertronUnitTests.function.Base
                 @"<a class=""button button-primary""[^>]*>.*?</a>", " ", RegexOptions.Singleline);
 
         // D170: the version only in the hero's current-release line and the download buttons, each leading to the release's own
-        // page; the title, the metadata, the canonical address and the general copy name none; and the update for v0.7.0 changed
-        // nothing but the version and six sentences: the page is v0.6.1's with those replaced, and that one v0.6.0's with the
-        // version and three sentences replaced; every other file of site/ is the one deployed before, the README's screenshots
-        // byte for byte among them
+        // page; the title, the metadata, the canonical address and the general copy name none; and the update for v0.7.1 changed
+        // nothing but the version, seven sentences and the copy of ss21: the page is v0.7.0's with those replaced, that one v0.6.1's
+        // with the version and six sentences replaced (the update for v0.7.0, whose six the test's name keeps) and that one v0.6.0's
+        // with the version and three sentences replaced; every other file of site/ is the one deployed before, the README's
+        // screenshots byte for byte among them
         [Test]
         public void TheSite_NamesTheVersionOnlyInItsCurrentReleaseLineAndDownloadButtons_AndTheUpdateChangedOnlySixSentences()
         {
@@ -267,9 +304,9 @@ namespace CampertronUnitTests.function.Base
             // the one other link to the release's page is the download guide's "current release on GitHub", whose words name no version
             Assert.That(Links(Rest).Where(L => L.Href == Release).Select(L => L.Text), Is.EqualTo(new[] { "current release on GitHub" }));
             Assert.That(Links(Html).Where(L => L.Href == Releases).Select(L => L.Text), Is.EqualTo(new[] { "All releases" }), "All releases stays, to the Releases page");
-            // the updates, undone one after the other, byte for byte: v0.7.0's (PageOfV061 checks its page's hash), then v0.6.1's, whose
-            // page is v0.6.0's with its version and three sentences replaced; and every other file as it was
-            string Earlier = Undone(PageOfV061(), EarlierVersion, V060Version, SentencesOfTheUpdate);
+            // the updates, undone one after the other, byte for byte: v0.7.1's and v0.7.0's (PageOfV070 and PageOfV061 check their
+            // pages' hashes), then v0.6.1's, whose page is v0.6.0's with its version and three sentences replaced; and every other file as it was
+            string Earlier = Undone(PageOfV061(), V061Version, V060Version, SentencesOfTheUpdate);
             Assert.That(System.Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Earlier))).ToLowerInvariant(), Is.EqualTo(V060PageSha256),
                 "v0.6.1's page differs from v0.6.0's only by its version and the three sentences");
             string[] Files = Directory.GetFiles(DocumentationTests.Repo("site"), "*", SearchOption.AllDirectories)
@@ -283,7 +320,7 @@ namespace CampertronUnitTests.function.Base
             {
                 byte[] Copy = File.ReadAllBytes(DocumentationTests.Repo("site", "img", Shot));
                 Assert.That(Copy.SequenceEqual(File.ReadAllBytes(DocumentationTests.Repo("docs", Shot))), Is.EqualTo(!WaitingForTheSite.Contains(Shot)), "site/img/" + Shot + " is the README's recapture byte for byte");
-                Assert.That(System.Convert.ToHexString(SHA256.HashData(Copy)).ToLowerInvariant(), Is.Not.EqualTo(Former).And.Not.EqualTo(Ss18Former), "site/img/" + Shot + " is not the former copy");
+                Assert.That(System.Convert.ToHexString(SHA256.HashData(Copy)).ToLowerInvariant(), Is.Not.EqualTo(Former).And.Not.EqualTo(Ss18Former).And.Not.EqualTo(Ss21OfHC), "site/img/" + Shot + " is not a former copy");
             }
             foreach ((string File_, string Sha256) in UnchangedFiles)
             {

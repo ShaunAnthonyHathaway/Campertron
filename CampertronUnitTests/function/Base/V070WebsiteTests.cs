@@ -102,8 +102,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Found(Seen), Is.Empty);
             // the card names the product's own place and buttons
             Assert.That(Read("CampertronGUI", "Views", "MainWindow.axaml") + string.Concat(Directory.EnumerateFiles(DocumentationTests.Repo("CampertronGUI", "Views"), "*.axaml").Select(File.ReadAllText)), Does.Contain("Web interface"));
-            Assert.That(Regex.Matches(Page(), @"0\.\d+\.\d+(?!\.)").Select(M => M.Value).Where(V => V != "0.0.1").Distinct(), Is.EqualTo(new[] { "0.7.0" }), "the published release and no other");
-            Assert.That(Regex.Matches(Page(), Regex.Escape(Release)).Count, Is.EqualTo(4), "its four places lead to its own page");
+            // (the page §HT made, which named 0.7.0 and no other; since §IL the page names 0.7.1 in those places: V071WebsiteTests)
+            string Made = WebsiteTests.PageOfV070();
+            Assert.That(Regex.Matches(Made, @"0\.\d+\.\d+(?!\.)").Select(M => M.Value).Where(V => V != "0.0.1").Distinct(), Is.EqualTo(new[] { "0.7.0" }), "the published release and no other");
+            Assert.That(Regex.Matches(Made, Regex.Escape(Release)).Count, Is.EqualTo(4), "its four places lead to its own page");
         }
 
         // ---- the record ----
@@ -137,7 +139,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheAuditTheCorrectionsTheLinksAndTheBrowser_AreRecorded_AsThePageHasThem()
         {
-            string Corrections = Paragraph("**C. The corrections** [V]"), Html = Page();
+            // (the page §HT made, rebuilt from the present one since §IL, which changed its version and seven sentences)
+            string Corrections = Paragraph("**C. The corrections** [V]"), Html = WebsiteTests.PageOfV070();
             byte[] Bytes = System.Text.Encoding.UTF8.GetBytes(Html);
             Assert.That(Corrections, Does.Contain("`site/index.html` is " + Bytes.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " bytes, SHA-256 `" + Convert.ToHexStringLower(SHA256.HashData(Bytes)) + "`, blob `"
                 + Convert.ToHexStringLower(SHA1.HashData(System.Text.Encoding.ASCII.GetBytes("blob " + Bytes.Length + "\0").Concat(Bytes).ToArray())) + "`."), "the page's identity");
@@ -201,7 +204,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Part(Context("v0.7.0-readiness.md"), "The publication"), Does.Contain("- **And the site** (§HT, 2026-12-16): its update is PR #270, with its own approval (G10's site part); its merge deployed it, and the live site was checked (§HU).")
                 .And.Contain("- **Not authorized:** a change of the tag, the release, its notes, its assets or its image; an announcement."));
             Assert.That(Context("release-process.md"), Does.Contain("\n     For `v0.7.0` it is PR #270's, after the README's edits, with its own approval (G10, §HT): the version in the same places and the sentences on the web UI the desktop app runs; no screenshot; deployed by its merge and checked live (§HU).\n"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("for `v0.7.0` PR #270's, its version and the sentences on the web UI the desktop app runs, no screenshot (§HT)."));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("for `v0.7.0` PR #270's, its version and the sentences on the web UI the desktop app runs, no screenshot (§HT)"), "(since §IL v0.7.1's follows)");
             Assert.That(Paragraph("**Owed** [V]"), Does.Contain("with its one Pages deployment (`pages.yml`, started by the merge, never by a dispatch)").And.Contain("to the next record (§HU), with the next work and not in a pull request of their own.")
                 .And.Contain("TD-79, TD-91, TD-92 and open question #68 stay open."));
             Assert.That(Paragraph("**Unchanged and not done** [V]"), Does.Contain("Before this pull request's merge nothing of the site's deployment ran.").And.Contain("Nothing was dispatched or rerun, and nothing was announced."));
@@ -212,10 +215,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHT_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IL, §IM and so on"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IK in `validation/`").And.Contain("A new record takes the next free label: §IL, §IM and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
-            Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Landing page work", StringComparison.Ordinal)), Does.Contain("§HD (the site after `v0.6.1`), §HT (after `v0.7.0`);"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IM, §IN and so on"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IL in `validation/`").And.Contain("A new record takes the next free label: §IM, §IN and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Landing page work", StringComparison.Ordinal)), Does.Contain("§HD (the site after `v0.6.1`), §HT (after `v0.7.0`)"), "(since §IL §IL follows)");
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"));
             int Core = Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length;
             Assert.That(Core, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");

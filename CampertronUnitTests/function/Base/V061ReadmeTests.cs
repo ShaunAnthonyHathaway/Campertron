@@ -184,19 +184,29 @@ namespace CampertronUnitTests.function.Base
             string Table = Paragraph("**E. The screenshots** [V]");
             foreach ((string Name, int Width, int Height, string Bytes, string Hash_, string Former) in Shots)
             {
-                // (since §IB the README's ss21 is a later recapture, with Pushover.yaml in the settings' row; §HC's file is the site's
-                // copy until the site's update for that version, WebsiteTests)
-                byte[] File_ = File.ReadAllBytes(Name == "ss21" ? DocumentationTests.Repo("site", "img", "ss21.png") : DocumentationTests.Repo("docs", Name + ".png"));
-                Assert.That(Hash(File_), Is.EqualTo(Hash_), Name + " is §HC's recapture");
-                Assert.That(File_.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo(Bytes), Name);
+                // (since §IB the README's ss21 is a later recapture, with Pushover.yaml in the settings' row; §HC's file was the site's
+                // copy until the site's update for that version, §IL, and WebsiteTests keeps its size and hash since)
+                if (Name == "ss21")
+                {
+                    Assert.That((Hash_, Bytes), Is.EqualTo((WebsiteTests.Ss21OfHC, WebsiteTests.Ss21OfHCBytes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture))), Name + " is §HC's recapture");
+                }
+                else
+                {
+                    byte[] File_ = File.ReadAllBytes(DocumentationTests.Repo("docs", Name + ".png"));
+                    Assert.That(Hash(File_), Is.EqualTo(Hash_), Name + " is §HC's recapture");
+                    Assert.That(File_.Length.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo(Bytes), Name);
+                }
                 Assert.That(Documentation.Contains("| `docs/" + Name + ".png` | " + Width + "×" + Height + " | " + Bytes + " | `" + Hash_ + "` |", StringComparison.Ordinal), Is.EqualTo(Name != "ss21"), Name + "'s record");
                 Assert.That(Table, Does.Contain("| `docs/" + Name + ".png` | " + Width + "×" + Height + " | " + Bytes + " | `" + Hash_ + "` |"), Name + " in §HC");
                 Assert.That(Table, Does.Contain("`" + Former + "`"), Name + "'s former file named");
                 string Site = DocumentationTests.Repo("site", "img", Name + ".png");
                 if (Name != "ss20")
                 {
-                    // (from §HC to the site's update, §HD, the site kept the file before §HC; since §HD its copy is the recapture)
-                    Assert.That(Hash(File.ReadAllBytes(Site)), Is.EqualTo(Hash_).And.Not.EqualTo(Former), Name + ": since §HD the site's copy is §HC's recapture");
+                    // (from §HC to the site's update, §HD, the site kept the file before §HC; since §HD its copy is the recapture; since
+                    // §IL its ss21 is the guides' later one, §IB's, and neither §HC's nor the one before)
+                    string Copy = Hash(File.ReadAllBytes(Site));
+                    Assert.That(Copy, Name == "ss21" ? Is.EqualTo(Hash(File.ReadAllBytes(DocumentationTests.Repo("docs", "ss21.png")))).And.Not.EqualTo(Hash_).And.Not.EqualTo(Former) : Is.EqualTo(Hash_).And.Not.EqualTo(Former),
+                        Name + ": since §HD the site's copy is §HC's recapture, since §IL ss21's the guides' later one");
                 }
                 else
                 {
@@ -287,7 +297,7 @@ namespace CampertronUnitTests.function.Base
             // (until §HD the index's labels ended at §HC, §HD the next; since §HD: V061WebsiteTests)
             Assert.That(History, Does.Contain("| §HC, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HC (PR #252's completion, and `v0.6.1`'s README publication-time edits with four screenshots recaptured, 2026-12-12) follows §HB; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"), "since §HE; from §HC §HD, from §HD §HE");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"), "since §HE; from §HC §HD, from §HD §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D211 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
