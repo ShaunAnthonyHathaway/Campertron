@@ -319,10 +319,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHH("The router's maintenance: the next labels"), Does.Contain("New records take the next free label: decisions D196, technical debt TD-91, open questions #68, validation records §HH, §HI and so on (in `history/validation/hb_v0.6.1.md`,")
                 .And.Contain("engineering rules ER-54 (add its line"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IL in `validation/`").And.Contain("decisions D1 to D210 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §IM, §IN and so on; D211; R9; TD-101;")
+            Assert.That(History, Does.Contain("§BA to §IM in `validation/`").And.Contain("decisions D1 to D210 and recommendations R1 to R8").And.Contain("A new record takes the next free label: §IN, §IO and so on; D211; R9; TD-101;")
                 .And.Contain("| D1 to D210, R1 to R8 |")
                 .And.Contain("§HG (PR #256's completion, and `v0.7.0`'s decisions and plan, D195, 2026-12-13) follows §HF; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IN or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
             // (until §HH no new engineering rule; since §HH ER-54 is PR B's, the hosted web UI's, and the only one after ER-53)

@@ -82,6 +82,10 @@ namespace CampertronUnitTests.function.Base
 
         internal static List<string> Claims(string Text) => FalseClaims.Where(C => Regex.IsMatch(Text, C.Pattern, Loose)).Select(C => C.What).ToList();
 
+        // the claims the rule refuses but the two §IM made true (the site's update deployed and checked live, G10 done; the live site
+        // naming 0.7.1): a scan of the current documents, or of §IM, since §IM; every other claim stays refused
+        internal static List<string> ClaimsSinceIM(string Text) => Claims(Text).Where(C => C is not ("G10 is done" or "the live site names v0.7.1")).ToList();
+
         // the current documents §IJ changed, each by its name, and §IJ's own text before its controls, which quote the defects they put in
         private static IEnumerable<(string Name, string Text)> State() => new[]
         {
@@ -136,7 +140,7 @@ namespace CampertronUnitTests.function.Base
         {
             string File_ = Read("docs", "ai-context", "history", "validation", "ih_v0.7.1.md");
             // (§IJ was the file's last record until §IK, which follows it: V071ReadmeTests)
-            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "IH", "II", "IJ", "IK", "IL" }), "§IJ follows §II in its file");
+            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "IH", "II", "IJ", "IK", "IL", "IM" }), "§IJ follows §II in its file");
             Assert.That(File_, Does.Contain("\n### IJ. PR #285's completion, and `v0.7.1`'s publication: its pre-tag dry run, its tag and Release run #276 at its attempt 6\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File_), Is.LessThan(250_000));
             Assert.That(Written().Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "§IJ's own lines");
@@ -302,7 +306,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Changes, Does.Contain("- **`v0.7.1`'s publication records:** PR #286; §IJ.\n"));
             Assert.That(PublicationTests.MovedIK("§Changes on `master` since `v0.7.1`: the merges, README and site"), Does.Contain("PR #285's merge is recorded in §IJ; PR #286's is owed to the next record."));
             Assert.That(Part(Now, "Changes on `master` since `v0.7.0`"), Is.EqualTo("\nUntil `v0.7.1`'s publication: this section's list moved unchanged to `history/validation/ih_v0.7.1.md` §IJ on 2026-12-22.\n"));
-            Assert.That(Position, Does.Contain("- **`v0.7.1`, the shared notification infrastructure and Pushover, is published** (2026-12-22, D202 to D210, §IJ;").And.Contain("**Its gates G1 to G9 are done** (§IG to §IJ)"));
+            Assert.That(Position, Does.Contain("- **`v0.7.1`, the shared notification infrastructure and Pushover, is published** (2026-12-22, D202 to D210, §IJ;").And.Contain("**Its gates G1 to G10 are done** (§IG to §IM)"), "since §IM: V071SiteDeploymentTests");
+            Assert.That(PublicationTests.MovedIM("Roadmap position: `v0.7.1`'s gates"), Does.StartWith("  **Its gates G1 to G9 are done** (§IG to §IJ)"), "from §IJ until §IM");
             Assert.That(PublicationTests.MovedIK("Roadmap position: `v0.7.1`, its last gates"), Does.Contain("G10, the README's publication-time edits and then the site's update, is owed."));
             string Authorized = Until.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal));
             Assert.That(Authorized, Is.EqualTo("- Authorized now (the maintainer's instruction of 2026-12-22 UTC for these records, after Microsoft 365 Copilot's review of the G8 and G9 report): these records alone (§IJ) of G7 to G9 as they ran, with PR #285's completion, the current state and the record tests, their pull request and its merge; then stop for Microsoft 365 Copilot's review."));
@@ -315,7 +320,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Position + "\n" + Until, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             foreach ((string Name, string Text) in State())
             {
-                Assert.That(Claims(Text), Is.Empty, Name);
+                Assert.That(ClaimsSinceIM(Text), Is.Empty, Name);
             }
             // the open risks keep what no record shows: no real Pushover delivery, no person's use of the forms on Windows or macOS
             string Risks = Part(Now, "Open risks");
@@ -371,7 +376,7 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordIJ_AndTheNextFreeLabels()
         {
             Assert.That(Context("README.md"), Does.Contain("| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; published;").And.Contain("since §IJ its pre-tag dry run, tag and publication; its evidence: records §HU, §HV, §HX to §IJ |")
-                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IM, §IN and so on (in `history/validation/ih_v0.7.1.md`,"));
+                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IN, §IO and so on (in `history/validation/ih_v0.7.1.md`,"));
             // (§IK, §IL from §IJ until §IK, which took §IK: its moved block)
             Assert.That(PublicationTests.MovedIK("The router's maintenance: the next labels"), Does.Contain("validation records §IK, §IL and so on"));
             string Table = Context("task-routing.md");
@@ -381,9 +386,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Table.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             string History = Context("history/README.md");
             // (up to §IJ and next §IK from §IJ until §IK)
-            Assert.That(History, Does.Contain("§BA to §IL in `validation/`").And.Contain("A new record takes the next free label: §IM, §IN and so on; D211; R9; TD-101; #69; ER-56; business rule §56.")
+            Assert.That(History, Does.Contain("§BA to §IM in `validation/`").And.Contain("A new record takes the next free label: §IN, §IO and so on; D211; R9; TD-101; #69; ER-56; business rule §56.")
                 .And.Contain("| `v0.7.1` | 2026-12-22 18:07:16 | `2b769f43` → `5594ee5` | " + RunId + " | " + ReleaseId + " | §IJ |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"), "§IK or later from §IJ until §IK");
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IN or later"), "§IK or later from §IJ until §IK");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IJ"), "the instructions gain nothing from this record");
         }
 

@@ -154,7 +154,7 @@ namespace CampertronUnitTests.function.Base
         public void RecordIL_FollowsIK_NamesItsApproval_AndHasNoPlaceholderOrPrivateValue()
         {
             string File_ = Read("docs", "ai-context", "history", "validation", "ih_v0.7.1.md");
-            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "IH", "II", "IJ", "IK", "IL" }), "§IL follows §IK in its file");
+            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "IH", "II", "IJ", "IK", "IL", "IM" }), "§IL follows §IK in its file");
             Assert.That(File_, Does.Contain("\n### IL. PR #287's completion, and the site's update for the published `v0.7.1` (G10's site part)\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File_), Is.LessThan(250_000));
             Assert.That(Written().Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "§IL's own lines");
@@ -272,12 +272,14 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheCurrentState_AuthorizesTheSitesUpdateAndItsOneDeployment_AndNothingElse()
         {
-            string Now = Current(), Position = Part(Now, "Roadmap position");
-            Assert.That(Now, Does.Contain("\nLast verified: 2026-12-23 UTC (after the site's update for the published `v0.7.1`, §IL; earlier ones: §IK back to §DE; former text: §IL).")
+            // (as the current state said it from §IL until §IM, which moved each line it rewrote; V071SiteDeploymentTests reads it since)
+            string Now = Current();
+            string Position = PublicationTests.MovedIM("Roadmap position: `v0.7.1`'s gates") + "\n" + PublicationTests.MovedIM("Roadmap position: authorized now, not authorized and what is next");
+            Assert.That(PublicationTests.MovedIM("The top: Last verified") + "\n" + PublicationTests.MovedIM("Repository: `master`"), Does.Contain("Last verified: 2026-12-23 UTC (after the site's update for the published `v0.7.1`, §IL; earlier ones: §IK back to §DE; former text: §IL).")
                 .And.Contain("plus its publication's records (§IJ), the README's publication-time edits (§IK) and the site's update (§IL): documents, the site and their tests only."));
             string Changes = Part(Now, "Changes on `master` since `v0.7.1`");
-            Assert.That(Changes, Does.Contain("- **The README names the published `v0.7.1` (G10's README part; no product code):** PR #287; §IK.\n- **The site's update for `v0.7.1` (G10's site part; no product code):** PR #288; §IL.\n")
-                .And.Contain("PR #287's merge and its post-merge CI #661, which passed, are recorded in §IL; PR #288's merge, with its Pages deployment, is owed to the next record.")
+            Assert.That(Changes, Does.Contain("- **The README names the published `v0.7.1` (G10's README part; no product code):** PR #287; §IK.\n- **The site's update for `v0.7.1` (G10's site part; no product code):** PR #288; §IL.\n"));
+            Assert.That(PublicationTests.MovedIM("§Changes on `master` since `v0.7.1`: the merges, README and site"), Does.Contain("PR #287's merge and its post-merge CI #661, which passed, are recorded in §IL; PR #288's merge, with its Pages deployment, is owed to the next record.")
                 .And.Contain("and since §IL `site/` does too, in its four places, with email, ntfy and Pushover in its notifications and its copy of the web UI's recaptured `ss21`; its merge deploys it (D87), and the live site's check is owed to the next record."));
             Assert.That(Position, Does.Contain("Of G10 the README's publication-time edits are made (§IK) and the site's update is in PR #288 (§IL), its deployment's record owed."));
             Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
@@ -291,14 +293,15 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Position, Does.Contain("- Next: the merge's one Pages deployment, by `pages.yml` and never by a dispatch, and the live site's check against the merged `site/`, both owed to the next record; then the maintainer's review of this pull request's report.")
                 .And.Contain("and since §IK the README's limitation and since §IL the site's say it in the notes' words.")
                 .And.Contain("three sentences of the guides that say more of the real Pushover service and of two computers than the records show (`docs/platforms.md` once, `docs/troubleshooting.md` twice; §IK, §IL)"));
-            Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
+            Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap granted no gated step");
+            // (since §IM G10 is done and the live site names 0.7.1, both true: ClaimsSinceIM)
             foreach (string Name in new[] { "current-state.md", "README.md", "task-routing.md", "v0.7.1-plan.md", "v0.7.1-readiness.md", "v0.7.1-candidate-testing.md", "release-process.md", "maintainer-procedures.md" })
             {
-                Assert.That(V071PublicationTests.Claims(Context(Name)), Is.Empty, Name);
+                Assert.That(V071PublicationTests.ClaimsSinceIM(Context(Name)), Is.Empty, Name);
             }
             Assert.That(V071PublicationTests.Claims(Written()[..Written().IndexOf("**The negative controls** [V]", StringComparison.Ordinal)]), Is.Empty, "§IL before its controls, which quote the defects they put in");
             Assert.That(Regex.IsMatch(Now, @"\bPages (run )?#\d"), Is.False, "the current state names no Pages run");
-            Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §IL: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
+            Match Baseline = Regex.Match(PublicationTests.MovedIM("Repository: the validation baseline"), @"- The \.NET validation baseline since §IL: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
             Assert.That(Context("test-coverage.md"), Does.Contain("The site's update for `v0.7.1` (§IL, with PR #287's completion; the branch `v0.7.1/g10-website`) counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases"));
         }
@@ -308,14 +311,15 @@ namespace CampertronUnitTests.function.Base
         {
             List<string[]> Gates = Rows(Part(Context("v0.7.1-candidate-testing.md"), "The gates, in order"), @"G\d+");
             Assert.That(Gates.Select(G => G[0]), Is.EqualTo(Enumerable.Range(1, 10).Select(I => $"G{I}")));
-            Assert.That(Gates[9][2], Is.EqualTo("**the README's part done**: PR #287, approved by the maintainer's instruction of 2026-12-22 (record §IK); the site's part: PR #288, approved by the maintainer's instruction of 2026-12-23 (record §IL), its merge deploys it, the deployment's check owed to the next record"));
+            // (from §IL until §IM the cell ended "its merge deploys it, the deployment's check owed to the next record"; since §IM G10 is done: V071SiteDeploymentTests)
+            Assert.That(Gates[9][2], Is.EqualTo("**the README's part done**: PR #287, approved by the maintainer's instruction of 2026-12-22 (record §IK); the site's part: PR #288, approved by the maintainer's instruction of 2026-12-23 (record §IL), deployed by the Pages run its merge started and checked live (record §IM); **G10 done**"));
             Assert.That(Context("v0.7.1-candidate-testing.md"), Does.Contain("Since §IK G10's README part is done, by PR #287 with its own approval; since §IL its site part is PR #288, with its own, which its merge deploys, the deployment's check owed to the next record."));
             string Stands = Part(Context("v0.7.1-plan.md"), "Where it stands");
             Assert.That(Stands, Does.Contain("- **The site** (§IL, PR #288): its update (G10's site part), with its own approval: `v0.7.1` is its current release, its notifications name Pushover and the Output Notifications, and its `ss21` is the web UI guide's. Its merge deploys it; the deployment's check is owed to the next record. No product change.\n")
-                .And.Contain("- **The next step:** the merge's Pages deployment and the live site's check, in the next record, then Microsoft 365 Copilot's review of the site's report (§IL).").And.Not.Contain("- **Not begun:**"));
-            Assert.That(Part(Context("v0.7.1-readiness.md"), "The publication"), Does.Contain("- **Since §IL** the site's update is PR #288 (G10's site part), with its own approval; its merge deploys it, and its check is owed to the next record.\n- **Not authorized:** a change of the tag, the release, its notes, its assets or its image;"));
-            Assert.That(Context("release-process.md"), Does.Contain("\n     For `v0.7.1` it is PR #288's, after the README's edits, with its own approval (G10, §IL): the version in the same places, the notification sentences for Pushover and the Output Notifications, and the site's copy of the web UI's recaptured `ss21`; its merge deploys it, and the deployment's check is owed to the next record.\n"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("for `v0.7.1` PR #288's, its version, the notification sentences (Pushover and the Output Notifications) and its copy of `ss21` (§IL).")
+                .And.Contain("- **The site's deployment and the closeout** (§IM, PR #289):").And.Not.Contain("- **Not begun:**"), "since §IM the next step is the closeout's review");
+            Assert.That(Part(Context("v0.7.1-readiness.md"), "The publication"), Does.Contain("- **Since §IL** the site's update is PR #288 (G10's site part), with its own approval; its merge deploys it, and its check is owed to the next record.\n- **Since §IM** (2026-12-23) G10 is done:"));
+            Assert.That(Context("release-process.md"), Does.Contain("\n     For `v0.7.1` it is PR #288's, after the README's edits, with its own approval (G10, §IL): the version in the same places, the notification sentences for Pushover and the Output Notifications, and the site's copy of the web UI's recaptured `ss21`; deployed by its merge and checked live (§IM).\n"), "until §IM \"its merge deploys it, and the deployment's check is owed to the next record\"");
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("for `v0.7.1` PR #288's, its version, the notification sentences (Pushover and the Output Notifications) and its copy of `ss21` (§IL), deployed by its merge and checked live (§IM).")
                 .And.Contain("since §IL the site's copy is the README's and the guides' file byte for byte again, and `WebsiteTests`' list `WaitingForTheSite` is empty."));
             Assert.That(Paragraph("**Owed** [V]"), Does.Contain("with its one Pages deployment (`pages.yml`, started by the merge, never by a dispatch)").And.Contain("to the next record (§IM).")
                 .And.Contain("TD-79, TD-91, TD-92 and TD-98 stay open."));
@@ -329,20 +333,20 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIL_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IM, §IN and so on (in `history/validation/ih_v0.7.1.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IL in `validation/`").And.Contain("A new record takes the next free label: §IM, §IN and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IN, §IO and so on (in `history/validation/ih_v0.7.1.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IM in `validation/`").And.Contain("A new record takes the next free label: §IN, §IO and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             string Landing = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Landing page work", StringComparison.Ordinal));
             Assert.That(Landing, Does.Contain("§HD (the site after `v0.6.1`), §HT (after `v0.7.0`), §IL (after `v0.7.1`);").And.Contain("§DF (PR 14: the site after `v0.3.0` and its checks)"));
             Assert.That(Context("task-routing.md").Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IN or later"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IL"), "the instructions gain nothing from this record");
             string[] Core = { Read("CLAUDE.md"), Context("README.md"), Current() };
             int Total = Core.Sum(T => T.Length);
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_850), "at least the margin §GS left (3,850)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            string Invariant(int N) => N.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-            Assert.That(Paragraph("**The core** [V]"), Does.Contain("96,298 characters before, " + Invariant(Total) + " after (CLAUDE.md, the router and the current state), " + Invariant(140_000 - Total) + " below the 140,000 limit and " + Invariant(126_000 - Total) + " below the tests' cap of 126,000"));
+            // (as the core was after §IL's pull request; since §IM V071SiteDeploymentTests reads it)
+            Assert.That(Paragraph("**The core** [V]"), Does.Contain("96,298 characters before, 96,661 after (CLAUDE.md, the router and the current state), 43,339 below the 140,000 limit and 29,339 below the tests' cap of 126,000"));
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§IL holds six blocks of the current state and one of the router");
             string Moved = Record()[Record().IndexOf("**The text moved from the core**", StringComparison.Ordinal)..];
             Assert.That(Regex.Matches(Moved, @"(?m)^- \*\*[^\n]*; `\.\./\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(6));

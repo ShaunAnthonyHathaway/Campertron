@@ -129,7 +129,7 @@ namespace CampertronUnitTests.function.Base
         {
             string File_ = Read("docs", "ai-context", "history", "validation", "ih_v0.7.1.md");
             // (§IK was the file's last record until §IL, which follows it: V071WebsiteTests)
-            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "IH", "II", "IJ", "IK", "IL" }), "§IK follows §IJ in its file");
+            Assert.That(Regex.Matches(File_, @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value), Is.EqualTo(new[] { "IH", "II", "IJ", "IK", "IL", "IM" }), "§IK follows §IJ in its file");
             Assert.That(File_, Does.Contain("\n### IK. PR #286's completion, and the README's publication-time edits for `v0.7.1` (G10's README part)\n"));
             Assert.That(System.Text.Encoding.UTF8.GetByteCount(File_), Is.LessThan(250_000));
             Assert.That(Written().Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "§IK's own lines");
@@ -200,9 +200,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Position, Does.Contain("- Next: the maintainer's review of this pull request's report; then, with the maintainer's own approval, the site's update (G10's site part, with the web UI's recaptured `ss21`;")
                 .And.Contain("and since §IK the README's limitation says it in the notes' words.").And.Contain("three sentences of the guides that say more of the real Pushover service and of two computers than the records show (§IK)"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
+            // (since §IM G10 is done and the live site names 0.7.1, both true: ClaimsSinceIM)
             foreach (string Name in new[] { "current-state.md", "README.md", "task-routing.md", "v0.7.1-plan.md", "v0.7.1-readiness.md", "v0.7.1-candidate-testing.md", "release-process.md" })
             {
-                Assert.That(V071PublicationTests.Claims(Context(Name)), Is.Empty, Name);
+                Assert.That(V071PublicationTests.ClaimsSinceIM(Context(Name)), Is.Empty, Name);
             }
             Assert.That(V071PublicationTests.Claims(Written()[..Written().IndexOf("**The negative controls** [V]", StringComparison.Ordinal)]), Is.Empty, "§IK before its controls, which quote the defects they put in");
             Match Baseline = Regex.Match(PublicationTests.MovedIL("Repository: the validation baseline"), @"- The \.NET validation baseline since §IK: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
@@ -239,11 +240,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIK_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IM, §IN and so on (in `history/validation/ih_v0.7.1.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IL in `validation/`").And.Contain("A new record takes the next free label: §IM, §IN and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IN, §IO and so on (in `history/validation/ih_v0.7.1.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IM in `validation/`").And.Contain("A new record takes the next free label: §IN, §IO and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md"), Does.Contain("§HS (its README edits), §IB (`v0.7.1`'s guides), §IK (its README edits) | RP |"));
             Assert.That(Context("task-routing.md").Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IM or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IN or later"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IK"), "the instructions gain nothing from this record");
             string[] Core = { Read("CLAUDE.md"), Context("README.md"), Current() };
             int Total = Core.Sum(T => T.Length);
