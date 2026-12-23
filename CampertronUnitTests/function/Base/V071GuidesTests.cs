@@ -280,7 +280,9 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void WhatWasNotTested_IsSaidToTheUser_AndNeverClaimed()
         {
-            Assert.That(Read("README.md"), Does.Contain("Pushover was tested with a local stand-in only, not yet with the real service."));
+            // (until §IK the README said "Pushover was tested with a local stand-in only, not yet with the real service."; since §IK the published
+            // notes' words, V071ReadmeTests; the guides' sentences below are owed, §IK's D)
+            Assert.That(Read("README.md"), Does.Contain("The automated tests didn't use the real Pushover service."));
             Assert.That(Guide("troubleshooting.md"), Does.Contain("No test has used a real Pushover account yet: send a test notification before you rely on it.").And.Contain("they were not yet sent between two computers in a test."));
             Assert.That(Guide("platforms.md"), Does.Contain("No message has been sent through the real Pushover service yet.").And.Contain("- **The desktop app's and the web UI's settings forms for Pushover, for several providers and for email's Enabled setting on Windows and macOS.** Their own automated tests ran on Linux only."));
             // (until §IF "The settings forms for Pushover, … Their automated tests ran on Linux only."; since §IF the line names the
@@ -385,8 +387,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on (in `history/validation/ih_v0.7.1.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IJ in `validation/`").And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IL, §IM and so on (in `history/validation/ih_v0.7.1.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IK in `validation/`").And.Contain("A new record takes the next free label: §IL, §IM and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
             string[] Routes = Context("task-routing.md").Split('\n');
             // (until §IJ also "PR #278's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (TD-97)"));

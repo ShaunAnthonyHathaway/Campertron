@@ -400,10 +400,10 @@ namespace CampertronUnitTests.function.Base
             string State(string Gate) => Gates.Single(G => G[0] == Gate)[2];
             Assert.That(State("G6"), Is.EqualTo("**done**: `.github/release-notes/v0.7.1.md` merged by G6's records pull request (ER-25's sixth recorded exception), approved by the maintainer's instruction of 2026-12-22 (D210, record §II)"));
             // (from §II until §IJ G7 was "**next**; not approved, not begun", G8 "not approved", G9 and G10 "not done"; since §IJ G7 passed,
-            // G8 and G9 are done and G10 next: V071PublicationTests)
+            // G8 and G9 are done and G10 next: V071PublicationTests; since §IK G10's README part is done and its site part next: V071ReadmeTests)
             Assert.That(State("G7"), Does.StartWith("**passed**: Release dry run #275"));
             Assert.That(new[] { State("G8"), State("G9") }, Is.All.StartWith("**done**: "));
-            Assert.That(State("G10"), Is.EqualTo("**next**; not approved, not begun"));
+            Assert.That(State("G10"), Does.EndWith("the site's part **next**, not approved, not begun"));
             Assert.That(CandidatePlan(), Does.Contain("; since §II its curated notes are merged (G6, D210);"));
         }
 
@@ -415,10 +415,10 @@ namespace CampertronUnitTests.function.Base
             string Stands = Part(Plan(), "Where it stands");
             Assert.That(Stands, Does.Contain("- **The curated notes** (§II, D210): `.github/release-notes/v0.7.1.md`, the draft's fragment with the maintainer's reported testing and four points limited to what the evidence shows")
                 // (from §II until §IJ "Not made: the pre-tag dry run, the tag and the publication, and every later gate" and the notes' records,
-                // then G7, next; since §IJ the publication is made, G10 not begun and next: V071PublicationTests)
+                // then G7, next; from §IJ until §IK the publication made, G10 not begun and next; since §IK the README's edits made, the site's update next: V071ReadmeTests)
                 .And.Contain("- **The publication** (§IJ): the pre-tag dry run #275 on `5594ee5`")
-                .And.Contain("- **Not begun:** the README's publication-time edits and the site's update after them (G10).")
-                .And.Contain("- **The next step:** Microsoft 365 Copilot's review of the publication records' report (§IJ), then the README's edits (G10) with their own approval."));
+                .And.Contain("- **Not begun:** the site's update (G10's site part).")
+                .And.Contain("- **The next step:** Microsoft 365 Copilot's review of the README's report (§IK), then the site's update (G10's site part) with its own approval."));
             string Section = Part(Assessment(), "The curated notes (G6)");
             // (the readiness's first three sections until §IJ, which put the publication before them: V071PublicationTests)
             Assert.That(Regex.Matches(Assessment(), @"(?m)^## (.+)$").Select(M => M.Groups[1].Value).Take(4), Is.EqualTo(new[] { "The publication", "The curated notes (G6)", "Candidate #274 and its acceptance", "Candidate #272, its acceptance and the YamlDotNet fix" }));
@@ -489,16 +489,16 @@ namespace CampertronUnitTests.function.Base
             string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D210 and R1 to R8;")
                 .And.Contain("since §IH candidate #274 on the fix's merge, accepted (D209); since §II its curated notes (D210); since §IJ its pre-tag dry run, tag and publication; its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |")
-                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IK, §IL and so on (in `history/validation/ih_v0.7.1.md`,"));
+                .And.Contain("New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IL, §IM and so on (in `history/validation/ih_v0.7.1.md`,"));
             string Routing = Read("docs", "ai-context", "task-routing.md");
             Assert.That(Routing, Does.Contain("`.github/release-notes/v0.7.1.md` (`v0.7.1`'s fragment, D210, §II) and its draft, `v0.7.1-release-notes-draft.md` (§IF);")
                 .And.Contain("§II (the curated notes, D210);"));
             Assert.That(Routing.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IJ in `validation/`").And.Contain("decisions D1 to D210 and recommendations R1 to R8")
-                .And.Contain("A new record takes the next free label: §IK, §IL and so on; D211; R9; TD-101; #69; ER-56; business rule §56.").And.Contain("| D1 to D210, R1 to R8 |")
+            Assert.That(History, Does.Contain("§BA to §IK in `validation/`").And.Contain("decisions D1 to D210 and recommendations R1 to R8")
+                .And.Contain("A new record takes the next free label: §IL, §IM and so on; D211; R9; TD-101; #69; ER-56; business rule §56.").And.Contain("| D1 to D210, R1 to R8 |")
                 .And.Contain("§II (PR #284's completion and `v0.7.1`'s curated notes, D210, 2026-12-22) follows §IH in `validation/ih_v0.7.1.md`; the file stays under its size recommendation. One new label, D210;"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IK or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IL or later"));
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("\n| TD-101 |"), "no new debt");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             // the core
