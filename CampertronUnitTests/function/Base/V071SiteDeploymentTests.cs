@@ -238,17 +238,20 @@ namespace CampertronUnitTests.function.Base
         public void TheCurrentState_SaysG10Done_AuthorizesTheseRecordsAlone_AndNothingAfterThem()
         {
             string Now = Current(), Position = Part(Now, "Roadmap position");
-            Assert.That(Now, Does.Contain("\nLast verified: 2026-12-23 UTC (after the site's deployment for the published `v0.7.1`, checked live, and `v0.7.1`'s closeout, §IM; earlier ones: §IL back to §DE; former text: §IM).")
+            // (since §IN the current state is v0.7.2's PR 1's, V072PlanTests; what §IM wrote there is read from the blocks §IN moved)
+            string Then = PublicationTests.MovedIN("Roadmap position: authorized now, not authorized and what is next");
+            Assert.That("\n" + PublicationTests.MovedIN("The top: Last verified") + "\n" + PublicationTests.MovedIN("Repository: `master`"), Does.Contain("\nLast verified: 2026-12-23 UTC (after the site's deployment for the published `v0.7.1`, checked live, and `v0.7.1`'s closeout, §IM; earlier ones: §IL back to §DE; former text: §IM).")
                 .And.Contain("the README's publication-time edits (§IK), the site's update (§IL) and its deployment's record with `v0.7.1`'s closeout (§IM): documents, the site and their tests only."));
             string Changes = Part(Now, "Changes on `master` since `v0.7.1`");
             Assert.That(Changes, Does.Contain("- **The site's update for `v0.7.1` (G10's site part; no product code):** PR #288; §IL.\n- **The site's deployment for `v0.7.1`, checked live, and `v0.7.1`'s closeout (G10 done; records and tests only, no site or product change):** PR #289; §IM.\n")
-                .And.Contain("PR #288's merge, its post-merge CI #663 and the Pages deployment its merge started, each a success, are recorded in §IM; PR #289's merge, which changes no site file, is owed to the next record.")
-                .And.Contain("its copy of the web UI's recaptured `ss21`; deployed and matched live, file by file (§IM)."));
+                .And.Contain("PR #289's merge and its post-merge CI #665, a success, are recorded in §IN;"));
+            Assert.That(PublicationTests.MovedIN("§Changes on `master` since `v0.7.1`: the merges"), Does.Contain("PR #288's merge, its post-merge CI #663 and the Pages deployment its merge started, each a success, are recorded in §IM; PR #289's merge, which changes no site file, is owed to the next record."));
+            Assert.That(Changes, Does.Contain("its copy of the web UI's recaptured `ss21`; deployed and matched live, file by file (§IM)."));
             Assert.That(Position, Does.Contain("**Its gates G1 to G10 are done** (§IG to §IM)")
                 .And.Contain("and G10: the README's publication-time edits (§IK) and the site's update (§IL), deployed by the Pages run its merge started and checked live, file by file (§IM)."));
-            Assert.That(Position.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
+            Assert.That(Then.Split('\n').Single(L => L.StartsWith("- Authorized now", StringComparison.Ordinal)), Is.EqualTo(
                 "- Authorized now (the maintainer's instruction of 2026-12-23 UTC for G10's final records, after Microsoft 365 Copilot's review of §IL's report): the record of PR #288's completion, its Pages deployment and the live site's check, and `v0.7.1`'s closeout (§IM), with the current state and the record tests, their pull request and its merge, which changes no site file and starts no deployment; then stop for Microsoft 365 Copilot's review."));
-            string NotAuthorized = Position.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
+            string NotAuthorized = Then.Split('\n').Single(L => L.StartsWith("  Not authorized and not begun:", StringComparison.Ordinal));
             foreach (string Closed in new[] { "a site change", "another deployment or a deployment's recovery", "a change of the guides, the examples or the documentation policy's checks", "a rerun", "another dispatch",
                 "publication recovery", "a replaced asset", "a moved or recreated tag", "a change of published notes, of the published release or of its images", "another candidate or version", "any product code",
                 "any workflow or release-policy change", "a manual Pages run", "a DNS, Cloudflare or Pages setting", "a change of the container, of `campertron-unraid`, its template or the listing", "a hosted setting or ruleset",
@@ -256,7 +259,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(NotAuthorized, Does.Contain(Closed), Closed);
             }
-            Assert.That(Position, Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report. `v0.7.1`'s ten gates are done and recorded; only this pull request's own checks and merge are owed, to the next record, and nothing after them is authorized.")
+            Assert.That(Then, Does.Contain("- Next: Microsoft 365 Copilot's review of this pull request's report. `v0.7.1`'s ten gates are done and recorded; only this pull request's own checks and merge are owed, to the next record, and nothing after them is authorized.")
                 .And.Contain("and since §IK the README's limitation and since §IL the site's say it in the notes' words."));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             foreach (string Name in new[] { "current-state.md", "README.md", "task-routing.md", "v0.7.1-plan.md", "v0.7.1-readiness.md", "v0.7.1-candidate-testing.md", "release-process.md", "maintainer-procedures.md" })
@@ -270,7 +273,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Rows(Context("technical-debt.md"), Item).Single()[2], Does.StartWith("open"), Item);
             }
-            Match Baseline = Regex.Match(Now, @"- The \.NET validation baseline since §IM: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
+            Match Baseline = Regex.Match(PublicationTests.MovedIN("Repository: the validation baseline"), @"- The \.NET validation baseline since §IM: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
             Assert.That(Context("test-coverage.md"), Does.Contain("The closeout's records for `v0.7.1` (§IM, with PR #288's completion; the branch `v0.7.1/g10-closeout-records`) counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases"));
         }
@@ -288,7 +291,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Context("v0.7.1-candidate-testing.md"), Does.Contain(" Since §IM it is deployed, by the Pages run its merge started, and checked live: G10 is done, and with it the ten gates.\n"));
             string Stands = Part(Context("v0.7.1-plan.md"), "Where it stands");
             Assert.That(Stands, Does.Contain("- **The site's deployment and the closeout** (§IM, PR #289): the Pages run PR #288's merge started deployed exactly the merged `site/`, and the live site serves it byte for byte; G10 is done, and with it the ten gates. Records only.\n")
-                .And.Contain("- **The next step:** Microsoft 365 Copilot's review of the closeout's report (§IM). Nothing after `v0.7.1` is begun; each later step needs its own approval."));
+                .And.Contain("- **The next step:** none of this plan's: `v0.7.1` is closed (§IM). What the maintainer approved after it is D211's and D212's, in `v0.7.2-plan.md`."));
             Assert.That(Part(Context("v0.7.1-readiness.md"), "The publication"), Does.Contain("- **Since §IM** (2026-12-23) G10 is done: the Pages run PR #288's merge started deployed exactly the merged `site/`, and the live site serves it byte for byte; the ten gates are done.\n- **Not authorized:**"));
             Assert.That(Context("release-process.md"), Does.Contain("and the site's copy of the web UI's recaptured `ss21`; deployed by its merge and checked live (§IM).\n"));
             Assert.That(Context("maintainer-procedures.md"), Does.Contain("and its copy of `ss21` (§IL), deployed by its merge and checked live (§IM)."));
@@ -302,10 +305,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheCore_NameRecordIM_AndTheMovedBlocksAreVerified()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IN, §IO and so on (in `history/validation/ih_v0.7.1.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IM in `validation/`").And.Contain("A new record takes the next free label: §IN, §IO and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IN or later"));
-            Assert.That(Context("decisions.md"), Does.Not.Contain("| D211 |"), "no new decision");
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IO or later"));
+            Assert.That(Context("decisions.md"), Does.Not.Contain("| D213 |"), "§IM took no decision; D211 and D212 are §IN's");
             Assert.That(Context("open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IM"), "the instructions gain nothing from this record");
@@ -314,7 +317,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(126_000 - Total, Is.GreaterThanOrEqualTo(3_850), "at least the margin §GS left (3,850)");
             Assert.That(Core.SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000), "no core line over 1,000 characters");
-            Assert.That(Paragraph("**The core** [V]"), Does.Contain("96,661 characters before, " + Invariant(Total) + " after (CLAUDE.md, the router and the current state), " + Invariant(140_000 - Total) + " below the 140,000 limit and " + Invariant(126_000 - Total) + " below the tests' cap of 126,000"));
+            // (as the core was after §IM's pull request; since §IN V072PlanTests reads it)
+            Assert.That(Paragraph("**The core** [V]"), Does.Contain("96,661 characters before, 97,153 after (CLAUDE.md, the router and the current state), 42,847 below the 140,000 limit and 28,847 below the tests' cap of 126,000"));
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(7), "§IM holds six blocks of the current state and one of the router");
             string Moved = Record()[Record().IndexOf("**The text moved from the core**", StringComparison.Ordinal)..];
             Assert.That(Regex.Matches(Moved, @"(?m)^- \*\*[^\n]*; `\.\./\.\./current-state\.md`\*\* \(").Count, Is.EqualTo(6));
