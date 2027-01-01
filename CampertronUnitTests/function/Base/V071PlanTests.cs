@@ -161,7 +161,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("**The settings file:** `Pushover.yaml`").And.Contain("Open question #68 is answered.").And.Contain("they are not the maintainer's words").And.Contain("\n**Evidence:**").And.Contain("\n**Stated rationale:**"));
             Assert.That(Text.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             string Index = Context("decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D210 and").And.Contain("A new decision takes the next free ID, D211").And.Not.Contain("| D211 |"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D211 and").And.Contain("A new decision takes the next free ID, D212").And.Not.Contain("| D212 |"));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D202 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| 2026-12-16 | current (PR 2 to PR 6 made, §HV, §HY, §HZ, §IA, §IB; the readiness not begun; amends D129's numbers, D169's order and other providers) |").And.EndWith("[D202](history/decision-log-d181.md#d202) |"));
             foreach (string Amended in new[] { "D68", "D76", "D129", "D169" })
@@ -279,6 +279,7 @@ namespace CampertronUnitTests.function.Base
 
         // ---- the roadmap ----
 
+        // D202's order; since D211 (§IN) `v0.7.2` stands after `v0.7.1` in the current documents, and D202's record and #68's answer stay as written
         private static readonly string[] Order = { "`v0.7.1`", "`v0.8.0`", "`v0.9.0`", "`v0.10.0`", "`v1.0.0`", "`v1.1.0`", "`v1.2.0`", "`v1.3.0`" };
 
         [Test]
@@ -286,12 +287,12 @@ namespace CampertronUnitTests.function.Base
         {
             string Plans = Context("roadmap-plans.md"), Section = Part(Plans, "The order after `v0.7.0`"), Boundaries = Part(Current(), "Roadmap boundaries");
             List<string[]> Rows = Table(Section);
-            Assert.That(Rows.Select(R => R[0]), Is.EqualTo(Order));
-            Assert.That(Rows.Select(R => R[1]), Is.EqualTo(new[] { "Shared notification infrastructure and Pushover", "Installer and distribution foundations", "Operational resilience", "Stabilization and formal 1.0 readiness", "The stable milestone", "Unassigned",
+            Assert.That(Rows.Select(R => R[0]), Is.EqualTo(new[] { Order[0], "`v0.7.2`" }.Concat(Order.Skip(1))));
+            Assert.That(Rows.Select(R => R[1]), Is.EqualTo(new[] { "Shared notification infrastructure and Pushover", "Notifications to OpenClaw and to a generic webhook", "Installer and distribution foundations", "Operational resilience", "Stabilization and formal 1.0 readiness", "The stable milestone", "Unassigned",
                 "Date-picker controls and, potentially, ConsoleCalendarGenerator's integration", "Updates and Distribution Management" }));
             foreach (string[] Places in new[]
             {
-                new[] { "  `v0.7.0` Desktop-managed Web interface", "  `v0.7.1` Shared notification infrastructure and Pushover", "  `v0.8.0` Installer and distribution foundations", "  `v0.9.0` Operational resilience", "  `v0.10.0` Stabilization and formal 1.0 readiness",
+                new[] { "  `v0.7.0` Desktop-managed Web interface", "  `v0.7.1` Shared notification infrastructure and Pushover", "  `v0.7.2` Notifications to OpenClaw and to a generic webhook", "  `v0.8.0` Installer and distribution foundations", "  `v0.9.0` Operational resilience", "  `v0.10.0` Stabilization and formal 1.0 readiness",
                     "`v1.0.0` the stable milestone", "`v1.1.0` unassigned, and no work is invented for it", "`v1.2.0` date-picker controls", "`v1.3.0` Updates and Distribution Management (checks only with consent)" },
             })
             {
@@ -388,13 +389,13 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHUAndD202_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D211, technical debt TD-101, open questions #69, validation records §IN, §IO and so on").And.Contain("(the index of D1 to D210 and R1 to R8;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D212, technical debt TD-101, open questions #69, validation records §IO, §IP and so on").And.Contain("(the index of D1 to D211 and R1 to R8;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; published; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IM in `validation/`").And.Contain("A new record takes the next free label: §IN, §IO and so on; D211; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D212; R9; TD-101; #69; ER-56; business rule §56."));
             string Route = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal));
             // (current-state's §Roadmap position alone until §IJ; since §IJ §Latest release too)
             Assert.That(Route, Does.Contain("| `v0.7.1-plan.md` (complete); current-state (§Latest release, §Roadmap position);").And.Contain("ER-33, ER-34,").And.Contain("ER-46, ER-47,"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IN or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IO or later"));
             // the instructions gain nothing from a plan; since §II ER-25's index line names the fragment's exception (D210), and only it
             Assert.That(Read("CLAUDE.md").Split('\n').Where(L => L.Contains("v0.7.1", StringComparison.Ordinal)), Is.EqualTo(new[] { V071CuratedNotesTests.Er25Line }));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("D202"));

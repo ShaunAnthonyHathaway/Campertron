@@ -135,12 +135,12 @@ namespace CampertronUnitTests.function.Base
         public void D207AndD208_AreIndexedAndRecorded_AndD208SupersedesTheCandidate()
         {
             string Index = Context("decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D210 and"), "D209, §IH's, follows them");
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D211 and"), "D209, §IH's, follows them");
             Assert.That(Row(Index, "D207"), Does.Contain("current; candidate #272 superseded by D208 before G6 | D208 |").And.Contain("[D207](history/decision-log-d181.md#d207)"));
             Assert.That(Row(Index, "D208"), Does.Contain("YamlDotNet 18.1.2 for CVE-2026-142212").And.Contain("\"yes, open the YamlDotNet upgrade PR\"")
                 .And.Contain("candidate #272, which holds 16.3.0, is superseded before G6, and a new candidate needs its own approval").And.Contain("[D208](history/decision-log-d181.md#d208)"));
             string Log = Context("history/decision-log-d181.md");
-            Assert.That(Regex.Matches(Log, @"(?m)^### D(\d+)$").Select(M => M.Groups[1].Value).TakeLast(4), Is.EqualTo(new[] { "207", "208", "209", "210" }), "D208 was the log's last record until D209 (§IH), D209 until D210 (§II)");
+            Assert.That(Regex.Matches(Log, @"(?m)^### D(\d+)$").Select(M => M.Groups[1].Value).TakeLast(5), Is.EqualTo(new[] { "207", "208", "209", "210", "211" }), "D208 was the log's last record until D209 (§IH), D209 until D210 (§II) and D210 until D211 (§IN)");
             string D208 = Log[Log.IndexOf("\n### D208\n", StringComparison.Ordinal)..Log.IndexOf("\n### D209\n", StringComparison.Ordinal)];
             Assert.That(D208, Does.Contain("the maintainer's approval of 2026-12-22 01:24:16 UTC").And.Contain("D207 stays as it was written")
                 .And.Contain("GHSA-r5w3-c3gf-w53h, CVE-2026-142212, high (CVSS 7.5, CWE-674)").And.Contain("(5) **Candidate #272 is superseded:**")
@@ -244,9 +244,9 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("§IG (PR #282's completion; the final readiness review, dry run #270, candidates #271 and #272, the maintainer's builds and tests, the acceptance, D207; YamlDotNet 18.1.2 for CVE-2026-142212, which supersedes #272, D208), §IH (PR #283's completion;"), "§IH follows it since §IH");
             string History = Context("history/README.md");
             // (the labels after §IG were §IH and D209 until §IH; since §IH §II and D210)
-            Assert.That(History, Does.Contain("A new record takes the next free label: §IN, §IO and so on; D211;").And.Contain("§BA to §IM in `validation/`").And.Contain("| D1 to D210, R1 to R8 |")
+            Assert.That(History, Does.Contain("A new record takes the next free label: §IO, §IP and so on; D212;").And.Contain("§BA to §IN in `validation/`").And.Contain("| D1 to D211, R1 to R8 |")
                 .And.Contain("Two new labels, D207 and D208; no rule, technical debt, open question or business-rule section."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IN or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IO or later"));
             Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IH\. "), Is.False, "§IH is free");
             Assert.That(PublicationTests.MovedIG("The router's maintenance: the next labels"), Does.Contain("decisions D207,").And.Contain("validation records §IG, §IH and so on"));
         }
