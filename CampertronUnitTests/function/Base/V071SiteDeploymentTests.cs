@@ -291,7 +291,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Context("v0.7.1-candidate-testing.md"), Does.Contain(" Since §IM it is deployed, by the Pages run its merge started, and checked live: G10 is done, and with it the ten gates.\n"));
             string Stands = Part(Context("v0.7.1-plan.md"), "Where it stands");
             Assert.That(Stands, Does.Contain("- **The site's deployment and the closeout** (§IM, PR #289): the Pages run PR #288's merge started deployed exactly the merged `site/`, and the live site serves it byte for byte; G10 is done, and with it the ten gates. Records only.\n")
-                .And.Contain("- **The next step:** none of this plan's: `v0.7.1` is closed (§IM). What the maintainer approved after it is D211's, in `v0.7.2-plan.md`."));
+                .And.Contain("- **The next step:** none of this plan's: `v0.7.1` is closed (§IM). What the maintainer approved after it is D211's and D212's, in `v0.7.2-plan.md`."));
             Assert.That(Part(Context("v0.7.1-readiness.md"), "The publication"), Does.Contain("- **Since §IM** (2026-12-23) G10 is done: the Pages run PR #288's merge started deployed exactly the merged `site/`, and the live site serves it byte for byte; the ten gates are done.\n- **Not authorized:**"));
             Assert.That(Context("release-process.md"), Does.Contain("and the site's copy of the web UI's recaptured `ss21`; deployed by its merge and checked live (§IM).\n"));
             Assert.That(Context("maintainer-procedures.md"), Does.Contain("and its copy of `ss21` (§IL), deployed by its merge and checked live (§IM)."));
@@ -305,10 +305,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheCore_NameRecordIM_AndTheMovedBlocksAreVerified()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D212, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D212; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IO or later"));
-            Assert.That(Context("decisions.md"), Does.Not.Contain("| D212 |"), "§IM took no decision; D211 is §IN's");
+            Assert.That(Context("decisions.md"), Does.Not.Contain("| D213 |"), "§IM took no decision; D211 and D212 are §IN's");
             Assert.That(Context("open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IM"), "the instructions gain nothing from this record");
