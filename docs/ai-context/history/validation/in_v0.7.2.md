@@ -143,9 +143,9 @@ The guides say first that a container whose provider fails keeps running and loo
 
 **The tests** [V]: `CampertronUnitTests` has two new classes, `NotificationRetryTests` (14 tests, 15 cases) and `MonitoringBlockTests` (6 tests, 7 cases), and two more tests in `V072PlanTests` (16 tests, 22 cases).
 Changed for D212's rule, each test that expected the monitoring's end now expecting that it goes on: in `CampertronUnitTests` the monitoring's, the notifications' and the providers' classes, `EmailDeliveryHistoryTests`, `ConsoleFailureTests`, `ResultsFormsTests`, `TestNotificationTests` and the interactive console's; in `CampertronGUITests` `MonitoringTabTests` and `MonitoringLifetimeTests`; in `CampertronWebTests` the monitoring page's four classes and `WebInterfaceHostTests`.
-TD-81's tests, which need a run that ends at its first check, now use a `Camp.History` that can't be written. `NotificationProviderCharacterizationTests`, written before `v0.7.1`'s PR 2 and not edited since, changed for the first time, its pinned SHA-256 with it. The 50 record classes follow the new labels and the text §IO moved. Tests of behavior that is gone were rewritten or removed: `NtfyPublishTests` has two fewer, `MonitoringServiceTests` and `MonitoringWordingTests` one fewer each; `NotificationProviderCharacterizationTests` has two more, `MonitoringConsoleTests`, `ResultsFormsTests` and `MonitoringWordsContractTests` one more each. None was ignored or made explicit.
+TD-81's tests, which need a run that ends at its first check, now use a `Camp.History` that can't be written. `NotificationProviderCharacterizationTests`, written before `v0.7.1`'s PR 2 and not edited since, changed for the first time, its pinned SHA-256 with it. The 50 record classes follow the new labels and the text §IO moved. Tests of behavior that is gone were rewritten or removed: `NtfyPublishTests` has two fewer, `MonitoringServiceTests` and `MonitoringWordingTests` one fewer each; `NotificationProviderCharacterizationTests` has two more, `MonitoringConsoleTests`, `MonitoringControllerTests`, `ResultsFormsTests` and `MonitoringWordsContractTests` one more each. None was ignored or made explicit.
 
-**The negative controls** [V] (each a defect put into a copy of the library, never committed, its assembly put beside a copy of the built tests, then the nine classes of the delivery, the service, the controller and the interactive console's monitoring run inside `.github/test-network/run-contained.sh`, 224 cases, all passed in the clean copy):
+**The negative controls** [V] (each a defect put into a copy of the library, never committed, its assembly put beside a copy of the built tests, then the nine classes of the delivery, the service, the controller and the interactive console's monitoring run inside `.github/test-network/run-contained.sh`, 224 cases, all passed in the clean copy; YQ19, after CI #670, with the two cases it added, 226):
 
 | Control | The defect | Seen |
 |---|---|---|
@@ -167,20 +167,24 @@ TD-81's tests, which need a run that ends at its first check, now use a `Camp.Hi
 | YQ16 | a new start doesn't wait for the rest of a block | 3 tests failed (`ARefreshDuringABlocksWait_StartsTheMonitoringAgain_ButItWaitsTheRest`, `AStopDuringTheWait_EndsItAtOnce_AndAStartDuringItWaitsTheRest` and 1 more) |
 | YQ17 | the applications hold Restart and Results for five minutes after the monitoring's block | 1 test failed (`ABlockedCheck_LeavesItRunning_ShowsTheWaitAndTheHold_AndResultsWaitsToo`) |
 | YQ18 | a block is said in words at every further block | 2 tests failed (`ALongBlock_IsSaidAtMostHourly`, `EachBlock_MeansFifteenMinutes_AndACheckThatIsAnsweredEndsIt`) |
+| YQ19 | a check's line can be said before its start's | 1 test failed in both its cases (`AFirstCheckThatIsBlockedOrCantSend_IsSaidAfterTheStart_NeverBeforeIt`) |
 
 The first run did not see YQ17: its tests are `InteractiveMonitoringTests`', which were not among the classes it ran; with them it is seen. Where a run ended at its time limit, a test waited for a monitoring the defect had stopped; the failures named had come before.
 
 **The validation** [V]:
 - **Builds** (the SDK 11.0.101, `Campertron.sln`, not incremental): Debug and Release, each 0 errors and 43 warnings, as before.
-- **Suites** (Debug, each part inside `.github/test-network/run-contained.sh` with a data folder of its own, 0 packets beyond loopback): `CampertronUnitTests` 7,055 passed and 44 skipped of 7,099, `CampertronGUITests` 978 of 978, `CampertronWebTests` 1,075 passed and 6 skipped of 1,081.
+- **Suites** (Debug, each part inside `.github/test-network/run-contained.sh` with a data folder of its own, 0 packets beyond loopback): `CampertronUnitTests` 7,057 passed and 44 skipped of 7,101, `CampertronGUITests` 978 of 978, `CampertronWebTests` 1,075 passed and 6 skipped of 1,081.
 - **Policies:** the documentation policy's 118 tests, `check-docs.sh` 0 errors and 223 warnings, the release policy's 1,045 cases; no vulnerable package in the seven projects.
+
+**Its first CI, and the defect it found** [V]: CI #670 (53212377079, `pull_request`, attempt 1, on `03a944c`) failed in the required job, with one failed test of 7,099, `ABlockedCheck_LeavesItRunning_HoldsTheHostsSearches_AndRestartWaitsForTheHold`; the GUI's and the web UI's suites and the Windows job ("Total 2332: passed 2267, failed 0, not executed 0") passed, and so did the Release dry run #277 (53212377077).
+A defect of this change, not of the test: two threads write a host's lines, and a first check that was blocked, or whose send failed, at once could be said before "started". The controller now keeps what a run says until its start's line is written, then says it in its order, as TD-81 does for a run's end (D167); neither thread waits for the other. A new test holds the start's line until the check is over, so it meets the order every time (YQ19). Nothing was rerun; the local runs had never met it.
 
 **The size:** the always-loaded core went from 98,747 to 99,982 characters, 40,018 below its limit.
 
-**What was not done and is owed** [V]: this pull request's own CI and merge, to the next record. No real email, ntfy or Pushover message was sent, no provider's real outage and no real block by recreation.gov was met, and no person used the changed interfaces: the tests used recorded sends, loopback stand-ins and a test clock, on Linux x64.
+**What was not done and is owed** [V]: the CI of this pull request's last head and its merge, to the next record. No real email, ntfy or Pushover message was sent, no provider's real outage and no real block by recreation.gov was met, and no person used the changed interfaces: the tests used recorded sends, loopback stand-ins and a test clock, on Linux x64.
 A process that ends, such as a restarted container, forgets a wait: it tries a provider at once and may ask recreation.gov again within the 15 minutes.
 
-**Regression checks for later changes:** after a change of the deliveries, the monitoring service's checks or their words, run the nine classes above and the GUI's and the web UI's monitoring tests, then YQ01 to YQ18.
+**Regression checks for later changes:** after a change of the deliveries, the monitoring service's checks or their words, run the nine classes above and the GUI's and the web UI's monitoring tests, then YQ01 to YQ19.
 
 **The text moved out of the core** (9 blocks, each unchanged, its lines as they stood at `7ce47b1`; the SHA-256 is of the text with its last line break):
 - **The top: Last verified; `../../current-state.md`** (line 5; 207 bytes, SHA-256 `ddb750e224d779f5bb4f5f4545779150413d2ab42bb96c99a2c4c7cb03a16f09`):

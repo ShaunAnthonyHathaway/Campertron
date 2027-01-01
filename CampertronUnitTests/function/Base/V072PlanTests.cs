@@ -221,8 +221,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Whole, Does.Not.Match(@"TODO|TBD|XXX|@[A-Z]+@|\(to fill\)|pending|/home/|[\w.]+@[\w-]+\.[a-z]{2,}|\b\d{1,3}(\.\d{1,3}){3}\b"));
             Assert.That(Found(Regex.Replace(Text, @"(?m)^\| YQ\d\d \|.*$", string.Empty)), Is.Empty, "§IO, but for the defects its controls name");
             int Controls = Regex.Matches(Text, @"(?m)^\| YQ\d\d \|").Count;
-            Assert.That(Controls, Is.EqualTo(18));
-            Assert.That(Context("history/README.md"), Does.Contain("the negative controls YQ01 to YQ18 | `validation/in_v0.7.2.md` |"));
+            Assert.That(Controls, Is.EqualTo(19));
+            Assert.That(Context("history/README.md"), Does.Contain("the negative controls YQ01 to YQ19 | `validation/in_v0.7.2.md` |"));
         }
 
         [Test]
