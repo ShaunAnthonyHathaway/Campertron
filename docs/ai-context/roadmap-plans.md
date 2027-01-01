@@ -10,6 +10,7 @@ The maintainer's decision of 2026-12-16 (D202), which answers open question #68.
 | Version | What | Its scope |
 |---|---|---|
 | `v0.7.1` | Shared notification infrastructure and Pushover | `v0.7.1-plan.md` (D202); **published** on 2026-12-22 (§IJ) |
+| `v0.7.2` | Notifications to OpenClaw and to a generic webhook | `v0.7.2-plan.md` (D211, 2027-01-01); PR 1 only, nothing implemented |
 | `v0.8.0` | Installer and distribution foundations | D93, D169; §`v0.8.0` installer design: the update-check preference |
 | `v0.9.0` | Operational resilience | D103; `current-state.md` §Roadmap boundaries |
 | `v0.10.0` | Stabilization and formal 1.0 readiness | D103; `current-state.md` §Roadmap boundaries |
@@ -19,7 +20,7 @@ The maintainer's decision of 2026-12-16 (D202), which answers open question #68.
 | `v1.3.0` | Updates and Distribution Management | §`v1.3.0` Updates and Distribution Management (tentative) |
 
 - **What changed:** the numbers of D129's two last plans, and `v0.7.1`'s place. Their scope, defaults, consent rules and dependencies are D129's and D169's, unchanged.
-- **Other notification providers** are not planned: none unless users request it or the maintainer explicitly approves it. No list of them is kept, and none has a version.
+- **Other notification providers** are not planned: none unless users request it or the maintainer explicitly approves it. No list of them is kept, and none has a version. The maintainer approved two on 2027-01-01, OpenClaw and a generic webhook, for `v0.7.2` (D211), between `v0.7.1` and `v0.8.0`.
 - **Without a version:** the public announcement (D169).
 
 ## `v0.6.0` Parity Sync
