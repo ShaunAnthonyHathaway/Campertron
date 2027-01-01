@@ -4,17 +4,18 @@
 
 The records from §IN on. A label in these records (§A to §IM, §Release history, §Release workflow and the other named sections) keeps its meaning; `../README.md` §Label index says where it is now. §IH to §IM stay in `ih_v0.7.1.md`.
 
-### IN. PR #289's completion, and `v0.7.2`'s decisions and plan: notifications to OpenClaw and to a generic webhook (D211)
+### IN. PR #289's completion, and `v0.7.2`'s decisions and plan: notifications to OpenClaw and to a generic webhook, and a monitoring no failed send stops (D211, D212)
 
-2027-01-01 UTC, by the branch `v0.7.2/pr-1-decisions-and-plan` (PR #290). It records the maintainer's decisions for `v0.7.2` (D211), writes its plan (`../../v0.7.2-plan.md`) and its place in the roadmap, and completes PR #289 (§IM), which could not record its own merge.
+2027-01-01 UTC, by the branch `v0.7.2/pr-1-decisions-and-plan` (PR #290). It records the maintainer's decisions for `v0.7.2` (D211, D212), writes its plan (`../../v0.7.2-plan.md`) and its place in the roadmap, and completes PR #289 (§IM), which could not record its own merge.
 Documents and their tests only: no product, project, workflow, release-policy, Dockerfile, template, README, guide, example, release-notes or site file changed. Nothing of `v0.7.2` is implemented.
 [V] marks what was read or run; [I] an inference.
 
 **The approval** [V]: the maintainer, directly in a working session on 2027-01-01. The request: "new feature we need to put under 0.7.2, we need to add a new notifications that can go to openclaw". Four questions were asked with options; the answers: the hook type "Both, user picks"; the destination "Main session only"; delivered "When accepted"; the work's order "Plan PR first".
 Then the maintainer asked whether OpenClaw differs from a generic webhook; the answer explained how, with the advice to keep OpenClaw a provider of its own. The maintainer's decision: "continue with openclaw, add generic webhook as well so we're adding 2 new providers in this release".
-Of the webhook nothing else was decided: the plan marks its rules as proposals, and lists those of both providers that want a deliberate look. Not authorized: this pull request's merge before the maintainer's review, PR 2 and every later one, and each action `CLAUDE.md` §Approval boundaries names.
+The pull request was opened with the plan as D211 left it (head `bd5ecbe1d92c1c80a74c6e12a87a89b852342008`), four questions and a stop. The maintainer's answers (D212): "1. yes 2. yes 3. yes 4. yes.", "It 100% must not stop monitoring if it fails." and the request to have the plan reviewed by Fable, another Claude model; then "all providers, a failed send should never stop monitoring" and "keep refusing to start if a provider's settings are unusable"; then, to the review's report with four suggestions, "yes, update the PR and have fable review it again".
+What neither decision settles is the plan's proposal, marked so and listed in its §Points to confirm. Not authorized: this pull request's merge before the maintainer's review, PR 2 and every later one, and each action `CLAUDE.md` §Approval boundaries names.
 
-**The starting state** [V] (2027-01-01, before any change): GitHub's `master` = `origin/master` = the local `master` = `e8d60a2084be1db6a05a1c6ef6634031b4516fff`, PR #289's merge; no open pull request; GitHub has only the branch `master`; Latest release `v0.7.1`. The label D211, the label §IN and the controls' prefix YP were free. The branch was made from GitHub's `master` in a worktree of its own.
+**The starting state** [V] (2027-01-01, before any change): GitHub's `master` = `origin/master` = the local `master` = `e8d60a2084be1db6a05a1c6ef6634031b4516fff`, PR #289's merge; no open pull request; GitHub has only the branch `master`; Latest release `v0.7.1`. The labels D211, D212 and §IN and the controls' prefix YP were free. The branch was made from GitHub's `master` in a worktree of its own.
 
 **A. PR #289's completion** [V] (§IM's records; branch `v0.7.1/g10-closeout-records`, base `c9af0dc7536c5eb0813c4386fba0e959b8fccd1a`; 62 files, 692 lines added and 184 removed): two commits, `0bd165f0841284cd02c16ab0a46643a5d7df848f` (the records) and the head `b09e5ac4f75ce637866bf9d4254fb69d917d2c9d` (the tests).
 - **Its checks:** CI #664 (51343953678, `pull_request`, attempt 1, 2026-12-23, 13:28:37 to 13:41:33 UTC) passed in both jobs: `Restore, build, test, vulnerability scan` (158622113176) and `Windows settings files (CM1 to CM3, CM5, CM6)` (158622112584; "Total 2326: passed 2261, failed 0, not executed 0").
@@ -28,17 +29,31 @@ Two findings shaped the plan. An agent run's text is marked as external content 
 
 **C. The code the plan builds on** [V] (read at `e8d60a2`, nothing changed): the one ordered list of providers, `Notifications.Senders`, and its one delivery; the bounded request, `NotificationHttp.Send`; the shared text, `OpeningsMessages`; ntfy's server rule and time limit (`NtfyEndpoint`: 1 to 120 seconds, 30 by default, http with a warning); Pushover's name rule (`ConfigFiles.KindOf`); the settings package's formats 1 and 2 (`TransferFormat`), whose reader refuses a kind it does not know. No file named OpenClaw or a webhook before this record.
 
-**D. The documents** [V]: D211 with its index row, D202's "Changed by" and the plan; the roadmap's order, its boundaries and the current state's position; the router's row, the task route, the settings rules' sentence about other providers, `v0.7.1`'s plan's next step, the history index with this new file, the counts.
-The README, the guides and the site keep saying that email, ntfy and Pushover are the only notifications: it is true until the release, and the plan's PR 6 and the site's own approval change it.
+**D. The plan's reviews** [V] (Fable, read only; its reports are not kept in the repository). The first read the plan as first pushed, with the maintainer's words above. Its main findings were checked in the code at `e8d60a2` and in OpenClaw's documentation before they were used:
+- `MonitoringService.ReportCheck` records the check's other hits after `Notifications.Deliver` returned, so a delivery that only stopped throwing would mark openings nobody was told of. The plan's rule for `Camp.History` comes from it.
+- `NotificationHttp.Send` reads each 2xx answer's body and refuses more than 64 KiB; the webhook's status alone decides instead.
+- OpenClaw asks for a wake text the sender controls, and offers an idempotency key for agent runs; the first plan followed neither.
+- `Prepare` runs outside `Deliver`'s guard.
 
-**The tests** [V]: `CampertronUnitTests`' new class `V072PlanTests`, 11 tests, 15 cases (read-only, `function/Base`): no current document says that either provider works or that `v0.7.2` is made; D211 in the maintainer's words and its index; the plan's decisions, scope, requests, secrets and pull requests, its own rules marked as proposals; no provider of either name in the code; PR #289's completion; the current state; the labels, the core and the 8 moved blocks by their SHA-256.
+The second read the revised plan. It found the first review's findings handled, no opening lost without a word by the monitoring's own rules, and two rules to change:
+- A wait for the provider alone let one message that is always refused delay good ones. The plan now treats a refused message apart from a provider that fails.
+- A key and an `id` made from the openings would let a receiver drop a night that closed and opened again, and a second test. They now belong to one delivery.
+
+Its wording findings are in the plan too: when the hourly warning is due, when the check's other hits are recorded, what a check says while openings wait, when an opening is judged undelivered, and the order of a retry. Its own points for the maintainer are in §Points to confirm.
+The revision had claimed that a retry would send delivered openings again. Read again in the code, that was wrong: a search's openings leave out the notified ones (`AvailabilityApi.FilterData`), and only email's messages without openings (D57) would repeat. The plan says so now. The plan as it stands after these corrections was not reviewed a third time.
+
+**E. The documents** [V]: D211 and D212 with their index rows, the "Changed by" of D76, D83 and D202, and the plan; the roadmap's order, its boundaries and the current state's position; the router's row, the task route, the settings rules' sentence about other providers, `v0.7.1`'s plan's next step, the history index with this new file, the counts.
+`CLAUDE.md` is unchanged: its product rule about a failed send describes the code until the plan's PR 2, which changes both.
+The README, the guides and the site keep saying that email, ntfy and Pushover are the only notifications: it is true until the release, and the plan's PR 7 and the site's own approval change it.
+
+**The tests** [V]: `CampertronUnitTests`' new class `V072PlanTests`, 13 tests, 18 cases (read-only, `function/Base`): no current document says that either provider works or that `v0.7.2` is made; D211 and D212 in the maintainer's words and their index; the plan's decisions, scope, failed send, requests, secrets and pull requests, its own rules marked as proposals; no provider of either name in the code; PR #289's completion; the current state; the labels, the core and the 8 moved blocks by their SHA-256.
 51 record classes changed without a change of their number (`PublicationTests`, which gains `RecordIN` and `MovedIN`, and the others): the labels later records take, the decisions' range, the new file, and the text this record moved, read from its blocks. No test was removed, ignored or made explicit.
 
 **The negative controls** [V] (each a defect put into a copy of this branch's working tree, never committed, then the record classes run inside `.github/test-network/run-contained.sh` and `check-docs.sh` in the same copy, each against the clean copy's run):
 
 | Control | The defect | Seen |
 |---|---|---|
-| YP01 | the plan calls the webhook's rules decided ("Everything here is [D].") | 1 record test failed (`ThePlan_HoldsTheDecisions_AndMarksItsOwnRulesAsProposals`); `check-docs.sh` 0 errors |
+| YP01 | the plan marks the separate handling of a refused message as the maintainer's decision | 1 record test failed (`ThePlan_SaysWhatAFailedSendDoes_ForEveryProvider_AndLosesNoOpeningSilently`); `check-docs.sh` 0 errors |
 | YP02 | the settings rules claim support for OpenClaw already | 1 record test failed (`NoCurrentDocument_SaysThatAPlannedProviderWorks_OrThatV072IsMade`); `check-docs.sh` 0 errors |
 | YP03 | the current state authorizes PR 1's merge without the review | 3 record tests failed (`TheCurrentState_AuthorizesPr1Alone_AndNoMergeBeforeTheReview`, `TheLabelsAndTheCore_NameRecordIN_AndTheMovedBlocksAreVerified` and 1 more); `check-docs.sh` 1 error (`state.marker`) |
 | YP04 | `v0.7.2` stands after `v0.8.0` in the roadmap's order | 1 record test failed (`TheRoadmap_IsTheSameOrder_InThePlansFile_TheCurrentState_TheDecisionAndTheAnswer`); `check-docs.sh` 0 errors |
@@ -46,21 +61,26 @@ The README, the guides and the site keep saying that email, ntfy and Pushover ar
 | YP06 | one character of a moved block changed in §IN | 2 record tests failed (`TheCurrentState_SaysG10Done_AuthorizesTheseRecordsAlone_AndNothingAfterThem`, `TheLabelsAndTheCore_NameRecordIN_AndTheMovedBlocksAreVerified`); `check-docs.sh` 0 errors |
 | YP07 | PR #289's merge commit written wrongly in §IN | 1 record test failed (`RecordIN_StartsItsFile_CompletesPr289_AndHoldsNoPlaceholderOrPrivateValue`); `check-docs.sh` 0 errors |
 | YP08 | a product file names `OpenClaw.yaml` | 1 record test failed (`NoProductFile_NamesThePlannedProviders`); `check-docs.sh` 0 errors |
-| YP09 | the router still gives D211 as the next decision | 42 record tests failed (`D188_IsRecordedIndexedAndRouted_AndAmendsD148D154AndD187WithoutRewritingThem`, `D189_IsRecordedIndexedAndRouted_AndRefinesTheSendStepOnly` and 40 more); `check-docs.sh` 1 error (`id.next-free`) |
-| YP10 | the plan drops the address of a webhook as a secret | 1 record test failed (`ThePlan_KeepsTheApprovedBehavior_AndTheSecretsRules`); `check-docs.sh` 0 errors |
+| YP09 | the router still gives D212 as the next decision | 42 record tests failed (`D188_IsRecordedIndexedAndRouted_AndAmendsD148D154AndD187WithoutRewritingThem`, `D189_IsRecordedIndexedAndRouted_AndRefinesTheSendStepOnly` and 40 more); `check-docs.sh` 1 error (`id.next-free`) |
+| YP10 | the plan drops the address of a webhook as a secret | 1 record test failed (`ThePlan_KeepsTheScope_AndTheSecretsRules`); `check-docs.sh` 0 errors |
+| YP11 | D212 without the maintainer's words for every provider | 1 record test failed (`D212_IsInTheMaintainersWords_Indexed_AndTheCodesRuleStaysUntilPr2`); `check-docs.sh` 0 errors |
+| YP12 | the plan records a check's other hits also when an opening was left undelivered | 1 record test failed (`ThePlan_SaysWhatAFailedSendDoes_ForEveryProvider_AndLosesNoOpeningSilently`); `check-docs.sh` 0 errors |
+| YP13 | the plan lets a provider that can't be used be skipped at the start | 1 record test failed (`ThePlan_SaysWhatAFailedSendDoes_ForEveryProvider_AndLosesNoOpeningSilently`); `check-docs.sh` 0 errors |
+| YP14 | the current state no longer says that the code keeps D76's rule until PR 2 | 2 record tests failed (`D212_IsInTheMaintainersWords_Indexed_AndTheCodesRuleStaysUntilPr2`, `TheLabelsAndTheCore_NameRecordIN_AndTheMovedBlocksAreVerified`); `check-docs.sh` 0 errors |
 
-YP07 was seen by no test at first: the merge's commit stands twice in this record, and the test looked for it anywhere. The test now reads the merge's whole sentence, and YP07 was run again with the clean copy. The clean copy: 989 record tests passed, `check-docs.sh` 0 errors.
+YP07 was seen by no test at first: the merge's commit stands twice in this record, and the test looked for it anywhere. The test now reads the merge's whole sentence. All fourteen were run on the revised plan. The clean copy: 992 record tests passed, `check-docs.sh` 0 errors.
 
 **The validation** [V]:
-- **Builds** (the SDK 11.0.101, `Campertron.sln`, not incremental): Debug and Release, each 0 errors and 43 warnings at 43 sites, as before.
-- **The suites** (Debug, each inside `.github/test-network/run-contained.sh`, its counters 0 packets beyond loopback and 0 DNS packets): `CampertronUnitTests` 7,020 passed and 44 skipped of 7,064; `CampertronGUITests` 978 of 978; `CampertronWebTests` 1,074 passed, 6 skipped and 1 failed of 1,081.
-  The failure was the run's own doing: `TheWindow_OpensForTheCommandOnly_VerifiedFirst_AndClosesVerified` asserts that a command has SIGINT and SIGQUIT at their defaults, and the three suites were started as background jobs of a script, for which the shell ignores both. Run alone with both at their defaults, it passed. The whole web suite was not run a second time here; CI runs it.
-- **After the suites** this record's and D211's wording and one assertion of `V072PlanTests` (YP07) changed; the 989 record tests and `check-docs.sh` were then run again and passed.
+- **Builds** (the SDK 11.0.101, `Campertron.sln`, not incremental): Debug and Release, each 0 errors and 43 warnings, as before.
+- **The suites**, on the revised plan (Debug, each inside `.github/test-network/run-contained.sh`, its counters 0 packets beyond loopback and 0 DNS packets): `CampertronUnitTests` 7,023 passed and 44 skipped of 7,067; `CampertronGUITests` 978 of 978; `CampertronWebTests` 1,075 passed and 6 skipped of 1,081.
+  Before the pull request was opened, a first run had one web test fail by the run's own doing: `TheWindow_OpensForTheCommandOnly_VerifiedFirst_AndClosesVerified` asserts that a command has SIGINT and SIGQUIT at their defaults, and the suites were background jobs of a script, for which the shell ignores both. This run set both to their defaults.
 - **The policies:** `check-docs.sh` 0 errors and 222 warnings (recommendations; 216 before), its tests 118 of 118; the release policy's 1,045 of 1,045. No vulnerable package in the seven projects.
+- **After the suites** only this record's text changed (the controls, this validation); the 992 record tests and `check-docs.sh` were run again and passed.
+- **CI** passed in both jobs (run 53197868350) on the pull request's first head, `bd5ecbe`, before the revision.
 
 **What this record owes to the next:** PR #290's checks, its merge, its post-merge CI and its cleanup.
 
-**The core** [V]: `CLAUDE.md` with its two imports, 97,153 characters before this record and 98,321 after it: 41,679 below the limit of 140,000, 27,679 below the records' own 126,000.
+**The core** [V]: `CLAUDE.md` with its two imports, 97,153 characters before this record and 98,674 after it: 41,326 below the limit of 140,000, 27,326 below the records' own 126,000.
 
 **The text moved out of the core** (each block unchanged, its lines as they stood at `e8d60a2`; the SHA-256 is of the text with its last line break):
 - **The top: Last verified; `../../current-state.md`** (line 5; 255 bytes, SHA-256 `4f9b49dd7124e0a2e4c0b22007aec53d5f3f7cb99258ecd4d4fe00a9bd5adb28`):
