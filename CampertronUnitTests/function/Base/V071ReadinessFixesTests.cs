@@ -182,11 +182,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordID_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
             // (until §IJ also "PR #279's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§ID (the readiness audit's first corrections)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IO or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IP or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 94,889 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

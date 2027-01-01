@@ -258,7 +258,7 @@ namespace CampertronUnitTests.function.Base
             };
             foreach ((string File_, int Line, string Sentence) in Sentences)
             {
-                Assert.That(Read("docs", File_).Replace("\r\n", "\n").Split('\n')[Line - 1], Does.Contain(Sentence), File_ + ":" + Line + ", unchanged");
+                Assert.That(Read("docs", File_), Does.Contain(Sentence), File_ + ": the line is the record's; since §IO the guide's text stands two lines later");
                 Assert.That(Findings, Does.Contain("`docs/" + File_ + "`, line " + Line + ":").And.Contain(Sentence), File_ + ":" + Line + " recorded");
                 Assert.That(WebsiteTests.Readable(Page()), Does.Not.Contain(Sentence), "not copied into the site");
             }
@@ -333,12 +333,12 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIL_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
             string Landing = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Landing page work", StringComparison.Ordinal));
             Assert.That(Landing, Does.Contain("§HD (the site after `v0.6.1`), §HT (after `v0.7.0`), §IL (after `v0.7.1`);").And.Contain("§DF (PR 14: the site after `v0.3.0` and its checks)"));
             Assert.That(Context("task-routing.md").Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IO or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IP or later"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IL"), "the instructions gain nothing from this record");
             string[] Core = { Read("CLAUDE.md"), Context("README.md"), Current() };
             int Total = Core.Sum(T => T.Length);

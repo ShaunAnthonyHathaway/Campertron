@@ -92,7 +92,8 @@ namespace CampertronUnitTests.function.Base
         // the two classes that describe v0.7.0's behavior are the branch's first commit's, byte for byte: what they expect was
         // written before the change, and a later edit of them needs a decision. The second was edited once: its two cases of a
         // stalled answer pinned TD-94, and expect its correction since §HX, by the approval that record quotes
-        [TestCase("RecDotOrg/monitoring/NotificationProviderCharacterizationTests.cs", "24bb8fdaf3be6fb28f57230f9523e1a97e20a95e01fcea48289f71b65e660470")]
+        // The first was edited once: the cases of a failed send expect D212's rule since v0.7.2's PR 2, which replaced D76's
+        [TestCase("RecDotOrg/monitoring/NotificationProviderCharacterizationTests.cs", "f6a58dcd18dda2ef038f291ba1da5cdd0202b477ed7b601673a6717598266271")]
         [TestCase("Base/NtfyTransportCharacterizationTests.cs", "990ab92fb5f30bbf154e818043d4918e72504c9c76a05503db8ca5b81de26943")]
         public void WhatWasCharacterizedBefore_IsStillExpected(string Name, string Sha256)
         {
@@ -164,11 +165,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHVAndTD94_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; published; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("records §HU, §HV (").And.Contain("ER-55; business-rules-settings §53 to §55; TD-49, TD-94 |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IO or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IP or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 88,316 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

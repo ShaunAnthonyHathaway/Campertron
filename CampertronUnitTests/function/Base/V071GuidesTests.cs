@@ -133,7 +133,7 @@ namespace CampertronUnitTests.function.Base
                 string Security = Guide("security.md").Split('\n').Single(L => L.StartsWith("| Pushover " + (Credential == PushoverCredential.AppToken ? "application token" : "user key") + " |", StringComparison.Ordinal));
                 Assert.That(Security, Does.Contain("`" + Order[0] + "`").And.Contain("`" + Order[1] + "`").And.EndWith("| never |"));
             }
-            Assert.That(Pushover, Does.Contain("If it can't use that one, the Monitoring stops with an error instead of trying the next"), "no fallback");
+            Assert.That(Pushover, Does.Contain("If it can't use that one, the Monitoring doesn't start and says why, instead of trying the next"), "no fallback");
             Assert.That(Reference, Does.Contain("a source that is set up and can't be used is an error, never skipped.").And.Contain("Both are " + PushoverCredentials.Length + " letters and digits."));
             string Yaml_ = Regex.Match(Pushover, "```yaml\n(.*?)```", RegexOptions.Singleline).Groups[1].Value;
             Assert.That(Yaml_, Does.Not.Match("(?m)^(appToken|userKey):"), "the example names files");
@@ -178,7 +178,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Trouble, Does.Contain("\"" + TransferWording.Package(TransferProblem.NewerFormat).Message.TrimEnd('.') + "\"").Or.Contain("\"This settings package was made by a newer version of Campertron\""));
             Assert.That(TransferWording.Package(TransferProblem.SearchNamedPushover).Message, Does.StartWith("This settings package holds a search file named Pushover.yaml"));
             Assert.That(Trouble, Does.Contain("**\"This settings package holds a search file named Pushover.yaml\".**"));
-            foreach (string Rule in new[] { "A provider that is on is never left out quietly.", "the openings no provider delivered are reported again at the next start. Nothing is sent again by itself before that.", "**Stop waits for a notification that is being sent:**",
+            foreach (string Rule in new[] { "A provider that is on is never left out quietly.", "An opening that nobody could deliver is sent once a provider works again, if it is still free then.", "**Stop waits for a notification that is being sent:**",
                 "An opening counts as notified once one of them delivered it, so the one that failed doesn't send it later." })
             {
                 Assert.That(Where, Does.Contain(Rule), Rule);
@@ -387,8 +387,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
             string[] Routes = Context("task-routing.md").Split('\n');
             // (until §IJ also "PR #278's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (TD-97)"));

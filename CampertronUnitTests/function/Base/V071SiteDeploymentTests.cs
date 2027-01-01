@@ -221,7 +221,7 @@ namespace CampertronUnitTests.function.Base
             };
             foreach ((string File_, int Line, string Sentence) in Sentences)
             {
-                Assert.That(Read("docs", File_).Replace("\r\n", "\n").Split('\n')[Line - 1], Does.Contain(Sentence), File_ + ":" + Line + ", unchanged");
+                Assert.That(Read("docs", File_), Does.Contain(Sentence), File_ + ": the line is the record's; since §IO the guide's text stands two lines later");
             }
             Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.1`."));
             Assert.That(Read("examples", "notifications", "README.md").Replace("\r\n", "\n").Split('\n')[23], Does.Contain("the image's version, such as `0.6.1`."));
@@ -244,7 +244,8 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("the README's publication-time edits (§IK), the site's update (§IL) and its deployment's record with `v0.7.1`'s closeout (§IM): documents, the site and their tests only."));
             string Changes = Part(Now, "Changes on `master` since `v0.7.1`");
             Assert.That(Changes, Does.Contain("- **The site's update for `v0.7.1` (G10's site part; no product code):** PR #288; §IL.\n- **The site's deployment for `v0.7.1`, checked live, and `v0.7.1`'s closeout (G10 done; records and tests only, no site or product change):** PR #289; §IM.\n")
-                .And.Contain("PR #289's merge and its post-merge CI #665, a success, are recorded in §IN;"));
+                );
+            Assert.That(PublicationTests.MovedIO("§Changes on `master` since `v0.7.1`: the merges"), Does.Contain("PR #289's merge and its post-merge CI #665, a success, are recorded in §IN;"), "from §IN until §IO");
             Assert.That(PublicationTests.MovedIN("§Changes on `master` since `v0.7.1`: the merges"), Does.Contain("PR #288's merge, its post-merge CI #663 and the Pages deployment its merge started, each a success, are recorded in §IM; PR #289's merge, which changes no site file, is owed to the next record."));
             Assert.That(Changes, Does.Contain("its copy of the web UI's recaptured `ss21`; deployed and matched live, file by file (§IM)."));
             Assert.That(Position, Does.Contain("**Its gates G1 to G10 are done** (§IG to §IM)")
@@ -305,9 +306,9 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheCore_NameRecordIM_AndTheMovedBlocksAreVerified()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IN in `validation/`").And.Contain("A new record takes the next free label: §IO, §IP and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IO or later"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IP or later"));
             Assert.That(Context("decisions.md"), Does.Not.Contain("| D213 |"), "§IM took no decision; D211 and D212 are §IN's");
             Assert.That(Context("open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
