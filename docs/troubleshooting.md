@@ -47,7 +47,7 @@ When the operating system refuses a save, the form names the file and one of six
 
 **A month is listed as "not checked".** recreation.gov didn't answer for that month. It doesn't mean the campground is full: search again later.
 
-**recreation.gov reports too many requests.** The search or check stops, and **Start** waits five minutes. The classic console waits five minutes and exits with code 1.
+**recreation.gov reports too many requests.** A search you started stops, and **Start** waits five minutes; the classic console's Search waits five minutes and exits with code 1. The Monitoring waits 15 minutes and then checks again by itself.
 
 **A warning says that campsites "could not be matched to Campertron's campground data".** recreation.gov's answers named campsites that Campertron's copy of the campground list doesn't have, usually because the copy is older than the campground's current list. Their availability is not shown, notified or recorded; everything found at the campground's other campsites is. The warning gives the number of campsites and names the campground. Refresh the campground data (**Settings** > **System** in the desktop app and the web UI, **Campgrounds** in the interactive console) and search again. If the warning stays after a refresh, the campsites are not in the data recreation.gov offers for download yet.
 
@@ -59,7 +59,9 @@ When the operating system refuses a save, the form names the file and one of six
 
 **The Monitoring won't start.** The message names the reason: nothing enabled to check, `outputTo` not `Email`, `Ntfy` or `Notifications`, no provider turned on for `Notifications`, incomplete settings, a secret source that can't be used, or another Campertron monitoring this settings folder. Only one can; stop the other first.
 
-**The Monitoring stopped.** A notification couldn't be sent, or recreation.gov limited the requests. The status says which. Fix the problem and choose **Start**; a console or container set to restart on failure starts again by itself.
+**No notification arrives, but the Monitoring runs.** A notification that can't be sent doesn't stop the Monitoring, so a container looks healthy while its email server or provider fails. Look at the **Monitoring** view or the log: they say what failed, since when and when Campertron tries again. After you correct a password, a token or a setting, choose **Restart** or start the console or container again.
+
+**The Monitoring stopped.** A check met a problem it can't go on from, such as a settings folder Campertron can't write to. The status says which. Fix the problem and choose **Start**; a console or container set to restart on failure starts again by itself.
 
 **A check says that months were not checked.** The Monitoring asks recreation.gov for a campground's month at most three times in a check. A month that still has no usable answer is left out of that check: nothing of it is notified or recorded, and it is not taken for a month without openings. The check reports what it did check, the Monitoring keeps running, and the month is asked for again at the next check. While recreation.gov doesn't answer, a check can take a few minutes.
 
@@ -73,7 +75,7 @@ When the operating system refuses a save, the form names the file and one of six
 
 **"Pushover takes no more messages from your account for now".** Your Pushover account's monthly limit may be used up; Pushover shows it on its dashboard. Fewer enabled searches send fewer messages. Email and ntfy don't depend on it.
 
-**"The ntfy server did not answer within …" or "Pushover did not answer within 30 seconds".** The server or the network was too slow. The Monitoring stops after that check; start it again. For ntfy, `timeoutSeconds` in `Ntfy.yaml` sets the limit; Pushover's can't be changed.
+**"The ntfy server did not answer within …" or "Pushover did not answer within 30 seconds".** The server or the network was too slow. The Monitoring goes on and tries again by itself; if the message did arrive, you can get it twice. For ntfy, `timeoutSeconds` in `Ntfy.yaml` sets the limit; Pushover's can't be changed.
 
 **I was not told about an opening again.** An opening is notified once while it stays available ([Repeat notifications](notifications.md#repeat-notifications)).
 
@@ -133,7 +135,7 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 **Monitoring and notifications**
 
 - Email, ntfy and Pushover are the only notifications. No test has used a real Pushover account yet: send a test notification before you rely on it.
-- Pushover messages always have normal priority, and a notification that fails isn't sent again before the next start.
+- Pushover messages always have normal priority, and a notification that fails is tried again after 1, 2 and 5 minutes, then every 15 minutes.
 - The guided setup sets up email or ntfy, not Pushover.
 - While a search file is named `Pushover.yaml`, Pushover can't be set up, and a settings package that holds such a search can't be imported.
 - The desktop app and the interactive console monitor only while they are open, and stop the Monitoring when they end.

@@ -109,3 +109,106 @@ YP07 was seen by no test at first: the merge's commit stands twice in this recor
 
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 84; 463 bytes, SHA-256 `00465e707caebe985b71905c8cc7224eef6fe2008b9fe33c0d533a17190f845a`):
   > - New records take the next free label: decisions D211, technical debt TD-101, open questions #69, validation records §IN, §IO and so on (in `history/validation/ih_v0.7.1.md`, started when `ia_v0.7.1.md` passed its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-56 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### IO. PR #290's completion, and `v0.7.2`'s PR 2: a failed send and a block by recreation.gov never stop the monitoring (D212)
+
+2027-01-01 UTC, by the branch `v0.7.2/pr-2-failed-send` (PR #291). It implements what D212 decided for every provider and for a block, as `../../v0.7.2-plan.md` §What a failed send does (PR 2) and §A block by recreation.gov (PR 2) say, and completes PR #290 (§IN), which could not record its own merge.
+Product code in the library, the desktop GUI and the web UI, their tests, `CLAUDE.md`'s product rule, the rules, five guides and the records. No new provider, setting, file, package, workflow, container, example, README or site change.
+[V] marks what was read or run; [I] an inference.
+
+**The approval** [V]: the maintainer's "yes" of 2027-01-01, in the working session, to the question whether to merge PR #290 and to start building PR 2, the change that keeps monitoring running when a notification fails or recreation.gov blocks requests. It settles no open point by itself, so no decision is recorded; the plan's three points about PR 2 stay for its review. Not authorized: this pull request's merge before that review, PR 3 and every later one, and each action `CLAUDE.md` §Approval boundaries names.
+
+**A. PR #290's completion** [V] (§IN's records; branch `v0.7.2/pr-1-decisions-and-plan`, base `e8d60a2084be1db6a05a1c6ef6634031b4516fff`; 67 files, 916 lines added and 250 removed): six commits, `8d1d80dbba539f81534fed211b3810f7822f569c`, `bd5ecbe1d92c1c80a74c6e12a87a89b852342008`, `28365cdb34eeb9b6b3e024221b57b7adec802008`, `c8693e9d0b76c9fc43a4192cdeb4bc88595880af`, `1a6d41a68b21c5b79530e0db35419bb7cec788dc` and the head `6dde5bf1dc005917ae32891a2cb2c7051d8b8149`.
+- **Its checks:** CI #666 (53197868350) on `bd5ecbe`, CI #667 (53201607553) on `c8693e9` and CI #668 (53203420504) on the head, each `pull_request`, attempt 1, passed in both jobs. CI #668 (21:37:29 to 21:51:26 UTC; jobs 164755546721 and 164755546348): 7,024 passed and 44 skipped of 7,068, 978 of 978, 1,075 passed and 6 skipped of 1,081; "Total 2326: passed 2261, failed 0, not executed 0" on Windows; `check-docs.sh` 0 errors and 222 warnings; no vulnerable package in the seven projects; its suites 0 packets beyond loopback, the containment's self-test with its own six deliberate ones.
+- **The merge:** on 2027-01-01 at 22:00:47 UTC as `7ce47b18d87b60958f88f6535ae9a99c6d20c26e` (parents `e8d60a2` and `6dde5bf`, tree `e645f82f11f06354a99047f2eca780120f0d8e22`, the tested head's).
+- **Its post-merge CI:** CI #669 (53206124753, `push`, attempt 1, 22:00:49 to 22:13:10 UTC) passed in both jobs (164764125335 and 164764125608) with CI #668's totals. It changed no file of `site/` and started no Pages run: Pages' last run is still #8, Release's last run #276.
+- **The cleanup:** its branch is deleted on GitHub; `master` is the only one there.
+
+**B. A failed send** [V] (`../../business-rules-settings.md` §28): `NotificationDelivery`, one object for a run of the monitoring, replaces `Notifications.Deliver`, which threw after the check.
+- It plans what a check sends, sends it, records what any provider delivered, and decides the next try: 1, 2 and 5 minutes, then 15 each time, for a provider or, for a refused message, for that search alone. A retry takes only searches with an opening nobody delivered, those the last try did not reach first.
+- A check's other hits are recorded only when nothing was left undelivered: otherwise openings nobody was told of would have been marked.
+- Each provider's failure words, refused answers and partly delivered send are its entry's in `Notifications.Senders`; the two lists of them in `ConsoleUi` and `MonitoringWording` are gone, and `NotificationException` with them.
+- A failure of an announcement (a console that can't be written) is no failed send and still ends the run, after the check's deliveries are recorded.
+
+**C. A block** [V] (§29): `MonitoringService.BlockWait`, 15 minutes. The blocked check is abandoned as a stop abandons one, the service waits and checks again, and a run started meanwhile by the same service waits for the rest. `MonitoringOptions.Blocked`, each host's own answer, and `MonitoringBlockedException` are gone. The applications' shared hold lasts as long (`BlockHold.AfterMonitoring`), so Restart and the Results searches wait too; a search the user starts keeps its five minutes.
+
+**D. What PR 2 settled itself** [V], each for the maintainer's review:
+- An email that only some recipients' servers accepted counts as delivered, since a second one would reach the others twice; the refused part is said, and nothing waits.
+- A refused message is HTTP 400, 413 or 422 from ntfy, only 413 from Pushover (its 400 can't be told from a wrong credential), and 552 or 554 from a mail server. Everything else is the provider's failure.
+- A failed email is said in fixed words everywhere. Until now the console printed the mail library's own text.
+- The plan wanted the block's wait in commits of its own. Both changes meet in the same lines of the service, the events, the controller and the words, so an intermediate commit would have been written only for the history; they are one commit, and reverting PR 2 reverts both.
+
+**E. The documents** [V]: the product rule in `CLAUDE.md` and its lines of ER-02 and ER-34; `engineering-rules.md` ER-02, ER-03, ER-34 and ER-36; business rules §5 to §7, §28, §29 and the interfaces' sections; the architecture, the maps, the inventory, the plan, the roadmap and the current state; the guides `docs/notifications.md`, `troubleshooting.md`, `docker.md`, `web-ui.md` and `console.md`.
+The guides say first that a container whose provider fails keeps running and looks healthy, and what a long outage costs. They describe an unreleased version, as `docs/` always does between two releases; the README and the site say nothing of a failed send, and the site's update waits for the publication and its own approval (D87).
+
+**The tests** [V]: `CampertronUnitTests` has two new classes, `NotificationRetryTests` (14 tests, 15 cases) and `MonitoringBlockTests` (6 tests, 7 cases), and two more tests in `V072PlanTests` (16 tests, 22 cases).
+Changed for D212's rule, each test that expected the monitoring's end now expecting that it goes on: in `CampertronUnitTests` the monitoring's, the notifications' and the providers' classes, `EmailDeliveryHistoryTests`, `ConsoleFailureTests`, `ResultsFormsTests`, `TestNotificationTests` and the interactive console's; in `CampertronGUITests` `MonitoringTabTests` and `MonitoringLifetimeTests`; in `CampertronWebTests` the monitoring page's four classes and `WebInterfaceHostTests`.
+TD-81's tests, which need a run that ends at its first check, now use a `Camp.History` that can't be written. `NotificationProviderCharacterizationTests`, written before `v0.7.1`'s PR 2 and not edited since, changed for the first time, its pinned SHA-256 with it. The 50 record classes follow the new labels and the text §IO moved. Tests of behavior that is gone were rewritten or removed: `NtfyPublishTests` has two fewer, `MonitoringServiceTests` and `MonitoringWordingTests` one fewer each; `NotificationProviderCharacterizationTests` has two more, `MonitoringConsoleTests`, `ResultsFormsTests` and `MonitoringWordsContractTests` one more each. None was ignored or made explicit.
+
+**The negative controls** [V] (each a defect put into a copy of the library, never committed, its assembly put beside a copy of the built tests, then the nine classes of the delivery, the service, the controller and the interactive console's monitoring run inside `.github/test-network/run-contained.sh`, 224 cases, all passed in the clean copy):
+
+| Control | The defect | Seen |
+|---|---|---|
+| YQ01 | each wait after a failure is one minute | 8 tests failed (`AClockSetBack_MakesNoWaitLonger`, `AFailingProvider_IsTriedAfter1_2_5_Then15Minutes_AndTheChecksBetweenSayWhatWaits` and 6 more) |
+| YQ02 | a provider that failed is tried again in the same check, for each further search | 20 tests failed (`AClockSetBack_MakesNoWaitLonger`, `AFailedEmail_StillPublishesNtfy_RecordsWhatNtfyDelivered_AndWarns` and 18 more) |
+| YQ03 | a refused message counts as a provider that fails | 3 tests failed (`AMessageThatCantBeComposed_OrIsRefused_HoldsBackItsSearchAlone`, `ARefusedMessage_DelaysNoOtherSearch_AndIsNeverGivenUpNorMarked` and 1 more) |
+| YQ04 | the check's other hits are recorded also when an opening was left undelivered | 18 tests failed (`AClockSetBack_MakesNoWaitLonger`, `AFailedNtfyOnly_RecordsNothing_AndTheNextCheckTriesAgain` and 16 more); the run ended at its time limit |
+| YQ05 | a retry sends every search of the check again | 2 tests failed (`ARetry_TakesWhatTheLastTryDidNotReachFirst`, `AnNtfyServerThatStalls_IsAFailedSend_WithNothingRecorded_AndALaterCheckDelivers`) |
+| YQ06 | a retry doesn't put the searches the last try did not reach first | 2 tests failed (`ARetry_TakesWhatTheLastTryDidNotReachFirst`, `AnNtfyServerThatStalls_IsAFailedSend_WithNothingRecorded_AndALaterCheckDelivers`) |
+| YQ07 | a failure is said at every try | 4 tests failed (`AFailureOfAnotherKind_IsSaidAtOnce`, `AMessageThatCantBeComposed_OrIsRefused_HoldsBackItsSearchAlone` and 2 more) |
+| YQ08 | nothing says that a provider works again | 3 tests failed (`AFailedSend_IsAWarning_RecordsNothing_AndTheMonitoringGoesOnAndSendsLater`, `OneDelivery_EndsTheWaits_AndAnOpeningIsSentOnce` and 1 more) |
+| YQ09 | an opening is recorded although nobody delivered it | 29 tests failed (`AClockSetBack_MakesNoWaitLonger`, `AFailedNtfyOnly_RecordsNothing_AndTheNextCheckTriesAgain` and 27 more) |
+| YQ10 | a failed send ends the monitoring | 1 test failed (`AFailedSend_IsShownAndSaid_InTheHostsWords_RecordsNothing_AndTheMonitoringGoesOn`); the run ended at its time limit |
+| YQ11 | an email that some recipients got counts as not delivered | 2 tests failed (`AnEmailThatSomeRecipientsGot_IsDelivered_AndOneThatNobodyGotIsNot`, `AnEmailThatSomeRecipientsGot_IsDelivered_SaidAndNotRepeated`) |
+| YQ12 | a clock set back makes a wait longer | 1 test failed (`AClockSetBack_MakesNoWaitLonger`) |
+| YQ13 | a block waits five minutes | 10 tests failed (`ABlockedCheck_LeavesItRunning_HoldsTheHostsSearches_AndRestartWaitsForTheHold`, `ABlockedCheck_LeavesItRunning_ShowsTheWaitAndTheHold_AndResultsWaitsToo` and 8 more) |
+| YQ14 | a blocked check is reported as if it were complete | 6 tests failed (`ALongBlock_IsSaidAtMostHourly`, `ARefreshDuringABlocksWait_StartsTheMonitoringAgain_ButItWaitsTheRest` and 4 more) |
+| YQ15 | a block ends the monitoring | 1 test failed (`ABlockedCheck_LeavesItRunning_HoldsTheHostsSearches_AndRestartWaitsForTheHold`); the run ended at its time limit |
+| YQ16 | a new start doesn't wait for the rest of a block | 3 tests failed (`ARefreshDuringABlocksWait_StartsTheMonitoringAgain_ButItWaitsTheRest`, `AStopDuringTheWait_EndsItAtOnce_AndAStartDuringItWaitsTheRest` and 1 more) |
+| YQ17 | the applications hold Restart and Results for five minutes after the monitoring's block | 1 test failed (`ABlockedCheck_LeavesItRunning_ShowsTheWaitAndTheHold_AndResultsWaitsToo`) |
+| YQ18 | a block is said in words at every further block | 2 tests failed (`ALongBlock_IsSaidAtMostHourly`, `EachBlock_MeansFifteenMinutes_AndACheckThatIsAnsweredEndsIt`) |
+
+The first run did not see YQ17: its tests are `InteractiveMonitoringTests`', which were not among the classes it ran; with them it is seen. Where a run ended at its time limit, a test waited for a monitoring the defect had stopped; the failures named had come before.
+
+**The validation** [V]:
+- **Builds** (the SDK 11.0.101, `Campertron.sln`, not incremental): Debug and Release, each 0 errors and 43 warnings, as before.
+- **Suites** (Debug, each part inside `.github/test-network/run-contained.sh` with a data folder of its own, 0 packets beyond loopback): `CampertronUnitTests` 7,055 passed and 44 skipped of 7,099, `CampertronGUITests` 978 of 978, `CampertronWebTests` 1,075 passed and 6 skipped of 1,081.
+- **Policies:** the documentation policy's 118 tests, `check-docs.sh` 0 errors and 223 warnings, the release policy's 1,045 cases; no vulnerable package in the seven projects.
+
+**The size:** the always-loaded core went from 98,747 to 99,982 characters, 40,018 below its limit.
+
+**What was not done and is owed** [V]: this pull request's own CI and merge, to the next record. No real email, ntfy or Pushover message was sent, no provider's real outage and no real block by recreation.gov was met, and no person used the changed interfaces: the tests used recorded sends, loopback stand-ins and a test clock, on Linux x64.
+A process that ends, such as a restarted container, forgets a wait: it tries a provider at once and may ask recreation.gov again within the 15 minutes.
+
+**Regression checks for later changes:** after a change of the deliveries, the monitoring service's checks or their words, run the nine classes above and the GUI's and the web UI's monitoring tests, then YQ01 to YQ18.
+
+**The text moved out of the core** (9 blocks, each unchanged, its lines as they stood at `7ce47b1`; the SHA-256 is of the text with its last line break):
+- **The top: Last verified; `../../current-state.md`** (line 5; 207 bytes, SHA-256 `ddb750e224d779f5bb4f5f4545779150413d2ab42bb96c99a2c4c7cb03a16f09`):
+  > Last verified: 2027-01-01 UTC (after `v0.7.2`'s PR 1, its decisions and plan, §IN; earlier ones: §IM back to §DE; former text: §IN). Update this file in the same pull request as any change it describes.
+
+- **Repository: `master`; `../../current-state.md`** (line 9; 355 bytes, SHA-256 `ca7e6a873568a40da907345c1f54f4a7282285f1fa8d49fe746231114eea8b79`):
+  > - `master` is `v0.7.1`'s source commit `5594ee5` (tree `4edda0e8…`; PR #285's merge) plus its publication's records (§IJ), the README's publication-time edits (§IK), the site's update (§IL), its deployment's record with `v0.7.1`'s closeout (§IM) and `v0.7.2`'s decisions and plan (§IN): documents, the site and their tests only. Former text: §IN.
+
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 384 bytes, SHA-256 `7d6f626a72914f68d6c1e4ad1c8e5746045aa31fc0de9d078fa20b4732da7c14`):
+  > - The .NET validation baseline since §IN: 9,127 tests (7,068 unit, 978 GUI, 1,081 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,045 release-policy cases and 118 documentation-policy tests (in CI 117 and one skipped). Former text: §IN.
+
+- **§Changes on `master` since `v0.7.1`: the merges; `../../current-state.md`** (line 34; 182 bytes, SHA-256 `e9a8b269ce3d88e042e3cd165bcd84733067804d58db194f03efdedddac9a1b0`):
+  > PR #289's merge and its post-merge CI #665, a success, are recorded in §IN; PR #290's merge, which changes no site file, is owed to the next record. The earlier ones: §GF to §IM.
+
+- **§Changes on `master` since `v0.7.1`: the README and the site; `../../current-state.md`** (line 35; 496 bytes, SHA-256 `91a075fead1821f24a4683f80b59821334976beb51d98cfc37a7039135566994`):
+  > README and site (D87): the README names the published `v0.7.1` (§IK), and since §IL `site/` does too, in its four places, with email, ntfy and Pushover in its notifications and its copy of the web UI's recaptured `ss21`; deployed and matched live, file by file (§IM). The guides in `docs/` and the examples page name no version but a published one as an example (PS-17, §GD), still `0.6.1`, but for the first version that reads the new notification settings, 0.7.1 (D206). Former text: §IM.
+
+- **Roadmap position: `v0.7.2`, authorized now, not authorized and what is next; `../../current-state.md`** (lines 77 to 80; 2,625 bytes, SHA-256 `ea092f2601c13e9370357a4af5ceadfda99905886d3197f0f61e4af0c6dbe226`):
+  > - **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is next** (D211, 2027-01-01, §IN; `v0.7.2-plan.md`), after a change for every provider (D212): a failed send never stops the monitoring, and a provider whose settings can't be used still refuses the start. A block by recreation.gov means a wait of 15 minutes instead of the end. Two new providers beside email, ntfy and Pushover, each with its own settings file, used with `outputTo: Notifications`. OpenClaw by an agent run or a wake event, as its user picks, delivered once OpenClaw accepts it; then every interface, the container, and Export, Import and Beam by a further format. Seven pull requests in order, each with its own approval; PR 1, the decisions, the plan and the records, is PR #290; PR 2 is the failed send's change, and until it is merged the code and `CLAUDE.md` §Product rules keep D76's rule. Nothing of it is implemented.
+  > - Authorized now (the maintainer's request and answers of 2027-01-01, D211, D212): `v0.7.2`'s PR 1, its decisions, its plan, the roadmap's line and their records (§IN), with PR #289's completion, and its pull request; then stop for the maintainer's review, before its merge.
+  >   Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 2 and every later one, a site change, another deployment or a deployment's recovery, a change of the guides, the examples or the documentation policy's checks, a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, a change of published notes, of the published release or of its images, another candidate or version, any dependency change, any product code, any workflow or release-policy change, a manual Pages run, a DNS, Cloudflare or Pages setting, a change of the container, of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, installer work, any later version's work and an announcement. Former lines: §IN.
+  > - Next: the maintainer's review of PR #290, with the plan's points to confirm; its merge is owed to the next record. `v0.7.1`'s ten gates are done and recorded (§IM). The maintainer's tests of #274 are not itemized, so no record says that a real Pushover account, the forms on Windows or two physical computers were used (§Open risks); the published notes say only what the automated tests did of them, and the maintainer's testing in the report's words (D210), and since §IK the README's limitation and since §IL the site's say it in the notes' words. macOS only by the release's own starts, no Mac needed.
+
+- **Roadmap boundaries: `v0.7.2`; `../../current-state.md`** (line 156; 222 bytes, SHA-256 `ef69a1951500194890e20771b1e6896d659619ce7c017028be318868300306be`):
+  >   `v0.7.2` Notifications to OpenClaw and to a generic webhook (D211, D212, 2027-01-01, §IN; `v0.7.2-plan.md`), and a monitoring no failed send stops: its scope locked by its plan. PR 1 only; nothing of it is implemented.
+
+- **The router: `v0.7.2`'s row; `../../README.md`, the router** (line 44; 450 bytes, SHA-256 `99390ce58f8aaf2fea69726e4fb23b24136e7af01c0f398367400954290cd443`):
+  > | `v0.7.2`, notifications to OpenClaw and to a generic webhook (D211, D212; PR 1, records only): the approved decisions, the scope, what a failed send does, what OpenClaw accepts, its two modes, the webhook's request, the two settings files, the secrets, what counts as delivered, the interfaces, the transfer format's extension, the tests, the seven pull requests, the risks and the points to confirm; its evidence: record §IN | `v0.7.2-plan.md` |
+
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `6c3338ba2bb7e12dda154cfd3fec8cc26c27c76e3120eeaea45a102e3aeb2f50`):
+  > - New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-56 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).

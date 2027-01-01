@@ -43,8 +43,8 @@ With `outputTo: Notifications`, each provider's own file turns it on:
 
 | Interface | It starts | It ends |
 |---|---|---|
-| `CampertronConsole --monitor`, the classic console (`--classic`, or `CampertronConsole` without a terminal), with `outputTo: Email`, `Ntfy` or `Notifications` | at once, without the menu | when you press Ctrl+C, its service stops, or a problem stops it |
-| Docker, with `--monitor` (or without an argument) | when the container starts | when the container stops or a problem stops it |
+| `CampertronConsole --monitor`, the classic console (`--classic`, or `CampertronConsole` without a terminal), with `outputTo: Email`, `Ntfy` or `Notifications` | at once, without the menu | when you press Ctrl+C or its service stops, or after a problem it can't go on from |
+| Docker, with `--monitor` (or without an argument) | when the container starts | when the container stops, or after a problem it can't go on from |
 | Web UI (web mode) | by itself whenever web mode starts with `outputTo: Email`, `Ntfy` or `Notifications`, and with **Start** on the **Monitoring** page | with **Stop**, or when web mode stops; it goes on when you sign out or close the page |
 | Desktop app | only when you choose **Start** on **Monitoring** > **Status** | with **Stop**, or when you close the app, which asks first |
 | Interactive console | only when you choose **Start** under **Monitoring** and answer `y` | with **Stop**, or when the console ends; **Exit** asks first |
@@ -54,10 +54,12 @@ The web UI the desktop app runs shows and controls the desktop app's Monitoring,
 - **Each start reads the settings, the passwords and tokens and the search files once.** Restart the Monitoring after you change a search or a setting (**Restart** does both steps).
 - **It refuses to start**, with one error that says what to fix, when there is no enabled search with a campground, no provider is turned on for `outputTo: Notifications`, the settings of a provider it uses are incomplete or can't be used, or a password or token source can't be read. A provider that is on is never left out quietly.
 - **Only one Campertron can monitor a settings folder at a time**, so you never get every notification twice: a second one on the same folder refuses to start its monitoring. Results isn't affected.
-- **If a notification can't be sent, the Monitoring stops** after that check with an error that says why, and the openings no provider delivered are reported again at the next start. Nothing is sent again by itself before that. The console exits with code 1, so a service or container set to restart on failure starts it again; the other interfaces show the error and wait for **Start**.
+- **If a notification can't be sent, the Monitoring goes on.** So nothing stops to get your attention: a container whose email server or provider fails keeps running and looks healthy. Only its log and the **Monitoring** view say what is wrong. Campertron writes a warning at once, again at most every hour while it lasts, and one line when it works again. If you must not miss an opening, turn on a second provider.
+- **It tries again by itself,** after 1, 2 and 5 minutes, then every 15 minutes. An opening that nobody could deliver is sent once a provider works again, if it is still free then. After a long outage that can be up to 15 minutes late, and what another provider delivered in the meantime isn't sent again. When a provider was only too slow to answer, the same notification can reach you twice.
+- **A wrong password or token isn't corrected by waiting.** Campertron reads the settings when the Monitoring starts: fix them, then choose **Restart** or start the console or container again. A provider whose settings or password file can't be used still stops a start with an error, also after a restart.
 - **An ntfy or Pushover server that doesn't answer can't hold a notification for long.** Campertron gives up after a time limit for the whole exchange, the server's answer included: for ntfy `timeoutSeconds` (30 seconds without it), for Pushover always 30 seconds. That counts as a failed notification.
 - **Stop waits for a notification that is being sent:** a check that is sending finishes and records what it sent; a check that is still searching ends and sends nothing.
-- **When recreation.gov limits the requests**, the Monitoring stops, sends nothing for that check and says so; **Start** and **Restart** wait five minutes. The classic console waits five minutes and exits with code 1.
+- **When recreation.gov limits the requests**, the Monitoring says so, waits 15 minutes and checks again. **Restart** and searches in **Results** wait for the same time.
 
 Every interface shows the same status: whether it runs, why it stopped, the last and the next check, and the last check's new openings with their booking links. It also shows warnings: a start's notes about a search's dates (for example a written date that is no date and is ignored), a notice while a request to recreation.gov is tried again during a check, and a warning when a record in `Camp.History` could not be removed, so its opening is not notified again until a later check removes it.
 
@@ -95,7 +97,7 @@ Each email shows one search's openings grouped by date, or by stay for consecuti
 
 ### The email password
 
-Campertron takes the SMTP password from the first of these you set up. If it can't use that one, the Monitoring stops with an error instead of trying the next:
+Campertron takes the SMTP password from the first of these you set up. If it can't use that one, the Monitoring doesn't start and says why, instead of trying the next:
 
 1. **A password file** named by `smtpPasswordFile` (recommended; for example a Docker secret). The whole file is the password.
 2. **The environment variable `CAMPERTRON_EMAIL_PASSWORD`**, where the Monitoring runs.
@@ -150,11 +152,11 @@ userKeyFile: /run/secrets/pushover_user
 
 Then choose **Output** > **Notifications** in `General.yaml`.
 
-Each check sends one notification for each search with new openings, with Pushover's normal priority and a link to the campground on recreation.gov. When there are too many dates for one message, it says how many more there are. Pushover limits how many messages you can send in a month; while it takes no more, the Monitoring stops with an error that says so.
+Each check sends one notification for each search with new openings, with Pushover's normal priority and a link to the campground on recreation.gov. When there are too many dates for one message, it says how many more there are. Pushover limits how many messages you can send in a month; while it takes no more, Campertron says so and keeps trying.
 
 ### The application token and the user key
 
-Campertron takes each of the two from the first of these you set up for it. If it can't use that one, the Monitoring stops with an error instead of trying the next:
+Campertron takes each of the two from the first of these you set up for it. If it can't use that one, the Monitoring doesn't start and says why, instead of trying the next:
 
 1. **A file** named by `appTokenFile` or `userKeyFile` (recommended; for example a Docker secret). The whole file is the credential.
 2. **The environment variable** `CAMPERTRON_PUSHOVER_TOKEN` or `CAMPERTRON_PUSHOVER_USER`, where the Monitoring runs.

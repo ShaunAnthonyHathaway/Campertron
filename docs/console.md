@@ -92,7 +92,7 @@ The classic console is a small menu, or the Monitoring. `CampertronConsole --cla
   - **Refresh Ridb Data (slow)** downloads the latest campground data.
   - **View Config** shows the version, the folders, where results go, the number of search files and the campground data's date. It shows nothing of `Email.yaml`, `Ntfy.yaml` or `Pushover.yaml`.
   - **Exit.**
-- **`Email`, `Ntfy` or `Notifications`:** it starts the Monitoring right away, without the menu, writes one line for each check and notification, and runs until you press Ctrl+C or a problem stops it (exit code 1, with one error that says what to fix).
+- **`Email`, `Ntfy` or `Notifications`:** it starts the Monitoring right away, without the menu, writes one line for each check and notification, and runs until you press Ctrl+C or it meets a problem it can't go on from (exit code 1, with one error that says what to fix). A notification that can't be sent is only a warning: Campertron goes on and tries again.
 
 It edits no settings or search file, so it can't set up email, ntfy or Pushover, and has no campground lookup, guided setup, Export, Import or Beam: use the interactive console, the desktop app or the web UI for those. Its menu needs a terminal; for a service or a log file, use [`--monitor`](#unattended-monitoring) or the web UI.
 
