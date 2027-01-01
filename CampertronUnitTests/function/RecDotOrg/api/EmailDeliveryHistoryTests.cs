@@ -235,7 +235,7 @@ namespace CampertronUnitTests.function.RecDotOrg.api
 
         // one check: the three searches with one RunningData, then the check's output. Returns the run's hits as markers
         // (what the history held after a check before TD-14) and the searches whose emails were attempted, in order
-        private (List<string> RunSetMarkers, Exception? Failure) Check(Func<string, int, bool> Send, List<string>? Attempts = null, OutputType Output = OutputType.Email,
+        private (List<string> RunSetMarkers, string? Failure) Check(Func<string, int, bool> Send, List<string>? Attempts = null, OutputType Output = OutputType.Email,
             int[][]? WatchmanOpen = null, int[][]? MatherOpen = null)
         {
             CampertronInternalConfig ThisConfig = Config(Output);
@@ -268,15 +268,19 @@ namespace CampertronUnitTests.function.RecDotOrg.api
                     throw new SmtpException($"the test refused the email of {Name}");
                 }
             };
+            // a failed send is a warning on standard error since v0.7.2's PR 2 (D212), never thrown
+            TextWriter OriginalError = Console.Error;
+            using var Warned = new StringWriter();
+            Console.SetError(Warned);
             try
             {
                 Load.ReportResults(ThisConfig, ref RunData);
-                return (RunSet, null);
             }
-            catch (Exception Failure)
+            finally
             {
-                return (RunSet, Failure);
+                Console.SetError(OriginalError);
             }
+            return (RunSet, Warned.ToString() is { Length: > 0 } Said ? Said : null);
         }
 
         // every directory and file under Camp.History, relative, with '/' (empty if it does not exist)
@@ -313,29 +317,28 @@ namespace CampertronUnitTests.function.RecDotOrg.api
         }
 
         [Test]
-        public void FirstEmailFails_RecordsNothing_AndTheFailurePropagates()
+        public void FirstEmailFails_RecordsNothing_AndTheFailureIsAWarning()
         {
             var Attempts = new List<string>();
             var (RunSet, Failure) = Check((Name, Number) => false, Attempts);
 
-            Assert.That(Failure, Is.InstanceOf<SmtpException>(), "the send's own exception, for the console's failure message");
+            Assert.That(Failure, Does.StartWith("Warning: the email could not be sent: ").And.Not.Contain("the test refused"));
             Assert.That(Attempts, Is.EqualTo(new[] { A }), "nothing is sent after a failure");
             Assert.That(MarkerDirectories(), Is.Empty, "no opening is recorded");
             Assert.That(Directory.Exists(HistoryPath), Is.False, "not even the Camp.History folder (TD-43)");
-            Assert.That(Captured.ToString(), Does.Not.Contain("Email sent"));
-            Assert.That(Captured.ToString(), Does.Not.Contain("Next check "));
+            Assert.That(Captured.ToString(), Does.Not.Contain("Email sent").And.Contain("Next check "));
         }
 
         [Test]
         public void LaterEmailFails_KeepsTheMarkersOfTheEmailsSentBeforeIt()
         {
             var (_, FailsAtB) = Check((Name, Number) => Name != B);
-            Assert.That(FailsAtB, Is.InstanceOf<SmtpException>());
+            Assert.That(FailsAtB, Does.StartWith("Warning: "));
             Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers()), "A was sent; B failed; the run's other hits wait for a complete check");
 
             Directory.Delete(HistoryPath, true);
             var (_, FailsAtC) = Check((Name, Number) => Name != C);
-            Assert.That(FailsAtC, Is.InstanceOf<SmtpException>());
+            Assert.That(FailsAtC, Does.StartWith("Warning: "));
             Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers())), "A and B were sent; C failed, so C's hits are not recorded");
         }
 

@@ -139,7 +139,6 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             RefusedFileFix = "HOST: fix the file.",
             InvalidYamlFix = "HOST: fix the YAML.",
             UnreadableFileFix = "HOST: check the file.",
-            BlockedFix = "HOST: the host's searches wait too.",
             NotificationFix = "HOST: test the notification, then start.",
             NotStartedWithHost = "HOST: it did not start with the host.",
             UnavailableShuttingDown = "HOST: the host is stopping.",

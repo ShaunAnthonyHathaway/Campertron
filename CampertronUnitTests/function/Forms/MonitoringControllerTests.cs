@@ -27,7 +27,6 @@ namespace CampertronUnitTests.function.Forms
             RefusedFileFix = "HOST: fix the file.",
             InvalidYamlFix = "HOST: fix the YAML.",
             UnreadableFileFix = "HOST: check the file.",
-            BlockedFix = "HOST: the host's searches wait too.",
             NotificationFix = "HOST: test the notification, then start.",
             NotStartedWithHost = "HOST: it did not start with the host.",
             UnavailableShuttingDown = "HOST: the host is stopping.",
@@ -45,7 +44,6 @@ namespace CampertronUnitTests.function.Forms
             RefusedFileFix = "OTHER: fix the file.",
             InvalidYamlFix = "OTHER: fix the YAML.",
             UnreadableFileFix = "OTHER: check the file.",
-            BlockedFix = "OTHER: the searches wait too.",
             NotificationFix = "OTHER: test the notification.",
             NotStartedWithHost = "OTHER: not started with it.",
             UnavailableShuttingDown = "OTHER: stopping.",
@@ -92,7 +90,7 @@ namespace CampertronUnitTests.function.Forms
             internal readonly SemaphoreSlim Began = new SemaphoreSlim(0);
             internal void Wait(TimeSpan Delay, CancellationToken Token)
             {
-                Assert.That(Delay, Is.EqualTo(TimeSpan.FromMinutes(1)), "checks are one minute apart");
+                Assert.That(Delay, Is.EqualTo(MonitoringService.CheckInterval).Or.EqualTo(MonitoringService.BlockWait), "checks are one minute apart, but after a block");
                 Began.Release();
                 WaitHandle.WaitAny(new[] { Token.WaitHandle, _Next });
             }
@@ -100,6 +98,7 @@ namespace CampertronUnitTests.function.Forms
             {
                 Assert.That(Began.Wait(Long), Is.True, "a wait between two checks began");
             }
+            internal void LetGo() => _Next.Set();
         }
 
         private MonitoringController NewController(string? Folder = null, string? Cache = "", Waits? Wait = null, Action<string>? Line = null)
@@ -316,7 +315,7 @@ namespace CampertronUnitTests.function.Forms
 
             Assert.That(Act(Controller, MonitoringControlAction.Stop), Is.EqualTo(MonitoringControlOutcome.Accepted));
             MonitoringControlView Stopped = Ended(Controller);
-            Assert.That((Stopped.Generation, Stopped.ThisEnd!.Failed, Stopped.ThisEnd.Blocked, Stopped.ThisEnd.At, Stopped.Status.State), Is.EqualTo((1L, false, false, Fixed, MonitoringState.Stopped)));
+            Assert.That((Stopped.Generation, Stopped.ThisEnd!.Failed, Stopped.ThisEnd.At, Stopped.Status.State), Is.EqualTo((1L, false, Fixed, MonitoringState.Stopped)));
             Assert.That(LockIsHeld(), Is.False);
             Assert.That(Lines, Is.EqualTo(new[] { "started (Email; 1 search checked every minute).", "stopped." }), "the shared lines; a prefix is the host's own");
             Assert.That((Holds, Emails.Count, Markers().Count), Is.EqualTo((0, 0, 0)));
@@ -499,10 +498,10 @@ namespace CampertronUnitTests.function.Forms
             AssertNothingOnTheConsole();
         }
 
-        // ---- a failed check ----
+        // ---- a failed send and a block: the monitoring goes on (v0.7.2's PR 2, D212) ----
 
         [Test]
-        public void AFailedSend_EndsTheRunAsFailed_InTheHostsWords_RecordsNothing_AndNothingStartsItAgain()
+        public void AFailedSend_IsShownAndSaid_InTheHostsWords_RecordsNothing_AndTheMonitoringGoesOn()
         {
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
@@ -510,54 +509,94 @@ namespace CampertronUnitTests.function.Forms
             Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer for someone@example.invalid");
             MonitoringController Controller = NewController();
             Act(Controller, MonitoringControlAction.Start);
-            MonitoringControlView Failed = Until(Controller, V => V.ThisEnd != null && V.Busy == MonitoringControlBusy.None, "the failure");
+            Waited.Await();
+            MonitoringControlView View = Until(Controller, V => V.Phase == MonitoringControlPhase.Running && V.LastCheck != null, "the check");
 
-            Assert.That((Failed.ThisEnd!.Failed, Failed.ThisEnd.Blocked, Failed.Status.State), Is.EqualTo((true, false, MonitoringState.Failed)));
-            Assert.That(Failed.ThisEnd.Lines, Is.EqualTo(new[]
+            int Openings_ = View.LastCheck!.NewOpenings;
+            Assert.That((View.ThisEnd, View.ShowsFailure, View.Status.State), Is.EqualTo(((MonitoringControlEnd?)null, false, MonitoringState.Waiting)));
+            const string Problem = "Email: the email could not be sent: the SMTP server refused an address of the email (SMTP 550). Check sendFromAddress and sendToAddressList in Email.yaml. It has failed since 2026-11-26 09:30.";
+            Assert.That(MonitoringWording.SendProblemLines(View, Host), Is.EqualTo(new[]
             {
-                "the email could not be sent: the SMTP server refused an address of the email (SMTP 550).",
-                "Check sendFromAddress and sendToAddressList in Email.yaml.",
-                "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.",
+                Problem + " The next try is at 2026-11-26 09:31 at the earliest.",
+                Openings_ + " openings are not notified yet. A later check tries again while they are available.",
                 "HOST: test the notification, then start."
             }));
-            Assert.That(Failed.ThisEnd.LinesFor(Other), Is.EqualTo(Failed.ThisEnd.Lines.Take(3).Append("OTHER: test the notification.")), "another host's own sentence in its place");
-            Assert.That(Failed.ThisEnd.LinesFor(Host), Is.EqualTo(Failed.ThisEnd.Lines));
-            Assert.That(Lines.Last(), Is.EqualTo("stopped because a check failed: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
-            Assert.That(string.Join("\n", Lines.Concat(Failed.ThisEnd.Lines)), Does.Not.Contain("s3cret").And.Not.Contain("someone@").And.Not.Contain(Password));
+            Assert.That(MonitoringWording.SendProblemLines(View, Other).Last(), Is.EqualTo("OTHER: test the notification."), "another host's own sentence in its place");
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, "the email could not be sent: the SMTP server refused an address of the email (SMTP 550). Check sendFromAddress and sendToAddressList in Email.yaml."
+                + " The monitoring goes on; the next try is in 1 minute at the earliest." }), "the host's line of it, for a container's log");
+            Assert.That(MonitoringWording.CheckSummary(View.LastCheck, false), Does.EndWith(Openings_ + " new openings; 0 of 1 email sent."));
             Assert.That(Markers(), Is.Empty, "what was not delivered is not recorded");
+
+            //the next check, a minute too early for another try by this clock, which stands still
+            Waited.LetGo();
+            Waited.Await();
+            View = Until(Controller, V => V.LastCheck?.Number == 2, "the second check");
+            Assert.That((View.LastCheck!.NewOpenings, View.LastCheck.WaitingOpenings, View.LastCheck.Emails, Emails.Count), Is.EqualTo((0, Openings_, 0, 1)));
+            Assert.That(MonitoringWording.CheckSummary(View.LastCheck, false), Is.EqualTo("Check 2 at 2026-11-26 09:30: 1 search, " + Openings_ + " openings not notified yet; the next try is at 2026-11-26 09:31 at the earliest."));
+            Assert.That(Lines, Has.Count.EqualTo(2), "said once, not at every check");
+
+            Act(Controller, MonitoringControlAction.Stop);
+            View = Ended(Controller);
+            Assert.That(MonitoringWording.SendProblemLines(View, Host).Take(2), Is.EqualTo(new[]
+            {
+                Problem, Openings_ + " openings were not notified when the monitoring stopped. The next monitoring notifies what is still available then."
+            }), "a stopped monitoring says what it left");
+            Assert.That(string.Join("\n", Lines.Concat(MonitoringWording.SendProblemLines(View, Host))), Does.Not.Contain("s3cret").And.Not.Contain("someone@").And.Not.Contain(Password));
             Assert.That((LockIsHeld(), Holds), Is.EqualTo((false, 0)));
-            Assert.That(Failed.LastCheck!.EmailsSent, Is.Zero);
-            Thread.Sleep(300);
-            MonitoringControlView Later = Controller.View();
-            Assert.That((Later.Generation, Later.Status.IsRunning, Later.Busy, Emails.Count), Is.EqualTo((1L, false, MonitoringControlBusy.None, 1)), "nothing starts it again by itself");
-            Assert.That(MonitoringWording.StateText(Later, Host), Is.EqualTo("Not running: it stopped at 2026-11-26 09:30 because a check failed. It does not start again by itself."));
             AssertNothingOnTheConsole();
         }
 
         [Test]
-        public void ABlockedCheck_EndsTheRun_HoldsTheHostsSearches_AndStartWaitsForTheHold()
+        public void ABlockedCheck_LeavesItRunning_HoldsTheHostsSearches_AndRestartWaitsForTheHold()
         {
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Url => "<html>Request blocked</html>";
             MonitoringController Controller = NewController();
             Act(Controller, MonitoringControlAction.Start);
-            MonitoringControlView Blocked = Until(Controller, V => V.ThisEnd != null && V.Busy == MonitoringControlBusy.None, "the block");
-            Assert.That((Blocked.ThisEnd!.Failed, Blocked.ThisEnd.Blocked, Holds), Is.EqualTo((true, true, 1)));
-            Assert.That(Blocked.ThisEnd.Lines, Is.EqualTo(new[]
-            {
-                "recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it.",
-                "HOST: the host's searches wait too."
-            }));
-            Assert.That(Blocked.ThisEnd.LinesFor(Other), Is.EqualTo(new[] { Blocked.ThisEnd.Lines[0], "OTHER: the searches wait too." }));
-            Assert.That(BlockedSteps, Is.Empty, "the console's five-minute wait and exit are the console's only");
-            Cooldown = "held for five minutes";
+            Waited.Await();
+            MonitoringControlView Blocked = Until(Controller, V => V.Phase == MonitoringControlPhase.Running, "running");
+            Assert.That((Blocked.ThisEnd, Blocked.LastCheck, Holds), Is.EqualTo(((MonitoringControlEnd?)null, (MonitoringControlCheck?)null, 1)));
+            Assert.That(MonitoringWording.StateText(Blocked, Host), Is.EqualTo("Running, but recreation.gov has limited Campertron's requests since 2026-11-26 09:30 (too many requests)."
+                + " The monitoring asks it nothing until its next check, which starts at 2026-11-26 09:45."));
+            Assert.That(Lines, Has.Count.EqualTo(2));
+            Assert.That(Lines.Last(), Does.StartWith("recreation.gov limited Campertron's requests (too many requests; FIXTURE CAMPGROUND, ")
+                .And.EndWith("), so this check sent nothing. The monitoring goes on; the next check is in 15 minutes."));
+            Assert.That(BlockedSteps, Is.Empty, "the console's five-minute wait and exit are its Search's only");
+            Cooldown = "held for fifteen minutes";
             MonitoringControlView Held = Controller.View();
-            Assert.That((Held.Cooldown, Held.CanStart), Is.EqualTo(("held for five minutes", false)));
-            Assert.That(Controller.Act(MonitoringControlAction.Start, Held.Token), Is.EqualTo(MonitoringControlOutcome.CoolingDown));
-            Assert.That(MonitoringWording.Outcome(MonitoringControlOutcome.CoolingDown, Held.Cooldown, Host), Is.EqualTo("Nothing was started: held for five minutes"));
-            Assert.That(Controller.View().Generation, Is.EqualTo(1));
+            Assert.That((Held.Cooldown, Held.CanStop, Held.CanRestart), Is.EqualTo(("held for fifteen minutes", true, false)));
+            Assert.That(Controller.Act(MonitoringControlAction.Restart, Held.Token), Is.EqualTo(MonitoringControlOutcome.CoolingDown));
+            Assert.That(MonitoringWording.Outcome(MonitoringControlOutcome.CoolingDown, Held.Cooldown, Host), Is.EqualTo("Nothing was started: held for fifteen minutes"));
+            Act(Controller, MonitoringControlAction.Stop);
+            MonitoringControlView Stopped = Ended(Controller);
+            Assert.That((Stopped.ThisEnd!.Failed, Stopped.CanStart), Is.EqualTo((false, false)), "a stop ends it at once; a start waits for the hold");
             AssertNothingOnTheConsole();
+        }
+
+        // a refresh's pause doesn't shorten the wait either: the monitoring that starts again after it asks nothing before its end
+        [Test]
+        public void ARefreshDuringABlocksWait_StartsTheMonitoringAgain_ButItWaitsTheRest()
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Url => "<html>Request blocked</html>";
+            MonitoringController Controller = NewController();
+            Act(Controller, MonitoringControlAction.Start);
+            Waited.Await();
+            Until(Controller, V => V.Phase == MonitoringControlPhase.Running, "running");
+            int Asked = Requested.Count;
+            Assert.That(Controller.PauseForRefresh(), Is.True);
+            Controller.ResumeAfterRefresh(true);
+            Waited.Await();
+            MonitoringControlView Again = Until(Controller, V => V.Generation == 2 && V.Phase == MonitoringControlPhase.Running, "running again");
+            Assert.That((Requested.Count, Again.Status.State, Again.Status.NextCheckAt), Is.EqualTo((Asked, MonitoringState.Waiting, (DateTime?)Fixed.AddMinutes(15))));
+            Answer = Openings;
+            Waited.LetGo();
+            Waited.Await();
+            Assert.That(Requested.Count, Is.GreaterThan(Asked), "then it checks");
+            Assert.That(Controller.View().Status.BlockedSince, Is.Null);
+            Assert.That(Lines.Last(), Does.StartWith("recreation.gov answers again"));
         }
 
         // ---- the refresh's pause, the host's stop ----
@@ -820,8 +859,7 @@ namespace CampertronUnitTests.function.Forms
         // ---- TD-81: a run's start is recorded and said before its end, whatever the end and whenever it comes ----
 
         private const string StartedLine = "started (Email; 1 search checked every minute).";
-        private const string SendFailedLine = "stopped because a check failed: the email could not be sent: the SMTP server refused an address of the email (SMTP 550).";
-        private const string BlockedLine = "stopped because a check failed: recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it.";
+        private static readonly string FailedLine = "stopped because a check failed: an unexpected problem stopped the monitoring (" + HistoryProblem() + ").";
         private const string PausedLine = "paused while the campground data is refreshed.";
         private static readonly TimeSpan Guard = MonitoringWatcherHold.Guard;
 
@@ -836,16 +874,17 @@ namespace CampertronUnitTests.function.Forms
 
         private static string Said(params string[] Said) => "said: " + string.Join(" / ", Said) + "; start: started; end: none";
 
-        // CI #491's failure, held still: the first check's send fails at once, so the run can end before its start is said.
+        // CI #491's failure, held still: the first check fails at once (a send's failure until v0.7.2's PR 2, D212; since then a
+        // Camp.History that can't be written), so the run can end before its start is said.
         // The watcher begins only once the start is recorded and said, and records and says the end only after it: the
         // start's line first, the failure's line last, never a start after it, and nothing starts the monitoring again
         [Test]
-        public void TD81_AFirstSendThatFailsAtOnce_IsSaidAfterTheStart_NeverBeforeIt_AndTheLastLineIsTheFailure()
+        public void TD81_AFirstCheckThatFailsAtOnce_IsSaidAfterTheStart_NeverBeforeIt_AndTheLastLineIsTheFailure()
         {
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer for someone@example.invalid");
+            BreakHistory();
             MonitoringController Controller = NewController();
             using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
             Assert.That(Act(Controller, MonitoringControlAction.Start), Is.EqualTo(MonitoringControlOutcome.Accepted));
@@ -859,8 +898,8 @@ namespace CampertronUnitTests.function.Forms
 
             Hold.Release();
             MonitoringControlView Failed = Ended(Controller);
-            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }), "the start, then the failure, and nothing after it");
-            Assert.That(Lines.Last(), Is.EqualTo(SendFailedLine));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, FailedLine }), "the start, then the failure, and nothing after it");
+            Assert.That(Lines.Last(), Is.EqualTo(FailedLine));
             Assert.That((Failed.Generation, Failed.ThisStart!.Generation, Failed.ThisEnd!.Generation, Failed.ThisEnd.Failed, Failed.ShowsFailure, Failed.Status.State),
                 Is.EqualTo((1L, 1L, 1L, true, true, MonitoringState.Failed)));
             Assert.That(MonitoringWording.StateText(Failed, Host), Is.EqualTo("Not running: it stopped at 2026-11-26 09:30 because a check failed. It does not start again by itself."));
@@ -872,32 +911,7 @@ namespace CampertronUnitTests.function.Forms
             AssertNothingOnTheConsole();
         }
 
-        // A first check that fails (recreation.gov blocked it): the same order; the hold after the block begins only as the end
-        // is recorded, after the start was said
-        [Test]
-        public void TD81_AFirstCheckThatFails_IsSaidAfterTheStart_AndItsHoldBeginsOnlyAsItsEndIsRecorded()
-        {
-            WriteSettings();
-            WriteSearch("Trip.yaml", "Trip");
-            Answer = Url => "<html>Request blocked</html>";
-            MonitoringController Controller = NewController();
-            using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
-            Act(Controller, MonitoringControlAction.Start);
-
-            Assert.That(Hold.AwaitHeld(), Is.True, "the run ended and its watcher waits");
-            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }));
-            Assert.That(Lines, Is.EqualTo(new[] { StartedLine }));
-            Assert.That((Holds, Controller.View().ThisEnd), Is.EqualTo((0, (MonitoringControlEnd?)null)), "nothing of the end yet");
-
-            Hold.Release();
-            MonitoringControlView Blocked = Ended(Controller);
-            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, BlockedLine }));
-            Assert.That((Blocked.Generation, Blocked.ThisEnd!.Failed, Blocked.ThisEnd.Blocked, Holds), Is.EqualTo((1L, true, true, 1)));
-            Assert.That(Hold.HeldToItsBound, Is.False);
-            AssertNothingOnTheConsole();
-        }
-
-        // The run ends before its watcher even begins (its first send failed while its start was being recorded): the end is
+        // The run ends before its watcher even begins (its first check failed while its start was being recorded): the end is
         // recorded at once, and said after the start
         [Test]
         public void TD81_ARunThatEndedBeforeItsWatcherBegan_IsSaidStartedThenStopped()
@@ -905,7 +919,7 @@ namespace CampertronUnitTests.function.Forms
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            BreakHistory();
             MonitoringController Controller = NewController();
             bool EndedFirst = false;
             using var Hold = new MonitoringWatcherHold(Controller, G =>
@@ -919,7 +933,7 @@ namespace CampertronUnitTests.function.Forms
             MonitoringControlView Failed = Ended(Controller);
             Assert.That(EndedFirst, Is.True, "the run had ended before its watcher began");
             Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }));
-            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, FailedLine }));
             Assert.That((Failed.Generation, Failed.ThisEnd!.Failed, Failed.ShowsFailure), Is.EqualTo((1L, true, true)));
             AssertNothingOnTheConsole();
         }
@@ -1038,7 +1052,7 @@ namespace CampertronUnitTests.function.Forms
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            BreakHistory();
             MonitoringController Controller = NewController();
             using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
             Act(Controller, MonitoringControlAction.Start);
@@ -1049,7 +1063,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Lines, Is.EqualTo(new[] { StartedLine }));
             Hold.Release();
             Assert.That(Stopping.Wait(Guard), Is.True);
-            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, FailedLine }));
             Assert.That((Controller.View().Generation, Controller.View().ThisEnd!.Failed), Is.EqualTo((1L, true)));
             Assert.That(Hold.HeldToItsBound, Is.False);
             AssertNothingOnTheConsole();
@@ -1108,7 +1122,7 @@ namespace CampertronUnitTests.function.Forms
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            BreakHistory();
             MonitoringController Controller = NewController();
             using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G));
             Act(Controller, MonitoringControlAction.Start);
@@ -1119,7 +1133,7 @@ namespace CampertronUnitTests.function.Forms
             Hold.Release();
             Assert.That(Pausing.Wait(Guard), Is.True);
             Assert.That(Pausing.Result, Is.False, "the pause stopped nothing");
-            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, FailedLine }));
             Controller.ResumeAfterRefresh(Pausing.Result);
             MonitoringControlView After = Controller.View();
             Assert.That((After.Generation, After.Paused, After.Phase, After.ThisEnd!.Failed, Lines.Count), Is.EqualTo((1L, false, MonitoringControlPhase.Idle, true, 2)), "nothing started after the refresh");
@@ -1135,7 +1149,7 @@ namespace CampertronUnitTests.function.Forms
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            BreakHistory();
             MonitoringController Controller = NewController();
             using var Hold = new MonitoringWatcherHold(Controller, G => Look(Controller, G), Holds: G => G == 1);
             Act(Controller, MonitoringControlAction.Start);
@@ -1149,15 +1163,15 @@ namespace CampertronUnitTests.function.Forms
             Hold.Release();
             Ended(Controller);
 
-            Send = Name => { };
+            File.Delete(HistoryPath);
             Assert.That(Act(Controller, MonitoringControlAction.Start), Is.EqualTo(MonitoringControlOutcome.Accepted));
             Waited.Await();
             MonitoringControlView Second = Until(Controller, V => V.Generation == 2 && V.Phase == MonitoringControlPhase.Running, "the next start runs");
-            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine, StartedLine }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, FailedLine, StartedLine }));
             Assert.That((Second.ThisStart!.Generation, Second.ThisEnd, Second.LastEnd!.Generation, Second.ShowsFailure),
                 Is.EqualTo((2L, (MonitoringControlEnd?)null, 1L, false)), "the older end is not this monitoring's");
             Assert.That(MonitoringWording.StateText(Second, Host), Does.StartWith("Running"));
-            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)), (2L, Said(StartedLine, SendFailedLine, StartedLine)) }));
+            Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)), (2L, Said(StartedLine, FailedLine, StartedLine)) }));
             Assert.That(Hold.HeldToItsBound, Is.False);
             AssertNothingOnTheConsole();
         }
@@ -1170,7 +1184,7 @@ namespace CampertronUnitTests.function.Forms
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret-server-answer");
+            BreakHistory();
             MonitoringController Controller = NewController(Line: Text =>
             {
                 Lines.Enqueue(Text);
@@ -1183,7 +1197,7 @@ namespace CampertronUnitTests.function.Forms
             Act(Controller, MonitoringControlAction.Start);
             MonitoringControlView Failed = Ended(Controller);
             Assert.That(Hold.Began, Is.EqualTo(new[] { (1L, Said(StartedLine)) }), "the watcher began after the start's line, which failed");
-            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, SendFailedLine }));
+            Assert.That(Lines, Is.EqualTo(new[] { StartedLine, FailedLine }));
             Assert.That((Failed.Generation, Failed.ThisStart!.Started, Failed.ThisEnd!.Failed, LockIsHeld()), Is.EqualTo((1L, true, true, false)));
             AssertNothingOnTheConsole();
         }

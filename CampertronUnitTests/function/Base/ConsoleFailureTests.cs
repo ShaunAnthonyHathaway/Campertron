@@ -299,7 +299,7 @@ namespace CampertronUnitTests.function.Base
 
             List<string> Lines = ConsoleUi.DescribeFailure(Failure, "p4ssw0rd");
 
-            Assert.That(Lines[0], Does.StartWith("the email could not be sent: Failure sending mail."));
+            Assert.That(Lines[0], Is.EqualTo("the email could not be sent: the network failed while sending."), "fixed words since v0.7.2's PR 2 (D212), never a server's or an exception's text");
             Assert.That(Lines[1], Is.EqualTo("Check the server, port, user name and password in Email.yaml."));
             Assert.That(Lines, Has.Count.EqualTo(2));
         }
@@ -325,8 +325,8 @@ namespace CampertronUnitTests.function.Base
             string Unexpected = string.Join("\n", ConsoleUi.DescribeFailure(new InvalidOperationException("token p4ssw0rd"), "p4ssw0rd"));
 
             Assert.That(All, Does.Not.Contain("p4ssw0rd"));
-            Assert.That(All, Does.Contain("[hidden]"));
-            Assert.That(Unexpected, Does.Not.Contain("p4ssw0rd"));
+            Assert.That(All, Does.StartWith("the email could not be sent: ").And.Not.Contain("Authentication failed"), "fixed words (D212)");
+            Assert.That(Unexpected, Does.Not.Contain("p4ssw0rd").And.Contain("[hidden]"));
         }
 
         [Test]
@@ -542,7 +542,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         // the console's answer to a blocked request (AvailabilityApi.ConsoleBlocked: the console Search's, once after its
-        // run, and the console monitoring's): its error, the 5-minute wait, then exit code 1. Until v0.5.0's PR 5 the
+        // run; until v0.7.2's PR 2 also the console monitoring's): its error, the 5-minute wait, then exit code 1. Until v0.5.0's PR 5 the
         // console's former request loop gave it too, for each blocked request; that loop is gone (TD-82)
         [Test]
         public void BlockedRequest_KeepsItsMessageAndWait_ThenExitsWithCode1()

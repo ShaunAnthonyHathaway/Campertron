@@ -155,63 +155,23 @@ namespace CampertronUnitTests.function.Base
 
         // ---- the words of a failure, by host (PT1, v0.4.0's phase 13) ----
 
-        // ntfy mode and email mode end with exit code 1 after a failed send, so a container's restart policy starts them again:
-        // only there does the server error's line say so. Where a host's monitoring stops and the program goes on (the desktop
-        // GUI, the web UI, the interactive console) it says only to check the server; every other failure's words are the same
+        // since v0.7.2's PR 2 (D212) no failed send ends a program, so no line names a restart policy; a test notification says in
+        // the server's line how to send again, and no other failure's words depend on it
         [Test]
-        public void AServerErrorsLine_NamesARestartPolicy_OnlyWhereTheFailureEndsTheProgram()
-        {
-            const string Ends = "The server has a problem: check it, then start Campertron again (a restart policy does that by itself).";
-            Assert.That(NtfyPublisher.Describe(NtfyFailure.ServerError, 503, 30, null),
-                Is.EqualTo(new[] { "the ntfy notification could not be sent: the ntfy server failed (HTTP 503).", Ends }));
-            Assert.That(NtfyPublisher.Describe(NtfyFailure.ServerError, 503, 30, null, EndsTheProcess: false),
-                Is.EqualTo(new[] { "the ntfy notification could not be sent: the ntfy server failed (HTTP 503).", "The server has a problem: check it." }));
-            foreach (NtfyFailure Failure in Enum.GetValues<NtfyFailure>().Where(F => F != NtfyFailure.ServerError))
-            {
-                Assert.That(NtfyPublisher.Describe(Failure, 418, 30, "IOException", EndsTheProcess: false), Is.EqualTo(NtfyPublisher.Describe(Failure, 418, 30, "IOException")),
-                    Failure + ": the same words in every host");
-            }
-            Assert.That(Enum.GetValues<NtfyFailure>().SelectMany(F => NtfyPublisher.Describe(F, 503, 30, "X", EndsTheProcess: false)), Has.None.Contain("restart policy"));
-            // the unattended console's report (email and ntfy mode, exit code 1) keeps the restart policy
-            Assert.That(ConsoleUi.DescribeFailure(new NtfyException(NtfyFailure.ServerError, 503)), Does.Contain(Ends));
-        }
-
-        // a test notification (PT1's follow-up): where the program goes on and nothing says how to send again in a line of its
-        // own, the server's line says it; a process that ends keeps the restart policy whatever Again says, and no other
-        // failure's words depend on it
-        [Test]
-        public void AServerErrorsLine_SaysHowToSendAgain_OnlyWhereTheProgramGoesOn_AndOnlyForAServerError()
+        public void AServerErrorsLine_SaysToCheckTheServer_NeverARestartPolicy_AndHowToSendATestAgain()
         {
             const string Again = "select Send a test notification again";
-            Assert.That(NtfyPublisher.Describe(NtfyFailure.ServerError, 502, 30, null, EndsTheProcess: false, Again: Again),
+            Assert.That(NtfyPublisher.Describe(NtfyFailure.ServerError, 503, 30, null),
+                Is.EqualTo(new[] { "the ntfy notification could not be sent: the ntfy server failed (HTTP 503).", "The server has a problem: check it." }));
+            Assert.That(NtfyPublisher.Describe(NtfyFailure.ServerError, 502, 30, null, Again),
                 Is.EqualTo(new[] { "the ntfy notification could not be sent: the ntfy server failed (HTTP 502).", "The server has a problem: check it, then select Send a test notification again." }));
-            Assert.That(NtfyPublisher.Describe(NtfyFailure.ServerError, 502, 30, null, EndsTheProcess: true, Again: Again),
-                Is.EqualTo(NtfyPublisher.Describe(NtfyFailure.ServerError, 502, 30, null)), "a process that ends keeps the restart policy");
             foreach (NtfyFailure Failure in Enum.GetValues<NtfyFailure>().Where(F => F != NtfyFailure.ServerError))
             {
-                Assert.That(NtfyPublisher.Describe(Failure, 418, 30, "IOException", EndsTheProcess: false, Again: Again), Is.EqualTo(NtfyPublisher.Describe(Failure, 418, 30, "IOException")),
+                Assert.That(NtfyPublisher.Describe(Failure, 418, 30, "IOException", Again), Is.EqualTo(NtfyPublisher.Describe(Failure, 418, 30, "IOException")),
                     Failure + ": its words do not depend on Again");
             }
-            Assert.That(MonitoringWording.Failure(new NtfyException(NtfyFailure.ServerError, 503), false, null, CampertronLibrary.function.Interactive.Monitoring.InteractiveMonitoringWording.Host), Has.None.Contain(Again),
-                "a host's monitoring keeps its own line (NotificationFix)");
-        }
-
-        // a host's monitoring (MonitoringWording.Failure): the failure, the server's check without a restart policy, what is not
-        // recorded, and the host's own way to start again, for each host the library knows (the console's; the desktop GUI's
-        // and the web UI's are tested in their own suites)
-        [Test]
-        public void AHostsMonitoringFailure_ForAServerError_SaysToCheckTheServer_AndTheHostsOwnWayToStartAgain()
-        {
-            var Host = CampertronLibrary.function.Interactive.Monitoring.InteractiveMonitoringWording.Host;
-            IReadOnlyList<string> Lines = MonitoringWording.Failure(new NtfyException(NtfyFailure.ServerError, 503), false, null, Host);
-            Assert.That(Lines, Is.EqualTo(new[]
-            {
-                "the ntfy notification could not be sent: the ntfy server failed (HTTP 503).",
-                "The server has a problem: check it.",
-                "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.",
-                Host.NotificationFix,
-            }));
-            Assert.That(Host.NotificationFix, Does.StartWith("The monitoring does not start again by itself: "));
+            Assert.That(Enum.GetValues<NtfyFailure>().SelectMany(F => NtfyPublisher.Describe(F, 503, 30, "X")), Has.None.Contain("restart policy"));
+            Assert.That(ConsoleUi.DescribeFailure(new NtfyException(NtfyFailure.ServerError, 503)), Is.EqualTo(NtfyPublisher.Describe(NtfyFailure.ServerError, 503, 30, null)));
         }
 
         // ---- the answers ----

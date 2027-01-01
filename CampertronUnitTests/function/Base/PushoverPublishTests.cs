@@ -115,9 +115,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Failure.InnerException, Is.Null);
         }
 
-        // a host's words for a monitoring that the failure ended
+        // the provider's own words for the failure, which the monitoring says
         private static IReadOnlyList<string> Said(Exception Failure) =>
-            CampertronLibrary.function.Forms.MonitoringWording.Failure(Failure, false, null, CampertronLibrary.function.Interactive.Monitoring.InteractiveMonitoringWording.Host);
+            Notifications.Of(NotificationProvider.Pushover).FailureLines(Failure, null);
 
         private static Dictionary<string, string> Form(string Body) =>
             Body.Split('&').Select(P => P.Split('=')).ToDictionary(P => Decoded(P[0]), P => Decoded(P[1]));
@@ -249,15 +249,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Problems.Keys.Where(P => P.Contains("30 seconds")), Has.Exactly(1).Items);
         }
 
-        // a host that goes on says nothing about a restart
+        // the program goes on, so nothing is said about a restart (D212)
         [Test]
         public void AServersProblem_IsSaidForTheHostThatShowsIt()
         {
-            List<string> Of(bool Ends, string? Again = null) => PushoverPublisher.Describe(PushoverFailure.ServerError, 500, 0, null, Ends, Again);
-            Assert.That(Of(true)[1], Is.EqualTo("Pushover has a problem: wait a little, then start Campertron again (a restart policy does that by itself)."));
-            Assert.That(Of(false)[1], Is.EqualTo("Pushover has a problem: wait a little."));
-            Assert.That(Of(false, "select Send test again")[1], Is.EqualTo("Pushover has a problem: wait a little, then select Send test again."));
-            Assert.That(Said(new PushoverException(PushoverFailure.ServerError, 500)).Take(2), Is.EqualTo(Of(false)));
+            List<string> Of(string? Again = null) => PushoverPublisher.Describe(PushoverFailure.ServerError, 500, 0, null, Again);
+            Assert.That(Of()[1], Is.EqualTo("Pushover has a problem: wait a little."));
+            Assert.That(Of("select Send test again")[1], Is.EqualTo("Pushover has a problem: wait a little, then select Send test again."));
+            Assert.That(Said(new PushoverException(PushoverFailure.ServerError, 500)).Take(2), Is.EqualTo(Of()));
         }
 
         // ---- the product's own handler, on 127.0.0.1 ----

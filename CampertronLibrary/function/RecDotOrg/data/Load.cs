@@ -363,6 +363,11 @@ namespace CampertronLibrary.function.RecDotOrg.data
             string Sending = Notifications.Listed(Notifications.Senders.Where(S => Planned[S.Provider] > 0).Select(S => ConsoleUi.Count(Planned[S.Provider], S.One, S.Many)));
             return Check + ConsoleUi.Count(NewOpenings, "new opening", "new openings") + (Sending.Length > 0 ? "; sending " + Sending + "." : "; nothing to send.");
         }
+        //the line of a check whose openings wait because no provider can be tried yet (v0.7.2's PR 2, D212): "Check 4: 2 searches,
+        //8 openings not notified yet; the next try is at 15:05:10 at the earliest. Next check 15:04:05."
+        internal static string WaitingText(int Number, int Searches, int Openings, DateTime? NextTry, DateTime Now) =>
+            "Check " + Number + ": " + ConsoleUi.Count(Searches, "search", "searches") + ", " + ConsoleUi.Count(Openings, "opening", "openings") + " not notified yet" +
+            (NextTry is DateTime At ? "; the next try is at " + At.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " at the earliest" : string.Empty) + ". " + NextCheckText(Now);
         //checks are one minute apart (MonitoringService.CheckInterval)
         public static string NextCheckText(DateTime Now)
         {
@@ -590,7 +595,7 @@ namespace CampertronLibrary.function.RecDotOrg.data
             OutputResults(config, RunData.AllConsoleConfigItems, ref LastConfigType);
         }
         //writes the searches' output ordered by search name: HtmlFile as one page for the whole run, Console and UnitTest
-        //as one console rendering of the whole run, Email once per search through ProcessConsoleConfig (one email per search)
+        //as one console rendering of the whole run. A monitoring's results are no output of a run: its checks send them
         public static void OutputResults(CampertronInternalConfig config, IEnumerable<ConsoleConfigItem> Items, ref ConfigType LastConfigType)
         {
             //the output type decides everything below (the console's Search, ConsoleSearch, has already read it)
@@ -611,10 +616,8 @@ namespace CampertronLibrary.function.RecDotOrg.data
                 CampsiteConfig.WriteConsoleResults(Ordered, true);
                 return;
             }
-            //the unattended monitoring (D67): each search to every enabled provider (email, ntfy); a search's openings are
-            //recorded once any provider delivered them (TD-14: never before; a later failure does not undo it), and a failure
-            //is thrown after the check
-            Notifications.Deliver(config, GenConfig, Ordered, ref LastConfigType, Search => RecordNotificationHistory(OpeningsOf(Search.Values), config));
+            //the unattended monitoring's results are notifications, which its checks report (MonitoringService.ReportCheck)
+            throw new InvalidOperationException("the monitoring's results are sent by its checks.");
         }
         //called before the bundled database is extracted on a first start. Unset by default, so GetConfig itself writes
         //nothing: the GUI shows its own progress and its smoke test's standard output must hold only its report lines

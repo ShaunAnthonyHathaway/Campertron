@@ -221,43 +221,40 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         }
 
         // The send-failure rule is the same for such a search (unchanged, the maintainer's approved behavior): a failed
-        // send ends the monitoring as failed and records none of its openings, so the next start sends them. Before PR 3
+        // send records none of its openings, so a later check sends them (until v0.7.2's PR 2, D212, the next start). Before PR 3
         // nothing of the search could fail to be delivered, because nothing of it was shown
         [TestCase(null)]
         [TestCase("consecutiveDays: 0")]
         [TestCase("consecutiveDays: -2")]
         [TestCase("consecutiveDays: 1")]
-        public void AFailedSend_OfASearchWithConsecutiveDaysMissingOrBelowOne_RecordsNothing_AndTheNextStartSendsItsOpenings(string? ConsecutiveLine)
+        public void AFailedSend_OfASearchWithConsecutiveDaysMissingOrBelowOne_RecordsNothing_AndALaterCheckSendsItsOpenings(string? ConsecutiveLine)
         {
             Search("Low.yaml", "Low", "campgroundID: '" + Campground + "'", ConsecutiveLine);
             Answer = Openings;
             Send = Name => throw new System.Net.Mail.SmtpException("the test refused the email");
-            Recorder Run = NewService(SearchNow: () => Clock);
-            Run.Service.Start(Settings());
-
-            MonitoringStatus Status = Ended(Run.Service);
-
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
-            Assert.That(Status.LastError!.Lines[0], Is.EqualTo("the email could not be sent: the test refused the email"));
-            Assert.That(Emails, Is.EqualTo(new[] { "Low" }), "one attempt");
-            Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded");
-            Assert.That(Directory.Exists(HistoryPath), Is.False);
-            Assert.That(Run.Of(MonitoringEventKind.EmailSent), Is.Empty);
-            Assert.That(Run.Kinds, Does.Not.Contain(MonitoringEventKind.DeliveriesFinished));
-            Assert.That(Run.Delays, Is.Empty, "no wait: the monitoring stopped");
-            Assert.That(LockIsHeld(), Is.False, "the lock is released");
-
-            Send = Name => { };
+            List<string>? Failed = null;
+            Recorder Run = NewService(PassWaits: 1, Clock: new FakeClock(), SearchNow: () => Clock, OnEvent: Event =>
+            {
+                if (Event.Kind == MonitoringEventKind.DeliveriesFinished && Failed == null)
+                {
+                    Failed = Markers();
+                    Send = Name => { };
+                }
+            });
             Assert.That(Run.Service.Start(Settings()).Started, Is.True);
-            Run.AwaitWaits(1);
-            Assert.That(Run.Of(MonitoringEventKind.EmailSent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7) }), "the next start sends the seven openings");
+            Run.AwaitWaits(2);
+
+            Assert.That(Failed, Is.Empty, "a failed delivery's openings are not recorded");
+            Assert.That(Run.Of(MonitoringEventKind.Warning).Single().Text, Does.StartWith("the email could not be sent: "));
+            Assert.That(Emails, Is.EqualTo(new[] { "Low", "Low" }), "one attempt in each check");
+            Assert.That(Run.Of(MonitoringEventKind.EmailSent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7) }), "the next check sends the seven openings");
             Assert.That(Markers(), Has.Count.EqualTo(7));
             Run.Service.Stop();
             AssertNothingOnTheConsole();
         }
 
-        // D67's rule is the same too: what one provider delivered is recorded although the other failed, and the
-        // monitoring still ends as failed; when both fail nothing is recorded
+        // D67's rule is the same too: what one provider delivered is recorded although the other failed;
+        // when both fail nothing is recorded
         [TestCase(null, false)]
         [TestCase("consecutiveDays: 0", false)]
         [TestCase("consecutiveDays: -2", false)]
@@ -278,9 +275,10 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Recorder Run = NewService(SearchNow: () => Clock);
             Run.Service.Start(Settings(Ntfy: true));
 
-            MonitoringStatus Status = Ended(Run.Service);
+            Run.AwaitWaits(1);
 
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
+            MonitoringStatus Status = Run.Service.GetStatus();
+            Assert.That((Status.State, Status.SendProblems.Count, Status.Undelivered), Is.EqualTo((MonitoringState.Waiting, BothFail ? 2 : 1, BothFail ? 7 : 0)));
             Assert.That((Emails.Count, Published.Count), Is.EqualTo((1, 1)), "each provider was tried once");
             if (BothFail)
             {
@@ -292,6 +290,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 Assert.That(Run.Of(MonitoringEventKind.NtfySent).Select(E => (E.SearchName, E.Openings)), Is.EqualTo(new[] { ("Low", 7) }), "ntfy went on after the email failed");
                 Assert.That(Markers(), Has.Count.EqualTo(7), "what ntfy delivered is recorded");
             }
+            Run.Service.Stop();
             AssertNothingOnTheConsole();
         }
     }

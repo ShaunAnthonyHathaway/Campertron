@@ -91,7 +91,8 @@ namespace CampertronWebTests
         private static IReadOnlyList<string> NoCacheFolder(string Mode) => MonitoringWording.NoCacheFolder(Mode, WebMonitoringWording.Host);
         private static IReadOnlyList<string> NoCampgroundData(string Mode) => MonitoringWording.NoCampgroundData(Mode, WebMonitoringWording.Host);
         private static IReadOnlyList<string> StartFailed(Exception? Error, string Mode) => MonitoringWording.StartFailed(Error, Mode, WebMonitoringWording.Host);
-        private static IReadOnlyList<string> Failure(Exception Error, bool Blocked) => MonitoringWording.Failure(Error, Blocked, null, WebMonitoringWording.Host);
+        private static IReadOnlyList<string> Failure(Exception Error) => MonitoringWording.Failure(Error);
+        private static IReadOnlyList<string> NotSent(MonitoringView V) => MonitoringWording.SendProblemLines(V, WebMonitoringWording.Host);
         private static string LiveState(MonitoringView V) => WebMonitoringLive.State(V);
         private static MonitoringStart Start(long Generation, bool Started, bool WithHost) =>
             new MonitoringStart(Generation, Started, Started ? MonitoringStartProblem.None : MonitoringStartProblem.StartFailed, Array.Empty<string>(), At, WithHost, 1, null);
@@ -100,8 +101,7 @@ namespace CampertronWebTests
 
         private static readonly DateTime At = new DateTime(2026, 11, 23, 14, 5, 0);
         private const string Stopping = "Stopping: a check that is searching ends at its next step and sends nothing; a check that is sending finishes its notifications and records them first…";
-        private const string Undelivered = "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.";
-        private const string NotificationFix = "The monitoring does not start again by itself: fix the problem (the settings pages send a test email and a test notification), then select Start.";
+        private const string NotificationFix = "If its settings need a change, correct them (the settings pages send a test email and a test notification), then select Restart, or Start once the monitoring has stopped: it reads them only when it starts.";
         private const string NothingDone = "Nothing was searched or sent.";
 
         private static MonitoringStatus Status(MonitoringState State, int Check = 0, bool StopRequested = false, DateTime? Next = null) =>
@@ -126,7 +126,7 @@ namespace CampertronWebTests
             var Expected = new Dictionary<string, string>
             {
                 ["Heading"] = "Monitoring",
-                ["Intro"] = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email, ntfy or Pushover, as Output in General.yaml says. It notifies an opening once, and again only after a check has seen it unavailable. It belongs to this web UI, not to a browser: it goes on when you sign out or close the page, until it is stopped, a check fails or the web UI stops, and it starts by itself when the web UI starts.",
+                ["Intro"] = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email, ntfy or Pushover, as Output in General.yaml says. It notifies an opening once, and again only after a check has seen it unavailable. It belongs to this web UI, not to a browser: it goes on when you sign out or close the page, until it is stopped, an unexpected problem ends it or the web UI stops. A notification that can't be sent does not stop it: it is tried again. It starts by itself when the web UI starts.",
                 ["LiveIntro"] = "While the monitoring runs, this page shows its status as it goes, in a browser that runs the web UI's own script; Show the latest status shows the page as it is now.",
                 ["LiveManual"] = "Select Show the latest status to see how the monitoring is going.",
                 ["LiveUpdating"] = "This page updates by itself while the monitoring runs. Last update: {time}.",
@@ -153,7 +153,7 @@ namespace CampertronWebTests
                 ["FilesChanged"] = "The search files changed since the monitoring started. It checks the searches it read when it started: select Restart to read them again.",
                 ["LastCheckHeading"] = "The last check",
                 ["NoCheckYet"] = "No check has finished since the monitoring started.",
-                ["LastCheckNote"] = "These are the new openings of the monitoring's last check, the ones it notified. An opening it notified is not shown or notified again while it stays available; once a check has seen it unavailable, it is notified again when it becomes available again. A stay of several nights is shown whole when any of its nights is new. They are the monitoring's own: the results page shows only the searches you run there, and neither replaces the other. Availability may have changed since then: the booking page shows what is available now.",
+                ["LastCheckNote"] = "These are the new openings of the monitoring's last check, the ones it notifies. An opening it notified is not shown or notified again while it stays available; once a check has seen it unavailable, it is notified again when it becomes available again. A stay of several nights is shown whole when any of its nights is new. They are the monitoring's own: the results page shows only the searches you run there, and neither replaces the other. Availability may have changed since then: the booking page shows what is available now.",
                 ["NoNewOpening"] = "No new opening for this search at this check.",
                 ["ResultsOfName"] = "Searches of the last check",
                 ["NoNewOpeningShort"] = "no new opening",
@@ -207,12 +207,13 @@ namespace CampertronWebTests
                 ("running, stop asked", View(Status(MonitoringState.Waiting, 1, true)), Stopping),
                 ("sending", View(Status(MonitoringState.Sending, 3)), "Running: check 3 is sending its notifications."),
                 ("waiting", View(Status(MonitoringState.Waiting, 3, Next: At.AddMinutes(1))), "Running: the next check starts at 2026-11-23 14:06."),
+                ("waiting after a block", View(new MonitoringStatus { State = MonitoringState.Waiting, NextCheckAt = At.AddMinutes(20), BlockedSince = At }), "Running, but recreation.gov has limited Campertron's requests since 2026-11-23 14:05 (too many requests). The monitoring asks it nothing until its next check, which starts at 2026-11-23 14:25."),
                 ("waiting, no next check", View(Status(MonitoringState.Waiting, 2)), "Running: check 3 is searching."),
                 ("the service starting", View(Status(MonitoringState.Starting)), "Starting…"),
                 ("checking", View(Status(MonitoringState.Checking, 0)), "Running: check 1 is searching."),
-                ("failed", View(Stopped, LastEnd: new MonitoringEnd(2, true, false, new[] { "x" }, At)), "Not running: it stopped at 2026-11-23 14:05 because a check failed. It does not start again by itself."),
-                ("stopped", View(Stopped, LastEnd: new MonitoringEnd(2, false, false, Array.Empty<string>(), At)), "Not running: it was stopped at 2026-11-23 14:05. It does not start again by itself: select Start to start it again."),
-                ("an earlier monitoring's end", View(Stopped, LastEnd: new MonitoringEnd(1, true, false, new[] { "x" }, At)), "Not running."),
+                ("failed", View(Stopped, LastEnd: new MonitoringEnd(2, true, new[] { "x" }, At)), "Not running: it stopped at 2026-11-23 14:05 because a check failed. It does not start again by itself."),
+                ("stopped", View(Stopped, LastEnd: new MonitoringEnd(2, false, Array.Empty<string>(), At)), "Not running: it was stopped at 2026-11-23 14:05. It does not start again by itself: select Start to start it again."),
+                ("an earlier monitoring's end", View(Stopped, LastEnd: new MonitoringEnd(1, true, new[] { "x" }, At)), "Not running."),
                 ("refused with the host", View(Idle, LastStart: Start(2, false, true)), "Not running: it did not start when the web UI started."),
                 ("refused on request", View(Idle, LastStart: Start(2, false, false)), "Not running: the last start did not start it."),
                 ("an earlier refusal", View(Idle, LastStart: Start(1, false, true)), "Not running."),
@@ -334,57 +335,48 @@ namespace CampertronWebTests
         [Test]
         public void WhyARunningMonitoringStopped_IsSaidInFull()
         {
-            Assert.That(Failure(new MonitoringBlockedException("FIXTURE CAMPGROUND, December 2026"), true), Is.EqualTo(new[]
-            {
-                "recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it.",
-                "Start is available again after five minutes; until then the results page waits too."
-            }));
-            Assert.That(Failure(new SmtpException((SmtpStatusCode)535, "detail"), false), Is.EqualTo(new[]
-            {
-                "the email could not be sent: the SMTP server refused the sign-in or wants a secure connection first (SMTP 535).",
-                "Check the server, port, user name and password in Email.yaml.",
-                Undelivered,
-                NotificationFix
-            }));
-            Assert.That(Failure(new NtfyException(NtfyFailure.Unauthorized, 401), false), Is.EqualTo(new[]
-            {
-                "the ntfy notification could not be sent: the ntfy server wants an access token, or refused the one sent (HTTP 401).",
-                "Check the token in tokenFile or CAMPERTRON_NTFY_TOKEN, and that it may publish to the topic.",
-                Undelivered,
-                NotificationFix
-            }));
-            var Both = new NotificationException(new[] { (NotificationProvider.Email, (Exception)new SmtpException(SmtpStatusCode.ServiceNotAvailable, "detail")),
-                (NotificationProvider.Ntfy, (Exception)new NtfyException(NtfyFailure.ServerError, 503)) });
-            Assert.That(Failure(Both, false), Is.EqualTo(new[]
-            {
-                "the notifications could not be sent: both the email and the ntfy notification failed.",
-                "Email: the email could not be sent: the SMTP server did not take the email for now (SMTP 421).",
-                "ntfy: the ntfy notification could not be sent: the ntfy server failed (HTTP 503).",
-                Undelivered,
-                NotificationFix
-            }));
-            Assert.That(Failure(new SmtpPasswordException(SmtpPasswordResult.Failed(SmtpPasswordSource.File, SmtpPasswordProblem.FileMissing)), false), Is.EqualTo(new[]
-            {
-                "the email could not be sent: the SMTP password can't be used: the file that smtpPasswordFile in Email.yaml names does not exist, or a folder on its path can't be read.",
-                "Create the file, or mount it into the container (a read-only bind mount or a Compose secret), or correct smtpPasswordFile.",
-                "Campertron never uses another password source when the one configured can't be used (the order is smtpPasswordFile, then CAMPERTRON_EMAIL_PASSWORD, then smtpPassword).",
-                Undelivered,
-                NotificationFix
-            }));
-            Assert.That(Failure(new NtfyTokenException(NtfyTokenResult.Failed(NtfyTokenSource.File, NtfyTokenProblem.FileMissing)), false), Is.EqualTo(new[]
-            {
-                "the ntfy notification could not be sent: the ntfy access token can't be used: the file that tokenFile in Ntfy.yaml names does not exist, or a folder on its path can't be read.",
-                "Create the file, or mount it into the container (a read-only bind mount or a Compose secret), or correct tokenFile.",
-                "Campertron never publishes without the token, or with another token source, when the one configured can't be used (the order is tokenFile, then CAMPERTRON_NTFY_TOKEN, then none).",
-                Undelivered,
-                NotificationFix
-            }));
-            Assert.That(Failure(new AggregateException(new InvalidOperationException("detail")), false), Is.EqualTo(new[]
+            Assert.That(Failure(new AggregateException(new InvalidOperationException("detail"))), Is.EqualTo(new[]
             {
                 "an unexpected problem stopped the monitoring (InvalidOperationException).",
                 "What was delivered before it is marked as notified; nothing else is.",
                 "The monitoring does not start again by itself: select Start to start it again."
             }));
+        }
+
+        // what can't be sent while the monitoring goes on, and what a stopped one left (v0.7.2's PR 2, D212)
+        [Test]
+        public void WhatCantBeSent_IsSaidInFull()
+        {
+            string[] Own = { "PROBLEM.", "CHECK." };
+            MonitoringView Of(MonitoringState State, int Undelivered, DateTime? Checked, params MonitoringSendProblem[] Problems) => View(new MonitoringStatus
+            {
+                State = State, StartedAt = At, LastCheckAt = Checked, Undelivered = Undelivered, SendProblems = Problems
+            }, LastEnd: State == MonitoringState.Stopped ? new MonitoringEnd(2, false, Array.Empty<string>(), At) : null);
+            var Email = new MonitoringSendProblem(NotificationProvider.Email, null, At, At.AddMinutes(5), Own);
+            var Trip = new MonitoringSendProblem(NotificationProvider.Ntfy, "Trip", At, At.AddMinutes(1), Own);
+            var Some = new MonitoringSendProblem(NotificationProvider.Email, null, At, null, Own);
+
+            Assert.That(NotSent(Of(MonitoringState.Waiting, 3, At)), Is.Empty, "nothing fails");
+            Assert.That(NotSent(Of(MonitoringState.Waiting, 3, At, Email, Trip)), Is.EqualTo(new[]
+            {
+                "Email: PROBLEM. CHECK. It has failed since 2026-11-23 14:05. The next try is at 2026-11-23 14:10 at the earliest.",
+                "ntfy, \"Trip\": PROBLEM. CHECK. It has failed since 2026-11-23 14:05. The next try is at 2026-11-23 14:06 at the earliest.",
+                "3 openings are not notified yet. A later check tries again while they are available.",
+                NotificationFix
+            }));
+            Assert.That(NotSent(Of(MonitoringState.Waiting, 0, At.AddMinutes(6), Email)), Is.EqualTo(new[]
+            {
+                "Email: PROBLEM. CHECK. It has failed since 2026-11-23 14:05. Nothing was to be sent since.", NotificationFix
+            }));
+            Assert.That(NotSent(Of(MonitoringState.Waiting, 0, At, Some))[0], Is.EqualTo("Email: PROBLEM. CHECK. It has failed since 2026-11-23 14:05."));
+            Assert.That(NotSent(Of(MonitoringState.Stopped, 1, At, Email)), Is.EqualTo(new[]
+            {
+                "Email: PROBLEM. CHECK. It has failed since 2026-11-23 14:05.",
+                "1 opening was not notified when the monitoring stopped. The next monitoring notifies what is still available then.",
+                NotificationFix
+            }));
+            IReadOnlyList<string> Many = NotSent(Of(MonitoringState.Waiting, 0, At, Enumerable.Repeat(Trip, 12).ToArray()));
+            Assert.That((Many.Count, Many[10]), Is.EqualTo((12, "2 more searches have a notification that can't be sent.")));
         }
 
         [Test]
@@ -407,10 +399,10 @@ namespace CampertronWebTests
             Assert.That(View(Idle, ShuttingDown: true).CanStart, Is.False);
             Assert.That((View(Waiting, Paused: true).CanStop, View(Waiting, ShuttingDown: true).CanStop), Is.EqualTo((false, false)));
             MonitoringStart Mine = Start(2, true, false);
-            MonitoringEnd Ended = new MonitoringEnd(2, false, false, Array.Empty<string>(), At);
+            MonitoringEnd Ended = new MonitoringEnd(2, false, Array.Empty<string>(), At);
             MonitoringView Current = View(Stopped, LastStart: Mine, LastEnd: Ended);
             Assert.That((Current.ThisStart, Current.ThisEnd), Is.EqualTo((Mine, Ended)));
-            MonitoringView Earlier = View(Stopped, LastStart: Start(1, true, false), LastEnd: new MonitoringEnd(1, false, false, Array.Empty<string>(), At));
+            MonitoringView Earlier = View(Stopped, LastStart: Start(1, true, false), LastEnd: new MonitoringEnd(1, false, Array.Empty<string>(), At));
             Assert.That((Earlier.ThisStart, Earlier.ThisEnd), Is.EqualTo(((MonitoringStart?)null, (MonitoringEnd?)null)));
 
             Assert.That(LiveState(View(Idle, MonitoringBusy.Starting)), Is.EqualTo("starting"));

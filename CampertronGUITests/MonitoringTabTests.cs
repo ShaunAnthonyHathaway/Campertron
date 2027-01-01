@@ -82,11 +82,10 @@ namespace CampertronGUITests
         {
             MonitoringHostWords Host = DesktopMonitoringWording.Host;
             string[] Words = { Host.EmailMissingFix, Host.NoCacheFolderFix, Host.NoCampgroundDataFix, Host.RefusedFileFix, Host.InvalidYamlFix, Host.UnreadableFileFix,
-                Host.BlockedFix, Host.NotificationFix, Host.NotStartedWithHost, Host.UnavailableShuttingDown, Host.ShuttingDownText, Host.StaleText };
+                Host.NotificationFix, Host.NotStartedWithHost, Host.UnavailableShuttingDown, Host.ShuttingDownText, Host.StaleText };
             Assert.That(Words, Has.All.Not.Empty);
             Assert.That(Words, Has.None.Contain("/").And.None.Contain("\\").And.None.Contain("web mode").And.None.Contain("page"),
                 "the desktop GUI's own sentences: no path and not the web UI's");
-            Assert.That(Host.BlockedFix, Does.Contain("Results tab"));
             Assert.That(Host.EmailMissingFix, Does.Contain("Settings > Campertron > Email.yaml"));
             Assert.That(DesktopMonitoringWording.Intro + DesktopMonitoringWording.StopHelp + DesktopMonitoringWording.LastCheckNote + DesktopMonitoringWording.CloseText,
                 Does.Not.Contain("web mode").And.Not.Contain("results page"));
@@ -377,15 +376,15 @@ namespace CampertronGUITests
             MonitoringControlView Running = Controller.View();
             Assert.That((Running.Generation, Running.Status.CheckNumber, Waited.Count, Running.Status.StopRequested), Is.EqualTo((1L, 1, Checks, false)),
                 "reading a running monitoring repeats no check and stops nothing");
-            // a failed monitoring is never started again by the reading (D76)
-            Send = _ => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret server answer");
+            // a failed monitoring is never started again by the reading
             Press(Tab.StopCommand);
             Ended(ViewModel);
             Tab.Update();
-            // the openings are new again (the first start's deliveries were recorded), so the next check sends
+            // the openings are new again, and what it sends can't be recorded
             Directory.Delete(Folders.In("Camp.History"), true);
+            Folders.Write("Camp.History", string.Empty);
             Press(Tab.StartCommand);
-            Until(ViewModel, V => V.ShowsFailure, "the failed send ended it");
+            Until(ViewModel, V => V.ShowsFailure, "the failed check ended it");
             long Generation = Controller.View().Generation;
             for (int i = 0; i < 20; i++)
             {
@@ -398,11 +397,10 @@ namespace CampertronGUITests
 
         // ---- a failure: fixed words, the GUI goes on, nothing starts again (D76) ----
 
-        // PT1 (v0.4.0's phase 13): an ntfy server's error stops the desktop GUI's monitoring as any failed send does; its words
-        // say to check the server and that the monitoring starts again only when Start is selected, never a restart policy
-        // (no restart policy restarts a monitoring the window goes on after); nothing restarts it, nothing undelivered is recorded
+        // PT1 (v0.4.0's phase 13): an ntfy server's error says to check the server, never a restart policy; since v0.7.2's PR 2
+        // (D212) the monitoring goes on after it, and nothing undelivered is recorded
         [AvaloniaTest]
-        public void AnNtfyServersError_EndsTheMonitoringAsFailed_SaysToCheckTheServerAndSelectStart_NeverARestartPolicy()
+        public void AnNtfyServersError_SaysToCheckTheServer_NeverARestartPolicy()
         {
             WriteSearch();
             Folders.Write("General.yaml", "outputTo: Ntfy\nrefreshRidbDataDayInterval: 30\nlastRidbDataRefresh: 2026-01-01T00:00:00.0000000Z\nautoRefresh: false\n");
@@ -413,29 +411,25 @@ namespace CampertronGUITests
             ShowMonitoringTab(Window);
             MonitoringViewModel Tab = ViewModel.MonitoringTab!;
             Press(Tab.StartCommand);
-            MonitoringControlView Failed = Until(ViewModel, V => V.ShowsFailure, "the failed publish ended it");
+            MonitoringControlView View = Until(ViewModel, V => V.Status.State == MonitoringState.Waiting && V.Busy == MonitoringControlBusy.None, "the failed publish");
             Tab.Update();
             Settle(Window);
-            Assert.That(Failed.ThisEnd!.Failed, Is.True);
-            Assert.That(Tab.StateText, Does.StartWith("Not running: it stopped at ").And.EndWith(" because a check failed. It does not start again by itself."));
-            Assert.That(Tab.FailureText!.Split('\n').Select(L => L.TrimEnd('\r')), Is.EqualTo(new[]
-            {
-                "the ntfy notification could not be sent: the ntfy server failed (HTTP 503).",
-                "The server has a problem: check it.",
-                "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.",
-                DesktopMonitoringWording.Host.NotificationFix,
-            }));
-            Assert.That(DesktopMonitoringWording.Host.NotificationFix, Does.StartWith("The monitoring does not start again by itself: ").And.EndWith("then select Start."));
+            Assert.That((View.ThisEnd, Tab.FailureText), Is.EqualTo(((MonitoringControlEnd?)null, (string?)null)));
+            string[] Said = Tab.NotSentText!.Split('\n').Select(L => L.TrimEnd('\r')).ToArray();
+            Assert.That(Said, Has.Length.EqualTo(3));
+            Assert.That(Said[0], Does.StartWith("ntfy: the ntfy notification could not be sent: the ntfy server failed (HTTP 503). The server has a problem: check it. It has failed since "));
+            Assert.That(Said[1], Does.EndWith(" not notified yet. A later check tries again while they are available."));
+            Assert.That(Said[2], Is.EqualTo(DesktopMonitoringWording.Host.NotificationFix));
             string Shown = string.Join("\n", Window.GetVisualDescendants().OfType<TextBlock>().Select(T => T.Text));
             Assert.That(Shown, Does.Not.Contain("restart policy").And.Not.Contain("start Campertron again").And.Not.Contain("gui-pt1-topic-4c2e"));
-            Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded (D76)");
+            Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded");
             Assert.That(Window.IsVisible, Is.True, "the GUI goes on");
-            Assert.That((Tab.CanStart, LockIsHeld(), Publishes, ViewModel.Monitoring!.Controller.View().Generation), Is.EqualTo((true, false, 1, 1L)), "nothing started again by itself");
+            Assert.That((Tab.CanStop, LockIsHeld(), Publishes, ViewModel.Monitoring!.Controller.View().Generation), Is.EqualTo((true, true, 1, 1L)), "it goes on");
             Window.Close();
         }
 
         [AvaloniaTest]
-        public void AFailedSend_EndsTheMonitoringAsFailed_InFixedWords_AndTheWindowGoesOn()
+        public void AFailedSend_IsAWarning_InFixedWords_AndTheMonitoringGoesOn()
         {
             WriteSearch();
             Send = _ => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret server answer for someone@example.com at /etc/campertron");
@@ -443,18 +437,18 @@ namespace CampertronGUITests
             ShowMonitoringTab(Window);
             MonitoringViewModel Tab = ViewModel.MonitoringTab!;
             Press(Tab.StartCommand);
-            MonitoringControlView Failed = Until(ViewModel, V => V.ShowsFailure, "the failed send ended it");
+            MonitoringControlView View = Until(ViewModel, V => V.Status.State == MonitoringState.Waiting && V.Busy == MonitoringControlBusy.None, "the failed send");
             Tab.Update();
             Settle(Window);
-            Assert.That(Failed.ThisEnd!.Failed, Is.True);
-            Assert.That(Tab.StateText, Does.StartWith("Not running: it stopped at 2026-11-26 09:30 because a check failed."));
-            Assert.That(Tab.FailureText, Does.StartWith("the email could not be sent: "));
-            Assert.That(Tab.FailureText, Does.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
-            Assert.That(Tab.FailureText, Does.EndWith(DesktopMonitoringWording.Host.NotificationFix));
-            Assert.That(SeverityOf(InTab<TextBlock>(Window, "MonitoringFailureText")), Is.EqualTo("Error"));
-            Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded (D76)");
+            Assert.That((View.ThisEnd, Tab.FailureText), Is.EqualTo(((MonitoringControlEnd?)null, (string?)null)));
+            Assert.That(Tab.StateText, Is.EqualTo("Running: the next check starts at 2026-11-26 09:31."));
+            Assert.That(Tab.NotSentText, Does.StartWith("Email: the email could not be sent: ").And.Contain(" The next try is at 2026-11-26 09:31 at the earliest.")
+                .And.EndWith(DesktopMonitoringWording.Host.NotificationFix));
+            Assert.That(InTab<TextBlock>(Window, "MonitoringNotSentText").IsVisible, Is.True);
+            Assert.That(SeverityOf(InTab<TextBlock>(Window, "MonitoringNotSentText")), Is.EqualTo("Warning"));
+            Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded");
             Assert.That(Window.IsVisible, Is.True, "the GUI goes on");
-            Assert.That((Tab.CanStart, LockIsHeld()), Is.EqualTo((true, false)));
+            Assert.That((Tab.CanStop, LockIsHeld()), Is.EqualTo((true, true)));
             // no server text, address, path or secret anywhere in the window
             string Shown = string.Join("\n", Window.GetVisualDescendants().OfType<TextBlock>().Select(T => T.Text));
             Assert.That(Shown, Does.Not.Contain("s3cret").And.Not.Contain("someone@example.com").And.Not.Contain("/etc/campertron").And.Not.Contain(ResultsFolders.Sentinel)
@@ -463,14 +457,14 @@ namespace CampertronGUITests
         }
 
         // TD-81: the desktop GUI's monitoring (the application's controller, D118) has its start recorded before its end,
-        // whatever the end: while a first send that failed at once is not recorded yet, the tab shows the end's moment, the
+        // whatever the end: while a first check that failed at once is not recorded yet, the tab shows the end's moment, the
         // start already its own; then the failure, and nothing starts it again. The watcher is held (the controller's
         // Watching, which only tests set) until the test lets it go
         [AvaloniaTest]
-        public void TD81_AStartWhoseFirstSendFailsAtOnce_IsShownStartedBeforeItsFailure_NeverAfterIt()
+        public void TD81_AStartWhoseFirstCheckFailsAtOnce_IsShownStartedBeforeItsFailure_NeverAfterIt()
         {
             WriteSearch();
-            Send = _ => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3cret server answer");
+            Folders.Write("Camp.History", string.Empty);
             var (Window, ViewModel) = ShowWindow();
             ShowMonitoringTab(Window);
             MonitoringViewModel Tab = ViewModel.MonitoringTab!;
@@ -506,21 +500,21 @@ namespace CampertronGUITests
             {
                 Go.Set();
             }
-            MonitoringControlView Failed = Until(ViewModel, V => V.ShowsFailure, "the failed send ended it");
+            MonitoringControlView Failed = Until(ViewModel, V => V.ShowsFailure, "the failed check ended it");
             Tab.Update();
             Settle(Window);
             Assert.That((Failed.Generation, Failed.ThisStart!.Generation, Failed.ThisEnd!.Generation, Failed.ThisEnd.Failed), Is.EqualTo((1L, 1L, 1L, true)));
             Assert.That(Tab.StateText, Is.EqualTo("Not running: it stopped at 2026-11-26 09:30 because a check failed. It does not start again by itself."));
-            Assert.That(Tab.FailureText, Does.StartWith("the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
+            Assert.That(Tab.FailureText, Does.StartWith("an unexpected problem stopped the monitoring (DirectoryNotFoundException)."));
             Assert.That((Tab.CanStart, LockIsHeld(), Markers().Count, Controller.View().Generation, HeldToItsBound), Is.EqualTo((true, false, 0, 1L, false)),
                 "nothing recorded or started again; the test let the watcher go");
             Window.Close();
         }
 
-        // ---- a block: five minutes for the monitoring's Start and the Results tab's ----
+        // ---- a block: the monitoring waits, and so do its Restart and the Results tab's Start ----
 
         [AvaloniaTest]
-        public void ABlock_EndsTheMonitoring_AndHoldsStartHereAndInTheResultsTab()
+        public void ABlock_LeavesTheMonitoringWaiting_AndHoldsRestartHereAndStartInTheResultsTab()
         {
             WriteSearch();
             Answer = Blocked;
@@ -528,23 +522,24 @@ namespace CampertronGUITests
             ShowMonitoringTab(Window);
             MonitoringViewModel Tab = ViewModel.MonitoringTab!;
             Press(Tab.StartCommand);
-            MonitoringControlView Blocked_ = Until(ViewModel, V => V.ShowsFailure, "the block ended it");
+            MonitoringControlView View = Until(ViewModel, V => V.Status.State == MonitoringState.Waiting && V.Busy == MonitoringControlBusy.None, "the block");
             Dispatcher.UIThread.RunJobs();
             Tab.Update();
-            Assert.That(Blocked_.ThisEnd!.Blocked, Is.True);
-            Assert.That(Tab.FailureText, Does.StartWith("recreation.gov limited Campertron's requests (too many requests)"));
-            Assert.That(Tab.FailureText, Does.EndWith(DesktopMonitoringWording.Host.BlockedFix));
+            Assert.That((View.ThisEnd, Tab.FailureText), Is.EqualTo(((MonitoringControlEnd?)null, (string?)null)));
+            Assert.That(Tab.StateText, Does.StartWith("Running, but recreation.gov has limited Campertron's requests since 2026-11-26 09:30").And.EndWith("starts at 2026-11-26 09:45."));
             Assert.That(Tab.CooldownText, Does.StartWith("recreation.gov limited Campertron's requests"));
-            Assert.That(Tab.CanStart, Is.False, "the monitoring's Start waits the five minutes");
-            Assert.That(Tab.Act(MonitoringControlAction.Start), Is.EqualTo(MonitoringControlOutcome.Stale).Or.EqualTo(MonitoringControlOutcome.CoolingDown));
+            Assert.That((Tab.CanStop, Tab.CanRestart), Is.EqualTo((true, false)), "Stop at once; Restart waits as the monitoring does");
+            Assert.That(Tab.Act(MonitoringControlAction.Restart), Is.EqualTo(MonitoringControlOutcome.CoolingDown));
             // the Results tab shares the hold (as the web UI's results page shares the monitoring's)
             Assert.That(ViewModel.Results!.IsCoolingDown, Is.True);
             Assert.That(ViewModel.Results.CooldownText, Does.StartWith("recreation.gov limited Campertron's requests"), "the Results tab says so, with the time left");
             Time.Advance(TimeSpan.FromMinutes(5));
+            Assert.That(ViewModel.Results.IsCoolingDown, Is.True, "longer than after a search of the user's");
+            Time.Advance(TimeSpan.FromMinutes(10));
             Tab.Update();
             Timers.Tick();
             Dispatcher.UIThread.RunJobs();
-            Assert.That((Tab.CanStart, Tab.HasCooldown, ViewModel.Results.IsCoolingDown, ViewModel.Results.HasCooldown), Is.EqualTo((true, false, false, false)));
+            Assert.That((Tab.CanRestart, Tab.HasCooldown, ViewModel.Results.IsCoolingDown, ViewModel.Results.HasCooldown), Is.EqualTo((true, false, false, false)));
             Window.Close();
         }
 

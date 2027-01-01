@@ -126,31 +126,30 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         [TestCase(First, Second)]
         [TestCase(Second, First)]
         [TestCase(First, First)]
-        public void BothFailures_AreGivenEmailFirst_WhicheverFailedFirst_AndWhatWasDeliveredBeforeIsRecorded(string EmailFailsAt, string NtfyFailsAt)
+        public void BothFailures_AreWarnings_TheMonitoringGoesOn_AndWhatWasDeliveredBeforeIsRecorded(string EmailFailsAt, string NtfyFailsAt)
         {
             TwoSearches();
-            var EmailFailure = new SmtpException("the test refused the email");
-            var NtfyFailed = new NtfyException(NtfyFailure.RateLimited, 429);
-            Send = Name => { if (Name == EmailFailsAt) { throw EmailFailure; } };
-            Publish = Name => { if (Name == NtfyFailsAt) { throw NtfyFailed; } };
+            Send = Name => { if (Name == EmailFailsAt) { throw new SmtpException("the test refused the email"); } };
+            Publish = Name => { if (Name == NtfyFailsAt) { throw new NtfyException(NtfyFailure.RateLimited, 429); } };
             Recorder Run = NewService();
             Assert.That(Run.Service.Start(Settings(Ntfy: true)).Started, Is.True);
+            Run.AwaitWaits(1);
 
-            MonitoringStatus Status = Ended(Run.Service);
-            var Both = (NotificationException)Status.LastError!.Error;
-            Assert.That(Both.Failures.Select(F => F.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy }));
-            Assert.That((Both.Failures[0].Error, Both.Failures[1].Error), Is.EqualTo(((Exception)EmailFailure, (Exception)NtfyFailed)));
-            Assert.That(Both.Message, Is.EqualTo("the notifications could not be sent."));
+            MonitoringStatus Status = Run.Service.GetStatus();
+            Assert.That((Status.State, Status.LastError), Is.EqualTo((MonitoringState.Waiting, (MonitoringFailure?)null)));
+            Assert.That(Status.SendProblems.Select(P => (P.Provider, P.Search)), Is.EquivalentTo(new[] { (NotificationProvider.Email, (string?)null), (NotificationProvider.Ntfy, (string?)null) }));
+            Assert.That(Run.Of(MonitoringEventKind.Warning).Select(W => W.Warning), Is.EqualTo(new[] { MonitoringWarningKind.NotificationFailed, MonitoringWarningKind.NotificationFailed }), "each said once");
             Assert.That(Emails, Is.EqualTo(EmailFailsAt == First ? new[] { First } : new[] { First, Second }));
             Assert.That(Published, Is.EqualTo(NtfyFailsAt == First ? new[] { First } : new[] { First, Second }));
             Assert.That(MarkersOf(Campground) > 0, Is.EqualTo(EmailFailsAt != NtfyFailsAt), "the other one delivered the first search");
             Assert.That(MarkersOf(OtherCampground), Is.EqualTo(0), "nobody delivered the second");
-            Assert.That(Run.Of(MonitoringEventKind.DeliveriesFinished), Is.Empty);
+            Assert.That(Status.Undelivered, Is.EqualTo(Run.Of(MonitoringEventKind.CheckReported).Single().NewOpenings / (EmailFailsAt != NtfyFailsAt ? 2 : 1)));
+            Run.Service.Stop();
         }
 
         [TestCase(true)]
         [TestCase(false)]
-        public void OneFailure_IsThrownAsItIs_AndTheOtherProviderFinishesTheCheck(bool EmailFails)
+        public void OneFailure_IsAWarning_AndTheOtherProviderFinishesTheCheck(bool EmailFails)
         {
             TwoSearches();
             Exception Failure = EmailFails ? new SmtpException("the test refused the email") : new NtfyException(NtfyFailure.Timeout, null, 30);
@@ -158,58 +157,75 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             if (EmailFails) { Send = Refuse; } else { Publish = Refuse; }
             Recorder Run = NewService();
             Assert.That(Run.Service.Start(Settings(Ntfy: true)).Started, Is.True);
+            Run.AwaitWaits(1);
 
-            MonitoringStatus Status = Ended(Run.Service);
-            Assert.That(Status.LastError!.Error, Is.SameAs(Failure));
+            MonitoringSendProblem Problem = Run.Service.GetStatus().SendProblems.Single();
+            Assert.That(Problem.Provider, Is.EqualTo(EmailFails ? NotificationProvider.Email : NotificationProvider.Ntfy));
             Assert.That((Emails, Published), Is.EqualTo((new[] { First, Second }, new[] { First, Second })));
             Assert.That((MarkersOf(Campground) > 0, MarkersOf(OtherCampground) > 0), Is.EqualTo((true, true)), "each search went out with the other one");
+            Assert.That(Run.Service.GetStatus().Undelivered, Is.Zero);
+            Run.Service.Stop();
         }
 
-        // the whole report of both failures, in the console's words and in a host's, without a secret either provider knows
+        // each provider's failure in its own fixed words, without a secret it knows; one that is none of its kinds by its type only
         [Test]
-        public void BothFailures_AreReportedWhole_InTheConsolesWordsAndAHosts_WithoutASecret()
+        public void EachFailure_IsSaidInItsProvidersWords_WithoutASecret()
         {
             CampertronInternalConfig Config = Settings(Ntfy: true);
-            const string Token = "tk_characterization0token";
-            Config.NtfyConfig!.ResolvedToken = NtfyTokenResult.Found(NtfyTokenSource.Environment, Token);
-            var Both = new NotificationException(new[]
+            NotificationSender Email = Notifications.Of(NotificationProvider.Email), Ntfy = Notifications.Of(NotificationProvider.Ntfy), Pushover = Notifications.Of(NotificationProvider.Pushover);
+            var Smtp = new SmtpException((SmtpStatusCode)535, "refused " + Password + " for " + Topic);
+            Assert.That(Email.FailureLines(Smtp, Config), Is.EqualTo(new[]
             {
-                (NotificationProvider.Email, (Exception)new SmtpException("refused " + Password + " for " + Topic + " with " + Token)),
-                (NotificationProvider.Ntfy, (Exception)new NtfyException(NtfyFailure.ServerError, 503))
-            });
-            Assert.That(ConsoleUi.DescribeFailure(Both, Config), Is.EqualTo(new[]
-            {
-                "the notifications could not be sent: both the email and the ntfy notification failed.",
-                "Email: the email could not be sent: refused [hidden] for [hidden] with [hidden]",
-                SmtpPassword.SendFailureHint(Config.EmailConfig),
-                "ntfy: the ntfy notification could not be sent: the ntfy server failed (HTTP 503).",
-                "The server has a problem: check it, then start Campertron again (a restart policy does that by itself)."
+                "the email could not be sent: the SMTP server refused the sign-in or wants a secure connection first (SMTP 535).", SmtpPassword.SendFailureHint(Config.EmailConfig)
             }));
-            MonitoringHostWords Host = CampertronLibrary.function.Interactive.Monitoring.InteractiveMonitoringWording.Host;
-            Assert.That(MonitoringWording.Failure(Both, false, Config.EmailConfig, Host), Is.EqualTo(new[]
+            Assert.That(Ntfy.FailureLines(new NtfyException(NtfyFailure.ServerError, 503), Config), Is.EqualTo(new[]
             {
-                "the notifications could not be sent: both the email and the ntfy notification failed.",
-                "Email: the email could not be sent: " + TestNotification.DescribeSmtpFailure(Both.Failures[0].Error),
-                "ntfy: the ntfy notification could not be sent: the ntfy server failed (HTTP 503).",
-                "The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.",
-                Host.NotificationFix
+                "the ntfy notification could not be sent: the ntfy server failed (HTTP 503).", "The server has a problem: check it."
             }));
-            // a provider's failure that is none of its own kinds: the console's report keeps two lines of it, without its
-            // details; a host names the exception's type only
-            var Odd = new NotificationException(new[]
+            Assert.That(Pushover.FailureLines(new PushoverException(PushoverFailure.ServerError, 500), Config)[1], Is.EqualTo("Pushover has a problem: wait a little."));
+            foreach (NotificationSender Sender in Notifications.Senders)
             {
-                (NotificationProvider.Email, (Exception)new InvalidOperationException("odd " + Topic)),
-                (NotificationProvider.Ntfy, (Exception)new InvalidOperationException("odd"))
-            });
-            List<string> Console_ = ConsoleUi.DescribeFailure(Odd, Config);
-            Assert.That(Console_[1], Is.EqualTo("Email: Campertron stopped because of an unexpected problem: InvalidOperationException: odd [hidden]"));
-            Assert.That(Console_, Has.Count.EqualTo(5).And.None.StartWith("Details, for a problem report"));
-            Assert.That(MonitoringWording.Failure(Odd, false, Config.EmailConfig, Host).Take(3), Is.EqualTo(new[]
+                Assert.That(Sender.FailureLines(new InvalidOperationException("odd " + Topic), Config), Is.EqualTo(new[]
+                {
+                    "the " + Sender.One + " could not be sent: an unexpected problem stopped the send (InvalidOperationException)."
+                }));
+            }
+            Assert.That(Notifications.DescribeFailure(new InvalidOperationException("odd"), Config), Is.Null, "no provider's own");
+        }
+
+        // which failures are one message's alone: the plan's 400, 413 and 422 and each provider's equivalent
+        [Test]
+        public void ARefusedMessage_IsToldFromAProviderThatFails()
+        {
+            bool Refused(NotificationProvider Of, Exception Error) => Notifications.Of(Of).RefusesMessage(Error);
+            Assert.That(Refused(NotificationProvider.Ntfy, new NtfyException(NtfyFailure.TooLarge, 413)), Is.True);
+            Assert.That(new[] { 400, 422, 404, 409 }.Select(S => Refused(NotificationProvider.Ntfy, new NtfyException(NtfyFailure.ClientError, S))), Is.EqualTo(new[] { true, true, false, false }));
+            foreach (NtfyFailure Failure in Enum.GetValues<NtfyFailure>().Where(F => F is not (NtfyFailure.TooLarge or NtfyFailure.ClientError)))
             {
-                "the notifications could not be sent: both the email and the ntfy notification failed.",
-                "Email: an unexpected problem stopped the send (InvalidOperationException).",
-                "ntfy: an unexpected problem stopped the send (InvalidOperationException)."
-            }));
+                Assert.That(Refused(NotificationProvider.Ntfy, new NtfyException(Failure, 400)), Is.False, Failure.ToString());
+            }
+            Assert.That(new[] { 400, 401, 413, 429, 500 }.Select(S => Refused(NotificationProvider.Pushover, new PushoverException(PushoverFailure.Refused, S))),
+                Is.EqualTo(new[] { false, false, true, false, false }), "Pushover's 400 is also a wrong credential's");
+            Assert.That(new[] { 421, 450, 535, 550, 552, 554 }.Select(S => Refused(NotificationProvider.Email, new SmtpException((SmtpStatusCode)S, "x"))),
+                Is.EqualTo(new[] { false, false, false, false, true, true }));
+        }
+
+        // .NET's SmtpClient sends the message to the recipients the server took and then throws for the others
+        [TestCase(1, 1, false)]
+        [TestCase(1, 2, true)]
+        [TestCase(2, 2, false)]
+        [TestCase(2, 3, true)]
+        public void AnEmailThatSomeRecipientsGot_IsDelivered_AndOneThatNobodyGotIsNot(int Refused, int Recipients, bool Delivered)
+        {
+            CampertronInternalConfig Config = Settings();
+            Config.EmailConfig!.SendToAddressList = Enumerable.Range(0, Recipients).Select(i => "r" + i + "@example.invalid").ToList();
+            var Each = Enumerable.Range(0, Refused).Select(i => new SmtpFailedRecipientException(SmtpStatusCode.MailboxUnavailable, "r" + i + "@example.invalid")).ToArray();
+            Exception Error = Refused == 1 ? Each[0] : new SmtpFailedRecipientsException("x", Each);
+            NotificationSender Email = Notifications.Of(NotificationProvider.Email);
+            Assert.That(Email.DeliveredToSome(Config, Error), Is.EqualTo(Delivered));
+            string Said = string.Join(" ", Email.FailureLines(Error, Config));
+            Assert.That(Said, Does.StartWith(Delivered ? "the email did not reach " + Refused + " recipient" : "the email could not be sent: ").And.Not.Contain("@"));
+            Assert.That(Email.DeliveredToSome(Config, new SmtpException(SmtpStatusCode.MailboxUnavailable, "x")), Is.False);
         }
 
         // ---- the start ----

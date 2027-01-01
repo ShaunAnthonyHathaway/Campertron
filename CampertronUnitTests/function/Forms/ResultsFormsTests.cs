@@ -289,6 +289,24 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Other.IsActive, Is.False);
         }
 
+        // the monitoring's own wait is longer (v0.7.2's PR 2, D212); the longer hold stays, whichever began first
+        [Test]
+        public void AMonitoringsBlock_HoldsForItsOwnWait_AndAShorterHoldNeverShortensIt()
+        {
+            var Time = new Clock();
+            var Hold = new BlockHold(Time);
+            Hold.Begin(TimeSpan.FromMinutes(15));
+            Assert.That(Hold.Text(), Does.EndWith("again in 15:00."));
+            Time.Advance(TimeSpan.FromMinutes(2));
+            Hold.Begin();
+            Assert.That(Hold.Text(), Does.EndWith("again in 13:00."));
+            Time.Advance(TimeSpan.FromMinutes(10));
+            Hold.Begin();
+            Assert.That(Hold.Text(), Does.EndWith("again in 5:00."), "a search blocked near its end holds its own five minutes");
+            Hold.Begin(TimeSpan.FromMinutes(15));
+            Assert.That(Hold.Text(), Does.EndWith("again in 15:00."));
+        }
+
         // v0.4.0's phase 4: the desktop GUI shares one hold between its Results tab (the UI thread) and its monitoring (the
         // controller's threads ask for its line and begin it), so a hold is safe from any thread: begun, read and forgotten
         // at once from many threads, it is always one hold, either set with its line or forgotten

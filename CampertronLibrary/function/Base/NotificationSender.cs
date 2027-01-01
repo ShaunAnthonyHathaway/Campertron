@@ -48,6 +48,24 @@ namespace CampertronLibrary.function.Base
         // went through too (email, since before D67), else as soon as it was sent. It matters only when the announcement
         // itself fails, a log that can't be written for example
         internal bool DeliveredOnceAnnounced { get; init; }
+
+        // ---- a send that failed (v0.7.2's PR 2, D212: it never ends the monitoring) ----
+
+        // what to tell the user, in fixed words: the problem, then what to check. Never a server's text, an exception's
+        // message, a secret or an address. Null for a failure that is none of this provider's own kinds
+        internal Func<Exception, CampertronInternalConfig?, IReadOnlyList<string>?> Describe { get; init; } = (Error, Config) => null;
+        // the receiver refused this one message (its size or its content), so another search's can still be sent. A failure
+        // that can't be told apart is the provider's
+        internal Func<Exception, bool> RefusesMessage { get; init; } = Error => false;
+        // it failed for some of its recipients only and reached the others: it counts as delivered, or a later try would send
+        // it to those again and again
+        internal Func<CampertronInternalConfig, Exception, bool> DeliveredToSome { get; init; } = (Config, Error) => false;
+
+        internal IReadOnlyList<string> FailureLines(Exception Error, CampertronInternalConfig? Config) => Describe(Error, Config)
+            ?? new[] { "the " + One + " could not be sent: an unexpected problem stopped the send (" + Notifications.Unwrap(Error).GetType().Name + ")." };
+
+        // ---- its announcement ----
+
         // the event that announces it, and its line on the console
         internal required MonitoringEventKind SentEvent { get; init; }
         internal required Func<string, int, string> SentText { get; init; }

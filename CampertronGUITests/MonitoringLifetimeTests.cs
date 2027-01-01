@@ -183,12 +183,12 @@ namespace CampertronGUITests
             Assert.That(UserClose(Window), Is.False, "stopped: the close goes on");
             Assert.That((ViewModel.IsConfirmingClose, Window.IsVisible), Is.EqualTo((false, false)));
 
-            // failed (D76): not running, nothing to ask about
-            Send = _ => throw new System.Net.Mail.SmtpException(System.Net.Mail.SmtpStatusCode.MailboxUnavailable, "refused");
+            // failed (its history can't be written): not running, nothing to ask about
             Directory.Delete(Folders.In("Camp.History"), true);
+            Folders.Write("Camp.History", string.Empty);
             var (Second, Failed) = ShowWindow();
             Press(Failed.MonitoringTab!.StartCommand);
-            Until(Failed, V => V.ShowsFailure, "the failed send ended it");
+            Until(Failed, V => V.ShowsFailure, "the failed check ended it");
             Assert.That(UserClose(Second), Is.False);
             Assert.That((Failed.IsConfirmingClose, Second.IsVisible), Is.EqualTo((false, false)));
         }

@@ -43,7 +43,6 @@ namespace CampertronWebTests
             RefusedFileFix = "APPLICATION: fix the file.",
             InvalidYamlFix = "APPLICATION: fix the YAML.",
             UnreadableFileFix = "APPLICATION: check the file.",
-            BlockedFix = "APPLICATION: the searches wait too.",
             NotificationFix = "APPLICATION: test the notification.",
             NotStartedWithHost = "APPLICATION: not started with it.",
             UnavailableShuttingDown = "APPLICATION: closing.",
@@ -866,7 +865,7 @@ namespace CampertronWebTests
             string Hosted = string.Join("\n", new[] { Desktop.WrongCode, Desktop.ExpiredCode, Desktop.NotSaved, Desktop.NewCodeWritten, Desktop.CodeStillValid, Desktop.SetupIntro!,
                 Desktop.NewCodeIntro!, Desktop.NewCodeButton!, Desktop.ForgotPassword!, Desktop.RefreshConfirmationAfter, Desktop.RefreshRestartNote, Desktop.MonitoringIntro,
                 Desktop.MonitoringStopHelp, Desktop.MonitoringNotRunning, Desktop.MonitoringLive.SignedOut, WebMonitoringWording.Desktop.NoCacheFolderFix,
-                WebMonitoringWording.Desktop.NoCampgroundDataFix, WebMonitoringWording.Desktop.BlockedFix, WebMonitoringWording.Desktop.UnavailableShuttingDown,
+                WebMonitoringWording.Desktop.NoCampgroundDataFix, WebMonitoringWording.Desktop.NotificationFix, WebMonitoringWording.Desktop.UnavailableShuttingDown,
                 WebMonitoringWording.Desktop.ShuttingDownText });
             Assert.That(Hosted, Does.Not.Contain("console").And.Not.Contain(" log").And.Not.Contain("--").And.Not.Contain("container").And.Not.Contain("web mode"));
             Assert.That(Desktop.Hosted, Is.True);

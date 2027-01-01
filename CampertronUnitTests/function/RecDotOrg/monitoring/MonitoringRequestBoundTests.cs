@@ -412,8 +412,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
             MonitoringStatus Status = Ended(Run.Service);
 
-            Assert.That((Status.State, Status.LastError!.Blocked), Is.EqualTo((MonitoringState.Failed, false)));
-            Assert.That(Status.LastError.Error, Is.InstanceOf<InvalidOperationException>().With.Message.EqualTo("the test's transport is broken"));
+            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
+            Assert.That(Status.LastError!.Error, Is.InstanceOf<InvalidOperationException>().With.Message.EqualTo("the test's transport is broken"));
             Assert.That((Requested.Count, Run.Of(MonitoringEventKind.CheckReported).Count, Warnings(Run).Count, LockIsHeld()), Is.EqualTo((1, 0, 0, false)));
         }
 
@@ -606,8 +606,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         // HTTP 429 is a block, read from the status whatever the body holds (a whole month with openings included), as the
         // manual search reads it: one request, no further attempt and no wait, whatever Retry-After says (the manual search
         // does not read it either, so there is no wait a value of it could set, shorten or stretch). The monitoring's
-        // answer to a blocked request follows, as for recreation.gov's block page: without a host's own, the monitoring
-        // ends as failed and nothing of the check is reported, sent or recorded
+        // answer to a blocked request follows, as for recreation.gov's block page: its own wait of 15 minutes (D212), and
+        // nothing of the check is reported, sent or recorded
         [TestCaseSource(nameof(RateLimitedAnswers))]
         public void Http429_IsABlock_ReadFromTheStatus_OneRequest_NoWait_WhateverRetryAfterSays(bool MonthForBody, string? RetryAfter)
         {
@@ -618,29 +618,27 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Recorder Run = NewService(SearchNow: () => Clock, CheckWait: Waits.Wait, HttpHandler: Clients.New);
             Assert.That(Run.Service.Start(Settings(Ntfy: true)).Started, Is.True);
 
-            //the monitoring's end, or (were the 429 no block) the wait after a check that went on
-            Assert.That(SpinWait.SpinUntil(() => !Run.Service.GetStatus().IsRunning || Run.Delays.Count > 0, Long), Is.True, "the first check came to an end");
+            Run.AwaitWaits(1);
             MonitoringStatus Status = Run.Service.GetStatus();
 
-            Assert.That((Status.State, Status.LastError?.Blocked), Is.EqualTo((MonitoringState.Failed, (bool?)true)));
-            Assert.That(Status.LastError!.Error, Is.InstanceOf<MonitoringBlockedException>().With.Message.EqualTo(
-                "recreation.gov blocked a request for exceeding its request limit (FIXTURE CAMPGROUND, March 2027)."));
+            Assert.That((Status.State, Status.LastError, Status.BlockedSince != null), Is.EqualTo((MonitoringState.Waiting, (MonitoringFailure?)null, true)));
+            Assert.That(Run.Of(MonitoringEventKind.Blocked).Single().Text, Does.Contain("(too many requests; FIXTURE CAMPGROUND, March 2027)"));
             Assert.That(Server.Requests, Is.EqualTo(1), "one request: a block is not tried again");
-            Assert.That((Waits.Delays.Count, Run.Delays.Count), Is.EqualTo((0, 0)), "no wait of any length, and no next check");
+            Assert.That((Waits.Delays.Count, Run.Delays), Is.EqualTo((0, new[] { MonitoringService.BlockWait })), "no wait inside the check, and the block's before the next one");
             Assert.That((Run.Of(MonitoringEventKind.CheckReported).Count, Warnings(Run).Count), Is.EqualTo((0, 0)));
-            Assert.That((Emails.Count, Published.Count, Markers().Count, LockIsHeld()), Is.EqualTo((0, 0, 0, false)), "the body's openings are not taken for openings");
-            Assert.That(BlockedSteps, Is.Empty, "the console's five-minute wait and exit are the console's only");
+            Assert.That((Emails.Count, Published.Count, Markers().Count, LockIsHeld()), Is.EqualTo((0, 0, 0, true)), "the body's openings are not taken for openings");
+            Assert.That(BlockedSteps, Is.Empty, "the console's five-minute wait and exit are its Search's only");
+            Run.Service.Stop();
             Assert.That((Clients.Made, Clients.Disposed), Is.EqualTo((1, 1)));
             AssertNothingOnTheConsole();
         }
 
-        // With a host's own answer to a block (the console's: its error, its wait and its exit) the answer is given once a
-        // check, for the request that was blocked, however many searches needed that month. No further request is made in
-        // that check: the searches' other month is not asked for, neither month is shown as one without availability, and
-        // the host's answer alone speaks of them
+        // A block is reported once a check, for the request that was blocked, however many searches needed that month. No
+        // further request is made in that check: the searches' other month is not asked for, and the check is not reported,
+        // so neither month is shown as one without availability
         [TestCase(429, "{\"error\":\"Too Many Requests\"}")]
         [TestCase(200, "<html><body><h1>Request blocked.</h1></body></html>")]
-        public void AfterABlock_TheHostsAnswerIsGivenOnce_AndNoFurtherRequestIsMadeInThatCheck(int Status, string Body)
+        public void AfterABlock_ItIsReportedOnce_AndNoFurtherRequestIsMadeInThatCheck(int Status, string Body)
         {
             WriteSearch("A.yaml", "Alpha");
             WriteSearch("B.yaml", "Bravo");
@@ -652,21 +650,17 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                     return new SearchResponse(Status, Body);
                 }
             };
-            var Described = new ConcurrentQueue<string>();
             var Waits = new CheckWaits();
-            var Checks = new ConcurrentQueue<Seen>();
-            Recorder Run = NewService(PassWaits: 1, Blocked: Described.Enqueue, SearchNow: () => MonthEnd, CheckWait: Waits.Wait, Requests: Bounds, OnEvent: Keep(Checks));
+            Recorder Run = NewService(PassWaits: 1, Clock: new FakeClock(), SearchNow: () => MonthEnd, CheckWait: Waits.Wait, Requests: Bounds);
             Assert.That(Run.Service.Start(Settings()).Started, Is.True);
             Run.AwaitWaits(2);
 
             Assert.That(Requested, Is.EqualTo(new[] { UrlOf(Campground, March), UrlOf(Campground, March) }), "one request in each check: April's is never made after the block");
-            Assert.That(Described, Is.EqualTo(new[] { "FIXTURE CAMPGROUND, March 2027", "FIXTURE CAMPGROUND, March 2027" }),
-                "the host's answer, once a check and not once a search, for the request that was blocked");
+            List<MonitoringEvent> Blocks = Run.Of(MonitoringEventKind.Blocked);
+            Assert.That(Blocks.Select(B => B.Text != null), Is.EqualTo(new[] { true, false }), "once a check and not once a search; said again only after an hour");
+            Assert.That(Blocks[0].Text, Does.Contain("FIXTURE CAMPGROUND, March 2027"), "the request that was blocked");
             Assert.That((Waits.Delays.Count, Warnings(Run).Count), Is.EqualTo((0, 0)), "a block's months are the block's: no wait, no warning of their own");
-            SearchIssueCode Code = Status == 429 ? SearchIssueCode.RateLimited : SearchIssueCode.RequestBlocked;
-            Assert.That(Checks.ToList(), Has.Count.EqualTo(4), "both searches of both checks");
-            Assert.That(Checks.Select(C => C.Months), Has.All.EqualTo(new[] { new SearchMonthResult(March, false, Code), new SearchMonthResult(April, false, Code) }));
-            Assert.That(Checks.SelectMany(Kinds), Has.None.EqualTo(ConsoleConfig.OutputKind.NoEntries).And.None.EqualTo(ConsoleConfig.OutputKind.MonthHeader));
+            Assert.That(Run.Of(MonitoringEventKind.CheckReported), Is.Empty);
             Assert.That((Emails.Count, Markers().Count), Is.EqualTo((0, 0)));
             Run.Service.Stop();
         }
@@ -983,10 +977,9 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             AssertNothingOnTheConsole();
         }
 
-        // The send-failure behavior is the same for a check with a month that was not checked: the failed send is the
-        // monitoring's end as failed, nothing is recorded, nothing starts it again
+        // The send-failure behavior is the same for a check with a month that was not checked: a warning, and nothing recorded
         [Test]
-        public void AFailedSend_OfACheckWithAMonthThatWasNotChecked_EndsTheMonitoringAsFailed_AndRecordsNothing()
+        public void AFailedSend_OfACheckWithAMonthThatWasNotChecked_RecordsNothing_AndTheMonitoringGoesOn()
         {
             WriteSearch("A.yaml", "Alpha");
             WriteSearch("B.yaml", "Bravo", Id: OtherCampground);
@@ -995,16 +988,16 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Recorder Run = NewService(SearchNow: () => Clock, CheckWait: new CheckWaits().Wait);
             Assert.That(Run.Service.Start(Settings()).Started, Is.True);
 
-            MonitoringStatus Status = Ended(Run.Service);
+            Run.AwaitWaits(1);
 
-            Assert.That((Status.State, Status.LastError!.Blocked), Is.EqualTo((MonitoringState.Failed, false)));
-            Assert.That(Status.LastError.Error, Is.InstanceOf<System.Net.Mail.SmtpException>());
-            Assert.That(Status.LastError.Lines[0], Is.EqualTo("the email could not be sent: the test refused the email"));
+            MonitoringStatus Status = Run.Service.GetStatus();
+            Assert.That((Status.State, Status.LastError, Status.Undelivered), Is.EqualTo((MonitoringState.Waiting, (MonitoringFailure?)null, 7)));
+            Assert.That(Status.SendProblems.Single().Lines[0], Does.StartWith("the email could not be sent: "));
             Assert.That(Run.Of(MonitoringEventKind.CheckReported).Select(E => (E.CheckNumber, E.NewOpenings)), Is.EqualTo(new[] { (1, 7) }), "the check was reported before its send");
             Assert.That(Emails, Is.EqualTo(new[] { "Alpha" }), "one attempt");
             Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded");
-            Assert.That(Run.Kinds, Does.Not.Contain(MonitoringEventKind.DeliveriesFinished));
-            Assert.That((Run.Delays.Count, LockIsHeld()), Is.EqualTo((0, false)), "no wait and no lock: the monitoring ended");
+            Assert.That(Run.Delays, Is.EqualTo(new[] { MonitoringService.CheckInterval }));
+            Run.Service.Stop();
             AssertNothingOnTheConsole();
         }
 
