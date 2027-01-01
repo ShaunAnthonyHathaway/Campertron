@@ -241,6 +241,8 @@ namespace CampertronLibrary.function.Forms
         private int _StartNotesLeftOut;
         private MonitoringControlRetry? _Retry;
         private string? _HistoryNotRemoved;
+        // what the run being started said before its start's line, kept until then; null: said at once
+        private List<string>? _SaidEarly;
 
         internal MonitoringController(MonitoringControllerOptions Options)
         {
@@ -548,6 +550,7 @@ namespace CampertronLibrary.function.Forms
                 _StartNotesLeftOut = 0;
                 _Retry = null;
                 _HistoryNotRemoved = null;
+                _SaidEarly = new List<string>();
             }
             CampertronInternalConfig? Config = new CampertronInternalConfig { ConfigPath = _Options.SettingsFolder, CachePath = _Options.CachePath };
             //the settings of a run that started: its watcher's, which drops their secrets when the run has ended
@@ -614,6 +617,7 @@ namespace CampertronLibrary.function.Forms
             }
             finally
             {
+                SayEarly();
                 if (Running != null)
                 {
                     Watch(Generation, Running);
@@ -795,6 +799,40 @@ namespace CampertronLibrary.function.Forms
             {
                 return;
             }
+            lock (_Said)
+            {
+                if (_SaidEarly != null)
+                {
+                    _SaidEarly.Add(Text);
+                    return;
+                }
+            }
+            SayLine(Text);
+        }
+
+        // What a run said before its start's line was (its first check can be blocked, or its send fail, at once), in its order
+        // after that line, as TD-81 does for its end; neither thread waits for the other
+        private void SayEarly()
+        {
+            while (true)
+            {
+                List<string> Early;
+                lock (_Said)
+                {
+                    if (_SaidEarly == null || _SaidEarly.Count == 0)
+                    {
+                        _SaidEarly = null;
+                        return;
+                    }
+                    Early = _SaidEarly;
+                    _SaidEarly = new List<string>();
+                }
+                Early.ForEach(SayLine);
+            }
+        }
+
+        private void SayLine(string Text)
+        {
             try
             {
                 _Options.Line?.Invoke(Text);

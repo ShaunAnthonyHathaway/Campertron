@@ -574,6 +574,34 @@ namespace CampertronUnitTests.function.Forms
             AssertNothingOnTheConsole();
         }
 
+        // the first check can be blocked, or its send fail, before the thread that starts the run has said the start (PR #291's
+        // CI #670 met it): the host's line of it still comes after the start's, here with the start's line held until the check
+        // is over, and the check never waits for it
+        [Test]
+        public void AFirstCheckThatIsBlockedOrCantSend_IsSaidAfterTheStart_NeverBeforeIt([Values] bool IsBlocked)
+        {
+            WriteSettings();
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = IsBlocked ? Url => "<html>Request blocked</html>" : Openings;
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "refused");
+            bool CheckWasOver = false;
+            MonitoringController Controller = NewController(Line: Text =>
+            {
+                if (Text == StartedLine)
+                {
+                    CheckWasOver = Waited.Began.Wait(Guard);
+                }
+                Lines.Enqueue(Text);
+            });
+            Act(Controller, MonitoringControlAction.Start);
+            Until(Controller, V => V.Phase == MonitoringControlPhase.Running, "running");
+            Assert.That(CheckWasOver, Is.True, "the check said its line and went on to its wait while the start's line was held");
+            Assert.That(Lines, Has.Count.EqualTo(2));
+            Assert.That(Lines.First(), Is.EqualTo(StartedLine));
+            Assert.That(Lines.Last(), Does.StartWith(IsBlocked ? "recreation.gov limited Campertron's requests" : "the email could not be sent"));
+            AssertNothingOnTheConsole();
+        }
+
         // a refresh's pause doesn't shorten the wait either: the monitoring that starts again after it asks nothing before its end
         [Test]
         public void ARefreshDuringABlocksWait_StartsTheMonitoringAgain_ButItWaitsTheRest()
