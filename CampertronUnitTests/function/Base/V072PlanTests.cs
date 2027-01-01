@@ -102,7 +102,8 @@ namespace CampertronUnitTests.function.Base
         public void D212_IsInTheMaintainersWords_Indexed_AndTheCodesRuleStaysUntilPr2()
         {
             foreach (string Words in new[] { "\"It 100% must not stop monitoring if it fails.\"", "\"all providers, a failed send should never stop monitoring\"", "\"keep refusing to start if a provider's settings are unusable\"", "\"1. yes 2. yes 3. yes 4. yes.\"",
-                "\"yes, update the PR and have fable review it again\"" })
+                "\"yes, update the PR and have fable review it again\"",
+                "\"1. no 2. a. no it should wait for 15 minutes b. it should have never been able to start as we established c.yes it should stop\"" })
             {
                 Assert.That(Decision("D212"), Does.Contain(Words), Words);
                 Assert.That(Written(), Does.Contain(Words), "§IN: " + Words);
@@ -127,11 +128,22 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
+        public void ThePlan_WaitsAfterABlock_AndEndsOnlyForAHistoryItCantWrite()
+        {
+            string Block = Part(Plan(), "A block by recreation.gov (PR 2)");
+            Assert.That(Block, Does.Contain("- **The monitoring waits 15 minutes and then checks again** [D], in every host, and the same after each further block.").And.Contain("the console doesn't exit.")
+                .And.Contain("nothing of it is sent or marked").And.Contain("A Stop ends the monitoring at once."));
+            string Failed = Part(Plan(), "What a failed send does (PR 2)");
+            Assert.That(Failed, Does.Contain("- **What still ends it** [D]: a `Camp.History` that can't be written,").And.Contain("- **A search file never ends it** [D]: one that can't be used refuses the start.")
+                .And.Contain("- **A message refused for ever is never given up** [D]"));
+        }
+
+        [Test]
         public void ThePlan_HoldsTheDecisions_AndMarksItsOwnRulesAsProposals()
         {
             string Decisions = Part(Plan(), "The approved decisions (D211, D212)");
             List<string> Items = Regex.Matches(Decisions, @"(?m)^\d+\. [^\n]*").Select(M => M.Value).ToList();
-            Assert.That(Items, Has.Count.EqualTo(13).And.All.Contain(" [D]"));
+            Assert.That(Items, Has.Count.EqualTo(15).And.All.Contain(" [D]"));
             Assert.That(Decisions, Does.Contain("two new providers in `v0.7.2`, OpenClaw and a generic webhook.").And.Contain("The agent run is the default.").And.Contain("Campertron has no setting for a chat channel or a recipient.")
                 .And.Contain("a notification counts as delivered once OpenClaw accepts it.").And.Contain("any 2xx counts as delivered for it."));
             Assert.That(Part(Plan(), "The generic webhook and `Webhook.yaml`"), Does.StartWith("\nThe fixed body, any 2xx and the token in the file are [D] (decision 12), the status alone too (13); everything else here is [P].\n"));
