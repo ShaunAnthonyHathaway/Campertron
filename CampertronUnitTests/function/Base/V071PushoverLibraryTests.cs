@@ -98,7 +98,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(System.Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Decision("D202").TrimEnd('\n')))), Is.EqualTo("4d998fbefbd89dd8eb12c8608add757de31ad5edfad2106eef2d140d3e9287c8"), "D202's record, byte for byte");
             string Index = Context("decisions.md"), Row = Index.Split('\n').Single(L => L.StartsWith("| D203 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| 2026-12-16 | current (extends D202) | D204 (its interfaces), D205 (the transfer) |").And.EndWith("[D203](history/decision-log-d181.md#d203) |"));
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D214 and").And.Contain("A new decision takes the next free ID, D215"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D216 and").And.Contain("A new decision takes the next free ID, D217"));
             Assert.That(Part(Plan(), "Points to confirm before PR 3"), Does.Contain("**Settled by D203 (2026-12-16) and PR 3:** 1, 2 and 3 as proposed (the sentence of 2 with PR 4's forms); 4 the other way:").And.Contain("5 stays PR 5's."));
         }
 
@@ -215,8 +215,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHY_D203AndER55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-103, open questions #69, validation records §IV, §IW and so on").And.Contain("`engineering-rules.md` (ER-01 to ER-57)").And.Contain("takes the next global number, §60,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IU in `validation/`").And.Contain("A new record takes the next free label: §IV, §IW and so on; D215; R9; TD-103; #69; ER-58; business rule §60."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D217, technical debt TD-103, open questions #69, validation records §IW, §IX and so on").And.Contain("`engineering-rules.md` (ER-01 to ER-57)").And.Contain("takes the next global number, §60,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IV in `validation/`").And.Contain("A new record takes the next free label: §IW, §IX and so on; D217; R9; TD-103; #69; ER-58; business rule §60."));
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§53](business-rules-settings.md#53-"));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| ntfy notifications (the monitoring's providers, Pushover too)", StringComparison.Ordinal)), Does.Contain("ER-55").And.Contain("§53 (Pushover, `outputTo: Notifications`)").And.Contain("§HY (Pushover, its API, `PC01` to `PC42`)"));
             string Claude = Read("CLAUDE.md"), Line = Claude.Split('\n').Single(L => L.StartsWith("- ER-55 ", StringComparison.Ordinal));

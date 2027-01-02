@@ -83,13 +83,16 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheAssessment_AndThePlan_AuthorizeNothing()
+        public void TheAssessment_AndThePlan_AuthorizeNothing_AndTheLaterGatesAreOwed()
         {
-            Assert.That(Assessment(), Does.Contain("It authorizes nothing.").And.Contain("is not released, not tagged and has no candidate"));
-            Assert.That(Plan(), Does.Contain("It authorizes nothing; no candidate of `v0.7.2` exists"));
+            Assert.That(Assessment(), Does.Contain("It authorizes nothing.").And.Contain("`v0.7.2` is not released and not tagged."));
+            Assert.That(Plan(), Does.Contain("It authorizes nothing. Candidate #288 was made by it and accepted (D215, §IV)"));
             Assert.That(Rows(Plan(), "G").Select(G => G[0]), Is.EqualTo(Enumerable.Range(1, 10).Select(N => "G" + N)));
-            Assert.That(Rows(Plan(), "G").Skip(1).Concat(Rows(Plan(), "ZW")).Select(R => R[^1]), Is.All.EqualTo("owed"));
-            Assert.That(Directory.Exists(Path.Join(RepositoryRoot(), ".github", "release-notes")) && File.Exists(Path.Join(RepositoryRoot(), ".github", "release-notes", "v0.7.2.md")), Is.False, "no fragment before the candidate's acceptance");
+            // since §IV the gates up to the acceptance are done and the notes written; what publishes is owed
+            Assert.That(Rows(Plan(), "G").Take(5).Select(R => R[^1]), Is.All.StartsWith("done: ").And.All.EndsWith("(§IV)"));
+            Assert.That(Rows(Plan(), "G")[5][^1], Is.EqualTo("written: D216 (§IV); its merge is the maintainer's"));
+            Assert.That(Rows(Plan(), "G").Skip(6).Select(R => R[^1]), Is.EqualTo(new[] { "owed", "owed", "owed", "owed" }));
+            Assert.That(Rows(Plan(), "ZW").Select(R => R[^1]).ToArray(), Has.Length.EqualTo(11).And.All.EqualTo("passed (#288, §IV)"));
             foreach (string[] Merged in Rows(Assessment(), "#"))
             {
                 Assert.That(Context("current-state.md"), Does.Contain("PR " + Merged[0]), Merged[0]);

@@ -198,12 +198,13 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheCurrentState_AuthorizesTheReadinessAlone_AndNoMergeBeforeTheReview()
+        public void TheCurrentState_AuthorizesTheNotesAlone_AndNoMergeBeforeTheReview()
         {
             string Position = Part(Current(), "Roadmap position");
             Assert.That(Position, Does.Contain("- **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is in work** (D211 to D214, 2027-01-01; `v0.7.2-plan.md`)").And.Contain("is the generic webhook with its settings and its test in the three interfaces (D214), merged.")
-                .And.Contain("is format 3 of the settings package, by which Export, Import and Beam carry both providers' settings, merged.").And.Contain("is the guides, the examples and the integration check, the last of the seven, merged. Then its readiness (PR #297, §IU)").And.Contain("then stop for the maintainer's review, before its merge.").And.Contain("Not authorized and not begun: that merge before the review, every later step of `v0.7.2`, a site change,"));
+                .And.Contain("is format 3 of the settings package, by which Export, Import and Beam carry both providers' settings, merged.").And.Contain("is the guides, the examples and the integration check, the last of the seven, merged. Then its readiness (PR #297, §IU)").And.Contain("then stop for the maintainer's review, before its merge.").And.Contain("Not authorized and not begun: that merge before the review, the pre-tag dry run (G7), the tag and every later step of `v0.7.2`, a site change,"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
+            Assert.That(PublicationTests.MovedIV("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next"), Does.Contain("`v0.7.2`'s readiness review, its corrections inside the scope,").And.Contain("Not authorized and not begun: that merge before the review, every later step of `v0.7.2`,"), "from §IU until §IV");
             Assert.That(PublicationTests.MovedIU("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next"), Does.Contain("PR #295's merge, done, and `v0.7.2`'s PR 7,").And.Contain("Not authorized and not begun: that merge before the review,"), "from §IT until §IU");
             Assert.That(PublicationTests.MovedIT("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next"), Does.StartWith("  PR 3 (PR #292, §IP) is OpenClaw in the library").And.Contain("Not authorized and not begun: PR 7's merge before its review, every later step of `v0.7.2`,"), "from §IS until §IT");
             Assert.That(PublicationTests.MovedIS("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next"), Does.Contain("No settings package carries either provider before PR 6.").And.Contain("that merge before the review, `v0.7.2`'s PR 6 and every later one,"), "from §IR until §IS");
@@ -216,7 +217,8 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Text, string Since, string Counted) in new[]
             {
                 (PublicationTests.MovedIP("Repository: the validation baseline"), "§IO", "`v0.7.2`'s PR 2 (§IO, with PR #290's completion; the branch `v0.7.2/pr-2-failed-send`) counted the same way: "),
-                (Current(), "§IU", "`v0.7.2`'s readiness (§IU, with PR #296's completion; the branch `v0.7.2/readiness`) counted the same way: "),
+                (Current(), "§IV", "`v0.7.2`'s candidate and notes (§IV, with PR #297's completion; the branch `v0.7.2/acceptance-and-notes`) counted the same way: "),
+                (PublicationTests.MovedIV("Repository: the validation baseline"), "§IU", "`v0.7.2`'s readiness (§IU, with PR #296's completion; the branch `v0.7.2/readiness`) counted the same way: "),
                 (PublicationTests.MovedIU("Repository: the validation baseline"), "§IT", "`v0.7.2`'s PR 7 (§IT, with PR #295's completion; the branch `v0.7.2/guides`) counted the same way: "),
                 (PublicationTests.MovedIT("Repository: the validation baseline"), "§IS", "`v0.7.2`'s PR 6 (§IS, with PR #294's completion; the branch `v0.7.2/transfer`) counted the same way: "),
                 (PublicationTests.MovedIS("Repository: the validation baseline"), "§IR", "`v0.7.2`'s PR 5 (§IR, with PR #292's and PR #293's completion; the branch `v0.7.2/webhook`) counted the same way: "),
@@ -518,15 +520,17 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheCore_NameTheRecords_AndTheMovedBlocksAreVerified()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-103, open questions #69, validation records §IV, §IW and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §IN to §IU | `v0.7.2-plan.md`; `v0.7.2-readiness.md`;"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D217, technical debt TD-103, open questions #69, validation records §IW, §IX and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §IN to §IV | `v0.7.2-plan.md`; `v0.7.2-readiness.md`;"));
             Assert.That(Context("history/README.md"), Does.Contain("| §IN and after it | `validation/in_v0.7.2.md` (§Validation record index) |").And.Contain("§IH to §IM stay there. Two new labels, D211 and D212;"));
             Assert.That(Context("task-routing.md"), Does.Contain("\n| `v0.7.2`: notifications to OpenClaw and to a generic webhook (D211 to D214; its seven pull requests) | `v0.7.2-plan.md` (complete);"));
-            Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IN").And.Not.Contain("§IO").And.Not.Contain("§IP").And.Not.Contain("§IQ").And.Not.Contain("§IR").And.Not.Contain("§IS").And.Not.Contain("§IT").And.Not.Contain("§IU"), "the instructions name no record of this version");
+            Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IN").And.Not.Contain("§IO").And.Not.Contain("§IP").And.Not.Contain("§IQ").And.Not.Contain("§IR").And.Not.Contain("§IS").And.Not.Contain("§IT").And.Not.Contain("§IU").And.Not.Contain("§IV"), "the instructions name no record of this version");
             string[] Core = { Read("CLAUDE.md"), Context("README.md"), Current() };
             int Total = Core.Sum(T => T.Length);
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(Core.Concat(new[] { Plan() }).SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(PublicationTests.RecordIU(), Does.Contain(" to " + Invariant(Total) + " characters, " + Invariant(140_000 - Total) + " below its limit."));
+            Assert.That(PublicationTests.RecordIV(), Does.Contain(" to " + Invariant(Total) + " characters, " + Invariant(140_000 - Total) + " below its limit."));
+            Assert.That(PublicationTests.VerifiedMovedBlocks(PublicationTests.RecordIV()), Is.EqualTo(9), "§IV holds seven blocks of the current state and two of the router");
+            Assert.That(PublicationTests.MovedIV("The router's maintenance: the next labels"), Does.Contain("decisions D215,").And.Contain("validation records §IV, §IW and so on"));
             Assert.That(PublicationTests.VerifiedMovedBlocks(PublicationTests.RecordIU()), Is.EqualTo(9), "§IU holds seven blocks of the current state and two of the router");
             Assert.That(PublicationTests.MovedIU("The router's maintenance: the next labels"), Does.Contain("technical debt TD-102,").And.Contain("validation records §IU, §IV and so on"));
             Assert.That(PublicationTests.VerifiedMovedBlocks(PublicationTests.RecordIT()), Is.EqualTo(10), "§IT holds eight blocks of the current state and two of the router");
