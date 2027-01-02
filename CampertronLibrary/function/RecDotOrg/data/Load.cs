@@ -203,6 +203,32 @@ namespace CampertronLibrary.function.RecDotOrg.data
             Lines[0] = Notifications.ModeName(InternalConfig) + " can't start: " + Lines[0];
             return Lines;
         }
+        //OpenClaw's start check (v0.7.2's PR 3), when it is on: as Pushover's
+        internal static void CheckOpenClawOutputSettings(CampertronInternalConfig InternalConfig)
+        {
+            string OpenClawFile = Path.Join(InternalConfig.ConfigPath, ConfigFiles.OpenClawFileName);
+            try
+            {
+                ConfigValidation.ThrowIfOpenClawOutputRefused(InternalConfig.OpenClawConfig);
+            }
+            catch (Exception ex) when (ConsoleUi.NoteFile(ex, OpenClawFile))
+            {
+                throw;
+            }
+        }
+        //the start: resolves OpenClaw's hook token once (BearerTokens.ResolveOnce) and keeps it for every send. Null when it can
+        //be used, else the start's error as the next one's
+        internal static List<string>? OpenClawTokenStartProblem(CampertronInternalConfig InternalConfig)
+        {
+            BearerTokenResult Token = BearerTokens.ResolveOnce(InternalConfig.OpenClawConfig!);
+            if (Token.Succeeded)
+            {
+                return null;
+            }
+            List<string> Lines = BearerTokens.Describe(Token);
+            Lines[0] = Notifications.ModeName(InternalConfig) + " can't start: " + Lines[0];
+            return Lines;
+        }
         //the start: resolves ntfy's access token once (NtfyToken.ResolveOnce, D67) and keeps it for every publish. Null
         //when it can be used; else the start's error, which names no token, path, topic or value: the problem (the console
         //writes it after "Error: ") and what to do. Writes nothing itself (the monitoring service's start returns the lines)
@@ -510,10 +536,11 @@ namespace CampertronLibrary.function.RecDotOrg.data
             if (Notifications.IsMonitoring(ReturnConfig.GeneralConfig.OutputTo))
             {
                 ReturnConfig.NtfyConfig = Yaml.NtfyConfigGetConfig(ConfigPath);
-                //Pushover.yaml only where it can be used, so nothing about it stops outputTo: Email or Ntfy
+                //Pushover.yaml and OpenClaw.yaml only where they can be used, so nothing about them stops outputTo: Email or Ntfy
                 if (ReturnConfig.GeneralConfig.OutputTo == OutputType.Notifications)
                 {
                     ReturnConfig.PushoverConfig = Yaml.PushoverConfigGetConfig(ConfigPath);
+                    ReturnConfig.OpenClawConfig = Yaml.OpenClawConfigGetConfig(ConfigPath);
                 }
             }
             DbExistsCheck(ReturnConfig, StartRefresh);

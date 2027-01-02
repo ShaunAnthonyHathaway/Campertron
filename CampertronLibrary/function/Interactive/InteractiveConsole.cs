@@ -395,7 +395,7 @@ namespace CampertronLibrary.function.Interactive
             foreach (string Name in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName, ConfigFiles.WebFileName })
             {
                 Facts.Add((Name, Fact(() => !File.Exists(Path.Join(Settings, Name)) ? InteractiveWording.NotFound
-                    : Name == ConfigFiles.PushoverFileName && ConfigFiles.PushoverNameIsTaken(Settings) ? InteractiveWording.FoundSearchFile : InteractiveWording.Found)));
+                    : Name == ConfigFiles.PushoverFileName && ConfigFiles.NameIsTaken(Settings, ConfigFiles.PushoverFileName) ? InteractiveWording.FoundSearchFile : InteractiveWording.Found)));
             }
             Facts.Add((InteractiveWording.SearchFilesLabel, Fact(() => FolderExists
                 ? CurrentConfiguration.SearchFileCount(Settings).ToString("N0", CultureInfo.CurrentCulture)

@@ -133,18 +133,30 @@ namespace CampertronLibrary.function.Base
         internal static List<ConfigDiagnostic> PushoverErrors(PushoverConfig? Pushover) =>
             CheckPushover(Pushover, ConfigFiles.PushoverFileName, null).Where(D => D.Severity == ConfigSeverity.Error).ToList();
 
+        // the same for OpenClaw (v0.7.2's PR 3); a token that no source gives is Load.OpenClawTokenStartProblem's
+        internal static void ThrowIfOpenClawOutputRefused(OpenClawConfig? OpenClaw)
+        {
+            List<ConfigDiagnostic> Errors = OpenClawErrors(OpenClaw, true);
+            if (Errors.Count > 0)
+            {
+                throw new ConfigValidationException("the OpenClaw output can't start: " + string.Join(" ", Errors.Select(D => D.Message)), Errors);
+            }
+        }
+
+        // what the start refuses in OpenClaw.yaml's settings; what a test of the saved file (ER-39) does, with Needed: the values
+        // a send can't do without, whether enabled is on or off
+        internal static List<ConfigDiagnostic> OpenClawErrors(OpenClawConfig? OpenClaw, bool Needed) =>
+            CheckOpenClaw(OpenClaw, ConfigFiles.OpenClawFileName, null, Needed).Where(D => D.Severity == ConfigSeverity.Error).ToList();
+
         // outputTo: Notifications with nothing turned on
         internal const string NoProviderMessage = "outputTo: Notifications sends with every provider that is turned on, and none is.";
-        internal const string NoProviderFix = "Set enabled: true in Email.yaml, Ntfy.yaml or Pushover.yaml for each one you want, or choose outputTo: Email or Ntfy.";
-
-        // a search in the place of Pushover's settings (ConfigFiles.KindOf), wherever Pushover is to be set up or used
-        internal const string PushoverNameTakenMessage = "Pushover.yaml in the settings folder is a search file, and Pushover's settings need that name. The search works as before; to use Pushover, rename the file first. Campertron does not change it.";
+        internal const string NoProviderFix = "Set enabled: true in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want, or choose outputTo: Email or Ntfy.";
 
         // D71: what the unattended monitoring's start would refuse in the settings folder's Email.yaml and Ntfy.yaml for this
         // outputTo, with the files read as the loaders read them: for outputTo: Email, Email.yaml's errors as email mode's start
         // judges them (ThrowIfEmailOutputRefused); for outputTo: Email or Ntfy, Ntfy.yaml's as ThrowIfNtfyOutputRefused judges
         // them (a missing Ntfy.yaml only for outputTo: Ntfy). Since v0.7.1's PR 3, for outputTo: Notifications, the same
-        // of each provider's file that turns it on, Pushover.yaml's too, or that none does. Nothing for another outputTo.
+        // of each provider's file that turns it on, Pushover.yaml's and OpenClaw.yaml's too, or that none does. Nothing for another outputTo.
         // The GUI checks it before it saves such an outputTo. The SMTP password and ntfy's token are not resolved (their
         // files and variables are read only by the monitoring's start), and the search files are not looked at (D64's
         // check). Since D134 (v0.4.0's phase 16b) a Candidate gives Email.yaml's and Ntfy.yaml's text, or that the file is
@@ -190,15 +202,15 @@ namespace CampertronLibrary.function.Base
         {
             var Out = new List<ConfigDiagnostic>();
             bool AnyOn = false;
-            foreach (string FileName in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName })
+            foreach (string FileName in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName, ConfigFiles.OpenClawFileName })
             {
                 if (!(Candidate?.Exists(ConfigPath, FileName) ?? File.Exists(Path.Join(ConfigPath, FileName)))
-                    || FileName == ConfigFiles.PushoverFileName && ConfigFiles.PushoverNameIsTaken(ConfigPath))
+                    || ConfigFiles.NameIsTaken(ConfigPath, FileName))
                 {
                     continue;
                 }
                 List<ConfigDiagnostic> Found = ValidateFile(ConfigPath, FileName, Candidate, Now, OutputType.Notifications, out object? Settings);
-                bool? On = Settings switch { EmailConfig E => E.Enabled, NtfyConfig N => N.Enabled, PushoverConfig P => P.Enabled, _ => null };
+                bool? On = Settings switch { EmailConfig E => E.Enabled, NtfyConfig N => N.Enabled, PushoverConfig P => P.Enabled, OpenClawConfig O => O.Enabled, _ => null };
                 if (On != false)
                 {
                     Out.AddRange(Found.Where(D => D.Severity == ConfigSeverity.Error));
@@ -212,13 +224,29 @@ namespace CampertronLibrary.function.Base
             return Out;
         }
 
+        // every provider's secret that is missing where this runs: what the two below find
+        internal static List<ConfigDiagnostic> MissingProviderSecrets(string ConfigPath, DateTime Now, ConfigCandidate? Candidate = null) =>
+            MissingPushoverCredentials(ConfigPath, Now, Candidate).Concat(MissingOpenClawToken(ConfigPath, Now, Candidate)).ToList();
+
+        // the same for an OpenClaw.yaml that is on and its hook token (v0.7.2's PR 3)
+        private static List<ConfigDiagnostic> MissingOpenClawToken(string ConfigPath, DateTime Now, ConfigCandidate? Candidate)
+        {
+            if (!(Candidate?.Exists(ConfigPath, ConfigFiles.OpenClawFileName) ?? File.Exists(Path.Join(ConfigPath, ConfigFiles.OpenClawFileName)))
+                || ConfigFiles.NameIsTaken(ConfigPath, ConfigFiles.OpenClawFileName) || BearerTokens.VariableIsSet(OpenClawPublisher.TokenNames))
+            {
+                return new List<ConfigDiagnostic>();
+            }
+            List<ConfigDiagnostic> Found = ValidateFile(ConfigPath, ConfigFiles.OpenClawFileName, Candidate, Now, OutputType.Notifications, out object? Settings);
+            return Settings is not OpenClawConfig { Enabled: true } ? new List<ConfigDiagnostic>() : Found.Where(D => D.Code == ConfigCode.BearerTokenMissing).ToList();
+        }
+
         // The credentials that a Pushover.yaml that is on (the folder's, or a Candidate's) gives no source for where this runs: no
         // file, no variable set here (yes or no only, ER-53) and no text in it, with the validation's own warning of each. The
         // validation only warns, since a variable of another computer may give it; the start here would refuse (v0.7.1's PR 4,
         // D204; since PR 5 also what an import asks before it takes Output Notifications)
         internal static List<ConfigDiagnostic> MissingPushoverCredentials(string ConfigPath, DateTime Now, ConfigCandidate? Candidate = null)
         {
-            if (!(Candidate?.Exists(ConfigPath, ConfigFiles.PushoverFileName) ?? File.Exists(Path.Join(ConfigPath, ConfigFiles.PushoverFileName))) || ConfigFiles.PushoverNameIsTaken(ConfigPath))
+            if (!(Candidate?.Exists(ConfigPath, ConfigFiles.PushoverFileName) ?? File.Exists(Path.Join(ConfigPath, ConfigFiles.PushoverFileName))) || ConfigFiles.NameIsTaken(ConfigPath, ConfigFiles.PushoverFileName))
             {
                 return new List<ConfigDiagnostic>();
             }
@@ -229,7 +257,7 @@ namespace CampertronLibrary.function.Base
 
         private static ConfigDiagnostic NoProvider(string ConfigPath) =>
             Make(ConfigCode.NoProviderEnabled, ConfigSeverity.Error, ConfigFileKind.General, ConfigFiles.GeneralFileName, "outputTo", null, null,
-                NoProviderMessage + " " + NoProviderFix + (ConfigFiles.PushoverNameIsTaken(ConfigPath) ? " " + PushoverNameTakenMessage : string.Empty));
+                string.Join(" ", ConfigFiles.TakenNames(ConfigPath).Prepend(NoProviderFix).Prepend(NoProviderMessage)));
 
         // D73: what the unattended monitoring's start would refuse in the settings folder's search files, for this outputTo
         // (nothing for another one), by the start's own check: the search files read as it reads them and D64's rule
@@ -275,7 +303,8 @@ namespace CampertronLibrary.function.Base
         }
 
         // a secret file the unattended monitoring's start would read: the settings file that names it, its setting, its path
-        // and what it holds ("password", "token", or for Pushover "application token" or "user key")
+        // and what it holds ("password", "token", or for Pushover "application token" or "user key",
+        // for OpenClaw "hook token")
         internal readonly record struct MonitoringSecretFile(string SettingsFile, string Key, string FilePath, string Kind);
 
         // The secret files the unattended monitoring's start would read for this outputTo (nothing for another one), as the
@@ -322,6 +351,15 @@ namespace CampertronLibrary.function.Base
                         .Select(C => new MonitoringSecretFile(ConfigFiles.PushoverFileName, PushoverCredentials.FileKey(C), PushoverCredentials.FilePath(P, C)!, PushoverCredentials.Noun(C))));
                 }
             }
+            string OpenClawPath = Path.Join(ConfigPath, ConfigFiles.OpenClawFileName);
+            if (Output == OutputType.Notifications && File.Exists(OpenClawPath))
+            {
+                ValidateFile(OpenClawPath, Now, Output, out object? Settings);
+                if (Settings is OpenClawConfig O && O.Enabled && Named(O.TokenFile))
+                {
+                    Out.Add(new MonitoringSecretFile(ConfigFiles.OpenClawFileName, BearerTokens.FileKey, O.TokenFile!, O.TokenNames.Noun));
+                }
+            }
             return Out;
         }
 
@@ -356,6 +394,10 @@ namespace CampertronLibrary.function.Base
         // Pushover.yaml (v0.7.1's PR 3): its settings, whatever else the text may be (ConfigFiles.KindOf decides that)
         internal static List<ConfigDiagnostic> ValidatePushover(string Text, string FileName = ConfigFiles.PushoverFileName) =>
             ValidateText(Text, ConfigFileKind.Pushover, FileName, DateTime.Now, null, out _);
+
+        // OpenClaw.yaml (v0.7.2's PR 3): likewise
+        internal static List<ConfigDiagnostic> ValidateOpenClaw(string Text, string FileName = ConfigFiles.OpenClawFileName) =>
+            ValidateText(Text, ConfigFileKind.OpenClaw, FileName, DateTime.Now, null, out _);
 
         // Web.yaml (D92): the web UI's own settings
         internal static List<ConfigDiagnostic> ValidateWeb(string Text, string FileName = ConfigFiles.WebFileName) =>
@@ -407,6 +449,16 @@ namespace CampertronLibrary.function.Base
                         }
                         break;
                     }
+                case ConfigFileKind.OpenClaw:
+                    {
+                        OpenClawConfig? O = Analyze<OpenClawConfig>(Text, Kind, FileName, Out, out Layout Where, out bool Empty);
+                        if (O != null || Empty)
+                        {
+                            Out.AddRange(CheckOpenClaw(O, FileName, Where, O?.Enabled == true));
+                            Settings = O;
+                        }
+                        break;
+                    }
                 case ConfigFileKind.Web:
                     {
                         //an empty Web.yaml is the defaults (D81): nothing in it is required
@@ -454,7 +506,7 @@ namespace CampertronLibrary.function.Base
 
         // ---- files and the settings folder ----
 
-        // a settings file, read as the loaders read it; its kind comes from its name and, for Pushover.yaml, its content
+        // a settings file, read as the loaders read it; its kind comes from its name and, for Pushover.yaml and OpenClaw.yaml, its content
         // (ConfigFiles.KindOf)
         internal static List<ConfigDiagnostic> ValidateFile(string FilePath, DateTime Now, OutputType? Output = null) =>
             ValidateFile(FilePath, Now, Output, out _);
@@ -567,11 +619,15 @@ namespace CampertronLibrary.function.Base
                 Out.Add(Make(ConfigCode.FileMissing, ConfigSeverity.Error, ConfigFileKind.Ntfy, ConfigFiles.NtfyFileName, null, null, null,
                     NtfyMissingMessage));
             }
-            //Pushover.yaml likewise: without it Pushover is off; a search under that name is judged as one below
-            string PushoverPath = Path.Join(ConfigPath, ConfigFiles.PushoverFileName);
-            if (File.Exists(PushoverPath) && !ConfigFiles.PushoverNameIsTaken(ConfigPath))
+            //Pushover.yaml and OpenClaw.yaml likewise: without its file a provider is off; a search under that name is judged as
+            //one below
+            foreach (string Name in new[] { ConfigFiles.PushoverFileName, ConfigFiles.OpenClawFileName })
             {
-                Out.AddRange(ValidateFile(PushoverPath, Now, Output));
+                string ProviderPath = Path.Join(ConfigPath, Name);
+                if (File.Exists(ProviderPath) && !ConfigFiles.NameIsTaken(ConfigPath, Name))
+                {
+                    Out.AddRange(ValidateFile(ProviderPath, Now, Output));
+                }
             }
             if (Output == OutputType.Notifications && MonitoringStartErrors(ConfigPath, Output, Now).FirstOrDefault(D => D.Code == ConfigCode.NoProviderEnabled) is ConfigDiagnostic Nobody)
             {
@@ -758,7 +814,7 @@ namespace CampertronLibrary.function.Base
             bool ToCollection(ParsingEvent E) => E is AnchorAlias A && Collections.Contains(A.Value.Value);
             foreach (Property P in Properties.Where(P => P.Key != null))
             {
-                bool Unnamed = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Pushover;
+                bool Unnamed = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Pushover || Kind == ConfigFileKind.OpenClaw;
                 string Key = Unnamed ? "a setting" : P.Key!;
                 if (ToCollection(Events[P.ValueAt]))
                 {
@@ -801,7 +857,7 @@ namespace CampertronLibrary.function.Base
                 {
                     if (!Seen.Add(Key))
                     {
-                        bool Unnamed = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Pushover;
+                        bool Unnamed = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Pushover || Kind == ConfigFileKind.OpenClaw;
                         Out.Add(Make(ConfigCode.DuplicateKey, ConfigSeverity.Warning, Kind, FileName, Unnamed ? null : Key, null, null,
                             (Unnamed ? "A key" : Key) + " appears more than once; Campertron uses the last one, and its editor refuses to change the file.",
                             (int)KeyEvent.Start.Line, (int)KeyEvent.Start.Column));
@@ -865,9 +921,9 @@ namespace CampertronLibrary.function.Base
             }
             if (!Known.TryGetValue(P.Key, out PropertyInfo? Setting))
             {
-                //an unknown key of Email.yaml, Ntfy.yaml or Pushover.yaml is not named: it could be a mistyped value (a
+                //an unknown key of Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml is not named: it could be a mistyped value (a
                 //password, a topic, a token)
-                return Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Ntfy || Kind == ConfigFileKind.Pushover
+                return Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Ntfy || Kind == ConfigFileKind.Pushover || Kind == ConfigFileKind.OpenClaw
                     ? Make(ConfigCode.UnknownKey, ConfigSeverity.Error, Kind, FileName, null, null, null,
                         "The file has a key Campertron does not know; Campertron can't use the file until the key is removed or corrected.", Where.Keys.GetValueOrDefault(P.Key).Line, Where.Keys.GetValueOrDefault(P.Key).Column)
                     : Make(ConfigCode.UnknownKey, ConfigSeverity.Error, Kind, FileName, P.Key, null, null,
@@ -1139,6 +1195,105 @@ namespace CampertronLibrary.function.Base
                 }
             }
             return Out;
+        }
+
+        // OpenClaw.yaml (v0.7.2's PR 3, business-rules-settings §56): the form of its values, each by its own rule and whether
+        // OpenClaw is on or off (D71); Needed: a missing server is an error. No connection, no token's file opened, no variable
+        // read, and no message with a value
+        private static List<ConfigDiagnostic> CheckOpenClaw(OpenClawConfig? O, string FileName, Layout? Where, bool Needed)
+        {
+            var Out = new List<ConfigDiagnostic>();
+            void Add(ConfigCode Code, ConfigSeverity Severity, string? Key, string Message) =>
+                Out.Add(Make(Code, Severity, ConfigFileKind.OpenClaw, FileName, Key, null, Where, Message));
+            if (O == null)
+            {
+                Add(ConfigCode.Empty, ConfigSeverity.Warning, null, "The file has no settings: it is empty or contains only comments, so OpenClaw is off.");
+                return Out;
+            }
+            if (!O.Enabled)
+            {
+                Add(ConfigCode.OpenClawDisabled, ConfigSeverity.Info, "enabled", "enabled is false: Campertron sends nothing to OpenClaw.");
+            }
+            if (string.IsNullOrWhiteSpace(O.Server))
+            {
+                Add(ConfigCode.OpenClawServerMissing, Needed ? ConfigSeverity.Error : ConfigSeverity.Warning, "server",
+                    "server is empty: write the address of OpenClaw's gateway, such as http://127.0.0.1:18789.");
+            }
+            else if (!NtfyEndpoint.TryServer(O.Server, out Uri? Root))
+            {
+                Add(ConfigCode.OpenClawServerInvalid, ConfigSeverity.Error, "server",
+                    "server must be the address of OpenClaw's gateway only, such as http://127.0.0.1:18789: http or https, a host and an optional port, without a user name, password, path, query or fragment. The hooks' path goes in hooksPath.");
+            }
+            else if (!NtfyEndpoint.IsHttps(Root!))
+            {
+                Add(ConfigCode.OpenClawServerNotHttps, ConfigSeverity.Warning, "server",
+                    "server uses http: the hook token and every notification travel unencrypted; use https unless the gateway is on this computer or on a network you trust.");
+            }
+            if (!OpenClawEndpoint.IsValidHooksPath(O.EffectiveHooksPath))
+            {
+                Add(ConfigCode.OpenClawHooksPathInvalid, ConfigSeverity.Error, "hooksPath",
+                    "hooksPath must be OpenClaw's hooks.path, such as /hooks: it starts with / and is more than that, without a query, a fragment, a space, // or .. in it.");
+            }
+            if (!Enum.IsDefined(O.Mode))
+            {
+                Add(ConfigCode.InvalidChoice, ConfigSeverity.Error, "mode", "mode must be one of " + Choices(typeof(OpenClawMode)) + ".");
+            }
+            if (!string.IsNullOrEmpty(O.AgentId) && !OpenClawEndpoint.IsValidAgentId(O.AgentId))
+            {
+                Add(ConfigCode.OpenClawAgentInvalid, ConfigSeverity.Error, "agentId", $"agentId must be one line of at most {OpenClawEndpoint.MaxAgentIdChars} characters without spaces.");
+            }
+            if (O.TimeoutSeconds < OpenClawEndpoint.MinTimeoutSeconds || O.TimeoutSeconds > OpenClawEndpoint.MaxTimeoutSeconds)
+            {
+                Add(ConfigCode.OpenClawTimeoutOutOfRange, ConfigSeverity.Error, "timeoutSeconds",
+                    $"timeoutSeconds must be from {OpenClawEndpoint.MinTimeoutSeconds} to {OpenClawEndpoint.MaxTimeoutSeconds}: how long one notification may take.");
+            }
+            else if (O.TimeoutSeconds < OpenClawEndpoint.ShortTimeoutSeconds)
+            {
+                Add(ConfigCode.OpenClawTimeoutShort, ConfigSeverity.Warning, "timeoutSeconds",
+                    $"timeoutSeconds is below {OpenClawEndpoint.ShortTimeoutSeconds}: OpenClaw can take 15 seconds to accept a notification, and one it accepts after Campertron stopped waiting is sent again.");
+            }
+            CheckBearerToken(O, Add);
+            return Out;
+        }
+
+        // a bearer token's settings (BearerTokens), for every provider that has one
+        private static void CheckBearerToken(BearerTokenConfig Config, Action<ConfigCode, ConfigSeverity, string?, string> Add)
+        {
+            const string Key = BearerTokens.Key, FileKey = BearerTokens.FileKey;
+            BearerTokenNames Names = Config.TokenNames;
+            if (!string.IsNullOrEmpty(Config.Token) && !BearerTokens.IsValid(Config.Token))
+            {
+                Add(ConfigCode.BearerTokenInvalid, ConfigSeverity.Error, Key, Key + " has a space, a line break or a character that is not printable ASCII, which a token sent in a header can't have.");
+            }
+            if (!Config.TokenFileWritten)
+            {
+                if (string.IsNullOrEmpty(Config.Token))
+                {
+                    Add(ConfigCode.BearerTokenMissing, ConfigSeverity.Warning, Key,
+                        Names.FileName + " has neither " + Key + " nor " + FileKey + ": unless " + Names.Variable + " is set where the monitoring runs, " + Names.Provider + " has no " + Names.Noun + " and can't be used.");
+                }
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(Config.TokenFile))
+            {
+                Add(ConfigCode.BearerTokenFilePathEmpty, ConfigSeverity.Error, FileKey,
+                    FileKey + " is empty: write the absolute path of the file that holds the " + Names.Noun + ", or remove " + FileKey + ".");
+            }
+            else if (!Path.IsPathFullyQualified(Config.TokenFile))
+            {
+                Add(ConfigCode.BearerTokenFilePathNotAbsolute, ConfigSeverity.Error, FileKey,
+                    FileKey + " is not an absolute path: Campertron reads the file only by its full path, never relative to another folder.");
+            }
+            else
+            {
+                Add(ConfigCode.BearerTokenFileSet, ConfigSeverity.Info, FileKey,
+                    "The monitoring reads the " + Names.Noun + " from the file named by " + FileKey + " when it starts; " + Key + " is not used.");
+            }
+            if (!string.IsNullOrEmpty(Config.Token))
+            {
+                Add(ConfigCode.BearerTokenNotUsed, ConfigSeverity.Warning, Key,
+                    Key + " is not used, because " + FileKey + " is set: clear " + Key + ", so it is not also kept in " + Names.FileName + " as plain text.");
+            }
         }
 
         internal static List<ConfigDiagnostic> CheckWeb(WebConfig? W, string FileName) => CheckWeb(W, FileName, null);

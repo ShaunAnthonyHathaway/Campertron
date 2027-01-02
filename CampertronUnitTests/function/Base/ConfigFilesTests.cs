@@ -110,7 +110,7 @@ namespace CampertronUnitTests.function.Base
             File.WriteAllText(Path.Join(Root, "Trip.yaml"), SearchText);
             byte[] Before = File.ReadAllBytes(Mine);
             Assert.That(ConfigFiles.KindOf(Mine), Is.EqualTo(Search ? ConfigFileKind.Search : ConfigFileKind.Pushover));
-            Assert.That(ConfigFiles.PushoverNameIsTaken(Root), Is.EqualTo(Search));
+            Assert.That(ConfigFiles.NameIsTaken(Root, "Pushover.yaml"), Is.EqualTo(Search));
             Assert.That(ConfigFiles.SearchFiles(Root).Select(Path.GetFileName), Is.EquivalentTo(Search ? new[] { "Pushover.yaml", "Trip.yaml" } : new[] { "Trip.yaml" }));
             Assert.That(CurrentConfiguration.SearchFileCount(Root), Is.EqualTo(Search ? 2 : 1));
             Assert.That(File.ReadAllBytes(Mine), Is.EqualTo(Before));
@@ -120,13 +120,13 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void APushoverYamlThatCantBeRead_StaysASearch_AndAMissingOneIsNone()
         {
-            Assert.That((ConfigFiles.PushoverNameIsTaken(Root), ConfigFiles.KindOf(Path.Join(Root, "Pushover.yaml"))), Is.EqualTo((false, ConfigFileKind.Pushover)));
+            Assert.That((ConfigFiles.NameIsTaken(Root, "Pushover.yaml"), ConfigFiles.KindOf(Path.Join(Root, "Pushover.yaml"))), Is.EqualTo((false, ConfigFileKind.Pushover)));
             File.WriteAllText(Path.Join(Root, "Pushover.yaml"), "# " + new string('x', (int)ConfigFileReplace.MaxBytes));
-            Assert.That(ConfigFiles.PushoverNameIsTaken(Root), Is.True);
+            Assert.That(ConfigFiles.NameIsTaken(Root, "Pushover.yaml"), Is.True);
             File.WriteAllText(Path.Join(Root, "Pushover.yaml"), SearchText);
             using (new FileStream(Path.Join(Root, "Pushover.yaml"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
-                Assert.That(ConfigFiles.PushoverNameIsTaken(Root), Is.True);
+                Assert.That(ConfigFiles.NameIsTaken(Root, "Pushover.yaml"), Is.True);
             }
         }
 
@@ -136,7 +136,7 @@ namespace CampertronUnitTests.function.Base
         {
             File.WriteAllText(Path.Join(Root, "PUSHOVER.yaml"), SearchText);
             Assert.That(ConfigFiles.SortedSearchFileNames(Root), Is.EqualTo(new[] { "PUSHOVER.yaml" }));
-            Assert.That(ConfigFiles.PushoverNameIsTaken(Root), Is.EqualTo(File.Exists(Path.Join(Root, "Pushover.yaml"))));
+            Assert.That(ConfigFiles.NameIsTaken(Root, "Pushover.yaml"), Is.EqualTo(File.Exists(Path.Join(Root, "Pushover.yaml"))));
         }
 
         // what the settings' editing session does with each: a search is never shown, written, renamed or backed up as
@@ -148,7 +148,7 @@ namespace CampertronUnitTests.function.Base
             File.WriteAllText(Mine, SearchText);
             byte[] Before = File.ReadAllBytes(Mine);
             var Taken = new ConfigEditSession<PushoverConfig>(Root);
-            Assert.That((Taken.State, Taken.StateReason), Is.EqualTo((ConfigEditState.ReadOnly, ConfigValidation.PushoverNameTakenMessage)));
+            Assert.That((Taken.State, Taken.StateReason), Is.EqualTo((ConfigEditState.ReadOnly, ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName))));
             Assert.That(Taken.Save().Succeeded, Is.False);
             Assert.That(Directory.GetFileSystemEntries(Root), Is.EqualTo(new[] { Mine }));
             Assert.That(File.ReadAllBytes(Mine), Is.EqualTo(Before));

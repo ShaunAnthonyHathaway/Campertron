@@ -147,13 +147,19 @@ namespace CampertronLibrary.function.Transfer
             bool General = File.Exists(Path.Join(ConfigFolder, ConfigFiles.GeneralFileName));
             bool Email = File.Exists(Path.Join(ConfigFolder, ConfigFiles.EmailFileName));
             bool Ntfy = File.Exists(Path.Join(ConfigFolder, ConfigFiles.NtfyFileName));
-            bool Pushover = File.Exists(Path.Join(ConfigFolder, ConfigFiles.PushoverFileName)) && !ConfigFiles.PushoverNameIsTaken(ConfigFolder);
+            bool Pushover = File.Exists(Path.Join(ConfigFolder, ConfigFiles.PushoverFileName)) && !ConfigFiles.NameIsTaken(ConfigFolder, ConfigFiles.PushoverFileName);
             List<string> Listed = Directory.Exists(ConfigFolder) ? ConfigFiles.SortedSearchFileNames(ConfigFolder) : new List<string>();
             var Offered = new List<string>();
             var NotOffered = new List<string>();
             foreach (string Name in Listed)
             {
                 (IsSearchName(Name) ? Offered : NotOffered).Add(Name);
+            }
+            // OpenClaw's settings (v0.7.2's PR 3), which no format carries until its PR 6: said beside the files it can't offer,
+            // never left out without a word. A search of that name is listed above already
+            if (File.Exists(Path.Join(ConfigFolder, ConfigFiles.OpenClawFileName)) && !Listed.Contains(ConfigFiles.OpenClawFileName, StringComparer.OrdinalIgnoreCase))
+            {
+                NotOffered.Add(ConfigFiles.OpenClawFileName);
             }
             EmailConfig? EmailModel = Email ? TryLoad<EmailConfig>(Path.Join(ConfigFolder, ConfigFiles.EmailFileName)) : null;
             NtfyConfig? NtfyModel = Ntfy ? TryLoad<NtfyConfig>(Path.Join(ConfigFolder, ConfigFiles.NtfyFileName)) : null;
@@ -327,7 +333,7 @@ namespace CampertronLibrary.function.Transfer
                         break;
                     case TransferEntryKind.Pushover:
                         // a search that took the name since the offer is no Pushover setting, whatever it says
-                        if (ConfigFiles.IsSearchText(Text))
+                        if (ConfigFiles.IsSearchText(Text, Name))
                         {
                             return Failed(TransferWording.ExportFile(TransferProblem.ExportFileRefused, Name));
                         }

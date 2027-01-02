@@ -30,6 +30,9 @@ namespace CampertronLibrary.function.Base
     //    has one for every search of a check with news (D57), would send the empty ones again at every try.
     //  - A failure is said when it begins, when its kind changes and at most once an hour while tries go on failing, and its
     //    end once: never at every check.
+    //  - Each delivery of a search by a provider has a random ID (v0.7.2's PR 3), made when it is first tried and kept for its
+    //    retries: until any provider delivered the search or its opening is gone. So a receiver can drop a repeat, and a night
+    //    that closed and opened again is another delivery.
     // An announcement that fails (a log that can't be written) is no failed send: it ends the monitoring, as before.
     internal sealed class NotificationDelivery
     {
@@ -59,6 +62,7 @@ namespace CampertronLibrary.function.Base
         private readonly Action<string> _WorksAgain;
         private readonly Dictionary<(NotificationProvider Provider, object? Search), Trouble> _Troubles = new();
         private readonly HashSet<object> _NotReached = new();
+        private readonly Dictionary<(NotificationProvider Provider, object Search), string> _DeliveryIds = new();
         private bool _Retrying;
         private IReadOnlyList<MonitoringSendProblem> _Problems = Array.Empty<MonitoringSendProblem>();
         private int _Undelivered;
@@ -79,6 +83,22 @@ namespace CampertronLibrary.function.Base
 
         // a search is the same at every check by its loaded settings, which a run keeps; its name when it has none
         private static object KeyOf(ConsoleConfigItem Search) => (object?)Search.Source ?? Search.Name ?? string.Empty;
+
+        internal static string NewDeliveryId() => System.Security.Cryptography.RandomNumberGenerator.GetHexString(32, true);
+
+        private string DeliveryIdOf(NotificationSender Sender, ConsoleConfigItem Search)
+        {
+            (NotificationProvider, object) Key = (Sender.Provider, KeyOf(Search));
+            return _DeliveryIds.TryGetValue(Key, out string? Known) ? Known : _DeliveryIds[Key] = NewDeliveryId();
+        }
+
+        private void EndDeliveries(Func<object, bool> Ended)
+        {
+            foreach ((NotificationProvider, object) Key in _DeliveryIds.Keys.Where(K => Ended(K.Search)).ToList())
+            {
+                _DeliveryIds.Remove(Key);
+            }
+        }
 
         // the check found nothing that is not notified: nothing waits any more
         internal void NothingToSend()
@@ -163,7 +183,7 @@ namespace CampertronLibrary.function.Base
                     (string Name, int Openings) Sent;
                     try
                     {
-                        Func<(string Search, int Openings)>? Send = Sender.Prepare(Config, Search, Output.Now);
+                        Func<(string Search, int Openings)>? Send = Sender.Prepare(Config, Search, Output.Now, DeliveryIdOf(Sender, Search));
                         if (Send == null)
                         {
                             continue;
@@ -208,6 +228,7 @@ namespace CampertronLibrary.function.Base
                 }
                 if (Delivered)
                 {
+                    EndDeliveries(Key => Key.Equals(KeyOf(Search)));
                     History.Record(Search);
                 }
             }
@@ -265,6 +286,7 @@ namespace CampertronLibrary.function.Base
         // a refused message whose opening is gone, or that another provider delivered, is over once its wait is
         private void Forget(HashSet<object> StillLeft)
         {
+            EndDeliveries(Key => !StillLeft.Contains(Key));
             DateTime Now = _Now();
             List<(NotificationProvider, object?)> Over = _Troubles.Where(T => T.Key.Search != null && !StillLeft.Contains(T.Key.Search) && !T.Value.Waits(Now)).Select(T => T.Key).ToList();
             foreach ((NotificationProvider, object?) Key in Over)

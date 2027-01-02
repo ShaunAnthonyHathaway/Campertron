@@ -22,13 +22,14 @@ namespace CampertronLibrary.function.Base
     }
 
     // The test notification of decisions D86 and D88 (v0.3.0's PR 5; business-rules-settings §32): on the user's action in
-    // the desktop GUI, the web UI or the interactive console, one test message to the settings as Email.yaml, Ntfy.yaml or
-    // (since v0.7.1) Pushover.yaml is saved, through the same
+    // the desktop GUI, the web UI or the interactive console, one test message to the settings as Email.yaml, Ntfy.yaml,
+    // (since v0.7.1) Pushover.yaml or (since v0.7.2) OpenClaw.yaml is saved, through the same
     // loader, the same validation, the same secret source and the same transport the unattended monitoring uses:
     //  - the file is read by the bounded loader and never created (a missing file is said, never written);
     //  - the settings are judged by the monitoring start's own check of the file (ConfigValidation's TestEmailErrors and
     //    TestNtfyErrors: ThrowIfEmailOutputRefused's and ThrowIfNtfyOutputRefused's errors; PushoverErrors:
-    //    ThrowIfPushoverOutputRefused's; a test needs no outputTo and, for ntfy and Pushover, not Enabled);
+    //    ThrowIfPushoverOutputRefused's; OpenClawErrors: ThrowIfOpenClawOutputRefused's; a test needs no outputTo and, for all
+    //    but email, not Enabled);
     //  - the SMTP password, ntfy's token or Pushover's two credentials are resolved now, by SmtpPassword.ResolveOnce,
     //    NtfyToken.ResolveOnce and PushoverCredentials.ResolveOnce, the functions the monitoring's start calls, with their
     //    precedence and no fallback (D66, D67): the file the setting names, then the environment variable, then (for
@@ -36,7 +37,7 @@ namespace CampertronLibrary.function.Base
     //    never shown, logged, cached, put into a form or written;
     //  - the email goes through CampsiteConfig.SendResultsEmail (SmtpClient, as every results email) and the ntfy message
     //    through NtfyPublisher.Publish (a JSON POST to the server's root, no redirect, bearer token only), Pushover's through
-    //    PushoverPublisher.Publish.
+    //    PushoverPublisher.Publish, OpenClaw's (its token by BearerTokens.ResolveOnce) through OpenClawPublisher.Publish.
     // A test searches nothing, writes no file, never touches Camp.History, the monitoring lock or a MonitoringService, and a
     // failure is a result, never an exception the caller has to catch. The words are fixed: never the password, the token,
     // the topic, a path, an address, or an answer of the SMTP or ntfy server (a server's text is not repeated).
@@ -253,9 +254,9 @@ namespace CampertronLibrary.function.Base
         internal static TestNotificationResult SendPushover(string ConfigPath, Func<DateTime> Now, CancellationToken Cancel = default)
         {
             const string Cant = "the test notification can't be sent: ";
-            if (ConfigFiles.PushoverNameIsTaken(ConfigPath))
+            if (ConfigFiles.NameIsTaken(ConfigPath, ConfigFiles.PushoverFileName))
             {
-                return Failed(Cant + ConfigValidation.PushoverNameTakenMessage);
+                return Failed(Cant + ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName));
             }
             string FilePath = Path.Join(ConfigPath, ConfigFiles.PushoverFileName);
             if (!File.Exists(FilePath))
@@ -312,6 +313,73 @@ namespace CampertronLibrary.function.Base
             {
                 //the credentials' references end with the send
                 PushoverCredentials.Drop(Pushover);
+            }
+        }
+
+        // ---- OpenClaw ----
+
+        // Sends one test notification with OpenClaw.yaml as it is saved in ConfigPath, whether enabled is on or off; as
+        // SendPushover (v0.7.2's PR 3)
+        internal static TestNotificationResult SendOpenClaw(string ConfigPath, Func<DateTime> Now, CancellationToken Cancel = default)
+        {
+            const string Cant = "the test notification can't be sent: ";
+            const string EnterFirst = "Enter the gateway's address and the hook token, and save it first.";
+            if (ConfigFiles.NameIsTaken(ConfigPath, ConfigFiles.OpenClawFileName))
+            {
+                return Failed(Cant + ConfigFiles.NameTakenMessage(ConfigFiles.OpenClawFileName));
+            }
+            string FilePath = Path.Join(ConfigPath, ConfigFiles.OpenClawFileName);
+            if (!File.Exists(FilePath))
+            {
+                return Failed(Cant + ConfigFiles.OpenClawFileName + " does not exist yet.", EnterFirst);
+            }
+            OpenClawConfig? OpenClaw;
+            try
+            {
+                OpenClaw = Yaml.LoadSettingsFile<OpenClawConfig>(FilePath);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return Failed(Cant + ConfigFiles.OpenClawFileName + " can't be read.", "Fix it first.");
+            }
+            return OpenClaw == null ? Failed(Cant + ConfigFiles.OpenClawFileName + " has no settings.", EnterFirst) : SendOpenClaw(OpenClaw, Now, Cancel);
+        }
+
+        // the test with the settings the file holds; when it returns they hold the token no more. Accepted is all it can say:
+        // what the agent does with it shows only at OpenClaw
+        internal static TestNotificationResult SendOpenClaw(OpenClawConfig OpenClaw, Func<DateTime> Now, CancellationToken Cancel)
+        {
+            const string Cant = "the test notification can't be sent: ";
+            try
+            {
+                List<ConfigDiagnostic> Errors = ConfigValidation.OpenClawErrors(OpenClaw, true);
+                if (Errors.Count > 0)
+                {
+                    return Failed(Cant + string.Join(" ", Errors.Select(D => D.Message).Distinct()), "Fix and save " + ConfigFiles.OpenClawFileName + " first.");
+                }
+                //the token from its configured source, now, by the monitoring's own function (no fallback)
+                BearerTokenResult Token = BearerTokens.ResolveOnce(OpenClaw);
+                if (!Token.Succeeded)
+                {
+                    List<string> Lines = BearerTokens.Describe(Token);
+                    return Failed(Cant + Lines[0], Lines.Skip(1).ToArray());
+                }
+                try
+                {
+                    OpenClawPublisher.Publish(OpenClaw, OpenClawMessages.Test(NotificationDelivery.NewDeliveryId()), Cancel);
+                }
+                catch (OpenClawException Failure)
+                {
+                    List<string> Lines = OpenClawPublisher.Describe(Failure.Failure, Failure.Status, Failure.TimeoutSeconds, Failure.ExceptionType,
+                        Again: "select " + NtfyAction + " again");
+                    return Failed("the test notification could not be sent: " + Lines[0].Substring(Lines[0].IndexOf(": ", StringComparison.Ordinal) + 2), Lines.Skip(1).ToArray());
+                }
+                return new TestNotificationResult(true, "Info: OpenClaw accepted the test notification at " + Now().ToString("HH:mm", CultureInfo.InvariantCulture)
+                    + ". Whether its agent tells you about it shows only there: if it doesn't, look at OpenClaw.");
+            }
+            finally
+            {
+                BearerTokens.Drop(OpenClaw);
             }
         }
 

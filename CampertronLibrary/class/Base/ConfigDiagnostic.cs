@@ -16,7 +16,9 @@ internal enum ConfigFileKind
     Web,
     //Pushover.yaml (v0.7.1's PR 3): Pushover's settings, or a search an earlier version accepted under that name
     //(ConfigFiles.KindOf)
-    Pushover
+    Pushover,
+    //OpenClaw.yaml (v0.7.2's PR 3): OpenClaw's settings, or likewise a search of that name
+    OpenClaw
 }
 
 internal enum ConfigSeverity
@@ -105,6 +107,25 @@ internal enum ConfigCode
     //Pushover.yaml is a search file, so Pushover can't be set up (ConfigFiles.KindOf)
     //outputTo: Notifications without a provider that is turned on
     NoProviderEnabled,
+    //OpenClaw.yaml (v0.7.2's PR 3): OpenClaw off; the server, the hooks' path, the agent and the time limit. A missing server is an
+    //error while OpenClaw is on, a warning otherwise; a value written but invalid always is an error
+    OpenClawDisabled,
+    OpenClawServerMissing,
+    OpenClawServerInvalid,
+    OpenClawServerNotHttps,
+    OpenClawHooksPathInvalid,
+    OpenClawAgentInvalid,
+    OpenClawTimeoutOutOfRange,
+    //the time limit is shorter than OpenClaw may need to accept a notification
+    OpenClawTimeoutShort,
+    //a bearer token's setting (BearerTokens): none in the file (a warning: its environment variable may give it), one a header can't
+    //carry, its file's path, and one its file makes unused
+    BearerTokenMissing,
+    BearerTokenInvalid,
+    BearerTokenFilePathEmpty,
+    BearerTokenFilePathNotAbsolute,
+    BearerTokenFileSet,
+    BearerTokenNotUsed,
     //Web.yaml (D92): an item of allowedHosts that is empty or no host name or IP address, and an item of trustedProxies
     //that is empty or no IP address or network (address/prefix length)
     WebHostEmpty,

@@ -22,8 +22,9 @@ namespace CampertronLibrary.function.Base
     }
 
     // How much a provider's message holds: the title in characters, the body in the provider's own measure (Size) and, where
-    // the body is short, the characters of the search's name and of its place (null: as long as they are)
-    internal sealed record OpeningsLimits(int TitleChars, int Body, Func<string, int> Size, int? LineChars = null);
+    // the body is short, the characters of the search's name and of its place (null: as long as they are). NameChars, for the
+    // providers since v0.7.2: every name is cleaned (OpeningsMessages.Clean) and at most that long; null leaves names as they are
+    internal sealed record OpeningsLimits(int TitleChars, int Body, Func<string, int> Size, int? LineChars = null, int? NameChars = null);
 
     // The one builder of the push notifications' text (ntfy's until v0.7.1's PR 3; what it makes for ntfy is the same, byte
     // for byte): every provider says the same of the same openings, as much of it as its limits hold
@@ -42,7 +43,8 @@ namespace CampertronLibrary.function.Base
                 return null;
             }
             OutputMetadata? Header = Model.Header;
-            string Campground = !string.IsNullOrWhiteSpace(Header?.CampgroundName) ? Header!.CampgroundName!.Trim()
+            string Named(string Name) => Limits.NameChars is int Chars ? Clean(Name, Chars) : Name;
+            string Campground = !string.IsNullOrWhiteSpace(Header?.CampgroundName) ? Named(Header!.CampgroundName!.Trim())
                 : !string.IsNullOrWhiteSpace(Header?.CampgroundID) ? "campground " + Header!.CampgroundID!.Trim() : "the campground";
             string Title = Count(Model.Entries, "new opening", "new openings") + " at " + Campground;
             if (Title.Length > Limits.TitleChars)
@@ -52,11 +54,11 @@ namespace CampertronLibrary.function.Base
 
             // every opening as a date and a site, from the model's date groups and consecutive-night cards, by date
             var ByDate = new SortedDictionary<DateTime, SortedSet<string>>();
-            void Add(OutputMetadata Hit)
+            foreach (OutputMetadata Hit in Hits(Model))
             {
                 if (Hit.Date is DateTime Date)
                 {
-                    string Site = !string.IsNullOrWhiteSpace(Hit.CampsiteName) ? Hit.CampsiteName!.Trim() : Hit.CampsiteID ?? "?";
+                    string Site = Named(!string.IsNullOrWhiteSpace(Hit.CampsiteName) ? Hit.CampsiteName!.Trim() : Hit.CampsiteID ?? "?");
                     if (!ByDate.TryGetValue(Date.Date, out SortedSet<string>? Sites))
                     {
                         Sites = new SortedSet<string>(StringComparer.Ordinal);
@@ -65,33 +67,9 @@ namespace CampertronLibrary.function.Base
                     Sites.Add(Site);
                 }
             }
-            foreach (ResultsHtml.Block Block in Model.Blocks)
-            {
-                switch (Block)
-                {
-                    case ResultsHtml.MonthBlock Month:
-                        foreach (ResultsHtml.DateGroup Group in Month.Groups)
-                        {
-                            Group.Hits.ForEach(Add);
-                        }
-                        break;
-                    case ResultsHtml.DateGroup Group:
-                        Group.Hits.ForEach(Add);
-                        break;
-                    case ResultsHtml.SiteCard Card:
-                        Card.Dates.ForEach(Add);
-                        break;
-                    case ResultsHtml.StayBlock Stay:
-                        foreach (ResultsHtml.DateGroup Night in Stay.NightGroups)
-                        {
-                            Night.Hits.ForEach(Add);
-                        }
-                        break;
-                }
-            }
 
-            var Lines = new List<string> { Cut(Model.Name, Limits.LineChars) };
-            string Place = string.Join(", ", new[] { Header?.CampgroundName, Header?.ParkName }.Where(P => !string.IsNullOrWhiteSpace(P)).Select(P => P!.Trim()));
+            var Lines = new List<string> { Cut(Named(Model.Name), Limits.LineChars) };
+            string Place = string.Join(", ", new[] { Header?.CampgroundName, Header?.ParkName }.Where(P => !string.IsNullOrWhiteSpace(P)).Select(P => Named(P!.Trim())));
             if (Place.Length > 0)
             {
                 Lines.Add(Cut(Place, Limits.LineChars));
@@ -124,9 +102,44 @@ namespace CampertronLibrary.function.Base
                 Text += "\n…and " + Count(DateLines.Count - Shown, "more date", "more dates") + "; recreation.gov shows them all.";
             }
 
-            string? CampgroundId = Header?.CampgroundID?.Trim();
-            string? Click = !string.IsNullOrEmpty(CampgroundId) && CampgroundId.All(char.IsAsciiDigit) ? CampgroundUrlPrefix + CampgroundId : null;
-            return new OpeningsMessage(Title, Text, Click, Model.Entries);
+            return new OpeningsMessage(Title, Text, CampgroundPage(Header), Model.Entries);
+        }
+
+        // every opening of a search's results: the date groups' and the consecutive-night cards'
+        internal static IEnumerable<OutputMetadata> Hits(ResultsHtml.SearchModel Model) => Model.Blocks.SelectMany(Block => Block switch
+        {
+            ResultsHtml.MonthBlock Month => Month.Groups.SelectMany(G => G.Hits),
+            ResultsHtml.DateGroup Group => Group.Hits,
+            ResultsHtml.SiteCard Card => Card.Dates,
+            ResultsHtml.StayBlock Stay => Stay.NightGroups.SelectMany(N => N.Hits),
+            _ => Enumerable.Empty<OutputMetadata>()
+        });
+
+        // the campground's ID when it is one (digits), and its page
+        internal static string? CampgroundId(OutputMetadata? Header) =>
+            Header?.CampgroundID?.Trim() is string Id && Id.Length > 0 && Id.All(char.IsAsciiDigit) ? Id : null;
+        internal static string? CampgroundPage(OutputMetadata? Header) => CampgroundId(Header) is string Id ? CampgroundUrlPrefix + Id : null;
+
+        // A name for a message that a program or an agent reads (v0.7.2's PR 3): one line of at most Max characters. Control
+        // characters, line breaks and characters that show nothing (a text direction's, Unicode's tags; not the joiner inside an
+        // emoji) become spaces, several spaces one, so a name can't forge a line or hide text
+        internal static string Clean(string Name, int Max)
+        {
+            var Text = new System.Text.StringBuilder(Name.Length);
+            foreach (System.Text.Rune Next in Name.EnumerateRunes())
+            {
+                bool Hidden = System.Text.Rune.GetUnicodeCategory(Next) is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+                    or UnicodeCategory.Format && Next.Value != 0x200D;
+                if (!Hidden && !System.Text.Rune.IsWhiteSpace(Next))
+                {
+                    Text.Append(Next.ToString());
+                }
+                else if (Text.Length > 0 && Text[Text.Length - 1] != ' ')
+                {
+                    Text.Append(' ');
+                }
+            }
+            return Cut(Text.ToString().Trim(), Max);
         }
 
         // at most ten site names on a date's line, then how many more

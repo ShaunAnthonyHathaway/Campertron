@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using static ConsoleConfig;
@@ -122,15 +121,7 @@ namespace CampertronLibrary.function.Base
             }
             string? Token = NtfyToken.ForPublishing(Config);
             int Seconds = Math.Clamp(Config.TimeoutSeconds, NtfyEndpoint.MinTimeoutSeconds, NtfyEndpoint.MaxTimeoutSeconds);
-            using var Request = new HttpRequestMessage(HttpMethod.Post, Root);
-            Request.Content = new ByteArrayContent(Json(Config, Message));
-            Request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-            Request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            Request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Campertron", null));
-            if (Token != null)
-            {
-                Request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
-            }
+            using HttpRequestMessage Request = NotificationHttp.JsonPost(Root!, Json(Config, Message), Token);
             int Status;
             byte[]? Body;
             try

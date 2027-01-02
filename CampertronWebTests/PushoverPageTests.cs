@@ -231,7 +231,7 @@ namespace CampertronWebTests
             File.WriteAllText(FileOf(Host, "Pushover.yaml"), SearchText);
             using Browser Owner = await Host.SignedIn();
             WebPage Page = await Clean(Owner.Get("/settings/pushover"));
-            Assert.That(Element(Page, "state")!.Value, Does.Contain(ConfigValidation.PushoverNameTakenMessage));
+            Assert.That(Element(Page, "state")!.Value, Does.Contain(ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName)));
             Assert.That(Page.Body, Does.Not.Contain("232447"));
             Assert.That(Page.Xml().Descendants("input").Where(I => (string?)I.Attribute("type") != "hidden").Select(I => (string?)I.Attribute("id")), Is.Empty, "no setting to edit");
             foreach (string Action in new[] { "save", "create", "recreate", "revert", "remove-credential.appToken" })

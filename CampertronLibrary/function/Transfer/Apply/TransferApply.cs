@@ -522,7 +522,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                     try
                     {
                         string Text = ConfigFileReplace.Read(Settings).Text;
-                        if (File_ == ConfigFiles.PushoverFileName && ConfigFiles.IsSearchText(Text))
+                        if (File_ == ConfigFiles.PushoverFileName && ConfigFiles.IsSearchText(Text, File_))
                         {
                             continue;
                         }

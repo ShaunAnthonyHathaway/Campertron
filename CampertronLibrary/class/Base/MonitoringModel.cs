@@ -51,7 +51,9 @@ internal enum MonitoringStartProblem
     // outputTo: Notifications, and no provider is turned on (v0.7.1's PR 3)
     NoProvider,
     // a source of one of Pushover's credentials can't be used, or there is none (v0.7.1's PR 3)
-    PushoverCredential
+    PushoverCredential,
+    // OpenClaw's hook token's source can't be used, or there is none (v0.7.2's PR 3)
+    OpenClawToken
 }
 
 // how a start ended. Lines are the words for the user, the first one the problem (the console writes it after
@@ -100,7 +102,9 @@ internal enum MonitoringEventKind
     // next one starts at NextTry. At every block; Text is its warning, or null when it was said less than an hour ago
     Blocked,
     // what failed works again (Text): a provider, a search's message, or recreation.gov after a block
-    WorksAgain
+    WorksAgain,
+    // OpenClaw accepted one search's notification (SearchName, Openings)
+    OpenClawSent
 }
 
 // What a Warning event is about (v0.6.0's PR 2, PS-03), so a host that keeps a view of the monitoring can tell a lasting

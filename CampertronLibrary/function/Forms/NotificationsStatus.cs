@@ -12,7 +12,7 @@ namespace CampertronLibrary.function.Forms
     {
         // every provider that is on (at least one), their secret files by their metadata, and a search to check
         internal static bool Accepts(string Folder, DateTime Now) =>
-            ConfigValidation.MonitoringStartErrors(Folder, OutputType.Notifications, Now).Count == 0 && ConfigValidation.MissingPushoverCredentials(Folder, Now).Count == 0
+            ConfigValidation.MonitoringStartErrors(Folder, OutputType.Notifications, Now).Count == 0 && ConfigValidation.MissingProviderSecrets(Folder, Now).Count == 0
             && !SecretFileMessages.ForMonitoring(Folder, OutputType.Notifications).Any(S => S.IsProblem)
             && ConfigValidation.MonitoringSearchErrors(Folder, OutputType.Notifications).Count == 0;
 

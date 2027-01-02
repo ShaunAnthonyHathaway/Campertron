@@ -42,8 +42,9 @@ namespace CampertronLibrary.function.Base
         // whether a search of a check that has news gets a notification of its own
         internal required Func<ConsoleConfigItem, bool> Notifies { get; init; }
         // one search's notification, ready to send, or null when the search has nothing for it. Sending sends it, or throws,
-        // and gives what is announced: the search's name and its openings. Email asks the clock when it composes
-        internal required Func<CampertronInternalConfig, ConsoleConfigItem, Func<DateTime>, Func<(string Search, int Openings)>?> Prepare { get; init; }
+        // and gives what is announced: the search's name and its openings. Email asks the clock when it composes. The last
+        // argument is the delivery's ID (NotificationDelivery), for a provider whose receiver can tell a repeat by it
+        internal required Func<CampertronInternalConfig, ConsoleConfigItem, Func<DateTime>, string, Func<(string Search, int Openings)>?> Prepare { get; init; }
         // when a sent notification counts as delivered (and the search is recorded in Camp.History): once its announcement
         // went through too (email, since before D67), else as soon as it was sent. It matters only when the announcement
         // itself fails, a log that can't be written for example

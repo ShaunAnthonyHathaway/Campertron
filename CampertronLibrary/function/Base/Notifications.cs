@@ -4,22 +4,24 @@ using static ConsoleConfig;
 
 namespace CampertronLibrary.function.Base
 {
-    // the notification providers of the unattended monitoring (decision D67; Pushover since v0.7.1's PR 3, D202)
+    // the notification providers of the unattended monitoring (decision D67; Pushover since v0.7.1's PR 3, D202; OpenClaw since
+    // v0.7.2's, D211)
     internal enum NotificationProvider
     {
         Email,
         Ntfy,
-        Pushover
+        Pushover,
+        OpenClaw
     }
 
     // The unattended monitoring and its providers (decision D67, business-rules §28): one definition for the start, the
-    // checks and the history. Since v0.7.1's PR 2 (D202) the providers are one ordered list, Senders (email, ntfy, then
-    // Pushover), and the rules below are written once, for each of them.
+    // checks and the history. Since v0.7.1's PR 2 (D202) the providers are one ordered list, Senders (email, ntfy,
+    // Pushover, then OpenClaw), and the rules below are written once, for each of them.
     // - The monitoring is outputTo: Email (email, plus ntfy when Ntfy.yaml enables it), outputTo: Ntfy (ntfy only) or, since
     //   v0.7.1's PR 3, outputTo: Notifications (each provider whose own file has enabled: true). The first two never use
-    //   Pushover, whatever Pushover.yaml says.
+    //   Pushover or OpenClaw, whatever their files say.
     // - Email is enabled by outputTo: Email, and with Notifications by Email.yaml's enabled: true; ntfy by Ntfy.yaml's in
-    //   every monitoring mode; Pushover by Pushover.yaml's with Notifications only. An enabled provider must be usable: its
+    //   every monitoring mode; Pushover and OpenClaw by their files' with Notifications only. An enabled provider must be usable: its
     //   settings and secret are checked at the start, which stops with one error and exit code 1 otherwise; with outputTo:
     //   Ntfy and ntfy not enabled, or Notifications and nothing enabled, the start stops too (no provider). A provider is
     //   never silently ignored, and nothing is sent to test it.
@@ -64,6 +66,8 @@ namespace CampertronLibrary.function.Base
 
         internal static bool PushoverEnabled(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Notifications && Config.PushoverConfig?.Enabled == true;
 
+        internal static bool OpenClawEnabled(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Notifications && Config.OpenClawConfig?.Enabled == true;
+
         // the mode's name in its messages: "email mode" (outputTo: Email, with or without ntfy), "ntfy mode" or, with
         // outputTo: Notifications, "the monitoring"
         internal static string ModeName(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo switch
@@ -73,7 +77,7 @@ namespace CampertronLibrary.function.Base
             _ => "email mode"
         };
 
-        // outputTo: Notifications with nothing turned on: the start's refusal. A search in the place of Pushover's settings
+        // outputTo: Notifications with nothing turned on: the start's refusal. A search in the place of a provider's settings
         // (ConfigFiles.KindOf) is said, for its user may take the file for them
         internal static List<string> NoProviderProblem(string? ConfigPath)
         {
@@ -82,10 +86,7 @@ namespace CampertronLibrary.function.Base
                 "the monitoring can't start: " + ConfigValidation.NoProviderMessage,
                 ConfigValidation.NoProviderFix
             };
-            if (ConfigPath != null && ConfigFiles.PushoverNameIsTaken(ConfigPath))
-            {
-                Lines.Add(ConfigValidation.PushoverNameTakenMessage);
-            }
+            Lines.AddRange(ConfigPath == null ? new List<string>() : ConfigFiles.TakenNames(ConfigPath));
             Lines.Add("Nothing was searched or sent.");
             return Lines;
         }
@@ -103,6 +104,8 @@ namespace CampertronLibrary.function.Base
         internal static Action<NtfyConfig, NtfyMessage> PublishNtfy { get; set; } = (Ntfy, Message) => NtfyPublisher.Publish(Ntfy, Message);
         // the same for Pushover (PushoverPublisher's)
         internal static Action<PushoverConfig, OpeningsMessage> PublishPushover { get; set; } = (Pushover, Message) => PushoverPublisher.Publish(Pushover, Message);
+        // the same for OpenClaw (OpenClawPublisher's)
+        internal static Action<OpenClawConfig, OpenClawMessage> PublishOpenClaw { get; set; } = (OpenClaw, Message) => OpenClawPublisher.Publish(OpenClaw, Message);
 
         // ---- the providers, in sending order ----
 
@@ -131,7 +134,7 @@ namespace CampertronLibrary.function.Base
                 },
                 //every search of a check that has news has its email (D57), composed and sent together
                 Notifies = Search => true,
-                Prepare = (Config, Search, Now) => () =>
+                Prepare = (Config, Search, Now, DeliveryId) => () =>
                 {
                     ConsoleConfigItem Sent = CampsiteConfig.SendSearchEmail(Search.Values ?? new List<ConsoleConfigValue>(), Config.EmailConfig!, Config.CachePath, Now);
                     return (ConsoleResults.SearchName(Sent), ConsoleResults.Openings(Sent));
@@ -165,7 +168,7 @@ namespace CampertronLibrary.function.Base
                 },
                 //ntfy is told only about openings
                 Notifies = Search => ConsoleResults.Openings(Search) > 0,
-                Prepare = (Config, Search, Now) => NtfyMessages.Build(Search) is NtfyMessage Message
+                Prepare = (Config, Search, Now, DeliveryId) => NtfyMessages.Build(Search) is NtfyMessage Message
                     ? () =>
                     {
                         PublishNtfy(Config.NtfyConfig!, Message);
@@ -194,7 +197,7 @@ namespace CampertronLibrary.function.Base
                 DropSecrets = Config => PushoverCredentials.Drop(Config.PushoverConfig),
                 //as ntfy: told only about openings
                 Notifies = Search => ConsoleResults.Openings(Search) > 0,
-                Prepare = (Config, Search, Now) => PushoverMessages.Build(Search) is OpeningsMessage Message
+                Prepare = (Config, Search, Now, DeliveryId) => PushoverMessages.Build(Search) is OpeningsMessage Message
                     ? () =>
                     {
                         PublishPushover(Config.PushoverConfig!, Message);
@@ -206,6 +209,34 @@ namespace CampertronLibrary.function.Base
                 RefusesMessage = Error => Chain(Error).OfType<PushoverException>().FirstOrDefault()?.Status == 413,
                 SentEvent = MonitoringEventKind.PushoverSent,
                 SentText = CampsiteConfig.PushoverSentText
+            },
+            new NotificationSender
+            {
+                Provider = NotificationProvider.OpenClaw,
+                Name = "OpenClaw",
+                One = "OpenClaw notification",
+                Many = "OpenClaw notifications",
+                Enabled = OpenClawEnabled,
+                Required = Config => false,
+                CheckSettings = Load.CheckOpenClawOutputSettings,
+                SecretProblem = Load.OpenClawTokenStartProblem,
+                SecretRefused = MonitoringStartProblem.OpenClawToken,
+                KnownSecrets = Config => BearerTokens.KnownSecrets(Config?.OpenClawConfig),
+                DropSecrets = Config => BearerTokens.Drop(Config.OpenClawConfig),
+                //as ntfy: told only about openings
+                Notifies = Search => ConsoleResults.Openings(Search) > 0,
+                Prepare = (Config, Search, Now, DeliveryId) => OpenClawMessages.Build(Search, Config.OpenClawConfig!.Mode, DeliveryId) is OpenClawMessage Message
+                    ? () =>
+                    {
+                        PublishOpenClaw(Config.OpenClawConfig!, Message);
+                        return (ConsoleResults.SearchName(Search), Message.Openings);
+                    }
+                    : null,
+                Describe = (Error, Config) => OpenClawFailureOf(Error),
+                //400, 413 and 422: the message or the agent asked for, never the token, which has its own status
+                RefusesMessage = Error => Chain(Error).OfType<OpenClawException>().FirstOrDefault()?.Failure == OpenClawFailure.Refused,
+                SentEvent = MonitoringEventKind.OpenClawSent,
+                SentText = CampsiteConfig.OpenClawSentText
             }
         };
 
@@ -226,7 +257,7 @@ namespace CampertronLibrary.function.Base
 
         // ---- a check's notifications ----
 
-        // how many messages a check that has news sends: one email per search, one ntfy or Pushover message per search with an
+        // how many messages a check that has news sends: one email per search, one message of each other provider per search with an
         // opening
         internal static NotificationCounts Planned(CampertronInternalConfig Config, IEnumerable<ConsoleConfigItem> Searches)
         {
@@ -312,6 +343,16 @@ namespace CampertronLibrary.function.Base
             }
             return Chain(Error).OfType<PushoverCredentialException>().FirstOrDefault() is PushoverCredentialException Credential
                 ? Prefixed("the Pushover notification could not be sent: ", PushoverCredentials.Describe(Credential.Result)) : null;
+        }
+
+        private static IReadOnlyList<string>? OpenClawFailureOf(Exception Error)
+        {
+            if (Chain(Error).OfType<OpenClawException>().FirstOrDefault() is OpenClawException OpenClaw)
+            {
+                return OpenClawPublisher.Describe(OpenClaw.Failure, OpenClaw.Status, OpenClaw.TimeoutSeconds, OpenClaw.ExceptionType);
+            }
+            return Chain(Error).OfType<BearerTokenException>().FirstOrDefault(T => T.Result.Names == OpenClawPublisher.TokenNames) is BearerTokenException Token
+                ? Prefixed("the OpenClaw notification could not be sent: ", BearerTokens.Describe(Token.Result)) : null;
         }
 
         private static IReadOnlyList<string> Prefixed(string Prefix, IReadOnlyList<string> Lines) => Lines.Select((L, i) => i == 0 ? Prefix + L : L).ToList();

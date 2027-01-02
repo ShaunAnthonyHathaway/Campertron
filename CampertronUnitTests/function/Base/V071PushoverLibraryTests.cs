@@ -132,7 +132,7 @@ namespace CampertronUnitTests.function.Base
             string[] Codes = { "PushoverDisabled", "PushoverCredentialMissing", "PushoverCredentialInvalid", "PushoverCredentialFilePathEmpty", "PushoverCredentialFilePathNotAbsolute", "PushoverCredentialFileSet", "PushoverCredentialNotUsed", "NoProviderEnabled" };
             Assert.That(Enum.GetNames<ConfigCode>().Where(N => N.StartsWith("Pushover", StringComparison.Ordinal) || N == "NoProviderEnabled"), Is.EquivalentTo(Codes));
             Assert.That(Codes.Where(N => !Regex.IsMatch(Context("business-rules-settings.md"), @"(?m)^\| [^|\n]*`" + N + "`")), Is.Empty, "§15's table has each code");
-            foreach (string Sentence in new[] { ConfigValidation.PushoverNameTakenMessage, ConfigValidation.NoProviderMessage, ConfigValidation.NoProviderFix })
+            foreach (string Sentence in new[] { ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName), ConfigValidation.NoProviderMessage, ConfigValidation.NoProviderFix })
             {
                 Assert.That(Rules, Does.Contain(Sentence));
             }
@@ -215,13 +215,13 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHY_D203AndER55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on").And.Contain("`engineering-rules.md` (ER-01 to ER-55)").And.Contain("takes the next global number, §56,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on").And.Contain("`engineering-rules.md` (ER-01 to ER-56)").And.Contain("takes the next global number, §57,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IP in `validation/`").And.Contain("A new record takes the next free label: §IQ, §IR and so on; D213; R9; TD-101; #69; ER-57; business rule §57."));
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§53](business-rules-settings.md#53-"));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| ntfy notifications (the monitoring's providers, Pushover too)", StringComparison.Ordinal)), Does.Contain("ER-55").And.Contain("§53 (Pushover, `outputTo: Notifications`)").And.Contain("§HY (Pushover, its API, `PC01` to `PC42`)"));
             string Claude = Read("CLAUDE.md"), Line = Claude.Split('\n').Single(L => L.StartsWith("- ER-55 ", StringComparison.Ordinal));
             Assert.That(Line.Length, Is.LessThanOrEqualTo(1_000));
-            Assert.That(Claude, Does.Contain("`Ntfy.yaml`, `Pushover.yaml`, password and token files,"), "the data that is never opened");
+            Assert.That(Claude, Does.Contain("`Ntfy.yaml`, `Pushover.yaml`, `OpenClaw.yaml`, password and token files,"), "the data that is never opened");
             Assert.That(Claude.Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 89,751 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

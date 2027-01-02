@@ -453,20 +453,23 @@ namespace CampertronLibrary.function.Base
                 throw;
             }
         }
-        //Pushover.yaml (v0.7.1's PR 3, D202): null when the file does not exist, holds no settings or is a search
-        //(ConfigFiles.KindOf), so Pushover is off. Read as Ntfy.yaml is; the error message never quotes it
-        public static PushoverConfig? PushoverConfigGetConfig(string configpath)
+        //Pushover.yaml (v0.7.1's PR 3, D202) and OpenClaw.yaml (v0.7.2's PR 3, D211): null when the file does not exist, holds no
+        //settings or is a search (ConfigFiles.KindOf), so the provider is off. Read as Ntfy.yaml is; the error message never
+        //quotes it
+        public static PushoverConfig? PushoverConfigGetConfig(string configpath) => LaterProviderConfig<PushoverConfig>(configpath, ConfigFiles.PushoverFileName);
+        public static OpenClawConfig? OpenClawConfigGetConfig(string configpath) => LaterProviderConfig<OpenClawConfig>(configpath, ConfigFiles.OpenClawFileName);
+        private static T? LaterProviderConfig<T>(string configpath, string FileName) where T : class
         {
-            String PushoverFile = System.IO.Path.Join(configpath, ConfigFiles.PushoverFileName);
-            if (!File.Exists(PushoverFile) || ConfigFiles.KindOf(PushoverFile) != ConfigFileKind.Pushover)
+            String SettingsFile = System.IO.Path.Join(configpath, FileName);
+            if (!File.Exists(SettingsFile) || ConfigFiles.NameIsTaken(configpath, FileName))
             {
                 return null;
             }
             try
             {
-                return LoadSettingsFile<PushoverConfig>(PushoverFile);
+                return LoadSettingsFile<T>(SettingsFile);
             }
-            catch (Exception ex) when (ConsoleUi.NoteFile(ex, PushoverFile))
+            catch (Exception ex) when (ConsoleUi.NoteFile(ex, SettingsFile))
             {
                 throw;
             }
