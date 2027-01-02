@@ -328,17 +328,17 @@ TD-81's tests, which need a run that ends at its first check, now use a `Camp.Hi
   `CampertronUnitTests` has three new classes, `OpenClawPublishTests` (20 tests, 71 cases), `OpenClawSettingsTests` (16 tests, 32 cases) and `OpenClawMonitoringTests` (10 tests, 11 cases), one more test in `TransferExportTests` (2 cases) and two more in `V072PlanTests`: 118 more cases.
   Changed for a fourth provider: `NotificationSenderTests`, `NotificationsModeTests`, `V071InfrastructureTests`, `ConfigValidationTests`, `ConfigEditWebTests` and the web UI's `SearchesPageTests`, for the files a message names. Changed for the one rule of a taken name: the classes that called `Pushover.yaml`'s own functions. ntfy's and Pushover's characterization classes are not edited and pass.
   The 51 record classes follow the new labels and the text §IP moved. The rows of `MonitoringBlockTests` and `NotificationSenderTests` are corrected: 6 and 32 cases, which §IO had as 7 and 31; its total was right. No test was removed, ignored or made explicit.
-`v0.7.2`'s PR 4 (§IQ, with PR #292's checks; the branch `v0.7.2/openclaw-settings`) counted the same way: 7,249, 990 and 1,085 cases in 285, 54 and 71 classes; four new classes, `OpenClawFormTests`, `InteractiveOpenClawTests`, `OpenClawSettingsEditorTests` and `OpenClawPageTests`.
-  `OpenClawFormTests` (15 tests, 22 cases), `InteractiveOpenClawTests` (5 tests, 5 cases), `OpenClawPageTests` (4 tests, 4 cases) and `OpenClawSettingsEditorTests` (6 tests, 12 cases) are new, and `V072PlanTests` has three more: 46 more cases.
+`v0.7.2`'s PR 4 (§IQ, with PR #292's checks; the branch `v0.7.2/openclaw-settings`) counted the same way: 7,250, 990 and 1,085 cases in 285, 54 and 71 classes; four new classes, `OpenClawFormTests`, `InteractiveOpenClawTests`, `OpenClawSettingsEditorTests` and `OpenClawPageTests`.
+  `OpenClawFormTests` (15 tests, 22 cases), `InteractiveOpenClawTests` (5 tests, 5 cases), `OpenClawPageTests` (4 tests, 4 cases) and `OpenClawSettingsEditorTests` (6 tests, 12 cases) are new, and `V072PlanTests` has three more and `OpenClawPublishTests` one: 47 more cases.
   Changed for a fifth file in the lists, and for the sentences that name the providers: the classes that hold those lists, menus, keyboard orders and words. Changed for the shared base: Pushover's four classes, by the names of the moved types only, and the two guards of the desktop GUI's code, which now also cover the base and OpenClaw's types. The record classes follow the new labels. No test was removed, ignored or made explicit.
 
 ## Totals
 | Suite | Classes | Tests | Cases | On Linux | Runs in |
 |---|---|---|---|---|---|
-| `CampertronUnitTests` | 285 | 3,773 | 7,249 | 7,205 passed, 44 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
+| `CampertronUnitTests` | 285 | 3,774 | 7,250 | 7,206 passed, 44 skipped | `ci.yml` on Ubuntu (all) and on Windows (the settings-file suites, below); `release.yml`'s `verify` job |
 | `CampertronGUITests` | 54 | 661 | 990 | 990 passed inside `.github/test-network/run-contained.sh` (CI's too); outside it 989 passed, 1 skipped (`ContainmentEnvironmentTests`) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (headless, Linux only) |
 | `CampertronWebTests` | 71 | 628 | 1,085 | 1,079 passed and 6 skipped inside the script (CI's too: `BeamPageTests`' two Local-network cases, since §GO `BeamContainerPageTests`' three container receives and since §HJ `WebInterfaceHostTests`' local network, which run only in an isolated namespace); outside it, by the same gates, 1,058 passed, 10 skipped (those six, `ContainmentTests`, `ContainmentScriptTests`' three nested DNS probes) | `ci.yml` on Ubuntu, contained; `release.yml`'s `verify` job (both run the whole solution); not the Windows job; since D92 |
-| The three .NET test projects | 410 | 5,062 | 9,324 | 9,274 passed, 50 skipped (inside the script) | |
+| The three .NET test projects | 410 | 5,063 | 9,325 | 9,275 passed, 50 skipped (inside the script) | |
 | Release policy (`.github/release-policy/test-release-policy.sh`) | — | 1,045 | — | 1,045 passed (1,035 from §IB, which this row did not count, to §ID; 3 more since §IE; 7 more since §IF) | `release.yml`'s `verify` job on every trigger (pull-request and manual dry runs too); not `ci.yml` |
 | Web mode's release smoke harness (`.github/release-policy/test-web-smoke.py`, Python, Linux only; one case of the release policy) | 8 | 129 | — | 129 passed | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-web-smoke.py`; since D102 |
 | The Windows CI job's test summary (`.github/release-policy/test-windows-test-summary.py`, Python, any platform; one case of the release policy) | 1 | 39 | — | 39 passed (15 more since §IE) | `test-release-policy.sh`, so `release.yml`'s `verify` job; locally with `python3 -I .github/release-policy/test-windows-test-summary.py`; since D137 (17 until D149) |
@@ -464,7 +464,7 @@ One row per class: its project, its file, its tests and cases, and its cases tha
 | `PushoverPublishTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/PushoverPublishTests.cs` | 17 | 45 | — |
 | `PushoverCredentialsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/PushoverCredentialsTests.cs` | 9 | 9 | — |
 | `PushoverSettingsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/PushoverSettingsTests.cs` | 20 | 23 | — |
-| `OpenClawPublishTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/OpenClawPublishTests.cs` | 20 | 71 | — |
+| `OpenClawPublishTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/OpenClawPublishTests.cs` | 21 | 72 | — |
 | `OpenClawSettingsTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/OpenClawSettingsTests.cs` | 16 | 32 | — |
 | `TestNotificationTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/TestNotificationTests.cs` | 20 | 38 | — |
 | `TestNotificationPushoverTests` | `CampertronUnitTests` | `CampertronUnitTests/function/Base/TestNotificationPushoverTests.cs` | 6 | 10 | — |
