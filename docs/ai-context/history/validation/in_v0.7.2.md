@@ -216,3 +216,121 @@ A process that ends, such as a restarted container, forgets a wait: it tries a p
 
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `6c3338ba2bb7e12dda154cfd3fec8cc26c27c76e3120eeaea45a102e3aeb2f50`):
   > - New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-56 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### IP. PR #291's completion, and `v0.7.2`'s PR 3: OpenClaw in the library and the unattended monitoring (D211)
+
+2027-01-02 UTC, by the branch `v0.7.2/pr-3-openclaw` (PR #292). It implements the plan's row PR 3 (`../../v0.7.2-plan.md` §The pull requests, in order): `OpenClaw.yaml`, its hook token, validation, publisher and delivery, the parts a webhook will use too, and the test send. It completes PR #291 (§IO), which could not record its own merge.
+Product code in the library, its tests, the rules and the records. No interface, package, workflow, container, guide, example, README or site change; no dependency.
+[V] marks what was read or run; [I] an inference.
+
+**The approval** [V]: the maintainer's "passed testing, merge it and start PR 3" of 2027-01-02 UTC, in the working session, after their own test of PR 2's builds. It settles no open point by itself, so no decision is recorded; the plan's three points before PR 3 are built to its defaults and stay for this review. Not authorized: this pull request's merge before that review, PR 4 and every later one, and each action `CLAUDE.md` §Approval boundaries names.
+
+**A. PR #291's completion** [V] (§IO's records; branch `v0.7.2/pr-2-failed-send`, base `7ce47b18d87b60958f88f6535ae9a99c6d20c26e`; 134 files, 2,513 lines added and 1,391 removed): five commits, `54cb8ee21ec2eb3944cadd413fdb64eeb9b97204`, `49a0e7bd4d42ceffe554383128a665b93294d8f3`, `03a944c90c2a16b8689b86d88510ac157b049197`, `e50987efb81f116e00d50bf77c7e74e9022ad06e` and the head `e8d23cdd86652ab4c22206a35b8e737f0f131b5d`.
+- **Its checks:** CI #670, which failed on `03a944c` and found a defect, is §IO's. CI #671 (53215610058) on the head, `pull_request`, attempt 1, passed in both jobs (164794210668 and 164794210374; 2027-01-01, 23:21:52 to 23:32:19 UTC): 7,057 passed and 44 skipped of 7,101, 978 of 978, 1,075 passed and 6 skipped of 1,081; "Total 2334: passed 2269, failed 0, not executed 0" on Windows. The Release dry run #278 (53215610128) on the head passed, its publication jobs skipped.
+- **The maintainer's test:** of dry run #278's builds, reported as "passed testing"; not itemized, so no record says what was tried.
+- **The merge:** on 2027-01-02 at 00:01:00 UTC as `8b3cf37e5de979e81780b2f2e86c166c806df99d` (parents `7ce47b1` and `e8d23cd`, tree `2bfd612f39c09b5188924ff458197262ad67e317`, the tested head's).
+- **Its post-merge CI:** CI #672 (53219972131, `push`, attempt 1, 00:01:02 to 00:10:58 UTC) passed in both jobs (164807988895 and 164807989280) with CI #671's totals. It changed no file of `site/` and started no Pages run: Pages' last run is still #8.
+- **The cleanup:** its branch is deleted on GitHub; `master` was the only one there.
+
+**B. OpenClaw's documentation, read again** [V] (the plan's two pages, 2027-01-02): nothing differs from what the plan wrote. Beyond it they say:
+- an `Idempotency-Key` has up to 256 characters, and a retry gets the first answer only with the same token, path, message and routing;
+- a request's body must arrive within 30 seconds; a refused agent run's answer is JSON with `ok` false and an `error`, and other errors can be plain text;
+- a wake event's 503 can also mean that the only waiting reminder is still running; 405 is a wrong method, 408 a slow body, 500 a mapping that failed;
+- with `hooks.allowedAgentIds` set, the agent asked for, or the default one, must be in it.
+
+**C. What was built** [V] (`../../business-rules-settings.md` §56, `../../engineering-rules.md` ER-56):
+- **The provider** is the fourth entry of `Notifications.Senders`, last, with no branch elsewhere in the monitoring. An agent run or a wake event, by `mode`; accepted only by HTTP 200 and OpenClaw's own answer.
+- **The delivery ID**, which an agent run sends as its `Idempotency-Key`, is `NotificationDelivery`'s: the same for a delivery's retries, new for the next one.
+- **The shared parts:** `BearerTokens` (the three sources, for any provider with a token), `NotificationHttp.JsonPost` (ntfy's request uses it too, its bytes unchanged) and `NewGuardedHandler` (no link-local address), and one rule for a settings file whose name was free before (`ConfigFiles.LaterNames`), which replaces `Pushover.yaml`'s own functions.
+- **The transfer:** formats 1 and 2 are unchanged; an export names `OpenClaw.yaml` as a file it can't carry.
+
+**D. What PR 3 settled itself** [V], each for the maintainer's review:
+- The plan's points 4 to 6 as their defaults: `hooksPath` is a key of its own; 30 seconds with a warning below 20; a wake event of at most 1,024 characters.
+- The fixed opening sentence stands in a wake event too, not only in an agent run.
+- Names are cleaned of invisible formatting characters as well, and cut at 100 characters.
+- `hooksPath` is stricter than the plan: also no `//`, backslash, at sign or form .NET would send differently. `agentId` has at most 200 characters.
+- A link-local address is refused on the addresses a connection uses. Behind a proxy a name is resolved by the proxy, so only an address written as one is refused there.
+- A settings package made by an older version that holds a search named `OpenClaw.yaml` is refused whole, with what to do, as D205 does for `Pushover.yaml`.
+
+**E. The documents** [V]: ER-56 with its line in `CLAUDE.md`, and ER-17's, ER-34's, ER-39's and ER-55's sentences; business-rules-settings §56, with §15, §28 and §53; the architecture, the maps, the inventory, the routing table, the plan, the roadmap and the current state. `CLAUDE.md` §Data safety names `OpenClaw.yaml` among the files never opened. The guides and examples are PR 7's and say nothing of OpenClaw yet.
+
+**The tests** [V]: `CampertronUnitTests` has three new classes, `OpenClawPublishTests` (20 tests, 71 cases), `OpenClawSettingsTests` (16 tests, 32 cases) and `OpenClawMonitoringTests` (10 tests, 11 cases), one more test in `TransferExportTests` (2 cases) and two more in `V072PlanTests`: 118 more cases.
+  Changed for a fourth provider: `NotificationSenderTests`, `NotificationsModeTests`, `V071InfrastructureTests`, `ConfigValidationTests`, `ConfigEditWebTests` and the web UI's `SearchesPageTests`, for the files a message names. Changed for the one rule of a taken name: the classes that called `Pushover.yaml`'s own functions. ntfy's and Pushover's characterization classes are not edited and pass.
+  The 51 record classes follow the new labels and the text §IP moved. The rows of `MonitoringBlockTests` and `NotificationSenderTests` are corrected: 6 and 32 cases, which §IO had as 7 and 31; its total was right. No test was removed, ignored or made explicit.
+
+**The negative controls** [V] (each a defect put into a copy of the library, never committed, its assembly put beside a copy of the built tests, then `OpenClawPublishTests`, `OpenClawSettingsTests`, `OpenClawMonitoringTests` and `TransferExportTests` run inside `.github/test-network/run-contained.sh`; 164 cases, all passed in the clean copy, 166 for YR06 and YR17):
+
+| Control | The defect | Seen |
+|---|---|---|
+| YR01 | any 200 counts as accepted | 13 cases failed (`A200_IsAccepted_OnlyWithOpenClawsOwnAnswer`) |
+| YR02 | any 2xx counts as accepted | 3 cases failed (`EveryOtherStatus_IsAFailureOfItsKind_EvenWithAnAnswerThatSaysOk`) |
+| YR03 | an agent run needs no runId | 5 cases failed (`A200_IsAccepted_OnlyWithOpenClawsOwnAnswer`) |
+| YR04 | any outcome of a wake event counts | 1 case failed (`A200_IsAccepted_OnlyWithOpenClawsOwnAnswer`) |
+| YR05 | the delivery ID is new at every try | 2 cases failed (`AFailedSend_IsAWarning_AndItsRetriesAreTheSameDelivery`, `AReopenedNight_IsAnotherDelivery_DeliveredBeforeOrNot`) |
+| YR06 | the delivery ID outlives its delivery | 1 case failed (`AnOpeningFoundRightAfterADelivery_IsAnotherDelivery`) |
+| YR07 | the delivery ID outlives an opening that closed | 1 case failed (`AReopenedNight_IsAnotherDelivery_DeliveredBeforeOrNot`) |
+| YR08 | an agent run has no Idempotency-Key | 3 cases failed (`ADelivery_OverTheProductsHandler_IsOneRequest`, `ATest_IsOneAcceptedRequest_OnOrOff_WithANewKeyEachTime_AndSaysWhatItCantKnow` and 1 more) |
+| YR09 | a link-local address is connected to | 1 case failed (`ALinkLocalAddress_IsNeverConnectedTo_WrittenOrByAName`) |
+| YR10 | an IPv4 link-local address written as IPv6 passes | 1 case failed (`ALinkLocalAddress_IsNeverConnectedTo_WrittenOrByAName`) |
+| YR11 | a link-local address behind a proxy passes | 1 case failed (`ALinkLocalAddress_IsNeverConnectedTo_WrittenOrByAName`) |
+| YR12 | a redirect is followed | 2 cases failed (`ARedirect_IsRefused_AndItsTargetIsNeverAsked`, `TheProductsHandler_FollowsNothing_KeepsNoCookie_AndChecksCertificatesAsTheSystemDoes`) |
+| YR13 | a configured token file falls back to the next source | 1 case failed (`TheToken_ComesFromItsFile_ThenItsVariable_ThenOpenClawYaml_AndNeverFromAnotherThen`) |
+| YR14 | an empty variable falls back to the file | 1 case failed (`TheToken_ComesFromItsFile_ThenItsVariable_ThenOpenClawYaml_AndNeverFromAnotherThen`) |
+| YR15 | a token with a space is accepted | 2 cases failed (`TheToken_ComesFromItsFile_ThenItsVariable_ThenOpenClawYaml_AndNeverFromAnotherThen`, `TheToken_IsJudgedByItsOwnKeys_WithoutOpeningItsFileOrAVariable`) |
+| YR16 | the token stays after the run's end | 2 cases failed (`AStart_ResolvesItOnce_AndForgetsItAfterwards`, `ATest_RefusesWhatTheStartWould_AndSaysAServersFailure`) |
+| YR17 | a token is not hidden in a report | 1 case failed (`TheToken_IsASecretOfTheRun_AndForgottenWithIt`) |
+| YR18 | a search named OpenClaw.yaml is read as settings | 3 cases failed (`AFileThatCantBeUsed_IsSaidWithoutAnyOfItsText`, `ATest_RefusesWhatTheStartWould_AndSaysAServersFailure` and 1 more) |
+| YR19 | outputTo: Email uses OpenClaw too | 1 case failed (`TheOlderOutputs_NeverUseOpenClaw`) |
+| YR20 | the backup keeps a replaced token | 1 case failed (`ASaveThatTakesTheToken_LeavesItInNoBackup`) |
+| YR21 | names are not cleaned | 2 cases failed (`ALongText_StaysInItsLimit_AndKeepsThePage`, `ANameWithLineBreaksOrHiddenCharacters_IsOneShortLine`) |
+| YR22 | a hidden character stays in a name | 1 case failed (`ANameWithLineBreaksOrHiddenCharacters_IsOneShortLine`) |
+| YR23 | an Export says nothing of OpenClaw.yaml | 1 case failed (`AnExport_SaysThatOpenClawsSettingsAreNotInIt_AsSettingsAndAsASearch`) |
+| YR24 | a wake event's text has the campground's name | 2 cases failed (`ALongText_StaysInItsLimit_AndKeepsThePage`, `TheWakeText_HasNoNameFromRecreationGov`) |
+| YR25 | the agent text has no limit | 1 case failed (`ALongText_StaysInItsLimit_AndKeepsThePage`) |
+| YR26 | a missing token is not known before the start | 1 case failed (`AMissingToken_IsKnownBeforeAStart_UnlessItsVariableIsSet`) |
+| YR27 | a refused message counts as a provider that fails | 4 cases failed (`ARefusedMessage_HoldsBackItsSearchAlone`, `EveryOtherStatus_IsAFailureOfItsKind_EvenWithAnAnswerThatSaysOk`) |
+| YR28 | every test has the same key | 1 case failed (`ATest_IsOneAcceptedRequest_OnOrOff_WithANewKeyEachTime_AndSaysWhatItCantKnow`) |
+| YR29 | http to the gateway is not warned about | 1 case failed (`EachValue_IsJudgedByItsOwnRule`) |
+| YR30 | a path .NET would send differently is accepted | 5 cases failed (`AHooksPath_IsAPathThatIsSentAsItIsWritten`) |
+
+The first run did not see YR06 and YR17. Each got a test of its own, `AnOpeningFoundRightAfterADelivery_IsAnotherDelivery` and `TheToken_IsASecretOfTheRun_AndForgottenWithIt`, and both are seen with them.
+
+**The validation** [V]:
+- **Builds** (the SDK 11.0.101, `Campertron.sln`, not incremental): Debug and Release, each 0 errors and 43 warnings, as before.
+- **Suites** (Debug, each part inside `.github/test-network/run-contained.sh` with a data folder of its own, 0 packets beyond loopback): `CampertronUnitTests` 7,175 passed and 44 skipped of 7,219, `CampertronGUITests` 978 of 978, `CampertronWebTests` 1,075 passed and 6 skipped of 1,081.
+- **Policies:** the documentation policy's 118 tests, `check-docs.sh` 0 errors and 241 warnings, the release policy's 1,045 cases; no vulnerable package in the seven projects.
+
+**The size:** the always-loaded core went from 99,982 to 101,434 characters, 38,566 below its limit.
+
+**What was not done and is owed** [V]: the CI of this pull request's last head and its merge, to the next record. In all of this work no OpenClaw gateway was called: the tests used a recording handler, recorded sends, stand-ins on loopback and a test clock, on Linux x64. Whether a real gateway accepts both requests, and whether its agent then tells its user, is the maintainer's test, in both modes, before PR 5 builds the forms on it.
+The Windows CI job does not run the three new classes: its list is in the workflow, which this approval does not cover.
+
+**Regression checks for later changes:** after a change of OpenClaw's request, texts, settings or token, of the delivery ID, the guarded connection or the rule for a taken name, run the classes ER-56 names, then YR01 to YR30.
+
+**The text moved out of the core** (8 blocks, each unchanged, its lines as they stood at `8b3cf37`; the SHA-256 is of the text with its last line break):
+- **The top: Last verified; `../../current-state.md`** (line 5; 241 bytes, SHA-256 `d08e9c043ee8ba56ebeb7453556154ad34dfd3b3a8251645611bc6d21a453539`):
+  > Last verified: 2027-01-01 UTC (after `v0.7.2`'s PR 2, a failed send and a block that never stop the monitoring, §IO; earlier ones: §IN back to §DE; former text: §IO). Update this file in the same pull request as any change it describes.
+
+- **Repository: `master`; `../../current-state.md`** (line 9; 405 bytes, SHA-256 `0513405a21b7aa9fdeb69e90b24fd35b30b87d781bdd1049a43834d7c5de3c2b`):
+  > - `master` is `v0.7.1`'s source commit `5594ee5` (tree `4edda0e8…`; PR #285's merge) plus its publication's records (§IJ), the README's publication-time edits (§IK), the site's update (§IL), its deployment's record with `v0.7.1`'s closeout (§IM), `v0.7.2`'s decisions and plan (§IN), and its first product change, a failed send and a block that never stop the monitoring (§IO). Former text: §IO.
+
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 384 bytes, SHA-256 `d14970dcb95bd71f3ac814afd518b711006cf6bebd89d5707555d19f31fce2a8`):
+  > - The .NET validation baseline since §IO: 9,160 tests (7,101 unit, 978 GUI, 1,081 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,045 release-policy cases and 118 documentation-policy tests (in CI 117 and one skipped). Former text: §IO.
+
+- **§Changes on `master` since `v0.7.1`: the merges; `../../current-state.md`** (line 35; 182 bytes, SHA-256 `e2aaa0faac123507bd86fa1fe914160cbbccdc2c121a26d97d893a9ad6e26e0d`):
+  > PR #290's merge and its post-merge CI #669, a success, are recorded in §IO; PR #291's merge, which changes no site file, is owed to the next record. The earlier ones: §GF to §IN.
+
+- **Roadmap position: `v0.7.2`, authorized now, not authorized and what is next; `../../current-state.md`** (lines 78 to 81; 2,470 bytes, SHA-256 `eb172b92ad4f80b80a6c6efbf3431ea0c4a9f2804a96e4fba8936dc7e34ffb4b`):
+  > - **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is in work** (D211, D212, 2027-01-01; `v0.7.2-plan.md`): two new providers beside email, ntfy and Pushover, after a change for every provider, a failed send never stops the monitoring, and a provider whose settings can't be used still refuses the start. A block by recreation.gov means a wait of 15 minutes instead of the end. Seven pull requests in order, each with its own approval. PR 1 (PR #290, §IN) is the decisions, the plan and the records, merged; PR 2 (PR #291, §IO) is the change for every provider, in the library, every host, `CLAUDE.md` §Product rules, the rules and the guides. Neither new provider is implemented; PR 3 is OpenClaw in the library. Former text: §IO.
+  > - Authorized now (the maintainer's "yes" of 2027-01-01 to merging PR #290 and building PR 2): `v0.7.2`'s PR 2, its tests, its documents and its records (§IO), with PR #290's completion, and its pull request; then stop for the maintainer's review, before its merge.
+  >   Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 3 and every later one, a site change, another deployment or a deployment's recovery, a change of the examples or of the documentation policy's checks, a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, a change of published notes, of the published release or of its images, another candidate or version, any dependency change, any product code beyond PR 2's, any workflow or release-policy change, a manual Pages run, a DNS, Cloudflare or Pages setting, a change of the container, of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, installer work, any later version's work and an announcement. Former lines: §IN, then §IO.
+  > - Next: the maintainer's review of PR #291, with the plan's points to confirm; its merge is owed to the next record. `v0.7.1`'s ten gates are done and recorded (§IM). The maintainer's tests of #274 are not itemized, so no record says that a real Pushover account, the forms on Windows or two physical computers were used (§Open risks); the published notes say only what the automated tests did of them, and the maintainer's testing in the report's words (D210), and since §IK the README's limitation and since §IL the site's say it in the notes' words. macOS only by the release's own starts, no Mac needed.
+
+- **Roadmap boundaries: `v0.7.2`; `../../current-state.md`** (line 158; 294 bytes, SHA-256 `0e81db25b8dd09923137c1b8af22085037f92d48845f1e8c80bcccfb6c1ac4ea`):
+  >   `v0.7.2` Notifications to OpenClaw and to a generic webhook (D211, D212, 2027-01-01, §IN; `v0.7.2-plan.md`), and a monitoring no failed send stops: its scope locked by its plan. PR 1 (§IN) and PR 2, the change for every provider (§IO), alone are made; neither new provider is implemented.
+
+- **The router: `v0.7.2`'s row; `../../README.md`, the router** (line 44; 531 bytes, SHA-256 `02f8575edfe3a6af21ba6f55ceb3aec1d722e03e61686026587984cac10051e0`):
+  > | `v0.7.2`, notifications to OpenClaw and to a generic webhook (D211, D212; PR 1, its decisions and plan; PR 2, a failed send and a block that never stop the monitoring): the approved decisions, the scope, what a failed send does, what OpenClaw accepts, its two modes, the webhook's request, the two settings files, the secrets, what counts as delivered, the interfaces, the transfer format's extension, the tests, the seven pull requests, the risks and the points to confirm; its evidence: records §IN, §IO | `v0.7.2-plan.md` |
+
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `8135522ec946c235eff63b66169fbecf8d07271c8ac73a5f51e70c2859c6398f`):
+  > - New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-56 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
