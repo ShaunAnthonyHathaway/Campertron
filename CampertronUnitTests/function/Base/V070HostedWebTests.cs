@@ -141,7 +141,7 @@ namespace CampertronUnitTests.function.Base
         public void ER54_IsTheHostedWebUisRule_IndexedInTheCore_AndER38NamesIt()
         {
             string Rules = Read("docs", "ai-context", "engineering-rules.md");
-            Assert.That(Rules, Does.Contain("ER-01 to ER-55 are permanent").And.Not.Contain("ER-56"));
+            Assert.That(Rules, Does.Contain("ER-01 to ER-56 are permanent").And.Not.Contain("ER-57"));
             string Er54 = Part(Rules, "ER-54 The hosted web UI", "### ");
             Assert.That(Rules, Does.Contain(Er54.TrimEnd() + "\n\n### ER-55 Pushover and `outputTo: Notifications`\n"), "since §HY ER-55 is the last rule; until then ER-54");
             foreach (string Lead in new[] { "**Where it listens.**", "**Its lifetime.**", "**Its words.**", "**The setup code.**", "**The monitoring.**", "**Its resources.**" })
@@ -161,7 +161,7 @@ namespace CampertronUnitTests.function.Base
             // (as PR B wrote it; since §HI the line goes on with D197's desktop host, and §HI keeps the line it replaced)
             Assert.That(PublicationTests.MovedHI("Invariant index: ER-54"), Is.EqualTo("- ER-54 The hosted web UI (D196): only through `WebInterfaceHost`; loopback unless one address is named, never `Web.yaml`'s; no console lifetime; the setup code only to its callback; the monitoring borrowed, never started or stopped by it; one start at a time, nothing left listening."));
             Assert.That(Claude[At], Does.StartWith("- ER-54 The hosted web UI (D196): only through `WebInterfaceHost`; loopback unless one address is named, never `Web.yaml`'s; no console lifetime; the setup code only to its callback; the monitoring borrowed, never started or stopped by it; one start at a time, nothing left listening;"));
-            Assert.That(DocumentationTests.Router(), Does.Contain("| Rules for changing each area, and the checks to run afterwards | `engineering-rules.md` (ER-01 to ER-55) |")
+            Assert.That(DocumentationTests.Router(), Does.Contain("| Rules for changing each area, and the checks to run afterwards | `engineering-rules.md` (ER-01 to ER-56) |")
                 .And.Contain("| ER-38, ER-54, ER-13, ER-17, ER-18; business-rules-settings §31,"));
         }
 
@@ -257,8 +257,8 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("the scope, the risks; its readiness, the notes' draft and the candidate plan (§HM); candidate #253, accepted (D200, §HN); its curated notes (D201, §HO); its pre-tag dry run, its tag and its publication (§HQ); its evidence: records §HG to §HQ (PR B to PR F: D196 to D199)")
                 .And.Contain("§Product rules; ER-54; then each area's route (web mode, GUI work, the monitoring) | records §HG to §HQ")
                 .And.Contain("§EL (D140, TD-71: the handler's one identity); decisions D79 to D86, D92, D140, D196;")
-                .And.Contain("New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared")
-                .And.Contain("engineering rules ER-56 (add its line"));
+                .And.Contain("New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared")
+                .And.Contain("engineering rules ER-57 (add its line"));
             // (the two rows as PR B wrote them; since §HI they name §HI and D197 too, and §HI keeps the rows they replaced)
             Assert.That(PublicationTests.MovedHI("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG, §HH (PR B, D196) | `v0.7.0-plan.md` |"));
             // (the two rows as they were from §HJ until §HK, which named its records as one range)
@@ -266,10 +266,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(PublicationTests.MovedHK("The router's route: `v0.7.0`"), Does.Contain("§Product rules; ER-54; then each area's route (web mode, GUI work, the monitoring) | records §HG to §HJ"));
             Assert.That(PublicationTests.MovedHI("The router's route: `v0.7.0`"), Does.Contain("| records §HG, §HH; decisions D62, D76, D81, D83, D115, D144, D195, D196;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56;")
-                .And.Contain("| D1 to D212, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
+            Assert.That(History, Does.Contain("§BA to §IP in `validation/`").And.Contain("A new record takes the next free label: §IQ, §IR and so on; D213; R9; TD-101; #69; ER-57;")
+                .And.Contain("| D1 to D212, R1 to R8 |").And.Contain("| ER-01 to ER-56 |")
                 .And.Contain("§HH (PR #257's completion, and `v0.7.0`'s PR B, the hosted web infrastructure, D196, 2026-12-13) follows §HG; the file stays under its size recommendation; new label: ER-54."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IP or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IQ or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
         }

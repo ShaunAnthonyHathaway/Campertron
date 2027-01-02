@@ -387,8 +387,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IP in `validation/`").And.Contain("A new record takes the next free label: §IQ, §IR and so on; D213; R9; TD-101; #69; ER-57; business rule §57."));
             string[] Routes = Context("task-routing.md").Split('\n');
             // (until §IJ also "PR #278's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (TD-97)"));

@@ -157,7 +157,7 @@ namespace CampertronUnitTests.function.Base
         public void ER54_HasTheLocalNetwork_AndItsIndexLine_AndThePurposeSaysIt()
         {
             string Rules = Read("docs", "ai-context", "engineering-rules.md");
-            Assert.That(Rules, Does.Contain("ER-01 to ER-55 are permanent").And.Not.Contain("ER-56"));
+            Assert.That(Rules, Does.Contain("ER-01 to ER-56 are permanent").And.Not.Contain("ER-57"));
             string Er54 = Part(Rules, "ER-54 The hosted web UI", "### ");
             Assert.That(Er54, Does.Contain("\n  **The local network** (D198, `v0.7.0`'s PR D; business-rules-gui §52; record §HJ). The card offers This computer only, the default and every start's beginning,")
                 .And.Contain("never Beam's: ER-49 stays Beam's").And.Contain("nothing of it is saved anywhere, and `networkListening` never decides it")
@@ -282,17 +282,17 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D212 and R1 to R8;")
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
                 .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201;")
-                .And.Contain("New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared")
-                .And.Contain("engineering rules ER-56 (add its line").And.Contain("- A new business-rule section takes the next global number, §56,"));
+                .And.Contain("New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared")
+                .And.Contain("engineering rules ER-57 (add its line").And.Contain("- A new business-rule section takes the next global number, §57,"));
             // (the two rows as they were from §HJ until §HK, which named §HK and D199 in them)
             Assert.That(PublicationTests.MovedHK("The router's authority map: `v0.7.0`"), Does.Contain("its evidence: records §HG, §HH (PR B, D196), §HI (PR C, D197), §HJ (PR D, D198) | `v0.7.0-plan.md` |"));
             Assert.That(PublicationTests.MovedHK("The router's route: `v0.7.0`"), Does.Contain("| records §HG to §HJ; decisions D62, D76, D81, D83, D115, D144, D195 to D198;"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IO in `validation/`").And.Contain("`business-rules.md` §1 to §55; decisions D1 to D212 and")
-                .And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56.")
-                .And.Contain("| D1 to D212, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
+            Assert.That(History, Does.Contain("§BA to §IP in `validation/`").And.Contain("`business-rules.md` §1 to §56; decisions D1 to D212 and")
+                .And.Contain("A new record takes the next free label: §IQ, §IR and so on; D213; R9; TD-101; #69; ER-57; business rule §57.")
+                .And.Contain("| D1 to D212, R1 to R8 |").And.Contain("| ER-01 to ER-56 |")
                 .And.Contain("§HJ (PR #259's completion, and `v0.7.0`'s PR D, the local network's choice, D198, 2026-12-14) follows §HI in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IP or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IQ or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
         }
