@@ -136,6 +136,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Text, Does.Contain("\"I'm not doing that, build settings first\""));
             }
+            Assert.That(Decision("D213"), Does.Contain("\"I said that backwards\"").And.Contain("ntfy and Pushover are unchanged: whether they change is the maintainer's choice."));
             Assert.That(Decision("D213"), Does.Contain("**Proposed with it, not decided:** the webhook's pull request, now PR 5, brings its own settings too").And.Contain("It starts only with its own approval."));
             Assert.That(Context("decisions.md"), Does.Contain("\n| D213 | OpenClaw's settings before the webhook").And.Contain("[D213](history/decision-log-d181.md#d213) |").And.Contain("D213 (the order) |"));
             string Section = Part(Plan(), "The pull requests, in order");
@@ -170,7 +171,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Decisions = Part(Plan(), "The approved decisions (D211 to D213)");
             List<string> Items = Regex.Matches(Decisions, @"(?m)^\d+\. [^\n]*").Select(M => M.Value).ToList();
-            Assert.That(Items, Has.Count.EqualTo(16).And.All.Contain(" [D]"));
+            Assert.That(Items, Has.Count.EqualTo(17).And.All.Contain(" [D]"));
             Assert.That(Decisions, Does.Contain("two new providers in `v0.7.2`, OpenClaw and a generic webhook.").And.Contain("The agent run is the default.").And.Contain("Campertron has no setting for a chat channel or a recipient.")
                 .And.Contain("a notification counts as delivered once OpenClaw accepts it.").And.Contain("any 2xx counts as delivered for it."));
             Assert.That(Part(Plan(), "The generic webhook and `Webhook.yaml`"), Does.StartWith("\nThe fixed body, any 2xx and the token in the file are [D] (decision 12), the status alone too (13); everything else here is [P].\n"));
@@ -292,8 +293,8 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Whole, Does.Not.Match(@"TODO|TBD|XXX|@[A-Z]+@|\(to fill\)|pending|/home/|[\w.]+@[\w-]+\.[a-z]{2,}|\b\d{1,3}(\.\d{1,3}){3}\b"));
             Assert.That(Found(Regex.Replace(Text, @"(?m)^\| YS\d\d \|.*$", string.Empty)), Is.Empty, "§IQ, but for the defects its controls name");
-            Assert.That(Regex.Matches(Text, @"(?m)^\| YS\d\d \|").Count, Is.EqualTo(14));
-            Assert.That(Context("history/README.md"), Does.Contain("the negative controls YS01 to YS14 | `validation/in_v0.7.2.md` |"));
+            Assert.That(Regex.Matches(Text, @"(?m)^\| YS\d\d \|").Count, Is.EqualTo(16));
+            Assert.That(Context("history/README.md"), Does.Contain("the negative controls YS01 to YS16 | `validation/in_v0.7.2.md` |"));
         }
 
         [Test]
