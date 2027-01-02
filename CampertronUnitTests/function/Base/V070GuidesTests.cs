@@ -271,7 +271,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Debt, Does.Contain("| TD-91 | The desktop GUI's Web interface card centers its **Address of this computer** list under its left-aligned label:")
                 .And.Contain("| open | approval | no | the maintainer's approval of the correction, before `v0.7.0`'s candidate or later | §HL | [TD-91](#td-91) |")
                 .And.Contain("\n## Found by `v0.7.0`'s PR F (2026-12-14, §HL)\n\n### TD-91\n")
-                .And.Contain("This file is the current authority for the technical debt TD-01 to TD-101:"));
+                .And.Contain("This file is the current authority for the technical debt TD-01 to TD-102:"));
             // the record stays true while the XAML is as it says: when it is corrected, this test and TD-91 change together
             string Xaml = Read("CampertronGUI", "Views", "WebInterfaceView.axaml");
             Assert.That(Regex.IsMatch(Xaml, @"<ComboBox Name=""WebInterfaceAddressBox""[^>]*HorizontalAlignment=""Stretch"" MaxWidth=""560"""), Is.True);
@@ -334,16 +334,16 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D214 and R1 to R8;")
-                .And.Contain("`technical-debt.md` (TD-01 to TD-101;")
+                .And.Contain("`technical-debt.md` (TD-01 to TD-102;")
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`;")
                 .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201; ER-06, ER-28, ER-36,")
-                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
+                .And.Contain("New records take the next free label: decisions D215, technical debt TD-103, open questions #69, validation records §IV, §IW and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IT in `validation/`").And.Contain("TD-01 to TD-101;")
-                .And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60.")
-                .And.Contain("| TD-01 to TD-101 |")
+            Assert.That(History, Does.Contain("§BA to §IU in `validation/`").And.Contain("TD-01 to TD-102;")
+                .And.Contain("A new record takes the next free label: §IV, §IW and so on; D215; R9; TD-103; #69; ER-58; business rule §60.")
+                .And.Contain("| TD-01 to TD-102 |")
                 .And.Contain("§HL (PR #261's completion, and `v0.7.0`'s PR F, the user guides and the Web interface card's screenshot, 2026-12-14) follows §HK in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IU or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IV or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D215 |"), "no new decision: PR F changes no behavior");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HL"), "PR F adds nothing to CLAUDE.md");
