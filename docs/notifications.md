@@ -264,7 +264,7 @@ One `POST` with a JSON object for each search with new openings, always with the
 ```
 
 - `event` is `openings`, or `test` for a test notification, whose `campsites` is empty and whose `search` is `null`.
-- `id` is the same when Campertron tries the same notification again, and another for the next one: a receiver can drop a repeat by it.
+- `id` is the same when Campertron tries the same notification again, and another for the next one: a receiver can drop a repeat by it. When the openings have changed before the next try, it is another notification with another `id`.
 - `link` is the campground's page, or `null`. `campsites` lists every open campsite, each with its open nights and the page that books it; `message` can leave some out when there are too many.
 - A later version may add a field. It won't change what these mean.
 

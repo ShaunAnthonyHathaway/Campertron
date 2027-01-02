@@ -165,7 +165,7 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 
 - The web UI speaks HTTP only, has one password and is meant for one household on a trusted network ([Security and privacy](security.md)).
 - The desktop app's web interface runs only while the app is open. On the local network anyone who can reach the address you choose can open its sign-in page, and Campertron never changes a firewall.
-- `Email.yaml` can hold the SMTP password `Pushover.yaml` your Pushover credentials, `OpenClaw.yaml` and `Webhook.yaml` a token, and `Webhook.yaml` the webhook's address in plain text, and the container guide's simplest folder permissions let every user of the computer read the settings folder. Prefer files for secrets and narrower permissions.
+- `Email.yaml` can hold the SMTP password, `Pushover.yaml` your Pushover credentials, `OpenClaw.yaml` and `Webhook.yaml` a token, and `Webhook.yaml` the webhook's address in plain text, and the container guide's simplest folder permissions let every user of the computer read the settings folder. Prefer files for secrets and narrower permissions.
 - A pairing code or a booking link you copy stays on the clipboard until something replaces it.
 - Deleting or replacing a file doesn't securely erase it from the disk.
 
