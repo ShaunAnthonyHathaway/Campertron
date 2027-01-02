@@ -109,6 +109,7 @@ Keep the Beam port on your trusted home network, and never forward it from your 
 ## Stopping and restarting
 
 - `docker stop` ends the container in order: the Monitoring stops, a check that is sending finishes its notifications first, and an import that is applying finishes.
+- A notification that can't be sent doesn't stop the container: it keeps running and looks healthy, and only its log says what failed ([Notifications](notifications.md#where-the-monitoring-runs)).
 - With `restart: on-failure`, a Monitoring that stopped because of a problem (exit code 1) is started again. A problem that needs your attention, such as no enabled search, repeats until it is fixed; `on-failure:3` stops trying after three times.
 - When the container starts again, every web session ends, and a web UI container starts its Monitoring again by itself.
 

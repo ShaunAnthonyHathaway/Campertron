@@ -21,7 +21,7 @@ namespace CampertronLibrary.function.Interactive.Monitoring
         public const string Intro = "The monitoring checks the Enabled (autoRun) search files every minute and notifies new openings by email, ntfy or Pushover, as outputTo "
             + "in General.yaml says (Email, Ntfy or Notifications), exactly as CampertronConsole --monitor does: openings it notified are recorded in Camp.History and "
             + "notified again only after a check has seen them unavailable. It starts only when you choose Start, and it belongs to this interactive console, "
-            + "not to this menu: it goes on while you use the other menus, until it is stopped, a check fails or the console ends. It never starts by itself, "
+            + "not to this menu: it goes on while you use the other menus, until it is stopped, an unexpected problem ends it or the console ends. A notification that can't be sent does not stop it: it is tried again. It never starts by itself, "
             + "and a later start of the console does not start it again.";
         public const string ShowLatest = "Show the latest status";
         public const string ShowLastCheck = "The last check's new openings";
@@ -95,8 +95,7 @@ namespace CampertronLibrary.function.Interactive.Monitoring
             RefusedFileFix = "Fix it in Settings, Notifications or Searches, then select Start.",
             InvalidYamlFix = "Fix it in Settings, Notifications or Searches, or in a text editor, then select Start.",
             UnreadableFileFix = "Check it in Settings, Notifications or Searches, then select Start.",
-            BlockedFix = "Start is available again after five minutes; until then Results waits too.",
-            NotificationFix = "The monitoring does not start again by itself: fix the problem (Notifications sends a test email and a test notification), then select Start.",
+            NotificationFix = "If its settings need a change, correct them (Notifications sends a test email and a test notification), then select Restart, or Start once the monitoring has stopped: it reads them only when it starts.",
             NotStartedWithHost = "the last start did not start it.",
             UnavailableShuttingDown = "Start, Stop and Restart are unavailable: the interactive console is ending.",
             ShuttingDownText = "Nothing was done: the interactive console is ending.",

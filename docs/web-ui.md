@@ -78,11 +78,11 @@ The web UI never shows a path of the computer it runs on.
 
 ### The Monitoring page
 
-The Monitoring belongs to the web UI, not to your browser: it goes on when you sign out or close the page, and every signed-in browser sees and controls the same one. The page shows whether it runs, why it didn't start or why it stopped, when it started, which notifications it sends, how many searches it checks, the last and the next check, a note when the search files changed since it started, and the last check's new openings with their booking links.
+The Monitoring belongs to the web UI, not to your browser: it goes on when you sign out or close the page, and every signed-in browser sees and controls the same one. The page shows whether it runs, why it didn't start or why it stopped, when it started, which notifications it sends, how many searches it checks, the last and the next check, what couldn't be sent, a note when the search files changed since it started, and the last check's new openings with their booking links.
 
 - **Start** reads the settings and the search files and starts the Monitoring. **Stop** ends it until you start it again or web mode starts again: a check that is searching ends at its next step and sends nothing; a check that is sending finishes and records its notifications first. **Restart** is **Stop** and then **Start**, to read changed settings or searches.
 - Nothing pauses or restarts it by itself, except a refresh of the campground data in the web UI, which pauses it and starts it again afterwards.
-- When a notification can't be sent, the Monitoring stops and the page shows why; fix the problem, then choose **Start**. When recreation.gov limits the requests, **Start** and **Restart** wait five minutes.
+- When a notification can't be sent, the Monitoring goes on and tries again; the page shows what failed, since when and the next try. When recreation.gov limits the requests, the Monitoring waits 15 minutes and then checks again; **Restart** and the searches on **Results** wait too.
 - When web mode stops, the Monitoring stops too.
 
 When the desktop app runs the web UI, this page shows and controls the desktop app's own Monitoring, the one on its **Monitoring** tab: starting or stopping the web UI doesn't start or stop it, and it stops when you close the desktop app. After a refresh of the campground data in that web UI, close the desktop app and open it again to use the new data.

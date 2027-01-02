@@ -7,6 +7,9 @@ public class ConsoleConfig
     {
         public String? Name { get; set; }
         public List<ConsoleConfigValue>? Values { get; set; }
+        // the loaded search a monitoring's check made it for: what tells two searches of one name apart between two checks
+        // (v0.7.2's PR 2); null anywhere else
+        internal CampertronConfig? Source { get; set; }
     }
     public class ConsoleConfigValue
     {

@@ -423,7 +423,8 @@ namespace CampertronUnitTests.function.Base
             EmailConfig Broken = Yaml.LoadSettingsText<EmailConfig>(EmailText("smtpPasswordFile: " + Quoted(Path.Join(SecretsPath, "missing"))));
             SmtpPasswordException Thrown = Assert.Throws<SmtpPasswordException>(() => CampsiteConfig.SmtpCredential(Broken))!;
             List<string> Described = ConsoleUi.DescribeFailure(new AggregateException(Thrown), Broken);
-            Assert.That(Described, Is.EqualTo(SmtpPassword.Describe(SmtpPasswordResult.Failed(SmtpPasswordSource.File, SmtpPasswordProblem.FileMissing))));
+            Assert.That(Described, Is.EqualTo(SmtpPassword.Describe(SmtpPasswordResult.Failed(SmtpPasswordSource.File, SmtpPasswordProblem.FileMissing))
+                .Select((L, i) => i == 0 ? "the email could not be sent: " + L : L)));
             AssertNoSecretShown(string.Join("\n", Described));
         }
 
@@ -447,7 +448,7 @@ namespace CampertronUnitTests.function.Base
             List<string> Lines_ = ConsoleUi.DescribeFailure(Failure, Email);
 
             Assert.That(Lines_, Has.Count.EqualTo(2));
-            Assert.That(Lines_[0], Does.StartWith("the email could not be sent: Failure sending mail: auth [hidden] / [hidden] refused."));
+            Assert.That(Lines_[0], Is.EqualTo("the email could not be sent: the network failed while sending."), "fixed words, never the server's (D212)");
             Assert.That(Lines_[1], Is.EqualTo(Hint));
             Assert.That(ConsoleUi.ReportFailure(new InvalidOperationException("unexpected " + Password), Email), Is.EqualTo(1));
             Assert.That(Err.ToString(), Does.Contain("unexpected [hidden]"));

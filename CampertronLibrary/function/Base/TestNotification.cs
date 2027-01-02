@@ -225,7 +225,7 @@ namespace CampertronLibrary.function.Base
                     //the monitoring's words for the failure; the user stays where the test was sent, so after a server's error
                     //they send it again there, never a restart policy (no program ended: PT1)
                     List<string> Lines = NtfyPublisher.Describe(Failure.Failure, Failure.Status, Failure.TimeoutSeconds, Failure.ExceptionType,
-                        EndsTheProcess: false, Again: "select " + NtfyAction + " again");
+                        Again: "select " + NtfyAction + " again");
                     return Failed("the test notification could not be sent: " + Lines[0].Substring(Lines[0].IndexOf(": ", StringComparison.Ordinal) + 2), Lines.Skip(1).ToArray());
                 }
                 catch (NtfyTokenException Failure)
@@ -302,7 +302,7 @@ namespace CampertronLibrary.function.Base
                 catch (PushoverException Failure)
                 {
                     List<string> Lines = PushoverPublisher.Describe(Failure.Failure, Failure.Status, Failure.TimeoutSeconds, Failure.ExceptionType,
-                        EndsTheProcess: false, Again: "select " + NtfyAction + " again");
+                        Again: "select " + NtfyAction + " again");
                     return Failed("the test notification could not be sent: " + Lines[0].Substring(Lines[0].IndexOf(": ", StringComparison.Ordinal) + 2), Lines.Skip(1).ToArray());
                 }
                 return new TestNotificationResult(true, "Info: Pushover accepted the test notification at " + Now().ToString("HH:mm", CultureInfo.InvariantCulture)

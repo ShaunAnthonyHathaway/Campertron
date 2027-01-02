@@ -2,9 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace CampertronUnitTests.function.Base
 {
-    // v0.7.2's PR 1 (D211, D212, record §IN): its decisions, its plan and the roadmap, read as files of the repository. Two providers are
-    // planned, OpenClaw and a generic webhook, and nothing of them is implemented: no current document may say otherwise, and no product
-    // file names them. Read-only; nothing is run, fetched or written. What PR 2 and later ones implement ends the pins that say so here.
+    // v0.7.2's decisions, its plan and the roadmap (D211, D212, record §IN), and the documents of its PR 2 (§IO), read as files of the
+    // repository. Two providers are planned, OpenClaw and a generic webhook, and nothing of them is implemented: no current document may say
+    // otherwise, and no product file names them. Since PR 2 a failed send and a block never stop the monitoring, and the documents say so.
+    // Read-only; nothing is run, fetched or written. What PR 3 and later ones implement ends the pins that say so here.
     public class V072PlanTests
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
@@ -41,7 +42,7 @@ namespace CampertronUnitTests.function.Base
         {
             ("a planned provider works", Not + @"\b(OpenClaw|generic webhook|webhook notifications?)\b[^.\n]{0,20}\b(is|are|was|were|has been|have been) (now )?(implemented|supported|available|working|delivered|tested|released)\b"),
             ("v0.7.2 is made", Not + @"`?v?0\.7\.2`? (is|was|has been) (now )?(implemented|released|published|tagged|complete|completed|done)\b"),
-            ("the failed send's change is made", Not + @"\ba failed send (no longer|does not|doesn't) stops? the monitoring (now|since)\b"),
+            ("a failed send still ends the monitoring", Not + @"\b(a|one) (failed send|block) (ends|stops) (the|a|its) (monitoring|run)\b(?!')"),
             ("a real gateway was tried", Not + @"\b(real|live) (OpenClaw )?(gateway|receiver|webhook) (was|were|has been) (called|tested|tried|used|verified)\b"),
         };
 
@@ -50,18 +51,19 @@ namespace CampertronUnitTests.function.Base
         [TestCase("OpenClaw notifications are now supported.", "a planned provider works")]
         [TestCase("The generic webhook is implemented.", "a planned provider works")]
         [TestCase("`v0.7.2` is published.", "v0.7.2 is made")]
-        [TestCase("A failed send no longer stops the monitoring since PR 2.", "the failed send's change is made")]
+        [TestCase("In every host a failed send stops the monitoring.", "a failed send still ends the monitoring")]
         [TestCase("A real gateway was tested.", "a real gateway was tried")]
         public void TheRule_SeesWhatIsNotSo(string Sentence, string Expected) => Assert.That(Found(Sentence), Is.EqualTo(new[] { Expected }));
 
         [TestCase("OpenClaw and a generic webhook are not implemented.")]
-        [TestCase("Nothing of `v0.7.2` is implemented.")]
+        [TestCase("Neither new provider is implemented.")]
+        [TestCase("No failed send stops the monitoring.")]
         public void TheRule_LeavesWhatIsSo(string Sentence) => Assert.That(Found(Sentence), Is.Empty);
 
         [Test]
         public void NoCurrentDocument_SaysThatAPlannedProviderWorks_OrThatV072IsMade()
         {
-            foreach (string Name in new[] { "current-state.md", "README.md", "task-routing.md", "roadmap-plans.md", "decisions.md", "business-rules-settings.md", "v0.7.1-plan.md", "v0.7.2-plan.md", "build-and-test.md" })
+            foreach (string Name in new[] { "current-state.md", "README.md", "task-routing.md", "roadmap-plans.md", "decisions.md", "business-rules.md", "business-rules-settings.md", "business-rules-gui.md", "engineering-rules.md", "architecture.md", "feature-inventory.md", "v0.7.2-plan.md", "build-and-test.md" })
             {
                 Assert.That(Found(Context(Name)), Is.Empty, Name);
             }
@@ -99,7 +101,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void D212_IsInTheMaintainersWords_Indexed_AndTheCodesRuleStaysUntilPr2()
+        public void D212_IsInTheMaintainersWords_Indexed_AndTheProductRuleSaysIt()
         {
             foreach (string Words in new[] { "\"It 100% must not stop monitoring if it fails.\"", "\"all providers, a failed send should never stop monitoring\"", "\"keep refusing to start if a provider's settings are unusable\"", "\"1. yes 2. yes 3. yes 4. yes.\"",
                 "\"yes, update the PR and have fable review it again\"",
@@ -110,16 +112,19 @@ namespace CampertronUnitTests.function.Base
             }
             string Index = Context("decisions.md");
             Assert.That(Index, Does.Contain("\n| D212 | A failed send never stops the monitoring, for every provider").And.Contain("[D212](history/decision-log-d181.md#d212) |").And.Contain("D195 (M2's exception); D212 | `CLAUDE.md` §Product rules;"));
-            // the product rule describes the code, which PR 2 changes with it; until then the current state says both
-            Assert.That(Read("CLAUDE.md"), Does.Contain("a failed send is a visible error, the monitoring stops, and a failed delivery's openings are not recorded in `Camp.History`."));
-            Assert.That(Part(Current(), "Roadmap position"), Does.Contain("a failed send never stops the monitoring, and a provider whose settings can't be used still refuses the start.").And.Contain("until it is merged the code and `CLAUDE.md` §Product rules keep D76's rule."));
+            // the product rule describes the code, which PR 2 changed with it (§IO)
+            string Rule = Read("CLAUDE.md").Split('\n').Single(L => L.StartsWith("- The send-failure behavior is the maintainer's approved behavior", StringComparison.Ordinal));
+            Assert.That(Rule, Does.Contain("(D212, which replaced D76's stop)").And.Contain("never stops the monitoring, whichever provider fails; the provider is tried again after 1, 2 and 5 minutes, then every 15;")
+                .And.Contain("a failed delivery's openings are not recorded in `Camp.History`.").And.Contain("A provider whose settings can't be used still refuses the start."));
+            Assert.That(PublicationTests.MovedIO("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next"), Does.Contain("until it is merged the code and `CLAUDE.md` §Product rules keep D76's rule."), "from §IN until §IO");
+            Assert.That(Part(Current(), "Roadmap position"), Does.Contain("a failed send never stops the monitoring, and a provider whose settings can't be used still refuses the start."));
         }
 
         [Test]
         public void ThePlan_SaysWhatAFailedSendDoes_ForEveryProvider_AndLosesNoOpeningSilently()
         {
             string Failed = Part(Plan(), "What a failed send does (PR 2)");
-            Assert.That(Failed, Does.Contain("After PR 2, for every provider:").And.Contain("- **The monitoring goes on** [D].").And.Contain("a marker only once some provider delivered the search.")
+            Assert.That(Failed, Does.Contain("Since PR 2 (§IO; `NotificationDelivery`), for every provider:").And.Contain("- **The monitoring goes on** [D].").And.Contain("a marker only once some provider delivered the search.")
                 .And.Contain("runs only when no search that has an opening without a marker was left undelivered").And.Contain("for 1, 2 and 5 minutes, then for 15 each time").And.Contain("- **A retry sends only searches with an undelivered opening** [P]")
                 .And.Contain("- **A refused message is not a provider that fails** [P].").And.Contain("hourly while it lasts, and one line when it works again").And.Contain("keeps running and looks healthy"));
             Assert.That(Part(Plan(), "Scope"), Does.Not.Contain("of what a failed send does,"), "no longer outside the scope");
@@ -147,8 +152,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Decisions, Does.Contain("two new providers in `v0.7.2`, OpenClaw and a generic webhook.").And.Contain("The agent run is the default.").And.Contain("Campertron has no setting for a chat channel or a recipient.")
                 .And.Contain("a notification counts as delivered once OpenClaw accepts it.").And.Contain("any 2xx counts as delivered for it."));
             Assert.That(Part(Plan(), "The generic webhook and `Webhook.yaml`"), Does.StartWith("\nThe fixed body, any 2xx and the token in the file are [D] (decision 12), the status alone too (13); everything else here is [P].\n"));
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("Nothing of `v0.7.2` is implemented."));
-            Assert.That(Regex.Matches(Part(Plan(), "Points to confirm"), @"(?m)^(\d)\. ").Select(M => M.Groups[1].Value), Is.EqualTo(Enumerable.Range(1, 8).Select(I => I.ToString())));
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("Neither OpenClaw nor the webhook is implemented."));
+            Assert.That(Regex.Matches(Part(Plan(), "Points to confirm"), @"(?m)^(\d)\. ").Select(M => M.Groups[1].Value), Is.EqualTo(Enumerable.Range(1, 9).Select(I => I.ToString())));
         }
 
         [Test]
@@ -171,15 +176,53 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheCurrentState_AuthorizesPr1Alone_AndNoMergeBeforeTheReview()
+        public void TheCurrentState_AuthorizesPr2Alone_AndNoMergeBeforeTheReview()
         {
             string Position = Part(Current(), "Roadmap position");
-            Assert.That(Position, Does.Contain("- **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is next** (D211, 2027-01-01, §IN; `v0.7.2-plan.md`)").And.Contain("Nothing of it is implemented.")
-                .And.Contain("then stop for the maintainer's review, before its merge.").And.Contain("Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 2 and every later one,"));
+            Assert.That(Position, Does.Contain("- **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is in work** (D211, D212, 2027-01-01; `v0.7.2-plan.md`)").And.Contain("Neither new provider is implemented;")
+                .And.Contain("then stop for the maintainer's review, before its merge.").And.Contain("Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 3 and every later one, a site change,"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
-            Match Baseline = Regex.Match(Current(), @"- The \.NET validation baseline since §IN: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
+            string Until = PublicationTests.MovedIO("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next");
+            Assert.That(Until, Does.StartWith("- **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is next** (D211, 2027-01-01, §IN; `v0.7.2-plan.md`)").And.Contain("Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 2 and every later one,"), "from §IN until §IO");
+            Match Baseline = Regex.Match(Current(), @"- The \.NET validation baseline since §IO: ([\d,]+) tests \(([\d,]+) unit, ([\d,]+) GUI, ([\d,]+) web;");
             Assert.That(Baseline.Success, Is.True);
-            Assert.That(Context("test-coverage.md"), Does.Contain("`v0.7.2`'s PR 1 (§IN, with PR #289's completion; the branch `v0.7.2/pr-1-decisions-and-plan`) counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases"));
+            Assert.That(Context("test-coverage.md"), Does.Contain("`v0.7.2`'s PR 2 (§IO, with PR #290's completion; the branch `v0.7.2/pr-2-failed-send`) counted the same way: " + Baseline.Groups[2].Value + ", " + Baseline.Groups[3].Value + " and " + Baseline.Groups[4].Value + " cases"));
+        }
+
+        [Test]
+        public void TheRules_SayWhatAFailedSendAndABlockDo_AndTheGuidesSayFirstThatNothingStops()
+        {
+            string Settings = Context("business-rules-settings.md");
+            Assert.That(Settings, Does.Contain("- [V] **A send that fails** (D212,").And.Contain("it is left out for 1, 2 and 5 minutes, then for 15 each time").And.Contain("An unusable provider still refuses the start, an automatic one too. A container whose provider fails keeps running and looks healthy.")
+                .And.Contain("- [V] **A block by recreation.gov** (D212;").And.Contain("the next one starts 15 minutes later (`MonitoringService.BlockWait`)."));
+            string Rules = Context("engineering-rules.md");
+            Assert.That(Rules, Does.Contain("**Since D212 (`v0.7.2`'s PR 2) a failed send never ends the monitoring.**").And.Contain("a block never ends the monitoring, in any host"));
+            string Guide = Read("docs", "notifications.md");
+            Assert.That(Guide, Does.Contain("- **If a notification can't be sent, the Monitoring goes on.** So nothing stops to get your attention: a container whose email server or provider fails keeps running and looks healthy.")
+                .And.Contain("after 1, 2 and 5 minutes, then every 15 minutes").And.Contain("waits 15 minutes and checks again").And.Not.Contain("the Monitoring stops**"));
+            foreach (string Name in new[] { "troubleshooting.md", "docker.md", "web-ui.md", "console.md" })
+            {
+                Assert.That(Read("docs", Name), Does.Not.Match(@"notification can't be sent, the Monitoring stops|The Monitoring stops after that check"), Name);
+            }
+            // the README and the site describe the published version until the next one is
+            Assert.That(Read("README.md") + Read("site", "index.html"), Does.Not.Contain("looks healthy"));
+        }
+
+        [Test]
+        public void RecordIO_CompletesPr290_AndHoldsNoPlaceholderOrPrivateValue()
+        {
+            string Whole = PublicationTests.RecordIO();
+            string Text = Whole[..Whole.IndexOf("**The text moved out of the core**", StringComparison.Ordinal)];
+            foreach (string Fact in new[] { "on 2027-01-01 at 22:00:47 UTC as `7ce47b18d87b60958f88f6535ae9a99c6d20c26e` (parents `e8d60a2` and `6dde5bf`, tree `e645f82f11f06354a99047f2eca780120f0d8e22`, the tested head's)", "`6dde5bf1dc005917ae32891a2cb2c7051d8b8149`", "CI #668 (53203420504)", "CI #669 (53206124753,",
+                "no real block by recreation.gov was met" })
+            {
+                Assert.That(Text, Does.Contain(Fact), Fact);
+            }
+            Assert.That(Whole, Does.Not.Match(@"TODO|TBD|XXX|@[A-Z]+@|\(to fill\)|pending|/home/|[\w.]+@[\w-]+\.[a-z]{2,}|\b\d{1,3}(\.\d{1,3}){3}\b"));
+            Assert.That(Found(Regex.Replace(Text, @"(?m)^\| YQ\d\d \|.*$", string.Empty)), Is.Empty, "§IO, but for the defects its controls name");
+            int Controls = Regex.Matches(Text, @"(?m)^\| YQ\d\d \|").Count;
+            Assert.That(Controls, Is.EqualTo(19));
+            Assert.That(Context("history/README.md"), Does.Contain("the negative controls YQ01 to YQ19 | `validation/in_v0.7.2.md` |"));
         }
 
         [Test]
@@ -198,17 +241,19 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheLabelsAndTheCore_NameRecordIN_AndTheMovedBlocksAreVerified()
+        public void TheLabelsAndTheCore_NameTheRecords_AndTheMovedBlocksAreVerified()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IO, §IP and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: record §IN | `v0.7.2-plan.md` |"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §IN, §IO | `v0.7.2-plan.md` |"));
             Assert.That(Context("history/README.md"), Does.Contain("| §IN and after it | `validation/in_v0.7.2.md` (§Validation record index) |").And.Contain("§IH to §IM stay there. Two new labels, D211 and D212;"));
             Assert.That(Context("task-routing.md"), Does.Contain("\n| `v0.7.2`: notifications to OpenClaw and to a generic webhook (D211, D212; its seven pull requests) | `v0.7.2-plan.md` (complete);"));
-            Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IN"), "the instructions gain nothing from this record");
+            Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IN").And.Not.Contain("§IO"), "the instructions name no record of this version");
             string[] Core = { Read("CLAUDE.md"), Context("README.md"), Current() };
             int Total = Core.Sum(T => T.Length);
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(Core.Concat(new[] { Plan() }).SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(Record(), Does.Contain(Invariant(Total) + " after it: " + Invariant(140_000 - Total) + " below the limit of 140,000, " + Invariant(126_000 - Total) + " below the records' own 126,000."));
+            Assert.That(PublicationTests.RecordIO(), Does.Contain(" to " + Invariant(Total) + " characters, " + Invariant(140_000 - Total) + " below its limit."));
+            Assert.That(PublicationTests.VerifiedMovedBlocks(PublicationTests.RecordIO()), Is.EqualTo(9), "§IO holds seven blocks of the current state and two of the router");
+            Assert.That(PublicationTests.MovedIO("The router's maintenance: the next labels"), Does.Contain("decisions D213,").And.Contain("validation records §IO, §IP and so on"));
             Assert.That(PublicationTests.VerifiedMovedBlocks(Record()), Is.EqualTo(8), "§IN holds six blocks of the current state and two of the router");
             Assert.That(PublicationTests.MovedIN("The router's maintenance: the next labels"), Does.Contain("decisions D211,").And.Contain("validation records §IN, §IO and so on"));
         }

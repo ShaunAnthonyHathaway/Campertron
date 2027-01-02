@@ -23,6 +23,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         private IReadOnlyList<NotificationSender> Original = null!;
         private readonly ConcurrentQueue<string> Rang = new();
         private Action<string> Ring = Name => { };
+        private Func<string, bool> Compose = Name => true;
         private Action Settings_ = () => { };
         private List<string>? Secret;
         private int Dropped;
@@ -33,6 +34,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Original = Notifications.Senders;
             Rang.Clear();
             Ring = Name => { };
+            Compose = Name => true;
             Settings_ = () => { };
             Secret = null;
             Dropped = 0;
@@ -63,7 +65,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             KnownSecrets = Config => new[] { BellSecret },
             DropSecrets = Config => Interlocked.Increment(ref Dropped),
             Notifies = Search => ConsoleResults.Openings(Search) > 0,
-            Prepare = (Config, Search, Now) => ConsoleResults.Openings(Search) == 0 ? null : () =>
+            Prepare = (Config, Search, Now) => Compose(ConsoleResults.SearchName(Search)) && ConsoleResults.Openings(Search) == 0 ? null : () =>
             {
                 string Name = ConsoleResults.SearchName(Search);
                 Rang.Enqueue(Name);
@@ -71,7 +73,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 return (Name, ConsoleResults.Openings(Search));
             },
             SentEvent = BellRang,
-            SentText = (Name, Openings) => "Bell rang: " + Name + " (" + Openings + ")"
+            SentText = (Name, Openings) => "Bell rang: " + Name + " (" + Openings + ")",
+            RefusesMessage = Error => Error is FormatException
         };
 
         private void WithTheBell() => Notifications.Senders = Original.Append(TheBell()).ToList();
@@ -147,6 +150,27 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         }
 
         // ---- a provider more ----
+
+        // a message that can't be composed, or that is refused, is its search's alone: the provider goes on with the other one
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AMessageThatCantBeComposed_OrIsRefused_HoldsBackItsSearchAlone(bool Composing)
+        {
+            WithTheBell();
+            TwoSearches();
+            if (Composing) { Compose = Name => Name == First ? throw new InvalidOperationException("odd " + BellSecret) : true; }
+            else { Ring = Name => { if (Name == First) { throw new FormatException("odd " + BellSecret); } }; }
+            Recorder Run = NewService(PassWaits: 1, Clock: new FakeClock());
+            Assert.That(Run.Service.Start(Settings(OutputType.Notifications)).Started, Is.True);
+            Run.AwaitWaits(2);
+
+            MonitoringSendProblem Problem = Run.Service.GetStatus().SendProblems.Single();
+            Assert.That((Problem.Provider, Problem.Search), Is.EqualTo((Bell, First)));
+            Assert.That(Rang, Is.EqualTo(Composing ? new[] { Second } : new[] { First, Second, First }), "the good one went out at once, and only once");
+            Assert.That((MarkersOf(Campground), MarkersOf(OtherCampground) > 0), Is.EqualTo((0, true)));
+            Assert.That(Run.Of(MonitoringEventKind.Warning).Single().Text, Does.StartWith("\"" + First + "\": the bell could not be sent: ").And.Not.Contain(BellSecret));
+            Run.Service.Stop();
+        }
 
         [Test]
         public void AThirdProvider_HasItsTurnLast_AndIsAnnouncedCountedAndRecorded_ByTheListAlone()
@@ -227,11 +251,13 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             try
             {
                 Controller.Act(MonitoringControlAction.Start, Controller.View().Token);
-                Assert.That(SpinWait.SpinUntil(() => Controller.View().LastEnd != null, Long), Is.True);
+                Assert.That(SpinWait.SpinUntil(() => Controller.View().Status.State == MonitoringState.Waiting, Long), Is.True);
                 MonitoringControlView View = Controller.View();
                 Assert.That((View.LastCheck!.EmailsSent, View.LastCheck.NtfySent, View.LastCheck.Sent[Bell]), Is.EqualTo((2, 2, 1)));
-                Assert.That(View.LastEnd!.Failed, Is.True);
-                Assert.That(string.Join("\n", View.LastEnd.Lines), Does.Not.Contain(BellSecret));
+                IReadOnlyList<string> Lines = MonitoringWording.SendProblemLines(View, CampertronLibrary.function.Interactive.Monitoring.InteractiveMonitoringWording.Host);
+                Assert.That(Lines[0], Does.StartWith("Bell: the bell could not be sent: an unexpected problem stopped the send (InvalidOperationException). It has failed since "));
+                Assert.That(string.Join("\n", Lines), Does.Not.Contain(BellSecret));
+                Controller.Act(MonitoringControlAction.Stop, Controller.View().Token);
                 Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref Dropped) == 1, Long), Is.True, "once, when the run ended");
             }
             finally
@@ -243,7 +269,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         // ---- one, two and three providers, each failing or not ----
 
         [Test]
-        public void EveryCombinationOfFailures_OfThreeProviders_IsReportedInTheirOrder_AndOnlyWhatWasDeliveredIsRecorded(
+        public void EveryCombinationOfFailures_OfThreeProviders_LeavesTheMonitoringRunning_AndOnlyWhatWasDeliveredIsRecorded(
             [Range(0, 7)] int Failing, [Values(First, Second)] string At)
         {
             WithTheBell();
@@ -257,30 +283,12 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(Run.Service.Start(Settings(Ntfy: true)).Started, Is.True);
 
             int Count = new[] { EmailFails, NtfyFails, BellFails }.Count(F => F);
-            if (Count == 0)
-            {
-                Run.AwaitWaits(1);
-                Assert.That(Run.Service.Stop().State, Is.EqualTo(MonitoringState.Stopped));
-            }
-            else
-            {
-                Exception Error = Ended(Run.Service).LastError!.Error;
-                Exception[] Expected = Errors.Where((E, i) => (Failing & (1 << i)) != 0).ToArray();
-                if (Count == 1)
-                {
-                    Assert.That(Error, Is.SameAs(Expected[0]));
-                }
-                else
-                {
-                    var Several = (NotificationException)Error;
-                    Assert.That(Several.Failures.Select(F => F.Error), Is.EqualTo(Expected));
-                    string[] Names = new[] { "the email", "the ntfy notification", "the bell" }.Where((N, i) => (Failing & (1 << i)) != 0).ToArray();
-                    Assert.That(Several.Summary, Is.EqualTo("the notifications could not be sent: " + (Count == 2
-                        ? "both " + Names[0] + " and " + Names[1] : Names[0] + ", " + Names[1] + " and " + Names[2]) + " failed."));
-                    Assert.That(ConsoleUi.DescribeFailure(Several)[0], Is.EqualTo(Several.Summary));
-                    Assert.That(ConsoleUi.DescribeFailure(Several).Where(L => Regex.IsMatch(L, "^(Email|ntfy|Bell): ")).Count(), Is.EqualTo(Count), "each one's own words");
-                }
-            }
+            Run.AwaitWaits(1);
+            MonitoringStatus Status = Run.Service.Stop();
+            Assert.That((Status.State, Status.LastError), Is.EqualTo((MonitoringState.Stopped, (MonitoringFailure?)null)));
+            NotificationProvider[] Expected = new[] { NotificationProvider.Email, NotificationProvider.Ntfy, Bell }.Where((P, i) => (Failing & (1 << i)) != 0).ToArray();
+            Assert.That(Status.SendProblems.Select(P => P.Provider), Is.EquivalentTo(Expected));
+            Assert.That(Run.Of(MonitoringEventKind.Warning), Has.Count.EqualTo(Count), "each one's own words, once");
             // a provider that failed at the first search is not tried at the second
             string[] Turns(bool Fails) => Fails && At == First ? new[] { First } : new[] { First, Second };
             Assert.That((Emails, Published, Rang), Is.EqualTo((Turns(EmailFails), Turns(NtfyFails), Turns(BellFails))));
@@ -331,25 +339,6 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That((Emails, Published, Rang), Is.EqualTo((new[] { First, Second }, new[] { First, Second }, new[] { First, Second })));
             Assert.That(Markers(), Has.Count.EqualTo(Run.Of(MonitoringEventKind.CheckReported).Single().NewOpenings));
             Assert.That(Stopping.Result.State, Is.EqualTo(MonitoringState.Stopped));
-        }
-
-        // ---- the report ----
-
-        [Test]
-        public void AReport_NamesEachFailure_AndHidesEveryProvidersSecrets()
-        {
-            WithTheBell();
-            var Three = new NotificationException(new[]
-            {
-                (NotificationProvider.Email, (Exception)new System.Net.Mail.SmtpException("no " + Password)),
-                (NotificationProvider.Ntfy, (Exception)new NtfyException(NtfyFailure.Dns)),
-                (Bell, (Exception)new InvalidOperationException("no " + BellSecret + " " + Topic))
-            });
-            List<string> Lines = ConsoleUi.DescribeFailure(Three, Settings(Ntfy: true));
-            Assert.That(Lines[0], Is.EqualTo("the notifications could not be sent: the email, the ntfy notification and the bell failed."));
-            Assert.That(Lines, Has.Some.EqualTo("Email: the email could not be sent: no [hidden]").And.Some.StartsWith("ntfy: the ntfy notification could not be sent: ")
-                .And.Some.EqualTo("Bell: Campertron stopped because of an unexpected problem: InvalidOperationException: no [hidden] [hidden]"));
-            Assert.That(string.Join("\n", Lines), Does.Not.Contain(Password).And.Not.Contain(BellSecret).And.Not.Contain(Topic));
         }
 
         [TestCase("", "")]

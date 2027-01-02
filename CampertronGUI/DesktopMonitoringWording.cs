@@ -6,18 +6,19 @@ namespace Campertron
     // The desktop GUI's own words of the monitoring (v0.4.0's phase 4, D115 and D118): what only the desktop GUI says around
     // the shared words of the monitoring's states and decisions (MonitoringWording, which the web UI's monitoring page shows
     // too). Here: the Monitoring tab's introduction and notes, the close confirmation, and the desktop GUI's sentences in the
-    // shared words (Host: where to fix a file, restarting Campertron, the Results tab's wait after a block, the settings
+    // shared words (Host: where to fix a file, restarting Campertron, the settings
     // editors' tests, Campertron closing, an out-of-date tab). Fixed words: never an exception's message, a server's answer,
     // a recipient, a topic, a password, a token, an address or a path.
     public static class DesktopMonitoringWording
     {
         public const string Intro = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email, ntfy or Pushover, as Output in General.yaml says. "
             + "It notifies an opening once, and again only after a check has seen it unavailable. It starts only when you select Start, and it belongs to Campertron, not to this tab: "
-            + "it goes on while you use the other tabs, until it is stopped, a check fails or you close Campertron. It never starts by itself when Campertron "
+            + "it goes on while you use the other tabs, until it is stopped, an unexpected problem ends it or you close Campertron. A notification that can't be sent does not stop it: "
+            + "it is tried again. It never starts by itself when Campertron "
             + "starts, except after the restart that follows a refresh of the campground data that paused it.";
         public const string StopHelp = "Stop ends the monitoring until you start it again: it saves nothing. A check that is searching ends at its next step "
             + "and sends nothing; a check that is sending finishes sending its notifications first.";
-        public const string LastCheckNote = "These are the new openings of the monitoring's last check, the ones it notified. "
+        public const string LastCheckNote = "These are the new openings of the monitoring's last check, the ones it notifies. "
             + "An opening it notified is not shown or notified again while it stays available; once a check has seen it unavailable, it is "
             + "notified again when it becomes available again. A stay of several nights is shown whole when any of its nights is new. They are the monitoring's "
             + "own: the Results tab shows only the searches you run there, and neither replaces the other. Availability may have changed since then: the "
@@ -45,8 +46,7 @@ namespace Campertron
             RefusedFileFix = "Fix it in the Settings or Searches tab, then select Start.",
             InvalidYamlFix = "Fix it in the Settings or Searches tab, or in a text editor, then select Start.",
             UnreadableFileFix = "Check it in the Settings or Searches tab, then select Start.",
-            BlockedFix = "Start is available again after five minutes; until then the Results tab waits too.",
-            NotificationFix = "The monitoring does not start again by itself: fix the problem (Settings > Campertron sends a test email and a test notification), then select Start.",
+            NotificationFix = "If its settings need a change, correct them (Settings > Campertron sends a test email and a test notification), then select Restart, or Start once the monitoring has stopped: it reads them only when it starts.",
             NotStartedWithHost = "the last start did not start it.",
             UnavailableShuttingDown = "Start, Stop and Restart are unavailable: Campertron is closing.",
             ShuttingDownText = "Nothing was done: Campertron is closing.",

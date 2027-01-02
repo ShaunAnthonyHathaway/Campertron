@@ -26,7 +26,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         private Action<int>? OnWait;
         private void CheckWait(TimeSpan Delay, CancellationToken Token)
         {
-            Assert.That(Delay, Is.EqualTo(TimeSpan.FromMinutes(1)), "checks are one minute apart");
+            Assert.That(Delay, Is.EqualTo(TimeSpan.FromMinutes(1)).Or.EqualTo(TimeSpan.FromMinutes(15)), "checks are one minute apart, but after a block");
             Waits++;
             OnWait?.Invoke(Waits);
             if (Waits > PassWaits)
@@ -297,46 +297,50 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(File.Exists(LockPath), Is.False);
         }
 
-        // ---- failures end the program as before ----
+        // ---- a failed send and a block don't end the program (v0.7.2's PR 2, D212); what does, as before ----
 
         [Test]
-        public void AFailedSend_IsThrownToTheProgram_NothingIsRecorded_AndTheLockIsReleased()
+        public void AFailedSend_IsAWarning_NothingIsRecorded_AndTheNextCheckIsSaid()
         {
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException("the test refused the email");
-            CampertronInternalConfig Config = Settings();
+            Send = Name => throw new SmtpException((SmtpStatusCode)535, "the test refused the email " + Password);
 
-            SmtpException Failure = Assert.Throws<SmtpException>(() => Load.RunConsoleSearch(Config, CheckWait))!;
+            Assert.Throws<StopTheLoop>(() => Load.RunConsoleSearch(Settings(), CheckWait), "the program goes on to its wait");
 
-            Assert.That(Failure.Message, Is.EqualTo("the test refused the email"), "the send's own exception, unchanged");
-            Assert.That(Waits, Is.EqualTo(0), "the monitoring stopped: no wait for a next check");
             Assert.That(Markers(), Is.Empty, "the undelivered openings are not recorded");
-            Assert.That(Out.ToString(), Does.Contain("sending 1 email.").And.Not.Contain("Email sent").And.Not.Contain("Next check"));
-            Assert.That(Err.ToString(), Is.Empty, "the program reports it (Program.Main)");
-            Assert.That(LockIsHeld(), Is.False);
-            // what Program.Main then writes, and its exit code
-            Assert.That(ConsoleUi.ReportFailure(Failure, Config), Is.EqualTo(1));
+            Assert.That(Out.ToString(), Does.Contain("sending 1 email.").And.Not.Contain("Email sent").And.Contain("Next check"));
             Assert.That(Lines(Err), Is.EqualTo(new[]
             {
-                "Error: the email could not be sent: the test refused the email",
-                "  Check the server, port, user name and password in Email.yaml."
+                "Warning: the email could not be sent: the SMTP server refused the sign-in or wants a secure connection first (SMTP 535). Check the server, port, user name and password in Email.yaml."
+                    + " The monitoring goes on; the next try is in 1 minute at the earliest."
             }));
+            Assert.That(LockIsHeld(), Is.False);
         }
 
         [Test]
-        public void ABlockedRequest_KeepsTheConsolesErrorItsFiveMinuteWaitAndExitCode1()
+        public void ACampHistoryThatCantBeWritten_StillEndsTheProgram()
         {
             WriteSearch("Trip.yaml", "Trip");
-            int Asked = 0;
-            Answer = Url => Interlocked.Increment(ref Asked) == 1 ? "<html><body><h1>Request blocked.</h1></body></html>" : NoLiveNetwork.EmptyMonth;
+            Answer = Openings;
+            BreakHistory();
+            CampertronInternalConfig Config = Settings();
+            Exception Failure = Assert.Catch<IOException>(() => Load.RunConsoleSearch(Config, CheckWait))!;
+            Assert.That((Waits, LockIsHeld(), Emails.Count), Is.EqualTo((0, false, 1)), "going on would send the same again at every check");
+            Assert.That(ConsoleUi.ReportFailure(Failure, Config), Is.EqualTo(1));
+        }
 
-            // the test's exit returns, so the run goes on to its wait; the program's exit ends the process there
-            Assert.Throws<StopTheLoop>(() => Load.RunConsoleSearch(Settings(), CheckWait));
+        [Test]
+        public void ABlockedRequest_IsAWarning_AndTheConsoleNeitherWaitsItsFiveMinutesNorExits()
+        {
+            WriteSearch("Trip.yaml", "Trip");
+            Answer = Url => "<html><body><h1>Request blocked.</h1></body></html>";
 
-            Assert.That(BlockedSteps, Is.EqualTo(new[] { "wait 00:05:00", "exit 1" }), "the 5-minute wait, then exit code 1");
+            Assert.Throws<StopTheLoop>(() => Load.RunConsoleSearch(Settings(), CheckWait), "the monitoring's own wait");
+
+            Assert.That(BlockedSteps, Is.Empty);
             Assert.That(Lines(Err), Has.Length.EqualTo(1));
-            Assert.That(Lines(Err)[0], Does.Match(@"^Error: Blocked by API for exceeding request limit, try again later \(FIXTURE CAMPGROUND, .*\)\. Campertron waits 5 minutes and then exits\.$"));
+            Assert.That(Lines(Err)[0], Does.Match(@"^Warning: recreation\.gov limited Campertron's requests \(too many requests; FIXTURE CAMPGROUND, .*\), so this check sent nothing\. The monitoring goes on; the next check is in 15 minutes\.$"));
         }
 
         // each event of the service, as the console writes it: status and log lines on standard output, a warning on
@@ -354,7 +358,12 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             MonitoringConsole.Write(Config, new MonitoringEvent(MonitoringEventKind.DeliveriesFinished));
             MonitoringConsole.Write(Config, new MonitoringEvent(MonitoringEventKind.CheckReported) { CheckNumber = 4, SearchCount = 1, NewOpenings = 0, Emails = 1 });
 
-            Assert.That(Lines(Err), Is.EqualTo(new[] { "Warning: Heavy traffic at recreation.gov (FIXTURE CAMPGROUND, January 2027); retrying in 1 second." }));
+            MonitoringConsole.Write(Config, new MonitoringEvent(MonitoringEventKind.CheckReported) { CheckNumber = 5, SearchCount = 2, WaitingOpenings = 8, NextTry = new DateTime(2027, 1, 2, 15, 5, 10) });
+            MonitoringConsole.Write(Config, new MonitoringEvent(MonitoringEventKind.Blocked) { Text = "blocked." });
+            MonitoringConsole.Write(Config, new MonitoringEvent(MonitoringEventKind.Blocked));
+            MonitoringConsole.Write(Config, new MonitoringEvent(MonitoringEventKind.WorksAgain) { Text = "Email works again." });
+
+            Assert.That(Lines(Err), Is.EqualTo(new[] { "Warning: Heavy traffic at recreation.gov (FIXTURE CAMPGROUND, January 2027); retrying in 1 second.", "Warning: blocked." }));
             string[] Written = Lines(Out);
             Assert.That(Written[0], Is.EqualTo("Preparing campsite details for FIXTURE CAMPGROUND..."));
             Assert.That(Written[1], Does.Match(Stamp + @"Check 3: 2 searches, 8 new openings; sending 2 emails and 1 ntfy notification\.$"));
@@ -362,7 +371,9 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Assert.That(Written[3], Does.Match(Stamp + @"ntfy notification sent: Trip \(2 openings\)$"));
             Assert.That(Written[4], Does.Match(Stamp + @"Next check \d{2}:\d{2}:\d{2}\.$"));
             Assert.That(Written[5], Does.Match(Stamp + @"Check 4: 1 search, nothing new\. Next check \d{2}:\d{2}:\d{2}\.$"));
-            Assert.That(Written, Has.Length.EqualTo(6));
+            Assert.That(Written[6], Does.Match(Stamp + @"Check 5: 2 searches, 8 openings not notified yet; the next try is at 15:05:10 at the earliest\. Next check \d{2}:\d{2}:\d{2}\.$"));
+            Assert.That(Written[7], Does.Match(Stamp + @"Email works again\.$"));
+            Assert.That(Written, Has.Length.EqualTo(8));
         }
     }
 }

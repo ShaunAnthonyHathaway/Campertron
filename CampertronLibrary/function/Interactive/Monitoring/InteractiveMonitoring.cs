@@ -186,6 +186,11 @@ namespace CampertronLibrary.function.Interactive.Monitoring
             {
                 Prompts.Say(Safe(MessageSeverity.AccessibleText(MonitoringWording.RetryingLabel + ". " + MonitoringWording.RetryingText(Retry), MessageSeverity.Warning)), "    ");
             }
+            //since v0.7.2's PR 2 (D212): what can't be sent, which doesn't end the monitoring
+            if (MonitoringWording.SendProblemLines(V, W.Host) is { Count: > 0 } NotSent)
+            {
+                Problem(Prompts, NotSent, MessageSeverity.Warning);
+            }
             if (V.ShowsFailure)
             {
                 Problem(Prompts, V.ThisEnd!.Lines, MessageSeverity.Error);

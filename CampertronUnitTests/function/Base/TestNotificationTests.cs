@@ -464,7 +464,7 @@ namespace CampertronUnitTests.function.Base
 
         // the test's failures keep the monitoring's kind and words: for the same answer the test's problem is the one the
         // monitoring's publish gives (its classification unchanged), and only a server's error has the test's own check
-        // (send the test again; email and ntfy mode keep the restart policy, ConsoleUi.DescribeFailure)
+        // (send the test again)
         [TestCase(301)]
         [TestCase(400)]
         [TestCase(401)]
@@ -492,11 +492,11 @@ namespace CampertronUnitTests.function.Base
             string Problem = Theirs[0].Substring(Theirs[0].IndexOf(": ", StringComparison.Ordinal) + 2);
             string Check = Failure.Failure == NtfyFailure.ServerError ? "The server has a problem: check it, then select Send a test notification again." : Theirs[1];
             Assert.That(Result.Text, Is.EqualTo("Error: the test notification could not be sent: " + Problem + (string.IsNullOrEmpty(Check) ? "" : " " + Check)));
-            Assert.That(Theirs[1].Contains("restart policy"), Is.EqualTo(Failure.Failure == NtfyFailure.ServerError), "the monitoring's own words, as email and ntfy mode say them");
+            Assert.That(Theirs[1], Does.Not.Contain("restart policy"), "the monitoring goes on (D212)");
             Assert.That(Result.Text, Does.Not.Contain("restart policy"));
             if (Theirs[1].Length > 0)
             {
-                Assert.That(ConsoleUi.DescribeFailure(Failure), Does.Contain(Theirs[1]), "email and ntfy mode's report is unchanged");
+                Assert.That(ConsoleUi.DescribeFailure(Failure), Does.Contain(Theirs[1]), "the monitoring's words");
             }
             AssertNoValue(Result.Text);
         }

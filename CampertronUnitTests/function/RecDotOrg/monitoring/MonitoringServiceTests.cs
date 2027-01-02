@@ -146,7 +146,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 FilteredAvailableData = new System.Collections.Concurrent.ConcurrentBag<AvailableData>(),
                 CampertronConfigFiles = new List<CampertronConfig>()
             };
-            MonitoringService.ReportCheck(Config, RunData, 1, Reported.Add, () => DateTime.Now);
+            MonitoringService.ReportCheck(Config, RunData, 1, Reported.Add, () => DateTime.Now, new NotificationDelivery(() => DateTime.Now));
             Assert.That(Reported.Single().Checked, Is.Null);
         }
 
@@ -536,77 +536,56 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             AssertNothingOnTheConsole();
         }
 
-        // ---- a check that fails ----
+        // ---- a send that fails (D212; the retries: NotificationRetryTests) ----
 
         [Test]
-        public void AFailedSend_EndsTheMonitoringAsFailed_RecordsNothing_AndNothingStartsItAgain()
+        public void AFailedSend_IsAWarning_RecordsNothing_AndTheMonitoringGoesOnAndSendsLater()
         {
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException("the test refused the email");
-            Recorder Run = NewService();
+            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "the test refused the email " + Password);
+            var Clock = new FakeClock();
+            Recorder Run = NewService(PassWaits: 1, Clock: Clock, OnEvent: Event => { if (Event.Kind == MonitoringEventKind.DeliveriesFinished) { Send = Name => { }; } });
             Run.Service.Start(Settings());
-
-            MonitoringStatus Status = Ended(Run.Service);
-
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
-            Assert.That(Status.IsRunning, Is.False);
-            Assert.That(Status.LastError, Is.Not.Null);
-            Assert.That(Status.LastError!.Error, Is.InstanceOf<SmtpException>(), "the send's own failure, for the console to rethrow");
-            Assert.That(Status.LastError.Blocked, Is.False);
-            Assert.That(Status.LastError.Lines[0], Is.EqualTo("the email could not be sent: the test refused the email"), "the console's words for it");
-            Assert.That(string.Join("\n", Status.LastError.Lines), Does.Not.Contain(Password));
-            Assert.That(Emails, Is.EqualTo(new[] { "Trip" }), "one attempt");
-            Assert.That(Markers(), Is.Empty, "a failed delivery's openings are not recorded");
-            Assert.That(Directory.Exists(HistoryPath), Is.False);
-            Assert.That(Run.Of(MonitoringEventKind.EmailSent), Is.Empty);
-            Assert.That(Run.Kinds, Does.Not.Contain(MonitoringEventKind.DeliveriesFinished));
-            Assert.That(Run.Delays, Is.Empty, "no wait: the monitoring stopped");
-            Assert.That(LockIsHeld(), Is.False, "the lock is released");
-            Thread.Sleep(200);
-            Assert.That(Run.Service.GetStatus().State, Is.EqualTo(MonitoringState.Failed), "nothing starts it again by itself");
-            Assert.That(Emails, Has.Count.EqualTo(1));
-
-            // a new start checks again: the openings were not recorded, so they are sent now
-            Send = Name => { };
-            Assert.That(Run.Service.Start(Settings()).Started, Is.True);
             Run.AwaitWaits(1);
-            Assert.That(Run.Service.GetStatus().LastError, Is.Null, "a new start has no error");
-            Assert.That(Emails, Is.EqualTo(new[] { "Trip", "Trip" }));
+            Assert.That(Run.Kinds.Take(Run.Kinds.IndexOf(MonitoringEventKind.DeliveriesFinished)), Has.None.EqualTo(MonitoringEventKind.EmailSent));
+            MonitoringEvent Said = Run.Of(MonitoringEventKind.Warning).Single();
+            Assert.That(Said.Warning, Is.EqualTo(MonitoringWarningKind.NotificationFailed));
+            Assert.That(Said.Text, Is.EqualTo("the email could not be sent: the SMTP server refused an address of the email (SMTP 550). Check sendFromAddress and sendToAddressList in Email.yaml."
+                + " The monitoring goes on; the next try is in 1 minute at the earliest."));
+            Run.AwaitWaits(1);
+
+            MonitoringStatus Status = Run.Service.GetStatus();
+            Assert.That((Status.State, Status.LastError, Status.SendProblems.Count, Status.Undelivered), Is.EqualTo((MonitoringState.Waiting, (MonitoringFailure?)null, 0, 0)));
+            Assert.That(Emails, Is.EqualTo(new[] { "Trip", "Trip" }), "sent by the next check, a minute later");
             Assert.That(Markers(), Is.Not.Empty);
+            Assert.That(Run.Of(MonitoringEventKind.WorksAgain).Single().Text, Does.StartWith("Email works again (it had failed since "));
             Run.Service.Stop();
             AssertNothingOnTheConsole();
         }
 
         // D67's rule, through the service: an opening is recorded once any enabled provider delivered it
         [Test]
-        public void WhenOneProviderFails_TheOthersDeliveriesAreRecorded_AndTheMonitoringStillEndsAsFailed()
+        public void WhenOneProviderFails_TheOthersDeliveriesAreRecorded_AndNothingIsSentTwice()
         {
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
             Send = Name => throw new SmtpException("the test refused the email");
-            Recorder Run = NewService();
+            Recorder Run = NewService(PassWaits: 100, Clock: new FakeClock());
             Run.Service.Start(Settings(Ntfy: true));
+            Run.AwaitWaits(101);
 
-            MonitoringStatus Status = Ended(Run.Service);
-
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
-            Assert.That(Status.LastError!.Error, Is.InstanceOf<SmtpException>());
-            Assert.That((Emails.Count, Published.Count), Is.EqualTo((1, 1)), "ntfy went on after the email failed");
+            Assert.That((Emails.Count, Published.Count), Is.EqualTo((1, 1)), "over 101 checks: ntfy went on after the email failed, and nothing is left to send");
             int Notified = Run.Of(MonitoringEventKind.NtfySent).Single().Openings;
             Assert.That(Markers(), Has.Count.EqualTo(Notified), "what ntfy delivered is recorded");
-
-            // the next start: nothing new, so nothing is sent twice
-            Send = Name => { };
-            Run.Service.Start(Settings(Ntfy: true));
-            Run.AwaitWaits(1);
-            Assert.That((Emails.Count, Published.Count), Is.EqualTo((1, 1)), "no duplicate of what was delivered");
-            Assert.That(Run.Of(MonitoringEventKind.CheckReported).Last().NewOpenings, Is.EqualTo(0));
+            Assert.That(Run.Of(MonitoringEventKind.Warning), Has.Count.EqualTo(1), "a provider with nothing to send is not reported again");
+            MonitoringStatus Status = Run.Service.GetStatus();
+            Assert.That((Status.State, Status.Undelivered, Status.SendProblems.Single().Provider), Is.EqualTo((MonitoringState.Waiting, 0, NotificationProvider.Email)), "the state still says it");
             Run.Service.Stop();
         }
 
         [Test]
-        public void WhenEveryProviderFails_NothingIsRecorded()
+        public void WhenEveryProviderFails_NothingIsRecorded_AndAStopSaysWhatWasLeft()
         {
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
@@ -614,13 +593,14 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Publish = Name => throw new NtfyException(NtfyFailure.ServerError, 503);
             Recorder Run = NewService();
             Run.Service.Start(Settings(Ntfy: true));
+            Run.AwaitWaits(1);
 
-            MonitoringStatus Status = Ended(Run.Service);
+            MonitoringStatus Status = Run.Service.Stop();
 
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
-            Assert.That(Status.LastError!.Error, Is.InstanceOf<NotificationException>());
-            Assert.That(Status.LastError.Lines[0], Is.EqualTo("the notifications could not be sent: both the email and the ntfy notification failed."));
-            Assert.That(string.Join("\n", Status.LastError.Lines), Does.Not.Contain(Topic).And.Not.Contain(Password));
+            Assert.That((Status.State, Status.LastError), Is.EqualTo((MonitoringState.Stopped, (MonitoringFailure?)null)));
+            Assert.That(Status.SendProblems.Select(P => P.Provider), Is.EquivalentTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy }));
+            Assert.That(Status.Undelivered, Is.EqualTo(Run.Of(MonitoringEventKind.CheckReported).Single().NewOpenings));
+            Assert.That(string.Join("\n", Status.SendProblems.SelectMany(P => P.Lines)), Does.Not.Contain(Topic).And.Not.Contain(Password));
             Assert.That(Markers(), Is.Empty);
             Assert.That(LockIsHeld(), Is.False);
         }
@@ -643,31 +623,31 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
         // until TD-94's correction the check never ended: no further check, and no Stop
         [Test]
-        public void AnNtfyServerThatStalls_EndsTheMonitoringAsFailed_WithNothingRecorded_AndTheNextStartDelivers()
+        public void AnNtfyServerThatStalls_IsAFailedSend_WithNothingRecorded_AndALaterCheckDelivers()
         {
             WriteSearch("A.yaml", "Alpha");
             WriteSearch("B.yaml", "Bravo", Id: OtherCampground);
             Answer = Openings;
             using var Server = new StandInHttpServer(Number => Number == 1 ? Stalls : new StandInHttpServer.Reply(StandInHttpServer.Whole()));
-            Recorder Run = NewService();
-            CampertronInternalConfig Config = PublishingTo(Server, 3);
-            Run.Service.Start(Config);
+            List<string>? Before = null;
+            int Connections = 0;
+            Recorder Run = NewService(PassWaits: 1, Clock: new FakeClock(), OnEvent: Event =>
+            {
+                if (Event.Kind == MonitoringEventKind.DeliveriesFinished && Before == null)
+                {
+                    (Before, Connections) = (Markers(), Server.Connections);
+                }
+            });
+            Run.Service.Start(PublishingTo(Server, 3));
+            Run.AwaitWaits(2);
 
-            MonitoringStatus Status = Ended(Run.Service);
-
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
-            var Failure = (NtfyException)Status.LastError!.Error!;
-            Assert.That((Failure.Failure, Failure.TimeoutSeconds), Is.EqualTo((NtfyFailure.Timeout, 3)));
-            Assert.That(Status.LastError.Lines[0], Is.EqualTo("the ntfy notification could not be sent: the ntfy server did not answer within 3 seconds (timeoutSeconds)."));
-            Assert.That(string.Join("\n", Status.LastError.Lines), Does.Not.Contain(Topic).And.Not.Contain("127.0.0.1"));
-            Assert.That((Published.Count, Server.Connections), Is.EqualTo((1, 1)), "nothing sent again, and nothing more of this check");
-            Assert.That(Markers(), Is.Empty, "a delivery that is not confirmed is not recorded");
-            Assert.That(LockIsHeld(), Is.False);
+            string Said = Run.Of(MonitoringEventKind.Warning).Single().Text!;
+            Assert.That(Said, Does.StartWith("the ntfy notification could not be sent: the ntfy server did not answer within 3 seconds (timeoutSeconds)."));
+            Assert.That(Said, Does.Not.Contain(Topic).And.Not.Contain("127.0.0.1"));
+            Assert.That((Before!.Count, Connections), Is.EqualTo((0, 1)), "a delivery that is not confirmed is not recorded, and nothing more of that check is sent");
             Assert.That(Server.Ended.Wait(Long), Is.True, "its connection ended");
-
-            Run.Service.Start(PublishingTo(Server, 30));
-            Run.AwaitWaits(1);
-            Assert.That(Published, Is.EqualTo(new[] { "Alpha", "Alpha", "Bravo" }));
+            //the search the failed check did not reach comes first
+            Assert.That(Published, Is.EqualTo(new[] { "Alpha", "Bravo", "Alpha" }));
             Assert.That(Markers(), Has.Count.EqualTo(Run.Of(MonitoringEventKind.CheckReported).Last().NewOpenings));
             Run.Service.Stop();
             AssertNothingOnTheConsole();
@@ -701,7 +681,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
             Assert.That(Stopping.Wait(Long), Is.True, "the publish's own limit ends it");
             Assert.That(Stopping.Result.IsRunning, Is.False);
-            Assert.That(((NtfyException)Stopping.Result.LastError!.Error!).Failure, Is.EqualTo(NtfyFailure.Timeout), "never a cancellation: the stop interrupted nothing");
+            Assert.That(Stopping.Result.LastError, Is.Null);
+            Assert.That(Stopping.Result.SendProblems.Single().Lines[0], Does.Contain("did not answer within 3 seconds"), "never a cancellation: the stop interrupted nothing");
             Assert.That((Published.Count, Server.Connections), Is.EqualTo((1, 1)));
             Assert.That(Markers(), Is.Empty);
             Assert.That(LockIsHeld(), Is.False);
@@ -724,43 +705,27 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Run.Service.Stop();
         }
 
-        // without a host's own handling, a blocked request ends the monitoring as failed; the process goes on
+        // a block by recreation.gov: the check is abandoned and the monitoring waits (D212; more: MonitoringBlockTests)
         [Test]
-        public void ABlockedRequest_EndsTheMonitoringAsFailed_WithoutTheConsolesWaitAndExit()
+        public void ABlockedRequest_AbandonsTheCheck_AndTheMonitoringWaits()
         {
             WriteSearch("A.yaml", "Alpha");
             WriteSearch("B.yaml", "Bravo", Id: OtherCampground);
             Answer = Url => "<html>Request blocked</html>";
             Recorder Run = NewService();
             Run.Service.Start(Settings());
+            Run.AwaitWaits(1);
 
-            MonitoringStatus Status = Ended(Run.Service);
-
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
-            Assert.That(Status.LastError!.Blocked, Is.True);
-            Assert.That(Status.LastError.Error, Is.InstanceOf<MonitoringBlockedException>());
-            Assert.That(Status.LastError.Error.Message, Does.StartWith("recreation.gov blocked a request for exceeding its request limit ("));
-            Assert.That(BlockedSteps, Is.Empty, "the console's five-minute wait and exit are the console's only");
+            MonitoringStatus Status = Run.Service.GetStatus();
+            Assert.That((Status.State, Status.LastError, Status.BlockedSince != null, Status.CheckNumber), Is.EqualTo((MonitoringState.Waiting, (MonitoringFailure?)null, true, 0)));
+            Assert.That(Run.Delays, Is.EqualTo(new[] { TimeSpan.FromMinutes(15) }));
+            Assert.That(BlockedSteps, Is.Empty, "the console's five-minute wait and exit are its Search's only");
             Assert.That((Emails.Count, Markers().Count), Is.EqualTo((0, 0)));
             Assert.That(Run.Of(MonitoringEventKind.CheckReported), Is.Empty, "the check was not reported");
             Assert.That(Requested.Count, Is.LessThanOrEqualTo(2), "the other search stops instead of asking for all its months");
-            Assert.That(LockIsHeld(), Is.False);
-            AssertNothingOnTheConsole();
-        }
-
-        [Test]
-        public void AHostsOwnBlocked_IsCalledWithTheRequest_AndTheCheckGoesOnAsTheHostDecides()
-        {
-            WriteSearch("Trip.yaml", "Trip");
-            Answer = Url => "REQUEST BLOCKED";
-            var Described = new System.Collections.Concurrent.ConcurrentQueue<string>();
-            Recorder Run = NewService(Blocked: Request => Described.Enqueue(Request));
-            Run.Service.Start(Settings());
-            Run.AwaitWaits(1);
-
-            Assert.That(Described, Is.Not.Empty.And.All.StartsWith("FIXTURE CAMPGROUND, "));
-            Assert.That(Run.Service.GetStatus().State, Is.EqualTo(MonitoringState.Waiting), "the host's handler returned, so the check went on");
+            Assert.That(LockIsHeld(), Is.True);
             Run.Service.Stop();
+            AssertNothingOnTheConsole();
         }
 
         [Test]

@@ -71,6 +71,10 @@
 						<views:SeverityBlock Severity="Warning">
 							<TextBlock Name="MonitoringRetryingText" Classes="body" Text="{Binding RetryingText}" IsVisible="{Binding IsRetrying}" AutomationProperties.LiveSetting="Polite" />
 						</views:SeverityBlock>
+						<!-- Since v0.7.2's PR 2 (D212): the notifications that can't be sent, while it lasts; the monitoring goes on. -->
+						<views:SeverityBlock Severity="Warning">
+							<TextBlock Name="MonitoringNotSentText" Classes="body" Text="{Binding NotSentText}" IsVisible="{Binding HasNotSent}" AutomationProperties.LiveSetting="Polite" />
+						</views:SeverityBlock>
 						<views:SeverityBlock Severity="Error">
 							<TextBlock Name="MonitoringFailureText" Classes="body" Text="{Binding FailureText}" IsVisible="{Binding ShowsFailure}" />
 						</views:SeverityBlock>

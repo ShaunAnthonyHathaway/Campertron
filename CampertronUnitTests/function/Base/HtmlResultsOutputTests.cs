@@ -121,19 +121,16 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Directory.GetFiles(CacheDirectory, "*.html"), Is.EqualTo(new[] { Launches[0].Path }));
         }
 
-        [Test]
-        public void EmailRun_StillOneEmailPerSearch_FirstSearchByName_WithOnlyItsResults()
+        // a notification output's results are sent by the monitoring's checks only (MonitoringService.ReportCheck)
+        [TestCase(OutputType.Email)]
+        [TestCase(OutputType.Ntfy)]
+        [TestCase(OutputType.Notifications)]
+        public void ANotificationOutputsResults_AreNotWrittenHere(OutputType Output)
         {
-            // the first email fails at the refused connection: its page (in the cache) is written by then
-            var Email = new EmailConfig { SmtpServer = "127.0.0.1", SmtpPort = ClosedLoopbackPort(), SmtpUsername = "u", SmtpPassword = "p", SendFromAddress = "from@example.invalid", SendToAddressList = new List<string> { "to@example.invalid" } };
             ConsoleConfig.ConfigType Last = ConsoleConfig.ConfigType.WriteLine;
-
-            Assert.That(() => Load.OutputResults(Config(OutputType.Email, Email), UnorderedRun(), ref Last), Throws.InstanceOf<SmtpException>());
-
-            string Page = File.ReadAllText(Directory.GetFiles(CacheDirectory, "*.html").Single());
-            Assert.That(System.Text.RegularExpressions.Regex.Matches(Page, "<h2[^>]*>(.*?)</h2>").Select(m => m.Groups[1].Value), Is.EqualTo(new[] { "Alpha" }));
-            Assert.That(Page, Does.Not.Contain("<nav"));
-            Assert.That(Launches, Is.Empty, "email never opens a browser");
+            Assert.That(() => Load.OutputResults(Config(Output), UnorderedRun(), ref Last), Throws.InvalidOperationException);
+            Assert.That(Directory.GetFiles(CacheDirectory), Is.Empty);
+            Assert.That(Launches, Is.Empty);
         }
 
         [Test]

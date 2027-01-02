@@ -73,7 +73,7 @@ namespace CampertronLibrary.function.Interactive.Monitoring
                     Seams.PrepareCampgroundData(ConfigPath, CachePath);
                 },
                 CooldownText = Hold.Text,
-                HoldAfterBlock = Hold.Begin,
+                HoldAfterBlock = () => Hold.Begin(BlockHold.AfterMonitoring),
                 Line = null,
                 Words = W.Host,
                 Now = Seams.Now,

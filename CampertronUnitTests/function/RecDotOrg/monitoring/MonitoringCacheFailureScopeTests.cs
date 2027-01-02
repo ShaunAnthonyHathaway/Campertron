@@ -132,8 +132,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             {
                 Assert.That((Status.State, Status.IsRunning, Status.CheckNumber), Is.EqualTo((MonitoringState.Failed, false, 0)), "the check was never reported");
                 Assert.That(Status.LastError, Is.Not.Null);
-                Assert.That(Status.LastError!.Blocked, Is.False);
-                Exception Cause = Status.LastError.Error;
+                Exception Cause = Status.LastError!.Error;
                 while ((Cause is AggregateException) && Cause.InnerException != null)
                 {
                     Cause = Cause.InnerException;

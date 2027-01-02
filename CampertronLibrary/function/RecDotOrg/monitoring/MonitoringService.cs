@@ -69,8 +69,8 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             SearchIssueCode Reason = Mark?.Reason ?? SearchIssueCode.InternalError;
             if (Reason == SearchIssueCode.RequestBlocked || Reason == SearchIssueCode.RateLimited)
             {
-                //recreation.gov's block page, or HTTP 429: the monitoring's answer to a blocked request, as always, given
-                //once in a check by the search whose request was answered so. No further request is made in this check
+                //recreation.gov's block page, or HTTP 429: kept once in a check, by the search whose request was answered so;
+                //the service then abandons the check and waits (RunChecks). No further request is made in this check
                 //(the shared fetch's rule); a month it left out is the block's, not a warning of its own
                 if (Mark!.Attempts > 0 && Interlocked.Exchange(ref _BlockAnswered, 1) == 0)
                 {
@@ -122,18 +122,24 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
     //  - Stop asks the run to end and waits until it has: the wait between two checks ends at once; a check that is
     //    searching ends at its next checkpoint and nothing of it is sent or recorded (its openings come again); a check
     //    that is sending finishes every notification and its records first. Stopping saves nothing.
-    //  - A check that fails (a send that failed, D76; a blocked request; anything unexpected) ends the run as Failed:
-    //    what was not delivered is not recorded, the lock is released, and nothing starts the monitoring again by itself.
+    //  - A failed send never ends the run (v0.7.2's PR 2, D212; until then D76's rule did): what was not delivered is not
+    //    recorded, and a later check tries again (NotificationDelivery). Nor does a block by recreation.gov: the check is
+    //    abandoned, nothing of it is sent or recorded, and the next one starts BlockWait later, also for a run started
+    //    meanwhile by the same service.
+    //  - A Camp.History that can't be written ends the run as Failed, for going on would send the same again at every check; so
+    //    does anything unexpected. The lock is released, and nothing starts the monitoring again by itself.
     //  - Restart is Stop and Start: the search files are read again, and the check number starts from 1.
-    // The service never writes to a console, never waits for a key and never ends the process (a host's own Blocked may,
-    // as the console's does). Its events go to Options.Report. One service runs one monitoring at a time; the monitoring
-    // lock keeps another service or process from monitoring the same settings folder.
+    // The service never writes to a console, never waits for a key and never ends the process. Its events go to
+    // Options.Report. One service runs one monitoring at a time; the monitoring lock keeps another service or process from
+    // monitoring the same settings folder.
     // A host calls Start and Restart from its own threads, never from one of the service's events (an event of a check
     // comes on the run's thread, which a Stop on another thread may be waiting for); Stop may be called from an event.
     internal sealed class MonitoringService
     {
         // checks are one minute apart, as they always were (ER-02)
         internal static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(1);
+        // after recreation.gov blocked a check, until the next one (D212)
+        internal static readonly TimeSpan BlockWait = TimeSpan.FromMinutes(15);
 
         private readonly MonitoringOptions _Options;
         // Start, Stop and Restart, one at a time
@@ -149,6 +155,11 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
         private DateTime? _NextCheckAt;
         private int _CheckNumber;
         private int _Searches;
+        // recreation.gov blocks since, until when no check starts, and when that was last said. The service's, not a run's: a
+        // Restart or a refresh's pause doesn't shorten the wait
+        private DateTime? _BlockedSince;
+        private DateTime _BlockedUntil;
+        private DateTime _BlockSaidAt;
 
         internal MonitoringService(MonitoringOptions? Options = null)
         {
@@ -165,8 +176,9 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             internal Thread? Thread;
             internal readonly ManualResetEventSlim Ended = new ManualResetEventSlim(false);
             internal List<string> SearchFiles = new List<string>();
-            // a blocked request without a host's own handling: what the run failed with
-            internal Exception? Blocked;
+            // the request of this check that recreation.gov blocked, described, or null
+            internal string? Blocked;
+            internal NotificationDelivery Delivery = null!;
             internal bool StopRequested;
             // the sentence about campsites the campground data does not have, as the run's last check said it (null: it
             // had none): a later check says it as a warning again only when it differs (v0.5.0's PR 5, V050-D8)
@@ -314,6 +326,9 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     CheckNumber = _CheckNumber,
                     LastCheckAt = _LastCheckAt,
                     NextCheckAt = _State == MonitoringState.Waiting ? _NextCheckAt : null,
+                    SendProblems = Current?.Delivery.Problems ?? Array.Empty<MonitoringSendProblem>(),
+                    Undelivered = Current?.Delivery.Undelivered ?? 0,
+                    BlockedSince = _BlockedSince,
                     LastError = _LastError,
                     LastStart = _LastStart,
                     SearchFilesChangedSinceStart = false
@@ -332,6 +347,9 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                 CheckNumber = Snapshot.CheckNumber,
                 LastCheckAt = Snapshot.LastCheckAt,
                 NextCheckAt = Snapshot.NextCheckAt,
+                SendProblems = Snapshot.SendProblems,
+                Undelivered = Snapshot.Undelivered,
+                BlockedSince = Snapshot.BlockedSince,
                 LastError = Snapshot.LastError,
                 LastStart = Snapshot.LastStart,
                 SearchFilesChangedSinceStart = true
@@ -396,7 +414,11 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                 return new MonitoringStartResult(Why == MonitoringLockProblem.Held ? MonitoringStartProblem.LockHeld : MonitoringStartProblem.LockUnavailable,
                     MonitoringLock.Describe(Why, Notifications.ModeName(Config)), null);
             }
-            Run New = new Run { Config = Config, Lock = Lock, SearchFiles = SearchFiles };
+            Run New = new Run
+            {
+                Config = Config, Lock = Lock, SearchFiles = SearchFiles,
+                Delivery = new NotificationDelivery(_Options.Now, Text => Warning(Text, MonitoringWarningKind.NotificationFailed), WorksAgain)
+            };
             try
             {
                 New.Cancel = CancellationTokenSource.CreateLinkedTokenSource(HostToken);
@@ -409,7 +431,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                 }
                 New.Data.Now = _Options.SearchNow;
                 New.Data.Monitoring = new MonitoringRun(New.Cancel.Token, Status, Text => Warning(Text, MonitoringWarningKind.MonthNotChecked),
-                    Description => RequestBlocked(New, Description), Text => Warning(Text, MonitoringWarningKind.Retrying));
+                    Description => New.Blocked = Description, Text => Warning(Text, MonitoringWarningKind.Retrying));
                 Report(new MonitoringEvent(MonitoringEventKind.SearchesLoaded) { Searches = Searches.AsReadOnly() });
                 New.Thread = new Thread(() => RunChecks(New)) { IsBackground = true, Name = "Campertron monitoring" };
             }
@@ -469,6 +491,12 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                 RunningData RunData = Current.Data;
                 CampertronInternalConfig Config = Current.Config;
                 bool FirstCheck = true;
+                //a block an earlier run of this service met is not over yet: this one waits for the rest of it first
+                if (BlockLeft() is TimeSpan Left)
+                {
+                    SetWaiting(_Options.Now() + Left);
+                    Wait(Left, Token);
+                }
                 while (true)
                 {
                     Token.ThrowIfCancellationRequested();
@@ -504,6 +532,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                         {
                             ConsoleConfigItem NewConfigItem = new ConsoleConfigItem();
                             NewConfigItem.Name = ThisCampertronConfig.DisplayName;
+                            NewConfigItem.Source = ThisCampertronConfig;
                             NewConfigItem.Values = AvailabilityApi.GetAvailabilitiesByCampground(ThisCampertronConfig, ref RunData, Config);
                             RunData.AllConsoleConfigItems.Add(NewConfigItem);
                             Found[ThisCampertronConfig] = NewConfigItem;
@@ -524,6 +553,16 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                     {
                         System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(Requests.Defects[0]);
                     }
+                    //a block: the check is abandoned, as a stop abandons one, and the next one starts after the wait (D212)
+                    if (Current.Blocked is string Described)
+                    {
+                        Current.Blocked = null;
+                        Forget(RunData);
+                        SetWaiting(Blocked(Described));
+                        Wait(BlockWait, Token);
+                        continue;
+                    }
+                    BlockEnded();
                     int Number;
                     lock (_Sync)
                     {
@@ -551,19 +590,14 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                         Warning(NotMatchedText, MonitoringWarningKind.CampsitesNotMatched);
                     }
                     Current.CampsitesNotMatched = NotMatchedText;
-                    ReportCheck(Config, RunData, Number, _Options.Report, _Options.Now, () => SetState(MonitoringState.Sending), Checked.AsReadOnly(), NotMatchedText);
-                    //clear data for next run
-                    RunData.Urls.Clear();
-                    RunData.AllConsoleConfigItems.Clear();
-                    RunData.SiteData.Clear();
-                    RunData.FilteredAvailableData.Clear();
+                    ReportCheck(Config, RunData, Number, _Options.Report, _Options.Now, Current.Delivery, () => SetState(MonitoringState.Sending), Checked.AsReadOnly(), NotMatchedText);
+                    Forget(RunData);
                     DateTime Finished = _Options.Now();
                     lock (_Sync)
                     {
                         _LastCheckAt = Finished;
-                        _NextCheckAt = Finished + CheckInterval;
-                        _State = MonitoringState.Waiting;
                     }
+                    SetWaiting(Finished + CheckInterval);
                     if (Token.IsCancellationRequested)
                     {
                         break;
@@ -579,6 +613,70 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             finally
             {
                 End(Current, Failure);
+            }
+        }
+
+        // what a check found, cleared for the next one
+        private static void Forget(RunningData RunData)
+        {
+            RunData.Urls.Clear();
+            RunData.AllConsoleConfigItems.Clear();
+            RunData.SiteData.Clear();
+            RunData.FilteredAvailableData.Clear();
+        }
+
+        // ---- a block by recreation.gov (D212) ----
+
+        // records and reports it, and gives when the next check starts: at once, then at most once an hour in words
+        private DateTime Blocked(string Request)
+        {
+            DateTime Now = _Options.Now();
+            bool Say;
+            lock (_Sync)
+            {
+                Say = _BlockedSince == null || Now - _BlockSaidAt >= NotificationDelivery.RemindAfter || Now < _BlockSaidAt;
+                _BlockedSince ??= Now;
+                _BlockedUntil = Now + BlockWait;
+                if (Say)
+                {
+                    _BlockSaidAt = Now;
+                }
+            }
+            Report(new MonitoringEvent(MonitoringEventKind.Blocked) { Text = Say ? BlockedText(Request, _BlockedSince.Value, Now) : null, NextTry = Now + BlockWait });
+            return Now + BlockWait;
+        }
+
+        private static string BlockedText(string Request, DateTime Since, DateTime Now) =>
+            "recreation.gov limited Campertron's requests (too many requests; " + Request + "), so this check sent nothing." +
+            (Since == Now ? string.Empty : " It has limited them since " + NotificationDelivery.When(Since) + ".") +
+            " The monitoring goes on; the next check is in " + ConsoleUi.Count((int)BlockWait.TotalMinutes, "minute", "minutes") + ".";
+
+        // a check was answered: a block is over, said once
+        private void BlockEnded()
+        {
+            DateTime? Since;
+            lock (_Sync)
+            {
+                Since = _BlockedSince;
+                _BlockedSince = null;
+            }
+            if (Since is DateTime At)
+            {
+                WorksAgain("recreation.gov answers again (it had limited Campertron's requests since " + NotificationDelivery.When(At) + ").");
+            }
+        }
+
+        // how long a block still holds the next check, or null. Never longer than its wait, whatever was done to the clock
+        private TimeSpan? BlockLeft()
+        {
+            lock (_Sync)
+            {
+                if (_BlockedSince == null)
+                {
+                    return null;
+                }
+                TimeSpan Left = _BlockedUntil - _Options.Now();
+                return Left <= TimeSpan.Zero ? null : Left < BlockWait ? Left : BlockWait;
             }
         }
 
@@ -630,12 +728,13 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
         // checked, whose answer RunData.SiteData never holds; a failure only warns), so that they are
         // notified again if they become available again; a later failure of the check undoes nothing of it. Camp.History
         // gets no marker before the notifications: each search's openings are recorded once a provider delivered them
-        // (Notifications.Deliver), and the run's other hits after the last one, so a check whose notifications all went out
-        // records what it always recorded, and one that fails records nothing of what was not delivered (TD-14, D67).
-        // Throws what a failed delivery throws, after the check's other deliveries. Sending is called once, before the
-        // first notification. Reached only by a check whose searches all completed
+        // (NotificationDelivery.Deliver), and the run's other hits after the last one, but only when no search is left with an
+        // opening nobody delivered (TD-14, D67, D212): otherwise openings nobody was told of would be marked. A failed send
+        // is no exception here; the run's Delivery says it and keeps what follows from it. When openings wait and no provider
+        // can be tried yet, the check says so and sends nothing. Sending is called once, before the first notification.
+        // Reached only by a check whose searches all completed
         internal static void ReportCheck(CampertronInternalConfig Config, RunningData RunData, int Number, Action<MonitoringEvent>? Report, Func<DateTime> Now,
-            Action? Sending = null, IReadOnlyList<MonitoringCheckedSearch>? Checked = null, string? CampsitesNotMatched = null)
+            NotificationDelivery Delivery, Action? Sending = null, IReadOnlyList<MonitoringCheckedSearch>? Checked = null, string? CampsitesNotMatched = null)
         {
             //a night this check saw unavailable can be notified again (its months only: RunData.SiteData holds a month once
             //its answer was read)
@@ -647,49 +746,45 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             //determine if there are new entries
             bool NewEntries = Load.HasUnreportedEntries(new List<AvailableData>(RunData.FilteredAvailableData), Config);
             bool Sends = NewEntries && RunData.FilteredAvailableData.Count() > 0;
+            List<ConsoleConfigItem> Ordered = RunData.AllConsoleConfigItems.OrderBy(p => p.Name).ToList();
+            var History = new NotificationHistoryAccess
+            {
+                Undelivered = Search => Load.OpeningsOf(Search.Values).Count(O => !Load.HasNotificationMarker(Config, O.Date, O.CampsiteID)),
+                Record = Search => Load.RecordNotificationHistory(Load.OpeningsOf(Search.Values), Config)
+            };
+            NotificationPlan? Plan = Sends ? Delivery.Plan(Config, Ordered, History) : null;
+            bool Waits = Plan?.Waits == true;
             Report?.Invoke(new MonitoringEvent(MonitoringEventKind.CheckReported)
             {
                 CheckNumber = Number,
                 SearchCount = RunData.AllConsoleConfigItems.Count,
-                NewOpenings = Sends ? RunData.FilteredAvailableData.Count() : 0,
-                Planned = Notifications.Planned(Config, RunData.AllConsoleConfigItems),
+                NewOpenings = Sends && !Waits ? RunData.FilteredAvailableData.Count() : 0,
+                WaitingOpenings = Waits ? Delivery.Undelivered : 0,
+                NextTry = Plan?.NextTry,
+                Planned = Plan?.Planned ?? Notifications.Planned(Config, RunData.AllConsoleConfigItems),
                 Checked = Checked,
                 CampsitesNotMatched = CampsitesNotMatched
             });
-            if (!Sends)
+            if (Plan == null)
+            {
+                Delivery.NothingToSend();
+                return;
+            }
+            if (Waits)
             {
                 return;
             }
             Sending?.Invoke();
-            GeneralConfig GenConfig = Config.GeneralConfig ?? throw new ArgumentException("GeneralConfig is not loaded", nameof(Config));
-            List<ConsoleConfigItem> Ordered = RunData.AllConsoleConfigItems.OrderBy(p => p.Name).ToList();
-            //each search to every enabled provider (email, ntfy); a search's openings are recorded once any provider
-            //delivered them (never before; a later failure does not undo it), and a failure is thrown after the check
-            Notifications.Deliver(Config, Ordered, Search => Load.RecordNotificationHistory(Load.OpeningsOf(Search.Values), Config), new DeliveryOutput(Now,
+            Delivery.Deliver(Config, Plan, History, new DeliveryOutput(Now,
                 (Sender, Name, Openings) => Report?.Invoke(new MonitoringEvent(Sender.SentEvent) { SearchName = Name, Openings = Openings })));
-            //every notification of the check was sent: the run's other hits (those no notification shows) are recorded now,
-            //so the history of the check is complete. A search with consecutiveDays below 1 has none since v0.5.0's PR 3
-            //(V050-D6): it is a search of single nights, whose openings its own notification shows
-            Load.RecordNotificationHistory(Load.HitsOf(RunData.FilteredAvailableData), Config);
+            //every opening was delivered: the run's other hits (those no notification shows) are recorded now, so the history
+            //of the check is complete. A search with consecutiveDays below 1 has none since v0.5.0's PR 3 (V050-D6): it is a
+            //search of single nights, whose openings its own notification shows
+            if (Delivery.Undelivered == 0)
+            {
+                Load.RecordNotificationHistory(Load.HitsOf(RunData.FilteredAvailableData), Config);
+            }
             Report?.Invoke(new MonitoringEvent(MonitoringEventKind.DeliveriesFinished));
-        }
-
-        // a blocked request with no handling of the host's: the run fails with it, and its other searches stop at their
-        // next checkpoint instead of asking recreation.gov again
-        private void RequestBlocked(Run Current, string Description)
-        {
-            if (_Options.Blocked != null)
-            {
-                _Options.Blocked(Description);
-                return;
-            }
-            var Blocked = new MonitoringBlockedException(Description);
-            lock (_Sync)
-            {
-                Current.Blocked ??= Blocked;
-            }
-            Current.Cancel.Cancel();
-            throw Blocked;
         }
 
         private void End(Run Current, Exception? Failure)
@@ -707,10 +802,10 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             DateTime At = _Options.Now();
             lock (_Sync)
             {
-                Exception? Error = Current.Blocked ?? (Failure != null && !(Current.Cancel.IsCancellationRequested && IsCancellation(Failure)) ? Failure : null);
+                Exception? Error = Failure != null && !(Current.Cancel.IsCancellationRequested && IsCancellation(Failure)) ? Failure : null;
                 if (Error != null)
                 {
-                    _LastError = new MonitoringFailure(At, Error, ConsoleUi.DescribeFailure(Error, Current.Config), Current.Blocked != null);
+                    _LastError = new MonitoringFailure(At, Error, ConsoleUi.DescribeFailure(Error, Current.Config));
                     _State = MonitoringState.Failed;
                 }
                 else
@@ -733,6 +828,15 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             return Failure is OperationCanceledException;
         }
 
+        private void SetWaiting(DateTime NextCheckAt)
+        {
+            lock (_Sync)
+            {
+                _NextCheckAt = NextCheckAt;
+                _State = MonitoringState.Waiting;
+            }
+        }
+
         private void SetState(MonitoringState State)
         {
             lock (_Sync)
@@ -742,6 +846,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
         }
 
         private void Report(MonitoringEvent Event) => _Options.Report?.Invoke(Event);
+        private void WorksAgain(string Text) => Report(new MonitoringEvent(MonitoringEventKind.WorksAgain) { Text = Text });
         private void Status(string Text) => Report(new MonitoringEvent(MonitoringEventKind.Status) { Text = Text });
         private void Warning(string Text, MonitoringWarningKind About) => Report(new MonitoringEvent(MonitoringEventKind.Warning) { Text = Text, Warning = About });
     }

@@ -186,6 +186,9 @@ namespace Campertron.ViewModels
             IReadOnlyList<string> Notes = MonitoringWording.StartNoteLines(V);
             StartNotesText = Notes.Count > 0 ? string.Join(Environment.NewLine, Notes) : null;
             RetryingText = V.Retrying is MonitoringControlRetry Retry ? MonitoringWording.RetryingLabel + ". " + MonitoringWording.RetryingText(Retry) : null;
+            //since v0.7.2's PR 2 (D212): what can't be sent, which doesn't end the monitoring
+            IReadOnlyList<string> NotSent = MonitoringWording.SendProblemLines(V, DesktopMonitoringWording.Host);
+            NotSentText = NotSent.Count > 0 ? string.Join(Environment.NewLine, NotSent) : null;
             FailureText = V.ShowsFailure ? string.Join(Environment.NewLine, V.ThisEnd!.Lines) : null;
             StartRefusedText = V.ShowsStartRefused ? string.Join(Environment.NewLine, Start!.Lines) : null;
             StartRefusedSeverity = V.ShowsStartRefused && Start!.Problem == MonitoringStartProblem.NotMonitoring ? MessageSeverity.Info : MessageSeverity.Error;
@@ -316,6 +319,19 @@ namespace Campertron.ViewModels
         }
         public bool IsRetrying => RetryingText != null;
 
+        private string? _NotSentText;
+        // the notifications that can't be sent, since when and the next try (a warning, while it lasts), or null
+        public string? NotSentText
+        {
+            get => _NotSentText;
+            private set
+            {
+                this.RaiseAndSetIfChanged(ref _NotSentText, value);
+                this.RaisePropertyChanged(nameof(HasNotSent));
+            }
+        }
+        public bool HasNotSent => NotSentText != null;
+
         private string? _FailureText;
         // why it stopped when a check failed, in fixed words (an error)
         public string? FailureText
@@ -351,7 +367,7 @@ namespace Campertron.ViewModels
         }
 
         private string? _CooldownText;
-        // the five minutes after a block, with the time left
+        // the wait after a block, with the time left
         public string? CooldownText
         {
             get => _CooldownText;

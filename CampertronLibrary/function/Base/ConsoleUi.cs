@@ -750,49 +750,10 @@ namespace CampertronLibrary.function.Base
                 Lines.Add(Shown.Message);
                 Lines.Add("In a container, mount the settings folder at /config and the cache folder at /cache.");
             }
-            else if (Shown is NotificationException Both)
+            else if (Notifications.DescribeFailure(Error, new CampertronInternalConfig { EmailConfig = Email }) is IReadOnlyList<string> Send)
             {
-                //several providers failed in one check (D67): each one's own words, one after the other
-                Lines.Add(Both.Summary);
-                foreach ((NotificationProvider Provider, Exception Failure) in Both.Failures)
-                {
-                    List<string> Own = DescribeFailure(Failure, Array.Empty<string>(), Email);
-                    Lines.Add(Notifications.Of(Provider).Name + ": " + Own[0]);
-                    Lines.AddRange(Own.Skip(1).Where(p => !p.StartsWith("Details, for a problem report", StringComparison.Ordinal)).Take(2));
-                }
-            }
-            else if (Chain.OfType<NtfyException>().FirstOrDefault() is NtfyException NtfyProblem)
-            {
-                //a failed publish (D67): its kind and what to check, never the server, the topic, the token or an answer
-                Lines.AddRange(NtfyPublisher.Describe(NtfyProblem.Failure, NtfyProblem.Status, NtfyProblem.TimeoutSeconds, NtfyProblem.ExceptionType));
-            }
-            else if (Chain.OfType<NtfyTokenException>().FirstOrDefault() is NtfyTokenException TokenProblem)
-            {
-                //a publish whose configured token source can't be used (D67): the same words as the start's
-                Lines.AddRange(NtfyToken.Describe(TokenProblem.Result));
-            }
-            else if (Chain.OfType<PushoverException>().FirstOrDefault() is PushoverException PushoverProblem)
-            {
-                //a failed Pushover send (v0.7.1's PR 3): its kind and what to check, never a credential, the message or an
-                //answer
-                Lines.AddRange(PushoverPublisher.Describe(PushoverProblem.Failure, PushoverProblem.Status, PushoverProblem.TimeoutSeconds, PushoverProblem.ExceptionType));
-            }
-            else if (Chain.OfType<PushoverCredentialException>().FirstOrDefault() is PushoverCredentialException CredentialProblem)
-            {
-                //a send whose credential can't be used: the same words as the start's
-                Lines.AddRange(PushoverCredentials.Describe(CredentialProblem.Result));
-            }
-            else if (Chain.OfType<SmtpPasswordException>().FirstOrDefault() is SmtpPasswordException PasswordProblem)
-            {
-                //a send whose configured password source can't be used (D66): the same words as email mode's start
-                Lines.AddRange(SmtpPassword.Describe(PasswordProblem.Result));
-            }
-            else if (Chain.Any(p => p is System.Net.Mail.SmtpException))
-            {
-                string Reason = OneLine(Chain.First(p => p is System.Net.Mail.SmtpException).Message);
-                string Inner = OneLine(Innermost.Message);
-                Lines.Add("the email could not be sent: " + Reason + (Inner.Length > 0 && !Reason.Contains(Inner) ? " (" + Inner + ")" : string.Empty));
-                Lines.Add(SmtpPassword.SendFailureHint(Email));
+                //a failed send, in its provider's own fixed words (v0.7.2's PR 2: the providers' list, no branch for one of them)
+                Lines.AddRange(Send);
             }
             else if (Chain.Any(p => p is HttpRequestException))
             {

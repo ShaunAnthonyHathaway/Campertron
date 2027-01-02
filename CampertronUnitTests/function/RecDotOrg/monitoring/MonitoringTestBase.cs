@@ -231,6 +231,31 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
         // ---- a service with its events and its waits recorded ----
 
+        // a clock the test and the recorder's waits move; it starts at the system's own time, which the searches read
+        private protected sealed class FakeClock
+        {
+            private long Ticks = new DateTime(DateTime.Now.Year, DateTime.Now.Month, DateTime.Now.Day, 9, 0, 0).Ticks;
+            internal DateTime Now => new DateTime(Interlocked.Read(ref Ticks));
+            internal void Advance(TimeSpan By) => Interlocked.Add(ref Ticks, By.Ticks);
+        }
+
+        // Camp.History can't be written any more: a file has its name
+        protected void BreakHistory() => File.WriteAllText(HistoryPath, string.Empty);
+
+        // the error this computer gives for a folder under a file, by its type's name: Linux and Windows differ
+        protected static string HistoryProblem()
+        {
+            string Name = Path.GetTempFileName();
+            try
+            {
+                return Assert.Catch(() => Directory.CreateDirectory(Path.Combine(Name, "2026", "1")))!.GetType().Name;
+            }
+            finally
+            {
+                File.Delete(Name);
+            }
+        }
+
         private protected sealed class Recorder
         {
             internal readonly ConcurrentQueue<MonitoringEvent> Events = new();
@@ -241,6 +266,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             internal int PassWaits;
             private int WaitCount;
             internal MonitoringService Service = null!;
+            // the service's clock, when the test has one: a wait that returns at once moves it on by its delay
+            internal FakeClock? Clock;
 
             internal void Wait(TimeSpan Delay, CancellationToken Token)
             {
@@ -250,6 +277,10 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 if (Number > PassWaits)
                 {
                     Token.WaitHandle.WaitOne();
+                }
+                else
+                {
+                    Clock?.Advance(Delay);
                 }
             }
             internal List<MonitoringEventKind> Kinds => Events.Select(E => E.Kind).ToList();
@@ -268,20 +299,21 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         // waits (a retry's 30 seconds, a second in heavy traffic), the service's own without one; Requests: the bounds of a
         // check's requests, or a transport of the test's own (v0.5.0's PR 2), the manual search's without one; HttpHandler:
         // the handler of each check's own HttpClient
-        private protected Recorder NewService(int PassWaits = 0, bool DefaultWait = false, Action<string>? Blocked = null, Action<MonitoringEvent>? OnEvent = null,
+        private protected Recorder NewService(int PassWaits = 0, bool DefaultWait = false, FakeClock? Clock = null, Action<MonitoringEvent>? OnEvent = null,
             Func<DateTime>? SearchNow = null, Action<TimeSpan, CancellationToken>? CheckWait = null,
             CampertronLibrary.function.RecDotOrg.search.SearchHostOptions? Requests = null, Func<HttpMessageHandler>? HttpHandler = null)
         {
-            var Recorded = new Recorder { PassWaits = PassWaits };
+            var Recorded = new Recorder { PassWaits = PassWaits, Clock = Clock };
             Action<MonitoringEvent> Report = Event =>
             {
                 Recorded.Events.Enqueue(Event);
                 OnEvent?.Invoke(Event);
             };
             Action<TimeSpan, CancellationToken>? Wait = DefaultWait ? null : Recorded.Wait;
+            Func<DateTime> Now = Clock == null ? () => DateTime.Now : () => Clock.Now;
             Recorded.Service = new MonitoringService(SearchNow == null
-                ? new MonitoringOptions { Report = Report, Wait = Wait, Blocked = Blocked, CheckWait = CheckWait, Requests = Requests, HttpHandler = HttpHandler }
-                : new MonitoringOptions { Report = Report, Wait = Wait, Blocked = Blocked, CheckWait = CheckWait, Requests = Requests, HttpHandler = HttpHandler, SearchNow = SearchNow });
+                ? new MonitoringOptions { Report = Report, Wait = Wait, Now = Now, CheckWait = CheckWait, Requests = Requests, HttpHandler = HttpHandler }
+                : new MonitoringOptions { Report = Report, Wait = Wait, Now = Now, CheckWait = CheckWait, Requests = Requests, HttpHandler = HttpHandler, SearchNow = SearchNow });
             Services.Add(Recorded.Service);
             return Recorded;
         }

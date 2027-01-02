@@ -2,11 +2,11 @@ using CampertronLibrary.function.Base;
 
 // The host-neutral monitoring service's options, events, status and results (v0.3.0, decisions D83 and D90;
 // business-rules.md §29). MonitoringService runs the unattended monitoring's checks (outputTo: Email or Ntfy): its start
-// checks, the monitoring lock, the search files read once, then a check every minute until it is stopped or a check
-// fails. The console's email and ntfy mode reach it through MonitoringConsole, which writes its events through ConsoleUi
-// exactly as the loop wrote them before the service and keeps the console's exit codes. Nothing here writes to a
-// console, waits for a key or ends the process, and nothing here is static state: a service's check number, status and
-// lock belong to that service.
+// checks, the monitoring lock, the search files read once, then a check every minute until it is stopped. A failed send and
+// a block by recreation.gov don't end it (D212). The console's monitoring reaches it through MonitoringConsole, which
+// writes its events through ConsoleUi exactly as the loop wrote them before the service and keeps the console's exit
+// codes. Nothing here writes to a console, waits for a key or ends the process, and nothing here is static state: a
+// service's check number, status and lock belong to that service.
 
 // what a monitoring service is doing
 internal enum MonitoringState
@@ -95,7 +95,12 @@ internal enum MonitoringEventKind
     // every notification of the check was sent and recorded; the next check follows after the wait
     DeliveriesFinished,
     // one search's Pushover notification was sent (SearchName, Openings)
-    PushoverSent
+    PushoverSent,
+    // recreation.gov blocked a check (v0.7.2's PR 2, D212): the check is abandoned, nothing of it is sent or recorded, and the
+    // next one starts at NextTry. At every block; Text is its warning, or null when it was said less than an hour ago
+    Blocked,
+    // what failed works again (Text): a provider, a search's message, or recreation.gov after a block
+    WorksAgain
 }
 
 // What a Warning event is about (v0.6.0's PR 2, PS-03), so a host that keeps a view of the monitoring can tell a lasting
@@ -114,7 +119,10 @@ internal enum MonitoringWarningKind
     // campsites of a check's answers that the campground data does not have (the check's report carries the sentence too)
     CampsitesNotMatched,
     // Camp.History markers a check should have removed are still there (said before that check's report)
-    HistoryNotRemoved
+    HistoryNotRemoved,
+    // a notification could not be sent (v0.7.2's PR 2, D212): when it begins to fail, when the kind changes, then at most once an
+    // hour. The monitoring goes on
+    NotificationFailed
 }
 
 internal sealed class MonitoringEvent
@@ -143,6 +151,11 @@ internal sealed class MonitoringEvent
         get => Planned[NotificationProvider.Ntfy];
         init => Planned = Planned.With(NotificationProvider.Ntfy, value);
     }
+    // CheckReported (v0.7.2's PR 2): openings that wait because no provider can be tried yet, and when one is (NextTry). Then
+    // NewOpenings is 0, for they were found before, and nothing is sent
+    internal int WaitingOpenings { get; init; }
+    // CheckReported with WaitingOpenings; Blocked: when the next check starts
+    internal DateTime? NextTry { get; init; }
     internal string? SearchName { get; init; }
     internal int Openings { get; init; }
     // CheckReported: each search the check searched with what it found (its output stream), in the order the start loaded
@@ -166,22 +179,23 @@ internal sealed record MonitoringCheckedSearch(CampertronConfig Search, IReadOnl
     internal IReadOnlyList<SearchMonthResult> Months { get; init; } = Array.Empty<SearchMonthResult>();
 }
 
-// a check that failed and ended the monitoring. Lines are ConsoleUi.DescribeFailure's words for it (every password the
+// what can't be sent now (v0.7.2's PR 2, D212): the provider, and the search when only that search's message is refused; since
+// when, when it is tried again at the earliest (null: with the next notification) and the provider's fixed words
+internal sealed record MonitoringSendProblem(NotificationProvider Provider, string? Search, DateTime Since, DateTime? NextTry, IReadOnlyList<string> Lines);
+
+// a check that failed and ended the monitoring: never for a failed send or a block (D212). Lines are ConsoleUi.DescribeFailure's words for it (every password the
 // run knows, ntfy's token and its topic removed); Error is the exception itself, which the console rethrows
 internal sealed class MonitoringFailure
 {
-    internal MonitoringFailure(DateTime At, Exception Error, IReadOnlyList<string> Lines, bool Blocked)
+    internal MonitoringFailure(DateTime At, Exception Error, IReadOnlyList<string> Lines)
     {
         this.At = At;
         this.Error = Error;
         this.Lines = Lines;
-        this.Blocked = Blocked;
     }
     internal DateTime At { get; }
     internal Exception Error { get; }
     internal IReadOnlyList<string> Lines { get; }
-    // recreation.gov blocked a request (too many requests)
-    internal bool Blocked { get; }
 }
 
 // a snapshot of a service, safe to keep: nothing in it changes afterwards
@@ -200,6 +214,12 @@ internal sealed class MonitoringStatus
     internal DateTime? LastCheckAt { get; init; }
     // when the next check starts, while the service waits for it
     internal DateTime? NextCheckAt { get; init; }
+    // what can't be sent now, and how many openings the last check left without a delivery: what a run that ended left is kept
+    // until the next start
+    internal IReadOnlyList<MonitoringSendProblem> SendProblems { get; init; } = Array.Empty<MonitoringSendProblem>();
+    internal int Undelivered { get; init; }
+    // recreation.gov blocked the last check: since when, until a check is answered again
+    internal DateTime? BlockedSince { get; init; }
     // why the last run ended, if a check failed
     internal MonitoringFailure? LastError { get; init; }
     // the search files in the settings folder are not the ones the current or last run read when it started (a file
@@ -238,16 +258,4 @@ internal sealed class MonitoringOptions
     // the wait between two checks: it returns after the delay, or sooner once the token is canceled (a stop). The default
     // waits on the token for the delay. Tests replace it to end or to hold the loop
     internal Action<TimeSpan, CancellationToken>? Wait { get; init; }
-    // what a request that recreation.gov blocked does, given the request's description. Null (the default): the check
-    // and the monitoring end as failed (MonitoringFailure.Blocked) and the process goes on. The console's adapter gives
-    // its own: the error, the five-minute wait and exit code 1, as before the service (TD-44)
-    internal Action<string>? Blocked { get; init; }
-}
-
-// recreation.gov blocked a request of a check and the host gave no Blocked of its own: the monitoring ends as failed
-internal sealed class MonitoringBlockedException : Exception
-{
-    internal MonitoringBlockedException(string Request) : base("recreation.gov blocked a request for exceeding its request limit (" + Request + ").")
-    {
-    }
 }

@@ -248,21 +248,21 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         // ---- a failure ----
 
         [Test]
-        public void AFailedPushoverSend_EndsTheMonitoring_AndWhatNoOneDeliveredIsNotRecorded()
+        public void AFailedPushoverSend_IsAWarning_AndWhatNoOneDeliveredIsNotRecorded()
         {
             TwoSearches();
             Push = Name => throw new PushoverException(PushoverFailure.RateLimited, 429);
             Recorder Run = NewService();
             Run.Service.Start(On(OutputType.Notifications, false, false, true));
 
-            MonitoringStatus Status = Ended(Run.Service);
+            Run.AwaitWaits(1);
 
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
-            Assert.That(Status.LastError!.Lines[0], Is.EqualTo("the Pushover notification could not be sent: Pushover takes no more messages from your account for now (HTTP 429)."));
+            MonitoringStatus Status = Run.Service.Stop();
+            Assert.That(Status.SendProblems.Single().Lines[0], Is.EqualTo("the Pushover notification could not be sent: Pushover takes no more messages from your account for now (HTTP 429)."));
             Assert.That(Steps, Is.EqualTo(new[] { "Pushover Alpha" }), "one attempt, and no further search's");
             Assert.That((Markers().Count, LockIsHeld()), Is.EqualTo((0, false)));
 
-            // started again, the same openings are notified
+            // started again, the same openings are notified at once: no wait is kept
             Push = Name => { };
             Run.Service.Start(On(OutputType.Notifications, false, false, true));
             Run.AwaitWaits(1);
@@ -271,10 +271,10 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         }
 
         // the any-provider rule (D67): a provider that failed is not tried again in the check, the other goes on, what it
-        // delivered is recorded, and the monitoring ends all the same
+        // delivered is recorded, and the monitoring goes on
         [TestCase(true)]
         [TestCase(false)]
-        public void WhatAnotherProviderDelivered_IsRecorded_AndTheMonitoringEndsAllTheSame(bool PushoverFails)
+        public void WhatAnotherProviderDelivered_IsRecorded_AndTheMonitoringGoesOn(bool PushoverFails)
         {
             TwoSearches();
             if (PushoverFails)
@@ -287,8 +287,9 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             }
             Recorder Run = NewService();
             Run.Service.Start(On(OutputType.Notifications, false, true, true));
-            MonitoringStatus Status = Ended(Run.Service);
-            Assert.That(Status.State, Is.EqualTo(MonitoringState.Failed));
+            Run.AwaitWaits(1);
+            MonitoringStatus Status = Run.Service.GetStatus();
+            Assert.That((Status.State, Status.SendProblems.Single().Provider, Status.Undelivered), Is.EqualTo((MonitoringState.Waiting, PushoverFails ? NotificationProvider.Pushover : NotificationProvider.Ntfy, 0)));
             Assert.That(Steps, Is.EqualTo(new[] { "ntfy Alpha", "Pushover Alpha", PushoverFails ? "ntfy Bravo" : "Pushover Bravo" }), "the one that failed is not tried again");
             Assert.That((MarkersOf(Campground) > 0, MarkersOf(OtherCampground) > 0), Is.EqualTo((true, true)));
             Assert.That(Run.Of(PushoverFails ? MonitoringEventKind.NtfySent : MonitoringEventKind.PushoverSent), Has.Count.EqualTo(2));
@@ -314,12 +315,12 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             try
             {
                 Controller.Act(MonitoringControlAction.Start, Controller.View().Token);
-                Assert.That(SpinWait.SpinUntil(() => Controller.View().LastEnd != null, Long), Is.True);
+                Assert.That(SpinWait.SpinUntil(() => Controller.View().Status.State == MonitoringState.Waiting, Long), Is.True);
                 MonitoringControlView View = Controller.View();
                 Assert.That(Steps, Is.EqualTo(new[] { "Pushover Alpha", "Pushover Bravo" }), "Email.yaml is complete and not turned on");
-                Assert.That((View.LastCheck!.Sent[NotificationProvider.Pushover], View.LastCheck.EmailsSent, View.LastEnd!.Failed), Is.EqualTo((1, 0, true)));
+                Assert.That((View.LastCheck!.Sent[NotificationProvider.Pushover], View.LastCheck.EmailsSent, View.LastEnd), Is.EqualTo((1, 0, (MonitoringControlEnd?)null)));
                 Assert.That(MonitoringWording.CheckSummary(View.LastCheck, false), Does.Contain("1 of 2 Pushover notifications sent"));
-                string Shown = string.Join("\n", View.LastEnd.Lines);
+                string Shown = string.Join("\n", MonitoringWording.SendProblemLines(View, CampertronLibrary.function.Interactive.Monitoring.InteractiveMonitoringWording.Host));
                 Assert.That(Shown, Does.Contain("Pushover refused the application token, the user key or the message (HTTP 400).").And.Not.Contain("start Campertron again"));
                 Assert.That(Shown, Does.Not.Contain(Token).And.Not.Contain(User).And.Not.Contain(Password));
             }

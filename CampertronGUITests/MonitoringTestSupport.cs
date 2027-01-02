@@ -145,7 +145,7 @@ namespace CampertronGUITests
             internal int Count => Volatile.Read(ref _Count);
             internal void Wait(TimeSpan Delay, CancellationToken Token)
             {
-                Assert.That(Delay, Is.EqualTo(TimeSpan.FromMinutes(1)), "checks are one minute apart");
+                Assert.That(Delay, Is.EqualTo(TimeSpan.FromMinutes(1)).Or.EqualTo(TimeSpan.FromMinutes(15)), "checks are one minute apart, but after a block");
                 Interlocked.Increment(ref _Count);
                 Began.Release();
                 WaitHandle.WaitAny(new[] { Token.WaitHandle, _Next });

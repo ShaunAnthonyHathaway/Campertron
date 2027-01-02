@@ -63,12 +63,7 @@ namespace CampertronLibrary.function.Forms
 
     // How a run ended: stopped, or failed with the fixed words of MonitoringWording.Failure (never a server's text, an
     // exception's message, a secret, an address or a path)
-    internal sealed record MonitoringControlEnd(long Generation, bool Failed, bool Blocked, IReadOnlyList<string> Lines, DateTime At)
-    {
-        // as MonitoringControlStart's (v0.7.0's PR B)
-        internal MonitoringHostLine? HostLine { get; init; }
-        internal IReadOnlyList<string> LinesFor(MonitoringHostWords Host) => MonitoringWording.ForHost(Lines, HostLine, Host);
-    }
+    internal sealed record MonitoringControlEnd(long Generation, bool Failed, IReadOnlyList<string> Lines, DateTime At);
 
     // The last check of the running or last monitoring, as a host shows it: each search's new openings (the monitoring's
     // output stream leaves out what Camp.History holds, but a stay of several nights whole when any night of it is new, D104
@@ -86,6 +81,9 @@ namespace CampertronLibrary.function.Forms
         public int NtfyMessages => Planned[NotificationProvider.Ntfy];
         public int EmailsSent => Sent[NotificationProvider.Email];
         public int NtfySent => Sent[NotificationProvider.Ntfy];
+        // openings that wait because no provider can be tried yet, and when one is (v0.7.2's PR 2, D212); then NewOpenings is 0
+        internal int WaitingOpenings { get; init; }
+        internal DateTime? NextTry { get; init; }
         // the months the check could not check (v0.5.0's PR 2, V050-D1): how many, a campground's month once whichever of
         // its searches needed it, and why, each reason once in the order met. Never months without availability
         internal int MonthsNotChecked { get; init; }
@@ -155,7 +153,7 @@ namespace CampertronLibrary.function.Forms
     }
 
     // What a host gives its monitoring controller: where the settings and the cache are, how the campground data is
-    // prepared, the five minutes after a block it shares with its searches, its lines and its own words; the clock and the
+    // prepared, the wait after a block it shares with its searches, its lines and its own words; the clock and the
     // wait between two checks only tests change
     internal sealed class MonitoringControllerOptions
     {
@@ -166,11 +164,13 @@ namespace CampertronLibrary.function.Forms
         // IOException, UnauthorizedAccessException or InvalidDataException refuses the start in fixed words
         internal required Action PrepareCampgroundData { get; init; }
         // the hold after a block the host shares with its searches (BlockHold): its line with the time left, or null; and
-        // its start after a check that recreation.gov blocked
+        // its start, for the monitoring's own wait (MonitoringService.BlockWait), when recreation.gov blocked a check: on the
+        // monitoring's thread, at every block
         internal required Func<string?> CooldownText { get; init; }
         internal required Action HoldAfterBlock { get; init; }
         // the host's line of a start and an end (MonitoringWording's StartedLine, NotStartedLine, FailedLine, PausedLine and
-        // StoppedLine), on the controller's threads; null: none
+        // StoppedLine), and since v0.7.2's PR 2 of a notification that can't be sent, a block and the end of either, in the
+        // service's words; on the controller's and the monitoring's threads; null: none
         internal Action<string>? Line { get; init; }
         // what only this host says (where its user fixes a file, what restarts it, its own start and stop)
         internal required MonitoringHostWords Words { get; init; }
@@ -194,11 +194,10 @@ namespace CampertronLibrary.function.Forms
     //    each runs on a thread of its own, so the host never waits for a start or a stop, and a slow view never holds
     //    anything the monitoring needs: a view is immutable (View) and is shown without a lock.
     //  - The check's results a host shows are one immutable snapshot of the last check (MonitoringControlCheck), replaced by
-    //    the next: no history, nothing on disk. Camp.History, the notifications and the send-failure rule are the
-    //    service's, unchanged (D76: a failed send ends the monitoring as failed, what was not delivered is not recorded,
-    //    nothing starts it again by itself; the host goes on).
-    //  - A check that recreation.gov blocked ends the monitoring as failed (the service's default for a host without its own
-    //    handling) and holds Start for five minutes here and in the host's searches (HoldAfterBlock).
+    //    the next: no history, nothing on disk. Camp.History, the notifications and what follows a failed send are the
+    //    service's (D212: it goes on, what was not delivered is not recorded and is tried again); a view says what fails.
+    //  - A check that recreation.gov blocked doesn't end the monitoring either: it waits (MonitoringService.BlockWait), and as
+    //    long Start, Restart and the host's searches are held (HoldAfterBlock).
     //  - When the host stops (Shutdown), the monitoring is stopped (the host's token) and waited for at most StopWait.
     //  - A refresh of the campground data pauses it (v0.3.0's PR 9, D83 point 6, D99; PauseForRefresh): an action under way
     //    ends first, a running monitoring is stopped as Stop stops it (a check that searches sends nothing, one that sends
@@ -242,6 +241,8 @@ namespace CampertronLibrary.function.Forms
         private int _StartNotesLeftOut;
         private MonitoringControlRetry? _Retry;
         private string? _HistoryNotRemoved;
+        // what the run being started said before its start's line, kept until then; null: said at once
+        private List<string>? _SaidEarly;
 
         internal MonitoringController(MonitoringControllerOptions Options)
         {
@@ -549,6 +550,7 @@ namespace CampertronLibrary.function.Forms
                 _StartNotesLeftOut = 0;
                 _Retry = null;
                 _HistoryNotRemoved = null;
+                _SaidEarly = new List<string>();
             }
             CampertronInternalConfig? Config = new CampertronInternalConfig { ConfigPath = _Options.SettingsFolder, CachePath = _Options.CachePath };
             //the settings of a run that started: its watcher's, which drops their secrets when the run has ended
@@ -615,6 +617,7 @@ namespace CampertronLibrary.function.Forms
             }
             finally
             {
+                SayEarly();
                 if (Running != null)
                 {
                     Watch(Generation, Running);
@@ -672,7 +675,7 @@ namespace CampertronLibrary.function.Forms
         // ended, before it records the end. Null: nothing
         internal Func<long, Action?>? Watching { get; set; }
 
-        // the run's end, recorded once: its words, the hold after a block, the host's line; then the run's secrets are
+        // the run's end, recorded once: its words, the host's line; then the run's secrets are
         // dropped (nothing uses its settings any more)
         private void Watch(long Generation, CampertronInternalConfig Config)
         {
@@ -686,16 +689,11 @@ namespace CampertronLibrary.function.Forms
                     MonitoringControlEnd End;
                     if (Ended.LastError is MonitoringFailure Failure)
                     {
-                        if (Failure.Blocked)
-                        {
-                            _Options.HoldAfterBlock();
-                        }
-                        IReadOnlyList<string> Lines = MonitoringWording.Failure(Failure.Error, Failure.Blocked, Config.EmailConfig, _Options.Words, out MonitoringHostLine? Line);
-                        End = new MonitoringControlEnd(Generation, true, Failure.Blocked, Lines, Failure.At) { HostLine = Line };
+                        End = new MonitoringControlEnd(Generation, true, MonitoringWording.Failure(Failure.Error), Failure.At);
                     }
                     else
                     {
-                        End = new MonitoringControlEnd(Generation, false, false, Array.Empty<string>(), _Now());
+                        End = new MonitoringControlEnd(Generation, false, Array.Empty<string>(), _Now());
                     }
                     DropSecrets(Config);
                     bool Paused;
@@ -727,7 +725,15 @@ namespace CampertronLibrary.function.Forms
             if (Event.Kind == MonitoringEventKind.Warning)
             {
                 OnWarning(Event);
-                return;
+            }
+            if (Event.Kind == MonitoringEventKind.Blocked)
+            {
+                OnBlocked();
+            }
+            if (Event.Kind is MonitoringEventKind.Blocked or MonitoringEventKind.WorksAgain
+                || (Event.Kind == MonitoringEventKind.Warning && Event.Warning == MonitoringWarningKind.NotificationFailed))
+            {
+                Said(Event.Text);
             }
             try
             {
@@ -745,6 +751,10 @@ namespace CampertronLibrary.function.Forms
                         }
                         Volatile.Write(ref _LastCheck, Snapshot(Event) with { HistoryNotRemoved = NotRemoved });
                         break;
+                    case MonitoringEventKind.Warning:
+                    case MonitoringEventKind.Blocked:
+                    case MonitoringEventKind.WorksAgain:
+                        break;
                     case MonitoringEventKind.DeliveriesFinished:
                         Update(Check => Check with { Delivered = true });
                         break;
@@ -761,6 +771,75 @@ namespace CampertronLibrary.function.Forms
             {
                 //the host has no view of this check; the monitoring goes on
                 Volatile.Write(ref _LastCheck, null);
+            }
+        }
+
+        // recreation.gov blocked a check: the host's searches, Start and Restart wait as long as the monitoring does, and the
+        // abandoned check tries no request again
+        private void OnBlocked()
+        {
+            lock (_Said)
+            {
+                _Retry = null;
+            }
+            try
+            {
+                _Options.HoldAfterBlock();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                //the host's hold is its own; the monitoring waits whatever it does
+            }
+        }
+
+        // the host's line of what the service says while it goes on. A line that can't be written never fails the monitoring
+        private void Said(string? Text)
+        {
+            if (string.IsNullOrEmpty(Text))
+            {
+                return;
+            }
+            lock (_Said)
+            {
+                if (_SaidEarly != null)
+                {
+                    _SaidEarly.Add(Text);
+                    return;
+                }
+            }
+            SayLine(Text);
+        }
+
+        // What a run said before its start's line was (its first check can be blocked, or its send fail, at once), in its order
+        // after that line, as TD-81 does for its end; neither thread waits for the other
+        private void SayEarly()
+        {
+            while (true)
+            {
+                List<string> Early;
+                lock (_Said)
+                {
+                    if (_SaidEarly == null || _SaidEarly.Count == 0)
+                    {
+                        _SaidEarly = null;
+                        return;
+                    }
+                    Early = _SaidEarly;
+                    _SaidEarly = new List<string>();
+                }
+                Early.ForEach(SayLine);
+            }
+        }
+
+        private void SayLine(string Text)
+        {
+            try
+            {
+                _Options.Line?.Invoke(Text);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                //the view still says it
             }
         }
 
@@ -858,7 +937,7 @@ namespace CampertronLibrary.function.Forms
             }
             return new MonitoringControlCheck(Volatile.Read(ref _RunGeneration), Event.CheckNumber, _Now(), Event.SearchCount, Event.NewOpenings, Event.Emails,
                 Event.NtfyMessages, 0, 0, Event.NewOpenings <= 0, Searches.AsReadOnly())
-            { Planned = Event.Planned, MonthsNotChecked = NotChecked.Count, NotCheckedReasons = Reasons.AsReadOnly(), CampsitesNotMatched = Event.CampsitesNotMatched };
+            { Planned = Event.Planned, WaitingOpenings = Event.WaitingOpenings, NextTry = Event.NextTry, MonthsNotChecked = NotChecked.Count, NotCheckedReasons = Reasons.AsReadOnly(), CampsitesNotMatched = Event.CampsitesNotMatched };
         }
     }
 }

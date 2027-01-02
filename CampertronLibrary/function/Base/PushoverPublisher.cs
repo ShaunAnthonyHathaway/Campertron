@@ -67,7 +67,7 @@ namespace CampertronLibrary.function.Base
     // for all of it, a redirect never followed, the system's certificate check, the answer read up to 64 KiB, one attempt.
     // Pushover took a message only with HTTP 200 and status 1; every other answer is a failure of its own kind. No priority,
     // sound, device, retry, expiry or receipt is sent, so a message has Pushover's normal priority. Nothing is sent again
-    // here: Pushover asks for no repeat of a refused message, and the unattended monitoring stops (D67's delivery rule).
+    // here: Pushover asks for no repeat of a refused message, and the unattended monitoring waits before its next try (D212).
     internal static class PushoverPublisher
     {
         internal const string Address = "https://api.pushover.net/1/messages.json";
@@ -161,9 +161,8 @@ namespace CampertronLibrary.function.Base
 
         // ---- the words ----
 
-        // what to tell the operator: the problem (written after "Error: ") and what to check. Never a value. EndsTheProcess and
-        // Again as NtfyPublisher.Describe has them
-        internal static List<string> Describe(PushoverFailure Failure, int? Status, int TimeoutSeconds, string? ExceptionType, bool EndsTheProcess = true, string? Again = null)
+        // what to tell the operator: the problem and what to check. Never a value. Again: as NtfyPublisher.Describe's
+        internal static List<string> Describe(PushoverFailure Failure, int? Status, int TimeoutSeconds, string? ExceptionType, string? Again = null)
         {
             string Http = Status != null ? " (HTTP " + Status.Value.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty;
             const string Credentials = "Check the application token and the user key, in Pushover.yaml or where it says they are.";
@@ -182,9 +181,8 @@ namespace CampertronLibrary.function.Base
                 PushoverFailure.Refused => ("Pushover refused the application token, the user key or the message" + Http + ".", Credentials),
                 PushoverFailure.RateLimited => ("Pushover takes no more messages from your account for now" + Http + ".",
                     "Campertron does not send again at once: your account's monthly limit may be used up, which Pushover shows on its dashboard. Fewer searches help."),
-                PushoverFailure.ServerError => ("Pushover failed" + Http + ".", EndsTheProcess
-                    ? "Pushover has a problem: wait a little, then start Campertron again (a restart policy does that by itself)."
-                    : "Pushover has a problem: wait a little" + (Again == null ? "." : ", then " + Again + ".")),
+                PushoverFailure.ServerError => ("Pushover failed" + Http + ".",
+                    "Pushover has a problem: wait a little" + (Again == null ? "." : ", then " + Again + ".")),
                 PushoverFailure.UnexpectedStatus => ("Pushover gave an unexpected answer" + Http + ".", Network),
                 PushoverFailure.NotAccepted => ("Pushover answered that it did not take the message" + Http + ".", Credentials),
                 PushoverFailure.MalformedResponse => ("the answer" + Http + " is not Pushover's, so the delivery can't be confirmed.",

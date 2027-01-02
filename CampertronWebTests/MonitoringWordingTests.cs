@@ -19,17 +19,17 @@ namespace CampertronWebTests
             Assert.That(Lines, Has.All.Not.Empty);
         }
 
+        private static IReadOnlyList<string> Said(NotificationProvider Provider, Exception Error) => Notifications.Of(Provider).FailureLines(Error, new CampertronInternalConfig());
+
         [Test]
-        public void AFailedEmail_IsSaidAsTheTestEmailSaysIt_WithD76sRule()
+        public void AFailedEmail_IsSaidAsTheTestEmailSaysIt()
         {
-            IReadOnlyList<string> Lines = MonitoringWording.Failure(new SmtpException((SmtpStatusCode)535, Secret), false, null, WebMonitoringWording.Host);
+            IReadOnlyList<string> Lines = Said(NotificationProvider.Email, new SmtpException((SmtpStatusCode)535, Secret));
             AssertSafe(Lines);
             Assert.That(Lines[0], Is.EqualTo("the email could not be sent: the SMTP server refused the sign-in or wants a secure connection first (SMTP 535)."));
             Assert.That(Lines[1], Is.EqualTo("Check the server, port, user name and password in Email.yaml."));
-            Assert.That(Lines, Does.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
-            Assert.That(Lines.Last(), Does.StartWith("The monitoring does not start again by itself"));
             //wrapped as Parallel.ForEach or a send wraps it
-            IReadOnlyList<string> Wrapped = MonitoringWording.Failure(new AggregateException(new InvalidOperationException(Secret, new SmtpException(SmtpStatusCode.MailboxUnavailable, Secret))), false, null, WebMonitoringWording.Host);
+            IReadOnlyList<string> Wrapped = Said(NotificationProvider.Email, new AggregateException(new InvalidOperationException(Secret, new SmtpException(SmtpStatusCode.MailboxUnavailable, Secret))));
             AssertSafe(Wrapped);
             Assert.That(Wrapped[0], Is.EqualTo("the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
             Assert.That(Wrapped[1], Is.EqualTo("Check sendFromAddress and sendToAddressList in Email.yaml."));
@@ -38,43 +38,27 @@ namespace CampertronWebTests
         [Test]
         public void AFailedNtfyNotification_IsSaidInNtfysOwnWords()
         {
-            IReadOnlyList<string> Lines = MonitoringWording.Failure(new NtfyException(NtfyFailure.Unauthorized, 401), false, null, WebMonitoringWording.Host);
+            IReadOnlyList<string> Lines = Said(NotificationProvider.Ntfy, new NtfyException(NtfyFailure.Unauthorized, 401));
             AssertSafe(Lines);
             Assert.That(Lines[0], Is.EqualTo("the ntfy notification could not be sent: the ntfy server wants an access token, or refused the one sent (HTTP 401)."));
             Assert.That(Lines[1], Is.EqualTo("Check the token in tokenFile or CAMPERTRON_NTFY_TOKEN, and that it may publish to the topic."));
         }
 
         [Test]
-        public void BothProvidersFailing_SaysEachOnesWords()
-        {
-            var Both = new NotificationException(new[] { (NotificationProvider.Email, (Exception)new SmtpException(SmtpStatusCode.ServiceNotAvailable, Secret)),
-                (NotificationProvider.Ntfy, (Exception)new NtfyException(NtfyFailure.ServerError, 503)) });
-            IReadOnlyList<string> Lines = MonitoringWording.Failure(Both, false, null, WebMonitoringWording.Host);
-            AssertSafe(Lines);
-            Assert.That(Lines[0], Is.EqualTo("the notifications could not be sent: both the email and the ntfy notification failed."));
-            Assert.That(Lines[1], Is.EqualTo("Email: the email could not be sent: the SMTP server did not take the email for now (SMTP 421)."));
-            Assert.That(Lines[2], Is.EqualTo("ntfy: the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
-            Assert.That(Lines, Does.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
-        }
-
-        [Test]
         public void ASecretsSourceThatCantBeUsedAtASend_IsSaidInItsSourcesWords()
         {
-            IReadOnlyList<string> Password = MonitoringWording.Failure(new SmtpPasswordException(SmtpPasswordResult.Failed(SmtpPasswordSource.File, SmtpPasswordProblem.FileMissing)), false, null, WebMonitoringWording.Host);
+            IReadOnlyList<string> Password = Said(NotificationProvider.Email, new SmtpPasswordException(SmtpPasswordResult.Failed(SmtpPasswordSource.File, SmtpPasswordProblem.FileMissing)));
             AssertSafe(Password);
             Assert.That(Password[0], Does.StartWith("the email could not be sent: the SMTP password can't be used: "));
-            IReadOnlyList<string> Token = MonitoringWording.Failure(new NtfyTokenException(NtfyTokenResult.Failed(NtfyTokenSource.File, NtfyTokenProblem.FileMissing)), false, null, WebMonitoringWording.Host);
+            IReadOnlyList<string> Token = Said(NotificationProvider.Ntfy, new NtfyTokenException(NtfyTokenResult.Failed(NtfyTokenSource.File, NtfyTokenProblem.FileMissing)));
             AssertSafe(Token);
             Assert.That(Token[0], Does.StartWith("the ntfy notification could not be sent: "));
         }
 
         [Test]
-        public void ABlockAndAnUnexpectedProblem_AreSaidWithoutTheirDetails()
+        public void AnUnexpectedProblem_IsSaidWithoutItsDetails()
         {
-            IReadOnlyList<string> Blocked = MonitoringWording.Failure(new MonitoringBlockedException("FIXTURE CAMPGROUND, December 2026"), true, null, WebMonitoringWording.Host);
-            AssertSafe(Blocked);
-            Assert.That(string.Join(" ", Blocked), Does.Not.Contain("FIXTURE").And.Contain("five minutes"));
-            IReadOnlyList<string> Unexpected = MonitoringWording.Failure(new InvalidOperationException(Secret), false, null, WebMonitoringWording.Host);
+            IReadOnlyList<string> Unexpected = MonitoringWording.Failure(new InvalidOperationException(Secret));
             AssertSafe(Unexpected);
             Assert.That(Unexpected[0], Is.EqualTo("an unexpected problem stopped the monitoring (InvalidOperationException)."));
             Assert.That(Unexpected[1], Is.EqualTo("What was delivered before it is marked as notified; nothing else is."));

@@ -419,9 +419,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Recorder Run = NewService();
             Assert.That(Run.Service.Start(Config()).Started, Is.True);
 
-            MonitoringStatus End = Ended(Run.Service);
-
-            Assert.That((End.State, End.LastError?.Blocked), Is.EqualTo((MonitoringState.Failed, (bool?)true)));
+            Run.AwaitWaits(1);
+            Assert.That(Run.Service.GetStatus().BlockedSince, Is.Not.Null);
             Assert.That(Run.Of(MonitoringEventKind.CheckReported), Is.Empty);
             Assert.That(Markers(), Is.EqualTo(new[] { Marker(S1, 12) }), "a check that did not complete re-arms nothing");
         }
@@ -615,11 +614,9 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Send = Name => throw new SmtpException("the test's SMTP server refused it");
             var (Failed, End) = Monitor(Config(), P().Open(S1, 12), P().Open(S1, 12));
 
-            Assert.That(Failed, Has.Count.EqualTo(1), "the failed check ended the monitoring");
-            Assert.That((End.State, End.LastError != null), Is.EqualTo((MonitoringState.Failed, true)));
+            Assert.That(Failed.Select(C => C.Sent), Is.EqualTo(new[] { 0, 0 }), "the second check, a moment later, waits for the next try");
+            Assert.That((End.State, End.LastError, End.Undelivered), Is.EqualTo((MonitoringState.Stopped, (MonitoringFailure?)null, 1)));
             Assert.That(Markers(), Is.Empty, "nothing undelivered is recorded");
-            Thread.Sleep(100);
-            Assert.That(Services.Last().GetStatus().State, Is.EqualTo(MonitoringState.Failed), "nothing starts it again by itself");
 
             Send = Name => { };
             var (Next, _) = Monitor(Config(), P().Open(S1, 12));
@@ -642,7 +639,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
 
             AssertNotified(Checks[0], Providers.Email, 1);
             Assert.That(Checks[1].Markers, Is.Empty, "re-armed");
-            Assert.That((Checks.Count, Checks[2].NewOpenings, End.State), Is.EqualTo((3, 1, MonitoringState.Failed)), "its new notification failed");
+            Assert.That((Checks.Count, Checks[2].NewOpenings, End.State), Is.EqualTo((3, 1, MonitoringState.Stopped)), "its new notification failed");
             Assert.That(Markers(), Is.Empty, "the re-arm stays, and nothing undelivered is recorded");
 
             var (Next, _) = Monitor(Config(), P().Open(S1, 12));
@@ -657,7 +654,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Send = Name => throw new SmtpException("the test's SMTP server refused it");
             var (Checks, End) = Monitor(Config(), P().Set(S1, "Reserved", 12).Open(S2, 13));
 
-            Assert.That((Checks.Single().NewOpenings, End.State), Is.EqualTo((1, MonitoringState.Failed)), "night 13 was new, and its email failed");
+            Assert.That((Checks.Single().NewOpenings, End.State), Is.EqualTo((1, MonitoringState.Stopped)), "night 13 was new, and its email failed");
             Assert.That(Markers(), Is.Empty, "night 12's re-arm was made before the sends and stays; night 13 is not recorded");
         }
 
@@ -668,7 +665,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Send = Name => throw new SmtpException("the test's SMTP server refused it");
             var (Failed, End) = Monitor(Config(Providers.Both), P().Open(S1, 12));
 
-            Assert.That((Failed.Single().Emails.Count, Failed.Single().Ntfy.Count, End.State), Is.EqualTo((0, 1, MonitoringState.Failed)));
+            Assert.That((Failed.Single().Emails.Count, Failed.Single().Ntfy.Count, End.State), Is.EqualTo((0, 1, MonitoringState.Stopped)));
             Assert.That(Markers(), Is.EqualTo(new[] { Marker(S1, 12) }), "ntfy delivered it (D67)");
 
             Send = Name => { };
@@ -846,7 +843,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Search("Trip.yaml", "Trip", Consecutive: Consecutive);
             Send = Name => throw new SmtpException("the test's SMTP server refused it");
             var (Failed, End) = Monitor(Config(), P().Open(S1, 12));
-            Assert.That(End.State, Is.EqualTo(MonitoringState.Failed));
+            Assert.That(End.State, Is.EqualTo(MonitoringState.Stopped));
             Assert.That(Markers(), Is.Empty, "nothing delivered, nothing recorded");
 
             Send = Name => { };

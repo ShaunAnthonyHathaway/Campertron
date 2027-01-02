@@ -121,7 +121,7 @@ namespace CampertronWebTests
             internal readonly SemaphoreSlim Began = new SemaphoreSlim(0);
             internal void Wait(TimeSpan Delay, CancellationToken Token)
             {
-                Assert.That(Delay, Is.EqualTo(TimeSpan.FromMinutes(1)), "checks are one minute apart");
+                Assert.That(Delay, Is.EqualTo(TimeSpan.FromMinutes(1)).Or.EqualTo(TimeSpan.FromMinutes(15)), "checks are one minute apart, but after a block");
                 Interlocked.Increment(ref _Count);
                 Began.Release();
                 WaitHandle.WaitAny(new[] { Token.WaitHandle, _Next });
@@ -770,11 +770,10 @@ namespace CampertronWebTests
             Assert.That(string.Join("\n", M.Host.Lines), Does.Contain(WebMonitoring.LinePrefix + "started (Ntfy; 1 search checked every minute).").And.Not.Contain("monitoring-page-topic-7f3a"));
         }
 
-        // PT1 (v0.4.0's phase 13): an ntfy server's error stops the web UI's monitoring as any failed send does; web mode goes
-        // on, so no restart policy restarts its monitoring: its words say to check the server and to select Start, never a
-        // restart policy; nothing starts it again and nothing undelivered is recorded
+        // PT1 (v0.4.0's phase 13): an ntfy server's error says to check the server, never a restart policy; since v0.7.2's PR 2
+        // (D212) the monitoring goes on after it, and nothing undelivered is recorded
         [Test]
-        public async Task AnNtfyServersError_StopsTheMonitoring_SaysToCheckTheServerAndSelectStart_NeverARestartPolicy()
+        public async Task AnNtfyServersError_SaysToCheckTheServer_NeverARestartPolicy()
         {
             await using MonitoringHost M = await MonitoringHost.Start(OutputTo: "Ntfy", WithEmail: false);
             File.WriteAllText(M.In("Ntfy.yaml"), "enabled: true\nserver: https://ntfy.example.invalid\ntopic: monitoring-page-topic-9b1d\n");
@@ -782,61 +781,45 @@ namespace CampertronWebTests
             Publish = Name => throw new NtfyException(NtfyFailure.ServerError, 503);
             using Browser Owner = await M.Host.SignedIn();
             await Act(Owner, "start", await Owner.Get("/monitoring"));
-            WebPage Page = await Until(Owner, P => Element(P, "failure") != null, "the failure");
+            WebPage Page = await Until(Owner, P => Element(P, "not-sent") != null && State(P).StartsWith("Running: the next", StringComparison.Ordinal), "the failed publish");
 
-            Assert.That(State(Page), Does.StartWith("Not running: it stopped at ").And.EndWith(" because a check failed. It does not start again by itself."));
-            string Failure = Said(Page, "failure")!;
-            Assert.That(Failure, Does.StartWith("Error: the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
-            Assert.That(Failure, Does.Contain("The server has a problem: check it.")
-                .And.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.")
-                .And.Contain(WebMonitoringWording.Host.NotificationFix));
+            Assert.That(Element(Page, "failure"), Is.Null);
+            Assert.That(Said(Page, "not-sent"), Does.StartWith("Warning: ntfy: the ntfy notification could not be sent: the ntfy server failed (HTTP 503). The server has a problem: check it. It has failed since ")
+                .And.Contain(" not notified yet. A later check tries again while they are available.").And.EndWith(WebMonitoringWording.Host.NotificationFix));
             Assert.That(Page.Body, Does.Not.Contain("restart policy").And.Not.Contain("start Campertron again").And.Not.Contain("monitoring-page-topic-9b1d"));
             Assert.That(M.Markers(), Is.Empty, "what was not delivered is not recorded");
-            Assert.That(M.LockIsHeld(), Is.False, "the lock is released");
-            Assert.That(Enabled(Page, "start"), Is.True);
-            int Asked = Requested.Count;
-            await Task.Delay(300);
-            Assert.That((await Owner.Get("/")).Status, Is.EqualTo(HttpStatusCode.OK), "the web UI goes on");
-            Assert.That((M.Monitoring.Controller.View().Generation, Requested.Count, Published.Count), Is.EqualTo((1L, Asked, 1)), "no automatic restart");
-            Assert.That(M.Host.Lines.Last(), Is.EqualTo(WebMonitoring.LinePrefix + "stopped because a check failed: the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
+            Assert.That((M.LockIsHeld(), Enabled(Page, "stop"), Published.Count), Is.EqualTo((true, true, 1)), "it goes on");
+            Assert.That(M.Host.Lines.Last(), Is.EqualTo(WebMonitoring.LinePrefix + "the ntfy notification could not be sent: the ntfy server failed (HTTP 503). The server has a problem: check it."
+                + " The monitoring goes on; the next try is in 1 minute at the earliest."), "the log says it");
             Assert.That(string.Join("\n", M.Host.Lines.Concat(M.Host.Warnings)), Does.Not.Contain("restart policy").And.Not.Contain("monitoring-page-topic-9b1d"));
         }
 
         [Test]
-        public async Task AFailedSend_StopsTheMonitoring_InFixedWords_RecordsNothingUndelivered_AndNothingStartsItAgain()
+        public async Task AFailedSend_IsShownAndLogged_InFixedWords_RecordsNothingUndelivered_AndTheMonitoringGoesOn()
         {
             await using MonitoringHost M = await MonitoringHost.Start();
             WriteSearch(M, "Alpha.yaml", "First trip");
             Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, ServerText);
             using Browser Owner = await M.Host.SignedIn();
             await Act(Owner, "start", await Owner.Get("/monitoring"));
-            WebPage Page = await Until(Owner, P => Element(P, "failure") != null, "the failure");
+            WebPage Page = await Until(Owner, P => Element(P, "not-sent") != null && State(P).StartsWith("Running: the next", StringComparison.Ordinal), "the failed send");
 
-            Assert.That(State(Page), Does.StartWith("Not running: it stopped at ").And.EndWith(" because a check failed. It does not start again by itself."));
-            string Failure = Said(Page, "failure")!;
-            Assert.That(Failure, Does.StartWith("Error: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
-            Assert.That(Failure, Does.Contain("Check sendFromAddress and sendToAddressList in Email.yaml.")
-                .And.Contain("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.")
-                .And.Contain("The monitoring does not start again by itself"));
+            Assert.That(Element(Page, "failure"), Is.Null);
+            Assert.That(Said(Page, "not-sent"), Does.StartWith("Warning: Email: the email could not be sent: the SMTP server refused an address of the email (SMTP 550). Check sendFromAddress and sendToAddressList in Email.yaml.")
+                .And.EndWith(WebMonitoringWording.Host.NotificationFix));
             Assert.That(Page.Body, Does.Not.Contain("s3cret-server-answer").And.Not.Contain("someone@example.invalid").And.Not.Contain(Sentinel).And.Not.Contain(M.Folder)
                 .And.Not.Contain("SmtpException").And.Not.Contain("   at "));
             Assert.That(M.Markers(), Is.Empty, "what was not delivered is not recorded");
-            Assert.That(M.LockIsHeld(), Is.False, "the lock is released");
-            Assert.That(Enabled(Page, "start"), Is.True);
-            //the web UI goes on, and nothing starts the monitoring again
-            int Asked = Requested.Count;
-            await Task.Delay(300);
-            Assert.That((await Owner.Get("/")).Status, Is.EqualTo(HttpStatusCode.OK), "the web UI goes on");
-            Assert.That((M.Monitoring.Controller.View().Generation, Requested.Count, Emails.Count), Is.EqualTo((1L, Asked, 1)), "no automatic restart");
-            Assert.That(M.Host.Lines.Last(), Is.EqualTo(WebMonitoring.LinePrefix + "stopped because a check failed: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
-            Assert.That(Said(Page, "check-summary"), Does.EndWith(": 1 search, " + M.Monitoring.Controller.View().LastCheck!.NewOpenings + " new openings; 0 of 1 email sent."), "the run has ended: no \"so far\"");
-            Assert.That(Said(Page, "facts"), Does.Contain("Last finished check None yet"), "the check that failed never finished");
+            Assert.That((M.LockIsHeld(), Enabled(Page, "stop"), Emails.Count), Is.EqualTo((true, true, 1)), "it goes on");
+            string Logged = WebMonitoring.LinePrefix + "the email could not be sent: the SMTP server refused an address of the email (SMTP 550).";
+            Assert.That(M.Host.Lines.Count(L => L.StartsWith(Logged, StringComparison.Ordinal)), Is.EqualTo(1));
+            Assert.That(Said(Page, "check-summary"), Does.EndWith(": 1 search, " + M.Monitoring.Controller.View().LastCheck!.NewOpenings + " new openings; 0 of 1 email sent."));
             Assert.That(string.Join("\n", M.Host.Lines.Concat(M.Host.Warnings)), Does.Not.Contain("s3cret-server-answer"));
 
-            //fixed, then started again: the openings that were not delivered come again, and are recorded once delivered
+            //fixed, then restarted: the openings that were not delivered come again, and are recorded once delivered
             Send = Name => { };
-            await Act(Owner, "start", Page);
-            M.Waits.Await();
+            await Act(Owner, "restart", Page);
+            await Until(Owner, P => M.Monitoring.Controller.View() is { Generation: 2, Status.State: MonitoringState.Waiting }, "the restart's first check");
             Assert.That(Emails, Has.Count.EqualTo(2));
             Assert.That(M.Markers(), Is.Not.Empty);
         }
@@ -845,11 +828,11 @@ namespace CampertronWebTests
         // (the controller's Watching, which only tests set) once the run has ended, before it records the end: the start's
         // line is written by then, the failure's comes after it and is the last, and the page shows the failure only then
         [Test]
-        public async Task TD81_AStartWhoseFirstSendFailsAtOnce_WritesTheStartsLineBeforeTheFailures_AndTheFailureLast()
+        public async Task TD81_AStartWhoseFirstCheckFailsAtOnce_WritesTheStartsLineBeforeTheFailures_AndTheFailureLast()
         {
             await using MonitoringHost M = await MonitoringHost.Start();
             WriteSearch(M, "Alpha.yaml", "First trip");
-            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, ServerText);
+            File.WriteAllText(M.In("Camp.History"), string.Empty);
             MonitoringController Controller = M.Monitoring.Controller;
             List<string> MonitoringLines()
             {
@@ -859,7 +842,7 @@ namespace CampertronWebTests
                 }
             }
             string StartLine = WebMonitoring.LinePrefix + "started (Email; 1 search checked every minute).";
-            string FailedLine = WebMonitoring.LinePrefix + "stopped because a check failed: the email could not be sent: the SMTP server refused an address of the email (SMTP 550).";
+            string FailedLine = WebMonitoring.LinePrefix + "stopped because a check failed: an unexpected problem stopped the monitoring (DirectoryNotFoundException).";
             TimeSpan Guard = TimeSpan.FromSeconds(60);
             var Began = new ConcurrentQueue<string>();
             var Held = new SemaphoreSlim(0);
@@ -901,27 +884,28 @@ namespace CampertronWebTests
         }
 
         [Test]
-        public async Task ABlockedCheck_StopsTheMonitoring_AndHoldsStartHereAndOnTheResultsPageForFiveMinutes()
+        public async Task ABlockedCheck_LeavesTheMonitoringWaiting_AndHoldsRestartHereAndStartOnTheResultsPage()
         {
             await using MonitoringHost M = await MonitoringHost.Start();
             WriteSearch(M, "Alpha.yaml", "First trip");
             Answer = Blocked;
             using Browser Owner = await M.Host.SignedIn();
             await Act(Owner, "start", await Owner.Get("/monitoring"));
-            WebPage Page = await Until(Owner, P => Element(P, "failure") != null, "the block");
-            Assert.That(Said(Page, "failure"), Does.StartWith("Error: recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it."));
-            Assert.That(Said(Page, "cooldown"), Is.EqualTo("recreation.gov limited Campertron's requests. Start is available again in 5:00."));
-            Assert.That(Enabled(Page, "start"), Is.False, "Start waits five minutes");
-            WebPage Refused = await Act(Owner, "start", Page);
+            WebPage Page = await Until(Owner, P => State(P).StartsWith("Running, but recreation.gov has limited", StringComparison.Ordinal), "the block");
+            Assert.That(Element(Page, "failure"), Is.Null);
+            Assert.That(M.Host.Lines.Last(), Does.StartWith(WebMonitoring.LinePrefix + "recreation.gov limited Campertron's requests (too many requests; "));
+            Assert.That(Said(Page, "cooldown"), Is.EqualTo("recreation.gov limited Campertron's requests. Start is available again in 15:00."));
+            Assert.That((Enabled(Page, "stop"), Enabled(Page, "restart")), Is.EqualTo((true, false)), "Stop at once; Restart waits as the monitoring does");
+            WebPage Refused = await Act(Owner, "restart", Page);
             Assert.That(Said(Refused, "page-notice"), Does.StartWith("Warning: Nothing was started: recreation.gov limited"));
             Assert.That(M.Monitoring.Controller.View().Generation, Is.EqualTo(1));
             Assert.That(Emails, Is.Empty);
             Assert.That(M.Markers(), Is.Empty);
             //the results page waits too: recreation.gov limits the computer
             WebPage Results = await Owner.Get("/results");
-            Assert.That(Said(Results, "cooldown"), Is.EqualTo("recreation.gov limited Campertron's requests. Start is available again in 5:00."));
-            M.Time.Advance(TimeSpan.FromMinutes(5));
-            Assert.That(Enabled(await Owner.Get("/monitoring"), "start"), Is.True, "after five minutes");
+            Assert.That(Said(Results, "cooldown"), Is.EqualTo("recreation.gov limited Campertron's requests. Start is available again in 15:00."));
+            M.Time.Advance(TimeSpan.FromMinutes(15));
+            Assert.That(Enabled(await Owner.Get("/monitoring"), "restart"), Is.True, "after the wait");
         }
 
         [Test]

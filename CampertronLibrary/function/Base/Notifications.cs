@@ -1,4 +1,4 @@
-using System.Runtime.ExceptionServices;
+using System.Net.Mail;
 using CampertronLibrary.function.RecDotOrg.data;
 using static ConsoleConfig;
 
@@ -10,22 +10,6 @@ namespace CampertronLibrary.function.Base
         Email,
         Ntfy,
         Pushover
-    }
-
-    // more than one provider failed in one check: each one's failure, in provider order. Its message is fixed text; the
-    // failures' own words come from ConsoleUi.DescribeFailure
-    internal sealed class NotificationException : Exception
-    {
-        internal NotificationException(IReadOnlyList<(NotificationProvider Provider, Exception Error)> Failures) : base("the notifications could not be sent.")
-        {
-            this.Failures = Failures;
-        }
-        internal IReadOnlyList<(NotificationProvider Provider, Exception Error)> Failures { get; }
-
-        // the report's first line, in every interface: "the notifications could not be sent: both the email and the ntfy
-        // notification failed."
-        internal string Summary => "the notifications could not be sent: " + (Failures.Count == 2 ? "both " : string.Empty) +
-            Notifications.Listed(Failures.Select(F => "the " + Notifications.Of(F.Provider).One)) + " failed.";
     }
 
     // The unattended monitoring and its providers (decision D67, business-rules §28): one definition for the start, the
@@ -40,11 +24,11 @@ namespace CampertronLibrary.function.Base
     //   Ntfy and ntfy not enabled, or Notifications and nothing enabled, the start stops too (no provider). A provider is
     //   never silently ignored, and nothing is sent to test it.
     // - One check, one result set: each search's stream (the same search, the same openings) goes to every enabled
-    //   provider: email as before (one email per search, D57), ntfy for each search with an opening. A provider that fails
-    //   is not tried again for the rest of that check; the other goes on. Openings are recorded in Camp.History once any
-    //   enabled provider delivered them (the maintainer's decision of 2026-11-22): no duplicates and no resend storm; a
-    //   provider that failed misses those openings; when every provider fails nothing is recorded and everything comes
-    //   again (D36). After the check a failure ends the run with exit code 1, as a failed email always did.
+    //   provider: email as before (one email per search, D57), ntfy for each search with an opening. Openings are recorded in
+    //   Camp.History once any enabled provider delivered them (the maintainer's decision of 2026-11-22): no duplicates and no
+    //   resend storm; a provider that failed misses those openings; when every provider fails nothing is recorded and
+    //   everything comes again (D36). Since v0.7.2's PR 2 (D212) a failed send never ends the monitoring: what follows one,
+    //   the waits and the words, is NotificationDelivery's, written once for every provider.
     //
     // Since the monitoring service (D90) a check's deliveries announce themselves through a DeliveryOutput: the console's
     // lines (DeliveryOutput.Console, what they always wrote) or the service's events.
@@ -153,6 +137,10 @@ namespace CampertronLibrary.function.Base
                     return (ConsoleResults.SearchName(Sent), ConsoleResults.Openings(Sent));
                 },
                 DeliveredOnceAnnounced = true,
+                Describe = (Error, Config) => EmailFailure(Error, Config?.EmailConfig),
+                //552 and 554: the message itself (its size, its content), as far as SMTP tells
+                RefusesMessage = Error => SmtpCode(Error) is 552 or 554,
+                DeliveredToSome = (Config, Error) => EmailRefused(Error) is int Refused && Refused < Recipients(Config.EmailConfig),
                 SentEvent = MonitoringEventKind.EmailSent,
                 SentText = CampsiteConfig.EmailSentText
             },
@@ -184,6 +172,9 @@ namespace CampertronLibrary.function.Base
                         return (ConsoleResults.SearchName(Search), Message.Openings);
                     }
                     : null,
+                Describe = (Error, Config) => NtfyFailureOf(Error),
+                RefusesMessage = Error => Chain(Error).OfType<NtfyException>().FirstOrDefault() is NtfyException Ntfy
+                    && (Ntfy.Failure == NtfyFailure.TooLarge || Ntfy.Failure == NtfyFailure.ClientError && Ntfy.Status is 400 or 422),
                 SentEvent = MonitoringEventKind.NtfySent,
                 SentText = CampsiteConfig.NtfySentText
             },
@@ -210,6 +201,9 @@ namespace CampertronLibrary.function.Base
                         return (ConsoleResults.SearchName(Search), Message.Openings);
                     }
                     : null,
+                Describe = (Error, Config) => PushoverFailureOf(Error),
+                //Pushover answers any other refusal alike, whether a credential or the message is wrong
+                RefusesMessage = Error => Chain(Error).OfType<PushoverException>().FirstOrDefault()?.Status == 413,
                 SentEvent = MonitoringEventKind.PushoverSent,
                 SentText = CampsiteConfig.PushoverSentText
             }
@@ -240,55 +234,86 @@ namespace CampertronLibrary.function.Base
             return Senders.Where(S => S.Enabled(Config)).Aggregate(NotificationCounts.None, (Counts, Sender) => Counts.With(Sender.Provider, All.Count(Sender.Notifies)));
         }
 
-        // one check's notifications, in the searches' order, each search to each enabled provider in the providers' order.
-        // Record is called with a search's stream once any provider delivered it. A provider that failed is not tried again
-        // in this check; the others go on. Throws after the check: one provider's failure as it is (a failed email as
-        // before), several as a NotificationException
-        internal static void Deliver(CampertronInternalConfig Config, GeneralConfig GenConfig, IEnumerable<ConsoleConfigItem> Ordered, ref ConfigType LastConfigType,
-            Action<ConsoleConfigItem> Record)
+        // ---- a send that failed: each provider's own words ----
+
+        internal static List<Exception> Chain(Exception? Error)
         {
-            Deliver(Config, Ordered, Record, DeliveryOutput.Console);
+            var All = new List<Exception>();
+            for (Exception? Next = Error; Next != null; Next = Next.InnerException)
+            {
+                All.Add(Next);
+            }
+            return All;
         }
-        // the same, announced through Output (the monitoring service's events, or the console's lines)
-        internal static void Deliver(CampertronInternalConfig Config, IEnumerable<ConsoleConfigItem> Ordered, Action<ConsoleConfigItem> Record, DeliveryOutput Output)
+
+        internal static Exception Unwrap(Exception Error)
         {
-            List<NotificationSender> Using = Senders.Where(S => S.Enabled(Config)).ToList();
-            var Failures = new Exception?[Using.Count];
-            foreach (ConsoleConfigItem Search in Ordered)
+            Exception Shown = Error;
+            while ((Shown is AggregateException || Shown is System.Reflection.TargetInvocationException) && Shown.InnerException != null)
             {
-                bool Delivered = false;
-                for (int i = 0; i < Using.Count; i++)
-                {
-                    if (Failures[i] != null || Using[i].Prepare(Config, Search, Output.Now) is not Func<(string Search, int Openings)> Send)
-                    {
-                        continue;
-                    }
-                    try
-                    {
-                        (string Name, int Openings) = Send();
-                        Delivered |= !Using[i].DeliveredOnceAnnounced;
-                        Output.Sent(Using[i], Name, Openings);
-                        Delivered = true;
-                    }
-                    catch (Exception ex)
-                    {
-                        Failures[i] = ex;
-                    }
-                }
-                if (Delivered)
-                {
-                    Record(Search);
-                }
+                Shown = Shown.InnerException;
             }
-            List<(NotificationProvider Provider, Exception Error)> Failed = Using.Select((Sender, i) => (Sender.Provider, Error: Failures[i]!)).Where(F => F.Error != null).ToList();
-            if (Failed.Count > 1)
-            {
-                throw new NotificationException(Failed);
-            }
-            if (Failed.Count == 1)
-            {
-                ExceptionDispatchInfo.Capture(Failed[0].Error).Throw();
-            }
+            return Shown;
         }
+
+        // the words of the provider whose failure this is, or null when it is no send's
+        internal static IReadOnlyList<string>? DescribeFailure(Exception Error, CampertronInternalConfig? Config) =>
+            Senders.Select(S => S.Describe(Error, Config)).FirstOrDefault(L => L != null);
+
+        private static IReadOnlyList<string>? EmailFailure(Exception Error, EmailConfig? Email)
+        {
+            if (Chain(Error).OfType<SmtpPasswordException>().FirstOrDefault() is SmtpPasswordException Password)
+            {
+                return Prefixed("the email could not be sent: ", SmtpPassword.Describe(Password.Result));
+            }
+            if (EmailRefused(Error) is int Refused && Refused < Recipients(Email))
+            {
+                return new[]
+                {
+                    "the email did not reach " + ConsoleUi.Count(Refused, "recipient", "recipients") + " of " + Recipients(Email).ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ": " + TestNotification.DescribeSmtpFailure(Error),
+                    "Check sendToAddressList in " + ConfigFiles.EmailFileName + ". It was sent to the others, so its openings count as notified."
+                };
+            }
+            return Chain(Error).Any(E => E is SmtpException)
+                ? new[] { "the email could not be sent: " + TestNotification.DescribeSmtpFailure(Error), TestNotification.SmtpCheck(Error, Email) } : null;
+        }
+
+        // the SMTP status that says most: the innermost one that is not GeneralFailure
+        private static int? SmtpCode(Exception Error) =>
+            (int?)Chain(Error).OfType<SmtpException>().LastOrDefault(E => E.StatusCode != SmtpStatusCode.GeneralFailure)?.StatusCode;
+
+        // how many recipients the server refused, or null when the failure is no recipient's. SmtpClient sends the message to
+        // the others first and then throws; it sends nothing only when every one was refused
+        private static int? EmailRefused(Exception Error) => Unwrap(Error) switch
+        {
+            SmtpFailedRecipientsException Several => Several.InnerExceptions.Length,
+            SmtpFailedRecipientException => 1,
+            _ => null
+        };
+
+        private static int Recipients(EmailConfig? Email) => Email?.SendToAddressList?.Count ?? 0;
+
+        private static IReadOnlyList<string>? NtfyFailureOf(Exception Error)
+        {
+            if (Chain(Error).OfType<NtfyException>().FirstOrDefault() is NtfyException Ntfy)
+            {
+                return NtfyPublisher.Describe(Ntfy.Failure, Ntfy.Status, Ntfy.TimeoutSeconds, Ntfy.ExceptionType);
+            }
+            return Chain(Error).OfType<NtfyTokenException>().FirstOrDefault() is NtfyTokenException Token
+                ? Prefixed("the ntfy notification could not be sent: ", NtfyToken.Describe(Token.Result)) : null;
+        }
+
+        private static IReadOnlyList<string>? PushoverFailureOf(Exception Error)
+        {
+            if (Chain(Error).OfType<PushoverException>().FirstOrDefault() is PushoverException Pushover)
+            {
+                return PushoverPublisher.Describe(Pushover.Failure, Pushover.Status, Pushover.TimeoutSeconds, Pushover.ExceptionType);
+            }
+            return Chain(Error).OfType<PushoverCredentialException>().FirstOrDefault() is PushoverCredentialException Credential
+                ? Prefixed("the Pushover notification could not be sent: ", PushoverCredentials.Describe(Credential.Result)) : null;
+        }
+
+        private static IReadOnlyList<string> Prefixed(string Prefix, IReadOnlyList<string> Lines) => Lines.Select((L, i) => i == 0 ? Prefix + L : L).ToList();
     }
 }

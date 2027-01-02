@@ -102,13 +102,19 @@ namespace CampertronWebTests
                 Found.Add(("sending", Sending));
                 Found.Add(("stopping", await Act(Owner, "stop", Sending)));
                 Release.Set();
-                Found.Add(("a failed send", await Until(Owner, P => Element(P, "failure") != null, "a failed send")));
+                Found.Add(("a failed send", await Until(Owner, P => Element(P, "not-sent") != null && State(P).StartsWith("Not running", StringComparison.Ordinal), "a failed send")));
 
-                //a block, and Start held
+                //a failure: what it sent can't be recorded
                 Send = Name => { };
+                File.WriteAllText(M.HistoryPath, string.Empty);
+                await Act(Owner, "start", await Owner.Get("/monitoring"));
+                Found.Add(("a failed check", await Until(Owner, P => Element(P, "failure") != null, "a failed check")));
+                File.Delete(M.HistoryPath);
+
+                //a block: the monitoring waits, and Restart is held
                 Answer = Blocked;
                 await Act(Owner, "start", await Owner.Get("/monitoring"));
-                Found.Add(("a blocked check, Start held", await Until(Owner, P => Element(P, "failure") != null && Element(P, "cooldown") != null, "a block")));
+                Found.Add(("a blocked check, Restart held", await Until(Owner, P => State(P).StartsWith("Running, but", StringComparison.Ordinal) && Element(P, "cooldown") != null, "a block")));
                 Answer = Available;
             }
             await using (MonitoringHost M = await MonitoringHost.Start())
@@ -135,7 +141,7 @@ namespace CampertronWebTests
         public async Task EveryMonitoringPage_IsWellFormed_Labelled_KeyboardUsable_AndSaysItsStateInWords()
         {
             List<(string What, WebPage Page)> All = await Pages();
-            Assert.That(All, Has.Count.EqualTo(15));
+            Assert.That(All, Has.Count.EqualTo(16));
             foreach ((string What, WebPage Page) in All)
             {
                 Assert.That(Page.Status, Is.EqualTo(HttpStatusCode.OK), What);
@@ -260,8 +266,9 @@ namespace CampertronWebTests
             Assert.That(Text("sending"), Does.Contain("Running: check 1 is sending its notifications."));
             Assert.That(Text("stopping"), Does.Contain("Stopping: ").And.Contain(MonitoringWording.UnavailableBusy));
             Assert.That(Text("stopped"), Does.Contain("Not running: it was stopped at "));
-            Assert.That(Text("a failed send"), Does.Contain("Error: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
-            Assert.That(Text("a blocked check, Start held"), Does.Contain("Error: recreation.gov limited Campertron's requests").And.Contain("Start is available again in 5:00."));
+            Assert.That(Text("a failed send"), Does.Contain("Warning: Email: the email could not be sent: the SMTP server refused an address of the email (SMTP 550).").And.Contain(" not notified when the monitoring stopped."));
+            Assert.That(Text("a failed check"), Does.Contain("Error: an unexpected problem stopped the monitoring (DirectoryNotFoundException)."));
+            Assert.That(Text("a blocked check, Restart held"), Does.Contain("Running, but recreation.gov has limited Campertron's requests since ").And.Contain("Start is available again in 15:00."));
             Assert.That(Text("hostile names"), Does.Contain("<script>alert(1)</script>").And.Contain("<img src=x onerror=alert(1)> & <b>trip</b>"));
             Assert.That(Text("without password protection"), Does.Contain("Not running."));
             Assert.That(All.Single(P => P.What == "without password protection").Page.Xml().Descendants("a").Select(A => A.Value), Does.Not.Contain("Change password"));

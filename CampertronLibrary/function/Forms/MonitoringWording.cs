@@ -1,12 +1,11 @@
 using System.Globalization;
-using System.Net.Mail;
 using CampertronLibrary.function.Base;
 using CampertronLibrary.function.RecDotOrg.monitoring;
 
 namespace CampertronLibrary.function.Forms
 {
     // What a host of the monitoring controller says in its own words (v0.4.0's phase 2): where its user fixes a settings
-    // or search file, what restarts the host, what else waits the five minutes after a block, where the test email and
+    // or search file, what restarts the host, where the test email and
     // notification are sent from, what its own start of the monitoring is called (MonitoringController.StartWithHost), its
     // stop (Shutdown) and an action for a moment its view no longer shows. Every other word of the monitoring's states and
     // decisions is MonitoringWording's, the same in every host. Fixed words: never a value, a path, a server's text or an
@@ -24,9 +23,7 @@ namespace CampertronLibrary.function.Forms
         internal required string RefusedFileFix { get; init; }
         internal required string InvalidYamlFix { get; init; }
         internal required string UnreadableFileFix { get; init; }
-        // after a block: what waits the five minutes
-        internal required string BlockedFix { get; init; }
-        // the last line after a failed notification: fix it, test it, start again
+        // the last line while a notification can't be sent: correct its settings, test them, start again
         internal required string NotificationFix { get; init; }
         // the state after a start with the host that did not start, after "Not running: "
         internal required string NotStartedWithHost { get; init; }
@@ -36,7 +33,7 @@ namespace CampertronLibrary.function.Forms
         // an action for a moment of the monitoring the host's view no longer shows: nothing was done
         internal required string StaleText { get; init; }
 
-        // the sentence of a kind: a line of a start's refusal or of a failure that is this host's own (v0.7.0's PR B)
+        // the sentence of a kind: a line of a start's refusal that is this host's own (v0.7.0's PR B)
         internal string Fix(MonitoringHostFix Kind) => Kind switch
         {
             MonitoringHostFix.EmailMissing => EmailMissingFix,
@@ -44,15 +41,13 @@ namespace CampertronLibrary.function.Forms
             MonitoringHostFix.NoCampgroundData => NoCampgroundDataFix,
             MonitoringHostFix.RefusedFile => RefusedFileFix,
             MonitoringHostFix.InvalidYaml => InvalidYamlFix,
-            MonitoringHostFix.UnreadableFile => UnreadableFileFix,
-            MonitoringHostFix.Blocked => BlockedFix,
-            _ => NotificationFix
+            _ => UnreadableFileFix
         };
     }
 
-    // Which of a host's own sentences a line of a start's refusal or of a failure is (v0.7.0's PR B, D195 M3): one
+    // Which of a host's own sentences a line of a start's refusal is (v0.7.0's PR B, D195 M3): one
     // controller's monitoring is shown by the host that owns it and by a web UI that host runs in its own process, each in
-    // its own words (MonitoringControlStart.LinesFor, MonitoringControlEnd.LinesFor)
+    // its own words (MonitoringControlStart.LinesFor)
     internal enum MonitoringHostFix
     {
         EmailMissing,
@@ -60,12 +55,10 @@ namespace CampertronLibrary.function.Forms
         NoCampgroundData,
         RefusedFile,
         InvalidYaml,
-        UnreadableFile,
-        Blocked,
-        Notification
+        UnreadableFile
     }
 
-    // where a host's own sentence is among a start's or an end's lines, and which one it is
+    // where a host's own sentence is among a start's lines, and which one it is
     internal readonly record struct MonitoringHostLine(int Index, MonitoringHostFix Fix);
 
     // The words of the monitoring's states and decisions (v0.3.0's PR 8, D98; business-rules-settings §35), for every host of
@@ -197,6 +190,8 @@ namespace CampertronLibrary.function.Forms
                 return Status.State switch
                 {
                     MonitoringState.Sending => "Running: check " + Status.CheckNumber.ToString(CultureInfo.InvariantCulture) + " is sending its notifications.",
+                    MonitoringState.Waiting when Status.NextCheckAt is DateTime After && Status.BlockedSince is DateTime Since =>
+                        "Running, but recreation.gov has limited Campertron's requests since " + When(Since) + " (too many requests). The monitoring asks it nothing until its next check, which starts at " + When(After) + ".",
                     MonitoringState.Waiting when Status.NextCheckAt is DateTime Next => "Running: the next check starts at " + When(Next) + ".",
                     MonitoringState.Starting => "Starting…",
                     _ => "Running: check " + (Status.CheckNumber + 1).ToString(CultureInfo.InvariantCulture) + " is searching.",
@@ -284,6 +279,45 @@ namespace CampertronLibrary.function.Forms
             "At " + When(Retry.At) + ": " + Retry.Latest +
             (Retry.Count > 1 ? " " + ConsoleUi.Count(Retry.Count, "further attempt", "further attempts") + " in this check so far." : string.Empty);
 
+        // What can't be sent, as a state (v0.7.2's PR 2, D212), or none: a line for each provider that fails, or for a search
+        // whose message alone is refused, in the provider's fixed words, with since when and the next try; the openings left
+        // without a delivery; then what the user can do, in the host's words. While the monitoring runs, and of the last one
+        // once it ended, until the next start
+        internal static IReadOnlyList<string> SendProblemLines(MonitoringControlView View, MonitoringHostWords Host)
+        {
+            MonitoringStatus Status = View.Status;
+            if (Status.SendProblems.Count == 0 || !View.ShowsFacts)
+            {
+                return Array.Empty<string>();
+            }
+            List<string> Lines = Status.SendProblems.Take(MaxStartNotes).Select(P => SendProblemLine(P, Status)).ToList();
+            if (Status.SendProblems.Count > MaxStartNotes)
+            {
+                Lines.Add(ConsoleUi.Count(Status.SendProblems.Count - MaxStartNotes, "more search has", "more searches have") + " a notification that can't be sent.");
+            }
+            if (Status.Undelivered > 0)
+            {
+                Lines.Add(Status.IsRunning
+                    ? ConsoleUi.Count(Status.Undelivered, "opening is", "openings are") + " not notified yet. A later check tries again while they are available."
+                    : ConsoleUi.Count(Status.Undelivered, "opening was", "openings were") + " not notified when the monitoring stopped. The next monitoring notifies what is still available then.");
+            }
+            Lines.Add(Host.NotificationFix);
+            return Lines;
+        }
+
+        private static string SendProblemLine(MonitoringSendProblem Problem, MonitoringStatus Status)
+        {
+            string Line = Notifications.Of(Problem.Provider).Name + (Problem.Search == null ? string.Empty : ", \"" + Problem.Search + "\"") + ": "
+                + string.Join(" ", Problem.Lines) + " It has failed since " + When(Problem.Since) + ".";
+            if (!Status.IsRunning || Problem.NextTry is not DateTime Next)
+            {
+                return Line;
+            }
+            //a check at or after the next try would have tried it, had there been anything to send
+            return Line + (Status.LastCheckAt is DateTime Checked && Checked >= Next && Status.State != MonitoringState.Sending
+                ? " Nothing was to be sent since." : " The next try is at " + When(Next) + " at the earliest.");
+        }
+
         // what a check could not check: how many months (a campground's month once, whichever of its searches needed it) and
         // why, in the results' own words for a month that was not checked (ResultText.Reason), each reason once. Null when
         // every month was checked. A month that was not checked is never said to be without availability
@@ -301,6 +335,11 @@ namespace CampertronLibrary.function.Forms
         private static string CheckedSummary(MonitoringControlCheck Check, bool Ended)
         {
             string Head = "Check " + Check.Number.ToString(CultureInfo.InvariantCulture) + " at " + When(Check.At) + ": " + ConsoleUi.Count(Check.SearchCount, "search", "searches") + ", ";
+            if (Check.WaitingOpenings > 0)
+            {
+                return Head + ConsoleUi.Count(Check.WaitingOpenings, "opening", "openings") + " not notified yet" +
+                    (Check.NextTry is DateTime Next ? "; the next try is at " + When(Next) + " at the earliest." : ".");
+            }
             if (Check.NewOpenings <= 0)
             {
                 return Head + "nothing new to notify.";
@@ -417,96 +456,15 @@ namespace CampertronLibrary.function.Forms
             return new[] { Mode + " can't start: " + Problem, Fix, "Nothing was searched or sent." };
         }
 
-        // ---- why a running monitoring stopped (D76's send-failure rule, D83 point 4) ----
+        // ---- why a running monitoring stopped ----
 
-        internal static IReadOnlyList<string> Failure(Exception Error, bool Blocked, EmailConfig? Email, MonitoringHostWords Host) => Failure(Error, Blocked, Email, Host, out _);
-
-        // the same, with where the host's own sentence is (null: none, an unexpected problem's lines are every host's)
-        internal static IReadOnlyList<string> Failure(Exception Error, bool Blocked, EmailConfig? Email, MonitoringHostWords Host, out MonitoringHostLine? Line)
+        // never a failed send or a block (v0.7.2's PR 2, D212): a Camp.History that can't be written, or a defect. The type's
+        // name, never the exception's message; the same in every host
+        internal static IReadOnlyList<string> Failure(Exception Error) => new[]
         {
-            var Lines = new List<string>();
-            Line = null;
-            if (Blocked)
-            {
-                Lines.Add("recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it.");
-                Line = new MonitoringHostLine(Lines.Count, MonitoringHostFix.Blocked);
-                Lines.Add(Host.BlockedFix);
-                return Lines;
-            }
-            IReadOnlyList<string>? Notification = NotificationFailure(Error, Email);
-            if (Notification != null)
-            {
-                Lines.AddRange(Notification);
-                Lines.Add("The openings that were not delivered are not marked as notified, so the next monitoring notifies them again.");
-                Line = new MonitoringHostLine(Lines.Count, MonitoringHostFix.Notification);
-                Lines.Add(Host.NotificationFix);
-                return Lines;
-            }
-            Lines.Add("an unexpected problem stopped the monitoring (" + Unwrap(Error).GetType().Name + ").");
-            Lines.Add("What was delivered before it is marked as notified; nothing else is.");
-            Lines.Add("The monitoring does not start again by itself: select Start to start it again.");
-            return Lines;
-        }
-
-        // a failed send of the check, by its provider: null when the failure was no send's
-        private static IReadOnlyList<string>? NotificationFailure(Exception Error, EmailConfig? Email)
-        {
-            Exception Shown = Unwrap(Error);
-            if (Shown is NotificationException Both)
-            {
-                var Lines = new List<string> { Both.Summary };
-                foreach ((NotificationProvider Provider, Exception Failure) in Both.Failures)
-                {
-                    IReadOnlyList<string> Own = NotificationFailure(Failure, Email) ?? new[] { "an unexpected problem stopped the send (" + Unwrap(Failure).GetType().Name + ")." };
-                    Lines.Add(Notifications.Of(Provider).Name + ": " + Own[0]);
-                }
-                return Lines;
-            }
-            var Chain = new List<Exception>();
-            for (Exception? Next = Error; Next != null; Next = Next.InnerException)
-            {
-                Chain.Add(Next);
-            }
-            if (Chain.OfType<NtfyException>().FirstOrDefault() is NtfyException Ntfy)
-            {
-                //the host goes on after the failure: no restart policy restarts its monitoring (PT1); the host's NotificationFix
-                //says that it starts again only when Start is chosen
-                return NtfyPublisher.Describe(Ntfy.Failure, Ntfy.Status, Ntfy.TimeoutSeconds, Ntfy.ExceptionType, EndsTheProcess: false);
-            }
-            if (Chain.OfType<NtfyTokenException>().FirstOrDefault() is NtfyTokenException Token)
-            {
-                List<string> Own = NtfyToken.Describe(Token.Result);
-                return new[] { "the ntfy notification could not be sent: " + Own[0] }.Concat(Own.Skip(1)).ToList();
-            }
-            if (Chain.OfType<PushoverException>().FirstOrDefault() is PushoverException Pushover)
-            {
-                return PushoverPublisher.Describe(Pushover.Failure, Pushover.Status, Pushover.TimeoutSeconds, Pushover.ExceptionType, EndsTheProcess: false);
-            }
-            if (Chain.OfType<PushoverCredentialException>().FirstOrDefault() is PushoverCredentialException Credential)
-            {
-                List<string> Own = PushoverCredentials.Describe(Credential.Result);
-                return new[] { "the Pushover notification could not be sent: " + Own[0] }.Concat(Own.Skip(1)).ToList();
-            }
-            if (Chain.OfType<SmtpPasswordException>().FirstOrDefault() is SmtpPasswordException Password)
-            {
-                List<string> Own = SmtpPassword.Describe(Password.Result);
-                return new[] { "the email could not be sent: " + Own[0] }.Concat(Own.Skip(1)).ToList();
-            }
-            if (Chain.Any(E => E is SmtpException))
-            {
-                return new[] { "the email could not be sent: " + TestNotification.DescribeSmtpFailure(Error), TestNotification.SmtpCheck(Error, Email) };
-            }
-            return null;
-        }
-
-        private static Exception Unwrap(Exception Error)
-        {
-            Exception Shown = Error;
-            while ((Shown is AggregateException || Shown is System.Reflection.TargetInvocationException) && Shown.InnerException != null)
-            {
-                Shown = Shown.InnerException;
-            }
-            return Shown;
-        }
+            "an unexpected problem stopped the monitoring (" + Notifications.Unwrap(Error).GetType().Name + ").",
+            "What was delivered before it is marked as notified; nothing else is.",
+            "The monitoring does not start again by itself: select Start to start it again."
+        };
     }
 }

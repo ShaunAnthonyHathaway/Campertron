@@ -5,7 +5,7 @@ namespace CampertronWeb
     // The monitoring page's automatic progress (D109; WebLive, business-rules-settings §35 and §39). While the web UI's
     // monitoring goes on (it starts, runs its checks, stops, restarts, pauses for the campground data's refresh, or its end
     // is being recorded), an open monitoring page shows it as it goes: the web UI's own script asks "?handler=progress"
-    // (a GET that only looks) and puts the status line, the last check's sending and the five minutes' countdown in place;
+    // (a GET that only looks) and puts the status line, the last check's sending and the countdown after a block in place;
     // when a part of the page changes (a check began or finished, a start, a stop, an end), it takes the page again and
     // puts only the changed parts in place, so a page whose Stop has the focus keeps it while the checks go on. Once the
     // monitoring is no longer running and does not start again by itself, the page shows how it ended and asks nothing
@@ -42,7 +42,9 @@ namespace CampertronWeb
                 Start?.Output, Start?.At, S.Searches, S.CheckNumber, S.LastCheckAt, S.NextCheckAt, S.IsRunning && S.SearchFilesChangedSinceStart, Failed(V), End?.Generation,
                 End?.At, NotStarted(V), V.Cooldown != null,
                 //since v0.6.0's PR 2 (PS-03): the start's notes and the notice of a request tried again are parts of it
-                V.StartNotes.Count, V.StartNotesLeftOut, V.Retrying?.Count, V.Retrying?.At, V.Retrying?.Latest);
+                V.StartNotes.Count, V.StartNotesLeftOut, V.Retrying?.Count, V.Retrying?.At, V.Retrying?.Latest,
+                //since v0.7.2's PR 2 (D212): what can't be sent (the host's own sentence is always the same) and a block
+                string.Join("\n", MonitoringWording.SendProblemLines(V, WebMonitoringWording.Host)), S.BlockedSince);
         }
 
         // the page's Start, Stop and Restart: the moment they post, which of them are available and why the others are not.

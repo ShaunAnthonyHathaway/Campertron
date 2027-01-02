@@ -747,18 +747,18 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(ControllerOf(Console_).View().Generation, Is.EqualTo(2), "a new start that read the search files again");
         }
 
-        // ---- a block, a failed send, a failure while it stops ----
+        // ---- a block and a failed send, which don't end it (v0.7.2's PR 2, D212); a failure while it stops ----
 
         [Test]
-        public void ABlockedCheck_StopsIt_ShowsTheFailureAndTheHold_AndResultsWaitsToo()
+        public void ABlockedCheck_LeavesItRunning_ShowsTheWaitAndTheHold_AndResultsWaitsToo()
         {
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Url => "<html>Request blocked</html>";
             InteractiveSession Console_ = null!;
             var Terminal = new MenuTerminal(Script(new object[] { P(W.Monitoring), P(MW.StartLabel), Yes,
-                Do(() => SpinWait.SpinUntil(() => ControllerOf(Console_).View().ThisEnd != null && ControllerOf(Console_).View().Busy == MonitoringControlBusy.None, 20000)),
-                P(W.ShowLatest), P(BackToMain), P(InteractiveResultsWording.Results), P(RW.StartName), P(BackToMain), P("Exit") }));
+                Do(() => SpinWait.SpinUntil(() => ControllerOf(Console_).View() is { Busy: MonitoringControlBusy.None, Status.State: MonitoringState.Waiting }, 20000)),
+                P(W.ShowLatest), P(BackToMain), P(InteractiveResultsWording.Results), P(RW.StartName), P(BackToMain), P("Exit"), P(W.StopAndExit) }));
             Console_ = Session(Terminal);
             int RequestsAfterBlock = -1;
 
@@ -766,22 +766,21 @@ namespace CampertronUnitTests.function.Interactive
             RequestsAfterBlock = Requested.Count;
             Assert.That(Blocks(Terminal).Last(), Is.EqualTo(new[]
             {
-                "  Status: Not running: it stopped at " + When() + " because a check failed. It does not start again by itself.",
+                "  Status: Running, but recreation.gov has limited Campertron's requests since " + When() + " (too many requests). The monitoring asks it nothing until its next check, which starts at " + When(15) + ".",
                 "  Started: " + When(),
                 "  Notifications: Email",
                 "  Searches checked: 1 (the Enabled (autoRun) searches it read when it started)",
                 "  Last finished check: None yet",
-                "Error: recreation.gov limited Campertron's requests (too many requests), so the monitoring stopped during a check and sent nothing for it.",
-                "  " + W.Host.BlockedFix,
-                "Warning: recreation.gov limited Campertron's requests. Start is available again in 5:00.",
+                "  Next check: " + When(15),
+                "Warning: recreation.gov limited Campertron's requests. Start is available again in 15:00.",
                 "  The last check: " + MW.NoCheckYet,
-                "Stop and Restart are available while the monitoring runs."
-            }), "the shared failure, the console's fix, the shared hold; no Start");
-            Assert.That(Terminal.MenusOf(MW.ActionsHeading).Last(), Is.EqualTo(new[] { W.ShowLatest, BackToMain }), "no Start for five minutes");
-            Assert.That(Terminal.Texts, Does.Contain("recreation.gov limited Campertron's requests. Start is available again in 5:00."), "Results waits too");
+                MW.StartUnavailableRunning + " " + MW.RestartUnavailableCooldown
+            }), "the wait and the shared hold; no Restart");
+            Assert.That(Terminal.MenusOf(MW.ActionsHeading).Last(), Does.Contain(MW.StopLabel).And.Not.Contain(MW.RestartLabel).And.Not.Contain(MW.StartLabel), "Stop only while it waits");
+            Assert.That(Terminal.Texts, Does.Contain("recreation.gov limited Campertron's requests. Start is available again in 15:00."), "Results waits too");
             Assert.That(Terminal.Texts.Count(T => T.StartsWith("Searching ", StringComparison.Ordinal)), Is.Zero, "Results started no search");
             Assert.That(Requested.Count, Is.EqualTo(RequestsAfterBlock));
-            Assert.That(BlockedSteps, Is.Empty, "the console's own five-minute wait and exit are the start without arguments' only");
+            Assert.That(BlockedSteps, Is.Empty, "the console's own five-minute wait and exit are the classic Search's only");
             Assert.That(ControllerOf(Console_).View().Generation, Is.EqualTo(1), "nothing started it again");
             AssertSafe(Terminal);
         }
@@ -810,7 +809,7 @@ namespace CampertronUnitTests.function.Interactive
         }
 
         [Test]
-        public void AFailedSend_StopsTheMonitoring_RecordsNothing_SaysSoSafely_AndTheConsoleGoesOn()
+        public void AFailedSend_LeavesTheMonitoringRunning_RecordsNothing_AndSaysSoSafely()
         {
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
@@ -818,16 +817,17 @@ namespace CampertronUnitTests.function.Interactive
             Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3rver-answer " + Canary + " for someone@example.invalid");
             InteractiveSession Console_ = null!;
             var Terminal = new MenuTerminal(Script(new object[] { P(W.Monitoring), P(MW.StartLabel), Yes,
-                Do(() => SpinWait.SpinUntil(() => ControllerOf(Console_).View().ThisEnd != null && ControllerOf(Console_).View().Busy == MonitoringControlBusy.None, 20000)),
-                Do(() => Thread.Sleep(300)), P(W.ShowLatest) }, BackToExit));
+                Do(() => SpinWait.SpinUntil(() => ControllerOf(Console_).View() is { Busy: MonitoringControlBusy.None, Status.State: MonitoringState.Waiting }, 20000)),
+                Do(() => Thread.Sleep(300)), P(W.ShowLatest) }, BackToExit, new object[] { P(W.StopAndExit) }));
             Console_ = Session(Terminal);
 
-            Assert.That(Run(Terminal, Console_), Is.EqualTo(0), "the console goes on after the failure and ends as usual");
+            Assert.That(Run(Terminal, Console_), Is.EqualTo(0), "the console ends as usual");
             List<string> Last = Blocks(Terminal).Last();
-            Assert.That(Last, Does.Contain("Error: the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
-            Assert.That(Last, Does.Contain("  The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
+            Assert.That(Last, Does.Contain("Warning: Email: the email could not be sent: the SMTP server refused an address of the email (SMTP 550). Check sendFromAddress and sendToAddressList in Email.yaml."
+                + " It has failed since " + When() + ". The next try is at " + When(1) + " at the earliest."));
+            Assert.That(Last, Has.Some.EndsWith(" not notified yet. A later check tries again while they are available."));
             Assert.That(Last, Does.Contain("  " + W.Host.NotificationFix));
-            Assert.That(Last[0], Is.EqualTo("  Status: Not running: it stopped at " + When() + " because a check failed. It does not start again by itself."));
+            Assert.That(Last[0], Is.EqualTo("  Status: Running: the next check starts at " + When(1) + "."));
             Assert.That(Markers(), Is.Empty, "what was not delivered is not recorded");
             Assert.That((Emails.Count, ControllerOf(Console_).View().Generation, LockIsHeld()), Is.EqualTo((1, 1L, false)), "one send, nothing started again by itself");
             Assert.That(Terminal.AllText, Does.Not.Contain("someone@").And.Not.Contain("s3rver"));
@@ -835,15 +835,15 @@ namespace CampertronUnitTests.function.Interactive
         }
 
         // TD-81: the console's monitoring (its host's controller, D127) has its start recorded before its end, whatever the end:
-        // while a first send that failed at once is not recorded yet, the console shows the start's moment, never the failure
+        // while a first check that failed at once is not recorded yet, the console shows the start's moment, never the failure
         // and never "not running"; then the failure, the start still before it, and nothing starts it again
         [Test]
-        public void TD81_AStartWhoseFirstSendFailsAtOnce_IsShownStartedBeforeItsFailure_NeverAfterIt()
+        public void TD81_AStartWhoseFirstCheckFailsAtOnce_IsShownStartedBeforeItsFailure_NeverAfterIt()
         {
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
             Answer = Openings;
-            Send = Name => throw new SmtpException(SmtpStatusCode.MailboxUnavailable, "s3rver-answer " + Canary + " for someone@example.invalid");
+            BreakHistory();
             var Host = new InteractiveMonitoringHost(ConfigPath, CachePath, new BlockHold(Clock), With(), Text => { });
             using var Hold = new MonitoringWatcherHold(Host.Controller, G =>
             {
@@ -868,7 +868,7 @@ namespace CampertronUnitTests.function.Interactive
                 Assert.That((Failed.Generation, Failed.ThisStart!.Generation, Failed.ThisEnd!.Generation, Failed.ThisEnd.Failed, Failed.ShowsFailure),
                     Is.EqualTo((1L, 1L, 1L, true, true)));
                 Assert.That(W.StateText(Failed), Is.EqualTo("Not running: it stopped at " + When() + " because a check failed. It does not start again by itself."));
-                Assert.That(Failed.ThisEnd.Lines[0], Is.EqualTo("the email could not be sent: the SMTP server refused an address of the email (SMTP 550)."));
+                Assert.That(Failed.ThisEnd.Lines[0], Is.EqualTo("an unexpected problem stopped the monitoring (DirectoryNotFoundException)."));
                 Assert.That((Markers().Count, LockIsHeld(), Emails.Count, Host.Controller.View().Generation), Is.EqualTo((0, false, 1, 1L)), "nothing recorded, nothing started again");
                 Assert.That(Hold.HeldToItsBound, Is.False, "the test let the watcher go, not its bound");
             }
@@ -879,11 +879,10 @@ namespace CampertronUnitTests.function.Interactive
             }
         }
 
-        // PT1 (v0.4.0's phase 13): an ntfy server's error stops the console's monitoring as any failed send does (D76), and its
-        // words say to check the server and this console's own way to start again, never a restart policy (no restart policy
-        // restarts a monitoring the console goes on after); nothing restarts it, nothing undelivered is recorded
+        // PT1 (v0.4.0's phase 13): an ntfy server's error says to check the server, never a restart policy; since v0.7.2's PR 2
+        // (D212) the monitoring goes on after it, and nothing undelivered is recorded
         [Test]
-        public void AnNtfyServersError_StopsTheMonitoring_SaysToCheckTheServerAndStartAgain_NeverARestartPolicy()
+        public void AnNtfyServersError_SaysToCheckTheServer_NeverARestartPolicy()
         {
             WriteSettings("Ntfy", WithEmail: false);
             File.WriteAllText(Path.Join(ConfigPath, "Ntfy.yaml"), "enabled: true\nserver: https://ntfy.example.invalid\ntopic: " + Canary + "\n");
@@ -896,17 +895,14 @@ namespace CampertronUnitTests.function.Interactive
             {
                 InteractiveSession Console_ = null!;
                 var Terminal = new MenuTerminal(Script(new object[] { P(W.Monitoring), P(MW.StartLabel), Yes,
-                    Do(() => SpinWait.SpinUntil(() => ControllerOf(Console_).View().ThisEnd != null && ControllerOf(Console_).View().Busy == MonitoringControlBusy.None, 20000)),
-                    Do(() => Thread.Sleep(300)), P(W.ShowLatest) }, BackToExit));
+                    Do(() => SpinWait.SpinUntil(() => ControllerOf(Console_).View() is { Busy: MonitoringControlBusy.None, Status.State: MonitoringState.Waiting }, 20000)),
+                    Do(() => Thread.Sleep(300)), P(W.ShowLatest) }, BackToExit, new object[] { P(W.StopAndExit) }));
                 Console_ = Session(Terminal);
 
-                Assert.That(Run(Terminal, Console_), Is.EqualTo(0), "the console goes on after the failure and ends as usual");
+                Assert.That(Run(Terminal, Console_), Is.EqualTo(0), "the console ends as usual");
                 List<string> Last = Blocks(Terminal).Last();
-                Assert.That(Last, Does.Contain("Error: the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
-                Assert.That(Last, Does.Contain("  The server has a problem: check it."));
-                Assert.That(Last, Does.Contain("  The openings that were not delivered are not marked as notified, so the next monitoring notifies them again."));
+                Assert.That(Last, Has.Some.StartsWith("Warning: ntfy: the ntfy notification could not be sent: the ntfy server failed (HTTP 503). The server has a problem: check it. It has failed since "));
                 Assert.That(Last, Does.Contain("  " + W.Host.NotificationFix));
-                Assert.That(Last[0], Is.EqualTo("  Status: Not running: it stopped at " + When() + " because a check failed. It does not start again by itself."));
                 Assert.That(Terminal.AllText, Does.Not.Contain("restart policy").And.Not.Contain("start Campertron again"));
                 Assert.That(Markers(), Is.Empty, "what was not delivered is not recorded");
                 Assert.That((Publishes, ControllerOf(Console_).View().Generation, LockIsHeld()), Is.EqualTo((1, 1L, false)), "one publish, nothing started again by itself");
@@ -947,7 +943,7 @@ namespace CampertronUnitTests.function.Interactive
         }
 
         [Test]
-        public void ASendThatFailsWhileItStops_EndsTheMonitoringAsFailed_AndRecordsNothing()
+        public void ASendThatFailsWhileItStops_IsSaidByTheStoppedMonitoring_AndRecordsNothing()
         {
             WriteSettings();
             WriteSearch("Trip.yaml", "Trip");
@@ -970,7 +966,8 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(Terminal.Texts, Does.Contain(W.StoppedWaiting), "Esc stopped the waiting only");
             Assert.That(Blocks(Terminal).Any(B => B[0].StartsWith("  Status: Stopping: ", StringComparison.Ordinal)), Is.True, "the stop in the shared words while it waited for the send");
             List<string> Last = Blocks(Terminal).Last();
-            Assert.That(Last[0], Is.EqualTo("  Status: Not running: it stopped at " + When() + " because a check failed. It does not start again by itself."), "the failure, not a stop");
+            Assert.That(Last[0], Does.StartWith("  Status: Not running: it was stopped at " + When() + "."));
+            Assert.That(Last, Has.Some.EndsWith(" not notified when the monitoring stopped. The next monitoring notifies what is still available then."));
             Assert.That(Markers(), Is.Empty);
             AssertSafe(Terminal);
         }

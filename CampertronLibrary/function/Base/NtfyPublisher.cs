@@ -192,14 +192,11 @@ namespace CampertronLibrary.function.Base
 
         // ---- the words ----
 
-        // what to tell the operator: the problem (written after "Error: ") and what to check. Never a value. EndsTheProcess:
-        // whether the failure ends the program that sent (email and ntfy mode end with exit code 1, so a container's restart
-        // policy starts them again); false where a host's monitoring stops and the program goes on (the desktop GUI, the web
-        // UI, the interactive console: their own words then say it starts again only when Start is chosen, PT1). Again: where
-        // the program goes on, how the user sends again after a server's error, said in its line ("select Send a test
-        // notification again" for a test, which has no line of its own after it); null where the host says it in a line of its
-        // own (a host's monitoring). The failure's kind and its problem line never depend on either
-        internal static List<string> Describe(NtfyFailure Failure, int? Status, int TimeoutSeconds, string? ExceptionType, bool EndsTheProcess = true, string? Again = null)
+        // what to tell the operator: the problem and what to check. Never a value. No failure ends the program that sent
+        // (v0.7.2's PR 2, D212). Again: how the user sends again after a server's error, said in its line ("select Send a test
+        // notification again" for a test, which has no line of its own after it); null for the monitoring, which tries again by
+        // itself. The failure's kind and its problem line never depend on it
+        internal static List<string> Describe(NtfyFailure Failure, int? Status, int TimeoutSeconds, string? ExceptionType, string? Again = null)
         {
             string Http = Status != null ? " (HTTP " + Status.Value.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty;
             string Check = "Check server and topic in Ntfy.yaml, and the network.";
@@ -256,9 +253,7 @@ namespace CampertronLibrary.function.Base
                     break;
                 case NtfyFailure.ServerError:
                     Problem = "the ntfy server failed" + Http + ".";
-                    Check = EndsTheProcess
-                        ? "The server has a problem: check it, then start Campertron again (a restart policy does that by itself)."
-                        : "The server has a problem: check it" + (Again == null ? "." : ", then " + Again + ".");
+                    Check = "The server has a problem: check it" + (Again == null ? "." : ", then " + Again + ".");
                     break;
                 case NtfyFailure.UnexpectedStatus:
                     Problem = "the ntfy server gave an unexpected answer" + Http + ".";

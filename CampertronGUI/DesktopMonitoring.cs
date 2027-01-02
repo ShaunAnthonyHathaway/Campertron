@@ -57,7 +57,7 @@ namespace Campertron
                 CooldownText = Hold.Text,
                 HoldAfterBlock = () =>
                 {
-                    Hold.Begin();
+                    Hold.Begin(BlockHold.AfterMonitoring);
                     HoldStarted();
                 },
                 Line = null,

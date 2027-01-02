@@ -11,7 +11,7 @@ namespace CampertronUnitTests.function.RecDotOrg.api
     // provider (email: one per search, as before; ntfy: one per search with an opening); a provider that fails is not tried
     // again in that check while the other goes on; a search's openings are recorded in Camp.History once any provider
     // delivered them (the maintainer's decision of 2026-11-22), so the next check, also after a restart, sends nothing again;
-    // when every provider fails nothing is recorded. Failures are thrown after the check: one as it is, both together.
+    // when every provider fails nothing is recorded. A failure is a warning on standard error, never thrown (v0.7.2's PR 2, D212).
     // The fixture is EmailDeliveryHistoryTests': real searches over months held in memory (no network), Load.ReportResults,
     // the email send and the ntfy publish replaced by recorders. Every topic is a canary searched for in the output.
     public class NotificationDeliveryTests
@@ -19,6 +19,8 @@ namespace CampertronUnitTests.function.RecDotOrg.api
         private Action<EmailConfig, MailMessage> OriginalSend = null!;
         private Action<NtfyConfig, NtfyMessage> OriginalPublish = null!;
         private TextWriter? OriginalOut;
+        private TextWriter? OriginalError;
+        private StringWriter Warned = null!;
         private CultureInfo? OriginalCulture;
         private StringWriter Captured = null!;
         private readonly List<MailMessage> Sent = new();
@@ -82,6 +84,9 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             OriginalOut = Console.Out;
             Captured = new StringWriter();
             Console.SetOut(Captured);
+            OriginalError = Console.Error;
+            Warned = new StringWriter();
+            Console.SetError(Warned);
             Sent.Clear();
             Root = Path.Join(Path.GetTempPath(), "CampertronNotificationDeliveryTests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(ConfigPath);
@@ -94,7 +99,9 @@ namespace CampertronUnitTests.function.RecDotOrg.api
             CampsiteConfig.SendResultsEmail = OriginalSend;
             Notifications.PublishNtfy = OriginalPublish;
             Console.SetOut(OriginalOut!);
+            Console.SetError(OriginalError!);
             Captured.Dispose();
+            Warned.Dispose();
             CultureInfo.CurrentCulture = OriginalCulture!;
             foreach (MailMessage Message in Sent)
             {
@@ -182,7 +189,7 @@ namespace CampertronUnitTests.function.RecDotOrg.api
 
         // one check: the three searches with one RunningData (each searched once), then Load.ReportResults. Email and ntfy
         // succeed unless told to fail for a search
-        private (Attempts Seen, Exception? Failure) Check(OutputType Output, bool Ntfy, Func<string, bool>? EmailOk = null, Func<string, bool>? NtfyOk = null)
+        private (Attempts Seen, string? Failure) Check(OutputType Output, bool Ntfy, Func<string, bool>? EmailOk = null, Func<string, bool>? NtfyOk = null)
         {
             var Seen = new Attempts();
             CampertronInternalConfig ThisConfig = Config(Output, Ntfy);
@@ -222,18 +229,12 @@ namespace CampertronUnitTests.function.RecDotOrg.api
                     throw new NtfyException(NtfyFailure.ServerError, 503);
                 }
             };
-            try
-            {
-                Load.ReportResults(ThisConfig, ref RunData);
-                return (Seen, null);
-            }
-            catch (Exception Failure)
-            {
-                return (Seen, Failure);
-            }
+            Warned.GetStringBuilder().Clear();
+            Load.ReportResults(ThisConfig, ref RunData);
+            return (Seen, Warned.ToString() is { Length: > 0 } Said ? Said : null);
         }
 
-        private void AssertNoTopic() => Assert.That(Captured.ToString(), Does.Not.Contain(Topic));
+        private void AssertNoTopic() => Assert.That(Captured.ToString() + Warned, Does.Not.Contain(Topic));
 
         // ---- each provider alone, and both ----
 
@@ -291,10 +292,10 @@ namespace CampertronUnitTests.function.RecDotOrg.api
         // ---- one provider fails: the other is still tried; any delivery records ----
 
         [Test]
-        public void AFailedEmail_StillPublishesNtfy_RecordsWhatNtfyDelivered_AndThrowsTheEmailsFailure()
+        public void AFailedEmail_StillPublishesNtfy_RecordsWhatNtfyDelivered_AndWarns()
         {
             var (Seen, Failure) = Check(OutputType.Email, Ntfy: true, EmailOk: Name => false);
-            Assert.That(Failure, Is.InstanceOf<SmtpException>(), "the email's own failure, reported as before");
+            Assert.That(Failure, Does.StartWith("Warning: the email could not be sent: "));
             Assert.That(Seen.Emails, Is.EqualTo(new[] { A }), "email is not tried again in this check");
             Assert.That(Seen.Ntfy.Select(M => M.Body.Split('\n')[0]), Is.EqualTo(new[] { A, B, C }), "ntfy goes on");
             Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers()).Concat(RemainderMarkers())),
@@ -310,31 +311,26 @@ namespace CampertronUnitTests.function.RecDotOrg.api
         }
 
         [Test]
-        public void AFailedNtfy_StillSendsEveryEmail_RecordsThem_AndThrowsNtfysFailure()
+        public void AFailedNtfy_StillSendsEveryEmail_RecordsThem_AndWarns()
         {
             var (Seen, Failure) = Check(OutputType.Email, Ntfy: true, NtfyOk: Name => false);
-            Assert.That(Failure, Is.InstanceOf<NtfyException>());
+            Assert.That(Failure, Does.StartWith("Warning: the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
             Assert.That(Seen.Emails, Is.EqualTo(new[] { A, B, C }), "email goes on");
             Assert.That(Seen.Ntfy, Has.Count.EqualTo(1), "ntfy is not tried again in this check: no storm");
             Assert.That(MarkerDirectories(), Is.EquivalentTo(AMarkers().Concat(BMarkers()).Concat(RemainderMarkers())),
                 "each email's openings are recorded, C's too: its email shows them since v0.5.0's PR 3");
-            List<string> Described = ConsoleUi.DescribeFailure(Failure!);
-            Assert.That(Described[0], Is.EqualTo("the ntfy notification could not be sent: the ntfy server failed (HTTP 503)."));
             AssertNoTopic();
         }
 
         [Test]
-        public void BothFail_NothingIsRecorded_AndBothFailuresAreReported()
+        public void BothFail_NothingIsRecorded_AndEachFailureIsAWarning()
         {
             var (Seen, Failure) = Check(OutputType.Email, Ntfy: true, EmailOk: Name => false, NtfyOk: Name => false);
-            NotificationException Both = (NotificationException)Failure!;
-            Assert.That(Both.Failures.Select(F => F.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy }));
+            Assert.That(Failure!.Split('\n', StringSplitOptions.RemoveEmptyEntries), Has.Length.EqualTo(2));
+            Assert.That(Failure, Does.Contain("Warning: the email could not be sent: ").And.Contain("Warning: the ntfy notification could not be sent: "));
             Assert.That((Seen.Emails.Count, Seen.Ntfy.Count), Is.EqualTo((1, 1)), "each tried once, then not again in this check");
             Assert.That(MarkerDirectories(), Is.Empty);
             Assert.That(Directory.Exists(HistoryPath), Is.False);
-            List<string> Described = ConsoleUi.DescribeFailure(Failure!);
-            Assert.That(Described[0], Is.EqualTo("the notifications could not be sent: both the email and the ntfy notification failed."));
-            Assert.That(Described, Has.Some.StartsWith("Email: the email could not be sent: ").And.Some.StartsWith("ntfy: the ntfy notification could not be sent: "));
 
             var (Next, _) = Check(OutputType.Email, Ntfy: true);
             Assert.That(Next.Ntfy.Select(M => M.Openings).Sum(), Is.EqualTo(8), "everything comes again (D36): A's three, B's two and C's three");
@@ -344,7 +340,7 @@ namespace CampertronUnitTests.function.RecDotOrg.api
         public void AFailedNtfyOnly_RecordsNothing_AndTheNextCheckTriesAgain()
         {
             var (Seen, Failure) = Check(OutputType.Ntfy, Ntfy: true, NtfyOk: Name => Name != A);
-            Assert.That(Failure, Is.InstanceOf<NtfyException>());
+            Assert.That(Failure, Does.StartWith("Warning: "));
             Assert.That(Seen.Ntfy, Has.Count.EqualTo(1));
             Assert.That(MarkerDirectories(), Is.Empty);
             var (Next, NextFailure) = Check(OutputType.Ntfy, Ntfy: true);
