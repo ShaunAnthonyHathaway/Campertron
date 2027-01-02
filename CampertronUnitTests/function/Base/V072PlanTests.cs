@@ -199,11 +199,11 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheCurrentState_AuthorizesPr6Alone_AndNoMergeBeforeTheReview()
+        public void TheCurrentState_AuthorizesPr6sMergeAndPr7_AndNoMergeOfPr7BeforeTheReview()
         {
             string Position = Part(Current(), "Roadmap position");
             Assert.That(Position, Does.Contain("- **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is in work** (D211 to D214, 2027-01-01; `v0.7.2-plan.md`)").And.Contain("is the generic webhook with its settings and its test in the three interfaces (D214), merged.")
-                .And.Contain("is format 3 of the settings package, by which Export, Import and Beam carry both providers' settings.").And.Contain("then stop for the maintainer's review, before its merge.").And.Contain("Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 7 and every later one, a site change,"));
+                .And.Contain("is format 3 of the settings package, by which Export, Import and Beam carry both providers' settings.").And.Contain("then stop for the maintainer's review, before its merge.").And.Contain("Not authorized and not begun: PR 7's merge before its review, every later step of `v0.7.2`, a site change,"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             Assert.That(PublicationTests.MovedIS("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next"), Does.Contain("No settings package carries either provider before PR 6.").And.Contain("that merge before the review, `v0.7.2`'s PR 6 and every later one,"), "from §IR until §IS");
             Assert.That(PublicationTests.MovedIR("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next"), Does.Contain("The webhook is not implemented; PR 5 is the webhook with its settings,").And.Contain("either merge before the review, `v0.7.2`'s PR 5 and every later one,"), "from §IQ until §IR");
@@ -338,8 +338,11 @@ namespace CampertronUnitTests.function.Base
                 TransferWording.ExportFile(TransferProblem.ExportFileHoldsSecret, ConfigFiles.WebhookFileName).Message,
                 TransferImportWording.Destination("OpenClaw", TransferImportWording.ServerOf(new Uri("https://gateway.example:18789/hooks/agent")), Loopback: false),
                 TransferImportWording.Destination("x", "y", Loopback: true)["X then sends to y.".Length..],
-                TransferImportWording.OwnTokenSent(TransferSecretKind.OpenClawToken),
-                TransferImportWording.WebhookIncomplete
+                TransferImportWording.OwnSecretsSent(TransferSecretKind.OpenClawToken),
+                TransferImportWording.WebhookIncomplete,
+                TransferImportWording.MailDestination(new Uri("smtp://mail.example.com"), 587), TransferImportWording.MailDestination(null, 587),
+                TransferImportWording.Destination("ntfy", "https://ntfy.example.com", Loopback: false), TransferImportWording.OwnSecretsSent(TransferSecretKind.SmtpPassword),
+                TransferImportWording.OwnSecretsSent(TransferSecretKind.NtfyTopic, TransferSecretKind.NtfyToken), TransferImportWording.OwnVariableSent(TransferSecretKind.NtfyToken)
             })
             {
                 Assert.That(Rules, Does.Contain("\"" + Sentence + "\""), Sentence);
@@ -359,14 +362,15 @@ namespace CampertronUnitTests.function.Base
             string Whole = PublicationTests.RecordIS();
             string Text = Whole[..Whole.IndexOf("**The text moved out of the core**", StringComparison.Ordinal)];
             foreach (string Fact in new[] { "the maintainer's \"approved\" of 2027-01-02 UTC", "on 2027-01-02 at 11:42:54 UTC as `09cb4d5ae6b5410a5d88e184b98c76725bb7ee25`", "CI #679 (53258012745)", "#283 (53258012727;", "**Post-merge CI #680 (53292508763, attempt 1) failed**", "It was not rerun.",
+                "CI #681 (53295633531)", "#284 (53295633462)", "answered \"approved, yes add it\" (2027-01-02)",
                 "so no record says what the maintainer tried of it,", "`2358c431b408b517094b07ed623701d86a1669a493285280f9efe1a85130c501`", "No real gateway or receiver was called, and no real token was used." })
             {
                 Assert.That(Text, Does.Contain(Fact), Fact);
             }
             Assert.That(Whole, Does.Not.Match(@"TODO|TBD|XXX|@[A-Z]+@|\(to fill\)|pending|to come|/home/|[\w.]+@[\w-]+\.[a-z]{2,}|\b\d{1,3}(\.\d{1,3}){3}\b"));
             Assert.That(Found(Regex.Replace(Text, @"(?m)^\| YU\d\d \|.*$", string.Empty)), Is.Empty, "§IS, but for the defects its controls name");
-            Assert.That(Regex.Matches(Text, @"(?m)^\| YU\d\d \|").Count, Is.EqualTo(26));
-            Assert.That(Context("history/README.md"), Does.Contain("the negative controls YU01 to YU26 | `validation/in_v0.7.2.md` |"));
+            Assert.That(Regex.Matches(Text, @"(?m)^\| YU\d\d \|").Count, Is.EqualTo(38));
+            Assert.That(Context("history/README.md"), Does.Contain("the negative controls YU01 to YU38 | `validation/in_v0.7.2.md` |"));
             string Debt = Context("history/technical-debt.md"), Td101 = Debt[Debt.IndexOf("\n### TD-101\n", StringComparison.Ordinal)..];
             Assert.That(Td101, Does.Contain("CI #680 (53292508763,").And.Contain("**Disposition:** resolved (§IS, 2027-01-02;").And.Contain("CI #680 was not rerun."));
             Assert.That(Context("technical-debt.md"), Does.Contain("\n| TD-101 | A desktop GUI test's helper").And.Contain("a new item takes TD-102 ("));
