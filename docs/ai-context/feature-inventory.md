@@ -352,8 +352,16 @@ Each feature's **Tests** entry points to `test-coverage.md` §Coverage by featur
 - **Entry:** `OpenClawConfig`, `BearerTokenConfig` and `OpenClawMode` (`class/Base/Config.cs`), `BearerTokens` (`BearerToken.cs`), `OpenClawPublisher`, `OpenClawMessages` and `OpenClawEndpoint` (`OpenClawPublisher.cs`), `NotificationHttp.NewGuardedHandler` and `JsonPost`, `ConfigFiles.LaterNames`, `ConfigValidation.CheckOpenClaw`, `Yaml.OpenClawConfigGetConfig`, `TestNotification.SendOpenClaw`, the fourth entry of `Notifications.Senders`; since PR 4 `OpenClawSettingsViewModel` on `ProviderSettingsViewModel<T>` (`Forms/`), the interactive console's Notifications > OpenClaw, `/settings/openclaw` and `OpenClawSettingsView` [V].
 - **Behavior:** business-rules-settings §56 and, in the interfaces, §57: with `outputTo: Notifications` and `enabled: true` in `OpenClaw.yaml` the unattended monitoring gives each search's new openings to an OpenClaw gateway, as an agent run or a wake event.
 - **User-visible changes (unreleased):** the file, its variable `CAMPERTRON_OPENCLAW_TOKEN`, OpenClaw's lines and failures, `OpenClaw.yaml` in the refusals that name the files, the name refused for a new search, an export that names the file it can't carry, and since PR 4 the file's form with its test in the three interfaces, its line in the General form, and OpenClaw in the sentences that name the providers.
-- **Not yet:** the generic webhook (PR 5), Export, Import and Beam (PR 6), the guides and examples (PR 7).
+- **Not yet:** Export, Import and Beam (PR 6), the guides and examples (PR 7).
 - **Not changed:** what email, ntfy and Pushover do and send; every existing file; formats 1 and 2 of a settings package; the container; dependencies.
+- **Tests:** `test-coverage.md` §Coverage by feature.
+
+## Webhook notifications (D211, D214; unreleased)
+- **Entry:** `WebhookConfig` (`class/Base/Config.cs`), `WebhookPublisher`, `WebhookMessages` and `WebhookEndpoint` (`WebhookPublisher.cs`), `BearerTokens`, `NotificationHttp.SendForStatus`, `OpeningsMessages.CampsitesWithDates`, `ConfigValidation.CheckWebhook`, `Yaml.WebhookConfigGetConfig`, `TestNotification.SendWebhook`, the fifth entry of `Notifications.Senders`; `WebhookSettingsViewModel` on `ProviderSettingsViewModel<T>` (`Forms/`), the interactive console's Notifications > Webhook, `/settings/webhook` and `WebhookSettingsView` [V].
+- **Behavior:** business-rules-settings §58: with `outputTo: Notifications` and `enabled: true` in `Webhook.yaml` the unattended monitoring posts each search's new openings to the user's address, as one fixed JSON object with every open campsite, its dates and its booking link.
+- **User-visible changes (unreleased):** the file, its variable `CAMPERTRON_WEBHOOK_TOKEN`, the webhook's lines and failures, `Webhook.yaml` in the refusals and lists that name the files, the name refused for a new search, an export that names the file it can't carry, the file's form with its test in the three interfaces, and a webhook in the sentences that name the providers.
+- **Not yet:** Export, Import and Beam (PR 6), the guides and examples (PR 7).
+- **Not changed:** what email, ntfy, Pushover and OpenClaw do and send; every existing file; formats 1 and 2 of a settings package; the container; dependencies.
 - **Tests:** `test-coverage.md` §Coverage by feature.
 
 ## The shared form layer (D91)

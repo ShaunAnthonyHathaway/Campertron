@@ -461,3 +461,13 @@ The maintainer's report is added as a point of its own in "How this version was 
 (6) **Not authorized and not done:** the merge of PR #292 or of PR 4 before the maintainer's review; PR 5 and every later one; D211 (8)'s list.
 **Evidence:** the maintainer's message of 2027-01-02 UTC; `../../../CampertronLibrary/function/Forms/OpenClawSettingsViewModel.cs`; D204, which did the same for Pushover.
 **Stated rationale:** the maintainer stated none beyond the words above.
+
+### D214
+**Decision:** **The webhook's message names every open campsite, and its address is a secret its user can read (the maintainer's answers of 2027-01-02 UTC, given directly in the working session before PR 5's code was written; recorded by `validation/in_v0.7.2.md` §IR; the current text: `../business-rules-settings.md` §58).**
+(1) **The approval:** "passed testing, merge both and start the webhook", which merged PR #292 and PR #293 and opened `v0.7.2`'s PR 5: the webhook with its settings in the three interfaces, in one pull request, as D213 (4) had proposed.
+(2) **The links:** asked whether the webhook's message should link to the campground or to the campsites, the maintainer chose "Each campsite too": it keeps the campground's link and adds a list with every open campsite, its name, its dates and its booking link, so that a receiving program can use it without reading the text.
+(3) **The address:** asked how the forms should treat the webhook's address, which often holds a key, the maintainer chose "Visible in its box": as ntfy's topic, it can be read and corrected in the desktop and web forms, and the console shows it only when asked. It stays a secret: never in a log, an error or a backup, and in a settings package only when it is chosen.
+(4) **Proposed with it, not decided:** the names of the JSON fields and the form's words (PR 5's review can change them).
+(5) **Not authorized and not done:** PR 5's merge before the maintainer's review; PR 6 and every later one; D211 (8)'s list.
+**Evidence:** the maintainer's message and their two answers of 2027-01-02 UTC; `../../../CampertronLibrary/function/Base/WebhookPublisher.cs`, `../../../CampertronLibrary/function/Forms/WebhookSettingsViewModel.cs`.
+**Stated rationale:** the one in the two answers they chose: a receiving program needs to read no text, and an address can be read and corrected.
