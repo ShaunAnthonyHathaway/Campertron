@@ -215,7 +215,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Guide = Platforms();
             string Windows = Part(Guide, "The tests on Windows");
-            Assert.That(Windows, Does.Contain("for this version 93 test classes with 2,721 tests").And.Contain("Among them are the tests of its notifications that need no window, browser or Linux terminal")
+            Assert.That(Windows, Does.Contain("for this version 92 test classes with 2,713 tests").And.Contain("Among them are the tests of its notifications that need no window, browser or Linux terminal")
                 .And.Contain("the send stops before Pushover's credentials are sent, and the error says that the certificate is not trusted")
                 .And.Contain("an imported password, token or Pushover credential file can be read only by your user account")
                 .And.Contain("on the seven GUI downloads it starts (`win-x86` as a compatibility run), sees the settings forms of Pushover, OpenClaw and the webhook initialize")

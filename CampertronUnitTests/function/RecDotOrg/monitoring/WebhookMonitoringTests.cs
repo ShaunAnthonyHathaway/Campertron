@@ -105,7 +105,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         public void AStartThatCantUseIt_IsRefused_BeforeAnySearch()
         {
             WriteSearch("A.yaml", First);
-            CampertronInternalConfig Bad = On(Server: "nowhere"), BadToken = On("tokenFile: /absent/webhook-token\n");
+            CampertronInternalConfig Bad = On(Server: "nowhere"), BadToken = On("tokenFile: '" + Path.Join(Path.GetTempPath(), "cnry-no-such-folder", "webhook-token") + "'\n");
             foreach ((CampertronInternalConfig Config, string Words) in new[] { (Bad, "the webhook output can't start: url must be"), (BadToken, "the monitoring can't start: the webhook token can't be used: ") })
             {
                 Recorder Run = NewService();

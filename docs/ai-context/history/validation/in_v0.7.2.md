@@ -816,14 +816,18 @@ Not examined by them: the web UI's and the desktop app's suites, Windows and mac
 
 **D. The release's own texts** [V]: the generated release notes (`release-policy.sh`) and the image's description (`CampertronConsole/Dockerfile`) named email, ntfy and Pushover only; both name OpenClaw and a webhook now, with four release-policy cases more (1,049).
 
-**E. The Windows job's list** [V] (`.github/workflows/ci.yml`, `windows-test-summary.py`): 13 classes more, 50 by name: the two providers' publishing, settings, forms, console menus and monitoring, `NotificationDeliveryTests`, `NotificationRetryTests` and `MonitoringBlockTests`. The job then selects 93 classes; here the same filter ran 2,724 tests, none failed. They need no window, browser or Linux terminal, and their Unix-only parts are guarded.
-No step, permission, action or trigger changed. Their first run on Windows is this pull request's CI, owed to the next record; `docs/platforms.md` describes the version as it will be released, with that run.
+**E. The Windows job's list** [V] (`.github/workflows/ci.yml`, `windows-test-summary.py`): 12 classes more, 49 by name: the two providers' publishing, settings, forms, console menus and monitoring, `NotificationRetryTests` and `MonitoringBlockTests`. The job then selects 92 classes; here the same filter ran 2,713 tests, none failed. They need no window, browser or Linux terminal, and their Unix-only parts are guarded.
+No step, permission, action or trigger changed.
+**Their first run on Windows failed** [V]: this pull request's first head `44a60c14`, CI #686 (53310130947, attempt 1), not rerun; its required job passed, and so did Release dry run #286 (53310130936, 28 jobs, the two publication jobs skipped). Two causes, neither in the program:
+- Two tests, `WebhookSettingsTests.ATest_RefusesWhatTheStartWould_AndSaysAReceiversFailure` and `WebhookMonitoringTests.AStartThatCantUseIt_IsRefused_BeforeAnySearch`, named a token file by a path that is absolute on Linux only. Campertron refused it there with the sentence for a path that is not absolute, as it should; the tests now name one that is absolute on both.
+- The job's last step found `CampertronConfig` and `CampertronCache` in the runner's own data folder. A thirteenth class, `NotificationDeliveryTests`, reads the installed settings, which the suite isolates on Linux only. `../../test-coverage.md` had left it out since §IE, and naming it was this pull request's mistake; it is off the list, and `V072ReadinessTests` refuses a class of the list's new ones that reads them.
+The corrected list's run on Windows is owed to the next record; `docs/platforms.md` describes the version as it will be released, with that run.
 
 **F. The documents** [V]: `v0.7.2-readiness.md` (the findings, the checklist, the notes' claims), `v0.7.2-candidate-testing.md` (the gates G1 to G10, a plan) and `v0.7.2-release-notes-draft.md` (a draft; the release policy's own functions accept its fragment and the whole body composed for `0.7.2`). They begin with the changed behavior of a failed send. `v0.7.2`'s fragment is not written: it follows the candidate's acceptance (ER-25).
 
 **What stays open** [V]: TD-102, five minor findings, two of them older than this version; none loses an opening or shows a secret.
 
-**The tests** [V]: The unit tests rose by 27 cases and 17 tests: 20 cases for the corrections, in `NotificationRetryTests`, `OpenClawPublishTests`, `WebhookPublishTests`, `WebhookMonitoringTests`, `MonitoringBlockTests`, `TransferExportTests` and `TransferSecretImportTests`, and the new class `V072ReadinessTests` (6), with one of `V072PlanTests` for this record. Changed for the corrections' sentences: two tests of `TransferSecretImportTests`; for the release's texts and the Windows job's list: `ReadinessTests`, `V071ReadinessTests`, `V071WindowsSelectionTests`, `V072GuidesTests`; for the records: `V072PlanTests`, `PublicationTests` and the label pins. The GUI and web tests are unchanged.
+**The tests** [V]: The unit tests rose by 27 cases and 17 tests: 20 cases for the corrections, in `NotificationRetryTests`, `OpenClawPublishTests`, `WebhookPublishTests`, `WebhookMonitoringTests`, `MonitoringBlockTests`, `TransferExportTests` and `TransferSecretImportTests`, and the new class `V072ReadinessTests` (6), with one of `V072PlanTests` for this record. Changed for the corrections' sentences: two tests of `TransferSecretImportTests`; for Windows' paths: one test each of `WebhookSettingsTests` and `WebhookMonitoringTests`; for the release's texts and the Windows job's list: `ReadinessTests`, `V071ReadinessTests`, `V071WindowsSelectionTests`, `V072GuidesTests`; for the records: `V072PlanTests`, `PublicationTests` and the label pins. The GUI and web tests are unchanged.
 
 **The negative controls** [V]: the new and changed cases of section C ran against the former program code in a copy: 16 of 21 failed, at least one for each correction, and the five others check what was right before. For the documents, each a defect put into a copy, all seen:
 
@@ -833,7 +837,7 @@ No step, permission, action or trigger changed. Their first run on Windows is th
 | ZN02 | the notes' draft says a real gateway was used | `TheDraft_ClaimsNoPersonsTest_NoRealService_AndNamesNothingInternal` |
 | ZN03 | a finding that had to be corrected is marked open | `EveryFinding_HasItsClass_AndOnlyMinorOnesAreOpen` |
 | ZN04 | the candidate plan says that the candidate is done | `TheAssessment_AndThePlan_AuthorizeNothing` |
-| ZN05 | the Windows job's list loses one of the 13 classes | `TheClassOutsideTheSelection_IsSelectedByNoEntry_InAnyCase_AndTheSummaryNamesIt`, `TheReleasesOwnTexts_AndTheWindowsJob_NameBothProviders`, `TheWindowsJob_NamesTheThirteenClasses_AndTheSummaryIntendsEachOfThem` |
+| ZN05 | the Windows job's list loses one of its new classes | `TheClassOutsideTheSelection_IsSelectedByNoEntry_InAnyCase_AndTheSummaryNamesIt`, `TheReleasesOwnTexts_AndTheWindowsJob_NameBothProviders`, `TheWindowsJob_NamesTheThirteenClasses_AndTheSummaryIntendsEachOfThem` |
 | ZN06 | the current state authorizes the merge without the maintainer's review | `TheCurrentState_AuthorizesTheReadinessAlone_AndNoMergeBeforeTheReview`, `TheLabelsAndTheCore_NameTheRecords_AndTheMovedBlocksAreVerified`, `TheSite_NamesV071_AndItsEarlierUpdatesAreDeployed_WithOnlyTheUnraidMilestonesRecordsAuthorized`; `check-docs.sh` (`state.marker`) |
 | ZN07 | one character of a block moved into §IU changed | `TheLabelsAndTheCore_NameTheRecords_AndTheMovedBlocksAreVerified` |
 | ZN08 | TD-102's record is missing | `EveryFinding_HasItsClass_AndOnlyMinorOnesAreOpen`; `check-docs.sh` (`id.index`, `link.anchor`) |
@@ -842,12 +846,13 @@ No step, permission, action or trigger changed. Their first run on Windows is th
 - Clean Debug and Release builds of a copy: 0 errors and 43 warnings each, as before.
 - Every suite contained, in disjoint parallel parts: 7,493 unit tests (7,449 passed, 44 skipped), 1,005 GUI tests, all passed, and 1,090 web tests (1,084 passed, 6 skipped). In the whole run one of the 7,493 failed, this record's own check, because this paragraph was not written yet; with it the record tests ran again and passed.
 - The release policy's 1,049 cases and the documentation policy's 118 tests passed; `check-docs.sh` reports no error; the vulnerability scan found nothing in the seven projects.
-- The Windows job's filter, run on Linux on the final tree: 2,724 tests, 2,685 passed, 39 skipped (Windows-only or needing an isolated namespace), none failed.
+- The Windows job's filter, run on Linux on the corrected list: 2,713 tests, 2,674 passed, 39 skipped (Windows-only or needing an isolated namespace), none failed, and the run's empty data folder stayed empty. `NotificationDeliveryTests` alone, run the same way, left there the two folders CI #686 reported.
 - The notes' draft: its fragment (7,725 bytes) and the whole body composed for `0.7.2` (13,662 bytes) were accepted by the release policy's own functions.
+- The whole run was made before CI #686; after its two corrections, which change no program code, the corrected list (2,713), the record tests and the release policy's 1,049 cases ran again and passed.
 
 **The size:** the always-loaded core went from 105,084 to 105,943 characters, 34,057 below its limit.
 
-**What was not done and is owed** [V]: this pull request's checks, with the 13 classes' first run on Windows, and its merge, to the next record. Not run: a real gateway or receiver, a real proxy, two physical computers, a person's use of the corrected preview.
+**What was not done and is owed** [V]: the corrected head's checks, with the 12 classes' run on Windows, and the merge, to the next record. Not run: a real gateway or receiver, a real proxy, two physical computers, a person's use of the corrected preview.
 
 **Regression checks for later changes:** after a change of a delivery's ID, its recipients or a block's end run `NotificationRetryTests`, `WebhookMonitoringTests`, `OpenClawMonitoringTests` and `MonitoringBlockTests`; after a change of the import's preview or an export's checks `TransferSecretImportTests` and `TransferExportTests`; after a change of the readiness documents `V072ReadinessTests`.
 

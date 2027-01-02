@@ -144,7 +144,6 @@ WINDOWS_CLASSES = (
     "CampertronUnitTests.function.Interactive.InteractiveOpenClawTests",
     "CampertronUnitTests.function.Interactive.InteractivePushoverTests",
     "CampertronUnitTests.function.Interactive.InteractiveWebhookTests",
-    "CampertronUnitTests.function.RecDotOrg.api.NotificationDeliveryTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringBlockTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringConsoleTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringLockTests",

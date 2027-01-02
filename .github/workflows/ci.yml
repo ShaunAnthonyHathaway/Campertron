@@ -400,7 +400,6 @@ jobs:
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.NotificationsModeTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.NotificationSenderTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.NotificationProviderCharacterizationTests'
-            'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.api.NotificationDeliveryTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringBlockTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.NotificationRetryTests'
             'FullyQualifiedName~CampertronUnitTests.function.RecDotOrg.monitoring.OpenClawMonitoringTests'

@@ -154,8 +154,8 @@ namespace CampertronUnitTests.function.Base
         public void TheWindowsJob_NamesTheThirteenClasses_AndTheSummaryIntendsEachOfThem()
         {
             string[] Entries_ = Entries(), Intended = WindowsClasses();
-            Assert.That(Entries_, Is.Unique.And.Length.EqualTo(65), "39 entries until §IE, 13 more, and 13 more since §IU (OpenClaw, the webhook, the retries and a block)");
-            Assert.That(Intended, Is.Unique.And.Length.EqualTo(50), "24 named classes until §IE, 13 more, and 13 more since §IU");
+            Assert.That(Entries_, Is.Unique.And.Length.EqualTo(64), "39 entries until §IE, 13 more, and 12 more since §IU (OpenClaw, the webhook, the retries and a block)");
+            Assert.That(Intended, Is.Unique.And.Length.EqualTo(49), "24 named classes until §IE, 13 more, and 12 more since §IU");
             string Listed = Paragraph("**How the job selected its tests, and what it lacked** [V]");
             foreach (string Name in Added)
             {

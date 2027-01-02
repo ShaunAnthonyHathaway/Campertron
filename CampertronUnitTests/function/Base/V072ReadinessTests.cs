@@ -103,10 +103,14 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Read("CampertronConsole", "Dockerfile"), Does.Contain("by email, ntfy, Pushover, OpenClaw or a webhook"));
             string Job = Read(".github", "workflows", "ci.yml");
             foreach (string Class in new[] { "Base.OpenClawPublishTests", "Base.OpenClawSettingsTests", "Base.WebhookPublishTests", "Base.WebhookSettingsTests", "Forms.OpenClawFormTests", "Forms.WebhookFormTests", "Interactive.InteractiveOpenClawTests",
-                "Interactive.InteractiveWebhookTests", "RecDotOrg.api.NotificationDeliveryTests", "RecDotOrg.monitoring.MonitoringBlockTests", "RecDotOrg.monitoring.NotificationRetryTests", "RecDotOrg.monitoring.OpenClawMonitoringTests", "RecDotOrg.monitoring.WebhookMonitoringTests" })
+                "Interactive.InteractiveWebhookTests", "RecDotOrg.monitoring.MonitoringBlockTests", "RecDotOrg.monitoring.NotificationRetryTests", "RecDotOrg.monitoring.OpenClawMonitoringTests", "RecDotOrg.monitoring.WebhookMonitoringTests" })
             {
                 Assert.That(Job, Does.Contain("'FullyQualifiedName~CampertronUnitTests.function." + Class + "'"), Class);
+                // the job has no isolated data folder on Windows, so a class that reads the installed settings may not run there (CI #686)
+                string[] Parts = ("CampertronUnitTests.function." + Class).Split('.');
+                Assert.That(Read(Parts[..^1].Append(Parts[^1] + ".cs").ToArray()), Does.Not.Contain("Load.GetConfig("), Class);
             }
+            Assert.That(Job, Does.Not.Contain("NotificationDeliveryTests'"), "it reads the installed settings (§IU)");
         }
     }
 }
