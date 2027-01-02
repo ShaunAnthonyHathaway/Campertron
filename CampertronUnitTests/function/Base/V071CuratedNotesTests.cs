@@ -22,7 +22,7 @@ namespace CampertronUnitTests.function.Base
         internal const string Report = "The release candidate passed automated validation, and the project maintainer reported that their personal testing of it passed.";
 
         // CLAUDE.md's index line of ER-25, the one line of the instructions that names v0.7.1 (D210)
-        internal const string Er25Line = "- ER-25 Curated release notes are `.github/release-notes/v<VERSION>.md`, merged through their own pull request before the tag (`v0.4.0`'s by the readiness audit's, D165; `v0.5.0`'s by D179's records pull request; `v0.6.0`'s by D186's; `v0.6.1`'s by D190's; `v0.7.0`'s by D201's; `v0.7.1`'s by D210's); never edit a published body except as approved recovery.";
+        internal const string Er25Line = "- ER-25 Curated release notes are `.github/release-notes/v<VERSION>.md`, merged through their own pull request before the tag (`v0.4.0`'s by the readiness audit's, D165; `v0.5.0`'s by D179's records pull request; `v0.6.0`'s by D186's; `v0.6.1`'s by D190's; `v0.7.0`'s by D201's; `v0.7.1`'s by D210's; `v0.7.2`'s by D216's); never edit a published body except as approved recovery.";
 
         // the five changes D210 names, each the draft's words and the fragment's
         private static readonly (string Draft, string Fragment)[] Changes =
@@ -357,7 +357,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Policy, Does.Contain("\n" + Function), Function);
             }
-            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes"), "v*.md"), Has.Length.EqualTo(13));
+            Assert.That(Directory.GetFiles(DocumentationTests.Repo(".github", "release-notes"), "v*.md"), Has.Length.EqualTo(14));
             Assert.That(Read(".github", "workflows", "release.yml"), Does.Not.Contain("\".github/release-notes/**\""), "a notes file starts no pull-request dry run (the path filter, unchanged)");
         }
 
@@ -367,13 +367,13 @@ namespace CampertronUnitTests.function.Base
         public void D210_IsIndexedAndRecorded_AndAuthorizesNoLaterGate()
         {
             string Index = Read("docs", "ai-context", "decisions.md");
-            Assert.That(Index, Does.Contain("This file is the current index of the decisions D1 to D214 and the recommendations R1 to R8:").And.Contain("A new decision takes the next free ID, D215 ("));
+            Assert.That(Index, Does.Contain("This file is the current index of the decisions D1 to D216 and the recommendations R1 to R8:").And.Contain("A new decision takes the next free ID, D217 ("));
             string Row = Index.Split('\n').Single(L => L.StartsWith("| D210 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("`v0.7.1`'s curated notes fragment (G6)").And.Contain("\"" + Report + "\"")
                 .And.Contain("the pre-tag dry run (G7) and every later gate keep their own approval; nothing published; §II | 2026-12-22 | current | — |").And.EndWith("| [D210](history/decision-log-d181.md#d210) |"));
             Assert.That(Row.Length, Is.LessThanOrEqualTo(1_000));
             string Log = Read("docs", "ai-context", "history", "decision-log-d181.md");
-            Assert.That(Regex.Matches(Log, @"(?m)^### (D\d+)$").Select(M => M.Groups[1].Value).TakeLast(5), Is.EqualTo(new[] { "D210", "D211", "D212", "D213", "D214" }), "D210 was the log's last record until D211 (§IN); D213 is since §IQ");
+            Assert.That(Regex.Matches(Log, @"(?m)^### (D\d+)$").Select(M => M.Groups[1].Value).TakeLast(7), Is.EqualTo(new[] { "D210", "D211", "D212", "D213", "D214", "D215", "D216" }), "D210 was the log's last record until D211 (§IN); D213 is since §IQ");
             string Record_ = D210();
             Assert.That(Record_, Does.Contain("A release step only: it publishes nothing.").And.Contain("ER-25's sixth recorded exception (after D165's, D179's, D186's, D190's and D201's)")
                 .And.Contain("(5) **Not authorized and not done:** the pre-tag dry run (G7), a dispatch, a rerun, another candidate, the tag, a release, a publication, a GHCR change,")
@@ -487,18 +487,18 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesLabelsAndCore_NameRecordII_D210_TheNextFreeLabels_AndTheMovedTextIsKept()
         {
             string Router = DocumentationTests.Router();
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D214 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D216 and R1 to R8;")
                 .And.Contain("since §IH candidate #274 on the fix's merge, accepted (D209); since §II its curated notes (D210); since §IJ its pre-tag dry run, tag and publication; its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |")
-                .And.Contain("New records take the next free label: decisions D215, technical debt TD-103, open questions #69, validation records §IV, §IW and so on (in `history/validation/in_v0.7.2.md`,"));
+                .And.Contain("New records take the next free label: decisions D217, technical debt TD-103, open questions #69, validation records §IW, §IX and so on (in `history/validation/in_v0.7.2.md`,"));
             string Routing = Read("docs", "ai-context", "task-routing.md");
             Assert.That(Routing, Does.Contain("`.github/release-notes/v0.7.1.md` (`v0.7.1`'s fragment, D210, §II) and its draft, `v0.7.1-release-notes-draft.md` (§IF);")
                 .And.Contain("§II (the curated notes, D210);"));
             Assert.That(Routing.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IU in `validation/`").And.Contain("decisions D1 to D214 and recommendations R1 to R8")
-                .And.Contain("A new record takes the next free label: §IV, §IW and so on; D215; R9; TD-103; #69; ER-58; business rule §60.").And.Contain("| D1 to D214, R1 to R8 |")
+            Assert.That(History, Does.Contain("§BA to §IV in `validation/`").And.Contain("decisions D1 to D216 and recommendations R1 to R8")
+                .And.Contain("A new record takes the next free label: §IW, §IX and so on; D217; R9; TD-103; #69; ER-58; business rule §60.").And.Contain("| D1 to D216, R1 to R8 |")
                 .And.Contain("§II (PR #284's completion and `v0.7.1`'s curated notes, D210, 2026-12-22) follows §IH in `validation/ih_v0.7.1.md`; the file stays under its size recommendation. One new label, D210;"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IV or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IW or later"));
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("\n| TD-103 |"), "no new debt");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             // the core

@@ -471,3 +471,21 @@ The maintainer's report is added as a point of its own in "How this version was 
 (5) **Not authorized and not done:** PR 5's merge before the maintainer's review; PR 6 and every later one; D211 (8)'s list.
 **Evidence:** the maintainer's message and their two answers of 2027-01-02 UTC; `../../../CampertronLibrary/function/Base/WebhookPublisher.cs`, `../../../CampertronLibrary/function/Forms/WebhookSettingsViewModel.cs`.
 **Stated rationale:** the one in the two answers they chose: a receiving program needs to read no text, and an address can be read and corrected.
+
+### D215
+**Decision:** **`v0.7.2`'s candidate #288 is accepted (G5) (the maintainer's message of 2027-01-02 UTC, given directly in the working session; recorded by `validation/in_v0.7.2.md` §IV; the current text: `../v0.7.2-candidate-testing.md` §The gates, in order).** A release step only: it publishes nothing.
+(1) **In the maintainer's words:** "looks good approved", to the message that gave them the candidate's builds and asked how it did in their testing.
+(2) **The candidate:** Release run #288 (53322484224) on `692da0c7da07d3070ac885c1855508dfa839e412`, PR #297's merge, a success at attempt 1 with the two publication jobs skipped; its automated validation ZW01 to ZW11 passed (§IV).
+(3) **What the report doesn't say:** it is not itemized. No record says that a real OpenClaw gateway, a real webhook receiver, Windows, a container or a second computer was used. No defect was reported.
+(4) **Not authorized and not done:** the pre-tag dry run (G7), a dispatch, a rerun, another candidate, the tag, a release, a publication, a README or site change.
+**Evidence:** the maintainer's message; the run and its files (§IV).
+**Stated rationale:** the maintainer stated none beyond the words above.
+
+### D216
+**Decision:** **`v0.7.2`'s curated notes fragment is added (G6) (the maintainer's message of 2027-01-02 UTC, after they were told that the final notes come next, for their approval; recorded by `validation/in_v0.7.2.md` §IV; the current text: `../../../.github/release-notes/v0.7.2.md`, `../engineering-rules.md` ER-25).** A release step only: it publishes nothing.
+(1) **The fragment:** 7,874 bytes, SHA-256 `0f73357e5023eedcbda83fb2ab0c2d9ea1c8b6f99f8ecc1e6e7e0b487e6e171b`: the draft's text (`../v0.7.2-release-notes-draft.md`, between its marker lines) with one point added to "How this version was checked": "The release candidate passed its automated checks, and the project maintainer reported that it looks good after their own testing and approved it." Every other byte is the draft's.
+(2) **The point on testing** says the maintainer's report as a report, apart from the automated checks, and names no service, platform or scenario (D215 (3)).
+(3) **The pull request:** the fragment comes with the acceptance's records instead of alone: ER-25's seventh recorded exception, the rule unchanged for later versions. Its merge, which the maintainer approves after reading it, approves its bytes; the tag's push stays the separate approval to publish.
+(4) **Not authorized and not done:** D215 (4)'s list.
+**Evidence:** the draft and the sources of its claims (`../v0.7.2-readiness.md` §The release notes' claims); candidate #288 and CI #687 (§IV); the release policy's own checks of the fragment (§IV).
+**Stated rationale:** the maintainer stated none beyond the words above.

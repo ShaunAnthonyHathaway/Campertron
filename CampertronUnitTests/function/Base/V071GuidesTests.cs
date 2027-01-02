@@ -346,7 +346,7 @@ namespace CampertronUnitTests.function.Base
                 "a37184a7dbaeedd07f304a62433be41e3b408f409ee3e5c39cacf3631bd40722", "5e21da4fc5905350df1b8421bb8a34fe24ae800d4d86ac234239ac50eb0f0343" }), "the four records, byte for byte");
             string Index = Context("decisions.md"), Row = Index.Split('\n').Single(L => L.StartsWith("| D206 |", StringComparison.Ordinal));
             Assert.That(Row, Does.Contain("| 2026-12-17 | current (extends D202 to D205) |").And.EndWith("[D206](history/decision-log-d181.md#d206) |"));
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D214 and").And.Contain("A new decision takes the next free ID, D215"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D216 and").And.Contain("A new decision takes the next free ID, D217"));
         }
 
         // (as the current state said it from §IB until §IC, which moved each line it rewrote; V071BeamEndTests reads it since)
@@ -389,8 +389,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-103, open questions #69, validation records §IV, §IW and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IU in `validation/`").And.Contain("A new record takes the next free label: §IV, §IW and so on; D215; R9; TD-103; #69; ER-58; business rule §60."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D217, technical debt TD-103, open questions #69, validation records §IW, §IX and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IV in `validation/`").And.Contain("A new record takes the next free label: §IW, §IX and so on; D217; R9; TD-103; #69; ER-58; business rule §60."));
             string[] Routes = Context("task-routing.md").Split('\n');
             // (until §IJ also "PR #278's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (TD-97)"));

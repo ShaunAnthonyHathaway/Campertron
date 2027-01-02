@@ -305,7 +305,7 @@ namespace CampertronUnitTests.function.Base
             var Known = new[] { SmtpPassword.EnvironmentVariable, NtfyToken.EnvironmentVariable };
             //since v0.7.1's PR 6: the guides, the settings reference and the examples name them, the README only that there are some
             string[] Pushover = { PushoverCredentials.AppTokenVariable, PushoverCredentials.UserKeyVariable };
-            //since v0.7.2's PR 7 these two likewise; no published notes name them yet, and the README follows at the publication
+            //since v0.7.2's PR 7 these two likewise; since D216 v0.7.2's notes name OpenClaw's, no others do, and the README follows at the publication
             string[] Tokens = { OpenClawPublisher.EnvironmentVariable, WebhookPublisher.EnvironmentVariable };
             var Named = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             foreach (string Document in Documents())
@@ -325,7 +325,8 @@ namespace CampertronUnitTests.function.Base
             foreach (string Variable in Tokens)
             {
                 Assert.That(Named.GetValueOrDefault(Variable), Is.SupersetOf(new[] { Path.Join("docs", "notifications.md"), Path.Join("docs", "security.md"), Path.Join("docs", "docker.md"),
-                    Path.Join("examples", "0.1", "README.md"), Path.Join("examples", "notifications", "README.md") }).And.None.Contains("release-notes").And.None.EqualTo("README.md"), Variable);
+                    Path.Join("examples", "0.1", "README.md"), Path.Join("examples", "notifications", "README.md") }).And.None.EqualTo("README.md"), Variable);
+                Assert.That(Named[Variable].Where(D => D.Contains("release-notes", StringComparison.Ordinal)), Is.EqualTo(Variable == OpenClawPublisher.EnvironmentVariable ? new[] { Path.Join(".github", "release-notes", "v0.7.2.md") } : Array.Empty<string>()), Variable);
             }
             foreach (string Variable in Pushover)
             {

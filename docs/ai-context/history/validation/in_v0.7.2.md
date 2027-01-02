@@ -887,3 +887,106 @@ The corrected list's run on Windows is owed to the next record; `docs/platforms.
 
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `870ce7b6687e36754c2bea1e5d2fcc0972cbf6c5c0c4dfa24abe2e0b96c3378f`):
   > - New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-58 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### IV. PR #297's completion, candidate #288 with its acceptance (G5, D215), and `v0.7.2`'s curated notes (G6, D216)
+
+2027-01-02 UTC, by the branch `v0.7.2/acceptance-and-notes` (PR #298), from `master` at `692da0c7da07d3070ac885c1855508dfa839e412`. It closes the gates G1 to G5 of `../../v0.7.2-candidate-testing.md` and writes G6's fragment. No product, test host, project, workflow, release-policy, Dockerfile, template, README, guide, example or site file changed.
+[V] marks what was read or run; [I] an inference.
+
+**The approvals** [V], each of 2027-01-02 UTC, in the working session:
+- "yes keep it moving", to the question whether to merge PR #297, its workflow change included;
+- "yes move it along", to the question whether to start the release candidate's build from `master` and to repeat the Mac test if it failed only because GitHub had no machine free; the repetition was not needed, and its approval ended with that run;
+- "looks good approved", to the message that named the candidate's builds and their folders, listed the steps left (their test, the final notes for their approval, the pre-tag dry run, the tag, the README and the website), said that each later one is asked about, and asked how the candidate did in their testing.
+Not authorized: this pull request's merge before the maintainer's review, and each action `CLAUDE.md` §Approval boundaries names, the pre-tag dry run and the tag among them.
+
+**A. PR #297's completion** [V] (owed by §IU; branch `v0.7.2/readiness`):
+- Its first head `44a60c14` failed CI #686 (§IU). Its corrected head `f4c735e4e36808890091516f5a73f6fdffa88b23` passed CI #687 (53314420640) at attempt 1, both jobs: 7,449 passed and 44 skipped of 7,493 unit, 1,005 of 1,005 GUI, 1,084 passed and 6 skipped of 1,090 web tests.
+- In its Windows job 2,692 tests: 2,645 passed, 47 skipped, none failed. All 49 classes the job names ran, the 12 of both providers among them: their first native Windows run that passed. 92 classes had results, the transfer's file-permission tests passed 6 of 6, and the runner's own data folders were never created.
+- Release dry run #287 (53314420663) was a success at attempt 1: 28 jobs, the two publication jobs skipped.
+- It merged on 2027-01-02 at 15:27:05 UTC as `692da0c7da07d3070ac885c1855508dfa839e412` (parents `f6b7db17` and `f4c735e4`, tree `c6c3f5353442be669e98643e70a501a2652b3e31`, the tested head's). Post-merge CI #688 (53317454691, attempt 1) was a success, both jobs. The branch held no commit of its own and was deleted locally and remotely. No Pages run started.
+
+**B. Candidate #288** [V]: Release run #288 (53322484224), one manual dispatch on `master` at `692da0c7`, started at 16:09:49 UTC and finished at 16:28:12 UTC: a success at attempt 1, 28 jobs, the two publication jobs skipped, nothing rerun. Its version is `0.0.0-dryrun.288+692da0c7da07d3070ac885c1855508dfa839e412`.
+
+| # | What was seen | Result |
+|---|---|---|
+| ZW01 | The candidate's commit is `master`'s; its tree is the one CI #687 and CI #688 ran on | passed |
+| ZW02 | CI #687 and CI #688: both jobs green, every class the Windows job intends ran | passed |
+| ZW03 | 28 jobs a success at attempt 1, the two publication jobs skipped | passed |
+| ZW04 | The 18 downloaded artifacts have GitHub's digests, and all 16 archives match `SHA256SUMS.txt` (SHA-256 `cd571600af3d6a61662646f4dbd9beacb9fea45bcadc439bc2da2f5009bd596e`), checked before one was opened | passed |
+| ZW05 | The GUI smoke test on its seven targets (six native, win-x86 by compatibility), 33 lines each: the OpenClaw and webhook editors ready, the hosted web UI answering and released, no secret shown, a clean end | passed |
+| ZW06 | Web mode's smoke test; the transfer self-test (11 checks) and Beam's (25) on the eight targets, linux-arm only emulated, and in both images; the container's Beam receive in both | passed |
+| ZW07 | The image (archive SHA-256 `c0c173249cd18e24f851503ab6e5479da3d21e2288672da23e7eba0eea3d366c`, index `sha256:aba216f1a2935cf794f2a64b72365df5dea984fecfd469a89e800ffd76369f52`): amd64 and arm64, user `app`, ports 8790 and 8791 only, its description naming OpenClaw and a webhook | passed |
+| ZW08 | Each of the 16 archives holds its one folder, its architecture, the candidate's version and commit, and .NET 11.0.1; no link, no unsafe path | passed |
+| ZW09 | `RELEASE_NOTES.md` (6,290 bytes, SHA-256 `07b1b67dde413bbbd0ba52e0b857970d44e489786b5d10df727a6cbaab886753`) is the release policy's own rendering and names both providers | passed |
+| ZW10 | Tags, releases, GHCR's tags with their digests, the Pages run and `campertron-unraid`, read before and after: the same | passed |
+| ZW11 | The prepared builds are the run's own, file by file; both Linux programs, run contained, say the candidate's version and wrote nothing | passed |
+
+The Windows x64 and Linux x64 programs of both applications were prepared for the maintainer as `../../v0.7.2-candidate-testing.md` §The maintainer's builds says. The container image was offered and not asked for.
+
+**C. The maintainer's test and the acceptance** (G4, G5, D215) [V]: their report is "looks good approved", on the builds of candidate #288. It is recorded as given. It is not itemized: no record says that a real OpenClaw gateway, a real webhook receiver, a computer with Windows, a container or a second computer was used. No defect was reported. The candidate is accepted; its source is `692da0c7`.
+
+**D. The curated notes** (G6, D216) [V]: `.github/release-notes/v0.7.2.md`, 7,874 bytes, SHA-256 `0f73357e5023eedcbda83fb2ab0c2d9ea1c8b6f99f8ecc1e6e7e0b487e6e171b`. It is the draft's text (7,725 bytes, SHA-256 `c319b80d477e6ffb2e3f6b03e7d8ac46ebe387e4c054d4d31bbd58bfbb1c4856`) with one point added, the first under "How this version was checked":
+  > - The release candidate passed its automated checks, and the project maintainer reported that it looks good after their own testing and approved it.
+
+Every other byte is the draft's. Its sentence on the Windows tests, true only with a passed run, rests on CI #687. Its known limitation that the automated tests used no real OpenClaw gateway and no real webhook receiver stays.
+The release policy's own functions accept the fragment and the whole folder (14 fragments), and compose the body for `0.7.2`: 13,811 bytes, SHA-256 `4da73b573a1f70ba52246e1a6b43aecc9e06dc04a0061737126a68909e9999f6`. Its generated sections are candidate #288's but for the version. This is a local composition; the tag's run makes its own.
+The fragment comes with these records instead of in a pull request of its own: ER-25's seventh recorded exception. The merge approves its bytes; the tag's push stays the separate approval to publish.
+
+**The tests** [V]: The unit tests rose by 7 cases, the new class `V072CandidateTests`. Changed for the fragment, the two decisions and the gates: `V072ReadinessTests`, `V072PlanTests`, `PublicationTests`, `DocumentedExamplesTests` (`v0.7.2`'s notes name OpenClaw's variable), `V070CuratedNotesTests`, `V071CuratedNotesTests`, `V061CandidateAcceptanceTests`, `V070Candidate253Tests`, `V071Candidate272Tests`, `V071Candidate274Tests`, and the label pins of the other record classes. The GUI and web tests are unchanged.
+
+**The negative controls** [V], each a defect put into a copy, all seen:
+
+| Control | The defect | Seen |
+|---|---|---|
+| ZR01 | the fragment names another wait after a failed send | `TheFragment_IsTheDraftsText_WithTheMaintainersReportAlone`, `TheFragmentsBytes_AreTheOnesTheRecordsName` |
+| ZR02 | the fragment says the maintainer used a real gateway | `TheFragment_IsTheDraftsText_WithTheMaintainersReportAlone`, `TheFragmentsBytes_AreTheOnesTheRecordsName` |
+| ZR03 | the record itemizes the maintainer's report | `TheMaintainersReport_StandsAsTheyGaveIt_NotItemized` |
+| ZR04 | the candidate plan says that the pre-tag dry run is done | `TheAssessment_AndThePlan_AuthorizeNothing_AndTheLaterGatesAreOwed` |
+| ZR05 | the current state authorizes the merge and the tag | `NothingCalls240AReceiveFailure_PT02APass_OrItReleaseReady`, `TheCurrentStateUntilGY_SaidCandidate245_NoBlockerOpen_AndAuthorizedNoLaterGate` and 30 more; `check-docs.sh` (`state.marker`) |
+| ZR06 | one character of a block moved into §IV changed | `TheLabelsAndTheCore_NameTheRecords_AndTheMovedBlocksAreVerified` |
+| ZR07 | D216's complete record is missing | `D201_IsIndexedAndRecorded_AndAuthorizesNoLaterGate`, `D207AndD208_AreIndexedAndRecorded_AndD208SupersedesTheCandidate` and 5 more; `check-docs.sh` (`id.index`, `link.anchor`) |
+| ZR08 | a check of the candidate that failed | `Candidate288_ItsRunAndChecks_AreRecorded` |
+
+**The validation** [V]:
+- Every suite contained, in disjoint parallel parts: 7,500 unit tests (7,456 passed, 44 skipped), 1,005 GUI tests, all passed, and 1,090 web tests (1,084 passed, 6 skipped); none failed.
+- A clean Debug build of a copy: 0 errors and 43 warnings, as before.
+- The release policy's 1,049 cases and the documentation policy's 118 tests passed; `check-docs.sh` reports no error; the vulnerability scan found nothing in the seven projects.
+- After this paragraph and the controls' table were filled, the record classes ran again and passed.
+
+**The size:** the always-loaded core went from 105,943 to 106,604 characters, 33,396 below its limit. `CLAUDE.md`'s line of ER-25 gained `v0.7.2`'s part and lost nothing.
+
+**What was not done and is owed** [V]: this pull request's checks and merge, to the next record. Then, each with its own approval: the pre-tag dry run (G7), the tag (G8), the publication's verification (G9), the README's texts and the site's (G10).
+
+**Regression checks for later changes:** after a change of the fragment, the candidate plan or this record run `V072CandidateTests` and `V072ReadinessTests`, and the release policy's `check_curated_notes_dir`.
+
+**The text moved out of the core** (9 blocks, each unchanged, its lines as they stood at `692da0c7`; the SHA-256 is of the text with its last line break):
+- **The top: Last verified; `../../current-state.md`** (line 5; 230 bytes, SHA-256 `3690e036b680c97e1ebbc2ce817d0fc74a922a13736103b79ab5fdec1d835f55`):
+  > Last verified: 2027-01-02 UTC (after `v0.7.2`'s readiness review, its corrections and its documents, §IU; earlier ones: §IT back to §DE; former text: §IU). Update this file in the same pull request as any change it describes.
+
+- **Repository: `master`; `../../current-state.md`** (line 9; 657 bytes, SHA-256 `9f69ed6852f865c0db29f263b7e29008c460a7b98aa2fc497b234180465b081e`):
+  > - `master` is `v0.7.1`'s source commit `5594ee5` (tree `4edda0e8…`; PR #285's merge) plus its publication's records (§IJ), the README's publication-time edits (§IK), the site's update (§IL), its deployment's record with `v0.7.1`'s closeout (§IM), `v0.7.2`'s decisions and plan (§IN), its first product change, a failed send and a block that never stop the monitoring (§IO), OpenClaw in the library (§IP) and its settings in the interfaces (§IQ), the generic webhook (§IR), both providers' settings in Export, Import and Beam (§IS), their guides and examples (§IT) and the readiness review's corrections and documents (§IU). Former text: §IU.
+
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 386 bytes, SHA-256 `64ff8ad7041dd93b77dd151decd58cc6b011e3df118c3d16329b89ddeecc8898`):
+  > - The .NET validation baseline since §IU: 9,588 tests (7,493 unit, 1,005 GUI, 1,090 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,049 release-policy cases and 118 documentation-policy tests (in CI 117 and one skipped). Former text: §IU.
+
+- **§Changes on `master` since `v0.7.1`: the merges; `../../current-state.md`** (line 41; 182 bytes, SHA-256 `3755340683086fc47f21921d3ce32e6c92ca6696c0a8bccbc3eccee4c59c52ba`):
+  > PR #296's merge is recorded in §IU, with its post-merge CI #685, a success. PR #297's merge, which changes no site file, is owed to the next record. The earlier ones: §GF to §IT.
+
+- **Roadmap position: `v0.7.2`, authorized now, not authorized and what is next; `../../current-state.md`** (lines 86 to 89; 2,779 bytes, SHA-256 `fb328455b2a86a68e3c74051f9248e9544482a28c8df59cebc9c8dd93fdee4eb`):
+  >   PR 3 (PR #292, §IP) is OpenClaw in the library and the unattended monitoring. PR 4 (PR #293, §IQ) is its settings and its test in the three interfaces, before the webhook (D213); both are merged. PR 5 (PR #294, §IR) is the generic webhook with its settings and its test in the three interfaces (D214), merged. PR 6 (PR #295, §IS) is format 3 of the settings package, by which Export, Import and Beam carry both providers' settings, merged. PR 7 (PR #296, §IT) is the guides, the examples and the integration check, the last of the seven, merged. Then its readiness (PR #297, §IU): the review of everything since `v0.7.1`, its corrections and the readiness documents (`v0.7.2-readiness.md`, `v0.7.2-candidate-testing.md`, `v0.7.2-release-notes-draft.md`). Former text: §IU.
+  > - Authorized now (the maintainer's "start the release steps once #296 is merged" of 2027-01-02 UTC): `v0.7.2`'s readiness review, its corrections inside the scope, the Windows CI job's list, the readiness documents and their records (§IU), and their pull request; then stop for the maintainer's review, before its merge.
+  >   Not authorized and not begun: that merge before the review, every later step of `v0.7.2`, a site change, another deployment or a deployment's recovery, a change of the documentation policy's checks, a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, a change of published notes, of the published release or of its images, another candidate or version, any dependency change, any product code beyond the review's corrections, any workflow or release-policy change beyond §IU's, a manual Pages run, a DNS, Cloudflare or Pages setting, a change of the container, of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, installer work, any later version's work and an announcement. Former lines: §IN to §IU.
+  > - Next: the maintainer's review of PR #297, `v0.7.2`'s readiness; its merge is owed to the next record. After it, each with its own approval (`v0.7.2-candidate-testing.md`, G2 to G10): a candidate and the maintainer's test of it, the curated notes, the pre-tag dry run, the tag, the publication, then the README's and the site's texts. `v0.7.1`'s ten gates are done and recorded (§IM). The maintainer's tests of #274 are not itemized, so no record says that a real Pushover account, the forms on Windows or two physical computers were used (§Open risks); the published notes say only what the automated tests did of them, and the maintainer's testing in the report's words (D210), and since §IK the README's limitation and since §IL the site's say it in the notes' words. macOS only by the release's own starts, no Mac needed.
+
+- **§Open risks: OpenClaw and the webhook; `../../current-state.md`** (lines 141 to 142; 1,115 bytes, SHA-256 `4d574ba2d15147f547c3bc3a4476eb1129437136722f37a7ba486ad30f5a733b`):
+  > - **OpenClaw and the webhook met only stand-ins in the tests (§IP to §IU):** no test sent a request to a real gateway or receiver, and their forms met headless windows, scripted terminals and pages read as text only. The maintainer's tests of PR #292 and PR #293 passed, as they reported it, not itemized: no record says that a real gateway was used. Accepted says neither that its agent finished nor that it told anybody, and its hooks are another project's interface, read on two days.
+  >   A webhook's 2xx proves less, and its address often holds a key, which `Webhook.yaml` keeps in plain text. Its hook token can start agent runs, so whoever reads it can use the agent's tools; `OpenClaw.yaml` can keep it in plain text. Linux x64 only so far: since §IU the Windows job's list names their library, form and console classes, whose first run there is owed. A settings package with them (format 3) met no second computer and no published program. An import's preview shows the host they send to, also when a service keeps a key in it. TD-102 holds five minor findings of the review. Former text: §IS, then §IU.
+
+- **Roadmap boundaries: `v0.7.2`; `../../current-state.md`** (line 168; 512 bytes, SHA-256 `fe60595a3a3b508746e34879c86be9575e9316f6f0d7e3ebe7a40143da153d5a`):
+  >   `v0.7.2` Notifications to OpenClaw and to a generic webhook (D211 to D214, 2027-01-01, §IN; `v0.7.2-plan.md`), and a monitoring no failed send stops: its scope locked by its plan. PR 1 (§IN), PR 2, the change for every provider (§IO), PR 3, OpenClaw in the library (§IP), PR 4, its settings in the interfaces (§IQ), PR 5, the webhook (§IR), PR 6, both in Export, Import and Beam (§IS), and PR 7, the guides and examples (§IT), are made: its seven pull requests; its readiness (§IU); no candidate yet.
+
+- **The router: `v0.7.2`'s row; `../../README.md`, the router** (line 44; 939 bytes, SHA-256 `05b9ea6b4da556e05a508517ca3b3c114ebbcac33a9e9260785deb4bf8e3db22`):
+  > | `v0.7.2`, notifications to OpenClaw and to a generic webhook (D211 to D214; PR 1, its decisions and plan; PR 2, a failed send and a block that never stop the monitoring; PR 3, OpenClaw in the library; PR 4, its settings in the interfaces; PR 5, the webhook with its settings; PR 6, both in Export, Import and Beam; PR 7, the guides and examples; since §IU its readiness, the notes' draft and the candidate plan): the approved decisions, the scope, what a failed send does, what OpenClaw accepts, its two modes, the webhook's request, the two settings files, the secrets, what counts as delivered, the interfaces, the transfer format's extension, the tests, the seven pull requests, the risks, the points to confirm and the README's and the site's texts for the publication; its evidence: records §IN to §IU | `v0.7.2-plan.md`; `v0.7.2-readiness.md`; `v0.7.2-release-notes-draft.md` (a draft); `v0.7.2-candidate-testing.md` (a plan) |
+
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `3edefca57278c4427b7b48327e9b2ac41c950a28f2ff706a81aaee4838bb3010`):
+  > - New records take the next free label: decisions D215, technical debt TD-103, open questions #69, validation records §IV, §IW and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-58 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
