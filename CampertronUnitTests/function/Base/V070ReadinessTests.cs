@@ -320,7 +320,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("\n\n## Recorded by `v0.7.0`'s readiness (2026-12-14, §HM)\n\nClosed or answered questions of this group: #68 (`history/open-questions.md`)."));
             // (open until D202 took the instructions' order on 2026-12-16, §HU; the question's record is in the history file, unchanged)
             Assert.That(Read("docs", "ai-context", "history", "open-questions.md"), Does.Contain("\nWhich roadmap after `v0.7.0` is current? **Open; recorded 2026-12-14 by `v0.7.0`'s readiness (§HM).**"));
-            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D202 | `v0.7.1`, the shared notification infrastructure and Pushover,").And.Not.Contain("| D214 |"));
+            Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Contain("| D202 | `v0.7.1`, the shared notification infrastructure and Pushover,").And.Not.Contain("| D215 |"));
             Assert.That(Read("docs", "ai-context", "roadmap-plans.md"), Does.Contain("The maintainer's decision of 2026-12-16 (D202), which answers open question #68."));
         }
 
@@ -374,7 +374,7 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesLabelsAndCore_NameRecordHM_TheNewDocuments_TheNextFreeLabels_AndKeepTheHeadroom()
         {
             string Router = DocumentationTests.Router();
-            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D213 and R1 to R8;")
+            Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D214 and R1 to R8;")
                 .And.Contain("`technical-debt.md` (TD-01 to TD-100;").And.Contain("`open-questions.md` (#1 to #68;")
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`; `v0.7.0-readiness.md`; `v0.7.0-release-notes-draft.md` (a draft); `v0.7.0-candidate-testing.md` (a plan); `.github/release-notes/v0.7.0.md` (the fragment) |")
                 .And.Contain("| `v0.7.0-plan.md` (complete); `v0.7.0-readiness.md`, `v0.7.0-candidate-testing.md` and `v0.7.0-release-notes-draft.md` (§HM);")
@@ -383,10 +383,10 @@ namespace CampertronUnitTests.function.Base
                 // `v0.7.0-readiness.md`; `.github/release-notes/v0.7.0.md` (its fragment); records §HM, §HN (candidate #253, D200), §HO (the notes, D201), §HQ
                 // (dry run #254, the tag, the publication);"; since §IJ they are its earlier ones)
                 .And.Contain("the earlier ones (`v0.7.0-`, `v0.6.1-`, `v0.6.0-` and `v0.4.0-candidate-testing.md` and their `-readiness.md`; records §HM to §HQ, §GT to §HB)")
-                .And.Contain("New records take the next free label: decisions D214, technical debt TD-101, open questions #69, validation records §IR, §IS and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
+                .And.Contain("New records take the next free label: decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IQ in `validation/`").And.Contain("TD-01 to TD-100; open questions #1 to #68;")
-                .And.Contain("A new record takes the next free label: §IR, §IS and so on; D214; R9; TD-101; #69; ER-57; business rule §58.")
+            Assert.That(History, Does.Contain("§BA to §IR in `validation/`").And.Contain("TD-01 to TD-100; open questions #1 to #68;")
+                .And.Contain("A new record takes the next free label: §IS, §IT and so on; D215; R9; TD-101; #69; ER-58; business rule §59.")
                 .And.Contain("§HM (PR #262's completion, and `v0.7.0`'s release readiness: the assessment, the notes' draft and the candidate plan, 2026-12-14) follows §HL in `validation/hi_v0.7.0.md`"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HM"), "the readiness adds nothing to CLAUDE.md");
             // each new document is current, routed and under its size recommendation

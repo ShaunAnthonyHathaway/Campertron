@@ -79,12 +79,12 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Rules, Does.Contain(Name));
             }
             Assert.That(Rules, Does.Contain("never register, look up or load a provider at run time.").And.Contain("A provider's HTTP request goes only through `NotificationHttp.Send`:"), "D202 (3): small, no framework");
-            Assert.That(Architecture, Does.Contain("Notifications.Senders = [ email, ntfy, Pushover, OpenClaw ]").And.Contain("`NotificationCounts`").And.Contain("NtfyPublisher.Publish → NotificationHttp.Send"));
+            Assert.That(Architecture, Does.Contain("Notifications.Senders = [ email, ntfy, Pushover, OpenClaw, webhook ]").And.Contain("`NotificationCounts`").And.Contain("NtfyPublisher.Publish → NotificationHttp.Send"));
             Assert.That(Settings, Does.Contain("the providers are one ordered list, `Notifications.Senders` (email, then ntfy; since PR 3 then Pushover, and since `v0.7.2`'s PR 3 then OpenClaw, §56)").And.Contain("There is one time limit for all of it, from the connection to the answer's last byte,"));
             Assert.That(Notifications.Senders.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy, NotificationProvider.Pushover, NotificationProvider.OpenClaw, NotificationProvider.Webhook }), "PR 3's is the third, v0.7.2's the fourth and the fifth");
             Assert.That(Notifications.Senders.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false, false, false, false }), "§HV's seventh invariant; Pushover by ntfy's rule (D203)");
             Assert.That(NotificationHttp.MaxResponseBytes, Is.EqualTo(64 * 1024));
-            Assert.That(Read("CLAUDE.md"), Does.Contain("The providers are one ordered list, `Notifications.Senders` (email, ntfy, Pushover, OpenClaw),").And.Not.Contain("D202"));
+            Assert.That(Read("CLAUDE.md"), Does.Contain("The providers are one ordered list, `Notifications.Senders` (email, ntfy, Pushover, OpenClaw, webhook),").And.Not.Contain("D202"));
             // (no version in the instructions; since §II ER-25's index line alone names v0.7.1's fragment, D210)
             Assert.That(Read("CLAUDE.md").Split('\n').Where(L => L.Contains("v0.7.1", StringComparison.Ordinal)), Is.EqualTo(new[] { V071CuratedNotesTests.Er25Line }));
         }
@@ -165,11 +165,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHVAndTD94_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D214, technical debt TD-101, open questions #69, validation records §IR, §IS and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; published; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IQ in `validation/`").And.Contain("A new record takes the next free label: §IR, §IS and so on; D214; R9; TD-101; #69; ER-57; business rule §58."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IR in `validation/`").And.Contain("A new record takes the next free label: §IS, §IT and so on; D215; R9; TD-101; #69; ER-58; business rule §59."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("records §HU, §HV (").And.Contain("ER-55; business-rules-settings §53 to §55; TD-49, TD-94 |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IR or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IS or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 88,316 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

@@ -333,12 +333,12 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIL_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D214, technical debt TD-101, open questions #69, validation records §IR, §IS and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IQ in `validation/`").And.Contain("A new record takes the next free label: §IR, §IS and so on; D214; R9; TD-101; #69; ER-57; business rule §58."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IR in `validation/`").And.Contain("A new record takes the next free label: §IS, §IT and so on; D215; R9; TD-101; #69; ER-58; business rule §59."));
             string Landing = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Landing page work", StringComparison.Ordinal));
             Assert.That(Landing, Does.Contain("§HD (the site after `v0.6.1`), §HT (after `v0.7.0`), §IL (after `v0.7.1`);").And.Contain("§DF (PR 14: the site after `v0.3.0` and its checks)"));
             Assert.That(Context("task-routing.md").Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IR or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IS or later"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IL"), "the instructions gain nothing from this record");
             string[] Core = { Read("CLAUDE.md"), Context("README.md"), Current() };
             int Total = Core.Sum(T => T.Length);
