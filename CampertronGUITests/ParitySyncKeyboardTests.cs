@@ -106,12 +106,39 @@ namespace CampertronGUITests
         {
             Window.KeyPress(Key_, Modifiers, Physical, null);
             Settle(Window);
-            // a key whose press closed the window has no window left to be released on
-            if (Window.IsVisible)
+            Release(Window, Key_, Physical, Modifiers);
+        }
+
+        // a key whose press closed the window has no window left to be released on. The close can also be a job that another
+        // thread posted since (the monitoring's end): the headless release runs the waiting jobs before it uses the window, so
+        // the window can be gone within that call although it was there just before it (TD-101)
+        private static void Release(MainWindow Window, Key Key_, PhysicalKey Physical, RawInputModifiers Modifiers = None)
+        {
+            if (!Window.IsVisible)
+            {
+                return;
+            }
+            try
             {
                 Window.KeyRelease(Key_, Modifiers, Physical, null);
-                Settle(Window);
             }
+            catch (ObjectDisposedException) when (!Window.IsVisible)
+            {
+                return;
+            }
+            Settle(Window);
+        }
+
+        [AvaloniaTest]
+        public void AKeyReleased_WhileItsWindowCloses_IsNoFailure()
+        {
+            var (Window, _) = Open();
+            bool Closed = false;
+            Window.Closed += (_, _) => Closed = true;
+            Avalonia.Threading.Dispatcher.UIThread.Post(Window.Close);
+            Assert.That((Window.IsVisible, Closed), Is.EqualTo((true, false)), "the close is still waiting");
+            Release(Window, Key.Enter, PhysicalKey.Enter);
+            Assert.That((Window.IsVisible, Closed), Is.EqualTo((false, true)));
         }
 
         private static void Tab(MainWindow Window) => Hit(Window, Key.Tab, PhysicalKey.Tab);
