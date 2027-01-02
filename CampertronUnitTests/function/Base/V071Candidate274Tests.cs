@@ -152,7 +152,7 @@ namespace CampertronUnitTests.function.Base
         public void D209_IsIndexedAndRecorded_AndD207AndD208StayAsWritten()
         {
             string Index = Context("decisions.md");
-            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D212 and").And.Contain("A new decision takes the next free ID, D213"));
+            Assert.That(Index, Does.Contain("the current index of the decisions D1 to D213 and").And.Contain("A new decision takes the next free ID, D214"));
             Assert.That(Row(Index, "D209"), Does.Contain("`v0.7.1`'s candidate #274 accepted after the maintainer's personal tests").And.Contain("\"CAMPERTRON v0.7.1 G5: ACCEPT CANDIDATE #274 AND COMPLETE RECORDS\"")
                 .And.Contain("not itemized; no defect reported").And.Contain("#271 stays a failure and #272 superseded (D207, D208); its source stays `d6354f1`")
                 .And.Contain("| 2026-12-22 | current (after D207, D208) | — |").And.Contain("[D209](history/decision-log-d181.md#d209)"));
@@ -160,7 +160,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Row(Index, "D208"), Does.Contain("current (supersedes candidate #272 of D207) | — |"));
             string Log = Context("history/decision-log-d181.md");
             // (D209 was the log's last record until D210, §II: V071CuratedNotesTests)
-            Assert.That(Regex.Matches(Log, @"(?m)^### D(\d+)$").Select(M => M.Groups[1].Value).TakeLast(6), Is.EqualTo(new[] { "207", "208", "209", "210", "211", "212" }));
+            Assert.That(Regex.Matches(Log, @"(?m)^### D(\d+)$").Select(M => M.Groups[1].Value).TakeLast(7), Is.EqualTo(new[] { "207", "208", "209", "210", "211", "212", "213" }));
             string D209 = Log[Log.IndexOf("\n### D209\n", StringComparison.Ordinal)..];
             Assert.That(D209, Does.Contain("recorded by `validation/ih_v0.7.1.md` §IH").And.Contain("\"Shaun reports that his personal candidate testing passed.\"")
                 .And.Contain("\"Shaun authorizes G5 candidate acceptance by executing this prompt.\": candidate #274 is accepted for the release's progression.")
@@ -264,8 +264,8 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = Context("README.md");
             // (the next labels and the version's row as §IH left them: PublicationTests.MovedII; since §II: V071CuratedNotesTests)
-            Assert.That(Router, Does.Contain("validation records §IQ, §IR and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation;")
-                .And.Contain("decisions D213,").And.Contain("the index of D1 to D212 and")
+            Assert.That(Router, Does.Contain("validation records §IR, §IS and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation;")
+                .And.Contain("decisions D214,").And.Contain("the index of D1 to D213 and")
                 .And.Contain("since §IH candidate #274 on the fix's merge, accepted (D209); since §II its curated notes (D210); since §IJ its pre-tag dry run, tag and publication; its evidence: records §HU, §HV, §HX to §IJ |"));
             Assert.That(PublicationTests.MovedII("The authority map: `v0.7.1`"), Does.Contain("since §IH candidate #274 on the fix's merge, accepted (D209); its evidence: records §HU, §HV, §HX to §IH |"));
             Assert.That(PublicationTests.MovedII("The router's maintenance: the next labels"), Does.Contain("decisions D210,").And.Contain("validation records §II, §IJ and so on"));
@@ -274,10 +274,10 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Routing, Does.Contain("`v0.7.1`'s §IG (candidate #272, and #271, which a missing runner failed), §IH (candidate #274, accepted, D209) and §IJ (the tag run's artifacts against the pre-tag dry run #275);")
                 .And.Contain("§IH (PR #283's completion; candidate #274, its validation, the maintainer's tests and its acceptance, D209), §II (the curated notes, D210);"));
             string History = Context("history/README.md");
-            Assert.That(History, Does.Contain("A new record takes the next free label: §IQ, §IR and so on; D213;").And.Contain("§BA to §IP in `validation/`").And.Contain("| D1 to D212, R1 to R8 |")
+            Assert.That(History, Does.Contain("A new record takes the next free label: §IR, §IS and so on; D214;").And.Contain("§BA to §IQ in `validation/`").And.Contain("| D1 to D213, R1 to R8 |")
                 .And.Contain("| §IA to §IG | `validation/ia_v0.7.1.md` (§Validation record index) |").And.Contain("| §IH to §IM | `validation/ih_v0.7.1.md` (§Validation record index) |")
                 .And.Contain("starts a new file, `validation/ih_v0.7.1.md`, named for the version it serves, for `ia_v0.7.1.md` (257,190 bytes) is over its size recommendation; §IA to §IG stay there. One new label, D209;"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IQ or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IR or later"));
             // (§II was free until G6's records; since them §II follows §IH: V071CuratedNotesTests)
             Assert.That(Regex.Matches(Read("docs", "ai-context", "history", "validation", "ih_v0.7.1.md"), @"(?m)^### ([A-Z]{2})\. ").Select(M => M.Groups[1].Value).First(), Is.EqualTo("IH"), "§IH starts its file");
             Assert.That(PublicationTests.MovedIH("The router's maintenance: the next labels"), Does.Contain("decisions D209,").And.Contain("validation records §IH, §II and so on"));
