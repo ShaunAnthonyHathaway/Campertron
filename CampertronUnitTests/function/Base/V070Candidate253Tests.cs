@@ -416,14 +416,14 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("| records §HQ (the tag run's artifacts against the pre-tag dry run #254), §HN (candidate #253), §HB (the published archives against the pre-tag dry run #246), §GX (candidate #245),")
                 .And.Contain("(D195; its pull requests A to F; its readiness; candidate #253; its curated notes; published) |")
                 .And.Contain("| records §HG to §HQ; decisions D62, D76, D81, D83, D115, D144, D195 to D201;")
-                .And.Contain("New records take the next free label: decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
+                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IR in `validation/`").And.Contain("decisions D1 to D214 and recommendations R1 to R8")
-                .And.Contain("A new record takes the next free label: §IS, §IT and so on; D215; R9; TD-101; #69; ER-58; business rule §59.")
+            Assert.That(History, Does.Contain("§BA to §IS in `validation/`").And.Contain("decisions D1 to D214 and recommendations R1 to R8")
+                .And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60.")
                 .And.Contain("| D1 to D214, R1 to R8 |")
                 .And.Contain("§HN (PR #263's completion, and `v0.7.0`'s candidate #253: its creation, its automated validation, the maintainer's tests and its acceptance, D200, 2026-12-15) follows §HM in `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IS or later"));
-            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("\n| TD-101 |"), "no new debt");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"));
+            Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("\n| TD-102 |"), "no new debt");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HN").And.Not.Contain("D200"), "the acceptance adds nothing to CLAUDE.md");
             // the core

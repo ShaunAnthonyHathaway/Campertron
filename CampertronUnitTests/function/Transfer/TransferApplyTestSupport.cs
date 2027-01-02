@@ -20,6 +20,10 @@ namespace CampertronUnitTests.function.Transfer
         internal const string ReceiverPushoverTokenCanary = "CANARYreceiverpushovertoken4e8";
         internal const string ReceiverPushoverUserCanary = "CANARYreceiverpushoveruser6b1d";
 
+        internal const string ReceiverOpenClawTokenCanary = "CANARY-receiveropenclaw-3a7b";
+        internal const string ReceiverWebhookTokenCanary = "CANARY-receiverwebhook-5d2e";
+        internal const string ReceiverWebhookPathCanary = "CANARYreceiverpath1f6c9a";
+
         // the value of a variable that is set: it must appear nowhere
         internal const string EnvironmentValueCanary = "CANARYpushoverenvironment5d2a7";
 
@@ -32,6 +36,9 @@ namespace CampertronUnitTests.function.Transfer
         private Func<string, string?> OriginalPushoverEnvironment = null!;
         // Pushover's two variables: whether they are set is all an import may ask (yes or no, for Output Notifications only)
         protected readonly HashSet<string> PushoverVariablesSet = new();
+        // the same of OpenClaw's and the webhook's one variable each
+        private Func<string, string?> OriginalBearerEnvironment = null!;
+        protected readonly HashSet<string> BearerVariablesSet = new();
         protected bool EnvironmentRead;
         // the steps of the apply and of the safe writer, as they ran
         protected readonly List<string> Steps = new();
@@ -51,6 +58,9 @@ namespace CampertronUnitTests.function.Transfer
             OriginalPushoverEnvironment = PushoverCredentials.GetEnvironment;
             PushoverVariablesSet.Clear();
             PushoverCredentials.GetEnvironment = Name => PushoverVariablesSet.Contains(Name) ? EnvironmentValueCanary : null;
+            OriginalBearerEnvironment = BearerTokens.GetEnvironment;
+            BearerVariablesSet.Clear();
+            BearerTokens.GetEnvironment = Name => BearerVariablesSet.Contains(Name) ? EnvironmentValueCanary : null;
             EnvironmentRead = false;
             SmtpPassword.GetEnvironment = Name => { EnvironmentRead = true; return null; };
             NtfyToken.GetEnvironment = Name => { EnvironmentRead = true; return null; };
@@ -68,6 +78,7 @@ namespace CampertronUnitTests.function.Transfer
             SmtpPassword.GetEnvironment = OriginalSmtpEnvironment;
             NtfyToken.GetEnvironment = OriginalNtfyEnvironment;
             PushoverCredentials.GetEnvironment = OriginalPushoverEnvironment;
+            BearerTokens.GetEnvironment = OriginalBearerEnvironment;
             try
             {
                 Assert.That(EnvironmentRead, Is.False, "the import read an environment variable");
@@ -144,12 +155,14 @@ namespace CampertronUnitTests.function.Transfer
             }
         }
 
-        protected void WritePushover(string Text = ReceiverPushover)
+        protected void WritePushover(string Text = ReceiverPushover) => WriteOwnerOnly(ConfigFiles.PushoverFileName, Text);
+
+        protected void WriteOwnerOnly(string Name, string Text)
         {
-            Write(ConfigFiles.PushoverFileName, Text);
+            Write(Name, Text);
             if (!OperatingSystem.IsWindows())
             {
-                File.SetUnixFileMode(In(ConfigFiles.PushoverFileName), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                File.SetUnixFileMode(In(Name), UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
         }
 
@@ -239,7 +252,8 @@ namespace CampertronUnitTests.function.Transfer
         protected string? SecretFileOf(string Prefix) => Directory.EnumerateFiles(Folder).Select(F => Path.GetFileName(F)).SingleOrDefault(N => N.StartsWith(Prefix, StringComparison.Ordinal));
 
         internal static readonly string[] AllCanaries = { SmtpCanary, TokenCanary, TopicCanary, PassphraseCanary, ReceiverPasswordCanary, ReceiverTopicCanary, ReceiverTokenCanary,
-            PushoverTokenCanary, PushoverUserCanary, ReceiverPushoverTokenCanary, ReceiverPushoverUserCanary, EnvironmentValueCanary };
+            PushoverTokenCanary, PushoverUserCanary, ReceiverPushoverTokenCanary, ReceiverPushoverUserCanary, EnvironmentValueCanary,
+            OpenClawTokenCanary, WebhookTokenCanary, WebhookPathCanary, WebhookQueryCanary, ReceiverOpenClawTokenCanary, ReceiverWebhookTokenCanary, ReceiverWebhookPathCanary };
 
         // a canary appears only where it belongs: Allowed maps a file's name (relative) to the canaries it may hold
         protected void AssertCanariesOnlyIn(IReadOnlyDictionary<string, string[]> Allowed)

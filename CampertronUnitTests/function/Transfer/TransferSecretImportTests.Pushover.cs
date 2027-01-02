@@ -331,9 +331,11 @@ namespace CampertronUnitTests.function.Transfer
             Write("Trip.yaml", PackageSearch);
             // format 2: ntfy and Pushover turned on, email kept on (its file is not in the package)
             TransferPreview Preview = PreviewOf(ImportPackage(Ntfy(PackageNtfy), Pushover(PackagePushover), PushoverTokenSecret(), PushoverUserSecret()));
-            Assert.That(Preview.OutputTo.Words.TakeLast(3), Is.EqualTo(new[]
+            Assert.That(Preview.OutputTo.Words.TakeLast(6), Is.EqualTo(new[]
             {
                 "Ntfy.yaml turns ntfy on for this computer.", "Pushover.yaml turns Pushover on for this computer.",
+                // where ntfy then sends (v0.7.2's PR 6); Pushover's address is fixed
+                "Ntfy then sends to https://ntfy.example.com.", TopicSent, NtfyVariableSent,
                 "With Output Notifications, the monitoring of this computer then sends with email, ntfy and Pushover."
             }));
             // format 1, as it always was: ntfy is taken as before, and only what Output Notifications then sends with is added
@@ -446,7 +448,7 @@ namespace CampertronUnitTests.function.Transfer
             TransferApplyResult Result = Applied(Preview);
             Assert.That(Result.Outcome, Is.EqualTo(TransferApplyOutcome.FailedNotRestored));
             Assert.That(Result.NotRestored, Is.EquivalentTo(new[] { "Pushover.yaml", "the new file for the Pushover application token", "the new file for the Pushover user key" }));
-            Assert.That(Result.Message, Does.Contain("holds the earlier settings without their passwords, topic and Pushover credentials"));
+            Assert.That(Result.Message, Does.Contain("holds the earlier settings without their passwords, tokens, topic, webhook address and Pushover credentials"));
             Assert.That(File.ReadAllText(Path.Join(Folder, TransferBackupSet.FolderName, "Pushover.yaml.bak")), Does.StartWith("enabled: false # here\n"));
             AssertShowsNoSecretOrPath(Preview, Result);
         }

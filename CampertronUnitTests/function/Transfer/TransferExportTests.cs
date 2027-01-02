@@ -126,7 +126,7 @@ namespace CampertronUnitTests.function.Transfer
             Write("Web.yaml", "passwordProtection: true\n");
             Freeze();
             TransferExportOffer Offer = TransferExport.Offer(Folder);
-            Assert.That((Offer.General, Offer.Email, Offer.Ntfy), Is.EqualTo((true, true, true)));
+            Assert.That((Offer.Has(TransferEntryKind.General), Offer.Has(TransferEntryKind.Email), Offer.Has(TransferEntryKind.Ntfy)), Is.EqualTo((true, true, true)));
             Assert.That(Offer.Searches, Is.EqualTo(new[] { "Other trip.yaml", "Trip.yaml" }));
             Assert.That(Offer.SearchesNotOffered, Is.EqualTo(new[] { "con.yaml" }), "Web.yaml is a settings file, never a search");
             foreach (TransferSecretKind Secret in new[] { TransferSecretKind.SmtpPassword, TransferSecretKind.NtfyTopic })
@@ -152,7 +152,7 @@ namespace CampertronUnitTests.function.Transfer
             TransferExportOffer Offer = TransferExport.Offer(Folder);
             Assert.That(Offer.Searches, Is.EqualTo(new[] { "Other trip.yaml", "Trip.yaml" }));
             Assert.That(Offer.SearchesNotOffered, Is.EqualTo(new[] { "Pushover.yaml" }));
-            Assert.That(Offer.Pushover, Is.False);
+            Assert.That(Offer.Has(TransferEntryKind.Pushover), Is.False);
             Assert.That(CampertronLibrary.function.Transfer.Flow.TransferFlowWording.SearchNotOffered("Pushover.yaml"),
                 Is.EqualTo("Pushover.yaml can't be exported: it is a search file with the name of Pushover's settings. Rename it to export it."));
             Assert.That(Export(new TransferExportSelection { Searches = new[] { "Pushover.yaml" } }).Failure, Is.Not.Null, "nor as a search when it is asked for");
@@ -164,7 +164,7 @@ namespace CampertronUnitTests.function.Transfer
         {
             Freeze();
             TransferExportOffer Offer = TransferExport.Offer(Folder);
-            Assert.That((Offer.General, Offer.Email, Offer.Ntfy, Offer.Searches.Count), Is.EqualTo((false, false, false, 0)));
+            Assert.That((Offer.Has(TransferEntryKind.General), Offer.Has(TransferEntryKind.Email), Offer.Has(TransferEntryKind.Ntfy), Offer.Searches.Count), Is.EqualTo((false, false, false, 0)));
             TransferExportOffer Missing = TransferExport.Offer(In("absent"));
             Assert.That(Missing.Searches, Is.Empty);
             Assert.That(Directory.Exists(In("absent")), Is.False);
@@ -231,8 +231,8 @@ namespace CampertronUnitTests.function.Transfer
                 (TransferEntryKind.SecretNtfyToken, TokenCanary),
                 (TransferEntryKind.SecretNtfyTopic, TopicCanary)
             }));
-            // (Pushover's two: TransferExportTests.FormatTwo.cs)
-            foreach (TransferSecretKind Only in Enum.GetValues<TransferSecretKind>().Where(S => TransferFormat.CredentialOf(S) == null))
+            // (Pushover's two: TransferExportTests.FormatTwo.cs; OpenClaw's and the webhook's: TransferExportTests.FormatThree.cs)
+            foreach (TransferSecretKind Only in new[] { TransferSecretKind.SmtpPassword, TransferSecretKind.NtfyToken, TransferSecretKind.NtfyTopic })
             {
                 var Selection = Everything(Password: Only == TransferSecretKind.SmtpPassword, Token: Only == TransferSecretKind.NtfyToken, Topic: Only == TransferSecretKind.NtfyTopic);
                 TransferPackage One = ReadBack(Export(Selection, PassphraseCanary), PassphraseCanary);
@@ -321,6 +321,8 @@ namespace CampertronUnitTests.function.Transfer
             Write("Email.yaml", "smtpServer: mail.example.com\nsmtpPassword: ''\n");
             Write("Ntfy.yaml", "enabled: false\n");
             Write("Pushover.yaml", "enabled: false\nappToken: ''\n");
+            Write("OpenClaw.yaml", "enabled: false\ntoken: ''\n");
+            Write("Webhook.yaml", "enabled: false\nurl: ''\n");
             Freeze();
             TransferExportOffer Offer = TransferExport.Offer(Folder);
             foreach (TransferSecretKind Secret in Enum.GetValues<TransferSecretKind>())

@@ -348,20 +348,19 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Config.Token, Is.Null, "the token ends with the test, however it ends");
         }
 
-        // ---- Export, until PR 6 ----
+        // ---- Export (the package's format 3: TransferExportTests.FormatThree.cs) ----
 
         [Test]
-        public void AnExport_SaysThatOpenClawsSettingsAreNotInIt_AsSettingsAndAsASearch()
+        public void AnExport_OffersOpenClawsSettings_ButNotASearchOfTheirName()
         {
             Write(Path.Join(Folder, "Trip.yaml"), SearchText);
-            Assert.That(TransferExport.Offer(Folder).SearchesNotOffered, Is.Empty);
-            foreach (string Text in new[] { Good(), SearchText })
-            {
-                Write(OpenClaw, Text);
-                TransferExportOffer Offer = TransferExport.Offer(Folder);
-                Assert.That((Offer.SearchesNotOffered, Offer.Searches), Is.EqualTo((new[] { "OpenClaw.yaml" }, new[] { "Trip.yaml" })), "named once");
-            }
-            Assert.That(TransferFlowWording.SearchNotOffered("OpenClaw.yaml"), Is.EqualTo("OpenClaw.yaml can't be exported: a settings package does not carry OpenClaw's settings yet, nor a search file with their name."));
+            Write(OpenClaw, Good());
+            TransferExportOffer Offer = TransferExport.Offer(Folder);
+            Assert.That((Offer.Has(TransferEntryKind.OpenClaw), Offer.SearchesNotOffered, Offer.Searches), Is.EqualTo((true, Array.Empty<string>(), new[] { "Trip.yaml" })));
+            Write(OpenClaw, SearchText);
+            Offer = TransferExport.Offer(Folder);
+            Assert.That((Offer.Has(TransferEntryKind.OpenClaw), Offer.SearchesNotOffered, Offer.Searches), Is.EqualTo((false, new[] { "OpenClaw.yaml" }, new[] { "Trip.yaml" })), "named once");
+            Assert.That(TransferFlowWording.SearchNotOffered("OpenClaw.yaml"), Is.EqualTo("OpenClaw.yaml can't be exported: it is a search file with the name of OpenClaw's settings. Rename it to export it."));
         }
     }
 }

@@ -117,7 +117,7 @@ namespace CampertronUnitTests.function.Base
         public void WhatTheRulesSayOfFormat2_IsTheCodes()
         {
             string Rules = Section55();
-            Assert.That((TransferFormat.Version, TransferFormat.NotificationsVersion, TransferFormat.NewestVersion, TransferFormat.NotificationsVersionNeeds), Is.EqualTo((1, 2, 2, "0.7.1")));
+            Assert.That((TransferFormat.Version, TransferFormat.NotificationsVersion, TransferFormat.Needs(2)), Is.EqualTo((1, 2, "0.7.1")));
             string[] New = TransferFormat.Kinds.Where(K => TransferFormat.VersionOf(K.Kind) == TransferFormat.NotificationsVersion).Select(K => K.Text).ToArray();
             Assert.That(New, Is.EqualTo(new[] { "pushover", "secret-pushover-token", "secret-pushover-user" }));
             foreach (string Kind in New)
@@ -127,7 +127,7 @@ namespace CampertronUnitTests.function.Base
             }
             foreach (string Sentence in new[]
             {
-                TransferFlowWording.NeedsNewer(new[] { "Pushover's settings" }), TransferWording.Package(TransferProblem.SearchNamedPushover).Message,
+                TransferFlowWording.NeedsNewer(2, new[] { "Pushover's settings" }), TransferWording.Package(TransferProblem.SearchNamedPushover).Message,
                 TransferImportWording.ProviderTurned("Pushover.yaml", "Pushover", true, true)
             })
             {
@@ -218,8 +218,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIA_D205AndSection55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("takes the next global number, §59,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IR in `validation/`").And.Contain("A new record takes the next free label: §IS, §IT and so on; D215; R9; TD-101; #69; ER-58; business rule §59."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("takes the next global number, §60,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IS in `validation/`").And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
             string Anchor = Regex.Replace(Heading55().ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§55](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");
             string[] Routes = Context("task-routing.md").Split('\n');

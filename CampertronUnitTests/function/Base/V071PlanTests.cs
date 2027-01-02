@@ -389,13 +389,13 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHUAndD202_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on").And.Contain("(the index of D1 to D214 and R1 to R8;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on").And.Contain("(the index of D1 to D214 and R1 to R8;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; published; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IR in `validation/`").And.Contain("A new record takes the next free label: §IS, §IT and so on; D215; R9; TD-101; #69; ER-58; business rule §59."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IS in `validation/`").And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
             string Route = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal));
             // (current-state's §Roadmap position alone until §IJ; since §IJ §Latest release too)
             Assert.That(Route, Does.Contain("| `v0.7.1-plan.md` (complete); current-state (§Latest release, §Roadmap position);").And.Contain("ER-33, ER-34,").And.Contain("ER-46, ER-47,"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IS or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"));
             // the instructions gain nothing from a plan; since §II ER-25's index line names the fragment's exception (D210), and only it
             Assert.That(Read("CLAUDE.md").Split('\n').Where(L => L.Contains("v0.7.1", StringComparison.Ordinal)), Is.EqualTo(new[] { V071CuratedNotesTests.Er25Line }));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("D202"));

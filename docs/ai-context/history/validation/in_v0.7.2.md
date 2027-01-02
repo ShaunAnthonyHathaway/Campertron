@@ -535,3 +535,141 @@ The Windows CI job runs none of OpenClaw's or the webhook's classes: its list is
 
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `5406fcd8bafbe36c4410ea2232f382cb4603ea5a4523d6caa677fa9820046c6c`):
   > - New records take the next free label: decisions D214, technical debt TD-101, open questions #69, validation records §IR, §IS and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-57 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### IS. PR #294's completion, and `v0.7.2`'s PR 6: OpenClaw's and the webhook's settings in Export, Import and Beam, format 3 (D211)
+
+2027-01-02 UTC, by the branch `v0.7.2/transfer` (PR #295), from `master` at `09cb4d5ae6b5410a5d88e184b98c76725bb7ee25`. It implements the plan's row PR 6 (`../../v0.7.2-plan.md` §The pull requests, in order): a settings package carries `OpenClaw.yaml` and `Webhook.yaml`, and each of their three secrets when its user chose it.
+Product code of `CampertronLibrary/function/Transfer` with one sentence of the interactive console's help, its tests, one correction of a test helper (TD-101), the rules and the records. No change of a package, a workflow, the container, a guide, an example, the README or the site; no dependency; no new product decision.
+[V] marks what was read or run; [I] an inference.
+
+**The approval** [V]: the maintainer's "approved" of 2027-01-02 UTC, in the working session, in answer to whether to merge pull request #294 and start PR 6, which adds both providers' settings to Export, Import and Beam. Not authorized: this pull request's merge before the maintainer's review, PR 7, and each action `CLAUDE.md` §Approval boundaries names.
+Nothing more was said of PR #294, so no record says what the maintainer tried of it, or that a real receiver was used.
+
+**A. PR #294's completion** [V] (owed by §IR; branch `v0.7.2/webhook`):
+- Its head `6ea11b7620d8cbf2f5f11ebfb3509ba2729fa7ea` passed CI #679 (53258012745) and the Release dry run #283 (53258012727; 28 jobs a success, its two publication jobs skipped), both at attempt 1.
+- It merged on 2027-01-02 at 11:42:54 UTC as `09cb4d5ae6b5410a5d88e184b98c76725bb7ee25` (parents `2923d56` and `6ea11b7`, tree `0fa55953e0295ec7bb3842eb40207c51f03cac17`, the tested head's).
+- **Post-merge CI #680 (53292508763, attempt 1) failed** in its required job: 7,326 passed and 44 skipped of 7,370, 1,001 passed and **one failed** of 1,002 desktop GUI tests, 1,082 passed and 6 skipped of 1,088; the Windows job a success. It was not rerun.
+- The failed test is `ParitySyncKeyboardTests.TheMonitoringsCloseQuestion_EnterTakesKeepOpen_EscapeToo_AndStopAndCloseOnlyByItsOwnKey`: a race in its own helper, and no defect of the product or of PR #294 (TD-101, point E). The same tree had passed CI #679.
+- The branch held no commit of its own.
+
+**B. What was built** [V] (`../../business-rules-settings.md` §59, `../../engineering-rules.md` ER-46, ER-47, ER-56, ER-57):
+- **Format 3:** format 2 with the kinds `openclaw`, `webhook`, `secret-openclaw-token`, `secret-webhook-url` and `secret-webhook-token`. The entries alone choose it, so a package without either provider is format 1 or 2, byte for byte what it was. An older Campertron refuses it whole as made by a newer one.
+- **Export:** each file without its secrets and paths; each secret only when chosen, and only encrypted. A file that repeats its token, or the webhook's address or a long part of it, outside its setting is not exported.
+- **Import:** each token into a new owner-only file, the webhook's address into an owner-only `Webhook.yaml`; this computer's own values kept; both files in the backup set, the read-back, the rollback and the removal of a superseded file; never over a search of either name.
+- **Where it sends:** the preview names the scheme, host and port of a provider the import turns on or points elsewhere, says when that is this computer itself, and says when this computer's own token would go there.
+- **The three interfaces and Beam** needed no code of their own for it: they take the files, the secrets and the sentences from the core, and Beam's protocol 1 is unchanged.
+
+**C. Formats 1 and 2 are unchanged** [V]: `v0.7.1`'s own source (`5594ee5`, built in a temporary worktree) and this branch wrote the same five-entry format 2 package to the same 1,364 bytes, SHA-256 `2358c431b408b517094b07ed623701d86a1669a493285280f9efe1a85130c501`. That value is a test now, beside format 1's.
+The other way round, `v0.7.1`'s own reader was given two format 3 packages of this branch, a plain one and an encrypted one: it refused both before any entry, as `NewerFormat`, "This settings package was made by a newer version of Campertron. Update Campertron to read it." Beam's receiver there judges with that same reader.
+
+**D. What PR 6 settled itself** [V], each for the maintainer's review:
+- The preview's sentences on where a provider sends, and that they show the host. Some services put a key into the host's name; such a key would then be in the preview.
+- A part of the webhook's address of at least 8 characters, found elsewhere in the file, stops its export; a shorter one is a word like another.
+- A webhook that arrives on and without its address is imported and said to be incomplete, as ntfy without a topic is.
+- Found beside it: a package's `Email.yaml` or `Ntfy.yaml` can name another server too, and this computer's own password or token would then go there. The preview says that the file is replaced and that the secret is kept, but not where it will be sent (seen in a run of this branch with made-up servers). That is so since `v0.4.0`, and whether those two get the same sentence was left to the maintainer (point G).
+- A search under a provider's name can't be exported under it, and the sentence says so: "Rename it to export it."
+
+**E. TD-101** [V] (`../technical-debt.md`, tests only, in a commit of its own): the headless window's key release runs the waiting jobs before it uses the window, and one of them was the close the test had asked for. Its helper now accepts a disposed window at the release when that window is really closed, and nothing else. A new test forces that order: without the correction it fails with CI #680's own error, with it it passes.
+
+**F. The documents** [V]: business-rules-settings §59, with the sentences of §55, §56 and §58 that said what a package doesn't carry; ER-46, ER-47, ER-56 and ER-57; the design's §Format 3; the architecture, the maps, the inventory, the routing table, the plan, the roadmap and the current state; TD-101. The guides are PR 7's: `docs/transfer.md` and `docs/notifications.md` still speak of version 0.7.1's settings alone.
+
+**G. The review, and email's and ntfy's servers** [V]: the pull request's first head, `929f2202`, passed CI #681 (53295633531) and the Release dry run #284 (53295633462), each at its attempt 1, with the Windows job's 6 of 6 tests of the transfer's access rules. The maintainer was asked whether an imported `Email.yaml` or `Ntfy.yaml` should get the same warning and whether to merge, and answered "approved, yes add it" (2027-01-02).
+- So the preview now says where email and ntfy then send, in a package of any format, and when this computer's own password, topic or token goes there. Email's server is said whenever it changes, on or off, for `outputTo: Email` ignores `enabled`.
+- An import still never reads `CAMPERTRON_EMAIL_PASSWORD` or `CAMPERTRON_NTFY_TOKEN`: where only the variable can hold the secret, the sentence names it "where it is set on this computer", also for a user who set none.
+- The files an import writes are what they were; only the preview says more. Neither `v0.7.1` nor an older version says it.
+
+**The tests** [V]: 84 more cases, all in existing classes: `TransferSecretImportTests` 23 tests (43 cases), `TransferExportTests` 14 (31), `InteractiveTransferTests` and `V072PlanTests` 2 each, `InteractiveBeamTests`, `TransferCardTests`, `BeamCardTests`, `TransferPageTests`, `BeamPageTests` and `ParitySyncKeyboardTests` (TD-101) 1 each.
+  Changed for format 3, the seventh settings file or a sentence that names them: `TransferNamesAndKindsTests`, `TransferReaderSafetyTests`, `TransferBoundaryTests`, `TransferWindowsAclTests` (also the two token files and the webhook address's rule), `OpenClawSettingsTests`, `WebhookSettingsTests`, `BeamFlowTests`, `InteractiveConsoleTests`, `V071PortabilityTests`, `V071GuidesTests`, and the transfer's other classes that hold those words. The record classes follow the new labels. None was removed, ignored or made explicit.
+
+**The negative controls** [V] (each a defect put into a copy, never committed, then the export's, the secrets' import's and the failures' classes run inside `.github/test-network/run-contained.sh`):
+
+| Control | The defect | Seen |
+|---|---|---|
+| YU01 | format 3 is written as format 2 | `AKindOfFormatThree_InAnOlderFormatsPackage_RefusesItWhole`, `EachSecret_IsExportedOnlyWhenChosen_FromItsOwnSource_InTheEncryptedPackage` and 3 more |
+| YU02 | the receiver is told 0.7.1 | `WhatNeedsFormatThree_IsSaidBeforeTheExport_AndInItsResult` |
+| YU03 | a variable's token is exported | by none alone: a second check, behind the one YU25 removes |
+| YU04 | the address stays in the exported text | `AShortPath_DoesNotStopTheExport`, `EachSecret_IsExportedOnlyWhenChosen_FromItsOwnSource_InTheEncryptedPackage` and 6 more |
+| YU05 | a token file's path is exported | `EachSecret_IsExportedOnlyWhenChosen_FromItsOwnSource_InTheEncryptedPackage`, `TheirSettings_AreExported_WithoutThisComputersKeys_ByTextEdits` |
+| YU06 | a part of the address in a comment is exported | `ASecretOutsideItsSetting_KeepsTheFileOut_ByName` |
+| YU07 | an address that can't be used is exported | `TheAddress_IsOfferedWhereItCouldBeUsed_AndNeverRepeated` |
+| YU08 | the destination is not said | `ALoopbackGateway_IsSaidToBeThisComputer`, `AnotherGateway_WithThisComputersToken_IsSaid_ByItsServerOnly` and 2 more |
+| YU09 | the whole address is said | `ACarriedSecret_InTheSettingsTextItself_RefusesThatFile`, `AFailureAtEveryStep_LeavesBothFilesAsTheyWere_OrStaysApplied_AfterTheCommit` and 6 more |
+| YU10 | loopback is not explained | `ALoopbackGateway_IsSaidToBeThisComputer` |
+| YU11 | this computer's token sent elsewhere is not said | `AnotherGateway_WithThisComputersToken_IsSaid_ByItsServerOnly`, `AnotherWebhookAddress_WithThisComputersToken_IsSaid_ByItsServerOnly` and 1 more |
+| YU12 | a variable's token is not counted as this computer's | `AnotherGateway_WithThisComputersToken_IsSaid_ByItsServerOnly` |
+| YU13 | the address goes into a file others read | `TheAddress_IsNotImported_IntoAFileOthersCanRead_AndAChangeOfThatRefusesTheApply` |
+| YU14 | the address's protection is not in the revision | by none alone: its effect is on Windows only |
+| YU15 | an address that can't be used is imported | `ASecretThatCanNotBeUsed_OrIsLeftOut_IsNotImported_AndTheRestIs` |
+| YU16 | a token no header carries is imported | `ASecretThatCanNotBeUsed_OrIsLeftOut_IsNotImported_AndTheRestIs` |
+| YU17 | the backup keeps the address | `AFailureAtEveryStep_LeavesBothFilesAsTheyWere_OrStaysApplied_AfterTheCommit`, `ARollbackThatFailsToo_NamesTheProvidersFiles` and 3 more |
+| YU18 | a search of the name is written over | `ACreatedFileThatChangedSince_IsNotRemoved`, `AFailureAtEveryStep_EndsWithNothingChanged_OrStaysApplied_AfterTheCommit` and 56 more |
+| YU19 | a webhook without an address refuses the package | `ASearchOfTheName_IsNeverWrittenOver_BeforeOrAfterThePreview`, `AWebhookOnWithoutAnAddress_IsImported_AndSaidToBeIncomplete` and 1 more |
+| YU20 | this computer's address is lost | `AnotherWebhookAddress_WithThisComputersToken_IsSaid_ByItsServerOnly`, `ASecretThatCanNotBeUsed_OrIsLeftOut_IsNotImported_AndTheRestIs` and 2 more |
+| YU21 | a superseded token's file is kept | `AFailureAtEveryStep_LeavesBothFilesAsTheyWere_OrStaysApplied_AfterTheCommit`, `ASecondImport_GetsNewTokenFiles_AndRemovesOnlyTheOnesItSuperseded` |
+| YU22 | a file another provider names is removed | `ARollbackThatFailsToo_NamesTheProvidersFiles`, `ASecondImport_GetsNewTokenFiles_AndRemovesOnlyTheOnesItSuperseded` |
+| YU23 | a search of the name keeps a superseded file | `ASearchOfTheName_DoesNotKeepASupersededSecretFile` |
+| YU24 | the preview shows the address's change | `AFailureAtEveryStep_LeavesBothFilesAsTheyWere_OrStaysApplied_AfterTheCommit`, `ARollbackThatFailsToo_NamesTheProvidersFiles` and 3 more |
+| YU25 | a variable's token is offered (the check before YU03's) | `TheTokens_AreOfferedByTheirSource_NeverAVariablesValue` |
+| YU26 | YU03 and YU25 together | `TheTokens_AreOfferedByTheirSource_NeverAVariablesValue` |
+| YU27 | email's server is not said | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor`, `AnotherMailServer_WithThisComputersPassword_IsSaid_WhetherEmailIsOnOrNot` and 1 more |
+| YU28 | this computer's SMTP password sent elsewhere is not said | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor`, `AnotherMailServer_WithThisComputersPassword_IsSaid_WhetherEmailIsOnOrNot` |
+| YU29 | email's server is said only when email is on | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor`, `AnotherMailServer_WithThisComputersPassword_IsSaid_WhetherEmailIsOnOrNot` |
+| YU30 | another mail port is taken for the same server | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor` |
+| YU31 | a mail server's name is shown as written | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor` |
+| YU32 | a name that is no host name is not said | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor` |
+| YU33 | ntfy's server is not said | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid`, `TheProvidersThatThenSend_AreNamed_AndWhatTheImportTurnsOnOrOff` |
+| YU34 | this computer's topic sent elsewhere is not said | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid`, `TheProvidersThatThenSend_AreNamed_AndWhatTheImportTurnsOnOrOff` |
+| YU35 | this computer's token file is not counted | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid` |
+| YU36 | ntfy's variable is not named | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid`, `TheProvidersThatThenSend_AreNamed_AndWhatTheImportTurnsOnOrOff` |
+| YU37 | a secret that stays with its server is warned about | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid`, `AnotherWebhookAddress_WithThisComputersToken_IsSaid_ByItsServerOnly` and 1 more |
+| YU38 | OpenClaw's or the webhook's own token sent elsewhere is not said | `AnotherGateway_WithThisComputersToken_IsSaid_ByItsServerOnly`, `AnotherWebhookAddress_WithThisComputersToken_IsSaid_ByItsServerOnly` and 1 more |
+
+YU27 to YU38 are of point G; YU38 repeats YU11 in the rule that replaced YU11's line.
+
+YU03 alone changed nothing that can be seen: the offer's check stands before it, and YU25 and YU26 show that the test sees the defect once that check is gone. YU14 alone changed nothing on Linux, where the file's mode is in the revision anyway; the fact matters for Windows' access rules, which `TransferWindowsAclTests` covers in the Windows CI job.
+
+**The validation** [V]:
+- Clean Debug and Release builds of a copy: 0 errors and 43 warnings each, as before.
+- The suites, each inside `.github/test-network/run-contained.sh`, no packet beyond loopback: 7,405 passed and 44 skipped of 7,449 unit, 1,005 of 1,005 GUI, 1,084 passed and 6 skipped of 1,090 web.
+- The documentation policy's 118 tests and the release policy's 1,045 cases passed; the vulnerability scan found nothing in the seven projects.
+
+**The size:** the always-loaded core went from 103,144 to 104,160 characters, 35,840 below its limit.
+
+**What was not done and is owed** [V]: this pull request's last checks and its merge, to the next record. No package went between two physical computers, and none was given to a published program, only to `v0.7.1`'s source built here: the tests used temporary folders, loopback, headless windows, scripted terminals and pages read as text, on Linux x64. The Windows rules for the two token files and the webhook's address run only in this pull request's Windows CI job. No real gateway or receiver was called, and no real token was used.
+The Windows CI job's list still has none of OpenClaw's or the webhook's own classes: a workflow change, which this approval does not cover.
+
+**Regression checks for later changes:** after a change of what a package carries of either provider, run the classes ER-46 and ER-47 name, then YU01 to YU38.
+
+**The text moved out of the core** (10 blocks, each unchanged, its lines as they stood at `09cb4d5a`; the SHA-256 is of the text with its last line break):
+- **The top: Last verified; `../../current-state.md`** (line 5; 204 bytes, SHA-256 `848e30ad5e26034d2f2d34f66efa4a26d1d27fcc3010f7b63ea42cac7b46212b`):
+  > Last verified: 2027-01-02 UTC (after `v0.7.2`'s PR 5, the generic webhook, §IR; earlier ones: §IQ back to §DE; former text: §IR). Update this file in the same pull request as any change it describes.
+
+- **Repository: `master`; `../../current-state.md`** (line 9; 507 bytes, SHA-256 `ce2a1f92216b29aaf154c39219fd64742821d267ea8186c58a1c3672286c7537`):
+  > - `master` is `v0.7.1`'s source commit `5594ee5` (tree `4edda0e8…`; PR #285's merge) plus its publication's records (§IJ), the README's publication-time edits (§IK), the site's update (§IL), its deployment's record with `v0.7.1`'s closeout (§IM), `v0.7.2`'s decisions and plan (§IN), its first product change, a failed send and a block that never stop the monitoring (§IO), OpenClaw in the library (§IP) and its settings in the interfaces (§IQ), and the generic webhook (§IR). Former text: §IR.
+
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 386 bytes, SHA-256 `5eea1ecab8f76ab79810be6df669e463801bec661483b68e73468de385baaf85`):
+  > - The .NET validation baseline since §IR: 9,460 tests (7,370 unit, 1,002 GUI, 1,088 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,045 release-policy cases and 118 documentation-policy tests (in CI 117 and one skipped). Former text: §IR.
+
+- **§Changes on `master` since `v0.7.1`: the merges; `../../current-state.md`** (line 38; 213 bytes, SHA-256 `4338da3ac63dc6af13276ed7f0172d8c29b27b122b0a0f0e494bfc597b12f258`):
+  > PR #292's and PR #293's merges and their post-merge CI #676 and #678, both a success, are recorded in §IR; PR #294's merge, which changes no site file, is owed to the next record. The earlier ones: §GF to §IP.
+
+- **Roadmap position: `v0.7.2`, authorized now, not authorized and what is next; `../../current-state.md`** (lines 81 to 84; 2,719 bytes, SHA-256 `58bdec3328587d2be8a1431ea6dda1bda88cd9ac872c85ad08d0a6303c8a3e99`):
+  > - **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is in work** (D211 to D214, 2027-01-01; `v0.7.2-plan.md`): two new providers beside email, ntfy and Pushover, after a change for every provider, a failed send never stops the monitoring, and a provider whose settings can't be used still refuses the start. A block by recreation.gov means a wait of 15 minutes instead of the end. Seven pull requests in order, each with its own approval. PR 1 (PR #290, §IN) is the decisions, the plan and the records, and PR 2 (PR #291, §IO) the change for every provider; both are merged. PR 3 (PR #292, §IP) is OpenClaw in the library and the unattended monitoring. PR 4 (PR #293, §IQ) is its settings and its test in the three interfaces, before the webhook (D213); both are merged. PR 5 (PR #294, §IR) is the generic webhook with its settings and its test in the three interfaces (D214). No settings package carries either provider before PR 6. Former text: §IR.
+  > - Authorized now (the maintainer's "passed testing, merge both and start the webhook" of 2027-01-02 UTC): the merges of PR #292 and PR #293, done, and `v0.7.2`'s PR 5, its tests, its documents and its records (§IR), and its pull request; then stop for the maintainer's review, before its merge.
+  >   Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 6 and every later one, a site change, another deployment or a deployment's recovery, a change of the examples or of the documentation policy's checks, a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, a change of published notes, of the published release or of its images, another candidate or version, any dependency change, any product code beyond PR 5's, any workflow or release-policy change, a manual Pages run, a DNS, Cloudflare or Pages setting, a change of the container, of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, installer work, any later version's work and an announcement. Former lines: §IN to §IR.
+  > - Next: the maintainer's review and test of PR #294, the webhook, by its forms; its merge is owed to the next record. `v0.7.1`'s ten gates are done and recorded (§IM). The maintainer's tests of #274 are not itemized, so no record says that a real Pushover account, the forms on Windows or two physical computers were used (§Open risks); the published notes say only what the automated tests did of them, and the maintainer's testing in the report's words (D210), and since §IK the README's limitation and since §IL the site's say it in the notes' words. macOS only by the release's own starts, no Mac needed.
+
+- **Roadmap boundaries: `v0.7.2`; `../../current-state.md`** (line 162; 369 bytes, SHA-256 `6f48a9239515d60dbc42569835e1b1963c18b05527b9184989ef87e87cbdaef9`):
+  >   `v0.7.2` Notifications to OpenClaw and to a generic webhook (D211 to D214, 2027-01-01, §IN; `v0.7.2-plan.md`), and a monitoring no failed send stops: its scope locked by its plan. PR 1 (§IN), PR 2, the change for every provider (§IO), PR 3, OpenClaw in the library (§IP), PR 4, its settings in the interfaces (§IQ), and PR 5, the webhook (§IR), alone are made.
+
+- **Open risks: OpenClaw and the webhook; `../../current-state.md`** (line 136; 839 bytes, SHA-256 `f1f92754a097b6323455f30d1ce151338c123cd01685765c869ebe2437bb6362`):
+  > - **OpenClaw and the webhook met only stand-ins in the tests (§IP to §IR):** no test sent a request to a real gateway or receiver, and their forms met headless windows, scripted terminals and pages read as text only. The maintainer's tests of PR #292 and PR #293 passed, as they reported it, not itemized: no record says that a real gateway was used. Accepted says neither that its agent finished nor that it told anybody, and its hooks are another project's interface, read on two days. A webhook's 2xx proves less, and its address often holds a key, which `Webhook.yaml` keeps in plain text. Its hook token can start agent runs, so whoever reads it can use the agent's tools; `OpenClaw.yaml` can keep it in plain text. Linux x64 only: their classes are not in the Windows job's list yet, which is a workflow change. Former text: §IR.
+
+- **Open risks: TD-79; `../../current-state.md`** (line 149; 717 bytes, SHA-256 `9fa930fd4ee8390e20ee98776dd4b979eba7ba7a906c23ca406440f28a16ae0b`):
+  > - **TD-79 (D165, §FI):** the containment's check can meet a build's worker node that is still ending (once in 60 local builds); open, accepted; an occurrence in required CI stops progress, never rerun unchanged. The audit ran on Linux x64 only. Since §IB more can stop a required check without a defect of the change it checks: a test host that is still ending (TD-98), classified first and never rerun without approval; a desktop GUI test that looked at the window's Beam before its end was published (TD-99, §IC) is corrected since §ID. One that counted the hosted web UI's browser openings before a start had ended (TD-100, PR #281's CI #647) is corrected since §IE. Former text: §IB, §IC, §ID, then §IE.
+
+- **The router: `v0.7.2`'s row; `../../README.md`, the router** (line 44; 641 bytes, SHA-256 `aa0b3550f76e5eb39afc79621707f5518a3d07edecb47b45c276df6c3d2b57ce`):
+  > | `v0.7.2`, notifications to OpenClaw and to a generic webhook (D211 to D214; PR 1, its decisions and plan; PR 2, a failed send and a block that never stop the monitoring; PR 3, OpenClaw in the library; PR 4, its settings in the interfaces; PR 5, the webhook with its settings): the approved decisions, the scope, what a failed send does, what OpenClaw accepts, its two modes, the webhook's request, the two settings files, the secrets, what counts as delivered, the interfaces, the transfer format's extension, the tests, the seven pull requests, the risks and the points to confirm; its evidence: records §IN to §IR | `v0.7.2-plan.md` |
+
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `f1c9f8dcf47072b805bb8cfbdd367c0cf3a2298f72576342764990b73b094cdc`):
+  > - New records take the next free label: decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-58 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).

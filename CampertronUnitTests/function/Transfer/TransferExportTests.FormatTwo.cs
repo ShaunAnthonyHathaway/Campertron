@@ -100,14 +100,14 @@ namespace CampertronUnitTests.function.Transfer
             var All = new TransferExportSelection { General = true, Email = Email_ != null, Ntfy = true, Pushover = Pushover_ != null };
             TransferExportResult Result = ExportOf(All);
             Assert.That((Result.FormatVersion, ReadBack(Result).FormatVersion), Is.EqualTo((Format, Format)));
-            Assert.That(Offer.NeedsNewer(All), Is.EqualTo(Why));
+            Assert.That(Offer.NeedsNewer(All).Words, Is.EqualTo(Why));
             // every text arrives whole: a setting that is off, or that only the newer format carries, is never dropped
             TransferPackage Package_ = ReadBack(Result);
             Assert.That(TextOf(Package_, "General.yaml"), Is.EqualTo(General_));
             Assert.That(Email_ == null || TextOf(Package_, "Email.yaml") == Email_, Is.True);
             Assert.That(Pushover_ == null || TextOf(Package_, "Pushover.yaml") == Pushover_, Is.True);
             // without those files the rest is format 1 again
-            Assert.That(Offer.NeedsNewer(new TransferExportSelection { Ntfy = true }), Is.Empty);
+            Assert.That(Offer.NeedsNewer(new TransferExportSelection { Ntfy = true }).Words, Is.Empty);
             Assert.That(ExportOf(new TransferExportSelection { Ntfy = true }).FormatVersion, Is.EqualTo(1));
         }
 
@@ -218,7 +218,8 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Failure!.Problem, Is.EqualTo(TransferProblem.DuplicateName));
             Assert.That(TransferPackageWriter.WritePlain(Package(Pushover(), PushoverUserSecret())).Failure!.Problem, Is.EqualTo(TransferProblem.SecretNotEncrypted));
             Assert.That(TransferFormat.Kinds.Where(K => TransferFormat.IsSecret(K.Kind)).Select(K => TransferFormat.OwnerOf(TransferFormat.SecretOf(K.Kind))),
-                Is.EqualTo(new[] { TransferEntryKind.Email, TransferEntryKind.Ntfy, TransferEntryKind.Ntfy, TransferEntryKind.Pushover, TransferEntryKind.Pushover }));
+                Is.EqualTo(new[] { TransferEntryKind.Email, TransferEntryKind.Ntfy, TransferEntryKind.Ntfy, TransferEntryKind.Pushover, TransferEntryKind.Pushover,
+                    TransferEntryKind.OpenClaw, TransferEntryKind.Webhook, TransferEntryKind.Webhook }));
         }
 
         // ---- a search named Pushover.yaml from an earlier version ----

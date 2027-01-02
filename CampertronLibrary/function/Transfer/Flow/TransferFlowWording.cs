@@ -18,22 +18,16 @@ namespace CampertronLibrary.function.Transfer.Flow
         internal const string ExportUnsaved = "Save or discard your unsaved changes to the settings or search files first; nothing was exported.";
         internal const string NothingToExport = "There is nothing to export: the settings folder has no settings file and no search file.";
         // a listed search file whose name the name rules refuse (a file made by hand): its name as the caller shows it safely.
-        // A search under the name of Pushover's settings (ConfigFiles.KindOf) has its own sentence, which says what to do;
-        // OpenClaw.yaml (v0.7.2's PR 3) and Webhook.yaml (its PR 5), a provider's settings or a search under their name, one
-        // sentence for both until PR 6
-        internal static string SearchNotOffered(string ShownName) => string.Equals(ShownName, ConfigFiles.OpenClawFileName, StringComparison.OrdinalIgnoreCase)
-            ? $"{ShownName} can't be exported: a settings package does not carry OpenClaw's settings yet, nor a search file with their name."
-            : string.Equals(ShownName, ConfigFiles.WebhookFileName, StringComparison.OrdinalIgnoreCase)
-            ? $"{ShownName} can't be exported: a settings package does not carry the webhook's settings yet, nor a search file with their name."
-            : string.Equals(ShownName, ConfigFiles.PushoverFileName, StringComparison.OrdinalIgnoreCase)
-            ? $"{ShownName} can't be exported: it is a search file with the name of Pushover's settings. Rename it to export it."
+        // A search under the name of a later provider's settings (ConfigFiles.KindOf) has its own sentence, which says what to do
+        internal static string SearchNotOffered(string ShownName) => TransferWording.LaterProvider(ShownName) is string Provider
+            ? $"{ShownName} can't be exported: it is a search file with the name of {Provider}'s settings. Rename it to export it."
             : $"{ShownName} can't be exported: its name is not one Campertron accepts for a search file.";
-        // what is said before an export or a send that needs format 2 (v0.7.1's PR 5), and why (TransferExportOffer.NeedsNewer)
-        internal static string NeedsNewer(IReadOnlyList<string> Why) =>
-            $"Because of {TransferWording.Listed(Why)}, the receiving Campertron must be version {TransferFormat.NotificationsVersionNeeds} or later: an older one can't read these settings and changes nothing.";
+        // what is said before an export or a send that needs a format newer than format 1, and why (TransferExportOffer.NeedsNewer)
+        internal static string NeedsNewer(int FormatVersion, IReadOnlyList<string> Why) =>
+            $"Because of {TransferWording.Listed(Why)}, the receiving Campertron must be version {TransferFormat.Needs(FormatVersion)} or later: an older one can't read these settings and changes nothing.";
         // the same in an export's result, from the package as it was made
         private static string ReadBy(int FormatVersion) =>
-            FormatVersion >= TransferFormat.NotificationsVersion ? $" Reading it needs Campertron {TransferFormat.NotificationsVersionNeeds} or later." : string.Empty;
+            FormatVersion >= TransferFormat.NotificationsVersion ? $" Reading it needs Campertron {TransferFormat.Needs(FormatVersion)} or later." : string.Empty;
         internal const string PlainPackage = "This package will not be encrypted, because it holds no secret: whoever has the file can read its settings (email addresses, server names and campgrounds, for example). Its checksums detect damage only, not a change someone made on purpose.";
         internal const string EncryptedPackage = "This package holds a secret, so it will be encrypted with a passphrase you choose, of 10 to 128 characters. Campertron can't recover a forgotten passphrase, and the package can't be read without it.";
         internal const string PassphrasesDiffer = "The two passphrases are not the same, so nothing was written. Type the passphrase again.";

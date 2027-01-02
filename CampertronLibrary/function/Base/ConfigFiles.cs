@@ -77,6 +77,9 @@ namespace CampertronLibrary.function.Base
         // whether the settings folder's file of this provider's name is a search (false without one)
         internal static bool NameIsTaken(string ConfigPath, string FileName) => IsSearchOfALaterName(Path.Join(ConfigPath, FileName));
 
+        // the provider whose settings a later name belongs to ("Pushover", "OpenClaw", "the webhook"); null for any other name
+        internal static string? LaterProvider(string FileName) => LaterNames.TryGetValue(Classify(FileName), out var Later) ? Later.Provider : null;
+
         // the sentences about the names a search has taken, in the providers' order; empty when none has
         internal static List<string> TakenNames(string ConfigPath) =>
             LaterNames.Values.Where(N => NameIsTaken(ConfigPath, N.FileName)).Select(N => NameTakenMessage(N.FileName)).ToList();

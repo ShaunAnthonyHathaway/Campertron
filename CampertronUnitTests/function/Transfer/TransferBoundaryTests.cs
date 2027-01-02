@@ -57,6 +57,11 @@ namespace CampertronUnitTests.function.Transfer
             "CampertronLibrary.function.Base.PushoverCredentials::Variable", "CampertronLibrary.function.Base.PushoverCredentials::Words", "CampertronLibrary.function.Base.PushoverCredentials::Plain",
             "CampertronLibrary.function.Base.PushoverCredentials::FilePath", "CampertronLibrary.function.Base.PushoverCredentials::SelectedSource", "CampertronLibrary.function.Base.PushoverCredentials::IsValid",
             "CampertronLibrary.function.Base.PushoverCredential::PushoverCredential", "CampertronLibrary.function.Base.PushoverCredentialSource::PushoverCredentialSource",
+            // v0.7.2's PR 6: OpenClaw's and the webhook's settings the same way, and the webhook's address by its one reader
+            "CampertronLibrary.function.Base.ConfigFiles::LaterProvider", "CampertronLibrary.function.Base.BearerTokenNames::get_Variable", "CampertronLibrary.function.Base.BearerTokenNames::op_Inequality",
+            "CampertronLibrary.function.Base.BearerTokens::IsValid", "CampertronLibrary.function.Base.BearerTokens::SelectedSource",
+            "CampertronLibrary.function.Base.OpenClawPublisher::TokenNames", "CampertronLibrary.function.Base.WebhookPublisher::TokenNames",
+            "CampertronLibrary.function.Base.WebhookEndpoint::Secrets", "CampertronLibrary.function.Base.WebhookEndpoint::TryAddress",
             "CampertronLibrary.function.Base.Notifications::Listed"
         };
 

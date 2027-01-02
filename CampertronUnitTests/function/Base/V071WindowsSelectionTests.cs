@@ -234,7 +234,7 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(Position, Does.Contain("- Next: the maintainer's review of this pull request's report; then, each with the maintainer's own approval, the readiness corrections' third pull request (the readiness documents and the release notes' template), a separate final release-readiness review and `v0.7.1`'s release readiness"));
             Assert.That(Part(Now, "Open risks"), Does.Contain("- **The new forms on Windows and macOS, in part (§HZ, §IA, §IE):** since §IE the Windows job runs").And.Contain("their first native run, PR #281's CI #646, found one test's stand-in unusable there, corrected in §IE; with it CI #647 ran all 13 there, their 241 cases passed"));
-            Assert.That(Part(Now, "Open risks"), Does.Contain("(TD-99, §IC) is corrected since §ID. One that counted the hosted web UI's browser openings before a start had ended (TD-100, PR #281's CI #647) is corrected since §IE. Former text: §IB, §IC, §ID, then §IE."));
+            Assert.That(Part(Now, "Open risks"), Does.Contain("(TD-99, §IC) is corrected since §ID. One that counted the hosted web UI's browser openings before a start had ended (TD-100, PR #281's CI #647) is corrected since §IE, and one whose key's release met its window's close (TD-101, CI #680) since §IS. Former text: §IB to §IE, then §IS."));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
             Assert.That(V070PublicationTests.Claims(Now).Concat(V070PublicationTests.Claims(Stated())), Is.Empty);
             Assert.That(V071PlanTests.Found(Now).Concat(V071PlanTests.Found(Stated())).Concat(V071PlanTests.Found(Plan())), Is.Empty);
@@ -242,7 +242,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Context("technical-debt.md").Split('\n').Single(L => L.StartsWith("| " + Id + " |", StringComparison.Ordinal)), Does.Match(@"\| " + Status + @" \|"), Id);
             }
-            Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no technical debt but TD-100");
+            Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-102 |"), "no technical debt but TD-100");
             Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D215").And.Not.Contain("| D215 |"), "no new decision");
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("docs", "ai-context"), "v0.7.1-*").Select(Path.GetFileName), Is.EquivalentTo(new[] { "v0.7.1-plan.md", "v0.7.1-readiness.md", "v0.7.1-release-notes-draft.md", "v0.7.1-candidate-testing.md" }), "no readiness, notes' draft or candidate plan until §IF; since §IF those three, no other");
             // no notes until §II; since §II D210's fragment alone
@@ -258,13 +258,13 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIE_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IR in `validation/`").And.Contain("A new record takes the next free label: §IS, §IT and so on; D215; R9; TD-101; #69; ER-58; business rule §59.").And.Contain("TD-01 to TD-100; open questions #1 to #68;"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IS in `validation/`").And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60.").And.Contain("TD-01 to TD-101; open questions #1 to #68;"));
             string[] Routes = Context("task-routing.md").Split('\n');
             // (until §IJ also "PR #280's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IE (the Windows job's selection)"));
             Assert.That(Routes.Single(L => L.StartsWith("| CI |", StringComparison.Ordinal)), Does.Contain("§IE (the Windows job's selection checked against its intent)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IS or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, ([\d,]+) before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

@@ -291,21 +291,19 @@ namespace CampertronUnitTests.function.Base
             Assert.That((Config.Token, Config.Url), Is.EqualTo(((string?)null, (string?)null)), "both end with the test, however it ends");
         }
 
-        // ---- Export, until PR 6 ----
+        // ---- Export (the package's format 3: TransferExportTests.FormatThree.cs) ----
 
         [Test]
-        public void AnExport_SaysThatTheWebhooksSettingsAreNotInIt_AsSettingsAndAsASearch()
+        public void AnExport_OffersTheWebhooksSettings_ButNotASearchOfTheirName()
         {
             Write(Path.Join(Folder, "Trip.yaml"), SearchText);
-            foreach (string Text in new[] { Good(), SearchText })
-            {
-                Write(Webhook, Text);
-                TransferExportOffer Offer = TransferExport.Offer(Folder);
-                Assert.That((Offer.SearchesNotOffered, Offer.Searches), Is.EqualTo((new[] { "Webhook.yaml" }, new[] { "Trip.yaml" })), "named once");
-            }
-            Write(Path.Join(Folder, "OpenClaw.yaml"), "enabled: false\n");
-            Assert.That(TransferExport.Offer(Folder).SearchesNotOffered, Is.EquivalentTo(new[] { "OpenClaw.yaml", "Webhook.yaml" }));
-            Assert.That(TransferFlowWording.SearchNotOffered("Webhook.yaml"), Is.EqualTo("Webhook.yaml can't be exported: a settings package does not carry the webhook's settings yet, nor a search file with their name."));
+            Write(Webhook, Good());
+            TransferExportOffer Offer = TransferExport.Offer(Folder);
+            Assert.That((Offer.Has(TransferEntryKind.Webhook), Offer.SearchesNotOffered, Offer.Searches), Is.EqualTo((true, Array.Empty<string>(), new[] { "Trip.yaml" })));
+            Write(Webhook, SearchText);
+            Offer = TransferExport.Offer(Folder);
+            Assert.That((Offer.Has(TransferEntryKind.Webhook), Offer.SearchesNotOffered, Offer.Searches), Is.EqualTo((false, new[] { "Webhook.yaml" }, new[] { "Trip.yaml" })), "named once");
+            Assert.That(TransferFlowWording.SearchNotOffered("Webhook.yaml"), Is.EqualTo("Webhook.yaml can't be exported: it is a search file with the name of the webhook's settings. Rename it to export it."));
         }
     }
 }

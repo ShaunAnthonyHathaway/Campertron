@@ -53,9 +53,9 @@ namespace CampertronLibrary.function.Transfer
             public override string ToString() => Kind + " " + Name;
         }
 
-        // A package of the given entries for writing, in the writer's order: general, email, ntfy, pushover, the searches by name
+        // A package of the given entries for writing, in the writer's order: the settings files in the kinds' order, the searches by name
         // (ignoring case, then ordinally, as ConfigFiles.SortedSearchFileNames orders them), then the secrets in the table's
-        // order. Format 1 unless an entry needs format 2 (TransferFormat.VersionFor). Every rule of a read applies
+        // order. In the oldest format that carries every entry (TransferFormat.VersionFor). Every rule of a read applies
         // (CheckEntries), so the writer can't make a package the reader refuses; a package with a secret must be written encrypted.
         internal static TransferPackage? Create(string ExportedBy, IEnumerable<(TransferEntryKind Kind, string Name, string Text)> Entries, out TransferFailure? Failure)
         {

@@ -143,14 +143,14 @@ namespace CampertronUnitTests.function.Transfer
         public void TheFormatVersion_IsAWholeNumber_ANewerOneRefusedAsNewer_NeverReadAsFarAsItCanBe()
         {
             string Payload = PayloadJson(new[] { ("general", "General.yaml", "x: 1\n") });
-            foreach (string Version in new[] { "3", "17", "99999999999999999999" })
+            foreach (string Version in new[] { "4", "17", "99999999999999999999" })
             {
                 TransferReadResult Result = Read(Bytes(PlainJson(Payload, Version: Version)));
                 Assert.That(Result.Failure!.Problem, Is.EqualTo(TransferProblem.NewerFormat), Version);
                 Assert.That(Result.Failure.Message, Does.Contain("newer version of Campertron"));
             }
-            // a newer format may hold members, kinds and nesting formats 1 and 2 do not know: still "newer", not "damaged"
-            Assert.That(Problem(Bytes("{\"campertronSettingsPackage\":3,\"protection\":\"quantum\",\"x\":{\"y\":{\"z\":[[[[1]]]]}}}")), Is.EqualTo(TransferProblem.NewerFormat));
+            // a newer format may hold members, kinds and nesting formats 1 to 3 do not know: still "newer", not "damaged"
+            Assert.That(Problem(Bytes("{\"campertronSettingsPackage\":4,\"protection\":\"quantum\",\"x\":{\"y\":{\"z\":[[[[1]]]]}}}")), Is.EqualTo(TransferProblem.NewerFormat));
             Assert.That(Problem(Bytes("{\"future\":[1,2],\"campertronSettingsPackage\":4}")), Is.EqualTo(TransferProblem.NewerFormat));
             foreach (string Version in new[] { "0", "-1", "1.0", "1e0", "\"1\"", "true", "null" })
             {
@@ -160,7 +160,7 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Problem(Bytes("[{\"campertronSettingsPackage\":1}]")), Is.EqualTo(TransferProblem.NotAPackage));
             Assert.That(Problem(Bytes("{\"x\":{\"campertronSettingsPackage\":1}}")), Is.EqualTo(TransferProblem.NotAPackage));
             // the newer format in the encrypted form: its version is in the header, refused before a passphrase is asked
-            byte[] Newer = HandEncrypted(Bytes(Payload), Version: "3");
+            byte[] Newer = HandEncrypted(Bytes(Payload), Version: "4");
             Assert.That(TransferPackageReader.Open(Newer).Failure!.Problem, Is.EqualTo(TransferProblem.NewerFormat));
         }
 

@@ -30,6 +30,7 @@ namespace CampertronLibrary.function.Transfer.Apply
         File,
         VariableOrPlainText,
         VariableOrNone,
+        // ntfy's topic and the webhook's address, which have no other source
         Topic
     }
 
@@ -92,7 +93,7 @@ namespace CampertronLibrary.function.Transfer.Apply
         internal TransferImportSecretDecision Decision { get; }
         internal TransferImportSecretSource Before { get; }
         internal IReadOnlyList<string> Words => Decision == TransferImportSecretDecision.Imported
-            ? (Kind == TransferSecretKind.NtfyTopic
+            ? (TransferFormat.IsInItsSettings(Kind)
                 ? new[] { TransferImportWording.SecretImported(Kind) }
                 : new[] { TransferImportWording.SecretImported(Kind), TransferImportWording.SourceChange(Kind, TransferImportWording.SourceBefore(Before, Kind)) })
             : new[] { TransferImportWording.SecretNotImported(Kind, Decision) };
@@ -122,8 +123,8 @@ namespace CampertronLibrary.function.Transfer.Apply
         // what the same checks find for the resulting outputTo when it is this computer's and monitors: a warning, as
         // the editors warn about a saved outputTo (D73); never a reason the import is refused
         internal IReadOnlyList<ConfigDiagnostic> ResultFindings { get; }
-        // what the import means for the notification providers of this computer, in words: one a file of a format 2 package
-        // turns on or off, and those that Output Notifications then sends with
+        // what the import means for the notification providers of this computer, in words: one a file of a format 2 or 3
+        // package turns on or off, where OpenClaw and the webhook then send, and those that Output Notifications then sends with
         internal IReadOnlyList<string> Providers { get; }
         internal IReadOnlyList<string> Words
         {
@@ -234,7 +235,7 @@ namespace CampertronLibrary.function.Transfer.Apply
         // a replacement: the file as read under the lock, its text and bytes for the rollback
         internal ConfigFileReplace.SettingsFile? Original { get; init; }
         internal UnixFileMode? CreateMode { get; init; }
-        // Email.yaml, Ntfy.yaml and Pushover.yaml: the rolling backup's text without the password, topic and credentials, forward
+        // every settings file but General.yaml: the rolling backup's text without its password, topic, credentials, token and address, forward
         // (the original's) and back (the candidate's)
         internal ConfigFileReplace.SecretFreeBackup? ForwardBackup { get; init; }
         internal ConfigFileReplace.SecretFreeBackup? RollbackBackup { get; init; }
@@ -292,12 +293,15 @@ namespace CampertronLibrary.function.Transfer.Apply
     //    files absent from the package are not touched, and no search file is ever deleted. A search file is added or replaced
     //    only by its exact name; a name that differs from an existing entry in case only refuses the package. No example search
     //    is created;
-    //  - the secrets: the SMTP password, the token and since v0.7.1 each Pushover credential to a new owner-only file of
+    //  - the secrets: the SMTP password, each token and since v0.7.1 each Pushover credential to a new owner-only file of
     //    Campertron's named after the transaction (Email.password.<id>, Ntfy.token.<id>, Pushover.token.<id>,
-    //    Pushover.user.<id>), its path as smtpPasswordFile, tokenFile, appTokenFile or userKeyFile; never as plain text into a
-    //    settings file; the topic into Ntfy.yaml only if the resulting file is owner-only, else refused alone;
-    //  - Pushover.yaml (format 2) never over a search of that name, nor beside one that differs in case only: refused, the
-    //    search left as it is;
+    //    Pushover.user.<id>, OpenClaw.token.<id>, Webhook.token.<id>), its path as smtpPasswordFile, tokenFile, appTokenFile or
+    //    userKeyFile; never as plain text into a settings file; the topic into Ntfy.yaml and the webhook's address into
+    //    Webhook.yaml only if the resulting file is owner-only, else refused alone;
+    //  - Pushover.yaml (format 2), OpenClaw.yaml and Webhook.yaml (format 3) never over a search of that name, nor beside one
+    //    that differs in case only: refused, the search left as it is;
+    //  - where OpenClaw and the webhook would send, said when the import turns one on or changes it: a package can name any
+    //    address, and this computer's own token would go there;
     //  - the outputTo gate: a change to Email, Ntfy or Notifications only when the monitoring start's own checks
     //    (MonitoringStartErrors, MissingProviderSecrets, MonitoringSearchErrors) pass on the candidate (ConfigCandidate),
     //    else excluded and this computer's kept; never another outputTo chosen; nothing started;
@@ -311,19 +315,23 @@ namespace CampertronLibrary.function.Transfer.Apply
         private const string TopicKey = "topic";
         private const string EnabledKey = TransferFormat.EmailEnabledKey;
         // their values are never shown in a preview's lines
-        private static readonly HashSet<string> MaskedKeys = new(TransferExport.PushoverKeysLeftOut, StringComparer.Ordinal) { LastRefreshKey, SmtpPassword.EmailYamlKey, SmtpPassword.FileKey, NtfyToken.FileKey, TopicKey };
+        private static readonly HashSet<string> MaskedKeys = new(TransferExport.PushoverKeysLeftOut.Concat(TransferExport.WebhookKeysLeftOut), StringComparer.Ordinal) { LastRefreshKey, SmtpPassword.EmailYamlKey, SmtpPassword.FileKey, NtfyToken.FileKey, TopicKey };
 
         internal const string PasswordFilePrefix = "Email.password.";
         internal const string TokenFilePrefix = "Ntfy.token.";
         internal const string PushoverTokenFilePrefix = "Pushover.token.";
         internal const string PushoverUserFilePrefix = "Pushover.user.";
+        internal const string OpenClawTokenFilePrefix = "OpenClaw.token.";
+        internal const string WebhookTokenFilePrefix = "Webhook.token.";
 
-        // the start of the name of a secret's new file; ntfy's topic has none (it goes into Ntfy.yaml)
+        // the start of the name of a secret's new file; ntfy's topic and the webhook's address have none (IsInItsSettings)
         private static string FilePrefix(TransferSecretKind Kind) => Kind switch
         {
             TransferSecretKind.SmtpPassword => PasswordFilePrefix,
             TransferSecretKind.PushoverToken => PushoverTokenFilePrefix,
             TransferSecretKind.PushoverUser => PushoverUserFilePrefix,
+            TransferSecretKind.OpenClawToken => OpenClawTokenFilePrefix,
+            TransferSecretKind.WebhookToken => WebhookTokenFilePrefix,
             _ => TokenFilePrefix
         };
 
@@ -335,6 +343,7 @@ namespace CampertronLibrary.function.Transfer.Apply
         {
             (EmailConfig { SmtpPasswordFileWritten: true } E, null) when Kind == TransferSecretKind.SmtpPassword => E.SmtpPasswordFile ?? string.Empty,
             (NtfyConfig { TokenFileWritten: true } N, null) when Kind == TransferSecretKind.NtfyToken => N.TokenFile ?? string.Empty,
+            (BearerTokenConfig { TokenFileWritten: true } B, null) when ReferenceEquals(TransferFormat.BearerOf(Kind), B.TokenNames) => B.TokenFile ?? string.Empty,
             (PushoverConfig P, PushoverCredential C) when PushoverCredentials.FileWritten(P, C) => PushoverCredentials.FilePath(P, C) ?? string.Empty,
             _ => null
         };
@@ -449,6 +458,135 @@ namespace CampertronLibrary.function.Transfer.Apply
             }
         }
 
+        // ---- the providers with a bearer token (OpenClaw.yaml and Webhook.yaml, v0.7.2's PR 6) ----
+
+        // one of them in an import: the package's entry, this computer's file, what is written and with which values
+        private sealed class TokenProvider
+        {
+            internal string Name = string.Empty;
+            internal TransferSecretKind TokenKind;
+            internal TransferEntry? Entry;
+            internal ReceiverFile Receiver = null!;
+            internal bool IsSearch;
+            internal BearerTokenConfig? Model;
+            internal Func<string, BearerTokenConfig?> Load = null!;
+            internal Func<TransferEntry, IReadOnlyList<(string, object?)>, List<TransferImportFailure>, string?> WithValues = null!;
+            internal string? Text;
+            internal readonly List<(string Key, object? Value)> Expected = new();
+            internal string FileName => TransferFormat.FixedName(TransferFormat.OwnerOf(TokenKind))!;
+            internal ConfigFileKind Kind => FileKindOf(TokenKind);
+        }
+
+        private static TokenProvider ReadTokenProvider<T>(string Folder, string Name, TransferSecretKind TokenKind, TransferEntry? Entry, int FormatVersion) where T : BearerTokenConfig
+        {
+            var Provider = new TokenProvider { Name = Name, TokenKind = TokenKind, Entry = Entry };
+            Provider.Receiver = ReadReceiver<T>(Folder, Provider.FileName);
+            // the user's own search under the provider's name (ConfigFiles.KindOf): never read, written or replaced as its settings
+            Provider.IsSearch = Provider.Receiver.Read != null && ConfigFiles.IsSearchText(Provider.Receiver.Read.Text, Provider.FileName);
+            Provider.Model = Provider.IsSearch ? null : Provider.Receiver.Model as T;
+            Provider.Load = Text => Load<T>(Text, out _);
+            Provider.WithValues = (From, Wanted, Refusals) => WithReceiverValues<T>(FormatVersion, From, Wanted, Refusals);
+            return Provider;
+        }
+
+        private static bool EnabledOf(BearerTokenConfig? Model) => Model switch { OpenClawConfig O => O.Enabled, WebhookConfig W => W.Enabled, _ => false };
+
+        // the scheme, host and port a provider sends to, and never more of its address: the webhook's path and query are secrets;
+        // null where it has no usable address
+        private static Uri? DestinationOf(BearerTokenConfig? Model) => Model switch
+        {
+            OpenClawConfig O => OpenClawEndpoint.TryAddress(O, out Uri? Hook) ? Hook : null,
+            WebhookConfig W => WebhookEndpoint.TryAddress(W.Url, out Uri? Address) ? Address : null,
+            _ => null
+        };
+
+        // where a provider that is on after the import sends, when the import turns it on or changes that; and that this
+        // computer's own token goes there, when the package brings none
+        private static IReadOnlyList<string> DestinationWords(TokenProvider Provider, bool TokenImported)
+        {
+            BearerTokenConfig? After = Provider.Text == null ? null : Provider.Load(Provider.Text);
+            if (!EnabledOf(After) || DestinationOf(After) is not Uri To)
+            {
+                return Array.Empty<string>();
+            }
+            string Server = TransferImportWording.ServerOf(To);
+            string? Before = DestinationOf(Provider.Model) is Uri From ? TransferImportWording.ServerOf(From) : null;
+            bool OwnToken = !TokenImported && (BearerTokens.SelectedSource(After!) != BearerTokenSource.Settings || !string.IsNullOrEmpty(After!.Token));
+            return Destinations(TransferImportWording.Destination(Provider.Name, Server, To.IsLoopback), EnabledOf(Provider.Model), string.Equals(Before, Server, StringComparison.Ordinal),
+                OwnToken ? new[] { TransferImportWording.OwnSecretsSent(Provider.TokenKind) } : Array.Empty<string>());
+        }
+
+        // the one rule of every provider: nothing for one that was on and sends where it did; this computer's own secrets only
+        // where the import changes the server they go to
+        private static IReadOnlyList<string> Destinations(string Destination, bool OnBefore, bool SameServer, IEnumerable<string> OwnSecrets) =>
+            OnBefore && SameServer ? Array.Empty<string>() : SameServer ? new[] { Destination } : OwnSecrets.Prepend(Destination).ToList();
+
+        // ntfy's server, with this computer's own topic and token when the package brings none. CAMPERTRON_NTFY_TOKEN is never
+        // read by an import (§44), so it is named for where it is set
+        private static IReadOnlyList<string> NtfyDestinationWords(NtfyConfig? Before, NtfyConfig? After, bool TokenImported, bool TopicImported)
+        {
+            if (After?.Enabled != true || !NtfyEndpoint.TryServer(After.Server, out Uri? To))
+            {
+                return Array.Empty<string>();
+            }
+            string Server = TransferImportWording.ServerOf(To!);
+            bool SameServer = NtfyEndpoint.TryServer(Before?.Server, out Uri? From) && string.Equals(TransferImportWording.ServerOf(From!), Server, StringComparison.Ordinal);
+            var Own = new List<TransferSecretKind>();
+            if (!TopicImported && !string.IsNullOrEmpty(After.Topic))
+            {
+                Own.Add(TransferSecretKind.NtfyTopic);
+            }
+            if (!TokenImported && After.TokenFileWritten)
+            {
+                Own.Add(TransferSecretKind.NtfyToken);
+            }
+            var Sent = new List<string>();
+            if (Own.Count > 0)
+            {
+                Sent.Add(TransferImportWording.OwnSecretsSent(Own.ToArray()));
+            }
+            if (!TokenImported && !After.TokenFileWritten)
+            {
+                Sent.Add(TransferImportWording.OwnVariableSent(TransferSecretKind.NtfyToken));
+            }
+            return Destinations(TransferImportWording.Destination("ntfy", Server, To!.IsLoopback), Before?.Enabled == true, SameServer, Sent);
+        }
+
+        // email's server. Its `enabled` is no switch for outputTo: Email, so another server is said whether it is on or not
+        private static IReadOnlyList<string> EmailDestinationWords(EmailConfig? Before, EmailConfig? After, bool PasswordImported)
+        {
+            if (After == null || string.IsNullOrWhiteSpace(After.SmtpServer))
+            {
+                return Array.Empty<string>();
+            }
+            Uri? To = MailServer(After);
+            bool SameServer = Before != null && Before.SmtpPort == After.SmtpPort && (To != null && MailServer(Before) is Uri From
+                ? string.Equals(From.IdnHost, To.IdnHost, StringComparison.Ordinal)
+                : string.Equals(Before.SmtpServer, After.SmtpServer, StringComparison.Ordinal));
+            var Sent = new List<string>();
+            if (!PasswordImported)
+            {
+                Sent.Add(After.SmtpPasswordFileWritten || !string.IsNullOrEmpty(After.SmtpPassword)
+                    ? TransferImportWording.OwnSecretsSent(TransferSecretKind.SmtpPassword)
+                    : TransferImportWording.OwnVariableSent(TransferSecretKind.SmtpPassword));
+            }
+            return Destinations(TransferImportWording.MailDestination(To, After.SmtpPort), Before?.Enabled == true || !After.Enabled, SameServer, Sent);
+        }
+
+        // the SMTP server's name as an address, so that it is compared and shown as the others are; null for a text that is no
+        // host name or IP address, which the settings' checks don't refuse
+        private static Uri? MailServer(EmailConfig Email)
+        {
+            string Host = (Email.SmtpServer ?? string.Empty).Trim();
+            UriHostNameType Type = Uri.CheckHostName(Host);
+            return Type != UriHostNameType.Unknown && Uri.TryCreate("smtp://" + (Type == UriHostNameType.IPv6 && !Host.StartsWith('[') ? "[" + Host + "]" : Host), UriKind.Absolute, out Uri? Server) ? Server : null;
+        }
+
+        // an error in a settings file that is no refusal: a secret the package did not bring and this computer does not have, so
+        // that the provider stays incomplete (ntfy's topic, the webhook's address; §Receiver-kept keys)
+        internal static bool StaysIncomplete(ConfigFileKind Kind, ConfigCode Code) =>
+            Kind == ConfigFileKind.Ntfy && Code == ConfigCode.NtfyTopicMissing || Kind == ConfigFileKind.Webhook && Code == ConfigCode.WebhookUrlMissing;
+
         // ---- the build ----
 
         // The candidate and its preview for a transaction identifier: deterministic for the same folder, package, choices and
@@ -492,22 +630,29 @@ namespace CampertronLibrary.function.Transfer.Apply
             ReceiverFile Pushover = ReadReceiver<PushoverConfig>(Folder, ConfigFiles.PushoverFileName);
             // the user's own search under Pushover's name (ConfigFiles.KindOf): never read, written or replaced as its settings
             bool PushoverIsSearch = Pushover.Read != null && ConfigFiles.IsSearchText(Pushover.Read.Text, ConfigFiles.PushoverFileName);
+            TokenProvider OpenClaw = ReadTokenProvider<OpenClawConfig>(Folder, "OpenClaw", TransferSecretKind.OpenClawToken, Of(TransferEntryKind.OpenClaw), Package.FormatVersion);
+            TokenProvider Webhook = ReadTokenProvider<WebhookConfig>(Folder, "the webhook", TransferSecretKind.WebhookToken, Of(TransferEntryKind.Webhook), Package.FormatVersion);
+            TokenProvider[] TokenProviders = { OpenClaw, Webhook };
             var EntryNames = Directory.EnumerateFileSystemEntries(Folder).Select(E => Path.GetFileName(E)).ToList();
             List<string> ReceiverSearches = ConfigFiles.SortedSearchFileNames(Folder);
             var Facts_ = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            foreach (string Name in new[] { ConfigFiles.GeneralFileName, ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName }.Concat(ReceiverSearches).Concat(SearchEntries.Select(E => E.Name)))
+            foreach (string Name in TransferFormat.SettingsKinds.Select(Kind => TransferFormat.FixedName(Kind)!).Concat(ReceiverSearches).Concat(SearchEntries.Select(E => E.Name)))
             {
                 Facts_[Name] = Facts(Path.Join(Folder, Name));
             }
-            // the entries a search's name, or Pushover.yaml, meets ignoring case (a case-only conflict, or a name taken since the preview)
-            foreach (TransferEntry Named in PushoverEntry == null ? SearchEntries : SearchEntries.Append(PushoverEntry))
+            // the entries a search's name, or a later provider's file, meets ignoring case (a case-only conflict, or a name taken since the preview)
+            List<TransferEntry> LaterEntries = new[] { PushoverEntry, OpenClaw.Entry, Webhook.Entry }.Where(E => E != null).Select(E => E!).ToList();
+            foreach (TransferEntry Named in SearchEntries.Concat(LaterEntries))
             {
                 Facts_["case " + Named.Name] = string.Join("/", EntryNames.Where(N => string.Equals(N, Named.Name, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
             }
             UnixFileMode? NtfyMode = Ntfy.Read?.Mode;
-            Facts_["topic-protection"] = TransferProtection.TopicFacts(Folder, Ntfy.Exists, NtfyMode);
+            Facts_["topic-protection"] = TransferProtection.SecretTextFacts(Folder, ConfigFiles.NtfyFileName, Ntfy.Exists, NtfyMode);
+            UnixFileMode? WebhookMode = Webhook.Receiver.Read?.Mode;
+            Facts_["address-protection"] = TransferProtection.SecretTextFacts(Folder, ConfigFiles.WebhookFileName, Webhook.Receiver.Exists, WebhookMode);
             // the receiver's settings a candidate needs must be readable, and loadable for their own values
-            foreach ((ReceiverFile File_, TransferEntry? Entry) in new[] { (General, GeneralEntry), (Email, EmailEntry), (Ntfy, NtfyEntry), (Pushover, PushoverEntry) })
+            foreach ((ReceiverFile File_, TransferEntry? Entry, bool IsSearch) in new[] { (General, GeneralEntry, false), (Email, EmailEntry, false), (Ntfy, NtfyEntry, false), (Pushover, PushoverEntry, PushoverIsSearch) }
+                .Concat(TokenProviders.Select(P => (P.Receiver, P.Entry, P.IsSearch))))
             {
                 if (Entry == null || !File_.Exists)
                 {
@@ -517,7 +662,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                 {
                     Refusals.Add(TransferImportWording.Preview(TransferImportProblem.ReceiverUnreadable, File_.Name));
                 }
-                else if (File_ == Pushover && PushoverIsSearch)
+                else if (IsSearch)
                 {
                     Refusals.Add(TransferImportWording.Preview(TransferImportProblem.ReceiverIsSearch, File_.Name));
                 }
@@ -526,15 +671,16 @@ namespace CampertronLibrary.function.Transfer.Apply
                     Refusals.Add(TransferImportWording.Preview(TransferImportProblem.ReceiverUnloadable, File_.Name));
                 }
             }
-            if (PushoverEntry != null && !EntryNames.Contains(PushoverEntry.Name, StringComparer.Ordinal)
-                && EntryNames.Any(N => string.Equals(N, PushoverEntry.Name, StringComparison.OrdinalIgnoreCase)))
+            foreach (TransferEntry Later in LaterEntries.Where(L => !EntryNames.Contains(L.Name, StringComparer.Ordinal)
+                && EntryNames.Any(N => string.Equals(N, L.Name, StringComparison.OrdinalIgnoreCase))))
             {
-                Refusals.Add(TransferImportWording.Preview(TransferImportProblem.CaseOnlyConflict, PushoverEntry.Name));
+                Refusals.Add(TransferImportWording.Preview(TransferImportProblem.CaseOnlyConflict, Later.Name));
             }
             var GeneralModel = General.Model as GeneralConfig;
             var EmailModel = Email.Model as EmailConfig;
             var NtfyModel = Ntfy.Model as NtfyConfig;
             var PushoverModel = PushoverIsSearch ? null : Pushover.Model as PushoverConfig;
+            var WebhookModel = Webhook.Model as WebhookConfig;
 
             // the search files: added, or replaced by their exact name
             var SearchReads = new Dictionary<string, ConfigFileReplace.SettingsFile?>(StringComparer.Ordinal);
@@ -565,7 +711,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             var SecretValues = new List<string>();
             var Secrets = new List<TransferPreviewSecret>();
             var SecretPlans = new List<TransferSecretWrite>();
-            string? ImportedTopic = null;
+            string? ImportedTopic = null, ImportedAddress = null;
             foreach (TransferEntry Secret in Package.Entries.Where(E => E.IsSecret))
             {
                 TransferSecretKind Kind = TransferFormat.SecretOf(Secret.Kind);
@@ -578,8 +724,12 @@ namespace CampertronLibrary.function.Transfer.Apply
                     : Kind == TransferSecretKind.NtfyToken && !NtfyToken.IsValidToken(Secret.Text) ? TransferImportSecretDecision.RefusedUnusable
                     : Kind == TransferSecretKind.NtfyTopic && !NtfyEndpoint.IsValidTopic(Secret.Text) ? TransferImportSecretDecision.RefusedUnusable
                     : Credential != null && !PushoverCredentials.IsValid(Secret.Text) ? TransferImportSecretDecision.RefusedUnusable
-                    : Kind == TransferSecretKind.NtfyTopic && !TransferProtection.TopicAllowed(Folder, Ntfy.Exists, NtfyMode) ? TransferImportSecretDecision.RefusedReadableByOthers
+                    : TransferFormat.BearerOf(Kind) is not null && !BearerTokens.IsValid(Secret.Text) ? TransferImportSecretDecision.RefusedUnusable
+                    : Kind == TransferSecretKind.WebhookUrl && !WebhookEndpoint.TryAddress(Secret.Text, out _) ? TransferImportSecretDecision.RefusedUnusable
+                    : Kind == TransferSecretKind.NtfyTopic && !TransferProtection.SecretTextAllowed(Folder, ConfigFiles.NtfyFileName, Ntfy.Exists, NtfyMode) ? TransferImportSecretDecision.RefusedReadableByOthers
+                    : Kind == TransferSecretKind.WebhookUrl && !TransferProtection.SecretTextAllowed(Folder, ConfigFiles.WebhookFileName, Webhook.Receiver.Exists, WebhookMode) ? TransferImportSecretDecision.RefusedReadableByOthers
                     : TransferImportSecretDecision.Imported;
+                BearerTokenConfig? OwnProvider = TokenProviders.FirstOrDefault(P => P.TokenKind == Kind)?.Model;
                 TransferImportSecretSource Before = Kind switch
                 {
                     TransferSecretKind.SmtpPassword => EmailModel?.SmtpPasswordFileWritten == true ? TransferImportSecretSource.File
@@ -587,6 +737,8 @@ namespace CampertronLibrary.function.Transfer.Apply
                     TransferSecretKind.NtfyToken => NtfyModel?.TokenFileWritten == true ? TransferImportSecretSource.File : TransferImportSecretSource.VariableOrNone,
                     TransferSecretKind.PushoverToken or TransferSecretKind.PushoverUser => ReferenceOf(PushoverModel, Kind) != null ? TransferImportSecretSource.File
                         : PushoverModel != null && !string.IsNullOrEmpty(PushoverCredentials.Plain(PushoverModel, Credential!.Value)) ? TransferImportSecretSource.VariableOrPlainText : TransferImportSecretSource.VariableOrNone,
+                    TransferSecretKind.OpenClawToken or TransferSecretKind.WebhookToken => ReferenceOf(OwnProvider, Kind) != null ? TransferImportSecretSource.File
+                        : !string.IsNullOrEmpty(OwnProvider?.Token) ? TransferImportSecretSource.VariableOrPlainText : TransferImportSecretSource.VariableOrNone,
                     _ => TransferImportSecretSource.Topic
                 };
                 Secrets.Add(new TransferPreviewSecret(Kind, Decision, Before));
@@ -598,6 +750,11 @@ namespace CampertronLibrary.function.Transfer.Apply
                 if (Kind == TransferSecretKind.NtfyTopic)
                 {
                     ImportedTopic = Secret.Text;
+                    continue;
+                }
+                if (Kind == TransferSecretKind.WebhookUrl)
+                {
+                    ImportedAddress = Secret.Text;
                     continue;
                 }
                 string FileName = FilePrefix(Kind) + TransactionId;
@@ -616,7 +773,7 @@ namespace CampertronLibrary.function.Transfer.Apply
 
             // the receiver's own secret values and any the package's texts hold: never in a backup, a preview or a line
             var Known = new List<string>(SecretValues);
-            foreach (string? Value in new[] { EmailModel?.SmtpPassword, NtfyModel?.Topic, PushoverModel?.AppToken, PushoverModel?.UserKey })
+            foreach (string? Value in new[] { EmailModel?.SmtpPassword, NtfyModel?.Topic, PushoverModel?.AppToken, PushoverModel?.UserKey, OpenClaw.Model?.Token, WebhookModel?.Token, WebhookModel?.Url })
             {
                 if (!string.IsNullOrEmpty(Value))
                 {
@@ -634,6 +791,11 @@ namespace CampertronLibrary.function.Transfer.Apply
             if (PushoverEntry != null && Load<PushoverConfig>(PushoverEntry.Text, out _) is PushoverConfig PackagePushover)
             {
                 Known.AddRange(PushoverCredentials.All.Select(C => PushoverCredentials.Plain(PackagePushover, C)).Where(V => !string.IsNullOrEmpty(V)).Select(V => V!));
+            }
+
+            foreach (BearerTokenConfig? Carried in TokenProviders.Where(P => P.Entry != null).Select(P => P.Load(P.Entry!.Text)))
+            {
+                Known.AddRange(new[] { Carried?.Token, (Carried as WebhookConfig)?.Url }.Where(V => !string.IsNullOrEmpty(V)).Select(V => V!));
             }
 
             // the settings texts with this computer's own values (§Receiver-kept keys)
@@ -711,6 +873,30 @@ namespace CampertronLibrary.function.Transfer.Apply
                 }
                 PushoverText = WithReceiverValues<PushoverConfig>(Package.FormatVersion, PushoverEntry, PushoverExpected, Refusals);
             }
+            foreach (TokenProvider Provider in TokenProviders.Where(P => P.Entry != null && !Refusals.Any(R => R.Name == P.FileName)))
+            {
+                // the webhook's address, then the token: this computer's own kept, or the imported one (the token's as a file's path)
+                if (Provider == Webhook)
+                {
+                    Provider.Expected.Add((TransferExport.WebhookUrlKey, ImportedAddress ?? WebhookModel?.Url));
+                    if (ImportedAddress == null && WebhookModel?.Url != null)
+                    {
+                        Kept.Add((Provider.FileName, TransferExport.WebhookUrlKey));
+                    }
+                }
+                string? OwnFile = ReferenceOf(Provider.Model, Provider.TokenKind), NewTokenFile_ = NewFile(Provider.TokenKind);
+                Provider.Expected.Add((BearerTokens.Key, Provider.Model?.Token));
+                Provider.Expected.Add((BearerTokens.FileKey, NewTokenFile_ ?? OwnFile));
+                if (Provider.Model?.Token != null)
+                {
+                    Kept.Add((Provider.FileName, BearerTokens.Key));
+                }
+                if (NewTokenFile_ == null && OwnFile != null)
+                {
+                    Kept.Add((Provider.FileName, BearerTokens.FileKey));
+                }
+                Provider.Text = Provider.WithValues(Provider.Entry!, Provider.Expected, Refusals);
+            }
 
             // the outputTo gate on the candidate (D71, D73): the monitoring start's own checks, nothing copied
             OutputType? ReceiverOutput = !General.Exists ? OutputType.Console : GeneralModel?.OutputTo ?? LenientOutput(General.FullPath, Now);
@@ -727,6 +913,10 @@ namespace CampertronLibrary.function.Transfer.Apply
             if (PushoverText != null)
             {
                 GateFiles[ConfigFiles.PushoverFileName] = PushoverText;
+            }
+            foreach (TokenProvider Provider in TokenProviders.Where(P => P.Text != null))
+            {
+                GateFiles[Provider.FileName] = Provider.Text;
             }
             foreach (TransferEntry Search in SearchEntries)
             {
@@ -768,12 +958,17 @@ namespace CampertronLibrary.function.Transfer.Apply
             // this computer's outputTo, kept (unchanged, not carried, or after an excluded change), when it monitors: what
             // the same checks find on the candidate is a warning
             List<ConfigDiagnostic> ResultFindings = OutputDecision != TransferOutputToDecision.Accepted && OutputTypes.IsMonitoring(ResultOutput) ? Gate(ResultOutput!.Value) : new List<ConfigDiagnostic>();
-            List<string> Providers = ProviderWords(Package.FormatVersion, ResultOutput, new[]
+            EmailConfig? EmailAfter = EmailText == null ? null : Load<EmailConfig>(EmailText, out _);
+            NtfyConfig? NtfyAfter = NtfyText == null ? null : Load<NtfyConfig>(NtfyText, out _);
+            List<string> Providers = ProviderWords(Package.FormatVersion, ResultOutput, new (string, string, bool, bool?)[]
             {
-                ("email", ConfigFiles.EmailFileName, EmailModel?.Enabled == true, EmailText == null ? null : Load<EmailConfig>(EmailText, out _)?.Enabled),
-                ("ntfy", ConfigFiles.NtfyFileName, NtfyModel?.Enabled == true, NtfyText == null ? null : Load<NtfyConfig>(NtfyText, out _)?.Enabled),
+                ("email", ConfigFiles.EmailFileName, EmailModel?.Enabled == true, EmailAfter?.Enabled),
+                ("ntfy", ConfigFiles.NtfyFileName, NtfyModel?.Enabled == true, NtfyAfter?.Enabled),
                 ("Pushover", ConfigFiles.PushoverFileName, PushoverModel?.Enabled == true, PushoverText == null ? null : Load<PushoverConfig>(PushoverText, out _)?.Enabled)
-            });
+            }.Concat(TokenProviders.Select(P => (P.Name, P.FileName, EnabledOf(P.Model), P.Text == null ? (bool?)null : EnabledOf(P.Load(P.Text))))).ToList(),
+                EmailDestinationWords(EmailModel, EmailAfter, NewPasswordFile != null)
+                    .Concat(NtfyDestinationWords(NtfyModel, NtfyAfter, NewTokenFile != null, ImportedTopic != null))
+                    .Concat(TokenProviders.SelectMany(P => DestinationWords(P, NewFile(P.TokenKind) != null))));
             Revision.Append("output ").Append(OutputDecision).Append(' ').Append(ResultOutput?.ToString() ?? "unknown").Append('\n');
 
             // the candidate's writes, each validated as an editor's Save validates it, with the resulting outputTo
@@ -781,7 +976,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             var Writes = new List<TransferWrite>();
             var Findings = new List<ConfigDiagnostic>();
             var Warnings = new List<string>();
-            bool NtfyIncomplete = false;
+            bool NtfyIncomplete = false, WebhookIncomplete = false;
             var BackupFiles = new List<(string, byte[])>();
             string[] Secret_ = Known.Distinct().ToArray();
             void Consider(TransferEntry Entry, ConfigFileKind Kind, string? Text, ReceiverFile? Receiver, ConfigFileReplace.SettingsFile? Existing, bool Exists, IReadOnlyList<(string, object?)> Expected)
@@ -809,6 +1004,8 @@ namespace CampertronLibrary.function.Transfer.Apply
                     ConfigFileKind.Email => ConfigValidation.ValidateEmail(Text, ResultOutput == OutputType.Email, Entry.Name),
                     ConfigFileKind.Ntfy => ConfigValidation.ValidateNtfy(Text, ResultOutput == OutputType.Ntfy, Entry.Name),
                     ConfigFileKind.Pushover => ConfigValidation.ValidatePushover(Text, Entry.Name),
+                    ConfigFileKind.OpenClaw => ConfigValidation.ValidateOpenClaw(Text, Entry.Name),
+                    ConfigFileKind.Webhook => ConfigValidation.ValidateWebhook(Text, Entry.Name),
                     // Place: the validation's words for where the host runs saved searches (D137); never the decision
                     _ => ConfigValidation.ValidateSearch(Text, Entry.Name, Now, ResultOutput, Place)
                 };
@@ -818,10 +1015,11 @@ namespace CampertronLibrary.function.Transfer.Apply
                     {
                         Findings.Add(D);
                     }
-                    else if (Kind == ConfigFileKind.Ntfy && D.Code == ConfigCode.NtfyTopicMissing)
+                    else if (StaysIncomplete(Kind, D.Code))
                     {
                         // a kept key absent where the result needs it: what stays incomplete, not a refusal (§Receiver-kept keys)
-                        NtfyIncomplete = true;
+                        NtfyIncomplete |= Kind == ConfigFileKind.Ntfy;
+                        WebhookIncomplete |= Kind == ConfigFileKind.Webhook;
                         Findings.Add(D);
                     }
                     else
@@ -829,7 +1027,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                         Refusals.Add(TransferImportWording.Preview(TransferImportProblem.PackageFileRefused, Entry.Name, D.Message));
                     }
                 }
-                // a password, token or topic never travels into a settings text outside its own setting
+                // a password, token, topic or address never travels into a settings text outside its own setting
                 if (Kind != ConfigFileKind.Search && HoldsSecretOutsideItsSetting(Text, SecretValues))
                 {
                     Refusals.Add(TransferImportWording.Preview(TransferImportProblem.PackageFileHoldsSecret, Entry.Name));
@@ -864,10 +1062,14 @@ namespace CampertronLibrary.function.Transfer.Apply
                     Expected = Expected
                 });
             }
-            // the write order (§Write order): the search files by name, then Pushover.yaml, Ntfy.yaml, Email.yaml and General.yaml last
+            // the write order (§Write order): the search files by name, then Webhook.yaml, OpenClaw.yaml, Pushover.yaml, Ntfy.yaml, Email.yaml and General.yaml last
             foreach (TransferEntry Search in SearchEntries.Where(S => SearchReads.ContainsKey(S.Name)))
             {
                 Consider(Search, ConfigFileKind.Search, Search.Text, null, SearchReads[Search.Name], SearchReads[Search.Name] != null, Array.Empty<(string, object?)>());
+            }
+            foreach (TokenProvider Provider in TokenProviders.Reverse().Where(P => P.Entry != null))
+            {
+                Consider(Provider.Entry!, Provider.Kind, Provider.Text, Provider.Receiver, null, Provider.Receiver.Exists, Provider.Expected);
             }
             if (PushoverEntry != null)
             {
@@ -899,6 +1101,10 @@ namespace CampertronLibrary.function.Transfer.Apply
             {
                 Warnings.Add(TransferImportWording.NtfyIncomplete);
             }
+            if (WebhookIncomplete)
+            {
+                Warnings.Add(TransferImportWording.WebhookIncomplete);
+            }
             if (SecretPlans.Count > 0)
             {
                 Warnings.Add(TransferImportWording.PathIsThisComputers);
@@ -908,7 +1114,14 @@ namespace CampertronLibrary.function.Transfer.Apply
             var OldSecrets = new List<TransferOldSecret>();
             foreach (TransferSecretWrite New in SecretPlans)
             {
-                string? Previous = ReferenceOf(FileKindOf(New.Kind) switch { ConfigFileKind.Email => EmailModel, ConfigFileKind.Ntfy => NtfyModel, _ => PushoverModel }, New.Kind);
+                string? Previous = ReferenceOf(FileKindOf(New.Kind) switch
+                {
+                    ConfigFileKind.Email => EmailModel,
+                    ConfigFileKind.Ntfy => NtfyModel,
+                    ConfigFileKind.OpenClaw => OpenClaw.Model,
+                    ConfigFileKind.Webhook => Webhook.Model,
+                    _ => (object?)PushoverModel
+                }, New.Kind);
                 if (Previous != null && Path.IsPathFullyQualified(Previous)
                     && string.Equals(Path.GetDirectoryName(Path.GetFullPath(Previous)), Folder, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
                     && IsTransferSecretName(Path.GetFileName(Previous), New.Kind))
@@ -984,10 +1197,10 @@ namespace CampertronLibrary.function.Transfer.Apply
             return new TransferPreview(Digest, Distinct, TransferImportWording.PackageWords(Package), Files, Preserved, Kept, Secrets, OutputTo, Findings, Warnings, NtfyIncomplete, Plan);
         }
 
-        // What the import means for this computer's notification providers (v0.7.1's PR 5): each one that a file of a format 2
-        // package turns on or off (no provider is ever turned on without it being said), and with Output Notifications those
-        // it then sends with. A format 1 package's preview says what it always said, but for that last sentence
-        private static List<string> ProviderWords(int FormatVersion, OutputType? Result, IReadOnlyList<(string Name, string File, bool Before, bool? After)> Providers)
+        // What the import means for this computer's notification providers (v0.7.1's PR 5): each one that a file of a format 2 or 3
+        // package turns on or off (no provider is ever turned on without it being said), where OpenClaw and the webhook send then
+        // (Destinations), and with Output Notifications those it then sends with. A format 1 package's preview says what it always said, but for that last sentence
+        private static List<string> ProviderWords(int FormatVersion, OutputType? Result, IReadOnlyList<(string Name, string File, bool Before, bool? After)> Providers, IEnumerable<string> Destinations)
         {
             var Out = new List<string>();
             if (FormatVersion >= TransferFormat.NotificationsVersion)
@@ -995,6 +1208,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                 Out.AddRange(Providers.Where(P => P.After != null && P.After != P.Before)
                     .Select(P => TransferImportWording.ProviderTurned(P.File, P.Name, P.After == true, P.Name == "ntfy" || Result == OutputType.Notifications)));
             }
+            Out.AddRange(Destinations);
             List<string> Used = Providers.Where(P => P.After ?? P.Before).Select(P => P.Name).ToList();
             if (Result == OutputType.Notifications && Used.Count > 0)
             {
@@ -1082,11 +1296,12 @@ namespace CampertronLibrary.function.Transfer.Apply
             ConfigFileKind.Email => new[] { SmtpPassword.EmailYamlKey },
             ConfigFileKind.Ntfy => new[] { TopicKey },
             ConfigFileKind.Pushover => TransferExport.PushoverSecretKeys,
+            ConfigFileKind.OpenClaw => TransferExport.OpenClawSecretKeys,
+            ConfigFileKind.Webhook => TransferExport.WebhookSecretKeys,
             _ => Array.Empty<string>()
         };
 
-        // D111, D112: a backup's text of Email.yaml, Ntfy.yaml or Pushover.yaml without the plain-text password, the topic and the
-        // two credentials ('' in place of a non-empty value), checked to hold no known secret anywhere; null, with the file's refusal, when that can't be made
+        // D111, D112: a backup's text of a settings file with secrets (SecretKeysOf) without them ('' in place of a non-empty value), checked to hold no known secret anywhere; null, with the file's refusal, when that can't be made
         private static ConfigFileReplace.SecretFreeBackup? SecretFree(ConfigFileKind Kind, string Text, IReadOnlyList<string> Known, string Name, List<TransferImportFailure> Refusals)
         {
             IReadOnlyList<string> Keys = SecretKeysOf(Kind);
@@ -1094,6 +1309,8 @@ namespace CampertronLibrary.function.Transfer.Apply
             {
                 ConfigFileKind.Email => Clear<EmailConfig>(Text, Keys),
                 ConfigFileKind.Pushover => Clear<PushoverConfig>(Text, Keys),
+                ConfigFileKind.OpenClaw => Clear<OpenClawConfig>(Text, Keys),
+                ConfigFileKind.Webhook => Clear<WebhookConfig>(Text, Keys),
                 _ => Clear<NtfyConfig>(Text, Keys)
             };
             Func<string, string?> Verify = Written => Cleared != null && string.Equals(Written, Cleared, StringComparison.Ordinal) && !Known.Any(V => V.Length > 0 && Written.Contains(V, StringComparison.Ordinal))
@@ -1103,7 +1320,14 @@ namespace CampertronLibrary.function.Transfer.Apply
                 Refusals.Add(TransferImportWording.Preview(TransferImportProblem.BackupNotSecretFree, Name));
                 return null;
             }
-            return new ConfigFileReplace.SecretFreeBackup(Cleared, Verify, Kind switch { ConfigFileKind.Email => "its plain-text password", ConfigFileKind.Pushover => "its credentials", _ => "its topic" });
+            return new ConfigFileReplace.SecretFreeBackup(Cleared, Verify, Kind switch
+            {
+                ConfigFileKind.Email => "its plain-text password",
+                ConfigFileKind.Pushover => "its credentials",
+                ConfigFileKind.OpenClaw => "its token",
+                ConfigFileKind.Webhook => "its address and token",
+                _ => "its topic"
+            });
         }
 
         private static string? Clear<T>(string Text, IReadOnlyList<string> Keys) where T : class
