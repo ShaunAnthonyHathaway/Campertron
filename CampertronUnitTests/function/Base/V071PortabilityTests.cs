@@ -218,8 +218,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIA_D205AndSection55_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("takes the next global number, §60,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IT in `validation/`").And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-103, open questions #69, validation records §IV, §IW and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("takes the next global number, §60,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IU in `validation/`").And.Contain("A new record takes the next free label: §IV, §IW and so on; D215; R9; TD-103; #69; ER-58; business rule §60."));
             string Anchor = Regex.Replace(Heading55().ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§55](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");
             string[] Routes = Context("task-routing.md").Split('\n');

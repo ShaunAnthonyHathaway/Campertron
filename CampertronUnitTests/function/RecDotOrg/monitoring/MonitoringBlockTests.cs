@@ -43,6 +43,28 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             AssertNothingOnTheConsole();
         }
 
+        // after the wait the network is down: no month was answered, so nothing says that recreation.gov answers again
+        [Test]
+        public void ACheckThatNothingAnswers_EndsNoBlock()
+        {
+            Answer = Url => Elapsed < 15 ? BlockPage : Elapsed < 17 ? throw new HttpRequestException("the test's network is down") : Openings(Url);
+            var Early = new List<DateTime?>();
+            Recorder Run = null!;
+            Run = NewService(PassWaits: 3, Clock: Clock, CheckWait: (For, Token) => { }, OnEvent: E =>
+            {
+                if (E.Kind == MonitoringEventKind.CheckReported)
+                {
+                    Early.Add(Run.Service.GetStatus().BlockedSince);
+                }
+            });
+            Assert.That(Run.Service.Start(Settings()).Started, Is.True);
+            Run.AwaitWaits(4);
+            Assert.That(Run.Delays, Is.EqualTo(new[] { Block, Minute, Minute, Minute }), "it checks each minute again");
+            Assert.That(Early, Is.EqualTo(new DateTime?[] { Began, Began, null }));
+            Assert.That(Run.Of(MonitoringEventKind.WorksAgain), Has.Count.EqualTo(1), "once recreation.gov did answer");
+            Run.Service.Stop();
+        }
+
         [Test]
         public void ALongBlock_IsSaidAtMostHourly()
         {

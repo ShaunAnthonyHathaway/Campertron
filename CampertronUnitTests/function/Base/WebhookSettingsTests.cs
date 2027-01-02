@@ -273,7 +273,7 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Text, string Words) in new[]
             {
                 ("# nothing\n", "Webhook.yaml has no settings."), ("enabled: [\n", "Webhook.yaml can't be read."), ("token: " + Token + "\n", "url is empty"),
-                (Good(More: "timeoutSeconds: 0\n"), "timeoutSeconds must be from 1 to 120"), (Good(More: "tokenFile: /absent/webhook-token\n"), "the webhook token can't be used: ")
+                (Good(More: "timeoutSeconds: 0\n"), "timeoutSeconds must be from 1 to 120"), (Good(More: "tokenFile: '" + Path.Join(Folder, "absent") + "'\n"), "the webhook token can't be used: ")
             })
             {
                 Write(Webhook, Text);

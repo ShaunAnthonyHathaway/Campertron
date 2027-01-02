@@ -123,9 +123,9 @@ namespace CampertronUnitTests.function.Base
         public void TheGeneratedNotes_NamePushoverAndNotifications_AndThePolicyRefusesTheOldWords()
         {
             string Template = Policy();
-            Assert.That(Template, Does.Contain("Each platform has a **console** archive (search, notifications by email, ntfy or Pushover, the interactive console and the web UI) and a **GUI** archive")
+            Assert.That(Template, Does.Contain("Each platform has a **console** archive (search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, the interactive console and the web UI) and a **GUI** archive")
                 .And.Contain("Without \\`--web\\` it runs the monitoring headless, with \\`outputTo: Email\\`, \\`outputTo: Ntfy\\` or \\`outputTo: Notifications\\`."));
-            Assert.That(Template, Does.Not.Contain("notifications by email or ntfy").And.Not.Contain("with \\`outputTo: Email\\` or \\`outputTo: Ntfy\\`."), "the stale words are gone");
+            Assert.That(Template, Does.Not.Contain("notifications by email or ntfy").And.Not.Contain("by email, ntfy or Pushover").And.Not.Contain("with \\`outputTo: Email\\` or \\`outputTo: Ntfy\\`."), "the stale words are gone");
             string Tests = PolicyTests();
             Assert.That(Tests, Does.Contain("grep -qF 'notifications by email or ntfy' \"$work/notes-$1.md\"; expect_rc \"notes for $1 no longer say the console notifies by email or ntfy only (stale since D203, Pushover)\" nonzero $?")
                 .And.Contain("expect_rc \"notes for $1 no longer give the container's monitoring Email or Ntfy only (stale since D203, Notifications)\" nonzero $?")
@@ -215,10 +215,10 @@ namespace CampertronUnitTests.function.Base
         {
             string Guide = Platforms();
             string Windows = Part(Guide, "The tests on Windows");
-            Assert.That(Windows, Does.Contain("for this version 80 test classes with 2,326 tests").And.Contain("Among them are the 241 tests this version added for its notifications")
+            Assert.That(Windows, Does.Contain("for this version 92 test classes with 2,713 tests").And.Contain("Among them are the tests of its notifications that need no window, browser or Linux terminal")
                 .And.Contain("the send stops before Pushover's credentials are sent, and the error says that the certificate is not trusted")
                 .And.Contain("an imported password, token or Pushover credential file can be read only by your user account")
-                .And.Contain("on the seven GUI downloads it starts (`win-x86` as a compatibility run), sees Pushover's settings form initialize")
+                .And.Contain("on the seven GUI downloads it starts (`win-x86` as a compatibility run), sees the settings forms of Pushover, OpenClaw and the webhook initialize")
                 .And.Contain("Neither is the use of the desktop app or the web UI in a window or a browser: their own tests run on Linux only."));
             // as the job and the tests are: the 13 classes in its filter, the certificate test and the owner-only files where the guide says
             string Workflow = Read(".github", "workflows", "ci.yml");
@@ -369,11 +369,11 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = Context("README.md");
             // (§IF named §IG next, and its own record last; since §IG the next is §IH: V071Candidate272Tests)
-            Assert.That(Router, Does.Contain("validation records §IU, §IV and so on").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Router, Does.Contain("validation records §IV, §IW and so on").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
             Assert.That(Context("task-routing.md"), Does.Contain("| `v0.7.1`'s readiness, its candidate and its release notes (since §IF; each gate with its own approval) |")
                 .And.Contain("`.github/release-notes/v0.7.1.md` (`v0.7.1`'s fragment, D210, §II) and its draft, `v0.7.1-release-notes-draft.md` (§IF);"), "until §II the draft was the proposed fragment; since §II the fragment is merged");
-            Assert.That(Context("history/README.md"), Does.Contain("A new record takes the next free label: §IU, §IV and so on;").And.Contain("§BA to §IT in `validation/`"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IU or later"));
+            Assert.That(Context("history/README.md"), Does.Contain("A new record takes the next free label: §IV, §IW and so on;").And.Contain("§BA to §IU in `validation/`"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IV or later"));
             Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IH\. "), Is.False, "§IH is free (§IG was until §IG)");
             Assert.That(PublicationTests.MovedIF("The router's maintenance: the next labels"), Does.Contain("validation records §IF, §IG and so on"));
         }

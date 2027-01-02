@@ -236,6 +236,7 @@ namespace CampertronLibrary.function.Base
             byte[]? Body;
             try
             {
+                NotificationHttp.RefuseLinkLocal(Address!);
                 (Status, Body) = NotificationHttp.Send(CreateHandler(), Request, Seconds, Cancel);
             }
             catch (NotificationHttpException ex)

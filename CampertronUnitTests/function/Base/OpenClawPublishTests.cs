@@ -301,6 +301,24 @@ namespace CampertronUnitTests.function.Base
             return Handler;
         };
 
+        // through a proxy https is a tunnel the proxy opens: refused before the proxy is asked for it
+        [Test]
+        public void ALinkLocalAddress_IsNotAskedOfAProxyEither()
+        {
+            using var Proxy = new StandInHttpServer(new StandInHttpServer.Reply("", Closes: true));
+            OpenClawPublisher.CreateHandler = () =>
+            {
+                var Handler = (SocketsHttpHandler)OriginalHandler();
+                Handler.Proxy = new WebProxy(Proxy.Address);
+                return Handler;
+            };
+            foreach (string Host in new[] { string.Join('.', 169, 254, 169, 254), "[fe80::1]" })
+            {
+                Assert.That(Fails(Config("timeoutSeconds: 5\n", "'https://" + Host + "'")).Failure, Is.EqualTo(OpenClawFailure.LinkLocal), Host);
+            }
+            Assert.That(Proxy.Connections, Is.Zero);
+        }
+
         [Test]
         public void ALinkLocalAddress_IsNeverConnectedTo_WrittenOrByAName()
         {

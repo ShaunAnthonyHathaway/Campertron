@@ -168,6 +168,33 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Run.Service.Stop();
         }
 
+        // an entry of sendToAddressList can hold several addresses, as the settings' check accepts it: the server answers for each
+        [TestCase("a@example.invalid, b@example.invalid", 1, true)]
+        [TestCase("a@example.invalid, b@example.invalid", 2, false)]
+        [TestCase("a@example.invalid", 1, false)]
+        public void TheRecipients_AreTheAddresses_NotTheEntries(string Entry, int Refused, bool Delivered)
+        {
+            CampertronInternalConfig Config = Settings();
+            Config.EmailConfig!.SendToAddressList = new List<string> { Entry };
+            var Each = Enumerable.Range(0, Refused).Select(i => new SmtpFailedRecipientException(SmtpStatusCode.MailboxUnavailable, "x@example.invalid")).ToArray();
+            Exception Error = Refused == 1 ? Each[0] : new SmtpFailedRecipientsException("x", Each);
+            Assert.That(Notifications.Of(NotificationProvider.Email).DeliveredToSome(Config, Error), Is.EqualTo(Delivered));
+        }
+
+        // the same with both addresses in one entry: it was sent again every 15 minutes (v0.7.2's readiness, §IU)
+        [Test]
+        public void AnEmailThatSomeAddressesOfOneEntryGot_IsNotRepeated()
+        {
+            WriteSearch("A.yaml", First);
+            CampertronInternalConfig Config = Settings();
+            Config.EmailConfig!.SendToAddressList = new List<string> { "to@example.invalid, other@example.invalid" };
+            Emailing((At, Name) => new SmtpFailedRecipientException(SmtpStatusCode.MailboxUnavailable, "other@example.invalid"));
+            Recorder Run = RunFor(30, Config: Config);
+            Assert.That((Attempts.Count, Markers().Count > 0), Is.EqualTo((1, true)));
+            Assert.That(Warned(Run).Single(), Does.StartWith("the email did not reach 1 recipient of 2"));
+            Run.Service.Stop();
+        }
+
         // ---- stopping ----
 
         [Test]

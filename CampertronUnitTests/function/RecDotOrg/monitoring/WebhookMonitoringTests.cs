@@ -105,7 +105,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
         public void AStartThatCantUseIt_IsRefused_BeforeAnySearch()
         {
             WriteSearch("A.yaml", First);
-            CampertronInternalConfig Bad = On(Server: "nowhere"), BadToken = On("tokenFile: /absent/webhook-token\n");
+            CampertronInternalConfig Bad = On(Server: "nowhere"), BadToken = On("tokenFile: '" + Path.Join(Path.GetTempPath(), "cnry-no-such-folder", "webhook-token") + "'\n");
             foreach ((CampertronInternalConfig Config, string Words) in new[] { (Bad, "the webhook output can't start: url must be"), (BadToken, "the monitoring can't start: the webhook token can't be used: ") })
             {
                 Recorder Run = NewService();
@@ -160,6 +160,21 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
             Recorder Run = RunFor(5);
             Assert.That(Sent.Select(S => S.Minute), Is.EqualTo(new[] { 0, 1 }));
             Assert.That(Sent.Select(S => S.Id), Is.Unique);
+            Run.Service.Stop();
+        }
+
+        // the first send's answer is lost, and the retry has other openings: under the old ID a receiver that drops repeats would
+        // drop the new one for good (v0.7.2's readiness, §IU)
+        [Test]
+        public void ARetryWithOtherOpenings_IsAnotherDelivery()
+        {
+            WriteSearch("A.yaml", First);
+            Answer = Url => Month(Url, (Site, Day) => Site == Campground + "1" && Minute < 2 || Site == Campground + "2" && Minute >= 2);
+            Fails = (At, Name) => At < 8 ? new WebhookException(WebhookFailure.Timeout, null, 30) : null;
+            Recorder Run = RunFor(10);
+            Assert.That(Sent.Select(S => S.Minute), Is.EqualTo(new[] { 0, 1, 3, 8 }));
+            List<string> Ids = Sent.Select(S => S.Id).ToList();
+            Assert.That((Ids[0] == Ids[1], Ids[1] == Ids[2], Ids[2] == Ids[3]), Is.EqualTo((true, false, true)));
             Run.Service.Stop();
         }
 

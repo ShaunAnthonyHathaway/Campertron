@@ -302,7 +302,7 @@ namespace CampertronUnitTests.function.Base
         public void TD92_AndQuestion68_AreIndexedAndRecorded_AndTheScriptIsAsTD92Says()
         {
             string Debt = Read("docs", "ai-context", "technical-debt.md");
-            Assert.That(Debt, Does.Contain("This file is the current authority for the technical debt TD-01 to TD-101:").And.Contain("a new item takes TD-102 (")
+            Assert.That(Debt, Does.Contain("This file is the current authority for the technical debt TD-01 to TD-102:").And.Contain("a new item takes TD-103 (")
                 .And.Contain("| open | approval | no | — | §HK, §HM | [TD-92](#td-92) |").And.Contain("\n## Found by `v0.7.0`'s readiness (2026-12-14, §HM)\n\n### TD-92\n"));
             // the record stays true while the script is as it says: when it is corrected, this test and TD-92 change together
             string Suite = Read(".github", "release-policy", "test-release-policy.sh");
@@ -375,7 +375,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D214 and R1 to R8;")
-                .And.Contain("`technical-debt.md` (TD-01 to TD-101;").And.Contain("`open-questions.md` (#1 to #68;")
+                .And.Contain("`technical-debt.md` (TD-01 to TD-102;").And.Contain("`open-questions.md` (#1 to #68;")
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199) | `v0.7.0-plan.md`; `v0.7.0-readiness.md`; `v0.7.0-release-notes-draft.md` (a draft); `v0.7.0-candidate-testing.md` (a plan); `.github/release-notes/v0.7.0.md` (the fragment) |")
                 .And.Contain("| `v0.7.0-plan.md` (complete); `v0.7.0-readiness.md`, `v0.7.0-candidate-testing.md` and `v0.7.0-release-notes-draft.md` (§HM);")
                 .And.Contain("`.github/release-notes/v0.7.0.md` (`v0.7.0`'s fragment, D201) and its draft, `v0.7.0-release-notes-draft.md` (§HM);")
@@ -383,10 +383,10 @@ namespace CampertronUnitTests.function.Base
                 // `v0.7.0-readiness.md`; `.github/release-notes/v0.7.0.md` (its fragment); records §HM, §HN (candidate #253, D200), §HO (the notes, D201), §HQ
                 // (dry run #254, the tag, the publication);"; since §IJ they are its earlier ones)
                 .And.Contain("the earlier ones (`v0.7.0-`, `v0.6.1-`, `v0.6.0-` and `v0.4.0-candidate-testing.md` and their `-readiness.md`; records §HM to §HQ, §GT to §HB)")
-                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
+                .And.Contain("New records take the next free label: decisions D215, technical debt TD-103, open questions #69, validation records §IV, §IW and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IT in `validation/`").And.Contain("TD-01 to TD-101; open questions #1 to #68;")
-                .And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60.")
+            Assert.That(History, Does.Contain("§BA to §IU in `validation/`").And.Contain("TD-01 to TD-102; open questions #1 to #68;")
+                .And.Contain("A new record takes the next free label: §IV, §IW and so on; D215; R9; TD-103; #69; ER-58; business rule §60.")
                 .And.Contain("§HM (PR #262's completion, and `v0.7.0`'s release readiness: the assessment, the notes' draft and the candidate plan, 2026-12-14) follows §HL in `validation/hi_v0.7.0.md`"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HM"), "the readiness adds nothing to CLAUDE.md");
             // each new document is current, routed and under its size recommendation

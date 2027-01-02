@@ -500,37 +500,47 @@ namespace CampertronLibrary.function.Transfer.Apply
             _ => null
         };
 
-        // where a provider that is on after the import sends, when the import turns it on or changes that; and that this
-        // computer's own token goes there, when the package brings none
+        // where a provider sends after the import, when the import turns it on or changes that; and that this computer's own
+        // token goes there, when the package brings none. Its variable is never read by an import (§44), so it is named for
+        // where it is set: the monitoring may run where this import does not
         private static IReadOnlyList<string> DestinationWords(TokenProvider Provider, bool TokenImported)
         {
             BearerTokenConfig? After = Provider.Text == null ? null : Provider.Load(Provider.Text);
-            if (!EnabledOf(After) || DestinationOf(After) is not Uri To)
+            if (After == null || DestinationOf(After) is not Uri To)
             {
                 return Array.Empty<string>();
             }
+            Uri? From = DestinationOf(Provider.Model);
+            bool SameServer = TransferImportWording.SameServer(From, To);
+            //on one server the webhook's path can be somebody else's; only that it is another one is said, never the path
+            bool Same = SameServer && (After is not WebhookConfig || string.Equals(From!.AbsoluteUri, To.AbsoluteUri, StringComparison.Ordinal));
             string Server = TransferImportWording.ServerOf(To);
-            string? Before = DestinationOf(Provider.Model) is Uri From ? TransferImportWording.ServerOf(From) : null;
-            bool OwnToken = !TokenImported && (BearerTokens.SelectedSource(After!) != BearerTokenSource.Settings || !string.IsNullOrEmpty(After!.Token));
-            return Destinations(TransferImportWording.Destination(Provider.Name, Server, To.IsLoopback), EnabledOf(Provider.Model), string.Equals(Before, Server, StringComparison.Ordinal),
-                OwnToken ? new[] { TransferImportWording.OwnSecretsSent(Provider.TokenKind) } : Array.Empty<string>());
+            return Destinations(Provider.Name, SameServer && !Same ? TransferImportWording.AnotherAddressOf(Server) : Server, To.IsLoopback, EnabledOf(Provider.Model), EnabledOf(After), Same,
+                TokenImported ? Array.Empty<string>() : new[]
+                {
+                    After.TokenFileWritten || !string.IsNullOrEmpty(After.Token) ? TransferImportWording.OwnSecretsSent(Provider.TokenKind) : TransferImportWording.OwnVariableSent(Provider.TokenKind)
+                });
         }
 
-        // the one rule of every provider: nothing for one that was on and sends where it did; this computer's own secrets only
-        // where the import changes the server they go to
-        private static IReadOnlyList<string> Destinations(string Destination, bool OnBefore, bool SameServer, IEnumerable<string> OwnSecrets) =>
-            OnBefore && SameServer ? Array.Empty<string>() : SameServer ? new[] { Destination } : OwnSecrets.Prepend(Destination).ToList();
+        // the one rule of ntfy, OpenClaw and the webhook: another server is always said, for a provider that is off too, whose
+        // test notification goes there; the same one only when the import turns the provider on. This computer's own secrets
+        // only where the import changes the server they go to
+        private static IReadOnlyList<string> Destinations(string Provider, string Server, bool Loopback, bool OnBefore, bool OnAfter, bool SameServer, IEnumerable<string> OwnSecrets) =>
+            Destinations(OnAfter ? TransferImportWording.Destination(Provider, Server, Loopback) : TransferImportWording.DestinationWhileOff(Provider, Server, Loopback), OnBefore || !OnAfter, SameServer, OwnSecrets);
+
+        private static IReadOnlyList<string> Destinations(string Destination, bool NoNews, bool SameServer, IEnumerable<string> OwnSecrets) =>
+            NoNews && SameServer ? Array.Empty<string>() : SameServer ? new[] { Destination } : OwnSecrets.Prepend(Destination).ToList();
 
         // ntfy's server, with this computer's own topic and token when the package brings none. CAMPERTRON_NTFY_TOKEN is never
         // read by an import (§44), so it is named for where it is set
         private static IReadOnlyList<string> NtfyDestinationWords(NtfyConfig? Before, NtfyConfig? After, bool TokenImported, bool TopicImported)
         {
-            if (After?.Enabled != true || !NtfyEndpoint.TryServer(After.Server, out Uri? To))
+            if (After == null || !NtfyEndpoint.TryServer(After.Server, out Uri? To))
             {
                 return Array.Empty<string>();
             }
             string Server = TransferImportWording.ServerOf(To!);
-            bool SameServer = NtfyEndpoint.TryServer(Before?.Server, out Uri? From) && string.Equals(TransferImportWording.ServerOf(From!), Server, StringComparison.Ordinal);
+            bool SameServer = NtfyEndpoint.TryServer(Before?.Server, out Uri? From) && TransferImportWording.SameServer(From, To!);
             var Own = new List<TransferSecretKind>();
             if (!TopicImported && !string.IsNullOrEmpty(After.Topic))
             {
@@ -549,7 +559,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             {
                 Sent.Add(TransferImportWording.OwnVariableSent(TransferSecretKind.NtfyToken));
             }
-            return Destinations(TransferImportWording.Destination("ntfy", Server, To!.IsLoopback), Before?.Enabled == true, SameServer, Sent);
+            return Destinations("ntfy", Server, To!.IsLoopback, Before?.Enabled == true, After.Enabled, SameServer, Sent);
         }
 
         // email's server. Its `enabled` is no switch for outputTo: Email, so another server is said whether it is on or not
@@ -561,7 +571,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             }
             Uri? To = MailServer(After);
             bool SameServer = Before != null && Before.SmtpPort == After.SmtpPort && (To != null && MailServer(Before) is Uri From
-                ? string.Equals(From.IdnHost, To.IdnHost, StringComparison.Ordinal)
+                ? TransferImportWording.SameServer(From, To)
                 : string.Equals(Before.SmtpServer, After.SmtpServer, StringComparison.Ordinal));
             var Sent = new List<string>();
             if (!PasswordImported)

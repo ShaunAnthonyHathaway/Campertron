@@ -87,7 +87,7 @@ namespace CampertronLibrary.function.Base
                     List<string> Lines = SmtpPassword.Describe(Password);
                     return Failed("the test email can't be sent: " + Lines[0], Lines.Skip(1).ToArray());
                 }
-                int Recipients = Email.SendToAddressList?.Count ?? 0;
+                int Recipients = Notifications.Recipients(Email);
                 Message = CampsiteConfig.CreateTestEmail(Email);
                 try
                 {

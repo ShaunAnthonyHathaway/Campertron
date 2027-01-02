@@ -331,6 +331,19 @@ namespace CampertronUnitTests.function.Transfer
             }
         }
 
+        // a secret commented out with its value, which no setting of the file holds any more (v0.7.2's readiness, §IU)
+        [TestCase("Email.yaml", "# smtpPassword: " + SmtpCanary)]
+        [TestCase("Ntfy.yaml", "#topic: " + TopicCanary)]
+        [TestCase("Pushover.yaml", "# userKey: " + SmtpCanary)]
+        public void ACommentedOutSecret_KeepsTheFileOut_ByName(string Name, string Comment)
+        {
+            Write(Name, Comment + "\nenabled: false\n");
+            Freeze();
+            TransferExportResult Result = Export(new TransferExportSelection { Email = Name == "Email.yaml", Ntfy = Name == "Ntfy.yaml", Pushover = Name == "Pushover.yaml" });
+            Assert.That((Result.Package, Result.Failure!.Problem, Result.Failure.Name), Is.EqualTo(((byte[]?)null, TransferProblem.ExportFileHoldsSecret, (string?)Name)));
+            AssertNoCanary("the refusal", Result.Failure.Message);
+        }
+
         [Test]
         public void TheTopicOrPasswordElsewhereInItsFile_KeepsTheFileOut_ByName()
         {

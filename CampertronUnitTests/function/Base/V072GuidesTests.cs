@@ -193,10 +193,14 @@ namespace CampertronUnitTests.function.Base
         {
             Assert.That(UserDocuments().SelectMany(D => Regex.Matches(D.Text, Claim, Loose).Select(M => D.Name + ": " + M.Value)), Is.Empty);
             Assert.That(Guide("troubleshooting.md"), Does.Contain("No automated test has used a real OpenClaw gateway or a real webhook receiver either."));
-            Assert.That(Guide("platforms.md"), Does.Contain("No automated test has sent one to a real OpenClaw gateway or a real webhook receiver either.").And.Contain("- **OpenClaw and the webhook on Windows and macOS.** Their own automated tests ran on Linux only"));
+            Assert.That(Guide("platforms.md"), Does.Contain("No automated test has sent one to a real OpenClaw gateway or a real webhook receiver either.").And.Contain("The same holds for OpenClaw's and the webhook's forms there."));
             Assert.That(Guide("notifications.md"), Does.Contain("- **Accepted is not told.**").And.Contain("if you must not miss an opening, turn on email, ntfy or Pushover too.").And.Contain("It doesn't say what the receiver does with it"));
-            // as long as the Windows job names neither provider's own classes
-            Assert.That(DocumentationTests.Read(".github", "workflows", "ci.yml"), Does.Not.Contain("OpenClaw").And.Not.Contain("Webhook"));
+            // the Windows job runs both providers' own classes since §IU, so the guide no longer says that only Linux ran them
+            string Job = DocumentationTests.Read(".github", "workflows", "ci.yml");
+            foreach (string Class in new[] { "Base.OpenClawPublishTests", "Base.WebhookPublishTests", "Interactive.InteractiveOpenClawTests", "Interactive.InteractiveWebhookTests", "RecDotOrg.monitoring.NotificationRetryTests", "RecDotOrg.monitoring.MonitoringBlockTests" })
+            {
+                Assert.That(Job, Does.Contain("'FullyQualifiedName~CampertronUnitTests.function." + Class + "'"), Class);
+            }
         }
     }
 }

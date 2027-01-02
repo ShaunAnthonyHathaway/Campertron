@@ -263,6 +263,21 @@ namespace CampertronUnitTests.function.Transfer
             AssertNoCanary("the refusal", Result.Failure.Message);
         }
 
+        // a token that moved to its file but stayed commented out in the settings: the export reads no file to compare it with
+        [TestCase("OpenClaw.yaml", "#token: " + OpenClawTokenCanary, true)]
+        [TestCase("Webhook.yaml", "  # token: '" + WebhookTokenCanary + "'", true)]
+        [TestCase("Webhook.yaml", "# url: " + WebhookAddress, true)]
+        [TestCase("OpenClaw.yaml", "# token: ''", false)]
+        [TestCase("OpenClaw.yaml", "# token:", false)]
+        [TestCase("Webhook.yaml", "# the bearer token: see the guide", false)]
+        public void ACommentedOutSecret_KeepsTheFileOut_ByName(string Name, string Comment, bool Refused)
+        {
+            Write(Name, "enabled: true\n" + Comment + "\ntokenFile: " + Path.Join(Folder, "my.token") + "\n");
+            TransferExportResult Result = ExportOf(new TransferExportSelection { OpenClaw = Name == "OpenClaw.yaml", Webhook = Name == "Webhook.yaml" });
+            Assert.That((Result.Package == null, Result.Failure?.Problem), Is.EqualTo((Refused, Refused ? (TransferProblem?)TransferProblem.ExportFileHoldsSecret : null)));
+            AssertNoCanary("the refusal", Result.Failure?.Message ?? string.Empty);
+        }
+
         // a short path is a word like another: it does not keep the file from being exported
         [Test]
         public void AShortPath_DoesNotStopTheExport()

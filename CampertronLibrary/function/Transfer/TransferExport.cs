@@ -545,7 +545,10 @@ namespace CampertronLibrary.function.Transfer
             }
             foreach (string SecretKey in SecretKeys)
             {
-                if (Properties[SecretKey].GetValue(Model) is not string Secret || Secret.Length == 0 || !Result.Contains(Secret, StringComparison.Ordinal))
+                // a setting commented out with its value, such as a token that has moved to its file: an export reads no file to
+                // compare it with, so it counts as the secret it was (v0.7.2's readiness, §IU)
+                bool CommentedOut = System.Text.RegularExpressions.Regex.IsMatch(Result, @"(?m)#[ \t]*" + SecretKey + @"[ \t]*:[ \t]+(?!(''|"""")[ \t]*\r?$)[^\s#]");
+                if (!CommentedOut && (Properties[SecretKey].GetValue(Model) is not string Secret || Secret.Length == 0 || !Result.Contains(Secret, StringComparison.Ordinal)))
                 {
                     continue;
                 }
