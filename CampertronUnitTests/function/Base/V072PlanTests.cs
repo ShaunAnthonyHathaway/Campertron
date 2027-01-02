@@ -80,7 +80,7 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void NoProductFile_NamesTheWebhooksSettings_AndNoInterfaceNamesOpenClawYet()
+        public void NoProductFile_NamesTheWebhooksSettingsYet()
         {
             string Root = DocumentationTests.RepositoryRoot();
             foreach (string Project in new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" })
@@ -88,7 +88,7 @@ namespace CampertronUnitTests.function.Base
                 string[] Files = Directory.EnumerateFiles(Path.Combine(Root, Project), "*.cs", SearchOption.AllDirectories)
                     .Where(F => !Regex.IsMatch(F, @"[\\/](bin|obj)[\\/]")).ToArray();
                 Assert.That(Files, Is.Not.Empty, Project);
-                Assert.That(Files.Where(F => Regex.IsMatch(File.ReadAllText(F), Project == "CampertronLibrary" ? @"Webhook\.yaml|WebhookConfig|CAMPERTRON_WEBHOOK" : @"OpenClaw|Webhook\.yaml", Loose)), Is.Empty, Project);
+                Assert.That(Files.Where(F => Regex.IsMatch(File.ReadAllText(F), @"Webhook\.yaml|WebhookConfig|CAMPERTRON_WEBHOOK", Loose)), Is.Empty, Project);
             }
         }
 

@@ -205,7 +205,7 @@ namespace CampertronUnitTests.function.Base
                 var Forms = new SettingsViewModel(Folder);
                 foreach (string Name in new[] { "desktop.md", "web-ui.md", "notifications.md" })
                 {
-                    foreach (PushoverCredentialSettings Each in Forms.Pushover.Credentials)
+                    foreach (CredentialSettings Each in Forms.Pushover.Credentials)
                     {
                         Assert.That(Guide(Name), Does.Contain("**" + Each.RemoveLabel + "**"), Name);
                     }

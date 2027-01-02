@@ -128,7 +128,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Said.Distinct().Count(), Is.EqualTo(Said.Count));
                 Assert.That(Forms.General.ProviderLines.Select(L => L.Text), Has.Some.Contains("Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover."));
                 Assert.That(Rules, Does.Contain("\"Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover.\"").And.Contain("`PushoverNameTakenMessage`"));
-                foreach (PushoverCredentialSettings Each in Form.Credentials)
+                foreach (CredentialSettings Each in Form.Credentials)
                 {
                     Assert.That(Guide(), Does.Contain("**" + Each.RemoveLabel + "**"));
                 }

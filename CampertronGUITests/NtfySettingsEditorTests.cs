@@ -123,6 +123,8 @@ namespace CampertronGUITests
                 ("GeneralFileButton", "General.yaml", "General.yaml"), ("EmailFileButton", "Email.yaml", "Email.yaml"), ("NtfyFileButton", "Ntfy.yaml", "Ntfy.yaml"),
                 // v0.7.1's PR 4: Pushover.yaml; v0.3.0's PR 5: Web.yaml
                 ("PushoverFileButton", "Pushover.yaml", "Pushover.yaml"),
+                // v0.7.2 (D213)
+                ("OpenClawFileButton", "OpenClaw.yaml", "OpenClaw.yaml"),
                 ("WebFileButton", "Web.yaml", "Web.yaml"),
             }));
             Assert.That(In<RadioButton>(View, "NtfyFileButton").IsChecked, Is.True);
@@ -666,7 +668,7 @@ namespace CampertronGUITests
             In<RadioButton>(Named<SettingsView>(Window, "SettingsContent"), "NtfyFileButton").Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             var Visited = new List<string?>();
-            for (int i = 0; i < 13; i++)
+            for (int i = 0; i < 14; i++)
             {
                 Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                 Dispatcher.UIThread.RunJobs();
@@ -676,7 +678,7 @@ namespace CampertronGUITests
             // v0.3.0's PR 5: Web.yaml's button and Generate a random topic, after the topic's box; v0.7.1's PR 4: Pushover.yaml's
             Assert.That(Visited, Is.EqualTo(new[]
             {
-                "PushoverFileButton", "WebFileButton", "OpenFolderButton", "ShowGeneralButton", "NtfyEnabledCheckBox", "NtfyServerBox", "NtfyTopicBox", "GenerateTopicButton", "NtfyTokenFileBox",
+                "PushoverFileButton", "OpenClawFileButton", "WebFileButton", "OpenFolderButton", "ShowGeneralButton", "NtfyEnabledCheckBox", "NtfyServerBox", "NtfyTopicBox", "GenerateTopicButton", "NtfyTokenFileBox",
                 "NtfyPriorityComboBox", "AddTagButton", "NtfyTimeoutBox", "ReloadButton",
             }), string.Join(", ", Visited));
             foreach (Label L in Editor.GetVisualDescendants().OfType<Label>())

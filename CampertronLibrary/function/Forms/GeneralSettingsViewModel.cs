@@ -25,8 +25,8 @@ namespace CampertronLibrary.function.Forms
             new SettingChoice(OutputType.Email, "Email: check every minute and send new results by email (and with ntfy when Ntfy.yaml enables it)"),
             new SettingChoice(OutputType.HtmlFile, "HtmlFile: write and open a results page"),
             new SettingChoice(OutputType.Ntfy, "Ntfy: check every minute and send new results with ntfy only (Ntfy.yaml)"),
-            //v0.7.1 (D202, D204): every provider its own file turns on, the only one that sends with Pushover
-            new SettingChoice(OutputType.Notifications, "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml)"),
+            //v0.7.1 (D202, D204): every provider its own file turns on, the only one that sends with Pushover and OpenClaw
+            new SettingChoice(OutputType.Notifications, "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml)"),
         };
 
         internal GeneralSettingsViewModel(ConfigEditSession<GeneralConfig> Session) : base(Session)
@@ -111,8 +111,8 @@ namespace CampertronLibrary.function.Forms
                 // in the forms' own words: what to turn on, where, and in which order to save
                 Parts.Add(_StartErrors.Any(D => D.Code == ConfigCode.NoProviderEnabled)
                     ? "With Output Notifications, Campertron " + (Changed ? "would refuse" : "refuses") + " to start, because no notification provider is turned on. " + (Changed
-                        ? "Turn Enabled on in Email.yaml, Ntfy.yaml or Pushover.yaml for each one you want and save it first, then save General.yaml."
-                        : "Turn Enabled on in Email.yaml, Ntfy.yaml or Pushover.yaml for each one you want and save it, or choose Output Email or Ntfy.")
+                        ? "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want and save it first, then save General.yaml."
+                        : "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want and save it, or choose Output Email or Ntfy.")
                     : Changed
                     ? "With Output " + OutputToValue + ", Campertron would refuse to start because of " + Files + ". " + Problems + " Fix and save " + Files + " first, then save General.yaml."
                     : "With Output " + OutputToValue + ", Campertron refuses to start because of " + Files + " as saved. " + Problems + " Fix and save " + Files + ".");
@@ -149,7 +149,7 @@ namespace CampertronLibrary.function.Forms
 
         // The other providers' states for the outputTo the form shows (v0.7.1's PR 4, D204), under ntfy's line and in its
         // manner: read-only, from each saved file's validation, in fixed words that never show a value. Email's only for
-        // outputTo: Notifications, where its own switch decides (outputTo: Email always sends emails); Pushover's always
+        // outputTo: Notifications, where its own switch decides (outputTo: Email always sends emails); Pushover's and OpenClaw's always
         public IReadOnlyList<NoticeItem> ProviderLines
         {
             get
@@ -160,8 +160,10 @@ namespace CampertronLibrary.function.Forms
                 {
                     Out.Add(ProviderLine(Folder, ConfigFiles.EmailFileName, "email"));
                 }
-                Out.Add(ConfigFiles.NameIsTaken(Folder, ConfigFiles.PushoverFileName) ? new NoticeItem("Warning", ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName))
-                    : ProviderLine(Folder, ConfigFiles.PushoverFileName, "Pushover"));
+                foreach ((string FileName, string Name) in new[] { (ConfigFiles.PushoverFileName, "Pushover"), (ConfigFiles.OpenClawFileName, "OpenClaw") })
+                {
+                    Out.Add(ConfigFiles.NameIsTaken(Folder, FileName) ? new NoticeItem("Warning", ConfigFiles.NameTakenMessage(FileName)) : ProviderLine(Folder, FileName, Name));
+                }
                 return Out;
             }
         }
@@ -173,7 +175,7 @@ namespace CampertronLibrary.function.Forms
             {
                 return new NoticeItem("Info", FileName + " does not exist, so " + Name + " is off. To add " + Name + " notifications, choose " + FileName + " above.");
             }
-            bool? On = Settings switch { EmailConfig E => E.Enabled, PushoverConfig P => P.Enabled, _ => null };
+            bool? On = Settings switch { EmailConfig E => E.Enabled, PushoverConfig P => P.Enabled, OpenClawConfig C => C.Enabled, _ => null };
             List<ConfigDiagnostic> Problems = Found.Where(D => D.Severity == ConfigSeverity.Error || D.Severity == ConfigSeverity.Warning).ToList();
             bool Refused = Problems.Any(D => D.Severity == ConfigSeverity.Error);
             if (On == false && !Refused)
@@ -181,10 +183,10 @@ namespace CampertronLibrary.function.Forms
                 //off, whatever else its settings lack
                 return new NoticeItem("Info", FileName + ": " + Name + " is off.");
             }
-            if (On == true && !Refused && Name == "Pushover" && OutputToValue != OutputType.Notifications)
+            if (On == true && !Refused && FileName != ConfigFiles.EmailFileName && OutputToValue != OutputType.Notifications)
             {
-                //on, and nothing uses it: the one sentence, the same as in Pushover's own form
-                return new NoticeItem("Warning", FileName + ": " + PushoverSettingsViewModel.NotUsed(OutputToValue));
+                //on, and nothing uses it: the one sentence, the same as in the provider's own form
+                return new NoticeItem("Warning", FileName + ": " + NotificationsStatus.NotUsed(Name, OutputToValue));
             }
             //(a secret file's problem is said at Output)
             return Problems.Count > 0

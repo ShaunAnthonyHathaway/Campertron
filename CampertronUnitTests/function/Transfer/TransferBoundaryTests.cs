@@ -108,7 +108,8 @@ namespace CampertronUnitTests.function.Transfer
                 "System.Net.", "System.Text.Json.JsonSerializer", "System.Text.Json.JsonDocument", "System.Text.Json.Nodes.",
                 "SmtpPassword::Resolve", "SmtpPassword::ResolveOnce", "SmtpPassword::ForSending", "SmtpPassword::FromEnvironment", "SmtpPassword::KnownSecrets", "SmtpPassword::VariableIsSet",
                 "NtfyToken::Resolve", "NtfyToken::ResolveOnce", "NtfyToken::ForPublishing", "NtfyToken::FromEnvironment", "NtfyToken::KnownSecrets", "NtfyToken::VariableIsSet", "::get_GetEnvironment",
-                "PushoverCredentials::Resolve", "PushoverCredentials::ResolveOnce", "PushoverCredentials::ForSending", "PushoverCredentials::KnownSecrets", "PushoverCredentials::VariableIsSet", "PushoverCredentialResult::"
+                "PushoverCredentials::Resolve", "PushoverCredentials::ResolveOnce", "PushoverCredentials::ForSending", "PushoverCredentials::KnownSecrets", "PushoverCredentials::VariableIsSet", "PushoverCredentialResult::",
+                "BearerTokens::Resolve", "BearerTokens::ResolveOnce", "BearerTokens::ForSending", "BearerTokens::KnownSecrets", "BearerTokens::VariableIsSet", "BearerTokenResult::"
             };
             foreach (string Prefix in Forbidden)
             {

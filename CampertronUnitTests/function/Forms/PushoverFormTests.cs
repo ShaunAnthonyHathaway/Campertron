@@ -364,7 +364,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Text(Pushover), Is.EqualTo(SearchText), "never written, renamed or deleted");
             Assert.That(Directory.GetFiles(Folder).Select(Path.GetFileName), Is.EquivalentTo(new[] { "General.yaml", "Ntfy.yaml", "Pushover.yaml" }));
             Assert.That(F.Test.UnavailableReason, Is.EqualTo("Pushover's settings can't be used while a search file has the name Pushover.yaml."));
-            Assert.That(All.General.ProviderLines.Single().Text, Is.EqualTo("Warning: " + ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName)));
+            Assert.That(All.General.ProviderLines.First().Text, Is.EqualTo("Warning: " + ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName)));
 
             // ntfy alone carries Output Notifications, with the search that has the name as one to check
             All.General.OutputTo.Selected = All.General.OutputTo.Choices.Single(C => C.Value.Equals(OutputType.Notifications));
@@ -472,9 +472,9 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Lines[2], Does.StartWith("2. Its environment variable, CAMPERTRON_PUSHOVER_TOKEN or CAMPERTRON_PUSHOVER_USER"));
             Assert.That(Lines[3], Is.EqualTo("3. The plain text stored in Pushover.yaml."));
             Assert.That(Lines[0], Does.Contain("never falls back to the next one"));
-            Assert.That(PushoverCredentials.All.Select(C => SecretVariableWording.Line(SecretVariableWording.PushoverLabel(C, SecretVariableWording.Console), PushoverCredentials.VariableIsSet(C))),
+            Assert.That(F.Credentials.Select(C => SecretVariableWording.Line(SecretVariableWording.CredentialLabel(C, SecretVariableWording.Console), C.VariableIsSet)),
                 Is.EqualTo(new[] { "CAMPERTRON_PUSHOVER_TOKEN set where this console runs: No", "CAMPERTRON_PUSHOVER_USER set where this console runs: Yes" }));
-            Assert.That(SecretVariableWording.PushoverNote(PushoverCredential.UserKey),
+            Assert.That(SecretVariableWording.CredentialNote(F.UserKey),
                 Is.EqualTo("Only whether it is set is shown, never its value. The monitoring uses it when no user key file is set, before the plain-text user key."));
             Assert.That(Texts(F).Any(T => T.Contains("Campertron brings none of its own", StringComparison.Ordinal)), Is.True, "each user registers their own application (D202)");
             NowhereIn(F, User);

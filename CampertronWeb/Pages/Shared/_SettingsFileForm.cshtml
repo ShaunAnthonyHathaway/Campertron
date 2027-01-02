@@ -6,7 +6,7 @@
     //Web.yaml's confirmation, the actions, whether the variables are set (yes or no only, D82; the words are the shared
     //SecretVariableWording's since D182) and the test notification.
     //Every label, hint, message, state and result is the shared form's (D91); the page only says where the form posts.
-    //Nothing here holds a password, a token or a key: the SMTP password's box and Pushover's two are always empty (D82, D204)
+    //Nothing here holds a password, a token or a key: every secret's box is always empty (D82, D204)
     SettingsFormView V = Model;
     SettingsFileViewModel F = V.Form;
     List<(string Id, string Text)> Errors = V.Errors;
@@ -18,11 +18,10 @@
     EmailSettingsViewModel? Email = F as EmailSettingsViewModel;
     NtfySettingsViewModel? Ntfy = F as NtfySettingsViewModel;
     WebSettingsViewModel? Web = F as WebSettingsViewModel;
-    PushoverSettingsViewModel? Pushover = F as PushoverSettingsViewModel;
     TestNotificationForm? Test = F.TestForm;
     //email's own switch is for Output Notifications only (D203), which the guided setup doesn't set up (D202), and a search
-    //file under Pushover.yaml's name has no setting to show: the file's state says why (D204)
-    bool Shows(SettingField Field) => Pushover?.NameIsTaken != true && (Email == null || V.ContinueLabel == null || !ReferenceEquals(Field, Email.Enabled));
+    //file under a provider's name has no setting to show: the file's state says why (D204)
+    bool Shows(SettingField Field) => !F.NameIsTaken && (Email == null || V.ContinueLabel == null || !ReferenceEquals(Field, Email.Enabled));
     string StatusSeverity = MessageSeverity.Effective(F.StatusIsError ? MessageSeverity.Error : null, F.StatusText, F.StatusIsError);
 }
 @if (V.PageNotice != null)
@@ -53,15 +52,10 @@
 {
 <p class="hint">@Email.OutputExplanation</p>
 }
-@if (Ntfy != null)
+@if (F.ModeText != null)
 {
-<p class="hint">@Ntfy.ModeText</p>
-<p class="hint">@Ntfy.ModeHelp <a href="/settings/general">Choose Output in General.yaml</a></p>
-}
-@if (Pushover != null)
-{
-<p class="hint">@Pushover.ModeText</p>
-<p class="hint">@Pushover.ModeHelp <a href="/settings/general">Choose Output in General.yaml</a></p>
+<p class="hint">@F.ModeText</p>
+<p class="hint">@F.ModeHelp <a href="/settings/general">Choose Output in General.yaml</a></p>
 }
 @if (Web != null)
 {
@@ -78,10 +72,10 @@
 <h3>Where the monitoring gets the SMTP password</h3>
 <p class="hint pre-line">@Email.PasswordSources</p>
     }
-    if (Pushover != null && ReferenceEquals(Field, Pushover.AppToken.File))
+    if (F.Credentials.Count > 0 && ReferenceEquals(Field, F.Credentials[0].File))
     {
-<h3>Where the monitoring gets the application token and the user key</h3>
-<p class="hint pre-line">@Pushover.Sources</p>
+<h3>@F.SourcesHeading</h3>
+<p class="hint pre-line">@F.Sources</p>
     }
     @await Html.PartialAsync("_SettingField", new SettingFieldView(F, Field, Focus))
 }
@@ -136,16 +130,13 @@ else
 </dl>
 <p class="hint">@SecretVariableWording.NtfyNote</p>
 }
-@if (Pushover != null)
+@foreach (CredentialSettings Each in F.Credentials)
 {
-@foreach (CampertronLibrary.function.Base.PushoverCredential Each in CampertronLibrary.function.Base.PushoverCredentials.All)
-{
-<dl class="facts" id="pushover-variable-@((int)Each)">
-<dt>@SecretVariableWording.PushoverLabel(Each, SecretVariableWording.Web)</dt>
-<dd>@SecretVariableWording.Answer(CampertronLibrary.function.Base.PushoverCredentials.VariableIsSet(Each))</dd>
+<dl class="facts" id="variable-@Each.Plain.Key">
+<dt>@SecretVariableWording.CredentialLabel(Each, SecretVariableWording.Web)</dt>
+<dd>@SecretVariableWording.Answer(Each.VariableIsSet)</dd>
 </dl>
-<p class="hint">@SecretVariableWording.PushoverNote(Each)</p>
-}
+<p class="hint">@SecretVariableWording.CredentialNote(Each)</p>
 }
 @if (Test != null)
 {

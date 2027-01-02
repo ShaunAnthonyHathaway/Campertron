@@ -16,9 +16,14 @@ namespace CampertronLibrary.function.Forms
             && !SecretFileMessages.ForMonitoring(Folder, OutputType.Notifications).Any(S => S.IsProblem)
             && ConfigValidation.MonitoringSearchErrors(Folder, OutputType.Notifications).Count == 0;
 
-        // a Pushover.yaml that is on: its settings, its credentials' sources and their files by their metadata
-        internal static bool PushoverReady(string Folder, DateTime Now) =>
-            ConfigValidation.MonitoringStartErrors(Folder, OutputType.Notifications, Now).All(D => D.FileName != ConfigFiles.PushoverFileName) && ConfigValidation.MissingPushoverCredentials(Folder, Now).Count == 0
-            && !SecretFileMessages.ForMonitoring(Folder, OutputType.Notifications).Any(S => S.IsProblem && S.Text.StartsWith(ConfigFiles.PushoverFileName + ":", StringComparison.Ordinal));
+        // a provider's file that is on (Pushover.yaml, OpenClaw.yaml): its settings, its secrets' sources and their files by
+        // their metadata
+        internal static bool ProviderReady(string Folder, string FileName, DateTime Now) =>
+            ConfigValidation.MonitoringStartErrors(Folder, OutputType.Notifications, Now).Concat(ConfigValidation.MissingProviderSecrets(Folder, Now)).All(D => D.FileName != FileName)
+            && !SecretFileMessages.ForMonitoring(Folder, OutputType.Notifications).Any(S => S.IsProblem && S.Text.StartsWith(FileName + ":", StringComparison.Ordinal));
+
+        // a provider that is on while the chosen Output never uses it: the one sentence its own form and the General form say
+        internal static string NotUsed(string Name, OutputType? Output) =>
+            Name + " is on, but Output " + (Output?.ToString() ?? "(not known)") + " does not use it: only Output Notifications sends with " + Name + ".";
     }
 }

@@ -540,16 +540,18 @@ namespace CampertronGUITests
         public void PS04_TheDesktopGui_AsksOnlyWhetherAVariableIsSet_AndOffersNoWayToItsValue()
         {
             List<string> OfTheState = ReferencedMembers(typeof(DesktopSecretVariables)).Select(C => C.Member).Distinct().ToList();
-            Assert.That(OfTheState.Where(M => M.Contains("SmtpPassword::", StringComparison.Ordinal) || M.Contains("NtfyToken::", StringComparison.Ordinal) || M.Contains("PushoverCredentials::", StringComparison.Ordinal)).Order(StringComparer.Ordinal),
-                Is.EqualTo(new[] { "CampertronLibrary.function.Base.NtfyToken::VariableIsSet", "CampertronLibrary.function.Base.PushoverCredentials::VariableIsSet", "CampertronLibrary.function.Base.SmtpPassword::VariableIsSet" }));
+            Assert.That(OfTheState.Where(M => M.Contains("SmtpPassword::", StringComparison.Ordinal) || M.Contains("NtfyToken::", StringComparison.Ordinal) || M.Contains("PushoverCredentials::", StringComparison.Ordinal)
+                    || M.Contains("BearerTokens::", StringComparison.Ordinal) || M.Contains("CredentialSettings::get_VariableIsSet", StringComparison.Ordinal)).Order(StringComparer.Ordinal),
+                Is.EqualTo(new[] { "CampertronLibrary.function.Base.NtfyToken::VariableIsSet", "CampertronLibrary.function.Base.SmtpPassword::VariableIsSet", "CampertronLibrary.function.Forms.CredentialSettings::get_VariableIsSet" }));
             Assert.That(OfTheState.Where(M => M.Contains("Environment", StringComparison.Ordinal) || M.Contains("Clipboard", StringComparison.Ordinal) || M.Contains("System.IO.", StringComparison.Ordinal)), Is.Empty);
 
             Assembly Gui = typeof(MainWindow).Assembly;
             List<(string Type, string Member)> Reaching = Gui.GetTypes().SelectMany(T => ReferencedMembers(T).Select(C => (T.FullName ?? T.Name, C.Member)))
-                .Where(C => C.Member.StartsWith("CampertronLibrary.function.Base.SmtpPassword::", StringComparison.Ordinal) || C.Member.StartsWith("CampertronLibrary.function.Base.NtfyToken::", StringComparison.Ordinal) || C.Member.StartsWith("CampertronLibrary.function.Base.PushoverCredentials::", StringComparison.Ordinal))
+                .Where(C => C.Member.StartsWith("CampertronLibrary.function.Base.SmtpPassword::", StringComparison.Ordinal) || C.Member.StartsWith("CampertronLibrary.function.Base.NtfyToken::", StringComparison.Ordinal) || C.Member.StartsWith("CampertronLibrary.function.Base.PushoverCredentials::", StringComparison.Ordinal)
+                    || C.Member.StartsWith("CampertronLibrary.function.Base.BearerTokens::", StringComparison.Ordinal) || C.Member == "CampertronLibrary.function.Forms.CredentialSettings::get_VariableIsSet")
                 .Distinct().ToList();
             Assert.That(Reaching.Select(C => C.Type).Distinct(), Is.EqualTo(new[] { typeof(DesktopSecretVariables).FullName }), "one place of the desktop GUI asks");
-            Assert.That(Reaching.All(C => C.Member.EndsWith("::VariableIsSet", StringComparison.Ordinal)), Is.True);
+            Assert.That(Reaching.All(C => C.Member.EndsWith("VariableIsSet", StringComparison.Ordinal)), Is.True);
 
             string Root = TestContext.CurrentContext.TestDirectory;
             while (!File.Exists(Path.Join(Root, "Campertron.sln")))

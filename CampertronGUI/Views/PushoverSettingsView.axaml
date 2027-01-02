@@ -8,7 +8,7 @@
              x:Class="Campertron.Views.PushoverSettingsView">
 	<!--
 	  Pushover.yaml (v0.7.1's PR 4, D204), in the manner of Ntfy.yaml's editor: whether Pushover is on, where its two
-	  credentials come from, then each credential (PushoverCredentialView). A missing Pushover.yaml is a new file: nothing is
+	  credentials come from, then each credential (CredentialView). A missing Pushover.yaml is a new file: nothing is
 	  written until a change is saved. A search file under this name is never edited here: the status says why, and no setting
 	  is shown. Nothing here connects or sends, but the test notification the user asks for (D86, D88), and nothing changes
 	  outputTo (General.yaml's).
@@ -40,17 +40,17 @@
 				</StackPanel>
 
 				<StackPanel Name="PushoverSourcesPanel" Spacing="4">
-					<TextBlock Classes="fieldLabel" Text="Where the monitoring gets the application token and the user key" AutomationProperties.HeadingLevel="2" />
+					<TextBlock Classes="fieldLabel" Text="{Binding SourcesHeading}" AutomationProperties.HeadingLevel="2" />
 					<TextBlock Name="PushoverSourcesText" Classes="secondary body" Text="{Binding Sources}" />
 					<!-- D182 (PS-04): whether each variable is set where the desktop GUI runs, yes or no only, never its value -->
-					<TextBlock Name="AppTokenVariableText" Classes="body" Text="{x:Static app:DesktopSecretVariables.PushoverAppTokenState}" />
-					<TextBlock Classes="secondary body" Text="{x:Static app:DesktopSecretVariables.PushoverAppTokenNote}" />
-					<TextBlock Name="UserKeyVariableText" Classes="body" Text="{x:Static app:DesktopSecretVariables.PushoverUserKeyState}" />
-					<TextBlock Classes="secondary body" Text="{x:Static app:DesktopSecretVariables.PushoverUserKeyNote}" />
+					<TextBlock Name="AppTokenVariableText" Classes="body" Text="{Binding AppToken, Converter={x:Static app:DesktopSecretVariables.State}}" />
+					<TextBlock Classes="secondary body" Text="{Binding AppToken, Converter={x:Static app:DesktopSecretVariables.Note}}" />
+					<TextBlock Name="UserKeyVariableText" Classes="body" Text="{Binding UserKey, Converter={x:Static app:DesktopSecretVariables.State}}" />
+					<TextBlock Classes="secondary body" Text="{Binding UserKey, Converter={x:Static app:DesktopSecretVariables.Note}}" />
 				</StackPanel>
 
-				<views:PushoverCredentialView Name="AppTokenEditor" DataContext="{Binding AppToken}" />
-				<views:PushoverCredentialView Name="UserKeyEditor" DataContext="{Binding UserKey}" />
+				<views:CredentialView Name="AppTokenEditor" DataContext="{Binding AppToken}" />
+				<views:CredentialView Name="UserKeyEditor" DataContext="{Binding UserKey}" />
 			</StackPanel>
 		</Border>
 		<views:SettingsFileActionsView Name="PushoverActions" />

@@ -75,6 +75,8 @@ namespace Campertron
         internal Func<string> Written { get; init; } = () => string.Empty;
         // Pushover.yaml's editor's check (tests: one that names a problem); production: PushoverEditorProblem
         internal Func<SettingsView, SettingsViewModel, string?> PushoverEditor { get; init; } = PushoverEditorProblem;
+        // OpenClaw.yaml's, as Pushover's (v0.7.2, D213)
+        internal Func<SettingsView, SettingsViewModel, string?> OpenClawEditor { get; init; } = OpenClawEditorProblem;
 
         public static bool IsRequest(string[]? Args)
         {
@@ -305,6 +307,12 @@ namespace Campertron
             if (PushoverProblem != null)
             {
                 Fail("the Pushover.yaml editor did not initialize: " + PushoverProblem);
+                return;
+            }
+            string? OpenClawProblem = OpenClawEditor(SettingsContent!, Settings);
+            if (OpenClawProblem != null)
+            {
+                Fail("the OpenClaw.yaml editor did not initialize: " + OpenClawProblem);
                 return;
             }
             // D50: Settings > System with the theme the application started with (on a new computer: System, no file)
@@ -692,17 +700,22 @@ namespace Campertron
         // two credentials' views bound to its own part of it with its masked box, empty (a saved credential is never put into a
         // box, so the box is empty on every computer), and Pushover.yaml not written by showing it. Nothing is read from a
         // credential's file or variable and nothing is sent; null when it initialized, else what did not
-        internal static string? PushoverEditorProblem(SettingsView Content, SettingsViewModel Settings)
+        internal static string? PushoverEditorProblem(SettingsView Content, SettingsViewModel Settings) =>
+            ProviderEditorProblem(Content.FindControl<PushoverSettingsView>("PushoverEditor"), Settings.Pushover, ("AppTokenEditor", Settings.Pushover.AppToken), ("UserKeyEditor", Settings.Pushover.UserKey));
+
+        // OpenClaw.yaml's editor with its hook token's view, by the same checks (v0.7.2, D213)
+        internal static string? OpenClawEditorProblem(SettingsView Content, SettingsViewModel Settings) =>
+            ProviderEditorProblem(Content.FindControl<OpenClawSettingsView>("OpenClawEditor"), Settings.OpenClaw, ("HookTokenEditor", Settings.OpenClaw.HookToken));
+
+        private static string? ProviderEditorProblem(UserControl? Editor, SettingsFileViewModel Form, params (string Name, CredentialSettings Credential)[] Secrets)
         {
-            PushoverSettingsViewModel Form = Settings.Pushover;
-            PushoverSettingsView? Editor = Content.FindControl<PushoverSettingsView>("PushoverEditor");
             if (Editor == null || !ReferenceEquals(Editor.DataContext, Form))
             {
                 return "its view is not bound to its form";
             }
-            foreach ((string Name, PushoverCredentialSettings Credential) in new[] { ("AppTokenEditor", Form.AppToken), ("UserKeyEditor", Form.UserKey) })
+            foreach ((string Name, CredentialSettings Credential) in Secrets)
             {
-                PushoverCredentialView? View = Editor.FindControl<PushoverCredentialView>(Name);
+                CredentialView? View = Editor.FindControl<CredentialView>(Name);
                 SecretTextBox? Box = View?.FindControl<SecretTextBox>("CredentialBox");
                 if (View == null || !ReferenceEquals(View.DataContext, Credential) || Box == null)
                 {
@@ -715,7 +728,7 @@ namespace Campertron
             }
             if (Form.IsNew && File.Exists(Form.FilePath))
             {
-                return "showing it wrote Pushover.yaml";
+                return "showing it wrote " + Form.FileName;
             }
             return null;
         }
