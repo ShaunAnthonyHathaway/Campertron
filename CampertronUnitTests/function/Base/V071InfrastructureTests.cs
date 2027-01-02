@@ -79,12 +79,12 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Rules, Does.Contain(Name));
             }
             Assert.That(Rules, Does.Contain("never register, look up or load a provider at run time.").And.Contain("A provider's HTTP request goes only through `NotificationHttp.Send`:"), "D202 (3): small, no framework");
-            Assert.That(Architecture, Does.Contain("Notifications.Senders = [ email, ntfy, Pushover ]").And.Contain("`NotificationCounts`").And.Contain("NtfyPublisher.Publish → NotificationHttp.Send"));
-            Assert.That(Settings, Does.Contain("the providers are one ordered list, `Notifications.Senders` (email, then ntfy; since PR 3 then Pushover)").And.Contain("There is one time limit for all of it, from the connection to the answer's last byte,"));
-            Assert.That(Notifications.Senders.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy, NotificationProvider.Pushover }), "PR 3's is the third");
-            Assert.That(Notifications.Senders.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false, false }), "§HV's seventh invariant; Pushover by ntfy's rule (D203)");
+            Assert.That(Architecture, Does.Contain("Notifications.Senders = [ email, ntfy, Pushover, OpenClaw ]").And.Contain("`NotificationCounts`").And.Contain("NtfyPublisher.Publish → NotificationHttp.Send"));
+            Assert.That(Settings, Does.Contain("the providers are one ordered list, `Notifications.Senders` (email, then ntfy; since PR 3 then Pushover, and since `v0.7.2`'s PR 3 then OpenClaw, §56)").And.Contain("There is one time limit for all of it, from the connection to the answer's last byte,"));
+            Assert.That(Notifications.Senders.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy, NotificationProvider.Pushover, NotificationProvider.OpenClaw }), "PR 3's is the third, v0.7.2's the fourth");
+            Assert.That(Notifications.Senders.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false, false, false }), "§HV's seventh invariant; Pushover by ntfy's rule (D203)");
             Assert.That(NotificationHttp.MaxResponseBytes, Is.EqualTo(64 * 1024));
-            Assert.That(Read("CLAUDE.md"), Does.Contain("The providers are one ordered list, `Notifications.Senders` (email, ntfy, Pushover),").And.Not.Contain("D202"));
+            Assert.That(Read("CLAUDE.md"), Does.Contain("The providers are one ordered list, `Notifications.Senders` (email, ntfy, Pushover, OpenClaw),").And.Not.Contain("D202"));
             // (no version in the instructions; since §II ER-25's index line alone names v0.7.1's fragment, D210)
             Assert.That(Read("CLAUDE.md").Split('\n').Where(L => L.Contains("v0.7.1", StringComparison.Ordinal)), Is.EqualTo(new[] { V071CuratedNotesTests.Er25Line }));
         }
@@ -155,7 +155,7 @@ namespace CampertronUnitTests.function.Base
         public void NothingOfALaterPullRequest_IsInTheProduct()
         {
             Assert.That(Enum.GetNames<OutputType>(), Is.EqualTo(new[] { "Console", "Email", "HtmlFile", "UnitTest", "Ntfy", "Notifications" }));
-            Assert.That(Enum.GetNames<NotificationProvider>(), Is.EqualTo(new[] { "Email", "Ntfy", "Pushover" }));
+            Assert.That(Enum.GetNames<NotificationProvider>(), Is.EqualTo(new[] { "Email", "Ntfy", "Pushover", "OpenClaw" }), "OpenClaw is v0.7.2's PR 3's");
             Assert.That(new EmailConfig().Enabled, Is.False, "email's switch is off when nothing says so (D203)");
             Assert.That(Read("CampertronLibrary", "function", "Transfer", "TransferWording.cs"), Does.Contain("This settings package was made by a newer version of Campertron."));
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("CampertronLibrary", "function", "Transfer"), "*.cs", SearchOption.AllDirectories)
@@ -165,11 +165,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHVAndTD94_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;")
+            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on").And.Contain("`technical-debt.md` (TD-01 to TD-100;")
                 .And.Contain("\n| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; published; PR 1, its decisions and plan; PR 2, the shared infrastructure; PR 3, Pushover in the library; PR 4, the interfaces; PR 5, Export, Import and Beam; PR 6, the user documentation):"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IO in `validation/`").And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56."));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IP in `validation/`").And.Contain("A new record takes the next free label: §IQ, §IR and so on; D213; R9; TD-101; #69; ER-57; business rule §57."));
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("records §HU, §HV (").And.Contain("ER-55; business-rules-settings §53 to §55; TD-49, TD-94 |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IP or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IQ or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 88,316 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

@@ -366,7 +366,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Session.ApplyEditsToExternalVersion(true).Succeeded, Is.False);
             AssertUntouched(Before);
             Session.UseExternalVersion();
-            Assert.That((Session.State, Session.StateReason), Is.EqualTo((ConfigEditState.ReadOnly, (string?)ConfigValidation.PushoverNameTakenMessage)));
+            Assert.That((Session.State, Session.StateReason), Is.EqualTo((ConfigEditState.ReadOnly, (string?)ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName))));
             AssertUntouched(Before);
         }
 
@@ -391,7 +391,7 @@ namespace CampertronUnitTests.function.Base
         {
             Write(Pushover, SearchText);
             ConfigDiagnostic Nobody = Start().Single();
-            Assert.That(Nobody.Message, Does.Contain(ConfigValidation.NoProviderMessage).And.EndsWith(ConfigValidation.PushoverNameTakenMessage));
+            Assert.That(Nobody.Message, Does.Contain(ConfigValidation.NoProviderMessage).And.EndsWith(ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName)));
             Write(Ntfy, NtfyText);
             Assert.That(Start(), Is.Empty);
             Assert.That(Start(OutputType.Ntfy), Is.Empty);

@@ -354,7 +354,7 @@ namespace CampertronUnitTests.function.Forms
             Write(Ntfy, "enabled: true\nserver: https://ntfy.example.invalid\ntopic: pushoverNameTopic0123456789\n");
             SettingsViewModel All = Settings();
             PushoverSettingsViewModel F = All.Pushover;
-            Assert.That((F.NameIsTaken, F.IsEditable, F.CanSave, F.StateText), Is.EqualTo((true, false, false, ConfigValidation.PushoverNameTakenMessage)));
+            Assert.That((F.NameIsTaken, F.IsEditable, F.CanSave, F.StateText), Is.EqualTo((true, false, false, ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName))));
             Assert.That(F.FieldList.Any(S => S.IsEditable), Is.False);
             F.Enabled.IsChecked = true;
             F.AppToken.Plain.Text = Token;
@@ -364,7 +364,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Text(Pushover), Is.EqualTo(SearchText), "never written, renamed or deleted");
             Assert.That(Directory.GetFiles(Folder).Select(Path.GetFileName), Is.EquivalentTo(new[] { "General.yaml", "Ntfy.yaml", "Pushover.yaml" }));
             Assert.That(F.Test.UnavailableReason, Is.EqualTo("Pushover's settings can't be used while a search file has the name Pushover.yaml."));
-            Assert.That(All.General.ProviderLines.Single().Text, Is.EqualTo("Warning: " + ConfigValidation.PushoverNameTakenMessage));
+            Assert.That(All.General.ProviderLines.Single().Text, Is.EqualTo("Warning: " + ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName)));
 
             // ntfy alone carries Output Notifications, with the search that has the name as one to check
             All.General.OutputTo.Selected = All.General.OutputTo.Choices.Single(C => C.Value.Equals(OutputType.Notifications));

@@ -65,6 +65,11 @@ namespace CampertronLibrary.function.Base
         {
             return "Pushover notification sent: " + SearchName + " (" + ConsoleUi.Count(Openings, "opening", "openings") + ")";
         }
+        //accepted, not told: what OpenClaw's agent does with it is not known here
+        internal static string OpenClawSentText(string SearchName, int Openings)
+        {
+            return "OpenClaw accepted the notification: " + SearchName + " (" + ConsoleUi.Count(Openings, "opening", "openings") + ")";
+        }
         //sends one results email through the SMTP server of Email.yaml, or throws. Replaceable so tests can record the
         //messages and make a send fail without a network
         internal static Action<EmailConfig, MailMessage> SendResultsEmail { get; set; } = SendWithSmtp;

@@ -7,7 +7,7 @@ namespace CampertronLibrary.function.Base
     // top-level files matching "*.yaml" (no ".yml", no subfolder); CM2's backups and temporary files ("<name>.bak",
     // "<name>.<32 hex>.tmp") never match it. Since D67 Ntfy.yaml, and since D92 Web.yaml (the web UI's own settings), are
     // settings files too, never search files. Since v0.7.1's PR 3 Pushover.yaml is one as well, but for a file that is a
-    // search already (KindOf): until then the name was as free as any other.
+    // search already (KindOf): until then the name was as free as any other. Since v0.7.2's PR 3 OpenClaw.yaml likewise.
     internal static class ConfigFiles
     {
         internal const string GeneralFileName = "General.yaml";
@@ -18,6 +18,16 @@ namespace CampertronLibrary.function.Base
         internal const string WebFileName = "Web.yaml";
         //Pushover's settings (v0.7.1's PR 3, D202): never created by Campertron itself
         internal const string PushoverFileName = "Pushover.yaml";
+        //OpenClaw's settings (v0.7.2's PR 3, D211): never created by Campertron itself
+        internal const string OpenClawFileName = "OpenClaw.yaml";
+        //the settings files whose name was free for a search before a version gave it to a provider, with that provider's name
+        //and settings: one rule for all of them (KindOf, NameIsTaken)
+        private static readonly IReadOnlyDictionary<ConfigFileKind, (string FileName, string Provider, Type Settings)> LaterNames =
+            new Dictionary<ConfigFileKind, (string, string, Type)>
+            {
+                [ConfigFileKind.Pushover] = (PushoverFileName, "Pushover", typeof(PushoverConfig)),
+                [ConfigFileKind.OpenClaw] = (OpenClawFileName, "OpenClaw", typeof(OpenClawConfig))
+            };
         internal const string SearchPattern = "*.yaml";
 
         // by the name alone; for a file that exists, KindOf
@@ -44,26 +54,45 @@ namespace CampertronLibrary.function.Base
             {
                 return ConfigFileKind.Pushover;
             }
+            if (string.Equals(Name, OpenClawFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return ConfigFileKind.OpenClaw;
+            }
             return ConfigFileKind.Search;
         }
 
-        // What a file of the settings folder is: its name's kind, but for a Pushover.yaml that is a search. Campertron accepted
-        // a search under that name until v0.7.1, so such a file stays what it is (listed, edited, run and monitored as
-        // before), is never read, shown or written as Pushover's settings, and Pushover can't be set up until its user renames
-        // it (PushoverNameIsTaken). Nothing is renamed, moved or changed for it
-        internal static ConfigFileKind KindOf(string FilePath) =>
-            Classify(FilePath) == ConfigFileKind.Pushover && IsPushoverSearch(FilePath) ? ConfigFileKind.Search : Classify(FilePath);
+        // What a file of the settings folder is: its name's kind, but for a Pushover.yaml or OpenClaw.yaml that is a search.
+        // Campertron accepted a search under those names until v0.7.1 and v0.7.2, so such a file stays what it is (listed,
+        // edited, run and monitored as before), is never read, shown or written as that provider's settings, and the provider
+        // can't be set up until its user renames it (NameIsTaken). Nothing is renamed, moved or changed for it
+        internal static ConfigFileKind KindOf(string FilePath) => IsSearchOfALaterName(FilePath) ? ConfigFileKind.Search : Classify(FilePath);
 
-        // whether the settings folder's Pushover.yaml is a search (false without one)
-        internal static bool PushoverNameIsTaken(string ConfigPath) => IsPushoverSearch(Path.Join(ConfigPath, PushoverFileName));
+        // whether the settings folder's file of this provider's name is a search (false without one)
+        internal static bool NameIsTaken(string ConfigPath, string FileName) => IsSearchOfALaterName(Path.Join(ConfigPath, FileName));
+
+        // the sentences about the names a search has taken, in the providers' order; empty when none has
+        internal static List<string> TakenNames(string ConfigPath) =>
+            LaterNames.Values.Where(N => NameIsTaken(ConfigPath, N.FileName)).Select(N => NameTakenMessage(N.FileName)).ToList();
+
+        // a search in the place of a provider's settings, wherever that provider is to be set up or used
+        internal static string NameTakenMessage(string FileName)
+        {
+            (string Name, string Provider, _) = LaterNames[Classify(FileName)];
+            return Name + " in the settings folder is a search file, and " + Provider + "'s settings need that name. The search works as before; to use " + Provider
+                + ", rename the file first. Campertron does not change it.";
+        }
 
         // The content decides (IsSearchText). A file that can't be read counts as a search, as before: what loads the searches
         // then says what is wrong with it, loudly, instead of a search that is left out without a word. A missing file is none
-        private static bool IsPushoverSearch(string FilePath)
+        private static bool IsSearchOfALaterName(string FilePath)
         {
+            if (!LaterNames.ContainsKey(Classify(FilePath)))
+            {
+                return false;
+            }
             try
             {
-                return IsSearchText(Yaml.ReadSettingsText(FilePath, FileShare.ReadWrite | FileShare.Delete).Text);
+                return IsSearchText(Yaml.ReadSettingsText(FilePath, FileShare.ReadWrite | FileShare.Delete).Text, FilePath);
             }
             catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
             {
@@ -75,14 +104,14 @@ namespace CampertronLibrary.function.Base
             }
         }
 
-        // Whether a text under Pushover's name is a search: it has a top-level key of a search (none is one of Pushover's).
-        // Also found in a text that is no valid YAML further down; one that ends before any key of either is a search, as
-        // before. A text without a search's key (Pushover's settings, an empty file) is none
-        internal static bool IsSearchText(string Text)
+        // Whether a text under such a name (FileName) is a search: it has a top-level key of a search (none is one of the
+        // provider's). Also found in a text that is no valid YAML further down; one that ends before any key of either is a
+        // search, as before. A text without a search's key (the provider's settings, an empty file) is none
+        internal static bool IsSearchText(string Text, string FileName)
         {
             List<string> Keys = Yaml.TopLevelKeys(Text, out bool Whole);
             return Keys.Any(YamlDocument.ModelKeys(typeof(CampertronConfig)).ContainsKey)
-                || !Whole && !Keys.Any(YamlDocument.ModelKeys(typeof(PushoverConfig)).ContainsKey);
+                || !Whole && !Keys.Any(YamlDocument.ModelKeys(LaterNames[Classify(FileName)].Settings).ContainsKey);
         }
 
         // the search files of the settings folder, in the order Directory.GetFiles gives them (as before)
@@ -105,7 +134,7 @@ namespace CampertronLibrary.function.Base
     // file directly in the settings folder whose name ends in ".yaml" (added when it is left out; ".yml" is refused, as
     // the console reads only "*.yaml"), with a name part of letters, digits, spaces and - _ . ( ) only: no folder, no
     // path, no parent folder, no hidden file, nothing Windows refuses or treats specially (a reserved device name, a name
-    // ending in a dot or a space), and never General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml or Web.yaml in any case.
+    // ending in a dot or a space), and never General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Web.yaml in any case.
     // Messages are fixed text.
     internal static class SearchFileName
     {
@@ -170,7 +199,7 @@ namespace CampertronLibrary.function.Base
             string Candidate = Name + Extension;
             if (ConfigFiles.Classify(Candidate) != ConfigFileKind.Search)
             {
-                return "General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml and Web.yaml are Campertron's settings files, not search files; choose another name.";
+                return "General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml and Web.yaml are Campertron's settings files, not search files; choose another name.";
             }
             FileName = Candidate;
             return null;

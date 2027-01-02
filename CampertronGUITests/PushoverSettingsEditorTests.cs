@@ -273,12 +273,12 @@ namespace CampertronGUITests
             File.WriteAllText(Pushover, SearchText);
             var (Window, Settings, View, Editor) = Show();
             Assert.That(In<Border>(Editor, "PushoverForm").IsVisible, Is.False);
-            Assert.That(Editor.GetVisualDescendants().OfType<TextBlock>().Where(T => T.IsEffectivelyVisible).Select(T => T.Text), Does.Contain(ConfigValidation.PushoverNameTakenMessage));
+            Assert.That(Editor.GetVisualDescendants().OfType<TextBlock>().Where(T => T.IsEffectivelyVisible).Select(T => T.Text), Does.Contain(ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName)));
             Assert.That(In<Button>(Editor, "SaveButton").IsEffectivelyEnabled, Is.False);
             Assert.That(In<Button>(Editor, "PushoverTestButton").IsEffectivelyEnabled, Is.False);
             Settings.IsGeneralSelected = true;
             Dispatcher.UIThread.RunJobs();
-            Assert.That(In<ItemsControl>(View, "ProviderLinesList").GetVisualDescendants().OfType<TextBlock>().Select(T => T.Text), Does.Contain("Warning: " + ConfigValidation.PushoverNameTakenMessage));
+            Assert.That(In<ItemsControl>(View, "ProviderLinesList").GetVisualDescendants().OfType<TextBlock>().Select(T => T.Text), Does.Contain("Warning: " + ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName)));
             Close(Window);
             Assert.That(File.ReadAllText(Pushover), Is.EqualTo(SearchText));
             Assert.That(Files, Is.EqualTo(new[] { "General.yaml", "Pushover.yaml" }));

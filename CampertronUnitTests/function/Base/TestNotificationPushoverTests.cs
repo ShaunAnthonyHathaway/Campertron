@@ -117,7 +117,7 @@ namespace CampertronUnitTests.function.Base
             Refused("appToken: " + Token[1..] + "\nuserKey: " + User + "\n", "appToken must be 30 letters and digits", "Fix and save Pushover.yaml first.");
             Refused("appToken: " + Token + "\n", "the Pushover user key can't be used: there is none.");
             Refused("appTokenFile: '" + Path.Join(Folder, "absent") + "'\nappToken: " + Token + "\nuserKey: " + User + "\n", "the Pushover application token can't be used: the file that appTokenFile");
-            Refused("displayName: " + Token + "\ncampgroundID: '232445'\n", ConfigValidation.PushoverNameTakenMessage);
+            Refused("displayName: " + Token + "\ncampgroundID: '232445'\n", ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName));
         }
 
         [TestCase(400, "Pushover refused the application token, the user key or the message (HTTP 400).")]

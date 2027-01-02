@@ -18,6 +18,8 @@ namespace CampertronLibrary.function.Transfer
         SecretNotEncrypted,
         // a search from a Campertron that did not know Pushover's settings (v0.7.1's PR 5)
         SearchNamedPushover,
+        // the same for OpenClaw's (v0.7.2's PR 3)
+        SearchNamedOpenClaw,
         // one sentence for a wrong passphrase, a changed header, ciphertext or tag, and an encrypted header that is not
         // the format's: it never says which
         WrongPassphraseOrChanged,
@@ -115,6 +117,7 @@ namespace CampertronLibrary.function.Transfer
             TransferProblem.NameRefused => "This settings package holds a name Campertron does not accept for a settings or search file, so none of it can be read.",
             TransferProblem.SecretNotEncrypted => "This settings package holds a secret but is not encrypted, so none of it can be read.",
             TransferProblem.SearchNamedPushover => "This settings package holds a search file named Pushover.yaml, which is now the name of Pushover's settings, so none of it can be read. Rename that search file where the package was made, then export or send it again.",
+            TransferProblem.SearchNamedOpenClaw => "This settings package holds a search file named OpenClaw.yaml, which is now the name of OpenClaw's settings, so none of it can be read. Rename that search file where the package was made, then export or send it again.",
             TransferProblem.WrongPassphraseOrChanged => "The passphrase is wrong, or the package was changed or damaged.",
             TransferProblem.EncryptionUnavailable => "Encryption is not available on this computer, so Campertron can't make or read an encrypted settings package.",
             _ => throw new ArgumentException("Not a package's problem.", nameof(Problem))

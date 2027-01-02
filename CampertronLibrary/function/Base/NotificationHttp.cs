@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security.Authentication;
 
@@ -14,6 +16,8 @@ namespace CampertronLibrary.function.Base
         Timeout,
         Canceled,
         AnswerTooLong,
+        // the address is link-local, which this provider's handler never connects to (NewGuardedHandler)
+        LinkLocal,
         Unexpected
     }
 
@@ -48,6 +52,69 @@ namespace CampertronLibrary.function.Base
             UseCookies = false,
             ConnectTimeout = TimeSpan.FromSeconds(ConnectTimeoutSeconds)
         };
+
+        // The same for a provider whose user gives any address (v0.7.2's PR 3, OpenClaw): it never connects to a link-local one
+        // (169.254.0.0/16, fe80::/10), where a cloud computer's metadata service is. Judged by the addresses the name has when it
+        // connects, the ones it then connects to, so a name that changes meanwhile gains nothing; through a proxy, which
+        // resolves the name itself, by an address written as one. Other private addresses are the normal case at home
+        internal static HttpMessageHandler NewGuardedHandler(int ConnectTimeoutSeconds) => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(ConnectTimeoutSeconds),
+            ConnectCallback = ConnectGuarded
+        };
+
+        // the addresses of a host's name; replaceable so tests can give a name its addresses without DNS
+        internal static Func<string, CancellationToken, Task<IPAddress[]>> Resolve { get; set; } = (Host, Cancel) => Dns.GetHostAddressesAsync(Host, Cancel);
+
+        internal static bool IsLinkLocal(IPAddress Address)
+        {
+            IPAddress Plain = Address.IsIPv4MappedToIPv6 ? Address.MapToIPv4() : Address;
+            byte[] Bytes = Plain.GetAddressBytes();
+            return Plain.AddressFamily == AddressFamily.InterNetwork ? Bytes[0] == 169 && Bytes[1] == 254 : Plain.IsIPv6LinkLocal;
+        }
+
+        private static async ValueTask<Stream> ConnectGuarded(SocketsHttpConnectionContext Context, CancellationToken Cancel)
+        {
+            //the request's own host, when a proxy is what it connects to
+            if (Context.InitialRequestMessage.RequestUri is Uri Asked && IPAddress.TryParse(Asked.DnsSafeHost, out IPAddress? Written) && IsLinkLocal(Written))
+            {
+                throw new NotificationHttpException(NotificationHttpFailure.LinkLocal);
+            }
+            string Host = Context.DnsEndPoint.Host;
+            IPAddress[] Found = IPAddress.TryParse(Host, out IPAddress? Literal) ? new[] { Literal } : await Resolve(Host, Cancel).ConfigureAwait(false);
+            IPAddress[] Usable = Found.Where(A => !IsLinkLocal(A)).ToArray();
+            if (Usable.Length == 0)
+            {
+                throw new NotificationHttpException(Found.Length > 0 ? NotificationHttpFailure.LinkLocal : NotificationHttpFailure.Dns);
+            }
+            var Connection = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await Connection.ConnectAsync(Usable, Context.DnsEndPoint.Port, Cancel).ConfigureAwait(false);
+                return new NetworkStream(Connection, ownsSocket: true);
+            }
+            catch
+            {
+                Connection.Dispose();
+                throw;
+            }
+        }
+
+        // a POST of a JSON object as the providers send it, with the bearer token when there is one: never in the address
+        internal static HttpRequestMessage JsonPost(Uri Address, byte[] Json, string? BearerToken)
+        {
+            var Request = new HttpRequestMessage(HttpMethod.Post, Address) { Content = new ByteArrayContent(Json) };
+            Request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+            Request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            Request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Campertron", null));
+            if (BearerToken != null)
+            {
+                Request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", BearerToken);
+            }
+            return Request;
+        }
 
         // the answer's status and, for a 2xx, its body, or NotificationHttpException. The handler is disposed. TimeoutSeconds
         // and Cancel end it wherever it is, while the body is read too, and close its connection (TD-94). HttpClient.Timeout
@@ -97,6 +164,11 @@ namespace CampertronLibrary.function.Base
             }
             for (Exception? Inner = Error; Inner != null; Inner = Inner.InnerException)
             {
+                //the guarded connection's own refusal, which HttpClient wraps
+                if (Inner is NotificationHttpException Known)
+                {
+                    return Known;
+                }
                 if (Inner is AuthenticationException)
                 {
                     return new NotificationHttpException(NotificationHttpFailure.Tls);

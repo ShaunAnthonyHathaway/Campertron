@@ -207,7 +207,7 @@ namespace CampertronUnitTests.function.Interactive
         {
             Write(Pushover, SearchText);
             MenuTerminal Terminal = Run(Script(Into, OutToExit));
-            Assert.That(Terminal.Texts.Any(T => T.Contains(ConfigValidation.PushoverNameTakenMessage, StringComparison.Ordinal)), Is.True);
+            Assert.That(Terminal.Texts.Any(T => T.Contains(ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName), StringComparison.Ordinal)), Is.True);
             Assert.That(Terminal.Texts.Any(T => T.Contains("campgroundID", StringComparison.Ordinal) || T.Contains("232447", StringComparison.Ordinal)), Is.False);
             foreach (SettingField Field in new SettingsViewModel(Folder, () => Now).Pushover.FieldList)
             {

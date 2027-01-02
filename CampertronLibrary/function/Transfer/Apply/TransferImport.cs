@@ -299,7 +299,7 @@ namespace CampertronLibrary.function.Transfer.Apply
     //  - Pushover.yaml (format 2) never over a search of that name, nor beside one that differs in case only: refused, the
     //    search left as it is;
     //  - the outputTo gate: a change to Email, Ntfy or Notifications only when the monitoring start's own checks
-    //    (MonitoringStartErrors, MissingPushoverCredentials, MonitoringSearchErrors) pass on the candidate (ConfigCandidate),
+    //    (MonitoringStartErrors, MissingProviderSecrets, MonitoringSearchErrors) pass on the candidate (ConfigCandidate),
     //    else excluded and this computer's kept; never another outputTo chosen; nothing started;
     //  - each written text through the bounded loader and the validation an editor's Save applies, with the resulting outputTo;
     //  - the backup set's secret-free texts and the rolling backups' (D111, D112), refused when they can't be made.
@@ -491,7 +491,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             ReceiverFile Ntfy = ReadReceiver<NtfyConfig>(Folder, ConfigFiles.NtfyFileName);
             ReceiverFile Pushover = ReadReceiver<PushoverConfig>(Folder, ConfigFiles.PushoverFileName);
             // the user's own search under Pushover's name (ConfigFiles.KindOf): never read, written or replaced as its settings
-            bool PushoverIsSearch = Pushover.Read != null && ConfigFiles.IsSearchText(Pushover.Read.Text);
+            bool PushoverIsSearch = Pushover.Read != null && ConfigFiles.IsSearchText(Pushover.Read.Text, ConfigFiles.PushoverFileName);
             var EntryNames = Directory.EnumerateFileSystemEntries(Folder).Select(E => Path.GetFileName(E)).ToList();
             List<string> ReceiverSearches = ConfigFiles.SortedSearchFileNames(Folder);
             var Facts_ = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -735,7 +735,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             var Candidate = new ConfigCandidate(GateFiles);
             List<ConfigDiagnostic> Gate(OutputType Output) =>
                 ConfigValidation.MonitoringStartErrors(Folder, Output, Now, Candidate)
-                    .Concat(Output == OutputType.Notifications ? ConfigValidation.MissingPushoverCredentials(Folder, Now, Candidate) : new List<ConfigDiagnostic>())
+                    .Concat(Output == OutputType.Notifications ? ConfigValidation.MissingProviderSecrets(Folder, Now, Candidate) : new List<ConfigDiagnostic>())
                     .Concat(ConfigValidation.MonitoringSearchErrors(Folder, Output, null, Place, Candidate)).ToList();
             TransferOutputToDecision OutputDecision;
             OutputType? ResultOutput;

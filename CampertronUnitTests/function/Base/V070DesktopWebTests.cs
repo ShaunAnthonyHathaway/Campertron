@@ -168,7 +168,7 @@ namespace CampertronUnitTests.function.Base
         public void ER54_HasTheDesktopGuisHost_ItsCorrection_AndItsIndexLine_AndER06ER36ER52NameIt()
         {
             string Rules = Read("docs", "ai-context", "engineering-rules.md");
-            Assert.That(Rules, Does.Contain("ER-01 to ER-55 are permanent").And.Not.Contain("ER-56"));
+            Assert.That(Rules, Does.Contain("ER-01 to ER-56 are permanent").And.Not.Contain("ER-57"));
             string Er54 = Part(Rules, "ER-54 The hosted web UI", "### ");
             Assert.That(Er54, Does.Contain("a host that stops without being asked is Stopped, its fixed words its problem (corrected by §HI: until then this rule said Failed, which the code never did)").And.Not.Contain("says so and is Failed"));
             Assert.That(Er54, Does.Contain("\n  **The desktop GUI's host** (D197, `v0.7.0`'s PR C; business-rules-gui §52; record §HI). Only `DesktopWebHost` starts it")
@@ -298,15 +298,15 @@ namespace CampertronUnitTests.function.Base
                 .And.Contain("its evidence: records §HG to §HQ (PR B to PR F: D196 to D199)")
                 .And.Contain("; decisions D62, D76, D81, D83, D115, D144, D195 to D201")
                 .And.Contain("| GUI work | ER-06 to ER-10, ER-14, ER-19, ER-23, ER-35, ER-37, ER-42, ER-52 to ER-54 (the area's rules);").And.Contain("§52 (the web interface, D197);")
-                .And.Contain("New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IP, §IQ and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation;")
-                .And.Contain("engineering rules ER-56 (add its line").And.Contain("- A new business-rule section takes the next global number, §56,"));
+                .And.Contain("New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation;")
+                .And.Contain("engineering rules ER-57 (add its line").And.Contain("- A new business-rule section takes the next global number, §57,"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IO in `validation/`").And.Contain("`business-rules.md` §1 to §55; decisions D1 to D212 and")
-                .And.Contain("A new record takes the next free label: §IP, §IQ and so on; D213; R9; TD-101; #69; ER-56; business rule §56.")
+            Assert.That(History, Does.Contain("§BA to §IP in `validation/`").And.Contain("`business-rules.md` §1 to §56; decisions D1 to D212 and")
+                .And.Contain("A new record takes the next free label: §IQ, §IR and so on; D213; R9; TD-101; #69; ER-57; business rule §57.")
                 .And.Contain("| §HB to §HH | `validation/hb_v0.6.1.md` (§Validation record index) |").And.Contain("| §HI to §HP | `validation/hi_v0.7.0.md` (§Validation record index) |")
-                .And.Contain("| D1 to D212, R1 to R8 |").And.Contain("| ER-01 to ER-55 |")
+                .And.Contain("| D1 to D212, R1 to R8 |").And.Contain("| ER-01 to ER-56 |")
                 .And.Contain("so §HI (PR #258's completion, and `v0.7.0`'s PR C, the desktop GUI's web interface, D197, 2026-12-13) starts a new file, `validation/hi_v0.7.0.md`"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IP or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IQ or later"));
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
         }

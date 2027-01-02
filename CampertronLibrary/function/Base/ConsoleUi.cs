@@ -707,12 +707,13 @@ namespace CampertronLibrary.function.Base
             {
                 string Name = Path.GetFileName(FilePath);
                 //Email.yaml and Ntfy.yaml (D67) are told without inner messages: they can quote a value (a password, a topic).
-                //Pushover.yaml, as settings or as a search (ConfigFiles.KindOf), without the YAML reader's own words either
-                bool IsPushover = ConfigFiles.Classify(Name) == ConfigFileKind.Pushover;
-                bool IsEmail = ConfigFiles.Classify(Name) == ConfigFileKind.Email || ConfigFiles.Classify(Name) == ConfigFileKind.Ntfy || IsPushover;
+                //Pushover.yaml and OpenClaw.yaml, as settings or as a search (ConfigFiles.KindOf), without the YAML reader's own words
+                //either
+                bool IsPushover = ConfigFiles.Classify(Name) == ConfigFileKind.Pushover, IsOpenClaw = ConfigFiles.Classify(Name) == ConfigFileKind.OpenClaw;
+                bool IsEmail = ConfigFiles.Classify(Name) == ConfigFileKind.Email || ConfigFiles.Classify(Name) == ConfigFileKind.Ntfy || IsPushover || IsOpenClaw;
                 bool IsNtfy = ConfigFiles.Classify(Name) == ConfigFileKind.Ntfy;
                 bool IsGeneral = ConfigFiles.Classify(Name) == ConfigFileKind.General;
-                string Reason = IsPushover && Yaml != null ? "it is not valid YAML, or it has a key or a value Campertron does not know" : OneLine(Yaml != null ? Yaml.Message : Shown.Message);
+                string Reason = (IsPushover || IsOpenClaw) && Yaml != null ? "it is not valid YAML, or it has a key or a value Campertron does not know" : OneLine(Yaml != null ? Yaml.Message : Shown.Message);
                 if (!IsEmail && !ReferenceEquals(Innermost, Yaml ?? Shown))
                 {
                     string Inner = OneLine(Innermost.Message);
@@ -737,6 +738,7 @@ namespace CampertronLibrary.function.Base
                 //D71: deleting Email.yaml or Ntfy.yaml would lose its settings and secret-file paths (a new Email.yaml is empty),
                 //so only General.yaml, which holds no secret, is offered to be created again with the default settings
                 Lines.Add(IsPushover ? "Fix the file in a text editor. As Pushover's settings it holds enabled, appToken or appTokenFile, and userKey or userKeyFile; a search file under this name needs another name. To turn Pushover off, set enabled: false; don't delete the file, which would lose its settings."
+                    : IsOpenClaw ? "Fix the file in a text editor. As OpenClaw's settings it holds enabled, server, mode, agentId, hooksPath, timeoutSeconds, and tokenFile or token; a search file under this name needs another name. To turn OpenClaw off, set enabled: false; don't delete the file, which would lose its settings."
                     : IsNtfy && Missing ? "Create it in the settings folder with enabled: true, the server and the topic (see the README), or choose another outputTo."
                     : IsNtfy ? "Fix the file in a text editor or in the GUI (Settings > Campertron > Ntfy.yaml). To turn ntfy off, set enabled: false (with outputTo: Ntfy, choose another outputTo too); don't delete the file, which holds the server, the topic and tokenFile."
                     : IsEmail ? "Fix the file in a text editor or in the GUI (Settings > Campertron > Email.yaml). Don't delete it to start over: Campertron would create an empty one, without your email settings or smtpPasswordFile."
@@ -793,7 +795,7 @@ namespace CampertronLibrary.function.Base
         }
         // the same for a failure of the console's run with all its settings (CampertronConsole's Program.Main since D67): the
         // SMTP passwords the process knows, ntfy's token and topic (the topic acts as a password where the server has no
-        // access control) and Pushover's two credentials are removed from the report
+        // access control) Pushover's two credentials and OpenClaw's token are removed from the report
         public static int ReportFailure(Exception Failure, CampertronInternalConfig? Config)
         {
             RestoreTerminal();

@@ -54,7 +54,7 @@ namespace CampertronLibrary.function.Forms
         public bool IsNew => Session.IsNew;
 
         // a search file has the name (D203): nothing of it is shown or written here, and there is no setting to edit
-        public bool NameIsTaken => Session.State == ConfigEditState.ReadOnly && Session.StateReason == ConfigValidation.PushoverNameTakenMessage;
+        public bool NameIsTaken => Session.State == ConfigEditState.ReadOnly && Session.StateReason == ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName);
 
         // Settings > Campertron sets it to show General.yaml, where outputTo is chosen; this editor never changes outputTo
         internal Action? ShowGeneral { get; set; }

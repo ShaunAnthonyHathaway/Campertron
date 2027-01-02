@@ -52,7 +52,7 @@ namespace CampertronUnitTests.function.Transfer
             "CampertronLibrary.function.Base.NtfyToken::SelectedSource", "CampertronLibrary.function.Base.NtfyToken::IsValidToken",
             // v0.7.1's PR 5: Pushover's settings, told from a search of their name by the one reader of that; its credentials by their
             // source, text and form, never by a resolver (below), which could read a variable's value
-            "CampertronLibrary.function.Base.ConfigFiles::IsSearchText", "CampertronLibrary.function.Base.ConfigFiles::PushoverNameIsTaken", "CampertronLibrary.function.Base.Yaml::TopLevelKeys",
+            "CampertronLibrary.function.Base.ConfigFiles::IsSearchText", "CampertronLibrary.function.Base.ConfigFiles::NameIsTaken", "CampertronLibrary.function.Base.Yaml::TopLevelKeys",
             "CampertronLibrary.function.Base.PushoverCredentials::All", "CampertronLibrary.function.Base.PushoverCredentials::Key", "CampertronLibrary.function.Base.PushoverCredentials::FileKey",
             "CampertronLibrary.function.Base.PushoverCredentials::Variable", "CampertronLibrary.function.Base.PushoverCredentials::Words", "CampertronLibrary.function.Base.PushoverCredentials::Plain",
             "CampertronLibrary.function.Base.PushoverCredentials::FilePath", "CampertronLibrary.function.Base.PushoverCredentials::SelectedSource", "CampertronLibrary.function.Base.PushoverCredentials::IsValid",

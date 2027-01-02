@@ -348,6 +348,14 @@ Each feature's **Tests** entry points to `test-coverage.md` §Coverage by featur
 - **Not changed:** what `outputTo: Email` and `Ntfy` do, send, say and record; every existing file; the container, its ports and the Unraid template; dependencies.
 - **Tests:** `test-coverage.md` §Coverage by feature.
 
+## OpenClaw notifications (D211; the library's part, unreleased)
+- **Entry:** `OpenClawConfig`, `BearerTokenConfig` and `OpenClawMode` (`class/Base/Config.cs`), `BearerTokens` (`BearerToken.cs`), `OpenClawPublisher`, `OpenClawMessages` and `OpenClawEndpoint` (`OpenClawPublisher.cs`), `NotificationHttp.NewGuardedHandler` and `JsonPost`, `ConfigFiles.LaterNames`, `ConfigValidation.CheckOpenClaw`, `Yaml.OpenClawConfigGetConfig`, `TestNotification.SendOpenClaw`, the fourth entry of `Notifications.Senders` [V].
+- **Behavior:** business-rules-settings §56: with `outputTo: Notifications` and `enabled: true` in `OpenClaw.yaml` the unattended monitoring gives each search's new openings to an OpenClaw gateway, as an agent run or a wake event.
+- **User-visible changes (unreleased):** the file, its variable `CAMPERTRON_OPENCLAW_TOKEN`, OpenClaw's lines and failures, `OpenClaw.yaml` in the refusals that name the files, the name refused for a new search, and an export that names the file it can't carry.
+- **Not yet:** the forms and the test button (PR 5), Export, Import and Beam (PR 6), the guides and examples (PR 7); the generic webhook (PR 4).
+- **Not changed:** what email, ntfy and Pushover do and send; every existing file; formats 1 and 2 of a settings package; the container; dependencies.
+- **Tests:** `test-coverage.md` §Coverage by feature.
+
 ## The shared form layer (D91)
 - **Entry:** `CampertronLibrary/function/Forms` (namespace `CampertronLibrary.function.Forms`): `FormObject`, `FormHost`, `MessageSeverity`; the forms of Settings (`SettingsViewModel` and its three editors) and Searches (`SearchesViewModel`, `SearchFileViewModel`) with their fields, rows and filter selectors; `ResultsSearchList`, `ResultsWording`, `BlockHold`, `ProgressGate`, `ResultSearchViewModel` and the `ResultRow` types, `DataOperationGate`; `RefreshRules`, `RefreshWording`. The desktop GUI's host is `GuiHost.Avalonia` [V].
 - **Behavior:** business-rules-settings §30: the forms the desktop GUI shows are objects of the library, free of any UI toolkit, with their parsing, input errors, composed words, save rule and run rules, for the web UI too (D79). A form says when a property changed (`INotifyPropertyChanged`), keeps no static state that changes and is used by one thread at a time, which it reaches only through its host.

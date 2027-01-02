@@ -385,6 +385,7 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
             //can't be used stops the start, as D64's gate does: never a sign-in with another password. Then ntfy's access
             //token likewise (D67): tokenFile, else CAMPERTRON_NTFY_TOKEN, else none; never a publish without the token when
             //its source can't be used; then Pushover's two credentials (v0.7.1's PR 3)
+            //and OpenClaw's hook token (v0.7.2's)
             foreach (NotificationSender Sender in Notifications.Senders.Where(S => S.Enabled(Config)))
             {
                 if (Sender.SecretProblem(Config) is List<string> SecretProblem)

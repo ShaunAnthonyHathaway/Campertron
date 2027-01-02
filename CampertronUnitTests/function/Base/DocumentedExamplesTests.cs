@@ -109,7 +109,7 @@ namespace CampertronUnitTests.function.Base
                         ConfigFileKind.General => Yaml.LoadSettingsText<GeneralConfig>(Text),
                         ConfigFileKind.Email => Yaml.LoadSettingsText<EmailConfig>(Text),
                         ConfigFileKind.Ntfy => Yaml.LoadSettingsText<NtfyConfig>(Text),
-                        ConfigFileKind.Pushover when !ConfigFiles.IsSearchText(Text) => Yaml.LoadSettingsText<PushoverConfig>(Text),
+                        ConfigFileKind.Pushover when !ConfigFiles.IsSearchText(Text, "Pushover.yaml") => Yaml.LoadSettingsText<PushoverConfig>(Text),
                         ConfigFileKind Other => throw new AssertionException(Example + "/" + File_ + " is classified as " + Other),
                     };
                     Assert.That(Loaded, Is.Not.Null, Example + "/" + File_);

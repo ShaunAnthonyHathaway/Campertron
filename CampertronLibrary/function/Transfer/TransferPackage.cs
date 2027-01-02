@@ -133,6 +133,12 @@ namespace CampertronLibrary.function.Transfer
                     Failure = TransferWording.Package(TransferProblem.SearchNamedPushover);
                     return null;
                 }
+                // the same for OpenClaw.yaml, a name like any other until v0.7.1
+                if (!NameAccepted && Kind == TransferEntryKind.Search && string.Equals(Name, ConfigFiles.OpenClawFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    Failure = TransferWording.Package(TransferProblem.SearchNamedOpenClaw);
+                    return null;
+                }
                 if (!NameAccepted)
                 {
                     Failure = TransferWording.Package(TransferProblem.NameRefused);

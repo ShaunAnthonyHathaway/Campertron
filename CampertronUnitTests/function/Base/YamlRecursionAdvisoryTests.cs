@@ -60,7 +60,7 @@ namespace CampertronUnitTests.function.Base
             }
             Assert.That(() => YamlDocument.Analyze(Text), Throws.Nothing, "the editor reads it without throwing; the validation above refuses it");
             Assert.That(() => Yaml.TopLevelKeys(Text, out bool _), Throws.Nothing, "naming its top-level keys stays safe");
-            Assert.That(() => ConfigFiles.IsSearchText(Text), Throws.Nothing, "telling a search from settings stays safe");
+            Assert.That(() => ConfigFiles.IsSearchText(Text, "Pushover.yaml"), Throws.Nothing, "telling a search from settings stays safe");
         }
 
         [Test]

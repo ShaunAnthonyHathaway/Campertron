@@ -160,7 +160,7 @@ namespace CampertronLibrary.function.Forms
                 {
                     Out.Add(ProviderLine(Folder, ConfigFiles.EmailFileName, "email"));
                 }
-                Out.Add(ConfigFiles.PushoverNameIsTaken(Folder) ? new NoticeItem("Warning", ConfigValidation.PushoverNameTakenMessage)
+                Out.Add(ConfigFiles.NameIsTaken(Folder, ConfigFiles.PushoverFileName) ? new NoticeItem("Warning", ConfigFiles.NameTakenMessage(ConfigFiles.PushoverFileName))
                     : ProviderLine(Folder, ConfigFiles.PushoverFileName, "Pushover"));
                 return Out;
             }

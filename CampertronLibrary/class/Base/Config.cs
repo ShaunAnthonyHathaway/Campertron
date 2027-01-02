@@ -64,7 +64,8 @@ public enum OutputType
     //must enable ntfy. outputTo: Email keeps email and adds ntfy when Ntfy.yaml enables it
     Ntfy,
     //unattended monitoring that notifies with every provider whose own file has enabled: true (v0.7.1's PR 3, D202): email,
-    //ntfy and Pushover, in any combination; without one the start refuses. The two values above never use Pushover
+    //ntfy, Pushover and, since v0.7.2's PR 3, OpenClaw, in any combination; without one the start refuses. The two values above
+    //never use Pushover or OpenClaw
     Notifications
 }
 internal static class OutputTypes
@@ -163,6 +164,59 @@ public class PushoverConfig
     //never serialized, edited or shown
     internal CampertronLibrary.function.Base.PushoverCredentialResult? ResolvedAppToken { get; set; }
     internal CampertronLibrary.function.Base.PushoverCredentialResult? ResolvedUserKey { get; set; }
+}
+//A settings file whose provider sends a bearer token (v0.7.2's PR 3, D211): its token's two places in the file. The token comes
+//from the file tokenFile names, else its environment variable, else token (BearerTokens), and is never written into a message, a
+//diagnostic or a page
+public abstract class BearerTokenConfig
+{
+    //the absolute path of a file that holds the token; as smtpPasswordFile (D66), the setter records the key even when its value
+    //is empty: a configured source that can't be used is a problem, never a reason to use another one
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public string? TokenFile
+    {
+        get => _TokenFile;
+        set
+        {
+            _TokenFile = value;
+            TokenFileWritten = true;
+        }
+    }
+    private string? _TokenFile;
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public string? Token { get; set; }
+    internal bool TokenFileWritten { get; private set; }
+    //the token the monitoring's start resolved, kept for every send of these settings (BearerTokens.ResolveOnce); never
+    //serialized, edited or shown
+    internal CampertronLibrary.function.Base.BearerTokenResult? ResolvedToken { get; set; }
+    //whose token it is: the names its words and its variable have
+    internal abstract CampertronLibrary.function.Base.BearerTokenNames TokenNames { get; }
+}
+//which of OpenClaw's two hooks gets the notifications (D211)
+public enum OpenClawMode
+{
+    //an agent run of its own (<hooksPath>/agent)
+    Agent,
+    //a wake event for the agent's main session (<hooksPath>/wake)
+    Wake
+}
+//OpenClaw.yaml (v0.7.2's PR 3, D211, business-rules-settings §56): OpenClaw, the fourth notification provider, used only with
+//outputTo: Notifications and enabled: true. Never created by Campertron itself; without the file OpenClaw is off
+public class OpenClawConfig : BearerTokenConfig
+{
+    public bool Enabled { get; set; }
+    //the gateway's address: http or https, a host and an optional port
+    public string? Server { get; set; }
+    //OpenClaw's hooks.path
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public string? HooksPath { get; set; }
+    public OpenClawMode Mode { get; set; } = OpenClawMode.Agent;
+    //the OpenClaw agent that gets the notifications; without it OpenClaw's default agent
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public string? AgentId { get; set; }
+    public int TimeoutSeconds { get; set; } = 30;
+    internal string EffectiveHooksPath => HooksPath ?? CampertronLibrary.function.Base.OpenClawEndpoint.DefaultHooksPath;
+    internal override CampertronLibrary.function.Base.BearerTokenNames TokenNames => CampertronLibrary.function.Base.OpenClawPublisher.TokenNames;
 }
 public class CampertronConfig
 {
@@ -493,6 +547,8 @@ public class CampertronInternalConfig
     public NtfyConfig? NtfyConfig { get; set; }
     //Pushover.yaml, loaded only for outputTo: Notifications and only if the file exists and is not a search (D202)
     public PushoverConfig? PushoverConfig { get; set; }
+    //OpenClaw.yaml, as Pushover.yaml (v0.7.2's PR 3)
+    public OpenClawConfig? OpenClawConfig { get; set; }
     public bool ContainerMode { get; set; }
     public string? ConfigPath { get; set; }
     public string? CachePath { get; set; }
