@@ -134,7 +134,7 @@ namespace CampertronGUITests
             using var Log = new AvaloniaLogCapture();
             var (Window, Settings, View, Editor) = Show();
             Assert.That(In<Border>(View, "SettingsFilesCard").GetVisualDescendants().OfType<RadioButton>().Select(R => R.Content as string),
-                Is.EqualTo(new[] { "General.yaml", "Email.yaml", "Ntfy.yaml", "Pushover.yaml", "Web.yaml" }));
+                Is.EqualTo(new[] { "General.yaml", "Email.yaml", "Ntfy.yaml", "Pushover.yaml", "OpenClaw.yaml", "Web.yaml" }));
             Assert.That(In<RadioButton>(View, "PushoverFileButton").IsChecked, Is.True);
             Assert.That(Editor.IsEffectivelyVisible, Is.True);
             Assert.That(In<CheckBox>(Editor, "PushoverEnabledCheckBox").IsChecked, Is.False);
@@ -422,7 +422,7 @@ namespace CampertronGUITests
             for (int i = 0; i < 12; i++)
             {
                 var Focused = (Control)Window.FocusManager!.GetFocusedElement()!;
-                string Part = Focused.GetVisualAncestors().OfType<PushoverCredentialView>().FirstOrDefault()?.Name ?? "";
+                string Part = Focused.GetVisualAncestors().OfType<CredentialView>().FirstOrDefault()?.Name ?? "";
                 Visited.Add((Part + " " + Focused.Name).Trim());
                 Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                 Dispatcher.UIThread.RunJobs();

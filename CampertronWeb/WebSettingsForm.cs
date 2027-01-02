@@ -75,7 +75,7 @@ namespace CampertronWeb
                 switch (Field)
                 {
                     case TextSettingField Secret when Secret.IsSecret:
-                        //write-only (D82; Pushover's credentials, D204): an empty box keeps what is stored or was entered; text
+                        //write-only (D82; a provider's secrets, D204): an empty box keeps what is stored or was entered; text
                         //replaces it. It is never shown back
                         if (Posted.TryGetValue(SecretPrefix + Field.Key, out var NewSecret) && NewSecret.ToString() is string Entered && Entered.Length > 0)
                         {
@@ -262,8 +262,8 @@ namespace CampertronWeb
             }
             //a list's rows: "row-add.KEY", "row-remove.KEY.N", "row-up.KEY.N", "row-down.KEY.N"
             string[] Parts = (Action ?? string.Empty).Split('.');
-            //one of Pushover's credentials (D204): "remove-credential.KEY", "remove-credential-file.KEY"
-            if (Parts.Length == 2 && (Form as PushoverSettingsViewModel)?.CredentialOf(Parts[1]) is PushoverCredentialSettings Credential)
+            //one of a provider's secrets (D204; its hook token, D213): "remove-credential.KEY", "remove-credential-file.KEY"
+            if (Parts.Length == 2 && Form.CredentialOf(Parts[1]) is CredentialSettings Credential)
             {
                 switch (Parts[0])
                 {

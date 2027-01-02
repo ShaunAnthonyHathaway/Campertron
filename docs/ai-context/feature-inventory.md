@@ -348,11 +348,11 @@ Each feature's **Tests** entry points to `test-coverage.md` §Coverage by featur
 - **Not changed:** what `outputTo: Email` and `Ntfy` do, send, say and record; every existing file; the container, its ports and the Unraid template; dependencies.
 - **Tests:** `test-coverage.md` §Coverage by feature.
 
-## OpenClaw notifications (D211; the library's part, unreleased)
-- **Entry:** `OpenClawConfig`, `BearerTokenConfig` and `OpenClawMode` (`class/Base/Config.cs`), `BearerTokens` (`BearerToken.cs`), `OpenClawPublisher`, `OpenClawMessages` and `OpenClawEndpoint` (`OpenClawPublisher.cs`), `NotificationHttp.NewGuardedHandler` and `JsonPost`, `ConfigFiles.LaterNames`, `ConfigValidation.CheckOpenClaw`, `Yaml.OpenClawConfigGetConfig`, `TestNotification.SendOpenClaw`, the fourth entry of `Notifications.Senders` [V].
-- **Behavior:** business-rules-settings §56: with `outputTo: Notifications` and `enabled: true` in `OpenClaw.yaml` the unattended monitoring gives each search's new openings to an OpenClaw gateway, as an agent run or a wake event.
-- **User-visible changes (unreleased):** the file, its variable `CAMPERTRON_OPENCLAW_TOKEN`, OpenClaw's lines and failures, `OpenClaw.yaml` in the refusals that name the files, the name refused for a new search, and an export that names the file it can't carry.
-- **Not yet:** the forms and the test button (PR 5), Export, Import and Beam (PR 6), the guides and examples (PR 7); the generic webhook (PR 4).
+## OpenClaw notifications (D211, D213; unreleased)
+- **Entry:** `OpenClawConfig`, `BearerTokenConfig` and `OpenClawMode` (`class/Base/Config.cs`), `BearerTokens` (`BearerToken.cs`), `OpenClawPublisher`, `OpenClawMessages` and `OpenClawEndpoint` (`OpenClawPublisher.cs`), `NotificationHttp.NewGuardedHandler` and `JsonPost`, `ConfigFiles.LaterNames`, `ConfigValidation.CheckOpenClaw`, `Yaml.OpenClawConfigGetConfig`, `TestNotification.SendOpenClaw`, the fourth entry of `Notifications.Senders`; since PR 4 `OpenClawSettingsViewModel` on `ProviderSettingsViewModel<T>` (`Forms/`), the interactive console's Notifications > OpenClaw, `/settings/openclaw` and `OpenClawSettingsView` [V].
+- **Behavior:** business-rules-settings §56 and, in the interfaces, §57: with `outputTo: Notifications` and `enabled: true` in `OpenClaw.yaml` the unattended monitoring gives each search's new openings to an OpenClaw gateway, as an agent run or a wake event.
+- **User-visible changes (unreleased):** the file, its variable `CAMPERTRON_OPENCLAW_TOKEN`, OpenClaw's lines and failures, `OpenClaw.yaml` in the refusals that name the files, the name refused for a new search, an export that names the file it can't carry, and since PR 4 the file's form with its test in the three interfaces, its line in the General form, and OpenClaw in the sentences that name the providers.
+- **Not yet:** the generic webhook (PR 5), Export, Import and Beam (PR 6), the guides and examples (PR 7).
 - **Not changed:** what email, ntfy and Pushover do and send; every existing file; formats 1 and 2 of a settings package; the container; dependencies.
 - **Tests:** `test-coverage.md` §Coverage by feature.
 

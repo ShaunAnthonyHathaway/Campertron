@@ -96,7 +96,7 @@ namespace CampertronLibrary.function.Forms
         public RelayCommand AddTagCommand => Tags.AddCommand;
 
         // a new Ntfy.yaml: nothing is on disk yet (the session's IsNew)
-        public bool IsNew => Session.IsNew;
+        public override bool IsNew => Session.IsNew;
 
         // tokenFile is written in the file (also empty): it can be removed, so the monitoring uses CAMPERTRON_NTFY_TOKEN or
         // no token instead
@@ -108,7 +108,7 @@ namespace CampertronLibrary.function.Forms
         public RelayCommand ShowGeneralCommand { get; }
 
         // what ntfy does in the unattended monitoring for the outputTo the General editor shows and the form's enabled
-        public string ModeText
+        public override string ModeText
         {
             get
             {
@@ -134,7 +134,7 @@ namespace CampertronLibrary.function.Forms
         }
 
         // fixed text: where ntfy applies and when a change takes effect
-        public string ModeHelp => "Searches you run yourself (Results, and the classic console's Search) need no notification provider. The monitoring reads Ntfy.yaml once, when it starts: after you save, restart it or its container. This editor never changes Output; choose it in General.yaml.";
+        public override string ModeHelp => "Searches you run yourself (Results, and the classic console's Search) need no notification provider. The monitoring reads Ntfy.yaml once, when it starts: after you save, restart it or its container. This editor never changes Output; choose it in General.yaml.";
 
         // General.yaml's outputTo as the General editor shows it, and as General.yaml has it on disk (Saved). With Ntfy in
         // either, ntfy is required (D71), so a save here never leaves a Ntfy.yaml that the saved or the shown outputTo: Ntfy
@@ -158,16 +158,7 @@ namespace CampertronLibrary.function.Forms
             Server.Fill(Session.Value("server") as string ?? string.Empty);
             Topic.Fill(Session.Value("topic") as string ?? string.Empty);
             TokenFile.Fill(Session.Value(TokenFileKey) as string ?? string.Empty);
-            NtfyPriority? Current = Session.Value("priority") as NtfyPriority?;
-            List<SettingChoice> Choices = OfferedPriorities.ToList();
-            SettingChoice? Selected = Choices.FirstOrDefault(C => Current != null && C.Value.Equals(Current.Value));
-            if (Current != null && Selected == null)
-            {
-                // a number that is no ntfy priority: kept as the file has it until the user chooses one
-                Selected = new SettingChoice(Current.Value, "Not a valid choice (kept as the file has it)");
-                Choices.Add(Selected);
-            }
-            Priority.Fill(Choices, Selected);
+            FillChoice(Priority, OfferedPriorities, Session.Value("priority"));
             FillList(Tags);
             TimeoutSeconds.Fill(Session.Value("timeoutSeconds") is int Seconds ? Seconds.ToString(CultureInfo.InvariantCulture) : string.Empty);
             this.RaisePropertyChanged(nameof(ModeText));
@@ -230,19 +221,7 @@ namespace CampertronLibrary.function.Forms
                     }
                     return;
                 case "timeoutSeconds":
-                    // the supported range is enforced here too (D69): the validation alone reports it only as a warning
-                    // while ntfy is off, and the GUI never writes a timeout the monitoring would refuse once it is on
-                    if (int.TryParse(TimeoutSeconds.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int Seconds)
-                        && Seconds >= NtfyEndpoint.MinTimeoutSeconds && Seconds <= NtfyEndpoint.MaxTimeoutSeconds)
-                    {
-                        TimeoutSeconds.InputError = null;
-                        Session.Set("timeoutSeconds", Seconds);
-                    }
-                    else
-                    {
-                        TimeoutSeconds.InputError = $"Enter a whole number of seconds from {NtfyEndpoint.MinTimeoutSeconds} to {NtfyEndpoint.MaxTimeoutSeconds}, such as 30.";
-                        Session.Revert("timeoutSeconds");
-                    }
+                    ApplySeconds(TimeoutSeconds, NtfyEndpoint.MinTimeoutSeconds, NtfyEndpoint.MaxTimeoutSeconds);
                     return;
             }
             if (Field is not TextSettingField Text)

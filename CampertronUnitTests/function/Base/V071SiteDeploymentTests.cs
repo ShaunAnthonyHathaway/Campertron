@@ -306,10 +306,10 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheCore_NameRecordIM_AndTheMovedBlocksAreVerified()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IP in `validation/`").And.Contain("A new record takes the next free label: §IQ, §IR and so on; D213; R9; TD-101; #69; ER-57; business rule §57."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IQ or later"));
-            Assert.That(Context("decisions.md"), Does.Not.Contain("| D213 |"), "§IM took no decision; D211 and D212 are §IN's");
+            Assert.That(Context("README.md"), Does.Contain("decisions D214, technical debt TD-101, open questions #69, validation records §IR, §IS and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IQ in `validation/`").And.Contain("A new record takes the next free label: §IR, §IS and so on; D214; R9; TD-101; #69; ER-57; business rule §58."));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IR or later"));
+            Assert.That(Context("decisions.md"), Does.Not.Contain("| D214 |"), "§IM took no decision; D211 and D212 are §IN's");
             Assert.That(Context("open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-101 |"), "no new item");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IM"), "the instructions gain nothing from this record");

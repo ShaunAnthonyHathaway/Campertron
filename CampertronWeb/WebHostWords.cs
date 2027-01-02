@@ -85,7 +85,7 @@ namespace CampertronWeb
                 + "This web UI can't restart Campertron: after a successful refresh, close Campertron and open it again so that every page uses the new data.",
             RefreshRestartNote = "Close Campertron and open it again so that every page uses the new data: until then the searches and results pages "
                 + "may still list the campgrounds they read before. This web UI can't restart Campertron.",
-            MonitoringIntro = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email, ntfy or Pushover, as Output in General.yaml says. "
+            MonitoringIntro = "The monitoring checks the Enabled (autoRun) searches every minute and notifies you of new openings by email, ntfy, Pushover or OpenClaw, as Output in General.yaml says. "
                 + "It notifies an opening once, and again only after a check has seen it unavailable. It is Campertron's own, the one its window's Monitoring tab shows, not this web UI's "
                 + "or a browser's: it goes on when you sign out, close the page or stop the web interface, until it is stopped, an unexpected problem ends it or you close Campertron. "
                 + "A notification that can't be sent does not stop it: it is tried again. "

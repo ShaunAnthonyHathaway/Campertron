@@ -56,7 +56,8 @@ namespace CampertronLibrary.function.Interactive.Settings
     // process with nothing written). General.yaml's and Web.yaml's forms post nothing from another thread either.
     //
     // Since v0.7.1's PR 4 (D204) Pushover.yaml's form too (Notifications): its two credentials are write-only, typed without
-    // being shown and said only as stored or not, each with the form's own removal.
+    // being shown and said only as stored or not, each with the form's own removal. Since
+    // v0.7.2 (D213) OpenClaw.yaml's, by the same members every provider's form has (SettingsFileViewModel).
     //
     // Since phase 8 (D124) a search file's form is hosted here too: InteractiveSearchForm (the Searches namespace) adds what
     // only a search's form has (its campground picker, its days of the week, its filters, Save As, its look at the folder)
@@ -114,7 +115,6 @@ namespace CampertronLibrary.function.Interactive.Settings
         private NtfySettingsViewModel? Ntfy => Form as NtfySettingsViewModel;
         private GeneralSettingsViewModel? General => Form as GeneralSettingsViewModel;
         private WebSettingsViewModel? Web => Form as WebSettingsViewModel;
-        private PushoverSettingsViewModel? Pushover => Form as PushoverSettingsViewModel;
         private TestNotificationForm? Test => Form.TestForm;
 
         // The form until the user leaves it or the input ends. BackLabel: the choice that leaves it for its menu. Clock: the
@@ -186,18 +186,13 @@ namespace CampertronLibrary.function.Interactive.Settings
         private protected virtual void ShowIntroduction()
         {
             Prompts.Heading(Form.Title + " (" + Form.FileName + ")");
-            if (Ntfy != null)
+            if (Form.ModeHelp is string Applies)
             {
-                SayLines(Ntfy.ModeHelp);
+                Prompts.Say(Applies);
             }
-            if (Pushover != null)
+            foreach (CredentialSettings Each in Form.Credentials)
             {
-                Prompts.Say(Pushover.ModeHelp);
-                foreach (PushoverCredential Each in PushoverCredentials.All)
-                {
-                    Prompts.Say(SecretVariableWording.Line(SecretVariableWording.PushoverLabel(Each, SecretVariableWording.Console), PushoverCredentials.VariableIsSet(Each))
-                        + ". " + SecretVariableWording.PushoverNote(Each));
-                }
+                Prompts.Say(SecretVariableWording.Line(SecretVariableWording.CredentialLabel(Each, SecretVariableWording.Console), Each.VariableIsSet) + ". " + SecretVariableWording.CredentialNote(Each));
             }
             if (Email != null)
             {
@@ -226,13 +221,9 @@ namespace CampertronLibrary.function.Interactive.Settings
             {
                 Prompts.Say(Email.OutputExplanation);
             }
-            if (Ntfy != null)
+            if (Form.ModeText is string Does)
             {
-                Prompts.Say(Ntfy.ModeText);
-            }
-            if (Pushover != null)
-            {
-                Prompts.Say(Pushover.ModeText);
+                Prompts.Say(Does);
             }
             if (Form.HasStateText)
             {
@@ -281,8 +272,8 @@ namespace CampertronLibrary.function.Interactive.Settings
         // the fields, each with its value and its messages (a search form groups its days and its filters)
         private protected virtual void ShowFields()
         {
-            //a search file under Pushover.yaml's name has no setting to show: the form's state says why
-            if (!Form.IsMissing && Pushover?.NameIsTaken != true)
+            //a search file under a provider's name has no setting to show: the form's state says why
+            if (!Form.IsMissing && !Form.NameIsTaken)
             {
                 foreach (SettingField Field in Form.FieldList.Where(HostShows))
                 {
@@ -340,14 +331,14 @@ namespace CampertronLibrary.function.Interactive.Settings
             }
         }
 
-        // a field's value as the console shows it: the form's own words for the plain-text password and Pushover's credentials
+        // a field's value as the console shows it: the form's own words for the plain-text password and a provider's secrets
         // (never the value, D82, D204), the topic only on request, a file's value with its control characters replaced
         private protected string ValueOf(SettingField Field)
         {
             switch (Field)
             {
                 case TextSettingField Secret when Secret.IsSecret:
-                    return Email?.PasswordState ?? Pushover?.CredentialOf(Field.Key)?.State ?? W.Empty;
+                    return Email?.PasswordState ?? Form.CredentialOf(Field.Key)?.State ?? W.Empty;
                 case TextSettingField Topic when Ntfy != null && Field.Key == TopicKey:
                     return Topic.Text.Length == 0 ? W.Empty : W.TopicHidden;
                 case TextSettingField Text:
@@ -504,7 +495,7 @@ namespace CampertronLibrary.function.Interactive.Settings
             {
                 Choices.Add(new Choice(W.RemoveTokenFile, () => Command(Ntfy.RemoveTokenFileCommand)));
             }
-            if (Pushover?.CredentialOf(Field.Key) is PushoverCredentialSettings Own)
+            if (Form.CredentialOf(Field.Key) is CredentialSettings Own)
             {
                 if (ReferenceEquals(Field, Own.File) && Own.CanRemoveFile)
                 {
@@ -582,9 +573,9 @@ namespace CampertronLibrary.function.Interactive.Settings
             {
                 SayLines(Email.PasswordSources);
             }
-            if (Pushover != null)
+            if (Form.CredentialOf(Field.Key) != null)
             {
-                SayLines(Pushover.Sources);
+                SayLines(Form.Sources!);
             }
             Prompts.Say(W.Now(Ntfy != null && Field.Key == TopicKey && Field.Text.Length > 0 ? W.TopicHidden : Shown(Field.Text)));
             Prompts.Say(W.TextHow);
@@ -597,15 +588,15 @@ namespace CampertronLibrary.function.Interactive.Settings
             return Step.Stay;
         }
 
-        // the plain-text password, or one of Pushover's credentials: typed without being shown and never written back
+        // the plain-text password, or one of a provider's secrets: typed without being shown and never written back
         // (InteractivePrompts.Secret); the form gets it as if it were typed into its box, and says only what Save will do with
-        // it (PasswordState, PushoverCredentialSettings.State)
+        // it (PasswordState, CredentialSettings.State)
         private Step EditSecret(TextSettingField Field)
         {
-            PushoverCredentialSettings? Own = Pushover?.CredentialOf(Field.Key);
+            CredentialSettings? Own = Form.CredentialOf(Field.Key);
             if (Own != null)
             {
-                SayLines(Pushover!.Sources);
+                SayLines(Form.Sources!);
                 Prompts.Say(Own.State);
             }
             if (Email != null)

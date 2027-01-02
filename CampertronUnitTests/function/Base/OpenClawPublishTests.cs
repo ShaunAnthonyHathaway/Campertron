@@ -354,11 +354,13 @@ namespace CampertronUnitTests.function.Base
         private static OpenClawMessage Wake(ConsoleConfigItem Found) => OpenClawMessages.Build(Found, OpenClawMode.Wake, "id")!;
 
         [Test]
-        public void TheAgentsText_IsTheRequest_ThenWhatTheOtherNotificationsSay()
+        public void TheAgentsText_IsTheRequest_ThenWhatTheOtherNotificationsSay_ThenEachCampsitesPage()
         {
             ConsoleConfigItem Found = Search("Trip", 3, 2);
             NtfyMessage Ntfy = NtfyMessages.Build(Found)!;
-            Assert.That(Agent(Found), Is.EqualTo(new OpenClawMessage("Campertron found new campsite openings. Tell your user about them.\n\n" + Ntfy.Title + "\n\n" + Ntfy.Body + "\n\n" + Ntfy.Click, "id", 6)));
+            Assert.That(Agent(Found), Is.EqualTo(new OpenClawMessage("Campertron found new campsite openings. Tell your user about them, with the links to book.\n\n" + Ntfy.Title + "\n\n" + Ntfy.Body
+                + "\n\nBook on recreation.gov:\nSite 0: https://www.recreation.gov/camping/campsites/1000\nSite 1: https://www.recreation.gov/camping/campsites/1001", "id", 6)));
+            Assert.That(Ntfy.Click, Is.EqualTo("https://www.recreation.gov/camping/campgrounds/232445"), "ntfy's one link stays the campground's");
             foreach (OpenClawMode Mode in Enum.GetValues<OpenClawMode>())
             {
                 Assert.That(OpenClawMessages.Build(Search("Trip", 0, 0), Mode, "id"), Is.Null, "nothing without an opening");
@@ -366,16 +368,19 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void ALongText_StaysInItsLimit_AndKeepsThePage()
+        public void ALongText_StaysInItsLimit_WithTheFirstCampsitesLinks_AndTheCampgroundsPageForTheRest()
         {
             foreach (string Name in new[] { "Trip", string.Concat(Enumerable.Repeat("🏕", 300)), new string('é', 5000) })
             {
                 ConsoleConfigItem Found = Search(Name, 31, 40, Name, Name);
                 OpenClawMessage Long = Agent(Found);
-                Assert.That(Encoding.UTF8.GetByteCount(Long.Text), Is.LessThanOrEqualTo(3800).And.GreaterThan(3000));
-                Assert.That(Long.Text, Does.EndWith("\n\nhttps://www.recreation.gov/camping/campgrounds/232445"));
+                string[] Parts = Long.Text.Split("\n\nBook on recreation.gov:\n");
+                Assert.That(Encoding.UTF8.GetByteCount(Parts[0]), Is.LessThanOrEqualTo(3800).And.GreaterThan(3000));
+                Assert.That(Encoding.UTF8.GetByteCount(Parts[1]), Is.LessThan(12_000), "OpenClaw takes 256 KiB");
+                Assert.That(System.Text.RegularExpressions.Regex.Count(Parts[1], @"(?m): https://www\.recreation\.gov/camping/campsites/\d+$"), Is.EqualTo(20));
+                Assert.That(Parts[1], Does.EndWith("\n…and 20 more sites, on the campground's page: https://www.recreation.gov/camping/campgrounds/232445"));
                 Assert.That(Long.Openings, Is.EqualTo(31 * 40));
-                Assert.That(Wake(Found).Text, Has.Length.LessThanOrEqualTo(1024).And.EndsWith(" https://www.recreation.gov/camping/campgrounds/232445"));
+                Assert.That(Wake(Found).Text, Has.Length.LessThanOrEqualTo(1024).And.EndsWith("/campsites/1012 All sites: https://www.recreation.gov/camping/campgrounds/232445"));
                 Assert.That(Long.Text + Wake(Found).Text, Does.Not.Contain("�"), "no character cut in two");
             }
         }
@@ -384,11 +389,26 @@ namespace CampertronUnitTests.function.Base
         public void TheWakeText_HasNoNameFromRecreationGov()
         {
             ConsoleConfigItem Found = Search("My \"trip\"", 2, 3, "cnryCampground", "cnrySite");
-            Assert.That(Wake(Found).Text, Is.EqualTo("Campertron found new campsite openings. Tell your user about them. Search \"My 'trip'\", campground 232445: "
-                + "6 openings at 3 sites on 2 dates: Fri 2027-01-01, Sat 2027-01-02. https://www.recreation.gov/camping/campgrounds/232445"));
+            Assert.That(Wake(Found).Text, Is.EqualTo("Campertron found new campsite openings. Tell your user about them, with the links to book. Search \"My 'trip'\", campground 232445: "
+                + "6 openings at 3 sites on 2 dates: Fri 2027-01-01, Sat 2027-01-02. Book: https://www.recreation.gov/camping/campsites/1000 https://www.recreation.gov/camping/campsites/1001 https://www.recreation.gov/camping/campsites/1002"));
             Assert.That(Wake(Search("One", 1, 1, "cnry", "cnry")).Text, Does.Contain("1 opening at 1 site on 1 date: Fri 2027-01-01."));
             Assert.That(Wake(Search("", 1, 1, "cnry", "cnry")).Text, Does.Contain("Search \"Search 1\"").And.Not.Contain("cnry"), "a search without a name neither");
-            Assert.That(Wake(Search("No number", 1, 1, "cnry", "cnry", "x1")).Text, Does.EndWith("on 1 date: Fri 2027-01-01.").And.Not.Contain("x1"), "an ID that is none is not sent");
+            Assert.That(Wake(Search("No number", 1, 1, "cnry", "cnry", "x1")).Text, Does.EndWith("on 1 date: Fri 2027-01-01. Book: https://www.recreation.gov/camping/campsites/1000").And.Not.Contain("x1"), "an ID that is none is not sent");
+        }
+
+        // each campsite once, the earliest opening's first; an ID that is no number makes no link, and its site is not forgotten
+        [Test]
+        public void TheLinks_AreEachCampsitesOwn_TheEarliestFirst_AndAnIdThatIsNoneMakesNone()
+        {
+            var First = new DateTime(2027, 1, 1);
+            ConsoleConfigItem Of(params AvailabilityData[] Hits) => OutputStreams.Search("Trip", OutputStreams.Header("Trip", CampgroundId: "232445"), OutputStreams.Month(First, Hits));
+            ConsoleConfigItem Found = Of(OutputStreams.Hit("1", "B", First.AddDays(1)), OutputStreams.Hit("2", "A", First.AddDays(2)), OutputStreams.Hit("2", "A", First), OutputStreams.Hit("3/../x", "C\nD", First));
+            Assert.That(Agent(Found).Text, Does.EndWith("\n\nBook on recreation.gov:\nA: https://www.recreation.gov/camping/campsites/2\nB: https://www.recreation.gov/camping/campsites/1"
+                + "\n…and 1 more site, on the campground's page: https://www.recreation.gov/camping/campgrounds/232445"));
+            Assert.That(Wake(Found).Text, Does.EndWith(". Book: https://www.recreation.gov/camping/campsites/2 https://www.recreation.gov/camping/campsites/1 All sites: https://www.recreation.gov/camping/campgrounds/232445"));
+            ConsoleConfigItem None = Of(OutputStreams.Hit("x", "C\nD", First));
+            Assert.That(Agent(None).Text, Does.EndWith("\n\nBook on recreation.gov:\n1 site, on the campground's page: https://www.recreation.gov/camping/campgrounds/232445"));
+            Assert.That(Wake(None).Text, Does.EndWith(". Book: https://www.recreation.gov/camping/campgrounds/232445"));
         }
 
         [Test]
@@ -396,7 +416,7 @@ namespace CampertronUnitTests.function.Base
         {
             string Text = Wake(Search("Trip", 120, 1)).Text;
             Assert.That(Text, Has.Length.LessThanOrEqualTo(1024).And.Length.GreaterThan(980));
-            System.Text.RegularExpressions.Match More = System.Text.RegularExpressions.Regex.Match(Text, " and ([0-9]+) more dates\\. https");
+            System.Text.RegularExpressions.Match More = System.Text.RegularExpressions.Regex.Match(Text, " and ([0-9]+) more dates\\. Book: https");
             Assert.That(More.Success, Is.True, Text);
             Assert.That(System.Text.RegularExpressions.Regex.Count(Text, "2027-"), Is.EqualTo(120 - int.Parse(More.Groups[1].Value)));
         }

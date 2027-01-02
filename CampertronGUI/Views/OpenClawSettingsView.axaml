@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:forms="clr-namespace:CampertronLibrary.function.Forms;assembly=CampertronLibrary"
+             xmlns:views="using:Campertron.Views"
+             xmlns:app="using:Campertron"
+             x:CompileBindings="True"
+             x:DataType="forms:OpenClawSettingsViewModel"
+             x:Class="Campertron.Views.OpenClawSettingsView">
+	<!--
+	  OpenClaw.yaml (v0.7.2, D211, D213), in the manner of Pushover.yaml's editor: whether OpenClaw is on, its gateway, which
+	  hook gets the notifications, its hook token (CredentialView) and the optional settings. A missing file is a new one: nothing is
+	  written until a change is saved. A search file under this name is never edited here: the status says why, and no setting
+	  is shown. Nothing here connects or sends, but the test notification the user asks for (D86, D88), and nothing changes
+	  outputTo (General.yaml's).
+	-->
+	<StackPanel Spacing="12">
+		<StackPanel Spacing="2">
+			<TextBlock Classes="title" Text="{Binding Title}" AutomationProperties.HeadingLevel="1" />
+			<SelectableTextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding FilePath}" IsTabStop="False" />
+			<TextBlock Name="OpenClawModeText" Classes="body" Text="{Binding ModeText}" AutomationProperties.LiveSetting="Polite" />
+			<TextBlock Name="OpenClawModeHelp" Classes="secondary body" Text="{Binding ModeHelp}" />
+			<Button Name="ShowGeneralButton" Content="Choose Output in General.yaml" Command="{Binding ShowGeneralCommand}" HorizontalAlignment="Left" Margin="0,6,0,0"
+			        ToolTip.Tip="Show General.yaml, where Output is chosen (this editor never changes it)" />
+		</StackPanel>
+		<views:SettingsFileStatusView Name="OpenClawFileStatus" />
+		<Border Name="OpenClawForm" Classes="card" IsVisible="{Binding !NameIsTaken}">
+			<StackPanel Spacing="16">
+				<StackPanel Spacing="4">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<CheckBox Name="OpenClawEnabledCheckBox" Content="{Binding Enabled.Label}" IsChecked="{Binding Enabled.IsChecked}"
+						          IsEnabled="{Binding Enabled.IsEditable}" AutomationProperties.Name="{Binding Enabled.AccessibleName}"
+						          AutomationProperties.HelpText="{Binding Enabled.HelpText}" />
+						<TextBlock Classes="secondary" VerticalAlignment="Center" Text="Changed" IsVisible="{Binding Enabled.IsChanged}" />
+					</StackPanel>
+					<views:SeverityBlock IsError="{Binding Enabled.IsError}">
+						<TextBlock Classes="body" Text="{Binding Enabled.MessageText}" IsVisible="{Binding Enabled.HasMessage}" />
+					</views:SeverityBlock>
+					<TextBlock Classes="secondary body" Text="{Binding Enabled.LockReason}" IsVisible="{Binding Enabled.HasLockReason}" />
+					<TextBlock Classes="secondary body" Text="{Binding Enabled.Hint}" />
+				</StackPanel>
+
+				<StackPanel Spacing="4">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<Label Classes="fieldLabel" Content="{Binding Server.Label}" Target="{Binding #OpenClawServerBox}" />
+						<TextBlock Classes="secondary" Text="Changed" IsVisible="{Binding Server.IsChanged}" />
+					</StackPanel>
+					<TextBox Name="OpenClawServerBox" Text="{Binding Server.Text}" IsEnabled="{Binding Server.IsEditable}" PlaceholderText="for example http://127.0.0.1:18789"
+					         AutomationProperties.Name="{Binding Server.AccessibleName}" AutomationProperties.HelpText="{Binding Server.HelpText}" />
+					<views:SeverityBlock IsError="{Binding Server.IsError}">
+						<TextBlock Name="OpenClawServerMessage" Classes="body" Text="{Binding Server.MessageText}" IsVisible="{Binding Server.HasMessage}" />
+					</views:SeverityBlock>
+					<TextBlock Classes="secondary body" Text="{Binding Server.LockReason}" IsVisible="{Binding Server.HasLockReason}" />
+					<TextBlock Classes="secondary body" Text="{Binding Server.Hint}" />
+				</StackPanel>
+
+				<StackPanel Spacing="4">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<Label Classes="fieldLabel" Content="{Binding Mode.Label}" Target="{Binding #OpenClawModeComboBox}" />
+						<TextBlock Classes="secondary" Text="Changed" IsVisible="{Binding Mode.IsChanged}" />
+					</StackPanel>
+					<ComboBox Name="OpenClawModeComboBox" HorizontalAlignment="Stretch" ItemsSource="{Binding Mode.Choices}" SelectedItem="{Binding Mode.Selected}"
+					          IsEnabled="{Binding Mode.IsEditable}" AutomationProperties.Name="{Binding Mode.AccessibleName}"
+					          AutomationProperties.HelpText="{Binding Mode.HelpText}" />
+					<views:SeverityBlock IsError="{Binding Mode.IsError}">
+						<TextBlock Name="OpenClawModeMessage" Classes="body" Text="{Binding Mode.MessageText}" IsVisible="{Binding Mode.HasMessage}" />
+					</views:SeverityBlock>
+					<TextBlock Classes="secondary body" Text="{Binding Mode.LockReason}" IsVisible="{Binding Mode.HasLockReason}" />
+					<TextBlock Classes="secondary body" Text="{Binding Mode.Hint}" />
+				</StackPanel>
+
+				<StackPanel Name="OpenClawSourcesPanel" Spacing="4">
+					<TextBlock Classes="fieldLabel" Text="{Binding SourcesHeading}" AutomationProperties.HeadingLevel="2" />
+					<TextBlock Name="OpenClawSourcesText" Classes="secondary body" Text="{Binding Sources}" />
+					<!-- D182 (PS-04): whether the variable is set where the desktop GUI runs, yes or no only, never its value -->
+					<TextBlock Name="HookTokenVariableText" Classes="body" Text="{Binding HookToken, Converter={x:Static app:DesktopSecretVariables.State}}" />
+					<TextBlock Classes="secondary body" Text="{Binding HookToken, Converter={x:Static app:DesktopSecretVariables.Note}}" />
+				</StackPanel>
+
+				<views:CredentialView Name="HookTokenEditor" DataContext="{Binding HookToken}" />
+
+				<StackPanel Spacing="4">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<Label Classes="fieldLabel" Content="{Binding AgentId.Label}" Target="{Binding #OpenClawAgentBox}" />
+						<TextBlock Classes="secondary" Text="Changed" IsVisible="{Binding AgentId.IsChanged}" />
+					</StackPanel>
+					<TextBox Name="OpenClawAgentBox" Text="{Binding AgentId.Text}" IsEnabled="{Binding AgentId.IsEditable}" PlaceholderText="optional: the agent's ID"
+					         AutomationProperties.Name="{Binding AgentId.AccessibleName}" AutomationProperties.HelpText="{Binding AgentId.HelpText}" />
+					<views:SeverityBlock IsError="{Binding AgentId.IsError}">
+						<TextBlock Name="OpenClawAgentMessage" Classes="body" Text="{Binding AgentId.MessageText}" IsVisible="{Binding AgentId.HasMessage}" />
+					</views:SeverityBlock>
+					<TextBlock Classes="secondary body" Text="{Binding AgentId.LockReason}" IsVisible="{Binding AgentId.HasLockReason}" />
+					<TextBlock Classes="secondary body" Text="{Binding AgentId.Hint}" />
+				</StackPanel>
+
+				<StackPanel Spacing="4">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<Label Classes="fieldLabel" Content="{Binding HooksPath.Label}" Target="{Binding #OpenClawHooksPathBox}" />
+						<TextBlock Classes="secondary" Text="Changed" IsVisible="{Binding HooksPath.IsChanged}" />
+					</StackPanel>
+					<TextBox Name="OpenClawHooksPathBox" Text="{Binding HooksPath.Text}" IsEnabled="{Binding HooksPath.IsEditable}" PlaceholderText="/hooks"
+					         AutomationProperties.Name="{Binding HooksPath.AccessibleName}" AutomationProperties.HelpText="{Binding HooksPath.HelpText}" />
+					<views:SeverityBlock IsError="{Binding HooksPath.IsError}">
+						<TextBlock Name="OpenClawHooksPathMessage" Classes="body" Text="{Binding HooksPath.MessageText}" IsVisible="{Binding HooksPath.HasMessage}" />
+					</views:SeverityBlock>
+					<TextBlock Classes="secondary body" Text="{Binding HooksPath.LockReason}" IsVisible="{Binding HooksPath.HasLockReason}" />
+					<TextBlock Classes="secondary body" Text="{Binding HooksPath.Hint}" />
+				</StackPanel>
+
+				<StackPanel Spacing="4">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<Label Classes="fieldLabel" Content="{Binding TimeoutSeconds.Label}" Target="{Binding #OpenClawTimeoutBox}" />
+						<TextBlock Classes="secondary" Text="Changed" IsVisible="{Binding TimeoutSeconds.IsChanged}" />
+					</StackPanel>
+					<TextBox Name="OpenClawTimeoutBox" Text="{Binding TimeoutSeconds.Text}" IsEnabled="{Binding TimeoutSeconds.IsEditable}" PlaceholderText="30"
+					         AutomationProperties.Name="{Binding TimeoutSeconds.AccessibleName}" AutomationProperties.HelpText="{Binding TimeoutSeconds.HelpText}" />
+					<views:SeverityBlock IsError="{Binding TimeoutSeconds.IsError}">
+						<TextBlock Name="OpenClawTimeoutMessage" Classes="body" Text="{Binding TimeoutSeconds.MessageText}" IsVisible="{Binding TimeoutSeconds.HasMessage}" />
+					</views:SeverityBlock>
+					<TextBlock Classes="secondary body" Text="{Binding TimeoutSeconds.LockReason}" IsVisible="{Binding TimeoutSeconds.HasLockReason}" />
+					<TextBlock Classes="secondary body" Text="{Binding TimeoutSeconds.Hint}" />
+				</StackPanel>
+			</StackPanel>
+		</Border>
+		<views:SettingsFileActionsView Name="OpenClawActions" />
+		<!-- D86, D88: one test with the saved file, on the user's action only; the send runs on a worker thread -->
+		<Border Name="OpenClawTestCard" Classes="card">
+			<StackPanel Spacing="8">
+				<TextBlock Classes="sectionHeading" Text="{Binding Test.Heading}" AutomationProperties.HeadingLevel="2" />
+				<TextBlock Classes="secondary body" Text="{Binding Test.Explanation}" />
+				<StackPanel Orientation="Horizontal" Spacing="12">
+					<Button Name="OpenClawTestButton" Content="{Binding Test.ButtonLabel}" Command="{Binding Test.SendCommand}" />
+					<TextBlock Name="OpenClawTestBusy" Classes="body" VerticalAlignment="Center" Text="{Binding Test.BusyText}" IsVisible="{Binding Test.IsSending}"
+					           AutomationProperties.LiveSetting="Polite" />
+				</StackPanel>
+				<TextBlock Name="OpenClawTestUnavailable" Classes="secondary body" Text="{Binding Test.UnavailableReason}" IsVisible="{Binding Test.HasUnavailableReason}" />
+				<views:SeverityBlock Severity="{Binding Test.ResultSeverity}">
+					<TextBlock Name="OpenClawTestResult" Classes="body" Text="{Binding Test.ResultText}" IsVisible="{Binding Test.HasResult}"
+					           AutomationProperties.LiveSetting="Assertive" />
+				</views:SeverityBlock>
+			</StackPanel>
+		</Border>
+	</StackPanel>
+</UserControl>

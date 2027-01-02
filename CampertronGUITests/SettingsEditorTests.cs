@@ -660,7 +660,7 @@ namespace CampertronGUITests
             ((TabItem)Tabs(Window).SelectedItem!).Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             var Visited = new List<string?>();
-            for (int i = 0; i < 13; i++)
+            for (int i = 0; i < 14; i++)
             {
                 Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                 Dispatcher.UIThread.RunJobs();
@@ -670,7 +670,7 @@ namespace CampertronGUITests
             // D69: Ntfy.yaml is the third settings file; v0.7.1's PR 4: Pushover.yaml the fourth; v0.3.0's PR 5: Web.yaml the last
             Assert.That(Visited, Is.EqualTo(new[]
             {
-                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "PushoverFileButton", "WebFileButton", "OpenFolderButton", "OutputToComboBox", "AutoRefreshCheckBox",
+                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "PushoverFileButton", "OpenClawFileButton", "WebFileButton", "OpenFolderButton", "OutputToComboBox", "AutoRefreshCheckBox",
                 "RefreshIntervalBox", "LastRefreshBox", "ReloadButton", "Tab:Settings",
             }), string.Join(", ", Visited));
 
@@ -829,7 +829,10 @@ namespace CampertronGUITests
                 // D69: the Ntfy.yaml editor
                 typeof(SettingsFileViewModel<NtfyConfig>), typeof(NtfySettingsViewModel), typeof(NtfySettingsView),
                 // v0.7.1's PR 4 (D204): the Pushover.yaml editor
-                typeof(SettingsFileViewModel<PushoverConfig>), typeof(PushoverSettingsViewModel), typeof(PushoverCredentialSettings), typeof(PushoverSettingsView), typeof(PushoverCredentialView),
+                typeof(SettingsFileViewModel<PushoverConfig>), typeof(PushoverSettingsViewModel), typeof(CredentialSettings), typeof(CredentialSettings<PushoverConfig>),
+                typeof(ProviderSettingsViewModel<PushoverConfig>), typeof(PushoverSettingsView), typeof(CredentialView),
+                // v0.7.2 (D213): the OpenClaw.yaml editor
+                typeof(SettingsFileViewModel<OpenClawConfig>), typeof(ProviderSettingsViewModel<OpenClawConfig>), typeof(OpenClawSettingsViewModel), typeof(OpenClawSettingsView),
             };
             string[] Forbidden =
             {
@@ -840,7 +843,9 @@ namespace CampertronGUITests
                 // environment, and never publishes
                 "CampertronLibrary.function.Base.NtfyToken", "CampertronLibrary.function.Base.SecretFile", "CampertronLibrary.function.Base.SmtpPassword",
                 "CampertronLibrary.function.Base.NtfyPublisher", "CampertronLibrary.function.Base.Notifications", "CampertronLibrary.function.Base.PushoverPublisher",
-                "CampertronLibrary.function.Base.PushoverCredentials::Resolve", "CampertronLibrary.function.Base.PushoverCredentials::ForSending", "System.Environment::GetEnvironmentVariable",
+                "CampertronLibrary.function.Base.PushoverCredentials::Resolve", "CampertronLibrary.function.Base.PushoverCredentials::ForSending",
+                "CampertronLibrary.function.Base.OpenClawPublisher::Publish", "CampertronLibrary.function.Base.OpenClawPublisher::get_CreateHandler", "CampertronLibrary.function.Base.BearerTokens::Resolve",
+                "CampertronLibrary.function.Base.BearerTokens::ForSending", "System.Environment::GetEnvironmentVariable",
                 "System.IO.FileStream", "System.IO.StreamReader",
             };
             List<string> Called = ReferencedMembers(SettingsTypes).Select(c => c.Member).Distinct().ToList();

@@ -546,7 +546,7 @@ namespace CampertronWebTests
             Assert.That(Console.Out.Contains(Sentinel) || Console.Err.Contains(Sentinel), Is.False, "no value of a file and no environment variable is shown");
             string Out = Told().Replace("\r\n", "\n");
             Assert.That(Code, Is.Zero, Out);
-            Assert.That(Out, Does.Contain("  General.yaml: found; outputTo: Email\n  Email.yaml: found\n  Ntfy.yaml: found\n  Pushover.yaml: not found\n  Web.yaml: not found\n  Search files: 1\n"));
+            Assert.That(Out, Does.Contain("  General.yaml: found; outputTo: Email\n  Email.yaml: found\n  Ntfy.yaml: found\n  Pushover.yaml: not found\n  OpenClaw.yaml: not found\n  Web.yaml: not found\n  Search files: 1\n"));
             Assert.That(Out, Does.Not.Contain("Status: Running").And.Not.Contain("Status: Starting").And.Not.Contain("monitoring is").And.Not.Contain("Checking"),
                 "outputTo: Email starts no monitoring here (since phase 11, D127, only Monitoring's Start does)");
             Assert.That(ConsoleProcess.Snapshot(Console.Root), Is.EqualTo(Before), "no Camp.History, no lock, no database, nothing written");
@@ -573,7 +573,7 @@ namespace CampertronWebTests
             Console.StartOnTerminal(new[] { "--interactive" });
             Assert.That(Console.WaitFor(Choose), Is.True, Told());
             Console.Type("2\r");
-            Assert.That(Console.WaitFor("Choose a number from 1 to 4: "), Is.True, Told());
+            Assert.That(Console.WaitFor("Choose a number from 1 to 5: "), Is.True, Told());
             Console.Type("1\r");
             Assert.That(Console.WaitFor(Clean), Is.True, Told());
             Console.Type("2\r");
@@ -1105,7 +1105,7 @@ namespace CampertronWebTests
             else if (At == CtrlCAt.ASecretQuestion)
             {
                 Console.Type("2\r");
-                Assert.That(Console.WaitFor("Choose a number from 1 to 4: "), Is.True, Console.Out);
+                Assert.That(Console.WaitFor("Choose a number from 1 to 5: "), Is.True, Console.Out);
                 Console.Type("1\r");
                 //the email form with a stored password (so its count is not the main menu's eleven): twelve choices, the sixth
                 //the plain-text password's since v0.7.1's PR 4 (D204)

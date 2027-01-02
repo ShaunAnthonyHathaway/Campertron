@@ -35,7 +35,7 @@ namespace CampertronLibrary.function.Base
         {
             if (Container)
             {
-                return "Unsupported output type in container. The container sends results by email, ntfy or Pushover only: set outputTo: Email, Ntfy or Notifications in /config/General.yaml.";
+                return "Unsupported output type in container. The container sends results by email, ntfy, Pushover or OpenClaw only: set outputTo: Email, Ntfy or Notifications in /config/General.yaml.";
             }
             if (!Interactive)
             {

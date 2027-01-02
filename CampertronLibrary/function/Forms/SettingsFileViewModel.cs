@@ -1,6 +1,7 @@
 using CampertronLibrary.function.Base;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace CampertronLibrary.function.Forms
@@ -163,6 +164,20 @@ namespace CampertronLibrary.function.Forms
         // the test notification of a provider's file (D86, D88), or null for a file that has none
         public virtual TestNotificationForm? TestForm => null;
 
+        // What a notification provider's form has beyond its fields, so a host shows each provider's the same way; none for
+        // every other form. What the provider does for the chosen Output, and where it applies (ntfy's too)
+        public virtual string? ModeText => null;
+        public virtual string? ModeHelp => null;
+        // its write-only secrets, and where the monitoring takes them from
+        public virtual IReadOnlyList<CredentialSettings> Credentials => Array.Empty<CredentialSettings>();
+        public virtual string? SourcesHeading => null;
+        public virtual string? Sources => null;
+        // a file that Save creates (the session's IsNew), and a search file under the provider's name (D203)
+        public virtual bool IsNew => false;
+        public virtual bool NameIsTaken => false;
+        // the secret a field or a key belongs to (its file's or its plain text's), or null
+        internal CredentialSettings? CredentialOf(string Key) => Credentials.FirstOrDefault(Each => Each.File.Key == Key || Each.Plain.Key == Key);
+
         // how many times the fields were filled from the session (opening, a save, a revert, a reload, a change on disk, a
         // conflict's resolution): a host that sends the user's entries later (the web UI) applies them only to the values
         // it showed, never to values that were replaced meanwhile
@@ -320,6 +335,37 @@ namespace CampertronLibrary.function.Forms
         protected void FillSelector(FilterSelectorField Selector)
         {
             Selector.FillRows(Session.Items(Selector.Key));
+        }
+
+        // a choice from the session (in Fill); a value of the file that is none of those offered (a number) is kept as the file
+        // has it until the user chooses one
+        private protected static void FillChoice(ChoiceSettingField Field, IReadOnlyList<SettingChoice> Offered, object? Current)
+        {
+            List<SettingChoice> Choices = Offered.ToList();
+            SettingChoice? Selected = Choices.FirstOrDefault(C => C.Value.Equals(Current));
+            if (Current != null && Selected == null)
+            {
+                Selected = new SettingChoice(Current, "Not a valid choice (kept as the file has it)");
+                Choices.Add(Selected);
+            }
+            Field.Fill(Choices, Selected);
+        }
+
+        // a provider's time limit into the session (in Apply). The supported range is enforced here too (D69): the validation
+        // alone reports it only as a warning while the provider is off, and no form writes a time the monitoring would refuse
+        // once it is on
+        private protected void ApplySeconds(TextSettingField Field, int Min, int Max)
+        {
+            if (int.TryParse(Field.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int Seconds) && Seconds >= Min && Seconds <= Max)
+            {
+                Field.InputError = null;
+                Session.Set(Field.Key, Seconds);
+            }
+            else
+            {
+                Field.InputError = $"Enter a whole number of seconds from {Min} to {Max}, such as 30.";
+                Session.Revert(Field.Key);
+            }
         }
 
         protected void Load()

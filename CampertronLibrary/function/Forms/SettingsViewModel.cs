@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 namespace CampertronLibrary.function.Forms
 {
     // The Settings tab (CM5, decision D43): editors for General.yaml, Email.yaml, since D69 Ntfy.yaml, since v0.3.0's
-    // PR 5 Web.yaml and, since v0.7.1's PR 4 (D204), Pushover.yaml in the settings folder Load.GetConfig uses (created only after the startup succeeded, like the lookup
-    // tabs). Search files are not edited here (CM6), and nothing here searches, connects, sends or publishes, but for the
+    // PR 5 Web.yaml and, since v0.7.1's PR 4 (D204), Pushover.yaml and, since v0.7.2 (D213), OpenClaw.yaml in the settings folder Load.GetConfig uses
+    // (created only after the startup succeeded, like the lookup tabs). Search files are not edited here (CM6), and nothing here searches, connects, sends or publishes, but for the
     // test email and the test notification the user asks for (D86, D88). The providers' checks and words follow the
     // outputTo the General editor shows; no editor changes another file. The web UI uses the same form (one for each
     // browser session), so both UIs edit the same files with the same rules and words (the Full UI rule, D84).
@@ -21,6 +21,7 @@ namespace CampertronLibrary.function.Forms
             Email,
             Ntfy,
             Pushover,
+            OpenClaw,
             Web,
         }
 
@@ -49,17 +50,21 @@ namespace CampertronLibrary.function.Forms
             Email = new EmailSettingsViewModel(new ConfigEditSession<EmailConfig>(ConfigPath, Now));
             Ntfy = new NtfySettingsViewModel(new ConfigEditSession<NtfyConfig>(ConfigPath, Now));
             Pushover = new PushoverSettingsViewModel(new ConfigEditSession<PushoverConfig>(ConfigPath, Now));
+            OpenClaw = new OpenClawSettingsViewModel(new ConfigEditSession<OpenClawConfig>(ConfigPath, Now));
             Web = new WebSettingsViewModel(new ConfigEditSession<WebConfig>(ConfigPath, Now)) { ListensOnNetwork = ListensOnNetwork };
             Email.Test.Host = Host;
             Ntfy.Test.Host = Host;
             Pushover.Test.Host = Host;
+            OpenClaw.Test.Host = Host;
             FollowOutput();
             Ntfy.ShowGeneral = () => IsGeneralSelected = true;
             Pushover.ShowGeneral = () => IsGeneralSelected = true;
+            OpenClaw.ShowGeneral = () => IsGeneralSelected = true;
             General.PropertyChanged += General_PropertyChanged;
             Email.PropertyChanged += Other_PropertyChanged;
             Ntfy.PropertyChanged += Other_PropertyChanged;
             Pushover.PropertyChanged += Other_PropertyChanged;
+            OpenClaw.PropertyChanged += Other_PropertyChanged;
             OpenFolderCommand = new RelayCommand(() => _ = OpenFolder());
         }
 
@@ -68,6 +73,7 @@ namespace CampertronLibrary.function.Forms
         public EmailSettingsViewModel Email { get; }
         public NtfySettingsViewModel Ntfy { get; }
         public PushoverSettingsViewModel Pushover { get; }
+        public OpenClawSettingsViewModel OpenClaw { get; }
         public WebSettingsViewModel Web { get; }
 
         // which file the tab shows (a row of radio buttons): a radio button that is unchecked sets false, which changes nothing
@@ -115,6 +121,17 @@ namespace CampertronLibrary.function.Forms
                 }
             }
         }
+        public bool IsOpenClawSelected
+        {
+            get => _Selected == Shown.OpenClaw;
+            set
+            {
+                if (value)
+                {
+                    Select(Shown.OpenClaw);
+                }
+            }
+        }
         public bool IsWebSelected
         {
             get => _Selected == Shown.Web;
@@ -138,6 +155,7 @@ namespace CampertronLibrary.function.Forms
             this.RaisePropertyChanged(nameof(IsEmailSelected));
             this.RaisePropertyChanged(nameof(IsNtfySelected));
             this.RaisePropertyChanged(nameof(IsPushoverSelected));
+            this.RaisePropertyChanged(nameof(IsOpenClawSelected));
             this.RaisePropertyChanged(nameof(IsWebSelected));
             Email.HidePassword();
         }
@@ -183,6 +201,7 @@ namespace CampertronLibrary.function.Forms
             Email.CheckForExternalChanges();
             Ntfy.CheckForExternalChanges();
             Pushover.CheckForExternalChanges();
+            OpenClaw.CheckForExternalChanges();
             Web.CheckForExternalChanges();
             General.RefreshMonitoringCheck();
         }
@@ -194,7 +213,7 @@ namespace CampertronLibrary.function.Forms
         }
 
         // whether any of the editors holds unsaved changes (an automatic restart waits for them, D62)
-        public bool HasUnsavedChanges => General.IsDirty || Email.IsDirty || Ntfy.IsDirty || Pushover.IsDirty || Web.IsDirty;
+        public bool HasUnsavedChanges => General.IsDirty || Email.IsDirty || Ntfy.IsDirty || Pushover.IsDirty || OpenClaw.IsDirty || Web.IsDirty;
 
         private void General_PropertyChanged(object? Sender, PropertyChangedEventArgs e)
         {
@@ -212,6 +231,7 @@ namespace CampertronLibrary.function.Forms
             Email.SetOutput(General.OutputToValue, Saved);
             Ntfy.SetOutput(General.OutputToValue, Saved);
             Pushover.SetOutput(General.OutputToValue, Saved);
+            OpenClaw.SetOutput(General.OutputToValue, Saved);
         }
 
         // a save, reload or conflict resolution of a provider's file: the General form checks its outputTo against them again

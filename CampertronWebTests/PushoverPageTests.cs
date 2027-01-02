@@ -215,12 +215,12 @@ namespace CampertronWebTests
             PushoverSettingsViewModel Shared = new SettingsViewModel(Host.Folder).Pushover;
             Assert.That(Text, Does.Contain("Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover. Choose it in General.yaml."));
             Assert.That(Page.Xml().Descendants("p").Select(P => P.Value), Does.Contain(Shared.Sources));
-            string Facts(int Credential) => string.Join("|", Element(Page, "pushover-variable-" + Credential)!.Elements().Select(E => E.Value));
-            Assert.That((Facts(0), Facts(1)), Is.EqualTo(("CAMPERTRON_PUSHOVER_TOKEN set where this web UI runs|No", "CAMPERTRON_PUSHOVER_USER set where this web UI runs|Yes")));
+            string Facts(string Credential) => string.Join("|", Element(Page, "variable-" + Credential)!.Elements().Select(E => E.Value));
+            Assert.That((Facts("appToken"), Facts("userKey")), Is.EqualTo(("CAMPERTRON_PUSHOVER_TOKEN set where this web UI runs|No", "CAMPERTRON_PUSHOVER_USER set where this web UI runs|Yes")));
 
             WebPage General = await Clean(Owner.Get("/settings/general"));
             Assert.That(General.Xml().Descendants("p").Where(P => ((string?)P.Attribute("class") ?? "").Contains("provider-line", StringComparison.Ordinal)).Select(P => P.Value),
-                Is.EqualTo(new[] { "Warning: Pushover.yaml: Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover." }));
+                Is.EqualTo(new[] { "Warning: Pushover.yaml: Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover.", "Info: OpenClaw.yaml does not exist, so OpenClaw is off. To add OpenClaw notifications, choose OpenClaw.yaml above." }));
             Assert.That((await Clean(Owner.Get("/"))).Text(), Does.Contain("Pushover.yaml"));
         }
 

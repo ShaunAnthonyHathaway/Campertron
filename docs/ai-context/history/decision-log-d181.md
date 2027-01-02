@@ -450,3 +450,14 @@ The maintainer's report is added as a point of its own in "How this version was 
 (9) **Not authorized and not done:** D211 (8)'s list; PR #290's merge; the change of `CLAUDE.md` §Product rules, which belongs to PR 2 with the code.
 **Evidence:** the maintainer's messages of 2027-01-01; the review's findings, checked in the code (§IN); `../../../CampertronLibrary/function/RecDotOrg/monitoring/MonitoringService.cs`, `../../../CampertronLibrary/function/Base/Notifications.cs`, `NotificationHttp.cs`; D57, D76, D83, D203.
 **Stated rationale:** the maintainer stated none beyond the words above.
+
+### D213
+**Decision:** **OpenClaw's settings in the interfaces come before the webhook (the maintainer's decision of 2027-01-02 UTC, given directly in the working session while PR #292 waited for their review; recorded by `validation/in_v0.7.2.md` §IQ; the current text: `../v0.7.2-plan.md`).**
+(1) **In the maintainer's words:** "I'm not doing that, build settings first", when told that PR #292, OpenClaw in the library, is tested by writing `OpenClaw.yaml` by hand.
+(2) **What follows from it:** `v0.7.2`'s PR 4 is OpenClaw's form and its test notification in the interactive console, the desktop GUI and the web UI. The maintainer's test with a real gateway, which the plan had right after PR 3 and before the forms, comes with them.
+(3) **What it amends:** the plan's order of pull requests (D211 (5) named only the first and that the others follow separately). There are still seven.
+(4) **Proposed with it, not decided:** the webhook's pull request, now PR 5, brings its own settings too, so that it is tested in the same way. It starts only with its own approval.
+(5) **OpenClaw's notifications link to each campsite,** where it is booked. The maintainer wrote, after they were given the forms' build: "it needs to link to the campground, not the campsite.  Why is it setup that way?", then "I said that backwards". Until then the message had ntfy's one link, the campground's page, because ntfy and Pushover take one link for a message that can tell of several campsites. ntfy and Pushover keep the campground's page: asked whether they should link to the campsite when a message covers one, the maintainer answered "no leave them as is".
+(6) **Not authorized and not done:** the merge of PR #292 or of PR 4 before the maintainer's review; PR 5 and every later one; D211 (8)'s list.
+**Evidence:** the maintainer's message of 2027-01-02 UTC; `../../../CampertronLibrary/function/Forms/OpenClawSettingsViewModel.cs`; D204, which did the same for Pushover.
+**Stated rationale:** the maintainer stated none beyond the words above.

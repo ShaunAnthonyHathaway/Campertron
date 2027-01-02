@@ -131,7 +131,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Read("docs", "troubleshooting.md"), Does.Not.Contain("stop updating at the moment Beam ends"), "no longer a known limitation of the main branch");
             Assert.That(Part(Plan(), "Where it stands"), Does.Contain("- **After PR 6**, none of the six: PR #279 (§IC) corrected TD-97,").And.Not.Contain("Copilot's review of PR #279, then the approval"));
             Assert.That(Part(Plan(), "What PR 6 leaves for the readiness"), Does.Contain("with the lines on the stalled answer (TD-94) and the web UI's Beam page (TD-97, §IC)").And.Contain("nothing of it is begun"));
-            Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D213").And.Not.Contain("| D213 |"), "no new decision");
+            Assert.That(Context("decisions.md"), Does.Contain("A new decision takes the next free ID, D214").And.Not.Contain("| D214 |"), "no new decision");
         }
 
         // (as the current state said it from §IC until §ID, which moved each line it rewrote; V071ReadinessFixesTests reads it since)
@@ -168,11 +168,11 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIC_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IP in `validation/`").And.Contain("A new record takes the next free label: §IQ, §IR and so on; D213; R9; TD-101; #69; ER-57; business rule §57."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D214, technical debt TD-101, open questions #69, validation records §IR, §IS and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IQ in `validation/`").And.Contain("A new record takes the next free label: §IR, §IS and so on; D214; R9; TD-101; #69; ER-57; business rule §58."));
             // (until §IJ also "PR #278's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
             Assert.That(Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IC (TD-97)"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IQ or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IR or later"));
             Assert.That(Read("CLAUDE.md").Length + Context("README.md").Length + Current().Length, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Match Sizes = Regex.Match(Written(), @"has ([\d,]+) characters, 94,464 before: ([\d,]+) below the tests' cap of 126,000 and ([\d,]+) below the policy's limit of 140,000\.");
             Assert.That(Sizes.Success, Is.True);

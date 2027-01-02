@@ -52,7 +52,7 @@ namespace CampertronLibrary.function.Forms
         public RelayCommand AddTrustedProxyCommand => TrustedProxies.AddCommand;
 
         // a new Web.yaml: nothing is on disk yet (the session's IsNew)
-        public bool IsNew => Session.IsNew;
+        public override bool IsNew => Session.IsNew;
 
         // what the file is and when a change applies (fixed text)
         public string Explanation => "Web.yaml holds the settings of Campertron's web UI (CampertronConsole --web). The web UI reads it when it starts: after you save, restart the web UI or its container. Without the file the web UI uses the defaults shown here.";
