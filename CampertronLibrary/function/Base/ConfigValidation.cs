@@ -148,15 +148,29 @@ namespace CampertronLibrary.function.Base
         internal static List<ConfigDiagnostic> OpenClawErrors(OpenClawConfig? OpenClaw, bool Needed) =>
             CheckOpenClaw(OpenClaw, ConfigFiles.OpenClawFileName, null, Needed).Where(D => D.Severity == ConfigSeverity.Error).ToList();
 
+        // the same for the webhook (v0.7.2's PR 5); a configured token that can't be used is Load.WebhookTokenStartProblem's
+        internal static void ThrowIfWebhookOutputRefused(WebhookConfig? Webhook)
+        {
+            List<ConfigDiagnostic> Errors = WebhookErrors(Webhook, true);
+            if (Errors.Count > 0)
+            {
+                throw new ConfigValidationException("the webhook output can't start: " + string.Join(" ", Errors.Select(D => D.Message)), Errors);
+            }
+        }
+
+        // as OpenClawErrors
+        internal static List<ConfigDiagnostic> WebhookErrors(WebhookConfig? Webhook, bool Needed) =>
+            CheckWebhook(Webhook, ConfigFiles.WebhookFileName, null, Needed).Where(D => D.Severity == ConfigSeverity.Error).ToList();
+
         // outputTo: Notifications with nothing turned on
         internal const string NoProviderMessage = "outputTo: Notifications sends with every provider that is turned on, and none is.";
-        internal const string NoProviderFix = "Set enabled: true in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want, or choose outputTo: Email or Ntfy.";
+        internal const string NoProviderFix = "Set enabled: true in Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml for each one you want, or choose outputTo: Email or Ntfy.";
 
         // D71: what the unattended monitoring's start would refuse in the settings folder's Email.yaml and Ntfy.yaml for this
         // outputTo, with the files read as the loaders read them: for outputTo: Email, Email.yaml's errors as email mode's start
         // judges them (ThrowIfEmailOutputRefused); for outputTo: Email or Ntfy, Ntfy.yaml's as ThrowIfNtfyOutputRefused judges
         // them (a missing Ntfy.yaml only for outputTo: Ntfy). Since v0.7.1's PR 3, for outputTo: Notifications, the same
-        // of each provider's file that turns it on, Pushover.yaml's and OpenClaw.yaml's too, or that none does. Nothing for another outputTo.
+        // of each provider's file that turns it on, Pushover.yaml's, OpenClaw.yaml's and Webhook.yaml's too, or that none does. Nothing for another outputTo.
         // The GUI checks it before it saves such an outputTo. The SMTP password and ntfy's token are not resolved (their
         // files and variables are read only by the monitoring's start), and the search files are not looked at (D64's
         // check). Since D134 (v0.4.0's phase 16b) a Candidate gives Email.yaml's and Ntfy.yaml's text, or that the file is
@@ -202,7 +216,7 @@ namespace CampertronLibrary.function.Base
         {
             var Out = new List<ConfigDiagnostic>();
             bool AnyOn = false;
-            foreach (string FileName in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName, ConfigFiles.OpenClawFileName })
+            foreach (string FileName in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName, ConfigFiles.OpenClawFileName, ConfigFiles.WebhookFileName })
             {
                 if (!(Candidate?.Exists(ConfigPath, FileName) ?? File.Exists(Path.Join(ConfigPath, FileName)))
                     || ConfigFiles.NameIsTaken(ConfigPath, FileName))
@@ -210,7 +224,7 @@ namespace CampertronLibrary.function.Base
                     continue;
                 }
                 List<ConfigDiagnostic> Found = ValidateFile(ConfigPath, FileName, Candidate, Now, OutputType.Notifications, out object? Settings);
-                bool? On = Settings switch { EmailConfig E => E.Enabled, NtfyConfig N => N.Enabled, PushoverConfig P => P.Enabled, OpenClawConfig O => O.Enabled, _ => null };
+                bool? On = Settings switch { EmailConfig E => E.Enabled, NtfyConfig N => N.Enabled, PushoverConfig P => P.Enabled, OpenClawConfig O => O.Enabled, WebhookConfig W => W.Enabled, _ => null };
                 if (On != false)
                 {
                     Out.AddRange(Found.Where(D => D.Severity == ConfigSeverity.Error));
@@ -224,7 +238,7 @@ namespace CampertronLibrary.function.Base
             return Out;
         }
 
-        // every provider's secret that is missing where this runs: what the two below find
+        // every provider's secret that is missing where this runs: what the two below find (the webhook needs no token)
         internal static List<ConfigDiagnostic> MissingProviderSecrets(string ConfigPath, DateTime Now, ConfigCandidate? Candidate = null) =>
             MissingPushoverCredentials(ConfigPath, Now, Candidate).Concat(MissingOpenClawToken(ConfigPath, Now, Candidate)).ToList();
 
@@ -304,7 +318,7 @@ namespace CampertronLibrary.function.Base
 
         // a secret file the unattended monitoring's start would read: the settings file that names it, its setting, its path
         // and what it holds ("password", "token", or for Pushover "application token" or "user key",
-        // for OpenClaw "hook token")
+        // for OpenClaw "hook token", for the webhook "webhook token")
         internal readonly record struct MonitoringSecretFile(string SettingsFile, string Key, string FilePath, string Kind);
 
         // The secret files the unattended monitoring's start would read for this outputTo (nothing for another one), as the
@@ -360,6 +374,15 @@ namespace CampertronLibrary.function.Base
                     Out.Add(new MonitoringSecretFile(ConfigFiles.OpenClawFileName, BearerTokens.FileKey, O.TokenFile!, O.TokenNames.Noun));
                 }
             }
+            string WebhookPath = Path.Join(ConfigPath, ConfigFiles.WebhookFileName);
+            if (Output == OutputType.Notifications && File.Exists(WebhookPath))
+            {
+                ValidateFile(WebhookPath, Now, Output, out object? Settings);
+                if (Settings is WebhookConfig W && W.Enabled && Named(W.TokenFile))
+                {
+                    Out.Add(new MonitoringSecretFile(ConfigFiles.WebhookFileName, BearerTokens.FileKey, W.TokenFile!, W.TokenNames.Noun));
+                }
+            }
             return Out;
         }
 
@@ -398,6 +421,10 @@ namespace CampertronLibrary.function.Base
         // OpenClaw.yaml (v0.7.2's PR 3): likewise
         internal static List<ConfigDiagnostic> ValidateOpenClaw(string Text, string FileName = ConfigFiles.OpenClawFileName) =>
             ValidateText(Text, ConfigFileKind.OpenClaw, FileName, DateTime.Now, null, out _);
+
+        // Webhook.yaml (v0.7.2's PR 5): likewise
+        internal static List<ConfigDiagnostic> ValidateWebhook(string Text, string FileName = ConfigFiles.WebhookFileName) =>
+            ValidateText(Text, ConfigFileKind.Webhook, FileName, DateTime.Now, null, out _);
 
         // Web.yaml (D92): the web UI's own settings
         internal static List<ConfigDiagnostic> ValidateWeb(string Text, string FileName = ConfigFiles.WebFileName) =>
@@ -459,6 +486,16 @@ namespace CampertronLibrary.function.Base
                         }
                         break;
                     }
+                case ConfigFileKind.Webhook:
+                    {
+                        WebhookConfig? H = Analyze<WebhookConfig>(Text, Kind, FileName, Out, out Layout Where, out bool Empty);
+                        if (H != null || Empty)
+                        {
+                            Out.AddRange(CheckWebhook(H, FileName, Where, H?.Enabled == true));
+                            Settings = H;
+                        }
+                        break;
+                    }
                 case ConfigFileKind.Web:
                     {
                         //an empty Web.yaml is the defaults (D81): nothing in it is required
@@ -506,7 +543,7 @@ namespace CampertronLibrary.function.Base
 
         // ---- files and the settings folder ----
 
-        // a settings file, read as the loaders read it; its kind comes from its name and, for Pushover.yaml and OpenClaw.yaml, its content
+        // a settings file, read as the loaders read it; its kind comes from its name and, for Pushover.yaml, OpenClaw.yaml and Webhook.yaml, its content
         // (ConfigFiles.KindOf)
         internal static List<ConfigDiagnostic> ValidateFile(string FilePath, DateTime Now, OutputType? Output = null) =>
             ValidateFile(FilePath, Now, Output, out _);
@@ -619,9 +656,9 @@ namespace CampertronLibrary.function.Base
                 Out.Add(Make(ConfigCode.FileMissing, ConfigSeverity.Error, ConfigFileKind.Ntfy, ConfigFiles.NtfyFileName, null, null, null,
                     NtfyMissingMessage));
             }
-            //Pushover.yaml and OpenClaw.yaml likewise: without its file a provider is off; a search under that name is judged as
+            //Pushover.yaml, OpenClaw.yaml and Webhook.yaml likewise: without its file a provider is off; a search under that name is judged as
             //one below
-            foreach (string Name in new[] { ConfigFiles.PushoverFileName, ConfigFiles.OpenClawFileName })
+            foreach (string Name in new[] { ConfigFiles.PushoverFileName, ConfigFiles.OpenClawFileName, ConfigFiles.WebhookFileName })
             {
                 string ProviderPath = Path.Join(ConfigPath, Name);
                 if (File.Exists(ProviderPath) && !ConfigFiles.NameIsTaken(ConfigPath, Name))
@@ -814,7 +851,7 @@ namespace CampertronLibrary.function.Base
             bool ToCollection(ParsingEvent E) => E is AnchorAlias A && Collections.Contains(A.Value.Value);
             foreach (Property P in Properties.Where(P => P.Key != null))
             {
-                bool Unnamed = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Pushover || Kind == ConfigFileKind.OpenClaw;
+                bool Unnamed = Kind is ConfigFileKind.Email or ConfigFileKind.Pushover or ConfigFileKind.OpenClaw or ConfigFileKind.Webhook;
                 string Key = Unnamed ? "a setting" : P.Key!;
                 if (ToCollection(Events[P.ValueAt]))
                 {
@@ -857,7 +894,7 @@ namespace CampertronLibrary.function.Base
                 {
                     if (!Seen.Add(Key))
                     {
-                        bool Unnamed = Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Pushover || Kind == ConfigFileKind.OpenClaw;
+                        bool Unnamed = Kind is ConfigFileKind.Email or ConfigFileKind.Pushover or ConfigFileKind.OpenClaw or ConfigFileKind.Webhook;
                         Out.Add(Make(ConfigCode.DuplicateKey, ConfigSeverity.Warning, Kind, FileName, Unnamed ? null : Key, null, null,
                             (Unnamed ? "A key" : Key) + " appears more than once; Campertron uses the last one, and its editor refuses to change the file.",
                             (int)KeyEvent.Start.Line, (int)KeyEvent.Start.Column));
@@ -921,9 +958,9 @@ namespace CampertronLibrary.function.Base
             }
             if (!Known.TryGetValue(P.Key, out PropertyInfo? Setting))
             {
-                //an unknown key of Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml is not named: it could be a mistyped value (a
-                //password, a topic, a token)
-                return Kind == ConfigFileKind.Email || Kind == ConfigFileKind.Ntfy || Kind == ConfigFileKind.Pushover || Kind == ConfigFileKind.OpenClaw
+                //an unknown key of Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml is not named: it could be a mistyped
+                //value (a password, a topic, a token, an address)
+                return Kind is ConfigFileKind.Email or ConfigFileKind.Ntfy or ConfigFileKind.Pushover or ConfigFileKind.OpenClaw or ConfigFileKind.Webhook
                     ? Make(ConfigCode.UnknownKey, ConfigSeverity.Error, Kind, FileName, null, null, null,
                         "The file has a key Campertron does not know; Campertron can't use the file until the key is removed or corrected.", Where.Keys.GetValueOrDefault(P.Key).Line, Where.Keys.GetValueOrDefault(P.Key).Column)
                     : Make(ConfigCode.UnknownKey, ConfigSeverity.Error, Kind, FileName, P.Key, null, null,
@@ -1256,6 +1293,46 @@ namespace CampertronLibrary.function.Base
             return Out;
         }
 
+        // Webhook.yaml (v0.7.2's PR 5, business-rules-settings §58): as OpenClaw.yaml's. Its address is a secret (many receivers
+        // put their key in it), so no message says any part of it
+        private static List<ConfigDiagnostic> CheckWebhook(WebhookConfig? W, string FileName, Layout? Where, bool Needed)
+        {
+            var Out = new List<ConfigDiagnostic>();
+            void Add(ConfigCode Code, ConfigSeverity Severity, string? Key, string Message) =>
+                Out.Add(Make(Code, Severity, ConfigFileKind.Webhook, FileName, Key, null, Where, Message));
+            if (W == null)
+            {
+                Add(ConfigCode.Empty, ConfigSeverity.Warning, null, "The file has no settings: it is empty or contains only comments, so the webhook is off.");
+                return Out;
+            }
+            if (!W.Enabled)
+            {
+                Add(ConfigCode.WebhookDisabled, ConfigSeverity.Info, "enabled", "enabled is false: Campertron sends nothing to the webhook.");
+            }
+            if (string.IsNullOrWhiteSpace(W.Url))
+            {
+                Add(ConfigCode.WebhookUrlMissing, Needed ? ConfigSeverity.Error : ConfigSeverity.Warning, "url",
+                    "url is empty: write the whole address of the webhook, as the program that receives it gives it.");
+            }
+            else if (!WebhookEndpoint.TryAddress(W.Url, out Uri? Address))
+            {
+                Add(ConfigCode.WebhookUrlInvalid, ConfigSeverity.Error, "url",
+                    "url must be the webhook's whole address, starting with https:// or http://: a host, and if it has them a port, a path and a query, without a space, a backslash, a # part, or a user name and password.");
+            }
+            else if (!WebhookEndpoint.IsHttps(Address!))
+            {
+                Add(ConfigCode.WebhookUrlNotHttps, ConfigSeverity.Warning, "url",
+                    "url uses http: the address, the token and every notification travel unencrypted; use https unless the receiver is on this computer or on a network you trust.");
+            }
+            if (W.TimeoutSeconds < WebhookEndpoint.MinTimeoutSeconds || W.TimeoutSeconds > WebhookEndpoint.MaxTimeoutSeconds)
+            {
+                Add(ConfigCode.WebhookTimeoutOutOfRange, ConfigSeverity.Error, "timeoutSeconds",
+                    $"timeoutSeconds must be from {WebhookEndpoint.MinTimeoutSeconds} to {WebhookEndpoint.MaxTimeoutSeconds}: how long one notification may take.");
+            }
+            CheckBearerToken(W, Add);
+            return Out;
+        }
+
         // a bearer token's settings (BearerTokens), for every provider that has one
         private static void CheckBearerToken(BearerTokenConfig Config, Action<ConfigCode, ConfigSeverity, string?, string> Add)
         {
@@ -1267,7 +1344,7 @@ namespace CampertronLibrary.function.Base
             }
             if (!Config.TokenFileWritten)
             {
-                if (string.IsNullOrEmpty(Config.Token))
+                if (string.IsNullOrEmpty(Config.Token) && !Names.Optional)
                 {
                     Add(ConfigCode.BearerTokenMissing, ConfigSeverity.Warning, Key,
                         Names.FileName + " has neither " + Key + " nor " + FileKey + ": unless " + Names.Variable + " is set where the monitoring runs, " + Names.Provider + " has no " + Names.Noun + " and can't be used.");

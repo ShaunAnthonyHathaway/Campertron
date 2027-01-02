@@ -197,7 +197,8 @@ namespace CampertronLibrary.function.Base
         {
             string Name = Path.GetFileName(FilePath ?? string.Empty);
             string Mode = Kind == "password" ? "the monitoring with email on" : Kind == "token" ? "the monitoring with ntfy on"
-                : Kind == OpenClawPublisher.TokenNames.Noun ? "the monitoring with OpenClaw on" : "the monitoring with Pushover on";
+                : Kind == OpenClawPublisher.TokenNames.Noun ? "the monitoring with OpenClaw on"
+                : Kind == WebhookPublisher.TokenNames.Noun ? "the monitoring with the webhook on" : "the monitoring with Pushover on";
             string Consequence = InUse ? "so " + Mode + " refuses to start on this computer." : "so " + Mode + " would refuse to start on this computer.";
             string? Problem = Status.Problem switch
             {

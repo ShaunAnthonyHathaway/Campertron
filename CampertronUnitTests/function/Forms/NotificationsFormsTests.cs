@@ -31,7 +31,7 @@ namespace CampertronUnitTests.function.Forms
             Write(Path.Join(Folder, "Mine.yaml"), SearchText);
             GeneralSettingsViewModel Form = Settings().General;
             Assert.That(Form.IsEditable, Is.True, Form.StatusText);
-            Assert.That(Form.OutputTo.Selected!.Label, Is.EqualTo("Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml)"));
+            Assert.That(Form.OutputTo.Selected!.Label, Is.EqualTo("Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Webhook.yaml)"));
             Assert.That(Form.IsEmailOutput, Is.False);
 
             // another setting is saved, and the line of outputTo stays as it is written
@@ -62,7 +62,7 @@ namespace CampertronUnitTests.function.Forms
             Form.OutputTo.Selected = Form.OutputTo.Choices.Single(C => C.Value.Equals(OutputType.Notifications));
             Assert.That(Form.OutputTo.IsError, Is.True);
             Assert.That(Form.OutputTo.MessageText, Is.EqualTo("Error: With Output Notifications, Campertron would refuse to start, because no notification provider is turned on. "
-                + "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want and save it first, then save General.yaml."));
+                + "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml for each one you want and save it first, then save General.yaml."));
             Form.Save();
             Assert.That(Text(General), Is.EqualTo(Saved), "nothing saved that the start would refuse");
 
@@ -116,10 +116,11 @@ namespace CampertronUnitTests.function.Forms
             const string NoEmail = "Info: Email.yaml does not exist, so email is off. To add email notifications, choose Email.yaml above.";
             const string NoPushover = "Info: Pushover.yaml does not exist, so Pushover is off. To add Pushover notifications, choose Pushover.yaml above.";
             const string NoOpenClaw = "Info: OpenClaw.yaml does not exist, so OpenClaw is off. To add OpenClaw notifications, choose OpenClaw.yaml above.";
-            Assert.That(Lines("Notifications"), Is.EqualTo(new[] { NoEmail, NoPushover, NoOpenClaw }));
+            const string NoWebhook = "Info: Webhook.yaml does not exist, so the webhook is off. To add webhook notifications, choose Webhook.yaml above.";
+            Assert.That(Lines("Notifications"), Is.EqualTo(new[] { NoEmail, NoPushover, NoOpenClaw, NoWebhook }));
             foreach (string Other in new[] { "Email", "Ntfy", "Console", "HtmlFile" })
             {
-                Assert.That(Lines(Other), Is.EqualTo(new[] { NoPushover, NoOpenClaw }), Other + ": email's switch decides nothing there");
+                Assert.That(Lines(Other), Is.EqualTo(new[] { NoPushover, NoOpenClaw, NoWebhook }), Other + ": email's switch decides nothing there");
             }
             Assert.That(Directory.GetFiles(Folder).Select(Path.GetFileName), Is.EqualTo(new[] { "General.yaml" }), "a look creates nothing");
 
@@ -129,13 +130,13 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(Lines("Notifications"), Is.EqualTo(new[]
             {
                 "Info: Email.yaml: email is on. With Output Notifications, Campertron sends new results with it.",
-                "Info: Pushover.yaml: Pushover is on. With Output Notifications, Campertron sends new results with it.", NoOpenClaw
+                "Info: Pushover.yaml: Pushover is on. With Output Notifications, Campertron sends new results with it.", NoOpenClaw, NoWebhook
             }));
-            Assert.That(Lines("Email"), Is.EqualTo(new[] { "Warning: Pushover.yaml: Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover.", NoOpenClaw }));
+            Assert.That(Lines("Email"), Is.EqualTo(new[] { "Warning: Pushover.yaml: Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover.", NoOpenClaw, NoWebhook }));
 
             Write(Email, EmailText);
             Write(Pushover, "enabled: false\nappToken: " + Token + "\n");
-            Assert.That(Lines("Notifications"), Is.EqualTo(new[] { "Info: Email.yaml: email is off.", "Info: Pushover.yaml: Pushover is off.", NoOpenClaw }));
+            Assert.That(Lines("Notifications"), Is.EqualTo(new[] { "Info: Email.yaml: email is off.", "Info: Pushover.yaml: Pushover is off.", NoOpenClaw, NoWebhook }));
 
             string Wrong = Token[1..];
             Write(Pushover, "enabled: true\nappToken: " + Wrong + "\n");
@@ -152,7 +153,7 @@ namespace CampertronUnitTests.function.Forms
             Write(Path.Join(Folder, "Mine.yaml"), SearchText);
             GeneralSettingsViewModel Form = Settings().General;
             Assert.That(Form.OutputTo.MessageText, Is.EqualTo("Warning: With Output Notifications, Campertron refuses to start, because no notification provider is turned on. "
-                + "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want and save it, or choose Output Email or Ntfy."));
+                + "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml for each one you want and save it, or choose Output Email or Ntfy."));
         }
 
         [Test]

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Hosting;
 namespace CampertronWeb.Pages
 {
     // The settings pages of the web UI (v0.3.0's PR 5; business-rules-settings §32): General.yaml, Email.yaml, Ntfy.yaml,
-    // since v0.7.1's PR 4 (D204) Pushover.yaml, since v0.7.2 (D213) OpenClaw.yaml, and Web.yaml, edited through the shared form layer's SettingsViewModel (D91), the form CampertronGUI's
+    // since v0.7.1's PR 4 (D204) Pushover.yaml, since v0.7.2 (D213, D214) OpenClaw.yaml and Webhook.yaml, and Web.yaml, edited through the shared form layer's SettingsViewModel (D91), the form CampertronGUI's
     // Settings > Campertron shows, so both UIs edit the same files with the same validation, rules and words (the Full UI
     // rule, D84). This page model holds no rule of a setting: it hands the browser's entries and button to the form
     // (WebSettingsForm) and shows what the form says. Every change is a POST with the antiforgery token (Razor Pages' own
@@ -19,7 +19,7 @@ namespace CampertronWeb.Pages
     //  - A page sends the revision of the file it showed: entries from a page that is out of date are never applied.
     //  - The test notification (?handler=test, D86, D88) uses the saved file; the secret is read by the library's
     //    TestNotification during the send only, which runs without the form's lock. One at a time in the web UI.
-    //  - The SMTP password, Pushover's two credentials and OpenClaw's hook token are write-only (D82, D204): no page holds one; whether
+    //  - The SMTP password, Pushover's two credentials OpenClaw's hook token and the webhook's token are write-only (D82, D204): no page holds one; whether
     //    CAMPERTRON_EMAIL_PASSWORD, CAMPERTRON_NTFY_TOKEN and the providers' own variables are set in this web UI's environment is
     //    said as yes or no (D82 point 4), never their values.
     public sealed class SettingsModel : PageModel
@@ -38,7 +38,7 @@ namespace CampertronWeb.Pages
 
         private WebSettingsWorkspaces _Workspaces => HttpContext.RequestServices.GetRequiredService<WebSettingsWorkspaces>();
 
-        // the file shown: general, email, ntfy, pushover, openclaw or web (WebSettingsWorkspaces.FileNames)
+        // the file shown: general, email, ntfy, pushover, openclaw, webhook or web (WebSettingsWorkspaces.FileNames)
         public string Shown { get; private set; } = "general";
         public SettingsViewModel Forms { get; private set; } = null!;
         public SettingsFileViewModel Form { get; private set; } = null!;
@@ -64,6 +64,7 @@ namespace CampertronWeb.Pages
             "ntfy" => ConfigFiles.NtfyFileName,
             "pushover" => ConfigFiles.PushoverFileName,
             "openclaw" => ConfigFiles.OpenClawFileName,
+            "webhook" => ConfigFiles.WebhookFileName,
             _ => ConfigFiles.WebFileName
         };
 
@@ -104,7 +105,7 @@ namespace CampertronWeb.Pages
             return Page();
         }
 
-        // D86, D88: one test with the saved Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml
+        // D86, D88: one test with the saved Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml
         public async Task<IActionResult> OnPostTestAsync(string? file)
         {
             if (file == null || await Open(file) is not WebSettingsWorkspaces.Workspace Space)

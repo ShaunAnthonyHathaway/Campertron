@@ -155,11 +155,14 @@ namespace CampertronLibrary.function.Transfer
             {
                 (IsSearchName(Name) ? Offered : NotOffered).Add(Name);
             }
-            // OpenClaw's settings (v0.7.2's PR 3), which no format carries until its PR 6: said beside the files it can't offer,
+            // OpenClaw's and the webhook's settings (v0.7.2), which no format carries until its PR 6: said beside the files it can't offer,
             // never left out without a word. A search of that name is listed above already
-            if (File.Exists(Path.Join(ConfigFolder, ConfigFiles.OpenClawFileName)) && !Listed.Contains(ConfigFiles.OpenClawFileName, StringComparer.OrdinalIgnoreCase))
+            foreach (string Name in new[] { ConfigFiles.OpenClawFileName, ConfigFiles.WebhookFileName })
             {
-                NotOffered.Add(ConfigFiles.OpenClawFileName);
+                if (File.Exists(Path.Join(ConfigFolder, Name)) && !Listed.Contains(Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    NotOffered.Add(Name);
+                }
             }
             EmailConfig? EmailModel = Email ? TryLoad<EmailConfig>(Path.Join(ConfigFolder, ConfigFiles.EmailFileName)) : null;
             NtfyConfig? NtfyModel = Ntfy ? TryLoad<NtfyConfig>(Path.Join(ConfigFolder, ConfigFiles.NtfyFileName)) : null;

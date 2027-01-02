@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace CampertronLibrary.function.Forms
 {
     // The settings file of a notification provider that only Output Notifications uses (Pushover.yaml since v0.7.1's PR 4,
-    // D204; OpenClaw.yaml since v0.7.2, D211; business-rules-settings §54, §57): what every such form has, written once. Its
+    // D204; OpenClaw.yaml and Webhook.yaml since v0.7.2, D211; business-rules-settings §54, §57, §58): what every such form has, written once. Its
     // Enabled, which only the user turns on; its secrets, write-only in every interface (CredentialSettings): the form never
     // fills a saved one into a box, so no binding, page or terminal can show it, and it takes a new one or its removal. Their
     // files are never opened and their variables' values never read here, but by the test notification (D88:
@@ -15,16 +15,19 @@ namespace CampertronLibrary.function.Forms
     public abstract class ProviderSettingsViewModel<T> : SettingsFileViewModel<T> where T : class, new()
     {
         private readonly string _Name;
+        private readonly string _Called;
         private readonly List<CredentialSettings<T>> _Credentials = new List<CredentialSettings<T>>();
         private OutputType? _Output;
         private OutputType? _SavedOutput;
 
-        // Name: the provider's ("Pushover"). EnabledLabel and To: how its switch is called and where its notifications go
-        private protected ProviderSettingsViewModel(ConfigEditSession<T> Session, NotificationProvider Provider, string Name, string EnabledLabel, string To) : base(Session)
+        // Name: the provider's ("Pushover"), before "notifications". Called: how a sentence calls it when that is another word
+        // ("the webhook"). EnabledLabel and To: how its switch is called and where its notifications go
+        private protected ProviderSettingsViewModel(ConfigEditSession<T> Session, NotificationProvider Provider, string Name, string EnabledLabel, string To, string? Called = null) : base(Session)
         {
             _Name = Name;
+            _Called = Called ?? Name;
             Enabled = new BoolSettingField("enabled", EnabledLabel,
-                "On: with Output Notifications, the monitoring sends each search's new openings to " + To + ". Off: it sends nothing to " + Name + "; the other settings below are kept. No other Output uses " + Name + ".");
+                "On: with Output Notifications, the monitoring sends each search's new openings to " + To + ". Off: it sends nothing to " + _Called + "; the other settings below are kept. No other Output uses " + _Called + ".");
             Add(Enabled);
             ShowGeneralCommand = new RelayCommand(() => ShowGeneral?.Invoke());
             Test = new TestNotificationForm(this, Provider, System.IO.Path.GetDirectoryName(FilePath) ?? string.Empty);
@@ -72,8 +75,8 @@ namespace CampertronLibrary.function.Forms
                     return "Output is Notifications in the saved General.yaml: until you save another Output there, the monitoring "
                         + (On ? "sends " + _Name + " notifications." : "sends no " + _Name + " notification, because Enabled is off.");
                 }
-                return On ? NotificationsStatus.NotUsed(_Name, _Output) + " Choose it in General.yaml."
-                    : "Output is " + (_Output?.ToString() ?? "not known") + ": " + _Name + " is used only by the monitoring, with Output Notifications while Enabled is on.";
+                return On ? char.ToUpperInvariant(_Called[0]) + NotificationsStatus.NotUsed(_Called, _Output).Substring(1) + " Choose it in General.yaml."
+                    : "Output is " + (_Output?.ToString() ?? "not known") + ": " + _Called + " is used only by the monitoring, with Output Notifications while Enabled is on.";
             }
         }
 

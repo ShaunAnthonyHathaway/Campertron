@@ -627,7 +627,7 @@ namespace CampertronLibrary.function.Forms
 
         // The settings as the console's start reads them (Load.GetConfig), without creating a file: General.yaml (none: no
         // monitoring is turned on, which the service's start says), then for a monitoring Email.yaml (required for outputTo:
-        // Email) and Ntfy.yaml, for Notifications also Pushover.yaml and OpenClaw.yaml, when they exist, by the bounded loader; then the
+        // Email) and Ntfy.yaml, for Notifications also Pushover.yaml, OpenClaw.yaml and Webhook.yaml, when they exist, by the bounded loader; then the
         // campground data as every start prepares it, without the automatic refresh. Refused: the start's words when it can't
         // go on; a file that can't be read throws (StartFailed's words)
         private void LoadSettings(CampertronInternalConfig Config, out IReadOnlyList<string>? Refused, out MonitoringHostLine? RefusedLine)
@@ -653,6 +653,7 @@ namespace CampertronLibrary.function.Forms
             {
                 Config.PushoverConfig = Yaml.PushoverConfigGetConfig(Folder);
                 Config.OpenClawConfig = Yaml.OpenClawConfigGetConfig(Folder);
+                Config.WebhookConfig = Yaml.WebhookConfigGetConfig(Folder);
             }
             if (_Options.CachePath == null || !Path.IsPathFullyQualified(_Options.CachePath))
             {
@@ -760,7 +761,7 @@ namespace CampertronLibrary.function.Forms
                         Update(Check => Check with { Delivered = true });
                         break;
                     default:
-                        //a provider's sent notification (EmailSent, NtfySent, PushoverSent, OpenClawSent)
+                        //a provider's sent notification (EmailSent, NtfySent, PushoverSent, OpenClawSent, WebhookSent)
                         if (Notifications.AnnouncedBy(Event.Kind) is NotificationSender Sender)
                         {
                             Update(Check => Check with { Sent = Check.Sent.With(Sender.Provider, Check.Sent[Sender.Provider] + 1) });

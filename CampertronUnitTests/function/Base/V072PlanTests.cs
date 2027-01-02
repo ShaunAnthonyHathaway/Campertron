@@ -6,12 +6,11 @@ using System.Text.RegularExpressions;
 
 namespace CampertronUnitTests.function.Base
 {
-    // v0.7.2's decisions, its plan and the roadmap (D211, D212, record §IN), and the documents of its PR 2 (§IO), PR 3 (§IP) and PR 4
-    // (§IQ, D213), read as files of the repository. Two providers are planned. OpenClaw is in the library since PR 3 and in the interfaces'
-    // settings since PR 4, with no guide or release yet; the
-    // webhook is not implemented: no current document may say otherwise, and no product file names its settings. Since PR 2 a failed send
-    // and a block never stop the monitoring, and the documents say so. What the rules say of OpenClaw is held against the code.
-    // Read-only; nothing is run, fetched or written. What PR 5 and later ones implement ends the pins that say so here.
+    // v0.7.2's decisions, its plan and the roadmap (D211, D212, record §IN), and the documents of its PR 2 (§IO), PR 3 (§IP), PR 4
+    // (§IQ, D213) and PR 5 (§IR, D214), read as files of the repository. OpenClaw and the webhook are in the library and the
+    // interfaces' settings, with no guide, settings package or release yet: no current document may say otherwise. Since PR 2 a failed
+    // send and a block never stop the monitoring, and the documents say so. What the rules say of both providers is held against the
+    // code. Read-only; nothing is run, fetched or written. What PR 6 and PR 7 implement ends the pins that say so here.
     public class V072PlanTests
     {
         private const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
@@ -46,7 +45,7 @@ namespace CampertronUnitTests.function.Base
         private const string Not = @"(?<!\b(not|no|nothing|never|until|before|once|neither|nor|none|if|when)\b[^.\n]{0,80})";
         private static readonly (string What, string Pattern)[] NotSo =
         {
-            ("a planned provider works", Not + @"\b(generic webhook|webhook notifications?)\b[^.\n]{0,20}\b(is|are|was|were|has been|have been) (now )?(implemented|supported|available|working|delivered|tested|released)\b"),
+            ("the webhook is for users already", Not + @"\b(generic webhook|webhook notifications?)\b[^.\n]{0,20}\b(is|are|was|were|has been|have been) (now )?(supported|available|released|published)\b"),
             ("OpenClaw is for users already", Not + @"\bOpenClaw( notifications?)?\b[^.\n]{0,20}\b(is|are|was|were|has been|have been) (now )?(supported|available|released|published)\b"),
             ("v0.7.2 is made", Not + @"`?v?0\.7\.2`? (is|was|has been) (now )?(implemented|released|published|tagged|complete|completed|done)\b"),
             ("a failed send still ends the monitoring", Not + @"\b(a|one) (failed send|block) (ends|stops) (the|a|its) (monitoring|run)\b(?!')"),
@@ -56,13 +55,13 @@ namespace CampertronUnitTests.function.Base
         private static List<string> Found(string Text) => NotSo.Where(C => Regex.IsMatch(Text, C.Pattern, Loose)).Select(C => C.What).ToList();
 
         [TestCase("OpenClaw notifications are now supported.", "OpenClaw is for users already")]
-        [TestCase("The generic webhook is implemented.", "a planned provider works")]
+        [TestCase("The generic webhook is now supported.", "the webhook is for users already")]
         [TestCase("`v0.7.2` is published.", "v0.7.2 is made")]
         [TestCase("In every host a failed send stops the monitoring.", "a failed send still ends the monitoring")]
         [TestCase("A real gateway was tested.", "a real gateway was tried")]
         public void TheRule_SeesWhatIsNotSo(string Sentence, string Expected) => Assert.That(Found(Sentence), Is.EqualTo(new[] { Expected }));
 
-        [TestCase("The generic webhook is not implemented.")]
+        [TestCase("The generic webhook is implemented in the library and the interfaces.")]
         [TestCase("OpenClaw is implemented in the library.")]
         [TestCase("No failed send stops the monitoring.")]
         public void TheRule_LeavesWhatIsSo(string Sentence) => Assert.That(Found(Sentence), Is.Empty);
@@ -78,20 +77,7 @@ namespace CampertronUnitTests.function.Base
             // the README and the site stay true until the release, and the guides until PR 7 writes them
             string[] Guides = Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md").Concat(Directory.GetFiles(DocumentationTests.Repo("examples"), "*.md", SearchOption.AllDirectories)).ToArray();
             Assert.That(Guides, Is.Not.Empty);
-            Assert.That(Read("README.md") + Read("site", "index.html") + string.Concat(Guides.Select(File.ReadAllText)), Does.Not.Contain("OpenClaw").IgnoreCase);
-        }
-
-        [Test]
-        public void NoProductFile_NamesTheWebhooksSettingsYet()
-        {
-            string Root = DocumentationTests.RepositoryRoot();
-            foreach (string Project in new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" })
-            {
-                string[] Files = Directory.EnumerateFiles(Path.Combine(Root, Project), "*.cs", SearchOption.AllDirectories)
-                    .Where(F => !Regex.IsMatch(F, @"[\\/](bin|obj)[\\/]")).ToArray();
-                Assert.That(Files, Is.Not.Empty, Project);
-                Assert.That(Files.Where(F => Regex.IsMatch(File.ReadAllText(F), @"Webhook\.yaml|WebhookConfig|CAMPERTRON_WEBHOOK", Loose)), Is.Empty, Project);
-            }
+            Assert.That(Read("README.md") + Read("site", "index.html") + string.Concat(Guides.Select(File.ReadAllText)), Does.Not.Contain("OpenClaw").IgnoreCase.And.Not.Contain("Webhook.yaml").IgnoreCase);
         }
 
         [Test]
@@ -132,15 +118,28 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void D213_IsInTheMaintainersWords_Indexed_AndMovesOnlyTheOrder()
         {
-            foreach (string Text in new[] { Decision("D213"), PublicationTests.RecordIQ(), Part(Current(), "Roadmap position"), Context("decisions.md") })
+            foreach (string Text in new[] { Decision("D213"), PublicationTests.RecordIQ(), Context("decisions.md") })
             {
                 Assert.That(Text, Does.Contain("\"I'm not doing that, build settings first\""));
             }
             Assert.That(Decision("D213"), Does.Contain("\"I said that backwards\"").And.Contain("\"no leave them as is\""));
             Assert.That(Decision("D213"), Does.Contain("**Proposed with it, not decided:** the webhook's pull request, now PR 5, brings its own settings too").And.Contain("It starts only with its own approval."));
-            Assert.That(Context("decisions.md"), Does.Contain("\n| D213 | OpenClaw's settings before the webhook").And.Contain("[D213](history/decision-log-d181.md#d213) |").And.Contain("D213 (the order) |"));
+            Assert.That(Context("decisions.md"), Does.Contain("\n| D213 | OpenClaw's settings before the webhook").And.Contain("[D213](history/decision-log-d181.md#d213) |").And.Contain("D213 (the order), D214"));
             string Section = Part(Plan(), "The pull requests, in order");
-            Assert.That(Section, Does.Contain("\n| PR 4 | OpenClaw's settings and its test in the interactive console, the desktop GUI and the web UI (D213) |").And.Contain("\n| PR 5 | `Webhook.yaml`,").And.Contain("so that it too is tested by its screens [P])"));
+            Assert.That(Section, Does.Contain("\n| PR 4 | OpenClaw's settings and its test in the interactive console, the desktop GUI and the web UI (D213) |").And.Contain("\n| PR 5 | `Webhook.yaml`,").And.Contain("(one pull request, D214, so that it too is tested by its screens)"));
+        }
+
+        [Test]
+        public void D214_IsInTheMaintainersWords_Indexed_AndSaysWhatTheCodeDoes()
+        {
+            foreach (string Words in new[] { "\"passed testing, merge both and start the webhook\"", "\"Each campsite too\"", "\"Visible in its box\"" })
+            {
+                Assert.That(Decision("D214"), Does.Contain(Words), Words);
+                Assert.That(PublicationTests.RecordIR(), Does.Contain(Words), "§IR: " + Words);
+            }
+            Assert.That(Part(Current(), "Roadmap position"), Does.Contain("\"passed testing, merge both and start the webhook\""));
+            Assert.That(Decision("D214"), Does.Contain("**Proposed with it, not decided:** the names of the JSON fields").And.Contain("PR 5's merge before the maintainer's review; PR 6 and every later one;"));
+            Assert.That(Context("decisions.md"), Does.Contain("\n| D214 | The webhook: every open campsite in its message,").And.Contain("[D214](history/decision-log-d181.md#d214) |").And.Contain("D214 (the webhook's campsites and its address) |"));
         }
 
         [Test]
@@ -169,13 +168,13 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void ThePlan_HoldsTheDecisions_AndMarksItsOwnRulesAsProposals()
         {
-            string Decisions = Part(Plan(), "The approved decisions (D211 to D213)");
+            string Decisions = Part(Plan(), "The approved decisions (D211 to D214)");
             List<string> Items = Regex.Matches(Decisions, @"(?m)^\d+\. [^\n]*").Select(M => M.Value).ToList();
-            Assert.That(Items, Has.Count.EqualTo(17).And.All.Contain(" [D]"));
+            Assert.That(Items, Has.Count.EqualTo(19).And.All.Contain(" [D]"));
             Assert.That(Decisions, Does.Contain("two new providers in `v0.7.2`, OpenClaw and a generic webhook.").And.Contain("The agent run is the default.").And.Contain("Campertron has no setting for a chat channel or a recipient.")
                 .And.Contain("a notification counts as delivered once OpenClaw accepts it.").And.Contain("any 2xx counts as delivered for it."));
-            Assert.That(Part(Plan(), "The generic webhook and `Webhook.yaml`"), Does.StartWith("\nThe fixed body, any 2xx and the token in the file are [D] (decision 12), the status alone too (13); everything else here is [P].\n"));
-            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("by the new forms. The webhook is not implemented."));
+            Assert.That(Part(Plan(), "The generic webhook and `Webhook.yaml`"), Does.StartWith("\nMade by PR 5 (business-rules-settings §58). The fixed body, any 2xx and the token in the file are [D] (decision 12), the status alone too (13), each campsite (18) and the address as a secret its user can read (19); everything else here is [P].\n"));
+            Assert.That(Part(Plan(), "Where it stands"), Does.Contain("the generic webhook in the library, the unattended monitoring and the three interfaces.").And.Not.Contain("not implemented"));
             Assert.That(Regex.Matches(Part(Plan(), "Points to confirm"), @"(?m)^(\d)\. ").Select(M => M.Groups[1].Value), Is.EqualTo(Enumerable.Range(1, 9).Select(I => I.ToString())));
         }
 
@@ -199,12 +198,13 @@ namespace CampertronUnitTests.function.Base
         }
 
         [Test]
-        public void TheCurrentState_AuthorizesPr4Alone_AndNoMergeBeforeTheReview()
+        public void TheCurrentState_AuthorizesPr5Alone_AndNoMergeBeforeTheReview()
         {
             string Position = Part(Current(), "Roadmap position");
-            Assert.That(Position, Does.Contain("- **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is in work** (D211 to D213, 2027-01-01; `v0.7.2-plan.md`)").And.Contain("The webhook is not implemented; PR 5 is the webhook with its settings,")
-                .And.Contain("then stop for the maintainer's review of it and of PR #292, before either merge.").And.Contain("Not authorized and not begun: either merge before the review, `v0.7.2`'s PR 5 and every later one, a site change,"));
+            Assert.That(Position, Does.Contain("- **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is in work** (D211 to D214, 2027-01-01; `v0.7.2-plan.md`)").And.Contain("is the generic webhook with its settings and its test in the three interfaces (D214).")
+                .And.Contain("No settings package carries either provider before PR 6.").And.Contain("then stop for the maintainer's review, before its merge.").And.Contain("Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 6 and every later one, a site change,"));
             Assert.That(Regex.Matches(Position, V061ReadinessTests.GrantsOrClaims, Loose).Select(M => M.Value), Is.Empty, "the roadmap grants no gated step");
+            Assert.That(PublicationTests.MovedIR("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next"), Does.Contain("The webhook is not implemented; PR 5 is the webhook with its settings,").And.Contain("either merge before the review, `v0.7.2`'s PR 5 and every later one,"), "from §IQ until §IR");
             string Until = PublicationTests.MovedIO("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next");
             Assert.That(Until, Does.StartWith("- **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is next** (D211, 2027-01-01, §IN; `v0.7.2-plan.md`)").And.Contain("Not authorized and not begun: that merge before the review, `v0.7.2`'s PR 2 and every later one,"), "from §IN until §IO");
             string Former = PublicationTests.MovedIP("Roadmap position: `v0.7.2`, authorized now, not authorized and what is next");
@@ -213,7 +213,8 @@ namespace CampertronUnitTests.function.Base
             foreach ((string Text, string Since, string Counted) in new[]
             {
                 (PublicationTests.MovedIP("Repository: the validation baseline"), "§IO", "`v0.7.2`'s PR 2 (§IO, with PR #290's completion; the branch `v0.7.2/pr-2-failed-send`) counted the same way: "),
-                (Current(), "§IQ", "`v0.7.2`'s PR 4 (§IQ, with PR #292's checks; the branch `v0.7.2/openclaw-settings`) counted the same way: "),
+                (Current(), "§IR", "`v0.7.2`'s PR 5 (§IR, with PR #292's and PR #293's completion; the branch `v0.7.2/webhook`) counted the same way: "),
+                (PublicationTests.MovedIR("Repository: the validation baseline"), "§IQ", "`v0.7.2`'s PR 4 (§IQ, with PR #292's checks; the branch `v0.7.2/openclaw-settings`) counted the same way: "),
                 (PublicationTests.MovedIQ("Repository: the validation baseline"), "§IP", "`v0.7.2`'s PR 3 (§IP, with PR #291's completion; the branch `v0.7.2/pr-3-openclaw`) counted the same way: ")
             })
             {
@@ -246,7 +247,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRules_SayWhatOpenClawsCodeDoes()
         {
-            string Settings = Context("business-rules-settings.md"), Rules = Settings[Settings.IndexOf("\n## 56. OpenClaw ", StringComparison.Ordinal)..];
+            string Settings = Context("business-rules-settings.md"), Rules = Settings[Settings.IndexOf("\n## 56. OpenClaw ", StringComparison.Ordinal)..Settings.IndexOf("\n## 57. ", StringComparison.Ordinal)];
             foreach (string Key in new[] { "enabled", "server", "hooksPath", "mode", "agentId", BearerTokens.FileKey, BearerTokens.Key, "timeoutSeconds" })
             {
                 Assert.That(Rules, Does.Contain("\n| `" + Key + "` |"), Key);
@@ -272,7 +273,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheRules_SayWhatOpenClawsFormShows()
         {
-            string Settings = Context("business-rules-settings.md"), Rules = Settings[Settings.IndexOf("\n## 57. OpenClaw's settings in the interfaces ", StringComparison.Ordinal)..];
+            string Settings = Context("business-rules-settings.md"), Rules = Settings[Settings.IndexOf("\n## 57. OpenClaw's settings in the interfaces ", StringComparison.Ordinal)..Settings.IndexOf("\n## 58. ", StringComparison.Ordinal)];
             OpenClawSettingsViewModel Form = new SettingsViewModel(Path.Combine(Path.GetTempPath(), "Campertron-none-" + Guid.NewGuid().ToString("N"))).OpenClaw;
             List<(string Label, string Key)> Rows = Regex.Matches(Rules, @"(?m)^\| ""([^""]+)"" \| `(\w+)` \|").Select(M => (M.Groups[1].Value, M.Groups[2].Value)).ToList();
             Assert.That(Rows, Is.EqualTo(Form.FieldList.Select(F => (F.Label.Replace("_", string.Empty), F.Key))), "each field of the form, in its order");
@@ -280,6 +281,56 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Rules, Does.Contain("\"" + Option.Label + "\""), Option.Label);
             }
+        }
+
+        // §58 and ER-57 against the code and the form's own words
+        [Test]
+        public void TheRules_SayWhatTheWebhooksCodeAndFormDo()
+        {
+            string Settings = Context("business-rules-settings.md"), Rules = Settings[Settings.IndexOf("\n## 58. The generic webhook ", StringComparison.Ordinal)..];
+            WebhookSettingsViewModel Form = new SettingsViewModel(Path.Combine(Path.GetTempPath(), "Campertron-none-" + Guid.NewGuid().ToString("N"))).Webhook;
+            List<(string Label, string Key)> Rows = Regex.Matches(Rules, @"(?m)^\| ""([^""]+)"" \| `(\w+)` \|").Select(M => (M.Groups[1].Value, M.Groups[2].Value)).ToList();
+            Assert.That(Rows, Is.EqualTo(Form.FieldList.Select(F => (F.Label.Replace("_", string.Empty), F.Key))), "each field of the form, in its order");
+            Assert.That(YamlDocument.ModelKeys(typeof(WebhookConfig)).Keys, Is.EquivalentTo(Rows.Select(R => R.Key)), "every key and no other");
+            Assert.That(Rules, Does.Contain($"how long one send may take, {WebhookEndpoint.MinTimeoutSeconds} to {WebhookEndpoint.MaxTimeoutSeconds} | {new WebhookConfig().TimeoutSeconds} |"));
+
+            // the JSON object's fields, in the order they are sent
+            var Campsite = new WebhookCampsite("A1", new[] { new DateTime(2027, 7, 4) }, null);
+            using System.Text.Json.JsonDocument Sent = System.Text.Json.JsonDocument.Parse(WebhookPublisher.Json(new WebhookMessage(WebhookMessages.OpeningsEvent, "t", "b", null, "s", 1, new[] { Campsite }, "id")));
+            string Table = Rules[Rules.IndexOf("\n| Field | What |\n", StringComparison.Ordinal)..Rules.IndexOf("\n  The list (the maintainer's decision, D214)", StringComparison.Ordinal)];
+            Assert.That(Regex.Matches(Table, @"(?m)^\| (`\w+`(?:, `\w+`)*) \|").SelectMany(M => Regex.Matches(M.Groups[1].Value, @"\w+").Select(W => W.Value)), Is.EqualTo(Sent.RootElement.EnumerateObject().Select(P => P.Name)));
+            Assert.That(Sent.RootElement.GetProperty("campsites")[0].EnumerateObject().Select(P => P.Name), Is.EqualTo(new[] { "name", "dates", "link" }));
+            Assert.That(Table, Does.Contain("`name`, `dates` (each open night, `yyyy-MM-dd`) and `link`").And.Contain("`" + WebhookPublisher.Source + "`").And.Contain("`" + WebhookMessages.OpeningsEvent + "`, or `" + WebhookMessages.TestEvent + "`")
+                .And.Contain("at most " + WebhookMessages.MaxTitleChars + " characters and " + Invariant(WebhookMessages.MaxBodyBytes) + " bytes"));
+            Assert.That(Rules, Does.Contain("has at most " + WebhookMessages.MaxNameChars + " characters").And.Contain("`" + WebhookPublisher.EnvironmentVariable + "`"));
+            foreach (string Failure in Enum.GetNames<WebhookFailure>())
+            {
+                Assert.That(Rules, Does.Contain("`" + Failure + "`"), Failure);
+            }
+            Assert.That(Rules, Does.Contain(TransferFlowWording.SearchNotOffered(ConfigFiles.WebhookFileName)).And.Contain(TransferWording.Package(TransferProblem.SearchNamedWebhook).Message).And.Contain(ConfigFiles.NameTakenMessage(ConfigFiles.WebhookFileName)));
+            foreach (string Code in Enum.GetNames<ConfigCode>().Where(N => N.StartsWith("Webhook", StringComparison.Ordinal)))
+            {
+                Assert.That(Settings, Does.Match(@"(?m)^\| [^|\n]*`" + Code + "`"), "§15's table: " + Code);
+            }
+            string Er = Context("engineering-rules.md"), Er57 = Er[Er.IndexOf("\n### ER-57 ", StringComparison.Ordinal)..];
+            Assert.That(Er57, Does.Contain("it is a contract").And.Contain("Never read the answer's body").And.Contain("Never send without it then.").And.Contain("No test contacts a real receiver"));
+            Assert.That(Read("CLAUDE.md"), Does.Contain("\n- ER-57 The webhook ").And.Contain("`OpenClaw.yaml`, `Webhook.yaml`, password and token files,"));
+        }
+
+        [Test]
+        public void RecordIR_CompletesPr292AndPr293_AndHoldsNoPlaceholderOrPrivateValue()
+        {
+            string Whole = PublicationTests.RecordIR();
+            string Text = Whole[..Whole.IndexOf("**The text moved out of the core**", StringComparison.Ordinal)];
+            foreach (string Fact in new[] { "on 2027-01-02 at 05:03:23 UTC as `5a8705b6ea5dac85ea7f5279e334324378405066`", "CI #676 (53251708320,", "on 2027-01-02 at 05:27:46 UTC as `2923d56ade09b2af75a48cec74b5d93e86131a3b`", "CI #677 (53251773426)", "#282 (53251773417;", "CI #678 (53254188782,",
+                "It is not itemized, so no record says that a real OpenClaw gateway was used.", "No real receiver was called" })
+            {
+                Assert.That(Text, Does.Contain(Fact), Fact);
+            }
+            Assert.That(Whole, Does.Not.Match(@"TODO|TBD|XXX|@[A-Z]+@|\(to fill\)|pending|/home/|[\w.]+@[\w-]+\.[a-z]{2,}|\b\d{1,3}(\.\d{1,3}){3}\b"));
+            Assert.That(Found(Regex.Replace(Text, @"(?m)^\| YT\d\d \|.*$", string.Empty)), Is.Empty, "§IR, but for the defects its controls name");
+            Assert.That(Regex.Matches(Text, @"(?m)^\| YT\d\d \|").Count, Is.EqualTo(19));
+            Assert.That(Context("history/README.md"), Does.Contain("the negative controls YT01 to YT19 | `validation/in_v0.7.2.md` |"));
         }
 
         [Test]
@@ -348,15 +399,17 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheCore_NameTheRecords_AndTheMovedBlocksAreVerified()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D214, technical debt TD-101, open questions #69, validation records §IR, §IS and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §IN to §IQ | `v0.7.2-plan.md` |"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-101, open questions #69, validation records §IS, §IT and so on (in `history/validation/in_v0.7.2.md`,").And.Contain("its evidence: records §IN to §IR | `v0.7.2-plan.md` |"));
             Assert.That(Context("history/README.md"), Does.Contain("| §IN and after it | `validation/in_v0.7.2.md` (§Validation record index) |").And.Contain("§IH to §IM stay there. Two new labels, D211 and D212;"));
-            Assert.That(Context("task-routing.md"), Does.Contain("\n| `v0.7.2`: notifications to OpenClaw and to a generic webhook (D211 to D213; its seven pull requests) | `v0.7.2-plan.md` (complete);"));
-            Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IN").And.Not.Contain("§IO").And.Not.Contain("§IP").And.Not.Contain("§IQ"), "the instructions name no record of this version");
+            Assert.That(Context("task-routing.md"), Does.Contain("\n| `v0.7.2`: notifications to OpenClaw and to a generic webhook (D211 to D214; its seven pull requests) | `v0.7.2-plan.md` (complete);"));
+            Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IN").And.Not.Contain("§IO").And.Not.Contain("§IP").And.Not.Contain("§IQ").And.Not.Contain("§IR"), "the instructions name no record of this version");
             string[] Core = { Read("CLAUDE.md"), Context("README.md"), Current() };
             int Total = Core.Sum(T => T.Length);
             Assert.That(Total, Is.LessThanOrEqualTo(126_000), "the tests' cap");
             Assert.That(Core.Concat(new[] { Plan() }).SelectMany(T => T.Split('\n')).Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(PublicationTests.RecordIQ(), Does.Contain(" to " + Invariant(Total) + " characters, " + Invariant(140_000 - Total) + " below its limit."));
+            Assert.That(PublicationTests.RecordIR(), Does.Contain(" to " + Invariant(Total) + " characters, " + Invariant(140_000 - Total) + " below its limit."));
+            Assert.That(PublicationTests.VerifiedMovedBlocks(PublicationTests.RecordIR()), Is.EqualTo(9), "§IR holds seven blocks of the current state and two of the router");
+            Assert.That(PublicationTests.MovedIR("The router's maintenance: the next labels"), Does.Contain("decisions D214,").And.Contain("validation records §IR, §IS and so on"));
             Assert.That(PublicationTests.VerifiedMovedBlocks(PublicationTests.RecordIQ()), Is.EqualTo(8), "§IQ holds six blocks of the current state and two of the router");
             Assert.That(PublicationTests.MovedIQ("The router's maintenance: the next labels"), Does.Contain("decisions D213,").And.Contain("validation records §IQ, §IR and so on"));
             Assert.That(PublicationTests.VerifiedMovedBlocks(PublicationTests.RecordIP()), Is.EqualTo(8), "§IP holds six blocks of the current state and two of the router");

@@ -139,6 +139,12 @@ namespace CampertronLibrary.function.Transfer
                     Failure = TransferWording.Package(TransferProblem.SearchNamedOpenClaw);
                     return null;
                 }
+                // and for Webhook.yaml
+                if (!NameAccepted && Kind == TransferEntryKind.Search && string.Equals(Name, ConfigFiles.WebhookFileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    Failure = TransferWording.Package(TransferProblem.SearchNamedWebhook);
+                    return null;
+                }
                 if (!NameAccepted)
                 {
                     Failure = TransferWording.Package(TransferProblem.NameRefused);

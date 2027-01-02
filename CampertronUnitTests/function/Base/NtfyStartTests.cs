@@ -346,7 +346,7 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void AContainerOrAStartWithoutATerminal_PointsToEmailOrNtfy()
         {
-            Assert.That(Menu.StartProblem(true, true), Is.EqualTo("Unsupported output type in container. The container sends results by email, ntfy, Pushover or OpenClaw only: set outputTo: Email, Ntfy or Notifications in /config/General.yaml."));
+            Assert.That(Menu.StartProblem(true, true), Is.EqualTo("Unsupported output type in container. The container sends results by email, ntfy, Pushover, OpenClaw or a webhook only: set outputTo: Email, Ntfy or Notifications in /config/General.yaml."));
             Assert.That(Menu.StartProblem(false, false), Is.EqualTo("the Campertron menu needs an interactive terminal. For unattended use, set outputTo: Email, Ntfy or Notifications in General.yaml."));
         }
 

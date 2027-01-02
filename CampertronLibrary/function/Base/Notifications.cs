@@ -4,24 +4,25 @@ using static ConsoleConfig;
 
 namespace CampertronLibrary.function.Base
 {
-    // the notification providers of the unattended monitoring (decision D67; Pushover since v0.7.1's PR 3, D202; OpenClaw since
-    // v0.7.2's, D211)
+    // the notification providers of the unattended monitoring (decision D67; Pushover since v0.7.1's PR 3, D202; OpenClaw and the
+    // webhook since v0.7.2, D211)
     internal enum NotificationProvider
     {
         Email,
         Ntfy,
         Pushover,
-        OpenClaw
+        OpenClaw,
+        Webhook
     }
 
     // The unattended monitoring and its providers (decision D67, business-rules §28): one definition for the start, the
     // checks and the history. Since v0.7.1's PR 2 (D202) the providers are one ordered list, Senders (email, ntfy,
-    // Pushover, then OpenClaw), and the rules below are written once, for each of them.
+    // Pushover, OpenClaw, then the webhook), and the rules below are written once, for each of them.
     // - The monitoring is outputTo: Email (email, plus ntfy when Ntfy.yaml enables it), outputTo: Ntfy (ntfy only) or, since
     //   v0.7.1's PR 3, outputTo: Notifications (each provider whose own file has enabled: true). The first two never use
-    //   Pushover or OpenClaw, whatever their files say.
+    //   Pushover, OpenClaw or the webhook, whatever their files say.
     // - Email is enabled by outputTo: Email, and with Notifications by Email.yaml's enabled: true; ntfy by Ntfy.yaml's in
-    //   every monitoring mode; Pushover and OpenClaw by their files' with Notifications only. An enabled provider must be usable: its
+    //   every monitoring mode; the others by their files' with Notifications only. An enabled provider must be usable: its
     //   settings and secret are checked at the start, which stops with one error and exit code 1 otherwise; with outputTo:
     //   Ntfy and ntfy not enabled, or Notifications and nothing enabled, the start stops too (no provider). A provider is
     //   never silently ignored, and nothing is sent to test it.
@@ -68,6 +69,8 @@ namespace CampertronLibrary.function.Base
 
         internal static bool OpenClawEnabled(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Notifications && Config.OpenClawConfig?.Enabled == true;
 
+        internal static bool WebhookEnabled(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo == OutputType.Notifications && Config.WebhookConfig?.Enabled == true;
+
         // the mode's name in its messages: "email mode" (outputTo: Email, with or without ntfy), "ntfy mode" or, with
         // outputTo: Notifications, "the monitoring"
         internal static string ModeName(CampertronInternalConfig? Config) => Config?.GeneralConfig?.OutputTo switch
@@ -106,6 +109,8 @@ namespace CampertronLibrary.function.Base
         internal static Action<PushoverConfig, OpeningsMessage> PublishPushover { get; set; } = (Pushover, Message) => PushoverPublisher.Publish(Pushover, Message);
         // the same for OpenClaw (OpenClawPublisher's)
         internal static Action<OpenClawConfig, OpenClawMessage> PublishOpenClaw { get; set; } = (OpenClaw, Message) => OpenClawPublisher.Publish(OpenClaw, Message);
+        // the same for the webhook (WebhookPublisher's)
+        internal static Action<WebhookConfig, WebhookMessage> PublishWebhook { get; set; } = (Webhook, Message) => WebhookPublisher.Publish(Webhook, Message);
 
         // ---- the providers, in sending order ----
 
@@ -237,6 +242,43 @@ namespace CampertronLibrary.function.Base
                 RefusesMessage = Error => Chain(Error).OfType<OpenClawException>().FirstOrDefault()?.Failure == OpenClawFailure.Refused,
                 SentEvent = MonitoringEventKind.OpenClawSent,
                 SentText = CampsiteConfig.OpenClawSentText
+            },
+            new NotificationSender
+            {
+                Provider = NotificationProvider.Webhook,
+                Name = "webhook",
+                Subject = "The webhook",
+                One = "webhook notification",
+                Many = "webhook notifications",
+                Enabled = WebhookEnabled,
+                Required = Config => false,
+                CheckSettings = Load.CheckWebhookOutputSettings,
+                SecretProblem = Load.WebhookTokenStartProblem,
+                SecretRefused = MonitoringStartProblem.WebhookToken,
+                //the address too: many receivers put their key in it
+                KnownSecrets = Config => BearerTokens.KnownSecrets(Config?.WebhookConfig).Concat(WebhookEndpoint.Secrets(Config?.WebhookConfig?.Url)).ToList(),
+                DropSecrets = Config =>
+                {
+                    BearerTokens.Drop(Config.WebhookConfig);
+                    if (Config.WebhookConfig != null)
+                    {
+                        Config.WebhookConfig.Url = null;
+                    }
+                },
+                //as ntfy: told only about openings
+                Notifies = Search => ConsoleResults.Openings(Search) > 0,
+                Prepare = (Config, Search, Now, DeliveryId) => WebhookMessages.Build(Search, DeliveryId) is WebhookMessage Message
+                    ? () =>
+                    {
+                        PublishWebhook(Config.WebhookConfig!, Message);
+                        return (ConsoleResults.SearchName(Search), Message.Openings);
+                    }
+                    : null,
+                Describe = (Error, Config) => WebhookFailureOf(Error),
+                //400, 413 and 422: this one message, as far as a status tells
+                RefusesMessage = Error => Chain(Error).OfType<WebhookException>().FirstOrDefault()?.Failure == WebhookFailure.Refused,
+                SentEvent = MonitoringEventKind.WebhookSent,
+                SentText = CampsiteConfig.WebhookSentText
             }
         };
 
@@ -353,6 +395,16 @@ namespace CampertronLibrary.function.Base
             }
             return Chain(Error).OfType<BearerTokenException>().FirstOrDefault(T => T.Result.Names == OpenClawPublisher.TokenNames) is BearerTokenException Token
                 ? Prefixed("the OpenClaw notification could not be sent: ", BearerTokens.Describe(Token.Result)) : null;
+        }
+
+        private static IReadOnlyList<string>? WebhookFailureOf(Exception Error)
+        {
+            if (Chain(Error).OfType<WebhookException>().FirstOrDefault() is WebhookException Webhook)
+            {
+                return WebhookPublisher.Describe(Webhook.Failure, Webhook.Status, Webhook.TimeoutSeconds, Webhook.ExceptionType);
+            }
+            return Chain(Error).OfType<BearerTokenException>().FirstOrDefault(T => T.Result.Names == WebhookPublisher.TokenNames) is BearerTokenException Token
+                ? Prefixed("the webhook notification could not be sent: ", BearerTokens.Describe(Token.Result)) : null;
         }
 
         private static IReadOnlyList<string> Prefixed(string Prefix, IReadOnlyList<string> Lines) => Lines.Select((L, i) => i == 0 ? Prefix + L : L).ToList();

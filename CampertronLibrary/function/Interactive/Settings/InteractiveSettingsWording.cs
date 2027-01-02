@@ -14,6 +14,7 @@ namespace CampertronLibrary.function.Interactive.Settings
         public const string Ntfy = "ntfy";
         public const string Pushover = "Pushover";
         public const string OpenClaw = "OpenClaw";
+        public const string Webhook = "Webhook";
         public const string BackToMainMenu = "Back to the main menu";
         public const string NotificationsTitle = "Notifications (nothing is saved or sent until you choose to)";
 
@@ -30,11 +31,11 @@ namespace CampertronLibrary.function.Interactive.Settings
         public const string EmailOff = "found; email is off, so outputTo: Notifications sends no emails";
         public const string EmailOnReady = "found; email is on, and the monitoring's start would accept it as it is saved";
         public const string EmailOnNotReady = "found; email is on, but the monitoring's start would refuse it as it is saved: choose Email to see why";
-        // Pushover and, since v0.7.2 (D213), OpenClaw, by its name in the menu
+        // Pushover and, since v0.7.2 (D213, D214), OpenClaw and the webhook. Name: how a sentence calls it; Label: its name in the menu
         public static string ProviderOff(string Name) => "found; " + Name + " is off";
         public static string ProviderReady(string Name) => "found; " + Name + " is on, and a start with outputTo: Notifications would accept it as it is saved";
-        public static string ProviderNotReady(string Name) => "found; " + Name + " is on, but a start with outputTo: Notifications would refuse it as it is saved: choose " + Name + " to see why";
-        public static string ProviderNameTaken(string Name) => "a search file has this name, so " + Name + " can't be set up: choose " + Name + " to see why";
+        public static string ProviderNotReady(string Name, string Label) => "found; " + Name + " is on, but a start with outputTo: Notifications would refuse it as it is saved: choose " + Label + " to see why";
+        public static string ProviderNameTaken(string Name, string Label) => "a search file has this name, so " + Name + " can't be set up: choose " + Label + " to see why";
         public const string OutputLabel = "outputTo (General.yaml)";
         public const string OutputUnknown = "not set up (General.yaml is missing or can't be used)";
         public const string OutputNote = "General.yaml's outputTo decides whether the unattended monitoring sends emails (Email), ntfy notifications (Ntfy), with every provider that is turned on here (Notifications) or nothing; choose it in Settings > General settings.";
@@ -70,7 +71,8 @@ namespace CampertronLibrary.function.Interactive.Settings
         public const string Changed = " (changed)";
         public const string On = "on";
         public const string Off = "off";
-        public const string TopicHidden = "set, not shown (choose Show the topic to see it)";
+        // ntfy's topic and the webhook's address (Noun)
+        public static string Hidden(string Noun) => "set, not shown (choose " + ShowIt(Noun) + " to see it)";
         public static string Items(int Count) => Count == 1 ? "1 entry" : Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " entries";
         // whether the two secrets' environment variables are set: the words are SecretVariableWording's since D182 (PS-04), one
         // owner for the console, the desktop GUI and the web UI
@@ -81,7 +83,7 @@ namespace CampertronLibrary.function.Interactive.Settings
         // ---- a form's choices ----
 
         public static string Change(string Field) => "Change " + Field;
-        public const string ShowTopic = "Show the topic";
+        public static string ShowIt(string Noun) => "Show the " + Noun;
         public const string ShowChanges = "Show the changes Save would write";
         public const string Save = "Save";
         public const string Revert = "Revert changes";
@@ -100,7 +102,7 @@ namespace CampertronLibrary.function.Interactive.Settings
         public static string Now(string Value) => "Now: " + Value;
         public const string SecretHow = "Type the new plain-text password and press Enter. It is not shown as you type, and Esc keeps the password as it is.";
         public const string NewPassword = "New plain-text password";
-        // a provider's secret (Pushover's two, v0.7.1's PR 4; OpenClaw's hook token), named by the form's own word for it
+        // a provider's secret (Pushover's two, v0.7.1's PR 4; OpenClaw's hook token; the webhook's token), named by the form's own word for it
         public static string CredentialHow(string Noun) => "Type the new " + Noun + " and press Enter. It is not shown as you type, and Esc keeps what is stored.";
         public static string NewCredential(string Noun) => "New " + Noun;
         public const string ChoiceHow = "Esc keeps the choice as it is.";
@@ -112,8 +114,8 @@ namespace CampertronLibrary.function.Interactive.Settings
         public static string RecreateQuestion(string FileName) => "Create " + FileName + " again with your changes?";
         public static string UseTheirsQuestion(string FileName) => "Discard your changes and use " + FileName + " as it is on disk?";
         public const string SendQuestion = "Send it now?";
-        public const string ShowTopicQuestion = "Show the topic on this screen? Anyone who can see the screen can read it.";
-        public const string ShowChangesQuestion = "The lines can show the topic. Show them on this screen? Anyone who can see the screen can read them.";
+        public static string ShowItQuestion(string Noun) => "Show the " + Noun + " on this screen? Anyone who can see the screen can read it.";
+        public static string ShowChangesQuestion(string Noun) => "The lines can show the " + Noun + ". Show them on this screen? Anyone who can see the screen can read them.";
         public const string NothingDone = "Nothing was changed.";
         public const string NotSent = "Nothing was sent.";
         public const string Kept = "Your changes are still here; nothing was saved.";

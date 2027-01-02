@@ -187,7 +187,7 @@ namespace CampertronUnitTests.function.Interactive
 
             Run(Terminal);
 
-            Assert.That(Terminal.LastChoices, Is.EqualTo(new[] { "Email", "ntfy", "Pushover", "OpenClaw", "Back to the main menu" }), "General.yaml and Web.yaml are phase 7a's");
+            Assert.That(Terminal.LastChoices, Is.EqualTo(new[] { "Email", "ntfy", "Pushover", "OpenClaw", "Webhook", "Back to the main menu" }), "General.yaml and Web.yaml are phase 7a's");
         }
 
         [Test]
@@ -237,6 +237,7 @@ namespace CampertronUnitTests.function.Interactive
                 ("Ntfy.yaml", "found; ntfy is on, and the monitoring's start would accept it as it is saved"),
                 ("Pushover.yaml", "not found"),
                 ("OpenClaw.yaml", "not found"),
+                ("Webhook.yaml", "not found"),
                 ("outputTo (General.yaml)", "Email")
             }));
 
@@ -253,7 +254,7 @@ namespace CampertronUnitTests.function.Interactive
             Assert.That(InteractiveNotifications.Summary(Folder, Now)[0].Value, Is.EqualTo("found, but it can't be used as it is: choose it to see why"));
 
             File.Delete(General);
-            Assert.That(InteractiveNotifications.Summary(Folder, Now)[4].Value, Is.EqualTo("not set up (General.yaml is missing or can't be used)"));
+            Assert.That(InteractiveNotifications.Summary(Folder, Now)[^1].Value, Is.EqualTo("not set up (General.yaml is missing or can't be used)"));
             string Said = string.Join("\n", Ready.Concat(Refused).Select(F => F.Label + F.Value));
             Assert.That(Said.Contains(OldPassword) || Said.Contains(OldTopic) || Said.Contains(NewPassword) || Said.Contains("example.invalid"), Is.False, "no value of a file or variable");
         }
@@ -918,7 +919,7 @@ namespace CampertronUnitTests.function.Interactive
                 "CampertronLibrary.function.Base.SmtpPassword::Resolve", "CampertronLibrary.function.Base.NtfyToken::Resolve", "CampertronLibrary.function.Base.NtfyPublisher",
                 "CampertronLibrary.function.Base.SecretFile", "CampertronLibrary.function.Base.NtfyTopic", "CampertronLibrary.function.Base.CampsiteConfig",
                 "CampertronLibrary.function.Base.Notifications", "CampertronLibrary.function.Base.PushoverPublisher", "CampertronLibrary.function.Base.PushoverCredentials::Resolve",
-                "CampertronLibrary.function.Base.PushoverCredentials::Plain", "CampertronLibrary.function.Base.OpenClawPublisher", "CampertronLibrary.function.Base.BearerTokens::",
+                "CampertronLibrary.function.Base.PushoverCredentials::Plain", "CampertronLibrary.function.Base.OpenClawPublisher", "CampertronLibrary.function.Base.WebhookPublisher", "CampertronLibrary.function.Base.BearerTokens::",
                 "System.Security.Cryptography.", "System.Random",
                 //no search, campground, results, refresh, monitoring, guided setup or transfer (General.yaml and Web.yaml are the
                 //Settings menu's since phase 7a, D123: InteractiveSettingsTests checks them; the Notifications menu's own code below)
@@ -947,7 +948,7 @@ namespace CampertronUnitTests.function.Interactive
                 "CampertronLibrary.function.Interactive.InteractivePrompts::Secret", "CampertronLibrary.function.Base.SmtpPassword::VariableIsSet",
                 "CampertronLibrary.function.Base.NtfyToken::VariableIsSet", "CampertronLibrary.function.Forms.SettingsViewModel::get_Pushover",
                 "CampertronLibrary.function.Forms.CredentialSettings::get_VariableIsSet", "CampertronLibrary.function.Forms.NotificationsStatus::ProviderReady",
-                "CampertronLibrary.function.Forms.SettingsViewModel::get_OpenClaw"
+                "CampertronLibrary.function.Forms.SettingsViewModel::get_OpenClaw", "CampertronLibrary.function.Forms.SettingsViewModel::get_Webhook"
             })
             {
                 Assert.That(Called, Does.Contain(Needed));
@@ -970,7 +971,7 @@ namespace CampertronUnitTests.function.Interactive
             }
             Assert.That(Called, Does.Contain("CampertronLibrary.function.Forms.SettingsViewModel::get_Email").And.Contain("CampertronLibrary.function.Forms.SettingsViewModel::get_Ntfy"));
             Assert.That(Called.Where(C => C.StartsWith("CampertronLibrary.function.Forms.SettingsViewModel::get_General", StringComparison.Ordinal)
-                || C.StartsWith("CampertronLibrary.function.Forms.SettingsViewModel::get_Web", StringComparison.Ordinal)
+                || C == "CampertronLibrary.function.Forms.SettingsViewModel::get_Web"
                 || C.StartsWith("CampertronLibrary.function.Forms.GeneralSettingsViewModel", StringComparison.Ordinal)
                 || C.StartsWith("CampertronLibrary.function.Forms.WebSettingsViewModel", StringComparison.Ordinal)), Is.Empty);
         }

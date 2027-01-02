@@ -134,7 +134,7 @@ namespace CampertronGUITests
             using var Log = new AvaloniaLogCapture();
             var (Window, Settings, View, Editor) = Show();
             Assert.That(In<Border>(View, "SettingsFilesCard").GetVisualDescendants().OfType<RadioButton>().Select(R => R.Content as string),
-                Is.EqualTo(new[] { "General.yaml", "Email.yaml", "Ntfy.yaml", "Pushover.yaml", "OpenClaw.yaml", "Web.yaml" }));
+                Is.EqualTo(new[] { "General.yaml", "Email.yaml", "Ntfy.yaml", "Pushover.yaml", "OpenClaw.yaml", "Webhook.yaml", "Web.yaml" }));
             Assert.That(In<RadioButton>(View, "PushoverFileButton").IsChecked, Is.True);
             Assert.That(Editor.IsEffectivelyVisible, Is.True);
             Assert.That(In<CheckBox>(Editor, "PushoverEnabledCheckBox").IsChecked, Is.False);

@@ -2,7 +2,7 @@ using CampertronLibrary.function.Base;
 
 namespace CampertronLibrary.function.Forms
 {
-    // Whether CAMPERTRON_EMAIL_PASSWORD, CAMPERTRON_NTFY_TOKEN and, since v0.7.1's PR 4 (D204), Pushover's two variables and, since v0.7.2, OpenClaw's are
+    // Whether CAMPERTRON_EMAIL_PASSWORD, CAMPERTRON_NTFY_TOKEN and, since v0.7.1's PR 4 (D204), Pushover's two variables and, since v0.7.2, OpenClaw's and the webhook's are
     // set where the program runs: the words of the interactive console, the desktop GUI and the web UI (v0.6.0's PR 3, D182;
     // PS-04, TD-78). One owner: each interface says the same line but for how it names itself (Console, Desktop, Web), Yes
     // or No, and the same note under it. Only whether a variable is set is ever said (SmtpPassword.VariableIsSet,
@@ -23,7 +23,7 @@ namespace CampertronLibrary.function.Forms
 
         public static string EmailLabel(string Program) => SmtpPassword.EnvironmentVariable + " set where " + Program + " runs";
         public static string NtfyLabel(string Program) => NtfyToken.EnvironmentVariable + " set where " + Program + " runs";
-        // a provider's secret (Pushover's two; OpenClaw's hook token since v0.7.2, D211)
+        // a provider's secret (Pushover's two; OpenClaw's hook token and the webhook's token since v0.7.2, D211)
         internal static string CredentialLabel(CredentialSettings Credential, string Program) => Credential.Variable + " set where " + Program + " runs";
         internal static string CredentialNote(CredentialSettings Credential) => "Only whether it is set is shown, never its value. The monitoring uses it when no "
             + Credential.Noun + " file is set, before the plain-text " + Credential.Noun + ".";

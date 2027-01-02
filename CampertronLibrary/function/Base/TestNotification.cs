@@ -23,12 +23,13 @@ namespace CampertronLibrary.function.Base
 
     // The test notification of decisions D86 and D88 (v0.3.0's PR 5; business-rules-settings §32): on the user's action in
     // the desktop GUI, the web UI or the interactive console, one test message to the settings as Email.yaml, Ntfy.yaml,
-    // (since v0.7.1) Pushover.yaml or (since v0.7.2) OpenClaw.yaml is saved, through the same
+    // (since v0.7.1) Pushover.yaml or (since v0.7.2) OpenClaw.yaml or Webhook.yaml is saved, through the same
     // loader, the same validation, the same secret source and the same transport the unattended monitoring uses:
     //  - the file is read by the bounded loader and never created (a missing file is said, never written);
     //  - the settings are judged by the monitoring start's own check of the file (ConfigValidation's TestEmailErrors and
     //    TestNtfyErrors: ThrowIfEmailOutputRefused's and ThrowIfNtfyOutputRefused's errors; PushoverErrors:
-    //    ThrowIfPushoverOutputRefused's; OpenClawErrors: ThrowIfOpenClawOutputRefused's; a test needs no outputTo and, for all
+    //    ThrowIfPushoverOutputRefused's; OpenClawErrors: ThrowIfOpenClawOutputRefused's;
+    //    WebhookErrors: ThrowIfWebhookOutputRefused's; a test needs no outputTo and, for all
     //    but email, not Enabled);
     //  - the SMTP password, ntfy's token or Pushover's two credentials are resolved now, by SmtpPassword.ResolveOnce,
     //    NtfyToken.ResolveOnce and PushoverCredentials.ResolveOnce, the functions the monitoring's start calls, with their
@@ -37,7 +38,8 @@ namespace CampertronLibrary.function.Base
     //    never shown, logged, cached, put into a form or written;
     //  - the email goes through CampsiteConfig.SendResultsEmail (SmtpClient, as every results email) and the ntfy message
     //    through NtfyPublisher.Publish (a JSON POST to the server's root, no redirect, bearer token only), Pushover's through
-    //    PushoverPublisher.Publish, OpenClaw's (its token by BearerTokens.ResolveOnce) through OpenClawPublisher.Publish.
+    //    PushoverPublisher.Publish, OpenClaw's (its token by BearerTokens.ResolveOnce) through OpenClawPublisher.Publish, the
+    //    webhook's likewise through WebhookPublisher.Publish.
     // A test searches nothing, writes no file, never touches Camp.History, the monitoring lock or a MonitoringService, and a
     // failure is a result, never an exception the caller has to catch. The words are fixed: never the password, the token,
     // the topic, a path, an address, or an answer of the SMTP or ntfy server (a server's text is not repeated).
@@ -380,6 +382,74 @@ namespace CampertronLibrary.function.Base
             finally
             {
                 BearerTokens.Drop(OpenClaw);
+            }
+        }
+
+        // ---- the webhook ----
+
+        // Sends one test notification with Webhook.yaml as it is saved in ConfigPath, whether enabled is on or off; as
+        // SendPushover (v0.7.2's PR 5)
+        internal static TestNotificationResult SendWebhook(string ConfigPath, Func<DateTime> Now, CancellationToken Cancel = default)
+        {
+            const string Cant = "the test notification can't be sent: ";
+            const string EnterFirst = "Enter the webhook's address, and save it first.";
+            if (ConfigFiles.NameIsTaken(ConfigPath, ConfigFiles.WebhookFileName))
+            {
+                return Failed(Cant + ConfigFiles.NameTakenMessage(ConfigFiles.WebhookFileName));
+            }
+            string FilePath = Path.Join(ConfigPath, ConfigFiles.WebhookFileName);
+            if (!File.Exists(FilePath))
+            {
+                return Failed(Cant + ConfigFiles.WebhookFileName + " does not exist yet.", EnterFirst);
+            }
+            WebhookConfig? Webhook;
+            try
+            {
+                Webhook = Yaml.LoadSettingsFile<WebhookConfig>(FilePath);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return Failed(Cant + ConfigFiles.WebhookFileName + " can't be read.", "Fix it first.");
+            }
+            return Webhook == null ? Failed(Cant + ConfigFiles.WebhookFileName + " has no settings.", EnterFirst) : SendWebhook(Webhook, Now, Cancel);
+        }
+
+        // the test with the settings the file holds; when it returns they hold neither the token nor the address any more. An
+        // answer with success is all it can say: what the receiver does with it is not known here
+        internal static TestNotificationResult SendWebhook(WebhookConfig Webhook, Func<DateTime> Now, CancellationToken Cancel)
+        {
+            const string Cant = "the test notification can't be sent: ";
+            try
+            {
+                List<ConfigDiagnostic> Errors = ConfigValidation.WebhookErrors(Webhook, true);
+                if (Errors.Count > 0)
+                {
+                    return Failed(Cant + string.Join(" ", Errors.Select(D => D.Message).Distinct()), "Fix and save " + ConfigFiles.WebhookFileName + " first.");
+                }
+                //the token from its configured source, now, by the monitoring's own function (no fallback); none without a source
+                BearerTokenResult Token = BearerTokens.ResolveOnce(Webhook);
+                if (!Token.Succeeded)
+                {
+                    List<string> Lines = BearerTokens.Describe(Token);
+                    return Failed(Cant + Lines[0], Lines.Skip(1).ToArray());
+                }
+                try
+                {
+                    WebhookPublisher.Publish(Webhook, WebhookMessages.Test(NotificationDelivery.NewDeliveryId()), Cancel);
+                }
+                catch (WebhookException Failure)
+                {
+                    List<string> Lines = WebhookPublisher.Describe(Failure.Failure, Failure.Status, Failure.TimeoutSeconds, Failure.ExceptionType,
+                        Again: "select " + NtfyAction + " again");
+                    return Failed("the test notification could not be sent: " + Lines[0].Substring(Lines[0].IndexOf(": ", StringComparison.Ordinal) + 2), Lines.Skip(1).ToArray());
+                }
+                return new TestNotificationResult(true, "Info: the webhook answered with success at " + Now().ToString("HH:mm", CultureInfo.InvariantCulture)
+                    + ". What its receiver does with the notification shows only there: if nothing arrives, look at that program.");
+            }
+            finally
+            {
+                BearerTokens.Drop(Webhook);
+                Webhook.Url = null;
             }
         }
 

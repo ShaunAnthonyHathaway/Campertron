@@ -489,7 +489,7 @@ namespace CampertronUnitTests.function.Base
                 "PushoverDisabled", "PushoverCredentialMissing", "PushoverCredentialInvalid", "PushoverCredentialFilePathEmpty", "PushoverCredentialFilePathNotAbsolute", "PushoverCredentialFileSet",
                 "PushoverCredentialNotUsed", "NoProviderEnabled",
                 "OpenClawDisabled", "OpenClawServerMissing", "OpenClawServerInvalid", "OpenClawServerNotHttps", "OpenClawHooksPathInvalid", "OpenClawAgentInvalid", "OpenClawTimeoutOutOfRange",
-                "OpenClawTimeoutShort", "BearerTokenMissing", "BearerTokenInvalid", "BearerTokenFilePathEmpty", "BearerTokenFilePathNotAbsolute", "BearerTokenFileSet", "BearerTokenNotUsed",
+                "OpenClawTimeoutShort", "WebhookDisabled", "WebhookUrlMissing", "WebhookUrlInvalid", "WebhookUrlNotHttps", "WebhookTimeoutOutOfRange", "BearerTokenMissing", "BearerTokenInvalid", "BearerTokenFilePathEmpty", "BearerTokenFilePathNotAbsolute", "BearerTokenFileSet", "BearerTokenNotUsed",
                 "WebHostEmpty", "WebHostInvalid", "WebProxyEmpty", "WebProxyInvalid",
                 "SearchDisabled", "DisplayNameMissing", "CampgroundIdMissing", "CampgroundIdNotNumeric", "TotalHumansMissing", "SearchValueNegative", "SearchValueZero",
                 "SearchWindowOutOfRange", "SearchBeyondTwelveMonths", "SearchDatesMissing", "SearchDatesTooFew", "SearchDatesExtra", "DateInvalid", "DateNotIso",

@@ -40,7 +40,7 @@ namespace CampertronLibrary.function.Base
     // Since v0.7.1's PR 3 also Pushover.yaml (T = PushoverConfig; business-rules-settings §53, its form §54): a new file
     // (NewPushoverText, Pushover off) that only Save creates, owner-only; its two credentials' files are never opened and
     // their variables never read. A search file under that name (ConfigFiles.KindOf) is neither shown nor written. Since v0.7.2's
-    // PR 3 OpenClaw.yaml (T = OpenClawConfig; §56) by the same rules.
+    // PR 3 OpenClaw.yaml (T = OpenClawConfig; §56) and since its PR 5 Webhook.yaml (T = WebhookConfig; §58) by the same rules.
     internal sealed class ConfigEditSession<T> where T : class, new()
     {
         internal const string Mask = ConfigEditPreview.Mask;
@@ -55,7 +55,8 @@ namespace CampertronLibrary.function.Base
         // the text a new Pushover.yaml starts from (v0.7.1's PR 3): Pushover off and nothing else, as for ntfy
         internal const string NewPushoverText = "# Pushover.yaml: Pushover notifications of Campertron's unattended monitoring.\nenabled: false\n";
         internal const string NewOpenClawText = "# OpenClaw.yaml: notifications of Campertron's unattended monitoring to OpenClaw.\nenabled: false\n";
-        // the default text of a file that Save creates (Ntfy.yaml, D69; Web.yaml, D92; Pushover.yaml; OpenClaw.yaml); null for every
+        internal const string NewWebhookText = "# Webhook.yaml: notifications of Campertron's unattended monitoring to a webhook.\nenabled: false\n";
+        // the default text of a file that Save creates (Ntfy.yaml, D69; Web.yaml, D92; Pushover.yaml; OpenClaw.yaml; Webhook.yaml); null for every
         // other file
         private string? NewText => Kind switch
         {
@@ -63,6 +64,7 @@ namespace CampertronLibrary.function.Base
             ConfigFileKind.Web => NewWebText,
             ConfigFileKind.Pushover => NewPushoverText,
             ConfigFileKind.OpenClaw => NewOpenClawText,
+            ConfigFileKind.Webhook => NewWebhookText,
             _ => null,
         };
 
@@ -116,8 +118,9 @@ namespace CampertronLibrary.function.Base
                 : typeof(T) == typeof(WebConfig) ? ConfigFileKind.Web
                 : typeof(T) == typeof(PushoverConfig) ? ConfigFileKind.Pushover
                 : typeof(T) == typeof(OpenClawConfig) ? ConfigFileKind.OpenClaw
+                : typeof(T) == typeof(WebhookConfig) ? ConfigFileKind.Webhook
                 : typeof(T) == typeof(CampertronConfig) ? ConfigFileKind.Search
-                : throw new ArgumentException("The settings editor edits General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Web.yaml and search files only.", nameof(T));
+                : throw new ArgumentException("The settings editor edits General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Webhook.yaml, Web.yaml and search files only.", nameof(T));
             if (Kind == ConfigFileKind.Search)
             {
                 if (string.IsNullOrEmpty(FileName) || FileName != Path.GetFileName(FileName) || FileName.IndexOfAny(new[] { '/', '\\' }) >= 0
@@ -128,7 +131,7 @@ namespace CampertronLibrary.function.Base
             }
             else if (FileName != null || Campgrounds != null)
             {
-                throw new ArgumentException("General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml and Web.yaml have fixed names and no campground.", nameof(FileName));
+                throw new ArgumentException("General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Webhook.yaml and Web.yaml have fixed names and no campground.", nameof(FileName));
             }
             this.ConfigPath = ConfigPath;
             this.FileName = Kind switch
@@ -139,6 +142,7 @@ namespace CampertronLibrary.function.Base
                 ConfigFileKind.Web => ConfigFiles.WebFileName,
                 ConfigFileKind.Pushover => ConfigFiles.PushoverFileName,
                 ConfigFileKind.OpenClaw => ConfigFiles.OpenClawFileName,
+                ConfigFileKind.Webhook => ConfigFiles.WebhookFileName,
                 _ => FileName!,
             };
             FilePath = Path.Join(ConfigPath, this.FileName);
@@ -160,12 +164,13 @@ namespace CampertronLibrary.function.Base
         internal string? StateReason { get; private set; }
         // the keys of the settings, in the model's order
         internal IReadOnlyList<string> Keys => _Keys.Keys.ToList();
-        // keys whose secrets are never shown: Email.yaml's smtpPassword, Pushover.yaml's two credentials and OpenClaw.yaml's token
+        // keys whose secrets are never shown: Email.yaml's smtpPassword, Pushover.yaml's two credentials and OpenClaw.yaml's and Webhook.yaml's
+        // token (the webhook's address is shown in its own editor, as ntfy's topic is: D214)
         internal IReadOnlyCollection<string> SecretKeys => Kind switch
         {
             ConfigFileKind.Email => new[] { "smtpPassword" },
             ConfigFileKind.Pushover => PushoverCredentials.All.Select(PushoverCredentials.Key).ToList(),
-            ConfigFileKind.OpenClaw => new[] { BearerTokens.Key },
+            ConfigFileKind.OpenClaw or ConfigFileKind.Webhook => new[] { BearerTokens.Key },
             _ => Array.Empty<string>(),
         };
         internal bool IsList(string Key) => _ListKeys.Contains(Key);
@@ -175,7 +180,7 @@ namespace CampertronLibrary.function.Base
         internal bool IsDirty => _Scalars.Count > 0 || _Lists.Count > 0 || _Removed.Count > 0;
         internal IReadOnlyCollection<string> ChangedKeys => _Keys.Keys.Where(IsChanged).ToList();
         internal bool IsChanged(string Key) => _Scalars.ContainsKey(Key) || _Lists.ContainsKey(Key) || _Removed.Contains(Key);
-        // Ntfy.yaml (D69), Web.yaml (D92), Pushover.yaml and OpenClaw.yaml only: the file does not exist, and the session edits a new one
+        // Ntfy.yaml (D69), Web.yaml (D92), Pushover.yaml, OpenClaw.yaml and Webhook.yaml only: the file does not exist, and the session edits a new one
         // (NewNtfyText, NewWebText) that Save creates; State is Editable, nothing has been written
         internal bool IsNew { get; private set; }
         // whether the key's line is removed by the edits (an optional key cleared, D69)
@@ -493,7 +498,7 @@ namespace CampertronLibrary.function.Base
                 Recompute();
                 return;
             }
-            if (Kind is ConfigFileKind.Pushover or ConfigFileKind.OpenClaw && ConfigFiles.IsSearchText(_File.Text, FileName))
+            if (Kind is ConfigFileKind.Pushover or ConfigFileKind.OpenClaw or ConfigFileKind.Webhook && ConfigFiles.IsSearchText(_File.Text, FileName))
             {
                 // the user's own search file: nothing of it is shown as the provider's settings, and nothing is written to it
                 _File = null;
@@ -557,7 +562,7 @@ namespace CampertronLibrary.function.Base
                 if (IsNew)
                 {
                     Notices.Add(new ConfigEditNotice(ConfigSeverity.Info, ConfigEditSource.Session, "NewFile", null, null,
-                        $"{FileName} does not exist yet. The form shows the default settings ({(Kind == ConfigFileKind.Web ? "a password required, reachable from the network" : Kind == ConfigFileKind.Pushover ? "Pushover off" : Kind == ConfigFileKind.OpenClaw ? "OpenClaw off" : "ntfy off")}); nothing is written until you change a setting and save, and Save creates the file."));
+                        $"{FileName} does not exist yet. The form shows the default settings ({(Kind == ConfigFileKind.Web ? "a password required, reachable from the network" : Kind == ConfigFileKind.Pushover ? "Pushover off" : Kind == ConfigFileKind.OpenClaw ? "OpenClaw off" : Kind == ConfigFileKind.Webhook ? "the webhook off" : "ntfy off")}); nothing is written until you change a setting and save, and Save creates the file."));
                 }
                 if (State == ConfigEditState.Editable && IsDirty)
                 {
@@ -607,6 +612,12 @@ namespace CampertronLibrary.function.Base
                     Notices.Add(new ConfigEditNotice(ConfigSeverity.Info, ConfigEditSource.Session, "OpenClawReadableByOthers", null, null,
                         $"Other users of this computer may be able to read {FileName} (its permissions allow it), and it stores OpenClaw's hook token as plain text."));
                 }
+                if (Kind == ConfigFileKind.Webhook && _File?.Mode is UnixFileMode WebhookMode && (WebhookMode & OthersCanRead) != 0
+                    && (!string.IsNullOrEmpty(OriginalValue("url") as string) || !string.IsNullOrEmpty(OriginalValue(BearerTokens.Key) as string)))
+                {
+                    Notices.Add(new ConfigEditNotice(ConfigSeverity.Info, ConfigEditSource.Session, "WebhookReadableByOthers", null, null,
+                        $"Other users of this computer may be able to read {FileName} (its permissions allow it), and the webhook's address or token in it can work like a password."));
+                }
             }
             _Notices = Notices;
         }
@@ -623,6 +634,7 @@ namespace CampertronLibrary.function.Base
                 // as for ntfy: no credential's file is opened and no variable read
                 ConfigFileKind.Pushover => ConfigValidation.ValidatePushover(Text, FileName),
                 ConfigFileKind.OpenClaw => ConfigValidation.ValidateOpenClaw(Text, FileName),
+                ConfigFileKind.Webhook => ConfigValidation.ValidateWebhook(Text, FileName),
                 _ => ConfigValidation.ValidateSearch(Text, FileName, _Now(), _SearchOutput, _SearchPlace),
             };
             return Found.Select(D => new ConfigEditNotice(D.Severity, ConfigEditSource.Validation, D.Code.ToString(), D.Key, D.Index, D.Message)).ToList();
@@ -853,7 +865,8 @@ namespace CampertronLibrary.function.Base
 
         // D111, D112: the values of a file that a backup never keeps once a save replaces or removes them, with their words
         // for the messages: Email.yaml's plain-text password (D111), Ntfy.yaml's topic (D112), which works like a password
-        // on a server without access control (D67), Pushover.yaml's two credentials (v0.7.1's PR 3) and OpenClaw.yaml's token. None for
+        // on a server without access control (D67), Pushover.yaml's two credentials (v0.7.1's PR 3), OpenClaw.yaml's token and
+        // Webhook.yaml's address and token. None for
         // General.yaml, Web.yaml and the search files, whose saves keep the exact bytes. Not the same as SecretKeys, which
         // are the values the editor never shows: the topic is shown in Ntfy.yaml's own editor (D69).
         private sealed record BackupSecret(string Key, string LeftOut, string What, string Change);
@@ -865,6 +878,11 @@ namespace CampertronLibrary.function.Base
             ConfigFileKind.Pushover => PushoverCredentials.All.Select(C => new BackupSecret(PushoverCredentials.Key(C), "its " + PushoverCredentials.Noun(C),
                 "the " + PushoverCredentials.Noun(C), "the " + PushoverCredentials.Noun(C) + "'s change")).ToList(),
             ConfigFileKind.OpenClaw => new[] { new BackupSecret(BearerTokens.Key, "its hook token", "the hook token", "the hook token's change") },
+            ConfigFileKind.Webhook => new[]
+            {
+                new BackupSecret("url", "its address", "the address", "the address's change"),
+                new BackupSecret(BearerTokens.Key, "its webhook token", "the webhook token", "the webhook token's change")
+            },
             _ => Array.Empty<BackupSecret>(),
         };
 

@@ -30,7 +30,7 @@ namespace CampertronWeb
     internal sealed class WebSettingsWorkspaces
     {
         internal const string OpenKey = "open";
-        internal static readonly string[] FileNames = { "general", "email", "ntfy", "pushover", "openclaw", "web" };
+        internal static readonly string[] FileNames = { "general", "email", "ntfy", "pushover", "openclaw", "webhook", "web" };
 
         internal sealed class Workspace
         {
@@ -73,6 +73,7 @@ namespace CampertronWeb
                 "ntfy" => Settings.Ntfy,
                 "pushover" => Settings.Pushover,
                 "openclaw" => Settings.OpenClaw,
+                "webhook" => Settings.Webhook,
                 "web" => Settings.Web,
                 _ => throw new ArgumentOutOfRangeException(nameof(Name))
             };

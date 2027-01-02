@@ -660,7 +660,7 @@ namespace CampertronGUITests
             ((TabItem)Tabs(Window).SelectedItem!).Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             var Visited = new List<string?>();
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < 15; i++)
             {
                 Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                 Dispatcher.UIThread.RunJobs();
@@ -670,7 +670,7 @@ namespace CampertronGUITests
             // D69: Ntfy.yaml is the third settings file; v0.7.1's PR 4: Pushover.yaml the fourth; v0.3.0's PR 5: Web.yaml the last
             Assert.That(Visited, Is.EqualTo(new[]
             {
-                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "PushoverFileButton", "OpenClawFileButton", "WebFileButton", "OpenFolderButton", "OutputToComboBox", "AutoRefreshCheckBox",
+                "Tab:Campertron", "GeneralFileButton", "EmailFileButton", "NtfyFileButton", "PushoverFileButton", "OpenClawFileButton", "WebhookFileButton", "WebFileButton", "OpenFolderButton", "OutputToComboBox", "AutoRefreshCheckBox",
                 "RefreshIntervalBox", "LastRefreshBox", "ReloadButton", "Tab:Settings",
             }), string.Join(", ", Visited));
 
@@ -833,6 +833,8 @@ namespace CampertronGUITests
                 typeof(ProviderSettingsViewModel<PushoverConfig>), typeof(PushoverSettingsView), typeof(CredentialView),
                 // v0.7.2 (D213): the OpenClaw.yaml editor
                 typeof(SettingsFileViewModel<OpenClawConfig>), typeof(ProviderSettingsViewModel<OpenClawConfig>), typeof(OpenClawSettingsViewModel), typeof(OpenClawSettingsView),
+                // its PR 5 (D214): the Webhook.yaml editor
+                typeof(SettingsFileViewModel<WebhookConfig>), typeof(ProviderSettingsViewModel<WebhookConfig>), typeof(WebhookSettingsViewModel), typeof(WebhookSettingsView),
             };
             string[] Forbidden =
             {
@@ -844,7 +846,7 @@ namespace CampertronGUITests
                 "CampertronLibrary.function.Base.NtfyToken", "CampertronLibrary.function.Base.SecretFile", "CampertronLibrary.function.Base.SmtpPassword",
                 "CampertronLibrary.function.Base.NtfyPublisher", "CampertronLibrary.function.Base.Notifications", "CampertronLibrary.function.Base.PushoverPublisher",
                 "CampertronLibrary.function.Base.PushoverCredentials::Resolve", "CampertronLibrary.function.Base.PushoverCredentials::ForSending",
-                "CampertronLibrary.function.Base.OpenClawPublisher::Publish", "CampertronLibrary.function.Base.OpenClawPublisher::get_CreateHandler", "CampertronLibrary.function.Base.BearerTokens::Resolve",
+                "CampertronLibrary.function.Base.OpenClawPublisher::Publish", "CampertronLibrary.function.Base.OpenClawPublisher::get_CreateHandler", "CampertronLibrary.function.Base.WebhookPublisher::Publish", "CampertronLibrary.function.Base.WebhookPublisher::get_CreateHandler", "CampertronLibrary.function.Base.BearerTokens::Resolve",
                 "CampertronLibrary.function.Base.BearerTokens::ForSending", "System.Environment::GetEnvironmentVariable",
                 "System.IO.FileStream", "System.IO.StreamReader",
             };

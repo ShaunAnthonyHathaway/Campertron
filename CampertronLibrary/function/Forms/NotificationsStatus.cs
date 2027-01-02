@@ -16,7 +16,7 @@ namespace CampertronLibrary.function.Forms
             && !SecretFileMessages.ForMonitoring(Folder, OutputType.Notifications).Any(S => S.IsProblem)
             && ConfigValidation.MonitoringSearchErrors(Folder, OutputType.Notifications).Count == 0;
 
-        // a provider's file that is on (Pushover.yaml, OpenClaw.yaml): its settings, its secrets' sources and their files by
+        // a provider's file that is on (Pushover.yaml, OpenClaw.yaml, Webhook.yaml): its settings, its secrets' sources and their files by
         // their metadata
         internal static bool ProviderReady(string Folder, string FileName, DateTime Now) =>
             ConfigValidation.MonitoringStartErrors(Folder, OutputType.Notifications, Now).Concat(ConfigValidation.MissingProviderSecrets(Folder, Now)).All(D => D.FileName != FileName)

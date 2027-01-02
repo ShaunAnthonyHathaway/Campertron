@@ -77,6 +77,8 @@ namespace Campertron
         internal Func<SettingsView, SettingsViewModel, string?> PushoverEditor { get; init; } = PushoverEditorProblem;
         // OpenClaw.yaml's, as Pushover's (v0.7.2, D213)
         internal Func<SettingsView, SettingsViewModel, string?> OpenClawEditor { get; init; } = OpenClawEditorProblem;
+        // Webhook.yaml's likewise (v0.7.2, D214)
+        internal Func<SettingsView, SettingsViewModel, string?> WebhookEditor { get; init; } = WebhookEditorProblem;
 
         public static bool IsRequest(string[]? Args)
         {
@@ -313,6 +315,12 @@ namespace Campertron
             if (OpenClawProblem != null)
             {
                 Fail("the OpenClaw.yaml editor did not initialize: " + OpenClawProblem);
+                return;
+            }
+            string? WebhookProblem = WebhookEditor(SettingsContent!, Settings);
+            if (WebhookProblem != null)
+            {
+                Fail("the Webhook.yaml editor did not initialize: " + WebhookProblem);
                 return;
             }
             // D50: Settings > System with the theme the application started with (on a new computer: System, no file)
@@ -706,6 +714,10 @@ namespace Campertron
         // OpenClaw.yaml's editor with its hook token's view, by the same checks (v0.7.2, D213)
         internal static string? OpenClawEditorProblem(SettingsView Content, SettingsViewModel Settings) =>
             ProviderEditorProblem(Content.FindControl<OpenClawSettingsView>("OpenClawEditor"), Settings.OpenClaw, ("HookTokenEditor", Settings.OpenClaw.HookToken));
+
+        // Webhook.yaml's editor with its token's view, likewise (v0.7.2, D214)
+        internal static string? WebhookEditorProblem(SettingsView Content, SettingsViewModel Settings) =>
+            ProviderEditorProblem(Content.FindControl<WebhookSettingsView>("WebhookEditor"), Settings.Webhook, ("WebhookTokenEditor", Settings.Webhook.Token));
 
         private static string? ProviderEditorProblem(UserControl? Editor, SettingsFileViewModel Form, params (string Name, CredentialSettings Credential)[] Secrets)
         {

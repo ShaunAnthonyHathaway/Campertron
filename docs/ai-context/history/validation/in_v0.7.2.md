@@ -429,3 +429,109 @@ The Windows CI job runs none of OpenClaw's classes: its list is in the workflow,
 
 - **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `34119e4d0cc6e81b5b66c0a8d54479c41650387700e33f9c8d0b5edd91a4709d`):
   > - New records take the next free label: decisions D213, technical debt TD-101, open questions #69, validation records §IQ, §IR and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-57 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
+
+### IR. PR #292's and PR #293's completion, and `v0.7.2`'s PR 5: the generic webhook, with its settings in the three interfaces (D211, D214)
+
+2027-01-02 UTC, by the branch `v0.7.2/webhook` (PR #294), from `master` at `2923d56ade09b2af75a48cec74b5d93e86131a3b`. It implements the plan's row PR 5 (`../../v0.7.2-plan.md` §The pull requests, in order): `Webhook.yaml`, its address and token, its validation, publisher and delivery, its form and its test notification.
+Product code in the library and the two graphical applications, its tests, the rules and the records. No change of a package, a workflow, the container, a guide, an example, the README or the site; no dependency.
+[V] marks what was read or run; [I] an inference.
+
+**The approval** [V]: the maintainer's "passed testing, merge both and start the webhook" of 2027-01-02 UTC, in the working session. Then their answers to the two points the plan marked "Before PR 5": "Each campsite too" and "Visible in its box"; D214 records them. Not authorized: this pull request's merge before the maintainer's review, PR 6 and every later one, and each action `CLAUDE.md` §Approval boundaries names.
+"passed testing" is all they said of their test of PR #292 and PR #293. It is not itemized, so no record says that a real OpenClaw gateway was used.
+
+**A. PR #292's completion** [V] (owed by §IQ): merged on 2027-01-02 at 05:03:23 UTC as `5a8705b6ea5dac85ea7f5279e334324378405066` (parents `8b3cf37` and `f87c759`, tree `dee822e17a961243ae711d04b41df8006d73dd30`, the tested head's). Post-merge CI #676 (53251708320, attempt 1), a success.
+
+**B. PR #293's completion** [V] (owed by §IQ; branch `v0.7.2/openclaw-settings`):
+- Its head `2290e17678e6b945a5a9b8ef3f25ceef3334958d` passed CI #675 (53234979314) and the Release dry run #281 (53234979391), both at attempt 1.
+- After PR #292's merge the branch took `master` in, as the protection asks: the head `d94e5818df7cb54cfd3098fc40c917d4afb29ca5` passed CI #677 (53251773426) and the Release dry run #282 (53251773417; 28 jobs a success, its two publication jobs skipped), both at attempt 1.
+- It merged on 2027-01-02 at 05:27:46 UTC as `2923d56ade09b2af75a48cec74b5d93e86131a3b` (parents `5a8705b` and `d94e581`, tree `e65bf425bf22c343f5c91aa66ab093e742add944`, the tested head's).
+- Post-merge CI #678 (53254188782, attempt 1), a success: 7,206 passed and 44 skipped of 7,250, 990 of 990, 1,079 passed and 6 skipped of 1,085; on Windows 2,315 in all, none failed.
+- Both branches held no commit of their own and were deleted, locally and on GitHub.
+
+**C. What was built** [V] (`../../business-rules-settings.md` §58, `../../engineering-rules.md` ER-57):
+- **The fifth provider,** one entry of `Notifications.Senders` with its settings, its publisher and its words; no branch for it in the monitoring, the console's adapter or the controller.
+- **One fixed JSON object,** with every open campsite, its dates and its booking link (D214), and the campground's page as `link`.
+- **Any 2xx is delivered, by its status alone:** `NotificationHttp` gained `SendForStatus`, which never reads the answer's body.
+- **An optional token:** `BearerTokens` knows a provider that needs none. Without a source no header is sent; a configured one that can't be used stops the start and the send.
+- **The address as a secret its user can read** (D214). What the forms and the console did for ntfy's topic alone is the base form's now (`OnRequest`), for both.
+- **The form and its test** in the interactive console, the desktop GUI and the web UI, on PR 4's shared base.
+- **Sentences** that name the providers say "by email, ntfy, Pushover, OpenClaw or a webhook"; lists of the files have `Webhook.yaml` after `OpenClaw.yaml`.
+- **The release's smoke test** of the desktop GUI checks that the new editor initialized; its lines have no new word.
+
+**D. What PR 5 settled itself** [V], each for the maintainer's review: the names of the JSON fields; that the list of campsites is never cut, while `message` keeps ntfy's limit; the kinds and words of a failure; the form's labels and hints.
+One thing beside the webhook: with seven files the desktop GUI's file list wraps to a second row at some widths, and "Open settings folder" then came before the last file on the screen but after it by the Tab key. The button stands at the list's last row since.
+
+**E. The documents** [V]: D214; business-rules-settings §58, with the sentences of §13, §15, §28, §31, §53 and §54 that name the files; ER-57, with ER-34's, ER-37's and ER-39's sentences; the architecture, the maps, the inventory, the routing table, the plan, the roadmap and the current state. The guides are PR 7's.
+
+**The tests** [V]: `WebhookPublishTests` (16 tests, 57 cases), `WebhookSettingsTests` (14 tests, 23 cases), `WebhookMonitoringTests` (10 tests, 11 cases), `WebhookFormTests` (12 tests, 20 cases), `InteractiveWebhookTests` (5 tests, 5 cases), `WebhookSettingsEditorTests` (6 tests, 12 cases) and `WebhookPageTests` (3 tests, 3 cases) are new; `TransferExportTests` has one more test (2 cases) and `V072PlanTests` three more and one fewer: 135 more cases.
+  Changed for a seventh file in the lists and a fifth provider, and for the sentences that name them: the classes that hold those lists, menus, keyboard orders and words. The record classes follow the new labels. One test of `V072PlanTests` is removed, because its subject ended: it held that no product file names the webhook's settings yet. None was ignored or made explicit.
+
+**The negative controls** [V] (each a defect put into a copy, never committed, then the webhook's library, form and console classes run inside `.github/test-network/run-contained.sh`):
+
+| Control | The defect | Seen |
+|---|---|---|
+| YT01 | a configured token that can't be used is no token | `WithoutAToken_NoHeaderIsSent_AndAConfiguredOneThatCantBeUsed_StopsTheSend`, `TheToken_ComesFromItsFile_ThenItsVariable_ThenWebhookYaml_OrIsNone` and 1 more |
+| YT02 | the answer's body is read | `ADelivery_IsOnePost_OfOneFixedObject_WithTheTokenInItsHeaderOnly` |
+| YT03 | a 3xx is delivered | `ARedirect_IsRefused_AndItsTargetIsNeverAsked`, `EveryOtherStatus_IsAFailureOfItsKind` |
+| YT04 | only 200 is delivered | `ADelivery_OverTheProductsHandler_IsOneRequest_AndWaitsForNoBody`, `AnySuccess_IsDelivered_ByItsStatusAlone` and 3 more |
+| YT05 | an empty user name is accepted | `AnAddress_IsHttpOrHttps_WithItsPathAndQuery_AndNothingElse` |
+| YT06 | the address is no known secret | `TheAddress_IsASecret_WholeAndInItsParts`, `TheTokenAndTheAddress_AreSecretsOfTheRun_AndForgottenWithIt` |
+| YT07 | the address outlives the run | `TheAddress_IsASecret_WholeAndInItsParts`, `TheTokenAndTheAddress_AreSecretsOfTheRun_AndForgottenWithIt` |
+| YT08 | the older outputs use the webhook | `TheOlderOutputs_NeverUseTheWebhook` |
+| YT09 | a refused message is the provider's failure | `EveryOtherStatus_IsAFailureOfItsKind`, `ARefusedMessage_HoldsBackItsSearchAlone` |
+| YT10 | a campsite without its dates | `EveryCampsiteIsInTheList_HoweverMany_AndItsNameIsCleaned`, `TheMessage_IsNtfysTexts_TheCampgroundsPage_AndEveryCampsiteWithItsDates` and 1 more |
+| YT11 | the message links the campsite, not the campground | `TheMessage_IsNtfysTexts_TheCampgroundsPage_AndEveryCampsiteWithItsDates` |
+| YT12 | the old address stays in the backup | `ASaveThatTakesTheAddressOrTheToken_LeavesItInNoBackup`, `TheToken_IsWriteOnly_TheAddressIsNot_AndNeitherStaysInABackup` |
+| YT13 | the address is shown at the terminal | `EverythingOfTheForm_HasALabelAHintAndAKeyOfTheFile_AndNamesEveryFieldOfTheJson`, `TheAddress_IsShownOnlyAfterAYes` and 1 more |
+| YT14 | the changes' lines are shown without asking | `TheAddress_IsShownOnlyAfterAYes` |
+| YT15 | the start never checks the webhook's settings | `AStartThatCantUseIt_IsRefused_BeforeAnySearch` |
+| YT16 | the test keeps the address | `ATest_RefusesWhatTheStartWould_AndSaysAReceiversFailure` |
+| YT17 | the readable-by-others notice only for a token | `AMissingFile_IsANewOne_ThatOnlyASaveCreates_ForItsOwnerOnly` |
+| YT18 | the general form never judges the webhook | `EachValue_IsJudgedByItsOwnRule`, `OnlyNotifications_UsesTheWebhook_AndAMissingTokenIsNoProblem` and 4 more |
+| YT19 | a missing token is warned about | `AFileThatIsOff_SaysSo_AndNeedsNoAddressYet`, `EachValue_IsJudgedByItsOwnRule` and 2 more |
+
+A twentieth, without the check of a user name in the address, was seen by no test: the check of an at sign before the path already refuses every such address, so the first was redundant and is removed.
+
+**The validation** [V]:
+- Clean Debug and Release builds of a copy: 0 errors and 43 warnings each, as before.
+- The suites, each inside `.github/test-network/run-contained.sh`, no packet beyond loopback: 7,326 passed and 44 skipped of 7,370 unit, 1,002 of 1,002 GUI, 1,082 passed and 6 skipped of 1,088 web.
+- The documentation policy's 118 tests and the release policy's 1,045 cases passed; the vulnerability scan found nothing in the seven projects.
+- The desktop GUI's editor was drawn headless in Light at 720 pixels and in Dark at 1300 and looked at: nothing cut, the message beside its field.
+
+**The size:** the always-loaded core went from 102,061 to 103,144 characters, 36,856 below its limit.
+
+**What was not done and is owed** [V]: this pull request's checks and its merge, to the next record. No real receiver was called: the tests used a handler of their own and stand-ins on loopback, on Linux x64, with headless windows, scripted terminals and the web host's pages read as text. Whether a real receiver takes the object is the maintainer's test, with these forms.
+The Windows CI job runs none of OpenClaw's or the webhook's classes: its list is in the workflow, which this approval does not cover.
+
+**Regression checks for later changes:** after a change of the webhook's request, its settings, its form or what a report hides, run the classes ER-57 names, then YT01 to YT19.
+
+**The text moved out of the core** (9 blocks, each unchanged, its lines as they stood at `2923d56a`; the SHA-256 is of the text with its last line break):
+- **The top: Last verified; `../../current-state.md`** (line 5; 222 bytes, SHA-256 `b3821d64ba7224a593fd0a699472b18ba797c9eb9e8c8570e6754fa097e9457d`):
+  > Last verified: 2027-01-02 UTC (after `v0.7.2`'s PR 4, OpenClaw's settings in the interfaces, §IQ; earlier ones: §IP back to §DE; former text: §IQ). Update this file in the same pull request as any change it describes.
+
+- **Repository: `master`; `../../current-state.md`** (line 9; 475 bytes, SHA-256 `204db6e1137969b295892a3bd50265470eede45865856dc4c4190df25463b8dd`):
+  > - `master` is `v0.7.1`'s source commit `5594ee5` (tree `4edda0e8…`; PR #285's merge) plus its publication's records (§IJ), the README's publication-time edits (§IK), the site's update (§IL), its deployment's record with `v0.7.1`'s closeout (§IM), `v0.7.2`'s decisions and plan (§IN), its first product change, a failed send and a block that never stop the monitoring (§IO), OpenClaw in the library (§IP) and its settings in the interfaces (§IQ). Former text: §IQ.
+
+- **Repository: the validation baseline; `../../current-state.md`** (line 12; 384 bytes, SHA-256 `32d351f97383462ccda9ca5c9ad8640ebda8a3072b3bddfae6fa6c6b0ed25965`):
+  > - The .NET validation baseline since §IQ: 9,325 tests (7,250 unit, 990 GUI, 1,085 web; inside `.github/test-network/run-contained.sh` 50 skipped: 30 Windows-only, twenty that run only in an isolated network namespace), 0 errors and 43 warnings at 43 sites (32 identities), 1,045 release-policy cases and 118 documentation-policy tests (in CI 117 and one skipped). Former text: §IQ.
+
+- **§Changes on `master` since `v0.7.1`: the merges; `../../current-state.md`** (line 37; 226 bytes, SHA-256 `c39f67eaff13f43b3515e566c855ff9a5721b51949041801fbe95f632c4b1797`):
+  > PR #291's merge and its post-merge CI #672, a success, are recorded in §IP, and PR #292's checks in §IQ; PR #292's merge and PR #293's, which change no site file, are owed to the next record. The earlier ones: §GF to §IO.
+
+- **Roadmap position: `v0.7.2`, authorized now, not authorized and what is next; `../../current-state.md`** (lines 80 to 83; 2,781 bytes, SHA-256 `d7deac5153e95a654c55b2a30a6577ba2e4e7009aefb8f7bc641dd04924f9a4c`):
+  > - **`v0.7.2`, notifications to OpenClaw and to a generic webhook, is in work** (D211 to D213, 2027-01-01; `v0.7.2-plan.md`): two new providers beside email, ntfy and Pushover, after a change for every provider, a failed send never stops the monitoring, and a provider whose settings can't be used still refuses the start. A block by recreation.gov means a wait of 15 minutes instead of the end. Seven pull requests in order, each with its own approval. PR 1 (PR #290, §IN) is the decisions, the plan and the records, and PR 2 (PR #291, §IO) the change for every provider; both are merged. PR 3 (PR #292, §IP) is OpenClaw in the library and the unattended monitoring. PR 4 (PR #293, §IQ) is its settings and its test in the three interfaces, before the webhook (D213); it holds PR #292's commits, which merge first. The webhook is not implemented; PR 5 is the webhook with its settings, and no settings package carries either provider before PR 6. Former text: §IQ.
+  > - Authorized now (the maintainer's "I'm not doing that, build settings first" of 2027-01-02 UTC): `v0.7.2`'s PR 4, its tests, its documents and its records (§IQ), and its pull request; then stop for the maintainer's review of it and of PR #292, before either merge.
+  >   Not authorized and not begun: either merge before the review, `v0.7.2`'s PR 5 and every later one, a site change, another deployment or a deployment's recovery, a change of the examples or of the documentation policy's checks, a rerun, another dispatch, publication recovery, a replaced asset, a moved or recreated tag, a change of published notes, of the published release or of its images, another candidate or version, any dependency change, any product code beyond PR 4's, any workflow or release-policy change, a manual Pages run, a DNS, Cloudflare or Pages setting, a change of the container, of `campertron-unraid`, its template or the listing, a resubmission, contact with Community Applications, a forum post, a hosted setting or ruleset, installer work, any later version's work and an announcement. Former lines: §IN to §IQ.
+  > - Next: the maintainer's review of PR #292 and PR #293, with the plan's points to confirm, and their test with a real OpenClaw gateway in both modes, by the new forms; both merges are owed to the next record. `v0.7.1`'s ten gates are done and recorded (§IM). The maintainer's tests of #274 are not itemized, so no record says that a real Pushover account, the forms on Windows or two physical computers were used (§Open risks); the published notes say only what the automated tests did of them, and the maintainer's testing in the report's words (D210), and since §IK the README's limitation and since §IL the site's say it in the notes' words. macOS only by the release's own starts, no Mac needed.
+
+- **Roadmap boundaries: `v0.7.2`; `../../current-state.md`** (line 161; 375 bytes, SHA-256 `c26cfb0f5a391c08e96f9402452a3741f023b6bc4138e6a15edcd09f64d3ae0b`):
+  >   `v0.7.2` Notifications to OpenClaw and to a generic webhook (D211 to D213, 2027-01-01, §IN; `v0.7.2-plan.md`), and a monitoring no failed send stops: its scope locked by its plan. PR 1 (§IN), PR 2, the change for every provider (§IO), PR 3, OpenClaw in the library (§IP), and PR 4, its settings in the interfaces (§IQ), alone are made; the webhook is not implemented.
+
+- **Open risks: OpenClaw; `../../current-state.md`** (line 135; 526 bytes, SHA-256 `138875e911eb9c25f43c9621f1c07711667833271a2009d95be6151c7b563c30`):
+  > - **OpenClaw met only stand-ins (§IP, §IQ):** no request went to a real gateway, and its forms met headless windows, scripted terminals and pages read as text only. Accepted says neither that its agent finished nor that it told anybody, and its hooks are another project's interface, read on two days. Its hook token can start agent runs, so whoever reads it can use the agent's tools; `OpenClaw.yaml` can keep it in plain text. Linux x64 only: its classes are not in the Windows job's list yet, which is a workflow change.
+
+- **The router: `v0.7.2`'s row; `../../README.md`, the router** (line 44; 604 bytes, SHA-256 `3f71af00bcf3b189c733d1df1e79f0ccf1e72080f2c6a1ef7a2560d34a4161f2`):
+  > | `v0.7.2`, notifications to OpenClaw and to a generic webhook (D211 to D213; PR 1, its decisions and plan; PR 2, a failed send and a block that never stop the monitoring; PR 3, OpenClaw in the library; PR 4, its settings in the interfaces): the approved decisions, the scope, what a failed send does, what OpenClaw accepts, its two modes, the webhook's request, the two settings files, the secrets, what counts as delivered, the interfaces, the transfer format's extension, the tests, the seven pull requests, the risks and the points to confirm; its evidence: records §IN to §IQ | `v0.7.2-plan.md` |
+
+- **The router's maintenance: the next labels; `../../README.md`, the router** (line 85; 463 bytes, SHA-256 `5406fcd8bafbe36c4410ea2232f382cb4603ea5a4523d6caa677fa9820046c6c`):
+  > - New records take the next free label: decisions D214, technical debt TD-101, open questions #69, validation records §IR, §IS and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared its size recommendation; each file is listed in `history/README.md` §Validation record index; a record is historical once written), engineering rules ER-57 (add its line to `CLAUDE.md` §Invariant index and to the routing table, `task-routing.md`).
