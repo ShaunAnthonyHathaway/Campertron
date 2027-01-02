@@ -204,6 +204,7 @@ namespace CampertronLibrary.function.Base
             int Status;
             try
             {
+                NotificationHttp.RefuseLinkLocal(Address!);
                 Status = NotificationHttp.SendForStatus(CreateHandler(), Request, Seconds, Cancel);
             }
             catch (NotificationHttpException ex)

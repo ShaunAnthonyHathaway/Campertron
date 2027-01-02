@@ -56,7 +56,7 @@ namespace CampertronLibrary.function.Base
         // The same for a provider whose user gives any address (v0.7.2: OpenClaw, the webhook): it never connects to a link-local one
         // (169.254.0.0/16, fe80::/10), where a cloud computer's metadata service is. Judged by the addresses the name has when it
         // connects, the ones it then connects to, so a name that changes meanwhile gains nothing; through a proxy, which
-        // resolves the name itself, by an address written as one. Other private addresses are the normal case at home
+        // resolves the name itself, only an address written as one is known (RefuseLinkLocal, which the senders call first). Other private addresses are the normal case at home
         internal static HttpMessageHandler NewGuardedHandler(int ConnectTimeoutSeconds) => new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
@@ -75,13 +75,18 @@ namespace CampertronLibrary.function.Base
             return Plain.AddressFamily == AddressFamily.InterNetwork ? Bytes[0] == 169 && Bytes[1] == 254 : Plain.IsIPv6LinkLocal;
         }
 
-        private static async ValueTask<Stream> ConnectGuarded(SocketsHttpConnectionContext Context, CancellationToken Cancel)
+        // refuses an address written as a link-local one before anything is sent: through a proxy an https request's connection
+        // is a tunnel, whose request names the proxy's side and not the address (v0.7.2's readiness, §IU)
+        internal static void RefuseLinkLocal(Uri Address)
         {
-            //the request's own host, when a proxy is what it connects to
-            if (Context.InitialRequestMessage.RequestUri is Uri Asked && IPAddress.TryParse(Asked.DnsSafeHost, out IPAddress? Written) && IsLinkLocal(Written))
+            if (IPAddress.TryParse(Address.DnsSafeHost, out IPAddress? Written) && IsLinkLocal(Written))
             {
                 throw new NotificationHttpException(NotificationHttpFailure.LinkLocal);
             }
+        }
+
+        private static async ValueTask<Stream> ConnectGuarded(SocketsHttpConnectionContext Context, CancellationToken Cancel)
+        {
             string Host = Context.DnsEndPoint.Host;
             IPAddress[] Found = IPAddress.TryParse(Host, out IPAddress? Literal) ? new[] { Literal } : await Resolve(Host, Cancel).ConfigureAwait(false);
             IPAddress[] Usable = Found.Where(A => !IsLinkLocal(A)).ToArray();

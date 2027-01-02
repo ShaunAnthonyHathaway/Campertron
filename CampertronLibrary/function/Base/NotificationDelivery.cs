@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.ExceptionServices;
+using CampertronLibrary.function.RecDotOrg.data;
 using static ConsoleConfig;
 
 namespace CampertronLibrary.function.Base
@@ -31,8 +32,9 @@ namespace CampertronLibrary.function.Base
     //  - A failure is said when it begins, when its kind changes and at most once an hour while tries go on failing, and its
     //    end once: never at every check.
     //  - Each delivery of a search by a provider has a random ID (v0.7.2's PR 3), made when it is first tried and kept for its
-    //    retries: until any provider delivered the search or its opening is gone. So a receiver can drop a repeat, and a night
-    //    that closed and opened again is another delivery.
+    //    retries: until any provider delivered the search or its opening is gone, and only while the openings are the same ones
+    //    (v0.7.2's readiness, §IU). So a receiver can drop a repeat and loses no opening by it, and a night that closed and
+    //    opened again is another delivery.
     // An announcement that fails (a log that can't be written) is no failed send: it ends the monitoring, as before.
     internal sealed class NotificationDelivery
     {
@@ -62,7 +64,7 @@ namespace CampertronLibrary.function.Base
         private readonly Action<string> _WorksAgain;
         private readonly Dictionary<(NotificationProvider Provider, object? Search), Trouble> _Troubles = new();
         private readonly HashSet<object> _NotReached = new();
-        private readonly Dictionary<(NotificationProvider Provider, object Search), string> _DeliveryIds = new();
+        private readonly Dictionary<(NotificationProvider Provider, object Search), (string Id, HashSet<(DateTime Date, string? CampsiteID)> Openings)> _DeliveryIds = new();
         private bool _Retrying;
         private IReadOnlyList<MonitoringSendProblem> _Problems = Array.Empty<MonitoringSendProblem>();
         private int _Undelivered;
@@ -89,7 +91,12 @@ namespace CampertronLibrary.function.Base
         private string DeliveryIdOf(NotificationSender Sender, ConsoleConfigItem Search)
         {
             (NotificationProvider, object) Key = (Sender.Provider, KeyOf(Search));
-            return _DeliveryIds.TryGetValue(Key, out string? Known) ? Known : _DeliveryIds[Key] = NewDeliveryId();
+            HashSet<(DateTime Date, string? CampsiteID)> Openings = Load.OpeningsOf(Search.Values).ToHashSet();
+            if (!_DeliveryIds.TryGetValue(Key, out (string Id, HashSet<(DateTime Date, string? CampsiteID)> Openings) Known) || !Known.Openings.SetEquals(Openings))
+            {
+                _DeliveryIds[Key] = Known = (NewDeliveryId(), Openings);
+            }
+            return Known.Id;
         }
 
         private void EndDeliveries(Func<object, bool> Ended)

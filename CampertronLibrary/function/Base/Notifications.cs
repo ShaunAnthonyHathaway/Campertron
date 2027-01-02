@@ -365,7 +365,9 @@ namespace CampertronLibrary.function.Base
             _ => null
         };
 
-        private static int Recipients(EmailConfig? Email) => Email?.SendToAddressList?.Count ?? 0;
+        // how many addresses an email goes to: an entry of sendToAddressList can hold several, separated by commas, and the
+        // server answers for each address (v0.7.2's readiness, §IU)
+        internal static int Recipients(EmailConfig? Email) => Email?.SendToAddressList?.Sum(Entry => ConfigValidation.RecipientAddresses(Entry)?.Count ?? 1) ?? 0;
 
         private static IReadOnlyList<string>? NtfyFailureOf(Exception Error)
         {

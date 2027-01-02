@@ -1516,7 +1516,7 @@ namespace CampertronLibrary.function.Base
 
         // the addresses of one recipient entry as sending parses it (MailAddressCollection.Add, a comma-separated list), or
         // null when it is empty or holds something that is no address
-        private static List<string>? RecipientAddresses(string? Entry)
+        internal static List<string>? RecipientAddresses(string? Entry)
         {
             if (string.IsNullOrWhiteSpace(Entry))
             {

@@ -563,7 +563,12 @@ namespace CampertronLibrary.function.RecDotOrg.monitoring
                         Wait(BlockWait, Token);
                         continue;
                     }
-                    BlockEnded();
+                    //a check whose every month went unanswered (no network) says nothing about a block
+                    List<MonthMark> Asked = RunData.CampertronConfigFiles.SelectMany(S => Requests.MonthsOf(S).Values).ToList();
+                    if (Asked.Count == 0 || Asked.Any(M => M.Checked))
+                    {
+                        BlockEnded();
+                    }
                     int Number;
                     lock (_Sync)
                     {

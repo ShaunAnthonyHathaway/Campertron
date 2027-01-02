@@ -190,16 +190,40 @@ namespace CampertronLibrary.function.Transfer.Apply
 
         // the scheme, host and port of an address, never its path or query: the host in ASCII, so that a name can't pass for
         // another by its letters
-        internal static string ServerOf(Uri Address) => Address.Scheme + "://" + (Address.HostNameType == UriHostNameType.Dns ? Address.IdnHost : Address.Host)
-            + (Address.IsDefaultPort ? string.Empty : ":" + Address.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        internal static string ServerOf(Uri Address) => HostOf(Address) is not string Host ? "a server whose name is not a valid one"
+            : Address.Scheme + "://" + Host + (Address.IsDefaultPort ? string.Empty : ":" + Address.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        // the host in ASCII, or null for a name that has no such form, which .NET says by an exception (v0.7.2's readiness, §IU)
+        private static string? HostOf(Uri Address)
+        {
+            try
+            {
+                return Address.HostNameType == UriHostNameType.Dns ? Address.IdnHost : Address.Host;
+            }
+            catch (UriFormatException)
+            {
+                return null;
+            }
+        }
+
+        internal static bool SameServer(Uri? One, Uri Other) => One != null && One.Scheme == Other.Scheme && One.Port == Other.Port
+            && string.Equals(HostOf(One) ?? One.Host, HostOf(Other) ?? Other.Host, StringComparison.Ordinal);
 
         // where a provider that is on sends after the import (OpenClaw, the webhook), when the import turns it on or changes that
         internal static string Destination(string Provider, string Server, bool Loopback) => $"{Capitalized(Provider)} then sends to {Server}." + ThisComputer(Loopback);
 
+        // the same for a provider that is off after the import: its test notification goes there all the same, and every
+        // notification once it is on (v0.7.2's readiness, §IU)
+        internal static string DestinationWhileOff(string Provider, string Server, bool Loopback) =>
+            $"{Capitalized(Provider)} is off after the import. A test notification, and every notification once you turn it on, goes to {Server}." + ThisComputer(Loopback);
+
+        // another address of a server the webhook already sends to: who receives it is often decided by the path alone
+        internal static string AnotherAddressOf(string Server) => "another address of " + Server;
+
         // the SMTP server and its port; a text that is no host name is never repeated
-        internal static string MailDestination(Uri? Server, int Port) => Server == null
+        internal static string MailDestination(Uri? Server, int Port) => Server == null || HostOf(Server) is not string Host
             ? "Email then sends through another server, whose name in Email.yaml is not a valid one."
-            : "Email then sends through the server " + (Server.HostNameType == UriHostNameType.Dns ? Server.IdnHost : Server.Host) + ":" + Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "." + ThisComputer(Server.IsLoopback);
+            : "Email then sends through the server " + Host + ":" + Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "." + ThisComputer(Server.IsLoopback);
 
         private static string ThisComputer(bool Loopback) => Loopback ? " That address means this computer itself, not the one this settings package comes from." : string.Empty;
 

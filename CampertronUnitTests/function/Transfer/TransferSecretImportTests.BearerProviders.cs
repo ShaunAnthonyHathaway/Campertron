@@ -203,20 +203,20 @@ namespace CampertronUnitTests.function.Transfer
             Receiver();
             WriteOwnerOnly("OpenClaw.yaml", "enabled: true\nserver: http://127.0.0.1:18789\n" + (Source == "text" ? "token: " + ReceiverOpenClawTokenCanary : Source == "file" ? "tokenFile: " + In("my.token") : "mode: Agent") + "\n");
             Write("my.token", ReceiverOpenClawTokenCanary);
-            if (Source == "variable")
-            {
-                BearerVariablesSet.Add("CAMPERTRON_OPENCLAW_TOKEN");
-            }
+            //the variable is named whether this process has it or not: the monitoring may run where the import does not
+            const string VariableSent = "CAMPERTRON_OPENCLAW_TOKEN, where it is set on this computer, is sent to that address: import this only if you trust it.";
             const string Sent = "OpenClaw's hook token of this computer is sent to that address: import this only if you trust it.";
             TransferPreview Preview = PreviewOf(ImportPackage(OpenClaw(PackageOpenClaw + "hooksPath: /secret-hooks\n")));
-            Assert.That(Preview.Lines(), Does.Contain("OpenClaw then sends to https://claw.example.com:18789.").And.Contain(Sent));
+            Assert.That(Preview.Lines(), Does.Contain("OpenClaw then sends to https://claw.example.com:18789.").And.Contain(Source == "variable" ? VariableSent : Sent));
             Assert.That(string.Join("\n", Preview.Lines()), Does.Not.Contain("secret-hooks"));
             AssertShowsNoSecretOrPath(Preview);
             // with the package's own token this computer's is not sent there
             Preview = PreviewOf(ImportPackage(OpenClaw(PackageOpenClaw), OpenClawTokenSecret()));
-            Assert.That(Preview.Lines(), Does.Contain("OpenClaw then sends to https://claw.example.com:18789.").And.None.EqualTo(Sent));
-            // a provider that is off sends nowhere, and one whose server stays is no news
-            Assert.That(PreviewOf(ImportPackage(OpenClaw("enabled: false\nserver: https://claw.example.com\n"))).Lines(), Has.None.Contains("then sends to"));
+            Assert.That(Preview.Lines(), Does.Contain("OpenClaw then sends to https://claw.example.com:18789.").And.None.Contains("is sent to that address"));
+            // one that is off sends its test there all the same (v0.7.2's readiness, §IU), and one whose server stays is no news
+            Assert.That(PreviewOf(ImportPackage(OpenClaw("enabled: false\nserver: https://claw.example.com\n"))).Lines(),
+                Does.Contain("OpenClaw is off after the import. A test notification, and every notification once you turn it on, goes to https://claw.example.com.").And.Contain(Source == "variable" ? VariableSent : Sent));
+            Assert.That(PreviewOf(ImportPackage(OpenClaw("enabled: false\nserver: http://127.0.0.1:18789\n"))).Lines(), Has.None.Contains("goes to http"));
             Assert.That(PreviewOf(ImportPackage(OpenClaw("enabled: true\nserver: http://127.0.0.1:18789\nmode: Wake\n"))).Lines(), Has.None.Contains("then sends to"));
         }
 
@@ -247,6 +247,31 @@ namespace CampertronUnitTests.function.Transfer
             // a name in other letters is shown as it is asked for, so it can't pass for another
             Preview = PreviewOf(ImportPackage(Webhook(PackageWebhook), WebhookUrlSecret("https://h\u043E\u043Eks.example.com/a")));
             Assert.That(Preview.Lines(), Has.Some.Contains("The webhook then sends to https://xn--"));
+        }
+
+        // on a server many people share, the path alone decides who receives it: another one is said, never the path
+        [Test]
+        public void AnotherAddressOfTheSameServer_IsSaid_WithThisComputersToken()
+        {
+            Receiver();
+            WriteOwnerOnly("Webhook.yaml", ReceiverWebhook.Replace("enabled: false", "enabled: true"));
+            TransferPreview Preview = PreviewOf(ImportPackage(Webhook(PackageWebhook), WebhookUrlSecret("https://own.example.org/theirs")));
+            Assert.That(Preview.Lines(), Does.Contain("The webhook then sends to another address of https://own.example.org.")
+                .And.Contain("The webhook's token of this computer is sent to that address: import this only if you trust it."));
+            Assert.That(string.Join("\n", Preview.Lines()), Does.Not.Contain("theirs"));
+            Assert.That(PreviewOf(ImportPackage(Webhook(PackageWebhook), WebhookUrlSecret(ReceiverAddress))).Lines(), Has.None.Contains("then sends to"), "its own");
+        }
+
+        // a name without an ASCII form made the preview fail; it is never shown, and it is another server
+        [TestCase("https://a\u200Db.com")]
+        [TestCase("https://xn--\u00E9.com")]
+        public void AServerWithoutAValidName_IsSaidSo(string Server)
+        {
+            Receiver();
+            IReadOnlyList<string> Lines = PreviewOf(ImportPackage(OpenClaw("enabled: true\nserver: \"" + Server + "\"\n"), NtfyFile(PackageNtfy.Replace("https://ntfy.example.com", "\"" + Server + "\"")),
+                EmailFile(PackageEmail.Replace("mail.example.com", "\"" + Server["https://".Length..] + "\"")))).Lines();
+            Assert.That(Lines, Does.Contain("OpenClaw then sends to a server whose name is not a valid one.").And.Contain("Ntfy then sends to a server whose name is not a valid one.")
+                .And.Contain("Email then sends through another server, whose name in Email.yaml is not a valid one."));
         }
 
         // ---- email's and ntfy's servers ----
@@ -319,8 +344,11 @@ namespace CampertronUnitTests.function.Transfer
             // what the package brings is not this computer's
             Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(PackageNtfy), TokenSecret()))), Is.EqualTo(new[] { To, TopicSent }));
             Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(PackageNtfy), TokenSecret(), TopicSecret()))), Is.EqualTo(new[] { To }));
-            // off it sends nowhere; turned on with this computer's own server it is said without a warning, and on before it is no news
-            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(PackageNtfy.Replace("enabled: true", "enabled: false"))))), Is.Empty);
+            // off its test goes there all the same; turned on with this computer's own server it is said without a warning, and on before it is no news
+            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(PackageNtfy.Replace("enabled: true", "enabled: false"))))),
+                Is.EqualTo(new[] { "Ntfy's topic and ntfy's access token of this computer are sent to that address: import this only if you trust it." }));
+            Assert.That(PreviewOf(ImportPackage(NtfyFile(PackageNtfy.Replace("enabled: true", "enabled: false")))).Lines(),
+                Does.Contain("Ntfy is off after the import. A test notification, and every notification once you turn it on, goes to https://ntfy.example.com."));
             string Same = PackageNtfy.Replace("ntfy.example.com", "ntfy.example.org");
             Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(Same)))), Is.EqualTo(new[] { "Ntfy then sends to https://ntfy.example.org." }));
             WriteOwnerOnly("Ntfy.yaml", ReceiverNtfy.Replace("enabled: false", "enabled: true"));
