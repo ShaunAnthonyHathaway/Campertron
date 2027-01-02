@@ -136,7 +136,7 @@ namespace CampertronUnitTests.function.Base
             {
                 Assert.That(Text, Does.Contain("\"I'm not doing that, build settings first\""));
             }
-            Assert.That(Decision("D213"), Does.Contain("\"I said that backwards\"").And.Contain("ntfy and Pushover are unchanged: whether they change is the maintainer's choice."));
+            Assert.That(Decision("D213"), Does.Contain("\"I said that backwards\"").And.Contain("\"no leave them as is\""));
             Assert.That(Decision("D213"), Does.Contain("**Proposed with it, not decided:** the webhook's pull request, now PR 5, brings its own settings too").And.Contain("It starts only with its own approval."));
             Assert.That(Context("decisions.md"), Does.Contain("\n| D213 | OpenClaw's settings before the webhook").And.Contain("[D213](history/decision-log-d181.md#d213) |").And.Contain("D213 (the order) |"));
             string Section = Part(Plan(), "The pull requests, in order");
