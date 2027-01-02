@@ -170,8 +170,9 @@ namespace CampertronUnitTests.function.Base
         private const string Ss18Former = "6234c3454883734bf176df5b641ec5cb7374262d1a7459578be6c7babf31aa3b";
         // the screenshots the guides show as later recaptures than the site does: the site names only what is published (D87), so
         // a site's update takes them over and empties this list. From §IB to §IL ss21 waited (§IB's shows Pushover.yaml in the
-        // settings' row); since §IL the site's copy is that file, and none waits
-        private static readonly string[] WaitingForTheSite = { };
+        // settings' row); from §IL to §IT the site's copy was that file; since §IT ss21 waits again (it shows OpenClaw.yaml and
+        // Webhook.yaml) for the site's update after v0.7.2's publication
+        internal static readonly string[] WaitingForTheSite = { "ss21.png" };
         // the site's copy of ss21 from §HC to §IL: §HC's recapture, without Pushover.yaml, which Pages runs #6 and #7 served
         internal const string Ss21OfHC = "0d601bb30b48eae9d0baba2ca121039d7cd11c765305ad976ee224cf528122a5";
         internal const int Ss21OfHCBytes = 221_605;

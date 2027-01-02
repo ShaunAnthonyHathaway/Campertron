@@ -210,8 +210,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordHZ_D204AndSection54_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on").And.Contain("takes the next global number, §60,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IS in `validation/`").And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on").And.Contain("takes the next global number, §60,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IT in `validation/`").And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
             string Heading = Context("business-rules-settings.md").Split('\n').Single(L => L.StartsWith("## 54. ", StringComparison.Ordinal))[3..];
             string Anchor = Regex.Replace(Heading.ToLowerInvariant(), @"[^\w\- ]", string.Empty).Replace(' ', '-');
             Assert.That(Context("business-rules.md"), Does.Contain("\n| [§54](business-rules-settings.md#" + Anchor + ") |"), "the index leads to the section");

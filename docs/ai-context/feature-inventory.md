@@ -353,7 +353,7 @@ Each feature's **Tests** entry points to `test-coverage.md` §Coverage by featur
 - **Behavior:** business-rules-settings §56 and, in the interfaces, §57: with `outputTo: Notifications` and `enabled: true` in `OpenClaw.yaml` the unattended monitoring gives each search's new openings to an OpenClaw gateway, as an agent run or a wake event.
 - **User-visible changes (unreleased):** the file, its variable `CAMPERTRON_OPENCLAW_TOKEN`, OpenClaw's lines and failures, `OpenClaw.yaml` in the refusals that name the files, the name refused for a new search, since PR 6 the file and its token in a settings package, and since PR 4 the file's form with its test in the three interfaces, its line in the General form, and OpenClaw in the sentences that name the providers.
 - **Settings transfer** (PR 6): Export, Import and Beam carry its settings in format 3 of the settings package, business-rules-settings §59; a package without them stays format 1 or 2.
-- **Not yet:** the guides and examples (PR 7).
+- **User documentation** (PR 7): `docs/notifications.md`, `docs/transfer.md`, `docs/troubleshooting.md`, the interfaces' guides, `examples/0.1/README.md` and `examples/notifications/`; the README's and the site's texts wait for the publication.
 - **Not changed:** what email, ntfy and Pushover do and send; every existing file; formats 1 and 2 of a settings package; the container; dependencies.
 - **Tests:** `test-coverage.md` §Coverage by feature.
 
@@ -362,7 +362,7 @@ Each feature's **Tests** entry points to `test-coverage.md` §Coverage by featur
 - **Behavior:** business-rules-settings §58: with `outputTo: Notifications` and `enabled: true` in `Webhook.yaml` the unattended monitoring posts each search's new openings to the user's address, as one fixed JSON object with every open campsite, its dates and its booking link.
 - **User-visible changes (unreleased):** the file, its variable `CAMPERTRON_WEBHOOK_TOKEN`, the webhook's lines and failures, `Webhook.yaml` in the refusals and lists that name the files, the name refused for a new search, since PR 6 the file, its address and its token in a settings package, the file's form with its test in the three interfaces, and a webhook in the sentences that name the providers.
 - **Settings transfer** (PR 6): Export, Import and Beam carry its settings in format 3 of the settings package, business-rules-settings §59; a package without them stays format 1 or 2.
-- **Not yet:** the guides and examples (PR 7).
+- **User documentation** (PR 7): `docs/notifications.md`, `docs/transfer.md`, `docs/troubleshooting.md`, the interfaces' guides, `examples/0.1/README.md` and `examples/notifications/`; the README's and the site's texts wait for the publication.
 - **Not changed:** what email, ntfy, Pushover and OpenClaw do and send; every existing file; formats 1 and 2 of a settings package; the container; dependencies.
 - **Tests:** `test-coverage.md` §Coverage by feature.
 

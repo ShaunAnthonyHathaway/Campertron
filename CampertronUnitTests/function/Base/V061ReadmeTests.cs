@@ -205,7 +205,7 @@ namespace CampertronUnitTests.function.Base
                     // (from §HC to the site's update, §HD, the site kept the file before §HC; since §HD its copy is the recapture; since
                     // §IL its ss21 is the guides' later one, §IB's, and neither §HC's nor the one before)
                     string Copy = Hash(File.ReadAllBytes(Site));
-                    Assert.That(Copy, Name == "ss21" ? Is.EqualTo(Hash(File.ReadAllBytes(DocumentationTests.Repo("docs", "ss21.png")))).And.Not.EqualTo(Hash_).And.Not.EqualTo(Former) : Is.EqualTo(Hash_).And.Not.EqualTo(Former),
+                    Assert.That(Copy, Name == "ss21" ? Is.EqualTo("7b20ebc36997e3eb4e6b8fb7c43a85fa2fa17a1f1efbcc6c8251d50b9fb25bd3").And.Not.EqualTo(Hash_).And.Not.EqualTo(Former) : Is.EqualTo(Hash_).And.Not.EqualTo(Former),
                         Name + ": since §HD the site's copy is §HC's recapture, since §IL ss21's the guides' later one");
                 }
                 else
@@ -297,7 +297,7 @@ namespace CampertronUnitTests.function.Base
             // (until §HD the index's labels ended at §HC, §HD the next; since §HD: V061WebsiteTests)
             Assert.That(History, Does.Contain("| §HC, with the text moved from `../current-state.md` and the rows replaced in `../README.md` (the router) on 2026-12-12 UTC at its end")
                 .And.Contain("§HC (PR #252's completion, and `v0.6.1`'s README publication-time edits with four screenshots recaptured, 2026-12-12) follows §HB; the file stays under its size recommendation."));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"), "since §HE; from §HC §HD, from §HD §HE");
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IU or later"), "since §HE; from §HC §HD, from §HD §HE");
             Assert.That(Read("docs", "ai-context", "decisions.md"), Does.Not.Contain("| D215 |"), "no new decision");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("| TD-102 |"), "no new item");

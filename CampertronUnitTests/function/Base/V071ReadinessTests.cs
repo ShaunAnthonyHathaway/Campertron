@@ -254,11 +254,11 @@ namespace CampertronUnitTests.function.Base
             string Transfer = Read("docs", "transfer.md"), Notifications = Read("docs", "notifications.md"), Security = Read("docs", "security.md"), Troubleshooting = Read("docs", "troubleshooting.md");
             Assert.That(Transfer, Does.Contain("An older one refuses the whole package, as a file or by Beam, and changes nothing.")
                 .And.Contain("**A package without them** (package format 1) is written as before, and every Campertron that has Import can read it.")
-                .And.Contain("a package that holds a **search file named `Pushover.yaml`**").And.Contain("An import never writes one into `Email.yaml` or `Pushover.yaml`."));
+                .And.Contain("a package that holds a **search file named `Pushover.yaml`, `OpenClaw.yaml` or `Webhook.yaml`**").And.Contain("An import never writes one into `Email.yaml` or `Pushover.yaml`, nor a token into `OpenClaw.yaml` or `Webhook.yaml`."));
             Assert.That(Notifications, Does.Contain("If it can't use that one, the Monitoring doesn't start and says why, instead of trying the next:")
                 .And.Contain("**`Email` and `Ntfy` mean what they always did.**").And.Contain("**Nothing turns itself on.**")
-                .And.Contain("3. Move `Pushover.yaml` to another folder.").And.Contain("Its error may suggest that you delete `General.yaml`. Don't: you would lose your settings.")
-                .And.Contain("for ntfy `timeoutSeconds` (30 seconds without it), for Pushover always 30 seconds"));
+                .And.Contain("3. Move `Pushover.yaml`, `OpenClaw.yaml` and `Webhook.yaml` to another folder.").And.Contain("Its error may suggest that you delete `General.yaml`. Don't: you would lose your settings.")
+                .And.Contain("for ntfy, OpenClaw and a webhook `timeoutSeconds` in their files (30 seconds without it), for Pushover always 30 seconds"));
             Assert.That(Security, Does.Contain("| Pushover application token | a file you name (`appTokenFile`), the variable `CAMPERTRON_PUSHOVER_TOKEN`, or `Pushover.yaml` in plain text | never |")
                 .And.Contain("**An imported password, token or user key** is written to a new file only your user account can read"));
             Assert.That(Troubleshooting, Does.Contain("No test has used a real Pushover account yet: send a test notification before you rely on it.")
@@ -369,11 +369,11 @@ namespace CampertronUnitTests.function.Base
         {
             string Router = Context("README.md");
             // (§IF named §IG next, and its own record last; since §IG the next is §IH: V071Candidate272Tests)
-            Assert.That(Router, Does.Contain("validation records §IT, §IU and so on").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
+            Assert.That(Router, Does.Contain("validation records §IU, §IV and so on").And.Contain("its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |"));
             Assert.That(Context("task-routing.md"), Does.Contain("| `v0.7.1`'s readiness, its candidate and its release notes (since §IF; each gate with its own approval) |")
                 .And.Contain("`.github/release-notes/v0.7.1.md` (`v0.7.1`'s fragment, D210, §II) and its draft, `v0.7.1-release-notes-draft.md` (§IF);"), "until §II the draft was the proposed fragment; since §II the fragment is merged");
-            Assert.That(Context("history/README.md"), Does.Contain("A new record takes the next free label: §IT, §IU and so on;").And.Contain("§BA to §IS in `validation/`"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"));
+            Assert.That(Context("history/README.md"), Does.Contain("A new record takes the next free label: §IU, §IV and so on;").And.Contain("§BA to §IT in `validation/`"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IU or later"));
             Assert.That(Regex.IsMatch(Read("docs", "ai-context", "history", "validation", "ia_v0.7.1.md"), @"(?m)^### IH\. "), Is.False, "§IH is free (§IG was until §IG)");
             Assert.That(PublicationTests.MovedIF("The router's maintenance: the next labels"), Does.Contain("validation records §IF, §IG and so on"));
         }

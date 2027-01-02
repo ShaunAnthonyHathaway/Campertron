@@ -61,6 +61,35 @@ Used only with `outputTo: Notifications` ([Pushover](../../docs/notifications.md
 
 There is no setting for a priority, a sound, a device or a time limit. A search file can't be called `Pushover.yaml` if you want to use Pushover.
 
+### OpenClaw.yaml (optional)
+
+Used only with `outputTo: Notifications` ([OpenClaw](../../docs/notifications.md#openclaw)). The hook token needs one source: its file, its environment variable or its plain text, in that order; a source that is set up and can't be used is an error, never skipped.
+
+| Setting | Type | Meaning |
+|---|---|---|
+| `enabled` | `true` or `false` | Whether notifications are sent to OpenClaw. |
+| `server` | text | The gateway's address only, such as `http://127.0.0.1:18789`: `http` or `https`, a host and an optional port; no path, user name or password. |
+| `mode` (optional) | `Agent` or `Wake` | `Agent` starts an agent run with the openings; `Wake` puts a short note into the agent's main session. `Agent` without it. |
+| `tokenFile` (optional) | text | The full path of a file that holds only the hook token (`hooks.token` in OpenClaw). Without it the environment variable `CAMPERTRON_OPENCLAW_TOKEN` is used if it is set, else `token`. |
+| `token` (optional) | text | The hook token as plain text. Not used when `tokenFile` or its variable is set. |
+| `agentId` (optional) | text | The OpenClaw agent that gets the notifications; OpenClaw's default agent without it. |
+| `hooksPath` (optional) | text | The same path as `hooks.path` in OpenClaw; `/hooks` without it. |
+| `timeoutSeconds` (optional) | whole number | How long one notification may take: 1 to 120; 30 without it. OpenClaw may need 15 seconds, so below 20 there is a warning. |
+
+### Webhook.yaml (optional)
+
+Used only with `outputTo: Notifications` ([Webhook](../../docs/notifications.md#webhook)).
+
+| Setting | Type | Meaning |
+|---|---|---|
+| `enabled` | `true` or `false` | Whether notifications are sent to the webhook. |
+| `url` | text | The webhook's whole address: `http` or `https`, with its path and query; no user name or password. Treat it like a password if it holds a key. |
+| `tokenFile` (optional) | text | The full path of a file that holds only a bearer token. Without it the environment variable `CAMPERTRON_WEBHOOK_TOKEN` is used if it is set, else `token`, else no token. |
+| `token` (optional) | text | The bearer token as plain text. Not used when `tokenFile` or its variable is set. |
+| `timeoutSeconds` (optional) | whole number | How long one notification may take: 1 to 120; 30 without it. |
+
+A search file can't be called `OpenClaw.yaml` or `Webhook.yaml` if you want to use that provider.
+
 ### Web.yaml (optional)
 
 The web UI's settings; web mode reads the file when it starts ([the web UI guide](../../docs/web-ui.md#webyaml)). It holds no secret and is never exported, imported or sent by Beam.

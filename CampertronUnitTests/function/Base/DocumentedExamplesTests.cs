@@ -22,7 +22,7 @@ namespace CampertronUnitTests.function.Base
         private const string PlaceholderTopic = "campertron-<random>";
         private static readonly DateTime Now = new DateTime(2026, 11, 22, 12, 0, 0, DateTimeKind.Local);
         private static readonly string[] ExampleFolders =
-            { "email", "email-password-file", "email-password-variable", "ntfy", "ntfy-token-file", "email-and-ntfy", "pushover", "email-ntfy-and-pushover" };
+            { "email", "email-password-file", "email-password-variable", "ntfy", "ntfy-token-file", "email-and-ntfy", "pushover", "email-ntfy-and-pushover", "openclaw", "webhook" };
         private string Root = string.Empty;
         private string Topic = string.Empty;
 
@@ -98,7 +98,7 @@ namespace CampertronUnitTests.function.Base
             {
                 string[] Files = Directory.GetFiles(Examples(Example)).Select(F => Path.GetFileName(F)!).Order(StringComparer.Ordinal).ToArray();
                 Assert.That(Files, Does.Contain("General.yaml"), Example);
-                Assert.That(Files.All(F => F is "General.yaml" or "Email.yaml" or "Ntfy.yaml" or "Pushover.yaml"), Is.True, Example + ": " + string.Join(", ", Files));
+                Assert.That(Files.All(F => F is "General.yaml" or "Email.yaml" or "Ntfy.yaml" or "Pushover.yaml" or "OpenClaw.yaml" or "Webhook.yaml"), Is.True, Example + ": " + string.Join(", ", Files));
                 foreach (string File_ in Files)
                 {
                     string Text = File.ReadAllText(Examples(Example, File_));
@@ -110,6 +110,8 @@ namespace CampertronUnitTests.function.Base
                         ConfigFileKind.Email => Yaml.LoadSettingsText<EmailConfig>(Text),
                         ConfigFileKind.Ntfy => Yaml.LoadSettingsText<NtfyConfig>(Text),
                         ConfigFileKind.Pushover when !ConfigFiles.IsSearchText(Text, "Pushover.yaml") => Yaml.LoadSettingsText<PushoverConfig>(Text),
+                        ConfigFileKind.OpenClaw when !ConfigFiles.IsSearchText(Text, "OpenClaw.yaml") => Yaml.LoadSettingsText<OpenClawConfig>(Text),
+                        ConfigFileKind.Webhook when !ConfigFiles.IsSearchText(Text, "Webhook.yaml") => Yaml.LoadSettingsText<WebhookConfig>(Text),
                         ConfigFileKind Other => throw new AssertionException(Example + "/" + File_ + " is classified as " + Other),
                     };
                     Assert.That(Loaded, Is.Not.Null, Example + "/" + File_);
@@ -127,6 +129,8 @@ namespace CampertronUnitTests.function.Base
         [TestCase("email-and-ntfy", OutputType.Email, "PasswordFileSet NtfyTokenFileSet")]
         [TestCase("pushover", OutputType.Notifications, "FileMissing PushoverCredentialFileSet PushoverCredentialFileSet")]
         [TestCase("email-ntfy-and-pushover", OutputType.Notifications, "PasswordFileSet NtfyTokenFileSet PushoverCredentialFileSet PushoverCredentialFileSet")]
+        [TestCase("openclaw", OutputType.Notifications, "FileMissing OpenClawServerNotHttps BearerTokenFileSet")]
+        [TestCase("webhook", OutputType.Notifications, "FileMissing")]
         public void EachExample_WithItsTopicChosen_ValidatesAsTheConsoleUsesIt(string Example, OutputType Output, string Codes)
         {
             ConfigCode[] Expected = Codes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<ConfigCode>).ToArray();
@@ -136,7 +140,7 @@ namespace CampertronUnitTests.function.Base
             List<ConfigDiagnostic> Found = ConfigValidation.ValidateFolder(Folder, Now);
             Assert.That(Errors(Found), Is.Empty);
             //what the folder says beyond its search and General.yaml: exactly the facts and the one expected warning
-            Assert.That(Found.Where(D => D.FileKind is ConfigFileKind.Email or ConfigFileKind.Ntfy or ConfigFileKind.Pushover).Select(D => D.Code).Order(),
+            Assert.That(Found.Where(D => D.FileKind is ConfigFileKind.Email or ConfigFileKind.Ntfy or ConfigFileKind.Pushover or ConfigFileKind.OpenClaw or ConfigFileKind.Webhook).Select(D => D.Code).Order(),
                 Is.EqualTo(Expected.Order()), string.Join("\n", Found));
             Assert.That(Found.Where(D => D.FileKind is ConfigFileKind.General or ConfigFileKind.Search && D.Severity != ConfigSeverity.Info), Is.Empty,
                 string.Join("\n", Found));
@@ -150,9 +154,9 @@ namespace CampertronUnitTests.function.Base
             if (Output == OutputType.Notifications)
             {
                 //the providers the folder turns on are the ones its index names, each by its own file's enabled
-                Assert.That(Directory.GetFiles(Folder).Select(F => Path.GetFileName(F)!).Where(F => F is "Email.yaml" or "Ntfy.yaml" or "Pushover.yaml")
+                Assert.That(Directory.GetFiles(Folder).Select(F => Path.GetFileName(F)!).Where(F => F is "Email.yaml" or "Ntfy.yaml" or "Pushover.yaml" or "OpenClaw.yaml" or "Webhook.yaml")
                     .All(F => Regex.IsMatch(File.ReadAllText(Path.Join(Folder, F)), "(?m)^enabled: true$")), Is.True);
-                Assert.That(File.ReadAllText(Path.Join(Folder, "Pushover.yaml")), Does.Not.Match("(?m)^(appToken|userKey):"), "no credential in plain text");
+                Assert.That(Directory.GetFiles(Folder).Select(File.ReadAllText), Has.None.Matches<string>(T => Regex.IsMatch(T, "(?m)^(appToken|userKey|token):")), "no credential in plain text");
             }
         }
 
@@ -248,19 +252,19 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Yaml.LoadSettingsText<NtfyConfig>(File.ReadAllText(Examples("ntfy-token-file", "Ntfy.yaml"))).TokenFile, Is.EqualTo(Ntfy.TokenFile));
         }
 
-        // the example as a reader changes it for Pushover: every commented secret line active
+        // the example as a reader changes it for Pushover, OpenClaw and the webhook: every commented secret line active
         [Test]
-        public void TheComposeExample_WithPushoversLinesActive_MountsTheFilesTheExamplesName()
+        public void TheComposeExample_WithEveryProvidersLinesActive_MountsTheFilesTheExamplesName()
         {
             string Text = File.ReadAllText(Examples("docker", "compose.yaml")).Replace("\r\n", "\n");
-            string Active = Regex.Replace(Text, @"(?m)^( +)# (- pushover_\w+|pushover_\w+:|  file: ~/campertron-secrets/pushover_\w+)$", "$1$2");
-            Assert.That(Regex.Matches(Text, "(?m)^ +# .*pushover_").Count, Is.EqualTo(6));
-            Assert.That(Regex.Matches(Active, "(?m)^ +# .*pushover_").Count, Is.Zero);
+            string Active = Regex.Replace(Text, @"(?m)^( +)# (- (?:pushover|openclaw|webhook)_\w+|(?:pushover|openclaw|webhook)_\w+:|  file: ~/campertron-secrets/(?:pushover|openclaw|webhook)_\w+)$", "$1$2");
+            Assert.That(Regex.Matches(Text, "(?m)^ +# .*(pushover|openclaw|webhook)_").Count, Is.EqualTo(12));
+            Assert.That(Regex.Matches(Active, "(?m)^ +# .*(pushover|openclaw|webhook)_").Count, Is.Zero);
             var Stream = new YamlStream();
             Stream.Load(new StringReader(Active));
             YamlMappingNode Document = (YamlMappingNode)Stream.Documents.Single().RootNode;
             string[] Secrets = ((YamlSequenceNode)Mapping(Mapping(Document, "services"), "campertron").Children[new YamlScalarNode("secrets")]).Select(V => ((YamlScalarNode)V).Value!).ToArray();
-            Assert.That(Secrets, Is.EqualTo(new[] { "smtp_password", "ntfy_token", "pushover_token", "pushover_user" }));
+            Assert.That(Secrets, Is.EqualTo(new[] { "smtp_password", "ntfy_token", "pushover_token", "pushover_user", "openclaw_token", "webhook_token" }));
             foreach (string Secret in Secrets)
             {
                 Assert.That(((YamlScalarNode)Mapping(Mapping(Document, "secrets"), Secret).Children[new YamlScalarNode("file")]).Value, Is.EqualTo("~/campertron-secrets/" + Secret));
@@ -270,6 +274,8 @@ namespace CampertronUnitTests.function.Base
                 PushoverConfig Pushover = Yaml.LoadSettingsText<PushoverConfig>(File.ReadAllText(Examples(Example, "Pushover.yaml")));
                 Assert.That((Pushover.AppTokenFile, Pushover.UserKeyFile, Pushover.AppToken, Pushover.UserKey), Is.EqualTo(("/run/secrets/pushover_token", "/run/secrets/pushover_user", (string?)null, (string?)null)), Example);
             }
+            Assert.That(Yaml.LoadSettingsText<OpenClawConfig>(File.ReadAllText(Examples("openclaw", "OpenClaw.yaml"))).TokenFile, Is.EqualTo("/run/secrets/openclaw_token"));
+            Assert.That(File.ReadAllText(Examples("webhook", "Webhook.yaml")), Does.Contain("\n# tokenFile: /run/secrets/webhook_token"));
         }
 
         // ---- what the documents name ----
@@ -299,6 +305,8 @@ namespace CampertronUnitTests.function.Base
             var Known = new[] { SmtpPassword.EnvironmentVariable, NtfyToken.EnvironmentVariable };
             //since v0.7.1's PR 6: the guides, the settings reference and the examples name them, the README only that there are some
             string[] Pushover = { PushoverCredentials.AppTokenVariable, PushoverCredentials.UserKeyVariable };
+            //since v0.7.2's PR 7 these two likewise; no published notes name them yet, and the README follows at the publication
+            string[] Tokens = { OpenClawPublisher.EnvironmentVariable, WebhookPublisher.EnvironmentVariable };
             var Named = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             foreach (string Document in Documents())
             {
@@ -308,11 +316,16 @@ namespace CampertronUnitTests.function.Base
                     Named[M.Value].Add(Path.GetRelativePath(RepositoryRoot(), Document));
                 }
             }
-            Assert.That(Named.Keys.Except(Known).Except(Pushover), Is.Empty, string.Join("\n", Named.Select(N => N.Key + ": " + string.Join(", ", N.Value))));
+            Assert.That(Named.Keys.Except(Known).Except(Pushover).Except(Tokens), Is.Empty, string.Join("\n", Named.Select(N => N.Key + ": " + string.Join(", ", N.Value))));
             foreach (string Variable in Known)
             {
                 Assert.That(Named.ContainsKey(Variable) && Named[Variable].Contains("README.md") && Named[Variable].Any(D => D.StartsWith("examples")), Is.True,
                     Variable + " is documented in README.md and the examples");
+            }
+            foreach (string Variable in Tokens)
+            {
+                Assert.That(Named.GetValueOrDefault(Variable), Is.SupersetOf(new[] { Path.Join("docs", "notifications.md"), Path.Join("docs", "security.md"), Path.Join("docs", "docker.md"),
+                    Path.Join("examples", "0.1", "README.md"), Path.Join("examples", "notifications", "README.md") }).And.None.Contains("release-notes").And.None.EqualTo("README.md"), Variable);
             }
             foreach (string Variable in Pushover)
             {

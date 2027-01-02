@@ -1,0 +1,12 @@
+# OpenClaw.yaml: new openings for your OpenClaw agent (version 0.7.2 or newer). Only outputTo: Notifications uses this file.
+# Turn the hooks on in OpenClaw first (hooks.enabled and hooks.token in its own configuration).
+enabled: true
+# The gateway's address only: http or https, a host and a port. In a container, 127.0.0.1 is the container itself, so enter
+# the address of the computer that runs OpenClaw.
+server: http://openclaw.example.net:18789
+# Agent starts an agent run with the openings; Wake puts a short note into the agent's main session.
+mode: Agent
+# The full path of a file that holds only the hook token, the same as hooks.token in OpenClaw and not the gateway's token.
+# Campertron reads it once, when the monitoring starts. Without tokenFile it uses the environment variable
+# CAMPERTRON_OPENCLAW_TOKEN if it is set. In a container, mount the file read-only at this path (../docker/compose.yaml).
+tokenFile: /run/secrets/openclaw_token

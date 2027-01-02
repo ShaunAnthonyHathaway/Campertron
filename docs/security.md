@@ -5,7 +5,7 @@ What Campertron keeps, shows and sends, what protects it, and what it doesn't pr
 ## What Campertron contacts
 
 - **recreation.gov**, for availability and, when you refresh it or an automatic refresh is due (`autoRefresh`), the campground data.
-- **Your email provider's SMTP server**, **your ntfy server** and **Pushover** (`api.pushover.net`), each only if you set it up, for the Monitoring's notifications and the tests you send. A notification names your search, the campsites and their dates, so the service that delivers it can read them.
+- **Your email provider's SMTP server**, **your ntfy server**, **Pushover** (`api.pushover.net`), **your OpenClaw gateway** and **your webhook's address**, each only if you set it up, for the Monitoring's notifications and the tests you send. A notification names your search, the campsites and their dates, so the service that delivers it can read them.
 - **Another Campertron**, only when you send by Beam to an address you typed.
 
 There is no account, no telemetry and no update check. The web UI loads nothing from another site.
@@ -15,7 +15,7 @@ There is no account, no telemetry and no update check. The web UI loads nothing 
 Everything Campertron knows is in the [settings folder](getting-started.md#the-settings-folder), protected only by the folder's permissions:
 
 - Your searches, `Camp.History` and the cache say where and when you want to camp.
-- `Email.yaml` can hold the SMTP password in plain text, `Pushover.yaml` can hold your application token and user key in plain text, and `Ntfy.yaml` holds the ntfy topic.
+- `Email.yaml` can hold the SMTP password in plain text, `Pushover.yaml` can hold your application token and user key in plain text, `OpenClaw.yaml` and `Webhook.yaml` can hold a token in plain text, `Ntfy.yaml` holds the ntfy topic, and `Webhook.yaml` the webhook's address, which often holds a key.
 - Nothing is encrypted at rest except a settings package that carries a secret.
 
 Keep the folder readable by your own user account only. The container guide's simplest recipe (`chmod a+rwX`) makes it readable for every user of the computer; on a shared computer use the narrower one ([Docker](docker.md#the-folders)).
@@ -29,14 +29,19 @@ Keep the folder readable by your own user account only. The container guide's si
 | ntfy topic | `Ntfy.yaml` | in the `Ntfy.yaml` forms; in the interactive console only when you ask |
 | Pushover application token | a file you name (`appTokenFile`), the variable `CAMPERTRON_PUSHOVER_TOKEN`, or `Pushover.yaml` in plain text | never |
 | Pushover user key | a file you name (`userKeyFile`), the variable `CAMPERTRON_PUSHOVER_USER`, or `Pushover.yaml` in plain text | never |
+| OpenClaw hook token | a file you name (`tokenFile`), the variable `CAMPERTRON_OPENCLAW_TOKEN`, or `OpenClaw.yaml` in plain text | never |
+| Webhook token | a file you name (`tokenFile`), the variable `CAMPERTRON_WEBHOOK_TOKEN`, or `Webhook.yaml` in plain text | never |
+| Webhook address | `Webhook.yaml`, in plain text | in its own box; in the interactive console only when you ask |
 | Web UI password | `Web.password`, as a protected hash | never |
 | Web UI setup code | memory | once, in web mode's output (from the desktop app, on its **Web interface** card), while no password is set |
 | A settings package's passphrase | nowhere | never; masked as you type |
 | Beam pairing code | the receiver's memory, until a sender pairs or the receiver stops | on the receiver's screen while it waits for a sender |
 
 - **Prefer a file to plain text in a settings file,** and a file to an environment variable: anyone who can inspect the process or the container can read a variable.
-- **A save keeps a backup** of the previous file as `<name>.yaml.bak`. When a save replaces or removes a plain-text password, the ntfy topic or one of Pushover's credentials, the backup is written without it. Backups made by versions before 0.3.0 can still hold an old password or topic: delete them if you changed one.
-- **An imported password, token or user key** is written to a new file only your user account can read, never into `Email.yaml` or `Pushover.yaml`.
+- **A save keeps a backup** of the previous file as `<name>.yaml.bak`. When a save replaces or removes a plain-text password, the ntfy topic, one of Pushover's credentials, an OpenClaw or webhook token or the webhook's address, the backup is written without it. Backups made by versions before 0.3.0 can still hold an old password or topic: delete them if you changed one.
+- **An imported password, token or user key** is written to a new file only your user account can read, never into the settings file itself. An import that changes where email, ntfy, OpenClaw or the webhook sends names the new server first, and says when this computer's own password, token or topic would go there ([Import](transfer.md#import)).
+- **OpenClaw's hook token lets whoever has it start agent runs.** Use one for nothing else, and an agent with few tools ([The hook token](notifications.md#the-hook-token)).
+- **Campertron never sends to a link-local address** (where cloud computers offer their own credentials) for OpenClaw or the webhook. Through a proxy it can see that only when the address itself is written so.
 - **Campertron's output never contains** a password, a token, a user key, a topic or a pairing code that was typed. A message about a failed save names the file, not its folder, and never repeats the operating system's own text.
 - **Deleting a file doesn't erase it from the disk,** and Campertron doesn't clear a secret from memory or from the clipboard. If a secret may have leaked, change it at its provider.
 

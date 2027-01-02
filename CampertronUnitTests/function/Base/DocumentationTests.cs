@@ -415,6 +415,9 @@ namespace CampertronUnitTests.function.Base
             "https://ntfy.sh",
             "https://docs.ntfy.sh/faq/",
             "https://cli.github.com/",
+            // (since v0.7.2's PR 7: OpenClaw and its guide to the hooks)
+            "https://docs.openclaw.ai",
+            "https://docs.openclaw.ai/automation/cron-jobs/webhooks",
             // (since §HF, the Unraid milestone complete: Campertron's Community Applications listing and the template repository's
             // README, which the Docker guide's Unraid section leads to)
             "https://ca.unraid.net/apps/campertron-0z9097h0yswtsh",

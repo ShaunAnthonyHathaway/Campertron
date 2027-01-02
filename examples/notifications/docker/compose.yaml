@@ -3,7 +3,8 @@
 # ~/campertron/config holds General.yaml, Email.yaml and Ntfy.yaml (as in ../email-and-ntfy) and your search files.
 # Compose mounts each secret file read-only at /run/secrets/<name>, the paths those files name; the secret files must be
 # readable by the container's user (user ID 1654).
-# For Pushover too (version 0.7.1 or newer; as in ../email-ntfy-and-pushover, or ../pushover for Pushover alone), remove the
+# For Pushover too (version 0.7.1 or newer; as in ../email-ntfy-and-pushover, or ../pushover for Pushover alone), for OpenClaw
+# (0.7.2 or newer; ../openclaw) or for a webhook that needs a token (0.7.2 or newer; ../webhook), remove the
 # number sign and the space from the commented lines below; leave out the secrets of providers you don't use.
 services:
   campertron:
@@ -19,6 +20,8 @@ services:
       - ntfy_token
       # - pushover_token
       # - pushover_user
+      # - openclaw_token
+      # - webhook_token
 secrets:
   smtp_password:
     file: ~/campertron-secrets/smtp_password
@@ -28,3 +31,7 @@ secrets:
   #   file: ~/campertron-secrets/pushover_token
   # pushover_user:
   #   file: ~/campertron-secrets/pushover_user
+  # openclaw_token:
+  #   file: ~/campertron-secrets/openclaw_token
+  # webhook_token:
+  #   file: ~/campertron-secrets/webhook_token
