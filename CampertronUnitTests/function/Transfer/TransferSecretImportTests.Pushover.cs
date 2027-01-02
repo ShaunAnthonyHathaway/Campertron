@@ -331,9 +331,11 @@ namespace CampertronUnitTests.function.Transfer
             Write("Trip.yaml", PackageSearch);
             // format 2: ntfy and Pushover turned on, email kept on (its file is not in the package)
             TransferPreview Preview = PreviewOf(ImportPackage(Ntfy(PackageNtfy), Pushover(PackagePushover), PushoverTokenSecret(), PushoverUserSecret()));
-            Assert.That(Preview.OutputTo.Words.TakeLast(3), Is.EqualTo(new[]
+            Assert.That(Preview.OutputTo.Words.TakeLast(6), Is.EqualTo(new[]
             {
                 "Ntfy.yaml turns ntfy on for this computer.", "Pushover.yaml turns Pushover on for this computer.",
+                // where ntfy then sends (v0.7.2's PR 6); Pushover's address is fixed
+                "Ntfy then sends to https://ntfy.example.com.", TopicSent, NtfyVariableSent,
                 "With Output Notifications, the monitoring of this computer then sends with email, ntfy and Pushover."
             }));
             // format 1, as it always was: ntfy is taken as before, and only what Output Notifications then sends with is added

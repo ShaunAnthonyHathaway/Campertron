@@ -249,6 +249,85 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Preview.Lines(), Has.Some.Contains("The webhook then sends to https://xn--"));
         }
 
+        // ---- email's and ntfy's servers ----
+
+        private const string TopicSent = "Ntfy's topic of this computer is sent to that address: import this only if you trust it.";
+        private const string PasswordSent = "The SMTP password of this computer is sent to that address: import this only if you trust it.";
+        private const string NtfyVariableSent = "CAMPERTRON_NTFY_TOKEN, where it is set on this computer, is sent to that address: import this only if you trust it.";
+        private const string EmailVariableSent = "CAMPERTRON_EMAIL_PASSWORD, where it is set on this computer, is sent to that address: import this only if you trust it.";
+
+        private static (TransferEntryKind, string, string) EmailFile(string Text) => (TransferEntryKind.Email, "Email.yaml", Text);
+
+        private static (TransferEntryKind, string, string) NtfyFile(string Text) => (TransferEntryKind.Ntfy, "Ntfy.yaml", Text);
+
+        private static string[] Sent(TransferPreview Preview) => Preview.Lines().Where(L => L.Contains("then sends") || L.Contains("is sent to that") || L.Contains("are sent to that")).ToArray();
+
+        // a package of any format, the first one's too
+        [Test]
+        public void AnotherMailServer_WithThisComputersPassword_IsSaid_WhetherEmailIsOnOrNot()
+        {
+            Receiver();
+            TransferPreview Preview = PreviewOf(ImportPackage(EmailFile(PackageEmail)));
+            Assert.That(Sent(Preview), Is.EqualTo(new[] { "Email then sends through the server mail.example.com:587.", PasswordSent }));
+            AssertShowsNoSecretOrPath(Preview);
+            // the package's own password: this computer's is not sent there
+            Assert.That(Sent(PreviewOf(ImportPackage(EmailFile(PackageEmail), SmtpSecret()))), Is.EqualTo(new[] { "Email then sends through the server mail.example.com:587." }));
+            // a password file is this computer's own too
+            WriteOwnerOnly("Email.yaml", ReceiverEmail.Replace("smtpPassword: " + ReceiverPasswordCanary, "smtpPasswordFile: " + In("my.password")));
+            Write("my.password", ReceiverPasswordCanary);
+            Assert.That(Sent(PreviewOf(ImportPackage(EmailFile(PackageEmail)))), Has.Member(PasswordSent));
+            // without either the variable is the source, and an import doesn't read it
+            WriteOwnerOnly("Email.yaml", ReceiverEmail.Replace("smtpPassword: " + ReceiverPasswordCanary + "\n", string.Empty));
+            Assert.That(Sent(PreviewOf(ImportPackage(EmailFile(PackageEmail)))), Is.EqualTo(new[] { "Email then sends through the server mail.example.com:587.", EmailVariableSent }));
+        }
+
+        [TestCase("old.example.org", 25, null, Description = "the server this computer has")]
+        [TestCase("OLD.example.org", 25, null, Description = "a name's letters' case is no other server")]
+        [TestCase("old.example.org", 2525, "the server old.example.org:2525.", Description = "another port is another program")]
+        [TestCase("localhost", 25, "the server localhost:25. That address means this computer itself, not the one this settings package comes from.")]
+        [TestCase("'::1'", 25, "the server [::1]:25. That address means this computer itself, not the one this settings package comes from.")]
+        [TestCase("\u043Eld.example.org", 25, "the server xn--ld-emc.example.org:25.", Description = "a letter that only looks the same")]
+        [TestCase("'mail.example.com/old.example.org'", 25, "another server, whose name in Email.yaml is not a valid one.")]
+        public void AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor(string Server, int Port, string? Said)
+        {
+            Receiver();
+            string Text = PackageEmail.Replace("mail.example.com", Server).Replace("587", Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.That(Sent(PreviewOf(ImportPackage(EmailFile(Text)))), Is.EqualTo(Said == null ? Array.Empty<string>() : new[] { "Email then sends through " + Said, PasswordSent }));
+        }
+
+        [Test]
+        public void EmailTurnedOn_WithItsOwnServer_IsSaid_WithoutAWarning()
+        {
+            Receiver();
+            string Same = PackageEmail.Replace("mail.example.com", "old.example.org").Replace("587", "25") + "enabled: true\n";
+            Assert.That(Sent(PreviewOf(ImportPackage(EmailFile(Same)))), Is.EqualTo(new[] { "Email then sends through the server old.example.org:25." }));
+            WriteOwnerOnly("Email.yaml", ReceiverEmail + "enabled: true\n");
+            Assert.That(Sent(PreviewOf(ImportPackage(EmailFile(Same)))), Is.Empty);
+        }
+
+        [Test]
+        public void AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid()
+        {
+            const string To = "Ntfy then sends to https://ntfy.example.com.";
+            Receiver();
+            TransferPreview Preview = PreviewOf(ImportPackage(NtfyFile(PackageNtfy)));
+            Assert.That(Sent(Preview), Is.EqualTo(new[] { To, TopicSent, NtfyVariableSent }));
+            AssertShowsNoSecretOrPath(Preview);
+            Write("my.token", ReceiverTokenCanary);
+            WriteOwnerOnly("Ntfy.yaml", ReceiverNtfy + "tokenFile: " + In("my.token") + "\n");
+            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(PackageNtfy)))), Is.EqualTo(new[] { To, "Ntfy's topic and ntfy's access token of this computer are sent to that address: import this only if you trust it." }));
+            // what the package brings is not this computer's
+            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(PackageNtfy), TokenSecret()))), Is.EqualTo(new[] { To, TopicSent }));
+            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(PackageNtfy), TokenSecret(), TopicSecret()))), Is.EqualTo(new[] { To }));
+            // off it sends nowhere; turned on with this computer's own server it is said without a warning, and on before it is no news
+            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(PackageNtfy.Replace("enabled: true", "enabled: false"))))), Is.Empty);
+            string Same = PackageNtfy.Replace("ntfy.example.com", "ntfy.example.org");
+            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(Same)))), Is.EqualTo(new[] { "Ntfy then sends to https://ntfy.example.org." }));
+            WriteOwnerOnly("Ntfy.yaml", ReceiverNtfy.Replace("enabled: false", "enabled: true"));
+            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(Same)))), Is.Empty);
+            Assert.That(Sent(PreviewOf(ImportPackage(NtfyFile(Same.Replace("https:", "http:"))))), Is.EqualTo(new[] { "Ntfy then sends to http://ntfy.example.org.", TopicSent, NtfyVariableSent }));
+        }
+
         // ---- Output Notifications ----
 
         [TestCase("openclaw", false, Description = "on without a token")]

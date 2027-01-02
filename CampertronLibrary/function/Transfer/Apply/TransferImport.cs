@@ -511,17 +511,75 @@ namespace CampertronLibrary.function.Transfer.Apply
             }
             string Server = TransferImportWording.ServerOf(To);
             string? Before = DestinationOf(Provider.Model) is Uri From ? TransferImportWording.ServerOf(From) : null;
-            if (EnabledOf(Provider.Model) && string.Equals(Before, Server, StringComparison.Ordinal))
+            bool OwnToken = !TokenImported && (BearerTokens.SelectedSource(After!) != BearerTokenSource.Settings || !string.IsNullOrEmpty(After!.Token));
+            return Destinations(TransferImportWording.Destination(Provider.Name, Server, To.IsLoopback), EnabledOf(Provider.Model), string.Equals(Before, Server, StringComparison.Ordinal),
+                OwnToken ? new[] { TransferImportWording.OwnSecretsSent(Provider.TokenKind) } : Array.Empty<string>());
+        }
+
+        // the one rule of every provider: nothing for one that was on and sends where it did; this computer's own secrets only
+        // where the import changes the server they go to
+        private static IReadOnlyList<string> Destinations(string Destination, bool OnBefore, bool SameServer, IEnumerable<string> OwnSecrets) =>
+            OnBefore && SameServer ? Array.Empty<string>() : SameServer ? new[] { Destination } : OwnSecrets.Prepend(Destination).ToList();
+
+        // ntfy's server, with this computer's own topic and token when the package brings none. CAMPERTRON_NTFY_TOKEN is never
+        // read by an import (§44), so it is named for where it is set
+        private static IReadOnlyList<string> NtfyDestinationWords(NtfyConfig? Before, NtfyConfig? After, bool TokenImported, bool TopicImported)
+        {
+            if (After?.Enabled != true || !NtfyEndpoint.TryServer(After.Server, out Uri? To))
             {
                 return Array.Empty<string>();
             }
-            var Out = new List<string> { TransferImportWording.Destination(Provider.Name, Server, To.IsLoopback) };
-            bool OwnToken = !TokenImported && (BearerTokens.SelectedSource(After!) != BearerTokenSource.Settings || !string.IsNullOrEmpty(After!.Token));
-            if (OwnToken && !string.Equals(Before, Server, StringComparison.Ordinal))
+            string Server = TransferImportWording.ServerOf(To!);
+            bool SameServer = NtfyEndpoint.TryServer(Before?.Server, out Uri? From) && string.Equals(TransferImportWording.ServerOf(From!), Server, StringComparison.Ordinal);
+            var Own = new List<TransferSecretKind>();
+            if (!TopicImported && !string.IsNullOrEmpty(After.Topic))
             {
-                Out.Add(TransferImportWording.OwnTokenSent(Provider.TokenKind));
+                Own.Add(TransferSecretKind.NtfyTopic);
             }
-            return Out;
+            if (!TokenImported && After.TokenFileWritten)
+            {
+                Own.Add(TransferSecretKind.NtfyToken);
+            }
+            var Sent = new List<string>();
+            if (Own.Count > 0)
+            {
+                Sent.Add(TransferImportWording.OwnSecretsSent(Own.ToArray()));
+            }
+            if (!TokenImported && !After.TokenFileWritten)
+            {
+                Sent.Add(TransferImportWording.OwnVariableSent(TransferSecretKind.NtfyToken));
+            }
+            return Destinations(TransferImportWording.Destination("ntfy", Server, To!.IsLoopback), Before?.Enabled == true, SameServer, Sent);
+        }
+
+        // email's server. Its `enabled` is no switch for outputTo: Email, so another server is said whether it is on or not
+        private static IReadOnlyList<string> EmailDestinationWords(EmailConfig? Before, EmailConfig? After, bool PasswordImported)
+        {
+            if (After == null || string.IsNullOrWhiteSpace(After.SmtpServer))
+            {
+                return Array.Empty<string>();
+            }
+            Uri? To = MailServer(After);
+            bool SameServer = Before != null && Before.SmtpPort == After.SmtpPort && (To != null && MailServer(Before) is Uri From
+                ? string.Equals(From.IdnHost, To.IdnHost, StringComparison.Ordinal)
+                : string.Equals(Before.SmtpServer, After.SmtpServer, StringComparison.Ordinal));
+            var Sent = new List<string>();
+            if (!PasswordImported)
+            {
+                Sent.Add(After.SmtpPasswordFileWritten || !string.IsNullOrEmpty(After.SmtpPassword)
+                    ? TransferImportWording.OwnSecretsSent(TransferSecretKind.SmtpPassword)
+                    : TransferImportWording.OwnVariableSent(TransferSecretKind.SmtpPassword));
+            }
+            return Destinations(TransferImportWording.MailDestination(To, After.SmtpPort), Before?.Enabled == true || !After.Enabled, SameServer, Sent);
+        }
+
+        // the SMTP server's name as an address, so that it is compared and shown as the others are; null for a text that is no
+        // host name or IP address, which the settings' checks don't refuse
+        private static Uri? MailServer(EmailConfig Email)
+        {
+            string Host = (Email.SmtpServer ?? string.Empty).Trim();
+            UriHostNameType Type = Uri.CheckHostName(Host);
+            return Type != UriHostNameType.Unknown && Uri.TryCreate("smtp://" + (Type == UriHostNameType.IPv6 && !Host.StartsWith('[') ? "[" + Host + "]" : Host), UriKind.Absolute, out Uri? Server) ? Server : null;
         }
 
         // an error in a settings file that is no refusal: a secret the package did not bring and this computer does not have, so
@@ -900,13 +958,17 @@ namespace CampertronLibrary.function.Transfer.Apply
             // this computer's outputTo, kept (unchanged, not carried, or after an excluded change), when it monitors: what
             // the same checks find on the candidate is a warning
             List<ConfigDiagnostic> ResultFindings = OutputDecision != TransferOutputToDecision.Accepted && OutputTypes.IsMonitoring(ResultOutput) ? Gate(ResultOutput!.Value) : new List<ConfigDiagnostic>();
+            EmailConfig? EmailAfter = EmailText == null ? null : Load<EmailConfig>(EmailText, out _);
+            NtfyConfig? NtfyAfter = NtfyText == null ? null : Load<NtfyConfig>(NtfyText, out _);
             List<string> Providers = ProviderWords(Package.FormatVersion, ResultOutput, new (string, string, bool, bool?)[]
             {
-                ("email", ConfigFiles.EmailFileName, EmailModel?.Enabled == true, EmailText == null ? null : Load<EmailConfig>(EmailText, out _)?.Enabled),
-                ("ntfy", ConfigFiles.NtfyFileName, NtfyModel?.Enabled == true, NtfyText == null ? null : Load<NtfyConfig>(NtfyText, out _)?.Enabled),
+                ("email", ConfigFiles.EmailFileName, EmailModel?.Enabled == true, EmailAfter?.Enabled),
+                ("ntfy", ConfigFiles.NtfyFileName, NtfyModel?.Enabled == true, NtfyAfter?.Enabled),
                 ("Pushover", ConfigFiles.PushoverFileName, PushoverModel?.Enabled == true, PushoverText == null ? null : Load<PushoverConfig>(PushoverText, out _)?.Enabled)
             }.Concat(TokenProviders.Select(P => (P.Name, P.FileName, EnabledOf(P.Model), P.Text == null ? (bool?)null : EnabledOf(P.Load(P.Text))))).ToList(),
-                TokenProviders.SelectMany(P => DestinationWords(P, NewFile(P.TokenKind) != null)));
+                EmailDestinationWords(EmailModel, EmailAfter, NewPasswordFile != null)
+                    .Concat(NtfyDestinationWords(NtfyModel, NtfyAfter, NewTokenFile != null, ImportedTopic != null))
+                    .Concat(TokenProviders.SelectMany(P => DestinationWords(P, NewFile(P.TokenKind) != null))));
             Revision.Append("output ").Append(OutputDecision).Append(' ').Append(ResultOutput?.ToString() ?? "unknown").Append('\n');
 
             // the candidate's writes, each validated as an editor's Save validates it, with the resulting outputTo

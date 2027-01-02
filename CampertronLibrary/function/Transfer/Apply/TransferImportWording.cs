@@ -194,12 +194,22 @@ namespace CampertronLibrary.function.Transfer.Apply
             + (Address.IsDefaultPort ? string.Empty : ":" + Address.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         // where a provider that is on sends after the import (OpenClaw, the webhook), when the import turns it on or changes that
-        internal static string Destination(string Provider, string Server, bool Loopback) => $"{Capitalized(Provider)} then sends to {Server}."
-            + (Loopback ? " That address means this computer itself, not the one this settings package comes from." : string.Empty);
+        internal static string Destination(string Provider, string Server, bool Loopback) => $"{Capitalized(Provider)} then sends to {Server}." + ThisComputer(Loopback);
 
-        // the package brings no token for that address, so this computer's own goes there
-        internal static string OwnTokenSent(TransferSecretKind Secret) =>
-            $"{Capitalized(TransferWording.SecretWords(Secret))} of this computer is sent to that address: import this only if you trust it.";
+        // the SMTP server and its port; a text that is no host name is never repeated
+        internal static string MailDestination(Uri? Server, int Port) => Server == null
+            ? "Email then sends through another server, whose name in Email.yaml is not a valid one."
+            : "Email then sends through the server " + (Server.HostNameType == UriHostNameType.Dns ? Server.IdnHost : Server.Host) + ":" + Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + "." + ThisComputer(Server.IsLoopback);
+
+        private static string ThisComputer(bool Loopback) => Loopback ? " That address means this computer itself, not the one this settings package comes from." : string.Empty;
+
+        // the package brings none of these secrets for that address, so this computer's own go there
+        internal static string OwnSecretsSent(params TransferSecretKind[] Secrets) =>
+            $"{Capitalized(TransferWording.Listed(Secrets.Select(S => TransferWording.SecretWords(S)).ToList()))} of this computer {(Secrets.Length == 1 ? "is" : "are")} sent to that address: import this only if you trust it.";
+
+        // the same for a secret that can only come from its variable, which an import does not read
+        internal static string OwnVariableSent(TransferSecretKind Secret) =>
+            $"{TransferWording.VariableOf(Secret)}, where it is set on this computer, is sent to that address: import this only if you trust it.";
 
         // the providers of this computer that Output Notifications sends with after the import
         internal static string ProvidersUsed(IReadOnlyList<string> Providers) =>
