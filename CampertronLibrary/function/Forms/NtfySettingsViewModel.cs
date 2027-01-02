@@ -89,6 +89,8 @@ namespace CampertronLibrary.function.Forms
         public BoolSettingField Enabled { get; }
         public TextSettingField Server { get; }
         public TextSettingField Topic { get; }
+        internal override TextSettingField? OnRequest => Topic;
+        internal override string OnRequestNoun => "topic";
         public TextSettingField TokenFile { get; }
         public ChoiceSettingField Priority { get; }
         public ListSettingField Tags { get; }

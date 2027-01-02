@@ -233,7 +233,7 @@ namespace CampertronUnitTests.function.Forms
             Write(OpenClaw, Stored(On ? "true" : "false"));
             SettingsViewModel All = Settings();
             Assert.That(All.OpenClaw.ModeText, Is.EqualTo(Own));
-            Assert.That(All.General.ProviderLines.Last().Text, Is.EqualTo(InGeneral));
+            Assert.That(All.General.ProviderLines[^2].Text, Is.EqualTo(InGeneral));
         }
 
         // OpenClaw alone carries Output Notifications, chosen in the General form once its file is saved
@@ -249,7 +249,7 @@ namespace CampertronUnitTests.function.Forms
             Assert.That(All.HasUnsavedChanges, Is.False);
             void Choose() => All.General.OutputTo.Selected = All.General.OutputTo.Choices.Single(C => C.Value.Equals(OutputType.Notifications));
             Choose();
-            Assert.That((All.General.CanSave, All.General.OutputTo.MessageText!.Contains("Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml", StringComparison.Ordinal)), Is.EqualTo((false, true)));
+            Assert.That((All.General.CanSave, All.General.OutputTo.MessageText!.Contains("Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml", StringComparison.Ordinal)), Is.EqualTo((false, true)));
             All.OpenClaw.Enabled.IsChecked = true;
             All.OpenClaw.Server.Text = "https://claw.example.invalid";
             All.OpenClaw.HookToken.Plain.Text = Token;
@@ -281,7 +281,7 @@ namespace CampertronUnitTests.function.Forms
             F.Create();
             Assert.That(Text(OpenClaw), Is.EqualTo(SearchText));
             Assert.That(F.Test.UnavailableReason, Is.EqualTo("OpenClaw's settings can't be used while a search file has the name OpenClaw.yaml."));
-            Assert.That(All.General.ProviderLines.Last().Text, Is.EqualTo("Warning: " + ConfigFiles.NameTakenMessage("OpenClaw.yaml")));
+            Assert.That(All.General.ProviderLines[^2].Text, Is.EqualTo("Warning: " + ConfigFiles.NameTakenMessage("OpenClaw.yaml")));
             File.Move(OpenClaw, Path.Join(Folder, "Mine.yaml"));
             All.CheckForExternalChanges();
             Assert.That((F.NameIsTaken, F.IsNew, F.IsEditable), Is.EqualTo((false, true, true)));

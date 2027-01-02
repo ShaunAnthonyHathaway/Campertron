@@ -453,11 +453,12 @@ namespace CampertronLibrary.function.Base
                 throw;
             }
         }
-        //Pushover.yaml (v0.7.1's PR 3, D202) and OpenClaw.yaml (v0.7.2's PR 3, D211): null when the file does not exist, holds no
+        //Pushover.yaml (v0.7.1's PR 3, D202), OpenClaw.yaml and Webhook.yaml (v0.7.2, D211): null when the file does not exist, holds no
         //settings or is a search (ConfigFiles.KindOf), so the provider is off. Read as Ntfy.yaml is; the error message never
         //quotes it
         public static PushoverConfig? PushoverConfigGetConfig(string configpath) => LaterProviderConfig<PushoverConfig>(configpath, ConfigFiles.PushoverFileName);
         public static OpenClawConfig? OpenClawConfigGetConfig(string configpath) => LaterProviderConfig<OpenClawConfig>(configpath, ConfigFiles.OpenClawFileName);
+        public static WebhookConfig? WebhookConfigGetConfig(string configpath) => LaterProviderConfig<WebhookConfig>(configpath, ConfigFiles.WebhookFileName);
         private static T? LaterProviderConfig<T>(string configpath, string FileName) where T : class
         {
             String SettingsFile = System.IO.Path.Join(configpath, FileName);

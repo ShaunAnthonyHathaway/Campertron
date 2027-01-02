@@ -4,7 +4,7 @@ using System;
 namespace CampertronLibrary.function.Forms
 {
     // One secret of a notification provider in its settings form: Pushover's application token and user key (v0.7.1's PR 4,
-    // D204) and, since v0.7.2 (D211), OpenClaw's hook token (business-rules-settings §54, §57). The file that holds it, the
+    // D204) and, since v0.7.2 (D211), OpenClaw's hook token and the webhook's token (business-rules-settings §54, §57, §58). The file that holds it, the
     // plain text in the provider's settings file (write-only), what is stored or will be, and the removal of each. No value,
     // length or path is in any word of it.
     public abstract class CredentialSettings : FormObject

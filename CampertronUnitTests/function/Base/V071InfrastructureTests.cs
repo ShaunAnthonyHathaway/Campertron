@@ -81,8 +81,8 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Rules, Does.Contain("never register, look up or load a provider at run time.").And.Contain("A provider's HTTP request goes only through `NotificationHttp.Send`:"), "D202 (3): small, no framework");
             Assert.That(Architecture, Does.Contain("Notifications.Senders = [ email, ntfy, Pushover, OpenClaw ]").And.Contain("`NotificationCounts`").And.Contain("NtfyPublisher.Publish → NotificationHttp.Send"));
             Assert.That(Settings, Does.Contain("the providers are one ordered list, `Notifications.Senders` (email, then ntfy; since PR 3 then Pushover, and since `v0.7.2`'s PR 3 then OpenClaw, §56)").And.Contain("There is one time limit for all of it, from the connection to the answer's last byte,"));
-            Assert.That(Notifications.Senders.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy, NotificationProvider.Pushover, NotificationProvider.OpenClaw }), "PR 3's is the third, v0.7.2's the fourth");
-            Assert.That(Notifications.Senders.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false, false, false }), "§HV's seventh invariant; Pushover by ntfy's rule (D203)");
+            Assert.That(Notifications.Senders.Select(S => S.Provider), Is.EqualTo(new[] { NotificationProvider.Email, NotificationProvider.Ntfy, NotificationProvider.Pushover, NotificationProvider.OpenClaw, NotificationProvider.Webhook }), "PR 3's is the third, v0.7.2's the fourth and the fifth");
+            Assert.That(Notifications.Senders.Select(S => S.DeliveredOnceAnnounced), Is.EqualTo(new[] { true, false, false, false, false }), "§HV's seventh invariant; Pushover by ntfy's rule (D203)");
             Assert.That(NotificationHttp.MaxResponseBytes, Is.EqualTo(64 * 1024));
             Assert.That(Read("CLAUDE.md"), Does.Contain("The providers are one ordered list, `Notifications.Senders` (email, ntfy, Pushover, OpenClaw),").And.Not.Contain("D202"));
             // (no version in the instructions; since §II ER-25's index line alone names v0.7.1's fragment, D210)
@@ -155,7 +155,7 @@ namespace CampertronUnitTests.function.Base
         public void NothingOfALaterPullRequest_IsInTheProduct()
         {
             Assert.That(Enum.GetNames<OutputType>(), Is.EqualTo(new[] { "Console", "Email", "HtmlFile", "UnitTest", "Ntfy", "Notifications" }));
-            Assert.That(Enum.GetNames<NotificationProvider>(), Is.EqualTo(new[] { "Email", "Ntfy", "Pushover", "OpenClaw" }), "OpenClaw is v0.7.2's PR 3's");
+            Assert.That(Enum.GetNames<NotificationProvider>(), Is.EqualTo(new[] { "Email", "Ntfy", "Pushover", "OpenClaw", "Webhook" }), "OpenClaw is v0.7.2's PR 3's, the webhook its PR 5's");
             Assert.That(new EmailConfig().Enabled, Is.False, "email's switch is off when nothing says so (D203)");
             Assert.That(Read("CampertronLibrary", "function", "Transfer", "TransferWording.cs"), Does.Contain("This settings package was made by a newer version of Campertron."));
             Assert.That(Directory.EnumerateFiles(DocumentationTests.Repo("CampertronLibrary", "function", "Transfer"), "*.cs", SearchOption.AllDirectories)

@@ -175,6 +175,10 @@ namespace CampertronLibrary.function.Forms
         // a file that Save creates (the session's IsNew), and a search file under the provider's name (D203)
         public virtual bool IsNew => false;
         public virtual bool NameIsTaken => false;
+        // a value that works like a password but is shown in its own box, and what it is called: ntfy's topic, the webhook's
+        // address (D214). A terminal, which others easily see, shows it only when asked
+        internal virtual TextSettingField? OnRequest => null;
+        internal virtual string OnRequestNoun => string.Empty;
         // the secret a field or a key belongs to (its file's or its plain text's), or null
         internal CredentialSettings? CredentialOf(string Key) => Credentials.FirstOrDefault(Each => Each.File.Key == Key || Each.Plain.Key == Key);
 

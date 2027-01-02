@@ -7,7 +7,7 @@ namespace CampertronLibrary.function.Base
     // top-level files matching "*.yaml" (no ".yml", no subfolder); CM2's backups and temporary files ("<name>.bak",
     // "<name>.<32 hex>.tmp") never match it. Since D67 Ntfy.yaml, and since D92 Web.yaml (the web UI's own settings), are
     // settings files too, never search files. Since v0.7.1's PR 3 Pushover.yaml is one as well, but for a file that is a
-    // search already (KindOf): until then the name was as free as any other. Since v0.7.2's PR 3 OpenClaw.yaml likewise.
+    // search already (KindOf): until then the name was as free as any other. Since v0.7.2 OpenClaw.yaml and Webhook.yaml likewise.
     internal static class ConfigFiles
     {
         internal const string GeneralFileName = "General.yaml";
@@ -20,13 +20,16 @@ namespace CampertronLibrary.function.Base
         internal const string PushoverFileName = "Pushover.yaml";
         //OpenClaw's settings (v0.7.2's PR 3, D211): never created by Campertron itself
         internal const string OpenClawFileName = "OpenClaw.yaml";
+        //the webhook's settings (v0.7.2's PR 5, D211): never created by Campertron itself
+        internal const string WebhookFileName = "Webhook.yaml";
         //the settings files whose name was free for a search before a version gave it to a provider, with that provider's name
         //and settings: one rule for all of them (KindOf, NameIsTaken)
         private static readonly IReadOnlyDictionary<ConfigFileKind, (string FileName, string Provider, Type Settings)> LaterNames =
             new Dictionary<ConfigFileKind, (string, string, Type)>
             {
                 [ConfigFileKind.Pushover] = (PushoverFileName, "Pushover", typeof(PushoverConfig)),
-                [ConfigFileKind.OpenClaw] = (OpenClawFileName, "OpenClaw", typeof(OpenClawConfig))
+                [ConfigFileKind.OpenClaw] = (OpenClawFileName, "OpenClaw", typeof(OpenClawConfig)),
+                [ConfigFileKind.Webhook] = (WebhookFileName, "the webhook", typeof(WebhookConfig))
             };
         internal const string SearchPattern = "*.yaml";
 
@@ -58,11 +61,15 @@ namespace CampertronLibrary.function.Base
             {
                 return ConfigFileKind.OpenClaw;
             }
+            if (string.Equals(Name, WebhookFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return ConfigFileKind.Webhook;
+            }
             return ConfigFileKind.Search;
         }
 
-        // What a file of the settings folder is: its name's kind, but for a Pushover.yaml or OpenClaw.yaml that is a search.
-        // Campertron accepted a search under those names until v0.7.1 and v0.7.2, so such a file stays what it is (listed,
+        // What a file of the settings folder is: its name's kind, but for a Pushover.yaml, OpenClaw.yaml or Webhook.yaml that is a search.
+        // Campertron accepted a search under those names until v0.7.1 and (the last two) v0.7.2, so such a file stays what it is (listed,
         // edited, run and monitored as before), is never read, shown or written as that provider's settings, and the provider
         // can't be set up until its user renames it (NameIsTaken). Nothing is renamed, moved or changed for it
         internal static ConfigFileKind KindOf(string FilePath) => IsSearchOfALaterName(FilePath) ? ConfigFileKind.Search : Classify(FilePath);
@@ -134,7 +141,7 @@ namespace CampertronLibrary.function.Base
     // file directly in the settings folder whose name ends in ".yaml" (added when it is left out; ".yml" is refused, as
     // the console reads only "*.yaml"), with a name part of letters, digits, spaces and - _ . ( ) only: no folder, no
     // path, no parent folder, no hidden file, nothing Windows refuses or treats specially (a reserved device name, a name
-    // ending in a dot or a space), and never General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Web.yaml in any case.
+    // ending in a dot or a space), and never General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Webhook.yaml or Web.yaml in any case.
     // Messages are fixed text.
     internal static class SearchFileName
     {
@@ -199,7 +206,7 @@ namespace CampertronLibrary.function.Base
             string Candidate = Name + Extension;
             if (ConfigFiles.Classify(Candidate) != ConfigFileKind.Search)
             {
-                return "General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml and Web.yaml are Campertron's settings files, not search files; choose another name.";
+                return "General.yaml, Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Webhook.yaml and Web.yaml are Campertron's settings files, not search files; choose another name.";
             }
             FileName = Candidate;
             return null;

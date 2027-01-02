@@ -91,8 +91,8 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                     bool Chosen = Output == OutputType.Notifications;
                     bool Email = Output == OutputType.Email || Chosen && E == true, Ntfy = OutputTypes.IsMonitoring(Output) && N == true, Pushover = Chosen && P == true;
                     string Case = Output + " " + (E, N, P);
-                    Assert.That(Notifications.Senders.Select(S => S.Enabled(Config)), Is.EqualTo(new[] { Email, Ntfy, Pushover, false }), Case);
-                    Assert.That(Notifications.Senders.Select(S => S.Used(Config)), Is.EqualTo(new[] { Email, Ntfy || Output == OutputType.Ntfy, Pushover, false }), Case);
+                    Assert.That(Notifications.Senders.Select(S => S.Enabled(Config)), Is.EqualTo(new[] { Email, Ntfy, Pushover, false, false }), Case);
+                    Assert.That(Notifications.Senders.Select(S => S.Used(Config)), Is.EqualTo(new[] { Email, Ntfy || Output == OutputType.Ntfy, Pushover, false, false }), Case);
                     if (Chosen)
                     {
                         Assert.That(Notifications.ModeName(Config), Is.EqualTo("the monitoring"));
@@ -121,7 +121,7 @@ namespace CampertronUnitTests.function.RecDotOrg.monitoring
                 Assert.That(Started.Lines, Is.EqualTo(new[]
                 {
                     "the monitoring can't start: outputTo: Notifications sends with every provider that is turned on, and none is.",
-                    "Set enabled: true in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want, or choose outputTo: Email or Ntfy.",
+                    "Set enabled: true in Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml for each one you want, or choose outputTo: Email or Ntfy.",
                     "Nothing was searched or sent."
                 }));
                 Assert.That((Run.Events.Count, Requested.Count, LockIsHeld()), Is.EqualTo((0, 0, false)));

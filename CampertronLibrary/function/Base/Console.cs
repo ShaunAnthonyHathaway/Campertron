@@ -70,6 +70,11 @@ namespace CampertronLibrary.function.Base
         {
             return "OpenClaw accepted the notification: " + SearchName + " (" + ConsoleUi.Count(Openings, "opening", "openings") + ")";
         }
+        //answered, no more: what the webhook's receiver does with it is not known here either
+        internal static string WebhookSentText(string SearchName, int Openings)
+        {
+            return "The webhook answered with success: " + SearchName + " (" + ConsoleUi.Count(Openings, "opening", "openings") + ")";
+        }
         //sends one results email through the SMTP server of Email.yaml, or throws. Replaceable so tests can record the
         //messages and make a send fail without a network
         internal static Action<EmailConfig, MailMessage> SendResultsEmail { get; set; } = SendWithSmtp;

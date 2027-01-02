@@ -78,20 +78,7 @@ namespace CampertronUnitTests.function.Base
             // the README and the site stay true until the release, and the guides until PR 7 writes them
             string[] Guides = Directory.GetFiles(DocumentationTests.Repo("docs"), "*.md").Concat(Directory.GetFiles(DocumentationTests.Repo("examples"), "*.md", SearchOption.AllDirectories)).ToArray();
             Assert.That(Guides, Is.Not.Empty);
-            Assert.That(Read("README.md") + Read("site", "index.html") + string.Concat(Guides.Select(File.ReadAllText)), Does.Not.Contain("OpenClaw").IgnoreCase);
-        }
-
-        [Test]
-        public void NoProductFile_NamesTheWebhooksSettingsYet()
-        {
-            string Root = DocumentationTests.RepositoryRoot();
-            foreach (string Project in new[] { "CampertronLibrary", "CampertronConsole", "CampertronGUI", "CampertronWeb" })
-            {
-                string[] Files = Directory.EnumerateFiles(Path.Combine(Root, Project), "*.cs", SearchOption.AllDirectories)
-                    .Where(F => !Regex.IsMatch(F, @"[\\/](bin|obj)[\\/]")).ToArray();
-                Assert.That(Files, Is.Not.Empty, Project);
-                Assert.That(Files.Where(F => Regex.IsMatch(File.ReadAllText(F), @"Webhook\.yaml|WebhookConfig|CAMPERTRON_WEBHOOK", Loose)), Is.Empty, Project);
-            }
+            Assert.That(Read("README.md") + Read("site", "index.html") + string.Concat(Guides.Select(File.ReadAllText)), Does.Not.Contain("OpenClaw").IgnoreCase.And.Not.Contain("Webhook.yaml").IgnoreCase);
         }
 
         [Test]

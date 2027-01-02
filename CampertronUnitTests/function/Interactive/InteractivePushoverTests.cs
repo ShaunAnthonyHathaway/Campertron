@@ -213,7 +213,7 @@ namespace CampertronUnitTests.function.Interactive
             {
                 Assert.That(Terminal.Texts.Any(T => T.StartsWith("  " + Field.AccessibleName + ": ", StringComparison.Ordinal)), Is.False, Field.Key + ": no setting of a file that has none");
             }
-            Assert.That(Terminal.Texts, Does.Contain("  Pushover.yaml: " + InteractiveSettingsWording.ProviderNameTaken("Pushover")));
+            Assert.That(Terminal.Texts, Does.Contain("  Pushover.yaml: " + InteractiveSettingsWording.ProviderNameTaken("Pushover", "Pushover")));
             Assert.That(Text(Pushover), Is.EqualTo(SearchText));
             var Choices = new MenuTerminal(Script(Into, new object[] { TerminalInput.EndOfInput }));
             InteractiveConsole.Run(new InteractiveSession(Choices, typeof(InteractiveConsole).Assembly, () => Now, () => new CampertronInternalConfig { ConfigPath = Folder, CachePath = Folder }));
@@ -266,7 +266,7 @@ namespace CampertronUnitTests.function.Interactive
             object[] ChooseIt = { P("Settings"), P("General settings"), P("Change Output"), P(Notifications), P("Save"), Yes };
             MenuTerminal Refused = Run(Script(ChooseIt, new object[] { P("Back to Settings"), Yes, P("Back to the main menu"), P("Exit") }));
             Assert.That(Text(General), Does.StartWith("outputTo: Email\n"), "nothing is on, so nothing is saved");
-            Assert.That(Refused.Texts.Any(T => T.Contains("no notification provider is turned on. Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml", StringComparison.Ordinal)), Is.True);
+            Assert.That(Refused.Texts.Any(T => T.Contains("no notification provider is turned on. Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml", StringComparison.Ordinal)), Is.True);
 
             MenuTerminal Saved = Run(Script(new object[]
             {

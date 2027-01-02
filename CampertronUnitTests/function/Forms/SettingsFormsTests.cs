@@ -185,7 +185,7 @@ namespace CampertronUnitTests.function.Forms
                 "Email: check every minute and send new results by email (and with ntfy when Ntfy.yaml enables it)",
                 "HtmlFile: write and open a results page",
                 "Ntfy: check every minute and send new results with ntfy only (Ntfy.yaml)",
-                "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml)",
+                "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Webhook.yaml)",
             }));
             Assert.That(Form.OutputTo.Selected!.Value, Is.EqualTo(OutputType.Console));
             Assert.That(Form.OutputTo.Label, Is.EqualTo("_Output"), "the label carries its access key; AccessibleName is the label without it");

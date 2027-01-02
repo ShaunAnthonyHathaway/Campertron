@@ -53,7 +53,7 @@ namespace CampertronLibrary.function.Base
             ConnectTimeout = TimeSpan.FromSeconds(ConnectTimeoutSeconds)
         };
 
-        // The same for a provider whose user gives any address (v0.7.2's PR 3, OpenClaw): it never connects to a link-local one
+        // The same for a provider whose user gives any address (v0.7.2: OpenClaw, the webhook): it never connects to a link-local one
         // (169.254.0.0/16, fe80::/10), where a cloud computer's metadata service is. Judged by the addresses the name has when it
         // connects, the ones it then connects to, so a name that changes meanwhile gains nothing; through a proxy, which
         // resolves the name itself, by an address written as one. Other private addresses are the normal case at home
@@ -119,7 +119,15 @@ namespace CampertronLibrary.function.Base
         // the answer's status and, for a 2xx, its body, or NotificationHttpException. The handler is disposed. TimeoutSeconds
         // and Cancel end it wherever it is, while the body is read too, and close its connection (TD-94). HttpClient.Timeout
         // would end with the answer's head, so the limit is a token of the whole request's
-        internal static (int Status, byte[]? Body) Send(HttpMessageHandler Handler, HttpRequestMessage Request, int TimeoutSeconds, CancellationToken Cancel)
+        internal static (int Status, byte[]? Body) Send(HttpMessageHandler Handler, HttpRequestMessage Request, int TimeoutSeconds, CancellationToken Cancel) =>
+            Send(Handler, Request, TimeoutSeconds, true, Cancel);
+
+        // the same for a provider that judges the answer by its status alone (v0.7.2's PR 5, the webhook): no body is read, so a
+        // long or endless one, or one that breaks off, changes nothing
+        internal static int SendForStatus(HttpMessageHandler Handler, HttpRequestMessage Request, int TimeoutSeconds, CancellationToken Cancel) =>
+            Send(Handler, Request, TimeoutSeconds, false, Cancel).Status;
+
+        private static (int Status, byte[]? Body) Send(HttpMessageHandler Handler, HttpRequestMessage Request, int TimeoutSeconds, bool ReadBody, CancellationToken Cancel)
         {
             using var Client = new HttpClient(Handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
             using var Limit = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
@@ -128,7 +136,7 @@ namespace CampertronLibrary.function.Base
             {
                 using HttpResponseMessage Response = Client.Send(Request, HttpCompletionOption.ResponseHeadersRead, Limit.Token);
                 int Status = (int)Response.StatusCode;
-                return (Status, Status >= 200 && Status < 300 ? ReadBounded(Response, Status, Limit.Token) : null);
+                return (Status, ReadBody && Status >= 200 && Status < 300 ? ReadBounded(Response, Status, Limit.Token) : null);
             }
             catch (Exception ex) when (ex is not NotificationHttpException)
             {

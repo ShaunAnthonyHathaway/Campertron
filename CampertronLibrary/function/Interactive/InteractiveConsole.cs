@@ -187,7 +187,7 @@ namespace CampertronLibrary.function.Interactive
             return new List<InteractiveMenuItem>
             {
                 new InteractiveMenuItem(InteractiveWording.Status, ShowStatus),
-                //v0.4.0's phase 7 (D122; v0.7.1's PR 4, D204; v0.7.2, D213): Email.yaml, Ntfy.yaml, Pushover.yaml and OpenClaw.yaml in their shared forms, with their tests and the random topic
+                //v0.4.0's phase 7 (D122; v0.7.1's PR 4, D204; v0.7.2, D213, D214): Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml and Webhook.yaml in their shared forms, with their tests and the random topic
                 new InteractiveMenuItem(Settings.InteractiveSettingsWording.Notifications, Settings.InteractiveNotifications.Run),
                 //v0.4.0's phase 7a (D123): General.yaml and Web.yaml in their shared forms
                 new InteractiveMenuItem(Settings.InteractiveSettingsWording.Settings, Settings.InteractiveSettings.Run),
@@ -343,8 +343,8 @@ namespace CampertronLibrary.function.Interactive
 
         // The status: what is set up, read only and redacted. The version; the settings folder (its path, as View Config
         // shows it); for General.yaml whether it can be used and its outputTo (read through CurrentConfiguration.ReadGeneral,
-        // which never creates it); for Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml and Web.yaml only whether they exist (never
-        // opened, but for a Pushover.yaml or an OpenClaw.yaml, to see whether it is a search file: ConfigFiles.KindOf, D203); how many
+        // which never creates it); for Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Webhook.yaml and Web.yaml only whether they exist (never
+        // opened, but for the later providers' files, to see whether it is a search file: ConfigFiles.KindOf, D203); how many
         // search files there are (their names only, as View Config counts them); and whether the campground data is
         // prepared (the database file exists; never opened). Since D182 (PS-11) also the cache folder (its path, as View
         // Config shows it), the operating system and the framework, each as the shared CurrentConfiguration words it for the
@@ -392,7 +392,7 @@ namespace CampertronLibrary.function.Interactive
                 GeneralConfig? General = CurrentConfiguration.ReadGeneral(Settings, Session.UtcNow());
                 return General == null ? InteractiveWording.GeneralUnusable : InteractiveWording.GeneralFound(General.OutputTo.ToString());
             })));
-            foreach (string Name in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName, ConfigFiles.OpenClawFileName, ConfigFiles.WebFileName })
+            foreach (string Name in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName, ConfigFiles.OpenClawFileName, ConfigFiles.WebhookFileName, ConfigFiles.WebFileName })
             {
                 Facts.Add((Name, Fact(() => !File.Exists(Path.Join(Settings, Name)) ? InteractiveWording.NotFound
                     : ConfigFiles.NameIsTaken(Settings, Name) ? InteractiveWording.FoundSearchFile : InteractiveWording.Found)));

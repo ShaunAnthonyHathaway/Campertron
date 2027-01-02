@@ -12,6 +12,8 @@ namespace CampertronLibrary.function.Base
         internal required NotificationProvider Provider { get; init; }
         // how the output's name and a report of several failures name it ("Email", "ntfy")
         internal required string Name { get; init; }
+        // the same where it begins a sentence, for a name that is no proper one ("The webhook works again")
+        internal string? Subject { get; init; }
         // one of its notifications and several, as a check counts them ("email", "emails")
         internal required string One { get; init; }
         internal required string Many { get; init; }

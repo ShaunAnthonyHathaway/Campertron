@@ -254,6 +254,20 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Failure!.Problem, Is.EqualTo(TransferProblem.SearchNamedOpenClaw));
         }
 
+        // the same for Webhook.yaml (v0.7.2's PR 5)
+        [TestCase("Webhook.yaml", "1")]
+        [TestCase("WEBHOOK.yaml", "2")]
+        public void ASearchNamedWebhookYaml_RefusesThePackage_WithWhatToDo(string Name, string Version)
+        {
+            var Entries = new[] { ("general", "General.yaml", "outputTo: Console\n"), ("search", Name, "displayName: Trip\ncampgroundID: '1'\n") };
+            TransferReadResult Result = Read(Bytes(PlainJson(PayloadJson(Entries, Version: int.Parse(Version)), Version: Version)));
+            Assert.That((Result.Package == null, Result.Failure!.Problem), Is.EqualTo((true, TransferProblem.SearchNamedWebhook)));
+            Assert.That(Result.Failure.Message, Is.EqualTo("This settings package holds a search file named Webhook.yaml, which is now the name of the webhook's settings, so none of it can be read. "
+                + "Rename that search file where the package was made, then export or send it again."));
+            Assert.That(TransferPackage.Create(ExportedBy, new[] { Search(Name) }, out TransferFailure? Failure), Is.Null);
+            Assert.That(Failure!.Problem, Is.EqualTo(TransferProblem.SearchNamedWebhook));
+        }
+
         // ---- what an export offers and reads of Pushover.yaml ----
 
         [Test]

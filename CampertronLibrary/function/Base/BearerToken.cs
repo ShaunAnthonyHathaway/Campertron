@@ -7,6 +7,7 @@ namespace CampertronLibrary.function.Base
     //      file);
     //   2. Environment: the provider's variable is set (even to nothing): its value;
     //   3. Settings: token in the settings file.
+    // A provider whose token is optional (the webhook, v0.7.2's PR 5) sends without one only when none of the three is set up.
     // The first source that is configured is the source: one that can't be used is a typed problem of its own, never a reason to
     // use the next one or to send without the token. It is read only by the monitoring's start (or a test the user asks for,
     // ER-39), once. A token is printable ASCII without spaces, as it goes into a header. No message holds the token, a path, a
@@ -31,10 +32,15 @@ namespace CampertronLibrary.function.Base
     }
 
     // the names a provider's token has in its words: its settings file, its variable, what it is called ("hook token"), the
-    // provider, and where the user finds it
-    internal sealed record BearerTokenNames(string FileName, string Variable, string Noun, string Provider, string Where);
+    // provider, and where the user finds it. Optional: without any source there is no token, and that is no problem
+    internal sealed record BearerTokenNames(string FileName, string Variable, string Noun, string Provider, string Where, bool Optional = false)
+    {
+        // "OpenClaw hook token", "webhook token"
+        internal string Whole => Noun.StartsWith(Provider, StringComparison.Ordinal) ? Noun : Provider + " " + Noun;
+    }
 
-    // the token of one resolution: its source and either the value or the problem. ToString never shows the value
+    // the token of one resolution: its source and either the value or the problem; for an optional token that no source gives,
+    // neither. ToString never shows the value
     internal sealed class BearerTokenResult
     {
         private BearerTokenResult(BearerTokenNames Names, BearerTokenSource Source, string? Value, BearerTokenProblem? Problem, SecretFileProblem? FileProblem)
@@ -46,6 +52,7 @@ namespace CampertronLibrary.function.Base
             this.FileProblem = FileProblem;
         }
         internal static BearerTokenResult Found(BearerTokenNames Names, BearerTokenSource Source, string Value) => new BearerTokenResult(Names, Source, Value, null, null);
+        internal static BearerTokenResult None(BearerTokenNames Names) => new BearerTokenResult(Names, BearerTokenSource.Settings, null, null, null);
         internal static BearerTokenResult Failed(BearerTokenNames Names, BearerTokenSource Source, BearerTokenProblem Problem, SecretFileProblem? FileProblem = null) =>
             new BearerTokenResult(Names, Source, null, Problem, FileProblem);
         internal BearerTokenNames Names { get; }
@@ -54,7 +61,7 @@ namespace CampertronLibrary.function.Base
         internal BearerTokenProblem? Problem { get; }
         internal SecretFileProblem? FileProblem { get; }
         internal bool Succeeded => Problem == null;
-        public override string ToString() => $"{Names.Provider} {Names.Noun} {Source}: " + (Succeeded ? "found" : Problem + (FileProblem != null ? " " + FileProblem : string.Empty));
+        public override string ToString() => $"{Names.Whole} {Source}: " + (Succeeded ? Value == null ? "none" : "found" : Problem + (FileProblem != null ? " " + FileProblem : string.Empty));
     }
 
     // a token that can't be used, when a send needs it; its message is BearerTokens.Describe's first line: fixed text, no value
@@ -109,6 +116,10 @@ namespace CampertronLibrary.function.Base
                 Value = Source == BearerTokenSource.Environment ? GetEnvironment(Names.Variable) : Config.Token;
                 if (string.IsNullOrEmpty(Value))
                 {
+                    if (Names.Optional && Source == BearerTokenSource.Settings)
+                    {
+                        return BearerTokenResult.None(Names);
+                    }
                     return BearerTokenResult.Failed(Names, Source, Source == BearerTokenSource.Environment ? BearerTokenProblem.EnvironmentEmpty : BearerTokenProblem.Missing);
                 }
             }
@@ -131,11 +142,12 @@ namespace CampertronLibrary.function.Base
             return Result;
         }
 
-        // the token a send needs: the start's, or resolved now (once). Throws BearerTokenException, naming no value
-        internal static string ForSending(BearerTokenConfig Config)
+        // the token a send needs: the start's, or resolved now (once); null only for an optional one that no source gives. Throws
+        // BearerTokenException, naming no value
+        internal static string? ForSending(BearerTokenConfig Config)
         {
             BearerTokenResult Result = ResolveOnce(Config);
-            return Result.Succeeded ? Result.Value! : throw new BearerTokenException(Result);
+            return Result.Succeeded ? Result.Value : throw new BearerTokenException(Result);
         }
 
         // the values a failure's report hides: the resolved token and the one written in the settings file (nothing is read from
@@ -196,9 +208,9 @@ namespace CampertronLibrary.function.Base
             };
             return new List<string>
             {
-                "the " + Names.Provider + " " + Names.Noun + " can't be used: " + Problem,
+                "the " + Names.Whole + " can't be used: " + Problem,
                 Fix,
-                "Campertron never uses another source when the one configured can't be used (the order is " + FileKey + ", then " + Names.Variable + ", then " + Key + ")."
+                "Campertron never uses another source" + (Names.Optional ? ", and never sends without the token," : string.Empty) + " when the one configured can't be used (the order is " + FileKey + ", then " + Names.Variable + ", then " + Key + ")."
             };
         }
     }

@@ -64,8 +64,8 @@ public enum OutputType
     //must enable ntfy. outputTo: Email keeps email and adds ntfy when Ntfy.yaml enables it
     Ntfy,
     //unattended monitoring that notifies with every provider whose own file has enabled: true (v0.7.1's PR 3, D202): email,
-    //ntfy, Pushover and, since v0.7.2's PR 3, OpenClaw, in any combination; without one the start refuses. The two values above
-    //never use Pushover or OpenClaw
+    //ntfy, Pushover and, since v0.7.2's PR 3, OpenClaw and, since its PR 5, a webhook, in any combination; without one the start refuses. The two values above
+    //never use Pushover, OpenClaw or the webhook
     Notifications
 }
 internal static class OutputTypes
@@ -217,6 +217,18 @@ public class OpenClawConfig : BearerTokenConfig
     public int TimeoutSeconds { get; set; } = 30;
     internal string EffectiveHooksPath => HooksPath ?? CampertronLibrary.function.Base.OpenClawEndpoint.DefaultHooksPath;
     internal override CampertronLibrary.function.Base.BearerTokenNames TokenNames => CampertronLibrary.function.Base.OpenClawPublisher.TokenNames;
+}
+//Webhook.yaml (v0.7.2's PR 5, D211, D214, business-rules-settings §58): a generic webhook, the fifth notification provider, used
+//only with outputTo: Notifications and enabled: true. Never created by Campertron itself; without the file the webhook is off. Its
+//token is optional
+public class WebhookConfig : BearerTokenConfig
+{
+    public bool Enabled { get; set; }
+    //the whole address: http or https, a host, an optional port, a path and a query. Many receivers put their key in it, so it is a
+    //secret as ntfy's topic is: in no message, diagnostic or report
+    public string? Url { get; set; }
+    public int TimeoutSeconds { get; set; } = 30;
+    internal override CampertronLibrary.function.Base.BearerTokenNames TokenNames => CampertronLibrary.function.Base.WebhookPublisher.TokenNames;
 }
 public class CampertronConfig
 {
@@ -549,6 +561,8 @@ public class CampertronInternalConfig
     public PushoverConfig? PushoverConfig { get; set; }
     //OpenClaw.yaml, as Pushover.yaml (v0.7.2's PR 3)
     public OpenClawConfig? OpenClawConfig { get; set; }
+    //Webhook.yaml likewise (v0.7.2's PR 5)
+    public WebhookConfig? WebhookConfig { get; set; }
     public bool ContainerMode { get; set; }
     public string? ConfigPath { get; set; }
     public string? CachePath { get; set; }

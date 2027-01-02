@@ -218,9 +218,25 @@ namespace CampertronLibrary.function.RecDotOrg.data
         }
         //the start: resolves OpenClaw's hook token once (BearerTokens.ResolveOnce) and keeps it for every send. Null when it can
         //be used, else the start's error as the next one's
-        internal static List<string>? OpenClawTokenStartProblem(CampertronInternalConfig InternalConfig)
+        internal static List<string>? OpenClawTokenStartProblem(CampertronInternalConfig InternalConfig) => TokenStartProblem(InternalConfig, InternalConfig.OpenClawConfig!);
+        //the webhook's start check (v0.7.2's PR 5), when it is on: as Pushover's
+        internal static void CheckWebhookOutputSettings(CampertronInternalConfig InternalConfig)
         {
-            BearerTokenResult Token = BearerTokens.ResolveOnce(InternalConfig.OpenClawConfig!);
+            string WebhookFile = Path.Join(InternalConfig.ConfigPath, ConfigFiles.WebhookFileName);
+            try
+            {
+                ConfigValidation.ThrowIfWebhookOutputRefused(InternalConfig.WebhookConfig);
+            }
+            catch (Exception ex) when (ConsoleUi.NoteFile(ex, WebhookFile))
+            {
+                throw;
+            }
+        }
+        //the start: the webhook's token likewise; without any source there is none, which is no problem
+        internal static List<string>? WebhookTokenStartProblem(CampertronInternalConfig InternalConfig) => TokenStartProblem(InternalConfig, InternalConfig.WebhookConfig!);
+        private static List<string>? TokenStartProblem(CampertronInternalConfig InternalConfig, BearerTokenConfig Provider)
+        {
+            BearerTokenResult Token = BearerTokens.ResolveOnce(Provider);
             if (Token.Succeeded)
             {
                 return null;
@@ -536,11 +552,12 @@ namespace CampertronLibrary.function.RecDotOrg.data
             if (Notifications.IsMonitoring(ReturnConfig.GeneralConfig.OutputTo))
             {
                 ReturnConfig.NtfyConfig = Yaml.NtfyConfigGetConfig(ConfigPath);
-                //Pushover.yaml and OpenClaw.yaml only where they can be used, so nothing about them stops outputTo: Email or Ntfy
+                //Pushover.yaml, OpenClaw.yaml and Webhook.yaml only where they can be used, so nothing about them stops outputTo: Email or Ntfy
                 if (ReturnConfig.GeneralConfig.OutputTo == OutputType.Notifications)
                 {
                     ReturnConfig.PushoverConfig = Yaml.PushoverConfigGetConfig(ConfigPath);
                     ReturnConfig.OpenClawConfig = Yaml.OpenClawConfigGetConfig(ConfigPath);
+                    ReturnConfig.WebhookConfig = Yaml.WebhookConfigGetConfig(ConfigPath);
                 }
             }
             DbExistsCheck(ReturnConfig, StartRefresh);

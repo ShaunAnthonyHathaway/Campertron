@@ -5,7 +5,7 @@ using W = CampertronLibrary.function.Interactive.Settings.InteractiveSettingsWor
 namespace CampertronLibrary.function.Interactive.Settings
 {
     // The interactive console's Notifications (v0.4.0's phase 7, D122; business-rules §43): Email.yaml, Ntfy.yaml and, since
-    // v0.7.1's PR 4 (D204), Pushover.yaml and, since v0.7.2 (D213), OpenClaw.yaml, each in the shared form both other UIs show (SettingsViewModel's forms, the layer's composition: their
+    // v0.7.1's PR 4 (D204), Pushover.yaml and, since v0.7.2 (D213, D214), OpenClaw.yaml and Webhook.yaml, each in the shared form both other UIs show (SettingsViewModel's forms, the layer's composition: their
     // checks follow General.yaml's outputTo as it is saved, D71), hosted by InteractiveSettingsForm, with the test email,
     // the test notification and the random topic of those forms. General.yaml and Web.yaml are the Settings menu's
     // (InteractiveSettings, phase 7a, D123).
@@ -26,7 +26,8 @@ namespace CampertronLibrary.function.Interactive.Settings
             new SettingsMenuFile(W.Email, Forms => Forms.Email),
             new SettingsMenuFile(W.Ntfy, Forms => Forms.Ntfy),
             new SettingsMenuFile(W.Pushover, Forms => Forms.Pushover),
-            new SettingsMenuFile(W.OpenClaw, Forms => Forms.OpenClaw)
+            new SettingsMenuFile(W.OpenClaw, Forms => Forms.OpenClaw),
+            new SettingsMenuFile(W.Webhook, Forms => Forms.Webhook)
         });
 
         // the main menu's Notifications
@@ -35,7 +36,7 @@ namespace CampertronLibrary.function.Interactive.Settings
         // The summary: for Email.yaml and Ntfy.yaml whether each exists and, read as the monitoring's start reads it,
         // whether that start would accept it (GuidedSetupStatus.NotificationsReady, the start's own checks); for Ntfy.yaml
         // whether ntfy is on (its form, as saved), for Email.yaml whether email is on where outputTo: Notifications asks it
-        // (D204), for Pushover.yaml and OpenClaw.yaml whether it is on, or that a search file has its name; and General.yaml's outputTo as a
+        // (D204), for the later providers' files whether it is on, or that a search file has its name; and General.yaml's outputTo as a
         // start would use it
         internal static List<(string Label, string Value)> Summary(string Settings, DateTime Now)
         {
@@ -53,14 +54,17 @@ namespace CampertronLibrary.function.Interactive.Settings
                 : !Ntfy.IsEditable && !Ntfy.HasConflict ? W.CantBeEdited
                 : !Ntfy.Enabled.IsChecked ? W.NtfyOff
                 : Status.NotificationsReady(GuidedSetupMethod.Ntfy) ? W.NtfyReady : W.NtfyNotReady));
-            foreach ((string Name, SettingsFileViewModel Form, bool On) in new (string, SettingsFileViewModel, bool)[]
-                { (W.Pushover, Forms.Pushover, Forms.Pushover.Enabled.IsChecked), (W.OpenClaw, Forms.OpenClaw, Forms.OpenClaw.Enabled.IsChecked) })
+            foreach ((string Name, string Label, SettingsFileViewModel Form, bool On) in new (string, string, SettingsFileViewModel, bool)[]
             {
-                Facts.Add((Form.FileName, Form.NameIsTaken ? W.ProviderNameTaken(Name)
+                ("Pushover", W.Pushover, Forms.Pushover, Forms.Pushover.Enabled.IsChecked), ("OpenClaw", W.OpenClaw, Forms.OpenClaw, Forms.OpenClaw.Enabled.IsChecked),
+                ("the webhook", W.Webhook, Forms.Webhook, Forms.Webhook.Enabled.IsChecked)
+            })
+            {
+                Facts.Add((Form.FileName, Form.NameIsTaken ? W.ProviderNameTaken(Name, Label)
                     : Form.IsNew ? W.NotFound
                     : !Form.IsEditable && !Form.HasConflict ? W.CantBeEdited
                     : !On ? W.ProviderOff(Name)
-                    : NotificationsStatus.ProviderReady(Settings, Form.FileName, Now) ? W.ProviderReady(Name) : W.ProviderNotReady(Name)));
+                    : NotificationsStatus.ProviderReady(Settings, Form.FileName, Now) ? W.ProviderReady(Name) : W.ProviderNotReady(Name, Label)));
             }
             Facts.Add((W.OutputLabel, Status.SavedOutput?.ToString() ?? W.OutputUnknown));
             return Facts;

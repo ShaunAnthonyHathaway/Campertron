@@ -122,11 +122,15 @@ namespace CampertronLibrary.function.Base
 
         // each campsite with an opening once, the one with the earliest opening first, with the page that books it (the email's
         // booking link); no page when its ID is none
-        internal static List<(string Name, string? Page)> Campsites(ResultsHtml.SearchModel Model) =>
+        internal static List<(string Name, string? Page)> Campsites(ResultsHtml.SearchModel Model) => CampsitesWithDates(Model).Select(S => (S.Name, S.Page)).ToList();
+
+        // the same with each campsite's open nights, in order
+        internal static List<(string Name, string? Page, IReadOnlyList<DateTime> Dates)> CampsitesWithDates(ResultsHtml.SearchModel Model) =>
             Hits(Model).GroupBy(H => H.CampsiteID ?? H.CampsiteName ?? string.Empty, StringComparer.Ordinal)
-                .Select(G => (First: G.Min(H => H.Date ?? DateTime.MaxValue), Name: !string.IsNullOrWhiteSpace(G.First().CampsiteName) ? G.First().CampsiteName!.Trim() : G.First().CampsiteID ?? "?", Id: Digits(G.First().CampsiteID)))
+                .Select(G => (First: G.Min(H => H.Date ?? DateTime.MaxValue), Name: !string.IsNullOrWhiteSpace(G.First().CampsiteName) ? G.First().CampsiteName!.Trim() : G.First().CampsiteID ?? "?", Id: Digits(G.First().CampsiteID),
+                    Dates: (IReadOnlyList<DateTime>)G.Where(H => H.Date != null).Select(H => H.Date!.Value.Date).Distinct().OrderBy(D => D).ToList()))
                 .OrderBy(S => S.First).ThenBy(S => S.Name, StringComparer.Ordinal).ThenBy(S => S.Id, StringComparer.Ordinal)
-                .Select(S => (S.Name, S.Id == null ? null : ResultsHtml.BookingUrlPrefix + S.Id)).ToList();
+                .Select(S => (S.Name, S.Id == null ? null : ResultsHtml.BookingUrlPrefix + S.Id, S.Dates)).ToList();
 
         // A name for a message that a program or an agent reads (v0.7.2's PR 3): one line of at most Max characters. Control
         // characters, line breaks and characters that show nothing (a text direction's, Unicode's tags; not the joiner inside an

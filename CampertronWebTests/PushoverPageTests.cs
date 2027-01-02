@@ -220,7 +220,7 @@ namespace CampertronWebTests
 
             WebPage General = await Clean(Owner.Get("/settings/general"));
             Assert.That(General.Xml().Descendants("p").Where(P => ((string?)P.Attribute("class") ?? "").Contains("provider-line", StringComparison.Ordinal)).Select(P => P.Value),
-                Is.EqualTo(new[] { "Warning: Pushover.yaml: Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover.", "Info: OpenClaw.yaml does not exist, so OpenClaw is off. To add OpenClaw notifications, choose OpenClaw.yaml above." }));
+                Is.EqualTo(new[] { "Warning: Pushover.yaml: Pushover is on, but Output Email does not use it: only Output Notifications sends with Pushover.", "Info: OpenClaw.yaml does not exist, so OpenClaw is off. To add OpenClaw notifications, choose OpenClaw.yaml above.", "Info: Webhook.yaml does not exist, so the webhook is off. To add webhook notifications, choose Webhook.yaml above." }));
             Assert.That((await Clean(Owner.Get("/"))).Text(), Does.Contain("Pushover.yaml"));
         }
 

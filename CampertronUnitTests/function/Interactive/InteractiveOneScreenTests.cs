@@ -295,7 +295,7 @@ namespace CampertronUnitTests.function.Interactive
             ("Status", InteractiveWording.NothingToCancel),
             ("Status read", InteractiveWording.StatusTitle),
             ("Notifications", Nope + "11."),
-            ("Email", Nope + "5."),
+            ("Email", Nope + "6."),
             ("Back to Notifications", Nope + "2."),
             ("Pushover back", Nope + "7."),
             ("Back to Settings", Nope + "6."),

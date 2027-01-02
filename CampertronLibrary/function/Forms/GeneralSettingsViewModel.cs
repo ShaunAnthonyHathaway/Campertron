@@ -25,8 +25,8 @@ namespace CampertronLibrary.function.Forms
             new SettingChoice(OutputType.Email, "Email: check every minute and send new results by email (and with ntfy when Ntfy.yaml enables it)"),
             new SettingChoice(OutputType.HtmlFile, "HtmlFile: write and open a results page"),
             new SettingChoice(OutputType.Ntfy, "Ntfy: check every minute and send new results with ntfy only (Ntfy.yaml)"),
-            //v0.7.1 (D202, D204): every provider its own file turns on, the only one that sends with Pushover and OpenClaw
-            new SettingChoice(OutputType.Notifications, "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml)"),
+            //v0.7.1 (D202, D204): every provider its own file turns on, the only one that sends with Pushover, OpenClaw and the webhook
+            new SettingChoice(OutputType.Notifications, "Notifications: check every minute and send new results with every provider whose file turns it on (Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml, Webhook.yaml)"),
         };
 
         internal GeneralSettingsViewModel(ConfigEditSession<GeneralConfig> Session) : base(Session)
@@ -111,8 +111,8 @@ namespace CampertronLibrary.function.Forms
                 // in the forms' own words: what to turn on, where, and in which order to save
                 Parts.Add(_StartErrors.Any(D => D.Code == ConfigCode.NoProviderEnabled)
                     ? "With Output Notifications, Campertron " + (Changed ? "would refuse" : "refuses") + " to start, because no notification provider is turned on. " + (Changed
-                        ? "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want and save it first, then save General.yaml."
-                        : "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml or OpenClaw.yaml for each one you want and save it, or choose Output Email or Ntfy.")
+                        ? "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml for each one you want and save it first, then save General.yaml."
+                        : "Turn Enabled on in Email.yaml, Ntfy.yaml, Pushover.yaml, OpenClaw.yaml or Webhook.yaml for each one you want and save it, or choose Output Email or Ntfy.")
                     : Changed
                     ? "With Output " + OutputToValue + ", Campertron would refuse to start because of " + Files + ". " + Problems + " Fix and save " + Files + " first, then save General.yaml."
                     : "With Output " + OutputToValue + ", Campertron refuses to start because of " + Files + " as saved. " + Problems + " Fix and save " + Files + ".");
@@ -149,7 +149,7 @@ namespace CampertronLibrary.function.Forms
 
         // The other providers' states for the outputTo the form shows (v0.7.1's PR 4, D204), under ntfy's line and in its
         // manner: read-only, from each saved file's validation, in fixed words that never show a value. Email's only for
-        // outputTo: Notifications, where its own switch decides (outputTo: Email always sends emails); Pushover's and OpenClaw's always
+        // outputTo: Notifications, where its own switch decides (outputTo: Email always sends emails); the later providers' always
         public IReadOnlyList<NoticeItem> ProviderLines
         {
             get
@@ -158,24 +158,25 @@ namespace CampertronLibrary.function.Forms
                 var Out = new List<NoticeItem>();
                 if (OutputToValue == OutputType.Notifications)
                 {
-                    Out.Add(ProviderLine(Folder, ConfigFiles.EmailFileName, "email"));
+                    Out.Add(ProviderLine(Folder, ConfigFiles.EmailFileName, "email", "email"));
                 }
-                foreach ((string FileName, string Name) in new[] { (ConfigFiles.PushoverFileName, "Pushover"), (ConfigFiles.OpenClawFileName, "OpenClaw") })
+                foreach ((string FileName, string Name, string Kind) in new[] { (ConfigFiles.PushoverFileName, "Pushover", "Pushover"), (ConfigFiles.OpenClawFileName, "OpenClaw", "OpenClaw"), (ConfigFiles.WebhookFileName, "the webhook", "webhook") })
                 {
-                    Out.Add(ConfigFiles.NameIsTaken(Folder, FileName) ? new NoticeItem("Warning", ConfigFiles.NameTakenMessage(FileName)) : ProviderLine(Folder, FileName, Name));
+                    Out.Add(ConfigFiles.NameIsTaken(Folder, FileName) ? new NoticeItem("Warning", ConfigFiles.NameTakenMessage(FileName)) : ProviderLine(Folder, FileName, Name, Kind));
                 }
                 return Out;
             }
         }
 
-        private NoticeItem ProviderLine(string Folder, string FileName, string Name)
+        // Name: how a sentence calls the provider; Kind: its notifications' ("webhook notifications")
+        private NoticeItem ProviderLine(string Folder, string FileName, string Name, string Kind)
         {
             List<ConfigDiagnostic> Found = ConfigValidation.ValidateFile(System.IO.Path.Join(Folder, FileName), DateTime.Now, OutputToValue, out object? Settings);
             if (Found.Any(D => D.Code == ConfigCode.FileMissing))
             {
-                return new NoticeItem("Info", FileName + " does not exist, so " + Name + " is off. To add " + Name + " notifications, choose " + FileName + " above.");
+                return new NoticeItem("Info", FileName + " does not exist, so " + Name + " is off. To add " + Kind + " notifications, choose " + FileName + " above.");
             }
-            bool? On = Settings switch { EmailConfig E => E.Enabled, PushoverConfig P => P.Enabled, OpenClawConfig C => C.Enabled, _ => null };
+            bool? On = Settings switch { EmailConfig E => E.Enabled, PushoverConfig P => P.Enabled, OpenClawConfig C => C.Enabled, WebhookConfig W => W.Enabled, _ => null };
             List<ConfigDiagnostic> Problems = Found.Where(D => D.Severity == ConfigSeverity.Error || D.Severity == ConfigSeverity.Warning).ToList();
             bool Refused = Problems.Any(D => D.Severity == ConfigSeverity.Error);
             if (On == false && !Refused)

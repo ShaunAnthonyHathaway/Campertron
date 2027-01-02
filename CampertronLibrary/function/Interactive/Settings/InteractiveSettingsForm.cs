@@ -57,7 +57,7 @@ namespace CampertronLibrary.function.Interactive.Settings
     //
     // Since v0.7.1's PR 4 (D204) Pushover.yaml's form too (Notifications): its two credentials are write-only, typed without
     // being shown and said only as stored or not, each with the form's own removal. Since
-    // v0.7.2 (D213) OpenClaw.yaml's, by the same members every provider's form has (SettingsFileViewModel).
+    // v0.7.2 (D213, D214) OpenClaw.yaml's and Webhook.yaml's, by the same members every provider's form has (SettingsFileViewModel).
     //
     // Since phase 8 (D124) a search file's form is hosted here too: InteractiveSearchForm (the Searches namespace) adds what
     // only a search's form has (its campground picker, its days of the week, its filters, Save As, its look at the folder)
@@ -67,8 +67,8 @@ namespace CampertronLibrary.function.Interactive.Settings
     // screen is as before.
     //
     // What the console adds, and only here: a value that a file holds is shown with its control characters replaced, so no
-    // file can write a terminal's escape sequence; the topic is shown only on request (it works like a password, and a
-    // terminal is easily seen); an action that writes, sends or discards asks once, No by default; leaving with unsaved
+    // file can write a terminal's escape sequence; the topic and the webhook's address are shown only on request (each works
+    // like a password, and a terminal is easily seen: SettingsFileViewModel.OnRequest); an action that writes, sends or discards asks once, No by default; leaving with unsaved
     // changes asks, and leaving keeps nothing that was not saved. Esc or Ctrl+C cancels the question being answered and
     // the form's choices come again; at the form's choices they leave the form (with the question when it holds changes);
     // the end of the input ends it at once, with nothing saved.
@@ -339,8 +339,8 @@ namespace CampertronLibrary.function.Interactive.Settings
             {
                 case TextSettingField Secret when Secret.IsSecret:
                     return Email?.PasswordState ?? Form.CredentialOf(Field.Key)?.State ?? W.Empty;
-                case TextSettingField Topic when Ntfy != null && Field.Key == TopicKey:
-                    return Topic.Text.Length == 0 ? W.Empty : W.TopicHidden;
+                case TextSettingField Asked when ReferenceEquals(Asked, Form.OnRequest):
+                    return Asked.Text.Length == 0 ? W.Empty : W.Hidden(Form.OnRequestNoun);
                 case TextSettingField Text:
                     return Shown(Text.Text);
                 case BoolSettingField Switch:
@@ -486,10 +486,10 @@ namespace CampertronLibrary.function.Interactive.Settings
                 {
                     Choices.Add(new Choice(Ntfy.GenerateTopicLabel, GenerateTopic));
                 }
-                if (Ntfy.Topic.Text.Length > 0)
-                {
-                    Choices.Add(new Choice(W.ShowTopic, ShowTopic));
-                }
+            }
+            if (ReferenceEquals(Field, Form.OnRequest) && Form.OnRequest!.Text.Length > 0)
+            {
+                Choices.Add(new Choice(W.ShowIt(Form.OnRequestNoun), ShowIt));
             }
             if (Ntfy != null && Field.Key == TokenFileKey && Ntfy.CanRemoveTokenFile)
             {
@@ -577,7 +577,7 @@ namespace CampertronLibrary.function.Interactive.Settings
             {
                 SayLines(Form.Sources!);
             }
-            Prompts.Say(W.Now(Ntfy != null && Field.Key == TopicKey && Field.Text.Length > 0 ? W.TopicHidden : Shown(Field.Text)));
+            Prompts.Say(W.Now(ReferenceEquals(Field, Form.OnRequest) && Field.Text.Length > 0 ? W.Hidden(Form.OnRequestNoun) : Shown(Field.Text)));
             Prompts.Say(W.TextHow);
             PromptResult<string> Answer = Prompts.Text(W.NewValue, false, Trim: false);
             if (!Answer.IsAnswered)
@@ -770,10 +770,10 @@ namespace CampertronLibrary.function.Interactive.Settings
         }
 
         // the lines Save would write, as the form's preview has them (the plain-text password masked by the session); for
-        // Ntfy.yaml only after the question, because they can hold the topic
+        // Ntfy.yaml and Webhook.yaml only after the question, because they can hold the topic or the address
         private Step ShowChanges()
         {
-            if (Ntfy != null && !Confirmed(W.ShowChangesQuestion, out Step Ended))
+            if (Form.OnRequest != null && !Confirmed(W.ShowChangesQuestion(Form.OnRequestNoun), out Step Ended))
             {
                 return Ended;
             }
@@ -850,13 +850,14 @@ namespace CampertronLibrary.function.Interactive.Settings
             return Step.Stay;
         }
 
-        private Step ShowTopic()
+        // the topic, or the webhook's address
+        private Step ShowIt()
         {
-            if (!Confirmed(W.ShowTopicQuestion, out Step Ended))
+            if (!Confirmed(W.ShowItQuestion(Form.OnRequestNoun), out Step Ended))
             {
                 return Ended;
             }
-            Prompts.Say("  " + Ntfy!.Topic.AccessibleName + ": " + Shown(Ntfy.Topic.Text), "    ");
+            Prompts.Say("  " + Form.OnRequest!.AccessibleName + ": " + Shown(Form.OnRequest.Text), "    ");
             return Step.Stay;
         }
 

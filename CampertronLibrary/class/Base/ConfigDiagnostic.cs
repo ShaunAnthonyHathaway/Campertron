@@ -18,7 +18,9 @@ internal enum ConfigFileKind
     //(ConfigFiles.KindOf)
     Pushover,
     //OpenClaw.yaml (v0.7.2's PR 3): OpenClaw's settings, or likewise a search of that name
-    OpenClaw
+    OpenClaw,
+    //Webhook.yaml (v0.7.2's PR 5): the webhook's settings, or likewise a search of that name
+    Webhook
 }
 
 internal enum ConfigSeverity
@@ -118,6 +120,12 @@ internal enum ConfigCode
     OpenClawTimeoutOutOfRange,
     //the time limit is shorter than OpenClaw may need to accept a notification
     OpenClawTimeoutShort,
+    //Webhook.yaml (v0.7.2's PR 5): the webhook off; its address and the time limit, judged as OpenClaw.yaml's are
+    WebhookDisabled,
+    WebhookUrlMissing,
+    WebhookUrlInvalid,
+    WebhookUrlNotHttps,
+    WebhookTimeoutOutOfRange,
     //a bearer token's setting (BearerTokens): none in the file (a warning: its environment variable may give it), one a header can't
     //carry, its file's path, and one its file makes unused
     BearerTokenMissing,

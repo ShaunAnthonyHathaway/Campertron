@@ -19,9 +19,12 @@ namespace CampertronLibrary.function.Transfer.Flow
         internal const string NothingToExport = "There is nothing to export: the settings folder has no settings file and no search file.";
         // a listed search file whose name the name rules refuse (a file made by hand): its name as the caller shows it safely.
         // A search under the name of Pushover's settings (ConfigFiles.KindOf) has its own sentence, which says what to do;
-        // OpenClaw.yaml (v0.7.2's PR 3), OpenClaw's settings or a search under their name, one sentence for both until PR 6
+        // OpenClaw.yaml (v0.7.2's PR 3) and Webhook.yaml (its PR 5), a provider's settings or a search under their name, one
+        // sentence for both until PR 6
         internal static string SearchNotOffered(string ShownName) => string.Equals(ShownName, ConfigFiles.OpenClawFileName, StringComparison.OrdinalIgnoreCase)
             ? $"{ShownName} can't be exported: a settings package does not carry OpenClaw's settings yet, nor a search file with their name."
+            : string.Equals(ShownName, ConfigFiles.WebhookFileName, StringComparison.OrdinalIgnoreCase)
+            ? $"{ShownName} can't be exported: a settings package does not carry the webhook's settings yet, nor a search file with their name."
             : string.Equals(ShownName, ConfigFiles.PushoverFileName, StringComparison.OrdinalIgnoreCase)
             ? $"{ShownName} can't be exported: it is a search file with the name of Pushover's settings. Rename it to export it."
             : $"{ShownName} can't be exported: its name is not one Campertron accepts for a search file.";

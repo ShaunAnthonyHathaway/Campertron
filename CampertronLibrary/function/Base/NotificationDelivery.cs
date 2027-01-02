@@ -313,6 +313,6 @@ namespace CampertronLibrary.function.Base
                 : " The monitoring goes on; the next try is in " + ConsoleUi.Count((int)WaitAfter(Known.Failures).TotalMinutes, "minute", "minutes") + " at the earliest.");
 
         private static string WorksAgainText(Trouble Known) =>
-            (Known.Search == null ? Known.Sender.Name + " works again" : "\"" + Known.Search + "\": its " + Known.Sender.One + " was sent") + " (it had failed since " + When(Known.Since) + ").";
+            (Known.Search == null ? (Known.Sender.Subject ?? Known.Sender.Name) + " works again" : "\"" + Known.Search + "\": its " + Known.Sender.One + " was sent") + " (it had failed since " + When(Known.Since) + ").";
     }
 }
