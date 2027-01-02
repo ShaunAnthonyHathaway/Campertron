@@ -101,7 +101,8 @@ REQUIRED_PASSES = (
 # ConfigFileReplace, expanded): the settings files' (CM1 to CM6), the secrets' and the monitoring's since CM2 to §CD, the shared
 # monitoring controller's since D196 and, since v0.7.1's readiness (record §IE), v0.7.1's notification classes: the shared
 # request and its time limit, ntfy's transport, Pushover's credentials, settings, send and test, the providers' list and
-# senders, outputTo: Notifications, the two forms and the console's Pushover. Each must run here (one test executed, none
+# senders, outputTo: Notifications, the two forms and the console's Pushover; since v0.7.2's readiness (record §IU) a failed send's
+# retries, a block's wait, and OpenClaw's and the webhook's settings, sends, forms, console and monitoring. Each must run here (one test executed, none
 # failed), and the job's filter must select exactly these, the transfer classes and the Beam classes.
 WINDOWS_CLASSES = (
     "CampertronUnitTests.function.Base.ConfigEditEmailTests",
@@ -118,6 +119,8 @@ WINDOWS_CLASSES = (
     "CampertronUnitTests.function.Base.NotificationHttpTimeLimitTests",
     "CampertronUnitTests.function.Base.NtfyConfigTests",
     "CampertronUnitTests.function.Base.NtfyTransportCharacterizationTests",
+    "CampertronUnitTests.function.Base.OpenClawPublishTests",
+    "CampertronUnitTests.function.Base.OpenClawSettingsTests",
     "CampertronUnitTests.function.Base.PushoverCredentialsTests",
     "CampertronUnitTests.function.Base.PushoverPublishTests",
     "CampertronUnitTests.function.Base.PushoverSettingsTests",
@@ -128,19 +131,30 @@ WINDOWS_CLASSES = (
     "CampertronUnitTests.function.Base.SettingsLoaderLimitsTests",
     "CampertronUnitTests.function.Base.SmtpPasswordTests",
     "CampertronUnitTests.function.Base.TestNotificationPushoverTests",
+    "CampertronUnitTests.function.Base.WebhookPublishTests",
+    "CampertronUnitTests.function.Base.WebhookSettingsTests",
     "CampertronUnitTests.function.Base.YamlDocumentPreservationTests",
     "CampertronUnitTests.function.Base.YamlDocumentRefusalTests",
     "CampertronUnitTests.function.Base.YamlDocumentTests",
     "CampertronUnitTests.function.Forms.MonitoringControllerTests",
     "CampertronUnitTests.function.Forms.NotificationsFormsTests",
+    "CampertronUnitTests.function.Forms.OpenClawFormTests",
     "CampertronUnitTests.function.Forms.PushoverFormTests",
+    "CampertronUnitTests.function.Forms.WebhookFormTests",
+    "CampertronUnitTests.function.Interactive.InteractiveOpenClawTests",
     "CampertronUnitTests.function.Interactive.InteractivePushoverTests",
+    "CampertronUnitTests.function.Interactive.InteractiveWebhookTests",
+    "CampertronUnitTests.function.RecDotOrg.api.NotificationDeliveryTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringBlockTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringConsoleTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringLockTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.MonitoringServiceTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.NotificationProviderCharacterizationTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.NotificationRetryTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.NotificationSenderTests",
     "CampertronUnitTests.function.RecDotOrg.monitoring.NotificationsModeTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.OpenClawMonitoringTests",
+    "CampertronUnitTests.function.RecDotOrg.monitoring.WebhookMonitoringTests",
 )
 # The class no entry may select: it writes the file --outside-mark names (its environment variable, set by the job) when it runs,
 # which it does only when the filter did not apply.

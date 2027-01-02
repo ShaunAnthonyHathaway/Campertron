@@ -62,14 +62,14 @@ namespace CampertronUnitTests.function.Base
         {
             var Problems = new List<string>();
             void Need(string Text, string Why) { if (!Description.Contains(Text, StringComparison.Ordinal)) { Problems.Add("does not say " + Why + " (\"" + Text + "\")"); } }
-            Need("by email, ntfy or Pushover", "how it notifies");
+            Need("by email, ntfy, Pushover, OpenClaw or a webhook", "how it notifies");
             Need("Without arguments it monitors", "what the image does by default");
             Need("outputTo: Email, Ntfy or Notifications", "what the default mode needs");
             Need("--web", "how the web UI is started");
             Need("self-hosted web UI", "that the image runs the web UI");
             Need("port " + WebArguments.DefaultPort.ToString(System.Globalization.CultureInfo.InvariantCulture), "the web UI's port");
             Need("which you publish yourself", "that nothing is published by the image");
-            if (Regex.IsMatch(Description, @"\bheadless\b|(ntfy|Pushover) \(", Loose)) { Problems.Add("the stale wording (headless, outputTo in brackets)"); }
+            if (Regex.IsMatch(Description, @"\bheadless\b|(ntfy|Pushover|OpenClaw|webhook) \(", Loose)) { Problems.Add("the stale wording (headless, outputTo in brackets)"); }
             foreach (Match Hit in Regex.Matches(Description,
                 @"\bBeam\b|\bUnraid\b|Community Applications|\bfirewall\b|\brouter\b|reverse proxy|\bHTTPS\b|\bautomatic(ally)?\b|\bby itself\b|\bby default\b|\blatest\b|\b\d+\.\d+\.\d+\b|\bexposed?\b", Loose))
             {

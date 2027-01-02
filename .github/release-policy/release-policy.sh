@@ -80,7 +80,7 @@ render_notes() {
   echo "$status"
   echo
   echo "## Downloads"
-  echo "Each platform has a **console** archive (search, notifications by email, ntfy or Pushover, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run \`CampertronConsole\` or \`CampertronGUI\`. No .NET installation is needed."
+  echo "Each platform has a **console** archive (search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run \`CampertronConsole\` or \`CampertronGUI\`. No .NET installation is needed."
   echo
   echo "| Platform | Console | GUI | Smoke test in CI |"
   echo "|---|---|---|---|"

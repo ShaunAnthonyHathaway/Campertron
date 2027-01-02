@@ -49,14 +49,16 @@ for spec in "0.1.0-beta.5 true" "1.2.3 false"; do
   expect_rc "notes for $1 (prerelease=$2) validate" 0 $rc
   grep -q "marked Latest" "$work/notes-$1.md"; expect_rc "notes for $1 say the GitHub release is marked Latest" 0 $?
   # the Downloads sentence says what each program does: the console searches, notifies by email or, since D67, ntfy, and since
-  # D203 Pushover (v0.7.1's readiness, record §IF; until then "by email or ntfy", stale since D203), and
+  # D203 Pushover (v0.7.1's readiness, record §IF; until then "by email or ntfy", stale since D203), since D211
+  # OpenClaw and a webhook (v0.7.2's readiness, record §IU; until then "by email, ntfy or Pushover"), and
   # since D113 names the web UI it hosts (D92) and since D165 the interactive console (D121); the GUI is the campground
   # lookup, edits the settings and search files (D43, D44), searches on request (D46) and since D165 is said to run the
   # Monitoring while its window is open (D118), so "lookup" alone, "email notifications" alone, a console without the web UI
   # or the interactive console, and a GUI that does not monitor are stale
-  grep -qxF 'Each platform has a **console** archive (search, notifications by email, ntfy or Pushover, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run `CampertronConsole` or `CampertronGUI`. No .NET installation is needed.' "$work/notes-$1.md"
-  expect_rc "notes for $1 describe the console archive (email, ntfy or Pushover, the interactive console, the web UI) and the GUI archive (lookup, editing, searches on request, the Monitoring)" 0 $?
+  grep -qxF 'Each platform has a **console** archive (search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, the interactive console and the web UI) and a **GUI** archive (campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open). Extract an archive and run `CampertronConsole` or `CampertronGUI`. No .NET installation is needed.' "$work/notes-$1.md"
+  expect_rc "notes for $1 describe the console archive (email, ntfy, Pushover, OpenClaw or a webhook, the interactive console, the web UI) and the GUI archive (lookup, editing, searches on request, the Monitoring)" 0 $?
   grep -qF 'notifications by email or ntfy' "$work/notes-$1.md"; expect_rc "notes for $1 no longer say the console notifies by email or ntfy only (stale since D203, Pushover)" nonzero $?
+  grep -qF 'notifications by email, ntfy or Pushover,' "$work/notes-$1.md"; expect_rc "notes for $1 no longer leave out OpenClaw and the webhook (stale since D211)" nonzero $?
   grep -qF '(search, notifications by email or ntfy, and the web UI)' "$work/notes-$1.md"; expect_rc "notes for $1 no longer describe a console archive without the interactive console" nonzero $?
   grep -qF 'and searches on request)' "$work/notes-$1.md"; expect_rc "notes for $1 no longer describe a GUI archive that does not monitor" nonzero $?
   grep -qF 'The [README](' "$work/notes-$1.md"; expect_rc "notes for $1 no longer say the README shows the folders, Docker Compose and secrets (the Docker guide does)" nonzero $?
@@ -122,7 +124,7 @@ web_problems() { # NOTES_FILE VERSION -> one line per problem, nothing when the 
   # web mode, its command, its address and port, local-only listening, the password and the setup code
   grep -qxF -- '**The web UI:** run `CampertronConsole --web` (on Windows `CampertronConsole.exe --web`), then open `http://<this computer'"'"'s name or address>:8790/` in a browser, or `http://localhost:8790/` on the same computer. Web mode listens on port 8790 on every network interface; `--listen 127.0.0.1` (or `--listen localhost`) keeps it to this computer, and `--port` chooses another port. A password is on by default: the first start writes a one-time setup code to its output; enter it in the browser, choose the password and continue the setup there.' "$gen" \
     || echo "the web UI: CampertronConsole --web, its address on port 8790, every interface by default, --listen 127.0.0.1, the password and the setup code"
-  grep -qF '(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)' "$gen" || echo "the console archive's description without Pushover, the interactive console or the web UI"
+  grep -qF '(search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, the interactive console and the web UI)' "$gen" || echo "the console archive's description without a provider, the interactive console or the web UI"
   grep -qF '(campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open)' "$gen" || echo "the GUI archive's description without the Monitoring"
   # the plain-HTTP limitation, no exposure to the Internet, an HTTPS reverse proxy the user runs; HTTPS named only there
   grep -qxF -- '**It speaks plain HTTP only.** Campertron has no HTTPS server of its own, and the password protects the pages, not the connection: whoever can watch the network traffic can read the password and the session. Use it on this computer or on a home network you trust, and never forward a router port to it or expose it to the Internet. For access from outside your network, put it behind an HTTPS reverse proxy that you run and set up as the guide describes, and keep the web UI itself off the network.' "$gen" \
@@ -223,9 +225,10 @@ web_tamper() { # description sed-expression validate|claims|both
 web_tamper "web mode omitted"                         '/^\*\*The web UI:\*\*/d' both
 web_tamper "--web omitted from the start command"     's/run `CampertronConsole --web` (on Windows `CampertronConsole.exe --web`)/run `CampertronConsole`/' both
 web_tamper "port 8790 omitted"                        's/:8790\//\//g; s/ on port 8790 on every/ on every/' both
-web_tamper "the console archive without the web UI"   's/(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)/(search, notifications by email, ntfy or Pushover, and the interactive console)/' claims
-web_tamper "the console archive as 0.3.0's (no interactive console)" 's/(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)/(search, notifications by email, ntfy or Pushover, and the web UI)/' claims
-web_tamper "the console archive without Pushover (the template until v0.7.1's readiness)" 's/(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)/(search, notifications by email or ntfy, the interactive console and the web UI)/' claims
+web_tamper "the console archive without the web UI"   's/(search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, the interactive console and the web UI)/(search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, and the interactive console)/' claims
+web_tamper "the console archive as 0.3.0's (no interactive console)" 's/(search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, the interactive console and the web UI)/(search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, and the web UI)/' claims
+web_tamper "the console archive without Pushover (the template until v0.7.1's readiness)" 's/(search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, the interactive console and the web UI)/(search, notifications by email or ntfy, the interactive console and the web UI)/' claims
+web_tamper "the console archive without OpenClaw and the webhook (the template until v0.7.2's readiness)" 's/(search, notifications by email, ntfy, Pushover, OpenClaw or a webhook, the interactive console and the web UI)/(search, notifications by email, ntfy or Pushover, the interactive console and the web UI)/' claims
 web_tamper "the container's monitoring without Notifications (the template until v0.7.1's readiness)" 's/with `outputTo: Email`, `outputTo: Ntfy` or `outputTo: Notifications`\./with `outputTo: Email` or `outputTo: Ntfy`./' both
 web_tamper "the GUI archive as 0.3.0's (no Monitoring)"  's/(campground lookup, settings and search editing, searches on request, and the Monitoring while its window is open)/(campground lookup, settings and search editing, and searches on request)/' claims
 web_tamper "local-only listening wrong (0.0.0.0)"     's/`--listen 127.0.0.1` (or `--listen localhost`) keeps it/`--listen 0.0.0.0` keeps it/' both
@@ -275,7 +278,7 @@ here_root="$(cd "$here/../.." && pwd)"
 check_project_frameworks "$here_root" > "$work/out.txt"; expect_rc "repository projects, props and Dockerfile are .NET 11" 0 $?
 # The image's description label (D165; until then "... (headless, outputTo: Email or Ntfy).", which had been stale since the
 # web UI, D92; until v0.7.1's PR 6 "... by email or ntfy. ... (outputTo: Email or Ntfy); ...", D206): the container
-# notifies by email, ntfy (D67) or Pushover (D203), monitors unattended without arguments and runs the
+# notifies by email, ntfy (D67), Pushover (D203), OpenClaw or a webhook (D211; v0.7.2's readiness, record §IU), monitors unattended without arguments and runs the
 # self-hosted web UI with --web, on a port the user publishes. Read from the Dockerfile by its key, one label, and judged
 # as its value: the stale words refused, and nothing claimed that the image does not do.
 image_description() { # DOCKERFILE -> the value of the one org.opencontainers.image.description label; fails unless exactly one
@@ -286,16 +289,16 @@ image_description() { # DOCKERFILE -> the value of the one org.opencontainers.im
 description_problems() { # DOCKERFILE -> one line per problem, nothing when the description is right
   local d; d="$(image_description "$1")" || { echo "the description label: $d"; return; }
   [ -n "$d" ] || { echo "the description label has no readable value"; return; }
-  [ "$d" = 'Polls recreation.gov for campsite availability and notifies you of new matches by email, ntfy or Pushover. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications); with --web it runs the self-hosted web UI on port 8790, which you publish yourself.' ] || echo "not the approved description"
+  [ "$d" = 'Polls recreation.gov for campsite availability and notifies you of new matches by email, ntfy, Pushover, OpenClaw or a webhook. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications); with --web it runs the self-hosted web UI on port 8790, which you publish yourself.' ] || echo "not the approved description"
   ! grep -qiE 'headless' <<< "$d" || echo "the stale wording (headless)"
-  ! grep -qE '(ntfy|Pushover) \(|\(headless' <<< "$d" || echo "the outputs that notify given as the whole container's limit"
+  ! grep -qE '(ntfy|Pushover|OpenClaw|webhook) \(|\(headless' <<< "$d" || echo "the outputs that notify given as the whole container's limit"
   grep -qF 'self-hosted web UI' <<< "$d" && grep -qF -- '--web' <<< "$d" || echo "the self-hosted web UI and --web are not named"
   grep -qF 'which you publish yourself' <<< "$d" || echo "the port is not said to be the user's to publish"
   ! grep -qiE 'beam|unraid|community applications|firewall|router|reverse proxy|https|automatic|by itself|by default|latest|[0-9]+\.[0-9]+\.[0-9]+' <<< "$d" \
     || echo "Beam, Unraid, a firewall, router, reverse proxy, HTTPS, something automatic, or a version is named"
   [ "${#d}" -le 300 ] || echo "longer than 300 characters"
 }
-expect_eq "Dockerfile: the image description is the approved one (email, ntfy or Pushover, unattended without arguments, the self-hosted web UI with --web, published by the user)" "" "$(description_problems "$here_root/CampertronConsole/Dockerfile")"
+expect_eq "Dockerfile: the image description is the approved one (email, ntfy, Pushover, OpenClaw or a webhook, unattended without arguments, the self-hosted web UI with --web, published by the user)" "" "$(description_problems "$here_root/CampertronConsole/Dockerfile")"
 ! grep -qF 'headless, outputTo: Email or Ntfy' "$here_root/CampertronConsole/Dockerfile"; expect_rc "Dockerfile: the stale description (headless, outputTo: Email or Ntfy) is gone" 0 $?
 # every instruction of the Dockerfile is as it was approved (D85, D92): the description's change is metadata only. The
 # digest is of the file without the description's line, its comments and its blank lines (the same digest before and
@@ -327,8 +330,9 @@ desc_case() { # description sed-expression: a changed Dockerfile's description m
   if cmp -s "$here_root/CampertronConsole/Dockerfile" "$work/Dockerfile.t"; then failed=$((failed+1)); echo "FAIL  description tamper changed nothing: $1"; return; fi
   [ -n "$(description_problems "$work/Dockerfile.t")" ]; expect_rc "Dockerfile: the description check refuses: $1" 0 $?
 }
-desc_case "the old description restored"       's/, ntfy or Pushover\. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications); with --web it runs the self-hosted web UI on port 8790, which you publish yourself\./ or ntfy (headless, outputTo: Email or Ntfy)./'
-desc_case "Pushover omitted (the description until D206)" 's/by email, ntfy or Pushover\. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications)/by email or ntfy. Without arguments it monitors unattended (outputTo: Email or Ntfy)/'
+desc_case "the old description restored"       's/, ntfy, Pushover, OpenClaw or a webhook\. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications); with --web it runs the self-hosted web UI on port 8790, which you publish yourself\./ or ntfy (headless, outputTo: Email or Ntfy)./'
+desc_case "Pushover omitted (the description until D206)" 's/by email, ntfy, Pushover, OpenClaw or a webhook\. Without arguments it monitors unattended (outputTo: Email, Ntfy or Notifications)/by email or ntfy. Without arguments it monitors unattended (outputTo: Email or Ntfy)/'
+desc_case "OpenClaw and the webhook omitted (the description until v0.7.2's readiness)" 's/by email, ntfy, Pushover, OpenClaw or a webhook\. Without/by email, ntfy or Pushover. Without/'
 desc_case "the web UI omitted"                 's/; with --web it runs the self-hosted web UI on port 8790, which you publish yourself\././'
 desc_case "automatic exposure claimed"         's/, which you publish yourself\./, published automatically./'
 desc_case "Beam said to be published"          's/, which you publish yourself\./, which you publish yourself; Beam on port 8791./'

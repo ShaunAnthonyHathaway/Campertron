@@ -713,10 +713,15 @@ class SummaryTests(unittest.TestCase):
                      "Forms.PushoverFormTests", "Interactive.InteractivePushoverTests", "RecDotOrg.monitoring.NotificationProviderCharacterizationTests",
                      "RecDotOrg.monitoring.NotificationSenderTests", "RecDotOrg.monitoring.NotificationsModeTests"):
             self.assertIn("CampertronUnitTests.function." + name, summary.WINDOWS_CLASSES, "v0.7.1's notification classes (record §IE)")
+        for name in ("Base.OpenClawPublishTests", "Base.OpenClawSettingsTests", "Base.WebhookPublishTests", "Base.WebhookSettingsTests",
+                     "Forms.OpenClawFormTests", "Forms.WebhookFormTests", "Interactive.InteractiveOpenClawTests", "Interactive.InteractiveWebhookTests",
+                     "RecDotOrg.api.NotificationDeliveryTests", "RecDotOrg.monitoring.MonitoringBlockTests", "RecDotOrg.monitoring.NotificationRetryTests", "RecDotOrg.monitoring.OpenClawMonitoringTests",
+                     "RecDotOrg.monitoring.WebhookMonitoringTests"):
+            self.assertIn("CampertronUnitTests.function." + name, summary.WINDOWS_CLASSES, "v0.7.2's notification classes (record §IU)")
         entries, problems = summary.filter_entries(os.path.join(ROOT, *summary.WORKFLOW))
         self.assertEqual(problems, [])
         self.assertFalse(any(summary.selects(e, summary.OUTSIDE_CLASS) for e in entries))
-        self.assertEqual(len(summary.WINDOWS_CLASSES), 37)
+        self.assertEqual(len(summary.WINDOWS_CLASSES), 50)
         with open(os.path.join(ROOT, "CampertronUnitTests", "function", "Base", "OutsideTheWindowsSelectionTests.cs"), encoding="utf-8-sig") as f:
             self.assertIn('internal const string MarkVariable = "CAMPERTRON_OUTSIDE_SELECTION_MARK";', f.read())
 
