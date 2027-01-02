@@ -1,10 +1,10 @@
 # Troubleshooting and known limitations
 
-Campertron's own messages say what happened and what to check, in fixed words: they never repeat a password, a token, a topic or an operating system's raw error. This page lists the common ones by where you meet them, then the [known limitations](#known-limitations).
+Campertron's own messages say what happened and what to check, in fixed words: they never repeat a password, a token, a topic, a webhook's address or an operating system's raw error. This page lists the common ones by where you meet them, then the [known limitations](#known-limitations).
 
 ## Starting
 
-**The console or container stops right after it starts (exit code 1).** It writes one error that says what to fix: no enabled search with a campground, `outputTo: Notifications` with no provider turned on, an incomplete `Email.yaml`, an `Ntfy.yaml` or `Pushover.yaml` it can't use, a password, token or key source it can't read, another Campertron already monitoring the settings folder, or (in a container) an `outputTo` other than `Email`, `Ntfy` or `Notifications`. A service or container set to always restart repeats the error until it is fixed. The web UI keeps running instead and shows the reason on its **Monitoring** page.
+**The console or container stops right after it starts (exit code 1).** It writes one error that says what to fix: no enabled search with a campground, `outputTo: Notifications` with no provider turned on, an incomplete `Email.yaml`, an `Ntfy.yaml`, `Pushover.yaml`, `OpenClaw.yaml` or `Webhook.yaml` it can't use, a password, token or key source it can't read, another Campertron already monitoring the settings folder, or (in a container) an `outputTo` other than `Email`, `Ntfy` or `Notifications`. A service or container set to always restart repeats the error until it is fixed. The web UI keeps running instead and shows the reason on its **Monitoring** page.
 
 **A mistyped argument starts the wrong thing.** The console starts as without arguments when it doesn't recognize its command line: `CampertronConsole --clasic` opens the interactive console in a terminal, and elsewhere the classic menu or the Monitoring, not an error. Compare with `CampertronConsole --help`. Web mode's arguments are checked strictly.
 
@@ -67,15 +67,29 @@ When the operating system refuses a save, the form names the file and one of six
 
 **No notification arrives.** Use **Send a test email** or **Send a test notification** where the Monitoring runs. The test says whether the server accepted the message; it can't see whether the message reached your inbox or phone. For ntfy, check that the app is subscribed to exactly the saved topic.
 
-**Email, ntfy or Pushover is set up, but nothing comes from it.** Look at **Output** in `General.yaml`. Pushover sends only with `Notifications`. With `Notifications`, email sends only while `Email.yaml` has `enabled: true`, ntfy while `Ntfy.yaml` has it and Pushover while `Pushover.yaml` has it ([Several providers](notifications.md#several-providers)). Restart the Monitoring after a change.
+**A provider is set up, but nothing comes from it.** Look at **Output** in `General.yaml`. Pushover, OpenClaw and a webhook send only with `Notifications`. With `Notifications`, each provider sends only while its own file has `enabled: true`, email too ([Several providers](notifications.md#several-providers)). Restart the Monitoring after a change.
 
-**Pushover can't be set up: a search file has its name.** A search in the settings folder is called `Pushover.yaml`, the name of Pushover's settings. Rename that file; Campertron never changes it ([A search file named Pushover.yaml](notifications.md#a-search-file-named-pushoveryaml)).
+**Pushover, OpenClaw or the webhook can't be set up: a search file has its name.** A search in the settings folder is called `Pushover.yaml`, `OpenClaw.yaml` or `Webhook.yaml`, the name of that provider's settings. Rename that file; Campertron never changes it ([A search file named Pushover.yaml](notifications.md#a-search-file-named-pushoveryaml)).
 
 **"Pushover refused the credentials" or "Pushover refused the application token, the user key or the message".** The application token and the user key are easy to mix up, and Campertron can't tell them apart: both have 30 letters and digits. Enter each one again, or check the file or variable it comes from, then send a test notification.
 
 **"Pushover takes no more messages from your account for now".** Your Pushover account's monthly limit may be used up; Pushover shows it on its dashboard. Fewer enabled searches send fewer messages. Email and ntfy don't depend on it.
 
-**"The ntfy server did not answer within …" or "Pushover did not answer within 30 seconds".** The server or the network was too slow. The Monitoring goes on and tries again by itself; if the message did arrive, you can get it twice. For ntfy, `timeoutSeconds` in `Ntfy.yaml` sets the limit; Pushover's can't be changed.
+**"OpenClaw refused the hook token".** Campertron's token must be the one in `hooks.token` in OpenClaw's own configuration, not the gateway's token or password. Enter it again, or check the file or variable it comes from ([The hook token](notifications.md#the-hook-token)). After many wrong tries OpenClaw refuses for a while: "OpenClaw takes no more requests from Campertron for now".
+
+**"OpenClaw has no hook at that address".** The hooks are off in OpenClaw (`hooks.enabled`), the gateway wasn't restarted after you turned them on, or its `hooks.path` isn't `/hooks`: then enter the same path as **Hooks path**.
+
+**"OpenClaw refused the message".** Usually the agent: the one in **Agent**, or OpenClaw's default agent without it, must be in `hooks.allowedAgentIds`.
+
+**OpenClaw accepted the notification, but nobody told me.** Accepted means only that OpenClaw took it. Look at OpenClaw: whether the agent's run finished, and where its main session writes to you. Campertron doesn't send it again ([OpenClaw](notifications.md#openclaw)).
+
+**"the receiver has nothing at that address", "the receiver refused the request" or "the receiver refused the message".** The webhook's receiver answered so. Compare the address, turn the webhook on where it is received, and check whether it wants a token. A service with a format of its own, such as Slack or Discord, refuses Campertron's message: it needs a program in between ([Webhook](notifications.md#webhook)).
+
+**The webhook answered with success, but nothing happened.** Any answer from 200 to 299 counts as success, also a wrong address's. Look at the program that receives it, and compare what it expects with [what a webhook receives](notifications.md#what-a-webhook-receives).
+
+**Campertron in a container can't reach OpenClaw or a webhook on the same computer.** `127.0.0.1` is the container itself there: enter the computer's own address ([Docker](docker.md#secrets-and-environment-variables)).
+
+**"The ntfy server did not answer within …", "Pushover did not answer within 30 seconds", "OpenClaw did not answer within …" or "the receiver did not answer within …".** The server or the network was too slow. The Monitoring goes on and tries again by itself; if the message did arrive, you can get it twice. For ntfy, OpenClaw and a webhook, `timeoutSeconds` in their files sets the limit; Pushover's can't be changed. OpenClaw may need 15 seconds to accept an agent run, so don't set less than 20.
 
 **I was not told about an opening again.** An opening is notified once while it stays available ([Repeat notifications](notifications.md#repeat-notifications)).
 
@@ -89,11 +103,11 @@ When the operating system refuses a save, the form names the file and one of six
 
 **The import can't change `outputTo`.** The imported settings would leave the Monitoring unable to start; the preview says why. Import the rest, complete the settings, then set `outputTo` yourself.
 
-**"This settings package was made by a newer version of Campertron", or the sender says "The receiver's Campertron is older and can't read these settings."** The settings include `outputTo: Notifications`, `enabled` in `Email.yaml` or `Pushover.yaml`, which an older Campertron can't read. Nothing was changed. Use a newer Campertron at the receiver, or leave those files out ([Which Campertron can read a package](transfer.md#which-campertron-can-read-a-package)).
+**"This settings package was made by a newer version of Campertron", or the sender says "The receiver's Campertron is older and can't read these settings."** The settings include `outputTo: Notifications`, `enabled` in `Email.yaml`, `Pushover.yaml`, `OpenClaw.yaml` or `Webhook.yaml`, which an older Campertron can't read. Nothing was changed. Use a newer Campertron at the receiver, or leave those files out ([Which Campertron can read a package](transfer.md#which-campertron-can-read-a-package)).
 
-**"This settings package holds a search file named Pushover.yaml".** That is now the name of Pushover's settings, so none of the package can be read. Rename the search file where the package was made, then export or send it again.
+**"This settings package holds a search file named Pushover.yaml", "OpenClaw.yaml" or "Webhook.yaml".** That is now the name of a provider's settings, so none of the package can be read. Rename the search file where the package was made, then export or send it again.
 
-**"Manual recovery needed."** An import failed and could not put everything back. The message names the files. The folder `Campertron.transfer.backup` in the settings folder holds the earlier settings without their passwords, tokens, keys and topic: restore the files you need from it and enter those again.
+**"Manual recovery needed."** An import failed and could not put everything back. The message names the files. The folder `Campertron.transfer.backup` in the settings folder holds the earlier settings without their passwords, tokens, keys, topic and webhook address: restore the files you need from it and enter those again.
 
 **Beam can't connect.** Most often the receiver stopped waiting, listens on **This computer only** while the sender chose **Another computer** (or on **Local network** while the sender chose **This computer**), or a firewall on the receiving computer blocks its port. A Campertron in a container can't send to **This computer**: choose **Another computer** and type the host's address. With a receiver in a container, check that the container publishes its Beam port (8791 inside the container), that the address at the sender is the one of the computer that runs the container, not the container's own, and that the port at the sender is the host port you mapped ([Docker](docker.md#beam-in-a-container)). [If Beam can't connect](transfer.md#if-beam-cant-connect) shows how to tell them apart, and [Firewalls](transfer.md#firewalls) how to allow the port narrowly. Export and Import always work as the fallback.
 
@@ -134,10 +148,12 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 
 **Monitoring and notifications**
 
-- Email, ntfy and Pushover are the only notifications. No test has used a real Pushover account yet: send a test notification before you rely on it.
+- Email, ntfy, Pushover, OpenClaw and a webhook are the only notifications. No test has used a real Pushover account yet: send a test notification before you rely on it. No automated test has used a real OpenClaw gateway or a real webhook receiver either.
+- OpenClaw's acceptance and a webhook's success say nothing of what happens afterwards, and an opening they took isn't sent again by another provider.
 - Pushover messages always have normal priority, and a notification that fails is tried again after 1, 2 and 5 minutes, then every 15 minutes.
-- The guided setup sets up email or ntfy, not Pushover.
-- While a search file is named `Pushover.yaml`, Pushover can't be set up, and a settings package that holds such a search can't be imported.
+- The guided setup sets up email or ntfy, not Pushover, OpenClaw or a webhook.
+- There is one webhook, with one fixed message: no template, no header of your own and no signature.
+- While a search file is named `Pushover.yaml`, `OpenClaw.yaml` or `Webhook.yaml`, that provider can't be set up, and a settings package that holds such a search can't be imported.
 - The desktop app and the interactive console monitor only while they are open, and stop the Monitoring when they end.
 - If the desktop app is closed while a check is still sending, that check can be cut off, and you may be notified about its openings again.
 - An opening booked and freed again between two checks isn't notified again.
@@ -149,7 +165,7 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 
 - The web UI speaks HTTP only, has one password and is meant for one household on a trusted network ([Security and privacy](security.md)).
 - The desktop app's web interface runs only while the app is open. On the local network anyone who can reach the address you choose can open its sign-in page, and Campertron never changes a firewall.
-- `Email.yaml` can hold the SMTP password and `Pushover.yaml` your Pushover credentials in plain text, and the container guide's simplest folder permissions let every user of the computer read the settings folder. Prefer files for secrets and narrower permissions.
+- `Email.yaml` can hold the SMTP password `Pushover.yaml` your Pushover credentials, `OpenClaw.yaml` and `Webhook.yaml` a token, and `Webhook.yaml` the webhook's address in plain text, and the container guide's simplest folder permissions let every user of the computer read the settings folder. Prefer files for secrets and narrower permissions.
 - A pairing code or a booking link you copy stays on the clipboard until something replaces it.
 - Deleting or replacing a file doesn't securely erase it from the disk.
 
@@ -157,7 +173,7 @@ The console writes plain text, with color only in a terminal (set `NO_COLOR` to 
 
 - An import that is interrupted by a crash or a power cut leaves each file complete, old or new, but nothing repairs the set afterwards. The backup folder helps you put it right by hand.
 - Between two computers, Beam was tested only with Linux and Windows, and by receiving from another computer into a container on an Unraid server; not with macOS, two Linux or two Windows computers, a router between networks or a VPN.
-- `outputTo: Notifications`, `enabled` in `Email.yaml` and `Pushover.yaml` can't be imported by an older Campertron, and they were not yet sent between two computers in a test.
+- `outputTo: Notifications`, `enabled` in `Email.yaml`, `Pushover.yaml`, `OpenClaw.yaml` and `Webhook.yaml` can't be imported by an older Campertron, and they were not yet sent between two computers in a test.
 - In a container, Campertron can't see which host port is mapped to its Beam port and doesn't test the address you give a receiver: a wrong one shows only when the sender can't connect.
 - The receiving computer's firewall must allow Beam's port; Campertron never changes a firewall.
 - Beam needs an IP address you type; it doesn't find receivers and doesn't use names.

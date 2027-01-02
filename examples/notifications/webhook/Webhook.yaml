@@ -1,0 +1,7 @@
+# Webhook.yaml: new openings as a JSON message to an address of yours (version 0.7.2 or newer). Only outputTo: Notifications
+# uses this file. Replace the address with the one your receiver gives you; treat it like a password if it holds a key.
+enabled: true
+url: https://automation.example.net/webhook/campsites
+# Only if the receiver asks for a bearer token: the full path of a file that holds only the token. Without tokenFile
+# Campertron uses the environment variable CAMPERTRON_WEBHOOK_TOKEN if it is set, else no token.
+# tokenFile: /run/secrets/webhook_token

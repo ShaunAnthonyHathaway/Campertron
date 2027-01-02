@@ -47,7 +47,7 @@ The console is line-oriented: it draws no full-screen interface. Each screen sta
 | Choice | What it does |
 |---|---|
 | **Status** | Shows the version, the settings folder, the cache folder, which settings files exist, the search files, whether the campground data is prepared, the operating system and the .NET runtime. It changes nothing. |
-| **Notifications** | `Email.yaml`, `Ntfy.yaml` and `Pushover.yaml`, with a test email, test notifications and a random ntfy topic ([Notifications](notifications.md)). Which of them the Monitoring uses is **Output** in `General.yaml`, under **Settings**. |
+| **Notifications** | `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml`, `OpenClaw.yaml` and `Webhook.yaml`, with a test email, test notifications and a random ntfy topic ([Notifications](notifications.md)). Which of them the Monitoring uses is **Output** in `General.yaml`, under **Settings**. |
 | **Settings** | `General.yaml` (where results go, the campground data's automatic update) and `Web.yaml` (the web UI's settings). The web UI's password is set in the web UI only. |
 | **Searches** | Lists the search files; **New search**, every setting of a search, save, save under a new name, revert and reload ([Searches](searches.md)). Nothing here runs a search, and no search file is deleted or renamed. |
 | **Campgrounds** | Looks up a campground by name, city, state, park or exact ID; shows the campground data's status; refreshes the campground data from Recreation.gov (about 570 MB). |
@@ -60,8 +60,8 @@ The console is line-oriented: it draws no full-screen interface. Each screen sta
 
 ### Secrets in a terminal
 
-- **Passwords, Pushover's application token and user key, passphrases and pairing codes you type are not shown** as you type, and Campertron never writes them back; it says only whether one is stored. On a terminal that can't hide what you type, Campertron reads nothing and says so.
-- **The ntfy topic is shown only when you ask** for it in its form.
+- **Passwords, Pushover's application token and user key, OpenClaw's and the webhook's tokens, passphrases and pairing codes you type are not shown** as you type, and Campertron never writes them back; it says only whether one is stored. On a terminal that can't hide what you type, Campertron reads nothing and says so.
+- **The ntfy topic and the webhook's address are shown only when you ask** for them in their forms.
 - **A pairing code that this console's receiver made** is shown on the screen, because the person who sends has to read it. Give it only to that person.
 - The forms say whether the environment variables for these secrets (such as `CAMPERTRON_EMAIL_PASSWORD` and `CAMPERTRON_NTFY_TOKEN`) are set, yes or no, never their values.
 
@@ -90,11 +90,11 @@ The classic console is a small menu, or the Monitoring. `CampertronConsole --cla
 - **`Console` or `HtmlFile`:** a menu you move through with the Up and Down arrows and Enter:
   - **Search** runs every enabled search once and lists the open sites, each with its booking link, followed by a calendar. With `outputTo: HtmlFile` it opens the results as a web page instead. The first time it finds no search file at all, it creates the example search `ZionConfig.yaml`.
   - **Refresh Ridb Data (slow)** downloads the latest campground data.
-  - **View Config** shows the version, the folders, where results go, the number of search files and the campground data's date. It shows nothing of `Email.yaml`, `Ntfy.yaml` or `Pushover.yaml`.
+  - **View Config** shows the version, the folders, where results go, the number of search files and the campground data's date. It shows nothing of `Email.yaml`, `Ntfy.yaml`, `Pushover.yaml`, `OpenClaw.yaml` or `Webhook.yaml`.
   - **Exit.**
 - **`Email`, `Ntfy` or `Notifications`:** it starts the Monitoring right away, without the menu, writes one line for each check and notification, and runs until you press Ctrl+C or it meets a problem it can't go on from (exit code 1, with one error that says what to fix). A notification that can't be sent is only a warning: Campertron goes on and tries again.
 
-It edits no settings or search file, so it can't set up email, ntfy or Pushover, and has no campground lookup, guided setup, Export, Import or Beam: use the interactive console, the desktop app or the web UI for those. Its menu needs a terminal; for a service or a log file, use [`--monitor`](#unattended-monitoring) or the web UI.
+It edits no settings or search file, so it can't set up email, ntfy, Pushover, OpenClaw or a webhook, and has no campground lookup, guided setup, Export, Import or Beam: use the interactive console, the desktop app or the web UI for those. Its menu needs a terminal; for a service or a log file, use [`--monitor`](#unattended-monitoring) or the web UI.
 
 ## Output and exit codes
 
