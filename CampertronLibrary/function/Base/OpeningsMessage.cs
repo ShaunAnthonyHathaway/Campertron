@@ -116,9 +116,17 @@ namespace CampertronLibrary.function.Base
         });
 
         // the campground's ID when it is one (digits), and its page
-        internal static string? CampgroundId(OutputMetadata? Header) =>
-            Header?.CampgroundID?.Trim() is string Id && Id.Length > 0 && Id.All(char.IsAsciiDigit) ? Id : null;
+        internal static string? CampgroundId(OutputMetadata? Header) => Digits(Header?.CampgroundID);
+        private static string? Digits(string? Value) => Value?.Trim() is string Id && Id.Length > 0 && Id.All(char.IsAsciiDigit) ? Id : null;
         internal static string? CampgroundPage(OutputMetadata? Header) => CampgroundId(Header) is string Id ? CampgroundUrlPrefix + Id : null;
+
+        // each campsite with an opening once, the one with the earliest opening first, with the page that books it (the email's
+        // booking link); no page when its ID is none
+        internal static List<(string Name, string? Page)> Campsites(ResultsHtml.SearchModel Model) =>
+            Hits(Model).GroupBy(H => H.CampsiteID ?? H.CampsiteName ?? string.Empty, StringComparer.Ordinal)
+                .Select(G => (First: G.Min(H => H.Date ?? DateTime.MaxValue), Name: !string.IsNullOrWhiteSpace(G.First().CampsiteName) ? G.First().CampsiteName!.Trim() : G.First().CampsiteID ?? "?", Id: Digits(G.First().CampsiteID)))
+                .OrderBy(S => S.First).ThenBy(S => S.Name, StringComparer.Ordinal).ThenBy(S => S.Id, StringComparer.Ordinal)
+                .Select(S => (S.Name, S.Id == null ? null : ResultsHtml.BookingUrlPrefix + S.Id)).ToList();
 
         // A name for a message that a program or an agent reads (v0.7.2's PR 3): one line of at most Max characters. Control
         // characters, line breaks and characters that show nothing (a text direction's, Unicode's tags; not the joiner inside an

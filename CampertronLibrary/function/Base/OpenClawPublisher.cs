@@ -12,13 +12,17 @@ namespace CampertronLibrary.function.Base
     // What OpenClaw is told of one search's new openings (v0.7.2's PR 3, D211; business-rules-settings §56). An agent run gets the
     // text every push notification has, after one sentence that says what it is and what to do: the gateway marks it as external.
     // A wake event is not marked, and OpenClaw asks for a short text the sender controls: so it carries no name from
-    // recreation.gov, only the search's own name (cleaned), counts, dates, the campground's ID and its page.
+    // recreation.gov, only the search's own name (cleaned), counts, dates, the campground's ID and pages.
+    // Both link to each campsite's own page, where it is booked (the maintainer's decision, D213); the campground's page comes
+    // only when there are more campsites than links.
     internal static class OpenClawMessages
     {
         internal const int MaxAgentBytes = 3800;
         internal const int MaxWakeChars = 1024;
         internal const int MaxNameChars = 100;
-        internal const string Request = "Campertron found new campsite openings. Tell your user about them.";
+        internal const int MaxAgentLinks = 20;
+        internal const int MaxWakeLinks = 5;
+        internal const string Request = "Campertron found new campsite openings. Tell your user about them, with the links to book.";
         internal const string TestRequest = "This is a test of Campertron's notifications. Tell your user that it arrived.";
         private const int MaxTitleChars = 200;
 
@@ -29,10 +33,24 @@ namespace CampertronLibrary.function.Base
         private static (string Text, int Openings)? Agent(ConsoleConfigItem Search)
         {
             OpeningsMessage? Of(int Body) => OpeningsMessages.Build(Search, new OpeningsLimits(MaxTitleChars, Body, Encoding.UTF8.GetByteCount, null, MaxNameChars));
-            static string Around(OpeningsMessage M, string Body) => Request + "\n\n" + M.Title + "\n\n" + Body + (M.Click == null ? string.Empty : "\n\n" + M.Click);
-            //the title and the page do not depend on the body's limit, so the body gets exactly what they leave
+            static string Around(OpeningsMessage M, string Body) => Request + "\n\n" + M.Title + "\n\n" + Body;
+            //the title does not depend on the body's limit, so the body gets exactly what it leaves
             return Of(MaxAgentBytes) is OpeningsMessage Whole && Of(MaxAgentBytes - Encoding.UTF8.GetByteCount(Around(Whole, string.Empty))) is OpeningsMessage Message
-                ? (Around(Message, Message.Body), Message.Openings) : null;
+                ? (Around(Message, Message.Body) + Links(Search), Message.Openings) : null;
+        }
+
+        // after the text and its limit: a line for each campsite, with its name as the dates give it and its page
+        private static string Links(ConsoleConfigItem Search)
+        {
+            ResultsHtml.SearchModel Model = ResultsHtml.Build(Search, 1);
+            List<(string Name, string? Page)> Sites = OpeningsMessages.Campsites(Model), Linked = Sites.Where(S => S.Page != null).Take(MaxAgentLinks).ToList();
+            var Lines = Linked.Select(S => OpeningsMessages.Clean(S.Name, MaxNameChars) + ": " + S.Page).ToList();
+            if (Sites.Count > Linked.Count)
+            {
+                Lines.Add((Linked.Count > 0 ? "…and " : string.Empty) + Count(Sites.Count - Linked.Count, Linked.Count > 0 ? "more site" : "site", Linked.Count > 0 ? "more sites" : "sites")
+                    + (OpeningsMessages.CampgroundPage(Model.Header) is string Page ? ", on the campground's page: " + Page : " without a link."));
+            }
+            return "\n\nBook on recreation.gov:\n" + string.Join("\n", Lines);
         }
 
         private static (string Text, int Openings)? Wake(ConsoleConfigItem Search)
@@ -46,7 +64,10 @@ namespace CampertronLibrary.function.Base
             string Text = Request + " Search \"" + OpeningsMessages.Clean(Model.Name, MaxNameChars).Replace('"', '\'') + "\""
                 + (OpeningsMessages.CampgroundId(Model.Header) is string Id ? ", campground " + Id : string.Empty)
                 + ": " + Count(Model.Entries, "opening", "openings") + " at " + Count(Model.Sites, "site", "sites") + " on " + Count(Model.Dates, "date", "dates");
-            string End = "." + (OpeningsMessages.CampgroundPage(Model.Header) is string Page ? " " + Page : string.Empty);
+            List<(string Name, string? Page)> Sites = OpeningsMessages.Campsites(Model);
+            List<string> Linked = Sites.Where(S => S.Page != null).Take(MaxWakeLinks).Select(S => S.Page!).ToList();
+            string End = "." + (Linked.Count > 0 ? " Book: " + string.Join(" ", Linked) : string.Empty)
+                + (Sites.Count > Linked.Count && OpeningsMessages.CampgroundPage(Model.Header) is string Page ? (Linked.Count > 0 ? " All sites: " : " Book: ") + Page : string.Empty);
             List<string> Dates = OpeningsMessages.Hits(Model).Where(H => H.Date != null).Select(H => H.Date!.Value.Date).Distinct().OrderBy(D => D)
                 .Select(D => D.ToString("ddd yyyy-MM-dd", CultureInfo.InvariantCulture)).ToList();
             string More(int Shown) => Shown == Dates.Count ? string.Empty : " and " + Count(Dates.Count - Shown, "more date", "more dates");
