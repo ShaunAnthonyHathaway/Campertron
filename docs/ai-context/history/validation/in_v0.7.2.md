@@ -566,14 +566,19 @@ The other way round, `v0.7.1`'s own reader was given two format 3 packages of th
 - The preview's sentences on where a provider sends, and that they show the host. Some services put a key into the host's name; such a key would then be in the preview.
 - A part of the webhook's address of at least 8 characters, found elsewhere in the file, stops its export; a shorter one is a word like another.
 - A webhook that arrives on and without its address is imported and said to be incomplete, as ntfy without a topic is.
-- Found beside it, and not changed: a package's `Email.yaml` or `Ntfy.yaml` can name another server too, and this computer's own password or token would then go there. The preview says that the file is replaced and that the secret is kept, but not where it will be sent (seen in a run of this branch with made-up servers). That is so since `v0.4.0`, and whether those two get the same sentence is the maintainer's decision.
+- Found beside it: a package's `Email.yaml` or `Ntfy.yaml` can name another server too, and this computer's own password or token would then go there. The preview says that the file is replaced and that the secret is kept, but not where it will be sent (seen in a run of this branch with made-up servers). That is so since `v0.4.0`, and whether those two get the same sentence was left to the maintainer (point G).
 - A search under a provider's name can't be exported under it, and the sentence says so: "Rename it to export it."
 
 **E. TD-101** [V] (`../technical-debt.md`, tests only, in a commit of its own): the headless window's key release runs the waiting jobs before it uses the window, and one of them was the close the test had asked for. Its helper now accepts a disposed window at the release when that window is really closed, and nothing else. A new test forces that order: without the correction it fails with CI #680's own error, with it it passes.
 
 **F. The documents** [V]: business-rules-settings §59, with the sentences of §55, §56 and §58 that said what a package doesn't carry; ER-46, ER-47, ER-56 and ER-57; the design's §Format 3; the architecture, the maps, the inventory, the routing table, the plan, the roadmap and the current state; TD-101. The guides are PR 7's: `docs/transfer.md` and `docs/notifications.md` still speak of version 0.7.1's settings alone.
 
-**The tests** [V]: 74 more cases, all in existing classes: `TransferSecretImportTests` 19 tests (33 cases), `TransferExportTests` 14 (31), `InteractiveTransferTests` and `V072PlanTests` 2 each, `InteractiveBeamTests`, `TransferCardTests`, `BeamCardTests`, `TransferPageTests`, `BeamPageTests` and `ParitySyncKeyboardTests` (TD-101) 1 each.
+**G. The review, and email's and ntfy's servers** [V]: the pull request's first head, `929f2202`, passed CI #681 (53295633531) and the Release dry run #284 (53295633462), each at its attempt 1, with the Windows job's 6 of 6 tests of the transfer's access rules. The maintainer was asked whether an imported `Email.yaml` or `Ntfy.yaml` should get the same warning and whether to merge, and answered "approved, yes add it" (2027-01-02).
+- So the preview now says where email and ntfy then send, in a package of any format, and when this computer's own password, topic or token goes there. Email's server is said whenever it changes, on or off, for `outputTo: Email` ignores `enabled`.
+- An import still never reads `CAMPERTRON_EMAIL_PASSWORD` or `CAMPERTRON_NTFY_TOKEN`: where only the variable can hold the secret, the sentence names it "where it is set on this computer", also for a user who set none.
+- The files an import writes are what they were; only the preview says more. Neither `v0.7.1` nor an older version says it.
+
+**The tests** [V]: 84 more cases, all in existing classes: `TransferSecretImportTests` 23 tests (43 cases), `TransferExportTests` 14 (31), `InteractiveTransferTests` and `V072PlanTests` 2 each, `InteractiveBeamTests`, `TransferCardTests`, `BeamCardTests`, `TransferPageTests`, `BeamPageTests` and `ParitySyncKeyboardTests` (TD-101) 1 each.
   Changed for format 3, the seventh settings file or a sentence that names them: `TransferNamesAndKindsTests`, `TransferReaderSafetyTests`, `TransferBoundaryTests`, `TransferWindowsAclTests` (also the two token files and the webhook address's rule), `OpenClawSettingsTests`, `WebhookSettingsTests`, `BeamFlowTests`, `InteractiveConsoleTests`, `V071PortabilityTests`, `V071GuidesTests`, and the transfer's other classes that hold those words. The record classes follow the new labels. None was removed, ignored or made explicit.
 
 **The negative controls** [V] (each a defect put into a copy, never committed, then the export's, the secrets' import's and the failures' classes run inside `.github/test-network/run-contained.sh`):
@@ -606,20 +611,34 @@ The other way round, `v0.7.1`'s own reader was given two format 3 packages of th
 | YU24 | the preview shows the address's change | `AFailureAtEveryStep_LeavesBothFilesAsTheyWere_OrStaysApplied_AfterTheCommit`, `ARollbackThatFailsToo_NamesTheProvidersFiles` and 3 more |
 | YU25 | a variable's token is offered (the check before YU03's) | `TheTokens_AreOfferedByTheirSource_NeverAVariablesValue` |
 | YU26 | YU03 and YU25 together | `TheTokens_AreOfferedByTheirSource_NeverAVariablesValue` |
+| YU27 | email's server is not said | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor`, `AnotherMailServer_WithThisComputersPassword_IsSaid_WhetherEmailIsOnOrNot` and 1 more |
+| YU28 | this computer's SMTP password sent elsewhere is not said | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor`, `AnotherMailServer_WithThisComputersPassword_IsSaid_WhetherEmailIsOnOrNot` |
+| YU29 | email's server is said only when email is on | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor`, `AnotherMailServer_WithThisComputersPassword_IsSaid_WhetherEmailIsOnOrNot` |
+| YU30 | another mail port is taken for the same server | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor` |
+| YU31 | a mail server's name is shown as written | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor` |
+| YU32 | a name that is no host name is not said | `AMailServer_IsSaid_OnlyWhereItIsAnother_AndAsItIsAskedFor` |
+| YU33 | ntfy's server is not said | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid`, `TheProvidersThatThenSend_AreNamed_AndWhatTheImportTurnsOnOrOff` |
+| YU34 | this computer's topic sent elsewhere is not said | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid`, `TheProvidersThatThenSend_AreNamed_AndWhatTheImportTurnsOnOrOff` |
+| YU35 | this computer's token file is not counted | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid` |
+| YU36 | ntfy's variable is not named | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid`, `TheProvidersThatThenSend_AreNamed_AndWhatTheImportTurnsOnOrOff` |
+| YU37 | a secret that stays with its server is warned about | `AnotherNtfyServer_WithThisComputersTopicOrToken_IsSaid`, `AnotherWebhookAddress_WithThisComputersToken_IsSaid_ByItsServerOnly` and 1 more |
+| YU38 | OpenClaw's or the webhook's own token sent elsewhere is not said | `AnotherGateway_WithThisComputersToken_IsSaid_ByItsServerOnly`, `AnotherWebhookAddress_WithThisComputersToken_IsSaid_ByItsServerOnly` and 1 more |
+
+YU27 to YU38 are of point G; YU38 repeats YU11 in the rule that replaced YU11's line.
 
 YU03 alone changed nothing that can be seen: the offer's check stands before it, and YU25 and YU26 show that the test sees the defect once that check is gone. YU14 alone changed nothing on Linux, where the file's mode is in the revision anyway; the fact matters for Windows' access rules, which `TransferWindowsAclTests` covers in the Windows CI job.
 
 **The validation** [V]:
 - Clean Debug and Release builds of a copy: 0 errors and 43 warnings each, as before.
-- The suites, each inside `.github/test-network/run-contained.sh`, no packet beyond loopback: 7,395 passed and 44 skipped of 7,439 unit, 1,005 of 1,005 GUI, 1,084 passed and 6 skipped of 1,090 web.
+- The suites, each inside `.github/test-network/run-contained.sh`, no packet beyond loopback: 7,405 passed and 44 skipped of 7,449 unit, 1,005 of 1,005 GUI, 1,084 passed and 6 skipped of 1,090 web.
 - The documentation policy's 118 tests and the release policy's 1,045 cases passed; the vulnerability scan found nothing in the seven projects.
 
-**The size:** the always-loaded core went from 103,144 to 104,147 characters, 35,853 below its limit.
+**The size:** the always-loaded core went from 103,144 to 104,160 characters, 35,840 below its limit.
 
-**What was not done and is owed** [V]: this pull request's checks and its merge, to the next record. No package went between two physical computers, and none was given to a published program, only to `v0.7.1`'s source built here: the tests used temporary folders, loopback, headless windows, scripted terminals and pages read as text, on Linux x64. The Windows rules for the two token files and the webhook's address run only in this pull request's Windows CI job. No real gateway or receiver was called, and no real token was used.
+**What was not done and is owed** [V]: this pull request's last checks and its merge, to the next record. No package went between two physical computers, and none was given to a published program, only to `v0.7.1`'s source built here: the tests used temporary folders, loopback, headless windows, scripted terminals and pages read as text, on Linux x64. The Windows rules for the two token files and the webhook's address run only in this pull request's Windows CI job. No real gateway or receiver was called, and no real token was used.
 The Windows CI job's list still has none of OpenClaw's or the webhook's own classes: a workflow change, which this approval does not cover.
 
-**Regression checks for later changes:** after a change of what a package carries of either provider, run the classes ER-46 and ER-47 name, then YU01 to YU26.
+**Regression checks for later changes:** after a change of what a package carries of either provider, run the classes ER-46 and ER-47 name, then YU01 to YU38.
 
 **The text moved out of the core** (10 blocks, each unchanged, its lines as they stood at `09cb4d5a`; the SHA-256 is of the text with its last line break):
 - **The top: Last verified; `../../current-state.md`** (line 5; 204 bytes, SHA-256 `848e30ad5e26034d2f2d34f66efa4a26d1d27fcc3010f7b63ea42cac7b46212b`):
