@@ -446,7 +446,7 @@ namespace CampertronUnitTests.function.Transfer
             TransferApplyResult Result = Applied(Preview);
             Assert.That(Result.Outcome, Is.EqualTo(TransferApplyOutcome.FailedNotRestored));
             Assert.That(Result.NotRestored, Is.EquivalentTo(new[] { "Pushover.yaml", "the new file for the Pushover application token", "the new file for the Pushover user key" }));
-            Assert.That(Result.Message, Does.Contain("holds the earlier settings without their passwords, topic and Pushover credentials"));
+            Assert.That(Result.Message, Does.Contain("holds the earlier settings without their passwords, tokens, topic, webhook address and Pushover credentials"));
             Assert.That(File.ReadAllText(Path.Join(Folder, TransferBackupSet.FolderName, "Pushover.yaml.bak")), Does.StartWith("enabled: false # here\n"));
             AssertShowsNoSecretOrPath(Preview, Result);
         }

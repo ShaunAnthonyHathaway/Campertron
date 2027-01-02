@@ -69,7 +69,7 @@ namespace CampertronLibrary.function.Transfer.Apply
     //     from here on nothing is cancelled: the apply ends applied or rolled back;
     //  4. the owner-only, secret-free backup set (TransferBackupSet) takes the previous set's place;
     //  5. each imported secret's new file is created owner-only (TransferProtection) and read back before anything names it;
-    //  6. the search files, then Pushover.yaml, Ntfy.yaml and Email.yaml, and General.yaml last, each through the safe writers
+    //  6. the search files, then Webhook.yaml, OpenClaw.yaml, Pushover.yaml, Ntfy.yaml and Email.yaml, and General.yaml last, each through the safe writers
     //     (ConfigFileReplace.Replace, or Create for a new file) and read back; a file whose text is unchanged is not written;
     //  7. every written file is read again through the bounded loader and the validation, with the values it must hold, each
     //     secret file through SecretFile and its protection, the receiver's search files still there, the web UI's files untouched;
@@ -231,7 +231,7 @@ namespace CampertronLibrary.function.Transfer.Apply
             // ---- the writes ----
 
             // An imported secret's new file: a temporary file created owner-only with the secret, verified, then moved into place
-            // only if the name is free (create-only: never Email.password, Ntfy.token, Pushover.token, Pushover.user, an earlier transaction's file or a user's
+            // only if the name is free (create-only: never Email.password, Ntfy.token, Pushover.token, Pushover.user, OpenClaw.token, Webhook.token, an earlier transaction's file or a user's
             // file), and verified again: owner-only, the secret's bytes
             private void CreateSecret(TransferSecretWrite Secret)
             {
@@ -356,6 +356,8 @@ namespace CampertronLibrary.function.Transfer.Apply
                         ConfigFileKind.Email => Yaml.LoadSettingsText<EmailConfig>(Text),
                         ConfigFileKind.Ntfy => Yaml.LoadSettingsText<NtfyConfig>(Text),
                         ConfigFileKind.Pushover => Yaml.LoadSettingsText<PushoverConfig>(Text),
+                        ConfigFileKind.OpenClaw => Yaml.LoadSettingsText<OpenClawConfig>(Text),
+                        ConfigFileKind.Webhook => Yaml.LoadSettingsText<WebhookConfig>(Text),
                         _ => Yaml.LoadSettingsText<CampertronConfig>(Text)
                     };
                 }
@@ -365,7 +367,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                 }
             }
 
-            // what the build refused in a file's validation (an error, but ntfy's missing topic, which stays incomplete)
+            // what the build refused in a file's validation (an error, but what stays incomplete)
             private bool Blocking(TransferWrite Write, string Text)
             {
                 List<ConfigDiagnostic> Found = Write.Kind switch
@@ -374,9 +376,11 @@ namespace CampertronLibrary.function.Transfer.Apply
                     ConfigFileKind.Email => ConfigValidation.ValidateEmail(Text, Plan.ResultOutput == OutputType.Email, Write.Name),
                     ConfigFileKind.Ntfy => ConfigValidation.ValidateNtfy(Text, Plan.ResultOutput == OutputType.Ntfy, Write.Name),
                     ConfigFileKind.Pushover => ConfigValidation.ValidatePushover(Text, Write.Name),
+                    ConfigFileKind.OpenClaw => ConfigValidation.ValidateOpenClaw(Text, Write.Name),
+                    ConfigFileKind.Webhook => ConfigValidation.ValidateWebhook(Text, Write.Name),
                     _ => ConfigValidation.ValidateSearch(Text, Write.Name, DateTime.Now, Plan.ResultOutput)
                 };
-                return Found.Any(D => D.Severity == ConfigSeverity.Error && !(Write.Kind == ConfigFileKind.Ntfy && D.Code == ConfigCode.NtfyTopicMissing));
+                return Found.Any(D => D.Severity == ConfigSeverity.Error && !TransferImport.StaysIncomplete(Write.Kind, D.Code));
             }
 
             // ---- the rollback ----
@@ -506,12 +510,12 @@ namespace CampertronLibrary.function.Transfer.Apply
                 return !TransferProtection.Exists(Secret.FullPath);
             }
 
-            // whether Email.yaml's smtpPasswordFile, Ntfy.yaml's tokenFile or one of Pushover.yaml's two names the file now; true
-            // when it can't be told. A search under Pushover's name names none
+            // whether a settings file names the file now (Email.yaml's smtpPasswordFile, Pushover.yaml's two, every other provider's
+            // tokenFile); true when it can't be told. A search under a later provider's name names none
             private bool IsNamed(string FullPath)
             {
                 StringComparison Names = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-                foreach (string File_ in new[] { ConfigFiles.EmailFileName, ConfigFiles.NtfyFileName, ConfigFiles.PushoverFileName })
+                foreach (string File_ in TransferFormat.SettingsKinds.Where(Kind => Kind != TransferEntryKind.General).Select(Kind => TransferFormat.FixedName(Kind)!))
                 {
                     string Settings = Path.Join(Plan.ConfigPath, File_);
                     if (!TransferProtection.Exists(Settings))
@@ -522,7 +526,7 @@ namespace CampertronLibrary.function.Transfer.Apply
                     try
                     {
                         string Text = ConfigFileReplace.Read(Settings).Text;
-                        if (File_ == ConfigFiles.PushoverFileName && ConfigFiles.IsSearchText(Text, File_))
+                        if (ConfigFiles.LaterProvider(File_) != null && ConfigFiles.IsSearchText(Text, File_))
                         {
                             continue;
                         }

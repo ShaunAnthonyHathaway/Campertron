@@ -117,7 +117,7 @@ namespace CampertronUnitTests.function.Base
         public void WhatTheRulesSayOfFormat2_IsTheCodes()
         {
             string Rules = Section55();
-            Assert.That((TransferFormat.Version, TransferFormat.NotificationsVersion, TransferFormat.NewestVersion, TransferFormat.NotificationsVersionNeeds), Is.EqualTo((1, 2, 2, "0.7.1")));
+            Assert.That((TransferFormat.Version, TransferFormat.NotificationsVersion, TransferFormat.Needs(2)), Is.EqualTo((1, 2, "0.7.1")));
             string[] New = TransferFormat.Kinds.Where(K => TransferFormat.VersionOf(K.Kind) == TransferFormat.NotificationsVersion).Select(K => K.Text).ToArray();
             Assert.That(New, Is.EqualTo(new[] { "pushover", "secret-pushover-token", "secret-pushover-user" }));
             foreach (string Kind in New)
@@ -127,7 +127,7 @@ namespace CampertronUnitTests.function.Base
             }
             foreach (string Sentence in new[]
             {
-                TransferFlowWording.NeedsNewer(new[] { "Pushover's settings" }), TransferWording.Package(TransferProblem.SearchNamedPushover).Message,
+                TransferFlowWording.NeedsNewer(2, new[] { "Pushover's settings" }), TransferWording.Package(TransferProblem.SearchNamedPushover).Message,
                 TransferImportWording.ProviderTurned("Pushover.yaml", "Pushover", true, true)
             })
             {

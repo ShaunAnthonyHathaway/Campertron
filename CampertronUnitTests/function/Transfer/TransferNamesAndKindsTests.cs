@@ -140,12 +140,14 @@ namespace CampertronUnitTests.function.Transfer
         }
 
         [Test]
-        public void TheAllowList_IsExactlyTheDesignsSevenKinds_AndFormatTwosThreeMore()
+        public void TheAllowList_IsExactlyTheDesignsSevenKinds_FormatTwosThree_AndFormatThreesFive()
         {
             Assert.That(TransferFormat.Kinds.Where(K => TransferFormat.VersionOf(K.Kind) == 1).Select(K => K.Text), Is.EqualTo(new[] { "general", "email", "ntfy", "search", "secret-smtp-password", "secret-ntfy-token", "secret-ntfy-topic" }));
             Assert.That(TransferFormat.Kinds.Where(K => TransferFormat.VersionOf(K.Kind) == 2).Select(K => K.Text), Is.EqualTo(new[] { "pushover", "secret-pushover-token", "secret-pushover-user" }));
-            Assert.That(Enum.GetValues<TransferEntryKind>(), Has.Length.EqualTo(10));
-            Assert.That(TransferFormat.Kinds.Where(K => TransferFormat.IsSecret(K.Kind)).Select(K => TransferFormat.FixedName(K.Kind)), Is.EqualTo(new[] { "smtpPassword", "ntfyToken", "ntfyTopic", "pushoverToken", "pushoverUser" }));
+            Assert.That(TransferFormat.Kinds.Where(K => TransferFormat.VersionOf(K.Kind) == 3).Select(K => K.Text), Is.EqualTo(new[] { "openclaw", "webhook", "secret-openclaw-token", "secret-webhook-url", "secret-webhook-token" }));
+            Assert.That(TransferFormat.Kinds.Select(K => K.Kind), Is.EquivalentTo(Enum.GetValues<TransferEntryKind>()));
+            Assert.That(Enum.GetValues<TransferEntryKind>(), Has.Length.EqualTo(15));
+            Assert.That(TransferFormat.Kinds.Where(K => TransferFormat.IsSecret(K.Kind)).Select(K => TransferFormat.FixedName(K.Kind)), Is.EqualTo(new[] { "smtpPassword", "ntfyToken", "ntfyTopic", "pushoverToken", "pushoverUser", "openClawToken", "webhookUrl", "webhookToken" }));
         }
     }
 }

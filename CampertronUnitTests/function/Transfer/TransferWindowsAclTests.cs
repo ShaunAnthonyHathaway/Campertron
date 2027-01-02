@@ -45,6 +45,15 @@ namespace CampertronUnitTests.function.Transfer
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        private static FileSecurity OnlyTheUser()
+        {
+            var Security = new FileSecurity();
+            Security.SetAccessRuleProtection(true, false);
+            Security.AddAccessRule(new FileSystemAccessRule(User(), FileSystemRights.FullControl, AccessControlType.Allow));
+            return Security;
+        }
+
         [Test]
         public void ANewSecretFile_HasOneProtectedEntry_ForTheCurrentUser_WhoOwnsIt()
         {
@@ -54,10 +63,10 @@ namespace CampertronUnitTests.function.Transfer
             }
             Receiver();
             //since v0.7.1's readiness corrections: Pushover's two credentials too (format 2, D205), written by the same owner-only
-            //creation as the others (TransferProtection.CreateOwnerOnlyFile)
-            Import(ImportPackage(General(PackageGeneral), Email(PackageEmail), Ntfy(PackageNtfy), Pushover(PackagePushover), Search("Here.yaml", PackageSearch),
-                SmtpSecret(), TokenSecret(), TopicSecret(), PushoverTokenSecret(), PushoverUserSecret()));
-            foreach (string Prefix in new[] { "Email.password.", "Ntfy.token.", "Pushover.token.", "Pushover.user." })
+            //creation as the others (TransferProtection.CreateOwnerOnlyFile); since v0.7.2's PR 6 OpenClaw's and the webhook's tokens
+            Import(ImportPackage(General(PackageGeneral), Email(PackageEmail), Ntfy(PackageNtfy), Pushover(PackagePushover), OpenClaw(), Webhook(), Search("Here.yaml", PackageSearch),
+                SmtpSecret(), TokenSecret(), TopicSecret(), PushoverTokenSecret(), PushoverUserSecret(), OpenClawTokenSecret(), WebhookTokenSecret()));
+            foreach (string Prefix in new[] { "Email.password.", "Ntfy.token.", "Pushover.token.", "Pushover.user.", "OpenClaw.token.", "Webhook.token." })
             {
                 string File_ = In(SecretFileOf(Prefix)!);
                 AssertOneProtectedEntryForTheUser(new FileInfo(File_).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner), Prefix, false);
@@ -152,6 +161,9 @@ namespace CampertronUnitTests.function.Transfer
             }
             new DirectoryInfo(Folder).SetAccessControl(Security);
             Assert.That(PreviewOf(ImportPackage(Ntfy(PackageNtfy), TopicSecret())).Secrets.Single().Decision, Is.EqualTo(TransferImportSecretDecision.Imported), "a new Ntfy.yaml");
+            // the webhook's address follows the same rule in Webhook.yaml (v0.7.2's PR 6)
+            TransferImportSecretDecision Address() => PreviewOf(ImportPackage(Webhook(), WebhookUrlSecret())).Secrets.Single().Decision;
+            Assert.That(Address(), Is.EqualTo(TransferImportSecretDecision.Imported), "a new Webhook.yaml");
             Write("Ntfy.yaml", ReceiverNtfy);
             Assert.That(PreviewOf(ImportPackage(Ntfy(PackageNtfy), TopicSecret())).Secrets.Single().Decision, Is.EqualTo(TransferImportSecretDecision.Imported), "an existing one that inherits them");
             // Users may read what the folder holds: the topic is refused, alone
@@ -165,6 +177,12 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(Preview.CanApply, Is.True, "the rest can be imported");
             File.Delete(In("Ntfy.yaml"));
             Assert.That(PreviewOf(ImportPackage(Ntfy(PackageNtfy), TopicSecret())).Secrets.Single().Decision, Is.EqualTo(TransferImportSecretDecision.RefusedReadableByOthers), "a new file would inherit Users too");
+            Assert.That(Address(), Is.EqualTo(TransferImportSecretDecision.RefusedReadableByOthers), "a new Webhook.yaml too");
+            Write("Webhook.yaml", "enabled: false\n");
+            Assert.That(Address(), Is.EqualTo(TransferImportSecretDecision.RefusedReadableByOthers), "and an existing one");
+            TransferPreview Since = PreviewOf(ImportPackage(Webhook(), WebhookTokenSecret()));
+            new FileInfo(In("Webhook.yaml")).SetAccessControl(OnlyTheUser());
+            Assert.That(Applied(Since).Applied, Is.False, "the rules are in the preview's revision: another look first");
         }
 
         [Test]

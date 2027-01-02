@@ -45,7 +45,7 @@ namespace CampertronUnitTests.function.Interactive
         {
             NotificationsSender();
             ReceiverFiles();
-            string Needs = F.NeedsNewer(new[] { "the Output Notifications", "email's own Enabled setting", "Pushover's settings" });
+            string Needs = F.NeedsNewer(2, new[] { "the Output Notifications", "email's own Enabled setting", "Pushover's settings" });
             var Out_ = new MenuTerminal(Script(IntoExport, new object[]
             {
                 P("SECRET the SMTP password: left out"), P("SECRET ntfy's topic: left out"), P("SECRET the Pushover application token: left out"), P("SECRET the Pushover user key: left out"),
@@ -100,7 +100,7 @@ namespace CampertronUnitTests.function.Interactive
             Dictionary<string, string> Before = Snapshot(Sender);
             var Terminal = new MenuTerminal(Script(IntoExport, new object[] { P("General.yaml: included"), P("Email.yaml: included"), P(Continue), L(Package_), Yes }, OutToExit));
             Assert.That(Run(Terminal, Sender), Is.Zero);
-            AssertInOrder(Terminal, new[] { F.PlainPackage, F.NeedsNewer(new[] { "Pushover's settings" }), "Info: " + F.Exported(3, false, 0, 2) });
+            AssertInOrder(Terminal, new[] { F.PlainPackage, F.NeedsNewer(2, new[] { "Pushover's settings" }), "Info: " + F.Exported(3, false, 0, 2) });
             TransferPackage Read = ReadBack(Package_);
             Assert.That((Read.FormatVersion, Read.Entries.Single(E => E.Name == "Pushover.yaml").Text), Is.EqualTo((2, "# to the phone\nenabled: true\n")));
             Assert.That(Snapshot(Sender), Is.EqualTo(Before));

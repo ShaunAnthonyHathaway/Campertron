@@ -15,7 +15,7 @@ namespace CampertronWebTests
         internal const string PushoverToken = "CANARYpushovertokenweb7d204e18";
         internal const string PushoverUser = "CANARYpushoveruserweb8e3154c26";
         internal const string PushoverText = "enabled: true\nappToken: " + PushoverToken + "\nuserKey: " + PushoverUser + "\n";
-        internal static readonly string NeedsPushover = TransferFlowWording.NeedsNewer(new[] { "Pushover's settings" });
+        internal static readonly string NeedsPushover = TransferFlowWording.NeedsNewer(2, new[] { "Pushover's settings" });
         private Func<string, string?> OriginalPushoverEnvironment = null!;
 
         [SetUp]

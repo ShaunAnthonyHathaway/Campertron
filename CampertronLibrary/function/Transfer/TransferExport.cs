@@ -3,7 +3,7 @@ using YamlDotNet.Core;
 
 namespace CampertronLibrary.function.Transfer
 {
-    // An export's choices (v0.4.0-settings-transfer.md §Allow-list, §Secret opt-in): any of the four settings files, any of
+    // An export's choices (v0.4.0-settings-transfer.md §Allow-list, §Secret opt-in): any of the settings files of TransferFormat.SettingsKinds, any of
     // the search files the folder lists, and each secret only by its own choice, all left out by default. No choice selects
     // the secrets together.
     internal sealed class TransferExportSelection
@@ -12,12 +12,17 @@ namespace CampertronLibrary.function.Transfer
         internal bool Email { get; init; }
         internal bool Ntfy { get; init; }
         internal bool Pushover { get; init; }
+        internal bool OpenClaw { get; init; }
+        internal bool Webhook { get; init; }
         internal IReadOnlyList<string> Searches { get; init; } = Array.Empty<string>();
         internal bool SmtpPassword { get; init; }
         internal bool NtfyToken { get; init; }
         internal bool NtfyTopic { get; init; }
         internal bool PushoverToken { get; init; }
         internal bool PushoverUser { get; init; }
+        internal bool OpenClawToken { get; init; }
+        internal bool WebhookUrl { get; init; }
+        internal bool WebhookToken { get; init; }
 
         internal bool Chose(TransferSecretKind Secret) => Secret switch
         {
@@ -25,6 +30,9 @@ namespace CampertronLibrary.function.Transfer
             TransferSecretKind.NtfyToken => NtfyToken,
             TransferSecretKind.PushoverToken => PushoverToken,
             TransferSecretKind.PushoverUser => PushoverUser,
+            TransferSecretKind.OpenClawToken => OpenClawToken,
+            TransferSecretKind.WebhookUrl => WebhookUrl,
+            TransferSecretKind.WebhookToken => WebhookToken,
             _ => NtfyTopic
         };
 
@@ -34,6 +42,8 @@ namespace CampertronLibrary.function.Transfer
             TransferEntryKind.Email => Email,
             TransferEntryKind.Ntfy => Ntfy,
             TransferEntryKind.Pushover => Pushover,
+            TransferEntryKind.OpenClaw => OpenClaw,
+            TransferEntryKind.Webhook => Webhook,
             _ => false
         };
 
@@ -43,46 +53,38 @@ namespace CampertronLibrary.function.Transfer
     // What a settings folder offers for an export, judged without reading a secret: the settings files that exist, the
     // search files the folder lists (those whose name the name rules refuse apart, named), and for each secret whether it
     // can be chosen or the note that says why not. A secret file is judged here by its metadata only (SecretFileCheck, D75);
-    // an environment variable only by whether it is set, yes or no (D82), never by its value. What of a file needs format 2
-    // is said per file (Newer), so that an interface says it before the export.
+    // an environment variable only by whether it is set, yes or no (D82), never by its value. What of a file needs a format
+    // newer than format 1 is said per file (Newer), so that an interface says it before the export.
     internal sealed class TransferExportOffer
     {
-        internal TransferExportOffer(bool General, bool Email, bool Ntfy, bool Pushover, IReadOnlyList<string> Searches, IReadOnlyList<string> SearchesNotOffered,
-            IReadOnlyDictionary<TransferSecretKind, TransferFailure?> Notes, IReadOnlyDictionary<TransferEntryKind, string> Newer)
+        internal TransferExportOffer(IReadOnlyCollection<TransferEntryKind> Files, IReadOnlyList<string> Searches, IReadOnlyList<string> SearchesNotOffered,
+            IReadOnlyDictionary<TransferSecretKind, TransferFailure?> Notes, IReadOnlyDictionary<TransferEntryKind, (int Format, string Words)> Newer)
         {
-            this.General = General;
-            this.Email = Email;
-            this.Ntfy = Ntfy;
-            this.Pushover = Pushover;
+            this.Files = Files;
             this.Searches = Searches;
             this.SearchesNotOffered = SearchesNotOffered;
             this.Notes = Notes;
             this.Newer = Newer;
         }
-        internal bool General { get; }
-        internal bool Email { get; }
-        internal bool Ntfy { get; }
-        // Pushover's settings; a search under that name (ConfigFiles.KindOf) is none, and is not offered as a search either
-        internal bool Pushover { get; }
+        // the settings files the folder has; a search under a later provider's name (ConfigFiles.KindOf) is none, and is not
+        // offered as a search either
+        private IReadOnlyCollection<TransferEntryKind> Files { get; }
         internal IReadOnlyList<string> Searches { get; }
         // the listed search files a name rule refuses (a file made by hand): not offered, and said by name
         internal IReadOnlyList<string> SearchesNotOffered { get; }
         private IReadOnlyDictionary<TransferSecretKind, TransferFailure?> Notes { get; }
         // the settings files that hold something format 1 does not carry, and what (TransferFormat.NotInFormatOne)
-        private IReadOnlyDictionary<TransferEntryKind, string> Newer { get; }
+        private IReadOnlyDictionary<TransferEntryKind, (int Format, string Words)> Newer { get; }
 
-        // what of a selection needs format 2, in words, in the package's order; none: the package is format 1
-        internal IReadOnlyList<string> NeedsNewer(TransferExportSelection Selection) =>
-            Newer.Where(N => Selection.ChoseFile(N.Key)).OrderBy(N => (int)N.Key).Select(N => N.Value).ToList();
-
-        internal bool Has(TransferEntryKind Kind) => Kind switch
+        // the format a selection needs and what of it needs that format, in words, in the package's order; none: format 1
+        internal (int Format, IReadOnlyList<string> Words) NeedsNewer(TransferExportSelection Selection)
         {
-            TransferEntryKind.General => General,
-            TransferEntryKind.Email => Email,
-            TransferEntryKind.Ntfy => Ntfy,
-            TransferEntryKind.Pushover => Pushover,
-            _ => false
-        };
+            List<KeyValuePair<TransferEntryKind, (int Format, string Words)>> Chosen = Newer.Where(N => Selection.ChoseFile(N.Key)).OrderBy(N => (int)N.Key).ToList();
+            int Format = Chosen.Select(N => N.Value.Format).DefaultIfEmpty(TransferFormat.Version).Max();
+            return (Format, Chosen.Where(N => N.Value.Format == Format).Select(N => N.Value.Words).ToList());
+        }
+
+        internal bool Has(TransferEntryKind Kind) => Files.Contains(Kind);
 
         // null when the secret can be chosen with this selection, else why its choice is disabled: its file is not part of
         // the export, or the offer's own note (no value or source, only an environment variable, a file that can't be used)
@@ -115,23 +117,25 @@ namespace CampertronLibrary.function.Transfer
     // Export's content (D132; v0.4.0-settings-transfer.md §Allow-list, §Never-carried files and state, §Secret classification,
     // §Secret opt-in, §Environment-variable handling, §Text-preserving YAML edits, §Validation), from a settings folder its
     // caller names: phase 16a has no caller but its tests, so nothing here finds or uses a real settings folder by itself.
-    //  - Only the allow-list is ever read: General.yaml, Email.yaml, Ntfy.yaml, since v0.7.1 Pushover.yaml (only where it
-    //    holds Pushover's settings, ConfigFiles.KindOf) and the chosen search files the folder lists
+    //  - Only the allow-list is ever read: General.yaml, Email.yaml, Ntfy.yaml, since v0.7.1 Pushover.yaml and
+    //    since v0.7.2 OpenClaw.yaml and Webhook.yaml (each only where it holds that provider's settings, ConfigFiles.KindOf)
+    //    and the chosen search files the folder lists
     //    (ConfigFiles.SortedSearchFileNames, by names SearchFileName.Check accepts); never Web.yaml, Web.password, Web.keys,
     //    preferences.json, Camp.History, the campground data, a backup, a temporary file or any other file.
     //  - The keys that belong to one computer are removed from a copy of each settings text by the YAML document editor's
     //    text-range edits (YamlDocument.Edit, RemoveProperty), never by serializing a model: lastRidbDataRefresh;
-    //    smtpPassword and smtpPasswordFile; topic and tokenFile; appToken, appTokenFile, userKey and userKeyFile. The edited text must load as the file's settings without
+    //    smtpPassword and smtpPasswordFile; topic and tokenFile; appToken, appTokenFile, userKey and userKeyFile; token and tokenFile; url.
+    //    The edited text must load as the file's settings without
     //    them (the editor checks it), and must hold the removed password or topic nowhere else, as a secret-free backup
     //    (D111, D112). Search files travel unchanged. A file the loader refuses, one over 64 KiB, or one the editor can't
     //    edit, is not exported and is named.
     //  - A secret is read only when it was chosen, once, when the export is made: a password or token file through SecretFile
-    //    (the one reader), the plain-text password, topic or credential from the file's settings. A secret whose source is an
+    //    (the one reader), the plain-text password, topic, credential, token or address from the file's settings. A secret whose source is an
     //    environment variable is never offered and its value never read. A secret that is no usable secret by SecretFile's
     //    rules stops the export.
     //  - A package with a chosen secret is the encrypted envelope (the passphrase required); one without is the plain one.
-    //  - The package is format 1 unless a chosen file needs format 2 (TransferFormat.VersionFor); nothing is ever left out to
-    //    stay with format 1, and the offer says beforehand what needs it.
+    //  - The package's format is the oldest that carries every chosen file (TransferFormat.VersionFor); nothing is ever left out
+    //    to stay with an older one, and the offer says beforehand what needs a newer one.
     // Nothing is written: the bytes go to the caller.
     internal static class TransferExport
     {
@@ -141,13 +145,19 @@ namespace CampertronLibrary.function.Transfer
         internal static readonly IReadOnlyList<string> NtfyKeysLeftOut = new[] { "topic", Base.NtfyToken.FileKey };
         internal static readonly IReadOnlyList<string> PushoverSecretKeys = PushoverCredentials.All.Select(PushoverCredentials.Key).ToList();
         internal static readonly IReadOnlyList<string> PushoverKeysLeftOut = PushoverCredentials.All.SelectMany(C => new[] { PushoverCredentials.Key(C), PushoverCredentials.FileKey(C) }).ToList();
+        internal const string WebhookUrlKey = "url";
+        internal static readonly IReadOnlyList<string> OpenClawSecretKeys = new[] { BearerTokens.Key };
+        internal static readonly IReadOnlyList<string> OpenClawKeysLeftOut = new[] { BearerTokens.Key, BearerTokens.FileKey };
+        internal static readonly IReadOnlyList<string> WebhookSecretKeys = new[] { WebhookUrlKey, BearerTokens.Key };
+        internal static readonly IReadOnlyList<string> WebhookKeysLeftOut = new[] { WebhookUrlKey, BearerTokens.Key, BearerTokens.FileKey };
+        // a part of the webhook's address this long is looked for by itself too: a shorter one is a word like another
+        private const int MinAddressPart = 8;
 
         internal static TransferExportOffer Offer(string ConfigFolder)
         {
-            bool General = File.Exists(Path.Join(ConfigFolder, ConfigFiles.GeneralFileName));
-            bool Email = File.Exists(Path.Join(ConfigFolder, ConfigFiles.EmailFileName));
-            bool Ntfy = File.Exists(Path.Join(ConfigFolder, ConfigFiles.NtfyFileName));
-            bool Pushover = File.Exists(Path.Join(ConfigFolder, ConfigFiles.PushoverFileName)) && !ConfigFiles.NameIsTaken(ConfigFolder, ConfigFiles.PushoverFileName);
+            List<TransferEntryKind> Files = TransferFormat.SettingsKinds.Where(Kind => File.Exists(Path.Join(ConfigFolder, TransferFormat.FixedName(Kind)!))
+                && !ConfigFiles.NameIsTaken(ConfigFolder, TransferFormat.FixedName(Kind)!)).ToList();
+            T? Model<T>(TransferEntryKind Kind) where T : class => Files.Contains(Kind) ? TryLoad<T>(Path.Join(ConfigFolder, TransferFormat.FixedName(Kind)!)) : null;
             List<string> Listed = Directory.Exists(ConfigFolder) ? ConfigFiles.SortedSearchFileNames(ConfigFolder) : new List<string>();
             var Offered = new List<string>();
             var NotOffered = new List<string>();
@@ -155,18 +165,10 @@ namespace CampertronLibrary.function.Transfer
             {
                 (IsSearchName(Name) ? Offered : NotOffered).Add(Name);
             }
-            // OpenClaw's and the webhook's settings (v0.7.2), which no format carries until its PR 6: said beside the files it can't offer,
-            // never left out without a word. A search of that name is listed above already
-            foreach (string Name in new[] { ConfigFiles.OpenClawFileName, ConfigFiles.WebhookFileName })
-            {
-                if (File.Exists(Path.Join(ConfigFolder, Name)) && !Listed.Contains(Name, StringComparer.OrdinalIgnoreCase))
-                {
-                    NotOffered.Add(Name);
-                }
-            }
-            EmailConfig? EmailModel = Email ? TryLoad<EmailConfig>(Path.Join(ConfigFolder, ConfigFiles.EmailFileName)) : null;
-            NtfyConfig? NtfyModel = Ntfy ? TryLoad<NtfyConfig>(Path.Join(ConfigFolder, ConfigFiles.NtfyFileName)) : null;
-            PushoverConfig? PushoverModel = Pushover ? TryLoad<PushoverConfig>(Path.Join(ConfigFolder, ConfigFiles.PushoverFileName)) : null;
+            EmailConfig? EmailModel = Model<EmailConfig>(TransferEntryKind.Email);
+            NtfyConfig? NtfyModel = Model<NtfyConfig>(TransferEntryKind.Ntfy);
+            PushoverConfig? PushoverModel = Model<PushoverConfig>(TransferEntryKind.Pushover);
+            WebhookConfig? WebhookModel = Model<WebhookConfig>(TransferEntryKind.Webhook);
             var Notes = new Dictionary<TransferSecretKind, TransferFailure?>
             {
                 [TransferSecretKind.SmtpPassword] = EmailModel == null ? Note(TransferProblem.ExportSecretWithoutFile, TransferSecretKind.SmtpPassword) : PasswordNote(EmailModel),
@@ -174,25 +176,30 @@ namespace CampertronLibrary.function.Transfer
                 [TransferSecretKind.NtfyTopic] = NtfyModel == null ? Note(TransferProblem.ExportSecretWithoutFile, TransferSecretKind.NtfyTopic)
                     : string.IsNullOrEmpty(NtfyModel.Topic) ? Note(TransferProblem.ExportSecretNotConfigured, TransferSecretKind.NtfyTopic) : null,
                 [TransferSecretKind.PushoverToken] = CredentialNote(PushoverModel, TransferSecretKind.PushoverToken),
-                [TransferSecretKind.PushoverUser] = CredentialNote(PushoverModel, TransferSecretKind.PushoverUser)
+                [TransferSecretKind.PushoverUser] = CredentialNote(PushoverModel, TransferSecretKind.PushoverUser),
+                [TransferSecretKind.OpenClawToken] = BearerNote(Model<OpenClawConfig>(TransferEntryKind.OpenClaw), TransferSecretKind.OpenClawToken),
+                [TransferSecretKind.WebhookUrl] = AddressNote(WebhookModel),
+                [TransferSecretKind.WebhookToken] = BearerNote(WebhookModel, TransferSecretKind.WebhookToken)
             };
-            var Newer = new Dictionary<TransferEntryKind, string>();
-            foreach ((TransferEntryKind Kind, bool Has) in new[] { (TransferEntryKind.General, General), (TransferEntryKind.Email, Email), (TransferEntryKind.Pushover, Pushover) })
+            var Newer = new Dictionary<TransferEntryKind, (int, string)>();
+            foreach (TransferEntryKind Kind in Files)
             {
-                if (Has && NeedsNewer(ConfigFolder, Kind) is string Why)
+                if (NeedsNewer(ConfigFolder, Kind) is (int, string) Why)
                 {
                     Newer[Kind] = Why;
                 }
             }
-            return new TransferExportOffer(General, Email, Ntfy, Pushover, Offered, NotOffered, Notes, Newer);
+            return new TransferExportOffer(Files, Offered, NotOffered, Notes, Newer);
         }
 
-        // what of a settings file format 1 does not carry; nothing of a file that can't be read, which the export itself says
-        private static string? NeedsNewer(string ConfigFolder, TransferEntryKind Kind)
+        // what of a settings file format 1 does not carry, and the format that does; nothing of a file that can't be read, which
+        // the export itself says
+        private static (int Format, string Words)? NeedsNewer(string ConfigFolder, TransferEntryKind Kind)
         {
             try
             {
-                return TransferFormat.NotInFormatOne(Kind, ConfigFileReplace.Read(Path.Join(ConfigFolder, TransferFormat.FixedName(Kind)!)).Text);
+                string Text = ConfigFileReplace.Read(Path.Join(ConfigFolder, TransferFormat.FixedName(Kind)!)).Text;
+                return TransferFormat.NotInFormatOne(Kind, Text) is string Words ? (TransferFormat.VersionFor(Kind, Text), Words) : null;
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
             {
@@ -239,6 +246,28 @@ namespace CampertronLibrary.function.Transfer
             };
         }
 
+        // a bearer token's note by its precedence (BearerTokens.SelectedSource: its file, then its variable, then the plain text,
+        // which must be one a header can carry)
+        private static TransferFailure? BearerNote(BearerTokenConfig? Provider, TransferSecretKind Secret) => Provider == null
+            ? Note(TransferProblem.ExportSecretWithoutFile, Secret)
+            : BearerTokens.SelectedSource(Provider) switch
+            {
+                BearerTokenSource.File => SecretFileCheck.Locate(Provider.TokenFile, out _) is SecretFileProblem Problem
+                    ? Note(TransferProblem.ExportSecretFileUnusable, Secret, TransferWording.SecretFileReason(Problem)) : null,
+                BearerTokenSource.Environment => Note(TransferProblem.ExportSecretFromEnvironment, Secret),
+                _ => PlainTokenNote(Provider, Secret)
+            };
+
+        private static TransferFailure? PlainTokenNote(BearerTokenConfig Provider, TransferSecretKind Secret) =>
+            string.IsNullOrEmpty(Provider.Token) ? Note(TransferProblem.ExportSecretNotConfigured, Secret)
+                : BearerTokens.IsValid(Provider.Token) ? null : Note(TransferProblem.ExportSecretUnusable, Secret, TransferWording.TokenCharactersReason);
+
+        // the webhook's address, which must be one a send could use
+        private static TransferFailure? AddressNote(WebhookConfig? Webhook) =>
+            Webhook == null ? Note(TransferProblem.ExportSecretWithoutFile, TransferSecretKind.WebhookUrl)
+                : string.IsNullOrEmpty(Webhook.Url) ? Note(TransferProblem.ExportSecretNotConfigured, TransferSecretKind.WebhookUrl)
+                : WebhookEndpoint.TryAddress(Webhook.Url, out _) ? null : Note(TransferProblem.ExportSecretUnusable, TransferSecretKind.WebhookUrl, TransferWording.AddressReason);
+
         private static TransferFailure Note(TransferProblem Problem, TransferSecretKind Secret, string? Reason = null) => TransferWording.ExportSecret(Problem, Secret, Reason);
 
         // The package of a selection: every choice checked against the folder as it is now, each chosen file read once, each
@@ -256,7 +285,7 @@ namespace CampertronLibrary.function.Transfer
             TransferExportOffer Offered = Offer(ConfigFolder);
             // the choices
             var Files = new List<(TransferEntryKind Kind, string Name)>();
-            foreach (TransferEntryKind Kind in new[] { TransferEntryKind.General, TransferEntryKind.Email, TransferEntryKind.Ntfy, TransferEntryKind.Pushover })
+            foreach (TransferEntryKind Kind in TransferFormat.SettingsKinds)
             {
                 if (Selection.ChoseFile(Kind))
                 {
@@ -316,12 +345,19 @@ namespace CampertronLibrary.function.Transfer
             EmailConfig? EmailModel = null;
             NtfyConfig? NtfyModel = null;
             PushoverConfig? PushoverModel = null;
+            OpenClawConfig? OpenClawModel = null;
+            WebhookConfig? WebhookModel = null;
             foreach ((TransferEntryKind Kind, string Name) in Files)
             {
                 string? Text = ReadText(Path.Join(ConfigFolder, Name), Name, out TransferFailure? Failure);
                 if (Text == null)
                 {
                     return Failed(Failure!);
+                }
+                // a search that took a later provider's name since the offer is no setting of it, whatever it says
+                if (Kind is TransferEntryKind.Pushover or TransferEntryKind.OpenClaw or TransferEntryKind.Webhook && ConfigFiles.IsSearchText(Text, Name))
+                {
+                    return Failed(TransferWording.ExportFile(TransferProblem.ExportFileRefused, Name));
                 }
                 switch (Kind)
                 {
@@ -335,12 +371,18 @@ namespace CampertronLibrary.function.Transfer
                         Text = Filtered(Text, Name, NtfyKeysLeftOut, new[] { "topic" }, out NtfyModel, out Failure);
                         break;
                     case TransferEntryKind.Pushover:
-                        // a search that took the name since the offer is no Pushover setting, whatever it says
-                        if (ConfigFiles.IsSearchText(Text, Name))
-                        {
-                            return Failed(TransferWording.ExportFile(TransferProblem.ExportFileRefused, Name));
-                        }
                         Text = Filtered(Text, Name, PushoverKeysLeftOut, PushoverSecretKeys, out PushoverModel, out Failure);
+                        break;
+                    case TransferEntryKind.OpenClaw:
+                        Text = Filtered(Text, Name, OpenClawKeysLeftOut, OpenClawSecretKeys, out OpenClawModel, out Failure);
+                        break;
+                    case TransferEntryKind.Webhook:
+                        Text = Filtered(Text, Name, WebhookKeysLeftOut, WebhookSecretKeys, out WebhookModel, out Failure);
+                        // a part of its address is as good as the whole of it: the path and the query often hold the key
+                        if (Text != null && WebhookEndpoint.Secrets(WebhookModel!.Url).Any(Part => Part.Length >= MinAddressPart && Text.Contains(Part, StringComparison.Ordinal)))
+                        {
+                            return Failed(TransferWording.ExportFile(TransferProblem.ExportFileHoldsSecret, Name));
+                        }
                         break;
                     default:
                         if (Load<CampertronConfig>(Text) == null)
@@ -372,6 +414,15 @@ namespace CampertronLibrary.function.Transfer
                 else if (TransferFormat.CredentialOf(Secret) is PushoverCredential Credential)
                 {
                     Value = ReadCredential(PushoverModel!, Credential, Secret, out Failure);
+                }
+                else if (TransferFormat.BearerOf(Secret) is not null)
+                {
+                    Value = ReadBearer(Secret == TransferSecretKind.OpenClawToken ? OpenClawModel! : WebhookModel!, Secret, out Failure);
+                }
+                else if (Secret == TransferSecretKind.WebhookUrl)
+                {
+                    Failure = AddressNote(WebhookModel);
+                    Value = Failure == null ? WebhookModel!.Url : null;
                 }
                 else
                 {
@@ -462,7 +513,7 @@ namespace CampertronLibrary.function.Transfer
 
         // A settings text without the keys that belong to this computer: each present key removed by a text-range edit, the
         // result loaded and compared with the file's settings without those keys (YamlDocument.Edit), and the removed secrets'
-        // values (SecretKeys: the plain-text password, the topic, Pushover's two credentials) found nowhere else in it. Model is
+        // values (SecretKeys: the plain-text password, the topic, Pushover's two credentials, a token, the webhook's address) found nowhere else in it. Model is
         // the file's settings as read.
         private static string? Filtered<T>(string Text, string Name, IReadOnlyList<string> Keys, IReadOnlyList<string> SecretKeys, out T? Model, out TransferFailure? Failure) where T : class
         {
@@ -586,6 +637,26 @@ namespace CampertronLibrary.function.Transfer
                     Failure = string.IsNullOrEmpty(Plain) ? Note(TransferProblem.ExportSecretNotConfigured, Secret)
                         : PushoverCredentials.IsValid(Plain) ? null : Note(TransferProblem.ExportSecretUnusable, Secret);
                     return Failure == null ? Plain : null;
+            }
+        }
+
+        // a bearer token from the source its precedence selects (BearerTokens.Resolve's file through SecretFile, or the plain
+        // text); never the environment variable, and never another source than the selected one
+        private static string? ReadBearer(BearerTokenConfig Provider, TransferSecretKind Secret, out TransferFailure? Failure)
+        {
+            switch (BearerTokens.SelectedSource(Provider))
+            {
+                case BearerTokenSource.File:
+                    Failure = SecretFile.Read(Provider.TokenFile, out string? Read) is SecretFileProblem Problem
+                        ? Note(TransferProblem.ExportSecretFileUnusable, Secret, TransferWording.SecretFileReason(Problem))
+                        : BearerTokens.IsValid(Read) ? null : Note(TransferProblem.ExportSecretFileUnusable, Secret, TransferWording.TokenCharactersReason);
+                    return Failure == null ? Read : null;
+                case BearerTokenSource.Environment:
+                    Failure = Note(TransferProblem.ExportSecretFromEnvironment, Secret);
+                    return null;
+                default:
+                    Failure = PlainTokenNote(Provider, Secret);
+                    return Failure == null ? Provider.Token : null;
             }
         }
 

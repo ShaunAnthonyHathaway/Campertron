@@ -19,7 +19,7 @@ namespace CampertronGUITests
     {
         internal static readonly string[] Pushover = { "CANARYpushovertokendesktop5a1b", "CANARYpushoveruserdesktop93c7d" };
         private static readonly string PushoverText = "enabled: true\nappToken: " + Pushover[0] + "\nuserKey: " + Pushover[1] + "\n";
-        private static readonly string NeedsPushover = F.NeedsNewer(new[] { "Pushover's settings" });
+        private static readonly string NeedsPushover = F.NeedsNewer(2, new[] { "Pushover's settings" });
         private Func<string, string?> OriginalPushoverEnvironment = null!;
 
         [SetUp]

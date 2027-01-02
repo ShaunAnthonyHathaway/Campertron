@@ -88,6 +88,9 @@ namespace CampertronLibrary.function.Transfer
             TransferSecretKind.SmtpPassword => "the SMTP password",
             TransferSecretKind.NtfyToken => "ntfy's access token",
             TransferSecretKind.PushoverToken or TransferSecretKind.PushoverUser => PushoverCredentials.Words(TransferFormat.CredentialOf(Secret)!.Value),
+            TransferSecretKind.OpenClawToken => "OpenClaw's hook token",
+            TransferSecretKind.WebhookUrl => "the webhook's address",
+            TransferSecretKind.WebhookToken => "the webhook's token",
             _ => "ntfy's topic"
         };
 
@@ -95,15 +98,29 @@ namespace CampertronLibrary.function.Transfer
         internal static string Listed(IReadOnlyList<string> Words) => Notifications.Listed(Words);
 
         // all of them, as an export's and a send's explanations list them
-        internal const string EverySecret = "the SMTP password, ntfy's access token, ntfy's topic, and Pushover's application token and user key";
+        internal const string EverySecret = "the SMTP password, ntfy's access token, ntfy's topic, Pushover's application token and user key, OpenClaw's hook token, and the webhook's address and token";
 
         private static string Capitalized(string Words) => char.ToUpperInvariant(Words[0]) + Words.Substring(1);
 
         // the settings file a secret belongs to
         internal static string FileOf(TransferSecretKind Secret) => TransferFormat.FixedName(TransferFormat.OwnerOf(Secret))!;
 
-        // the environment variable a secret can come from instead (ntfy's topic has none)
+        // the provider whose settings a name belongs to since a later version, whose files a search could have; null for any other
+        internal static string? LaterProvider(string FileName) => ConfigFiles.LaterProvider(FileName);
+
+        // what of a settings file is secret, in words, for the sentences that name the file
+        private static string SecretsOf(string Name, string Default) => Name switch
+        {
+            ConfigFiles.OpenClawFileName => "token",
+            ConfigFiles.WebhookFileName => "address or token",
+            _ => Default
+        };
+        internal static string SecretsInExport(string Name) => SecretsOf(Name, Name == ConfigFiles.PushoverFileName ? "application token or user key" : "password or topic");
+        internal static string SecretsInBackup(string Name) => SecretsOf(Name, Name == ConfigFiles.PushoverFileName ? "credentials" : "password or topic");
+
+        // the environment variable a secret can come from instead (ntfy's topic and the webhook's address have none)
         internal static string VariableOf(TransferSecretKind Secret) => Secret == TransferSecretKind.SmtpPassword ? SmtpPassword.EnvironmentVariable
+            : TransferFormat.BearerOf(Secret) is BearerTokenNames Bearer ? Bearer.Variable
             : TransferFormat.CredentialOf(Secret) is PushoverCredential Credential ? PushoverCredentials.Variable(Credential) : NtfyToken.EnvironmentVariable;
 
         internal static TransferFailure Package(TransferProblem Problem) => new TransferFailure(Problem, Problem switch
@@ -159,7 +176,7 @@ namespace CampertronLibrary.function.Transfer
             TransferProblem.ExportFileUnreadable => $"{Name} can't be read, so it can't be exported.",
             TransferProblem.ExportFileRefused => $"{Name} has settings Campertron can't read, so it can't be exported.",
             TransferProblem.ExportFileNotEditable => $"Campertron can't leave this computer's own settings out of {Name} without changing the rest of it, so it can't be exported.",
-            TransferProblem.ExportFileHoldsSecret => $"{Name} holds its {(Name == ConfigFiles.PushoverFileName ? "application token or user key" : "password or topic")} outside that setting too (for example in a comment), so it can't be exported.",
+            TransferProblem.ExportFileHoldsSecret => $"{Name} holds its {SecretsInExport(Name)} outside that setting too (for example in a comment), so it can't be exported.",
             TransferProblem.DuplicateName => $"{Name} is chosen more than once (or with a name that differs only in upper and lower case).",
             _ => throw new ArgumentException("Not an export file's problem.", nameof(Problem))
         }, Name);
@@ -174,11 +191,15 @@ namespace CampertronLibrary.function.Transfer
                 TransferSecretKind.NtfyToken => "There is no ntfy access token file to export.",
                 TransferSecretKind.PushoverToken => "There is no Pushover application token in Pushover.yaml or in a file to export.",
                 TransferSecretKind.PushoverUser => "There is no Pushover user key in Pushover.yaml or in a file to export.",
+                TransferSecretKind.OpenClawToken => "There is no OpenClaw hook token in OpenClaw.yaml or in a file to export.",
+                TransferSecretKind.WebhookUrl => "There is no webhook address in Webhook.yaml to export.",
+                TransferSecretKind.WebhookToken => "There is no webhook token in Webhook.yaml or in a file to export.",
                 _ => "There is no ntfy topic in Ntfy.yaml to export."
             },
             TransferProblem.ExportSecretFromEnvironment => $"{Capitalized(SecretWords(Secret))} comes only from the environment variable {VariableOf(Secret)}, which Campertron never exports; set it on the other computer too.",
             TransferProblem.ExportSecretFileUnusable => $"{Capitalized(SecretWords(Secret))} can't be exported: the file that holds it can't be used ({Reason ?? "it can't be read"}).",
             TransferProblem.ExportSecretUnusable when TransferFormat.CredentialOf(Secret) != null => $"{Capitalized(SecretWords(Secret))} can't be exported: it is not {CredentialForm}.",
+            TransferProblem.ExportSecretUnusable when Reason != null => $"{Capitalized(SecretWords(Secret))} can't be exported: {Reason}.",
             TransferProblem.ExportSecretUnusable => $"{Capitalized(SecretWords(Secret))} can't be exported: a secret is 1 to {Limit(TransferFormat.MaxSecretBytes)} bytes of text on one line.",
             _ => throw new ArgumentException("Not an export secret's problem.", nameof(Problem))
         }, null, Secret);
@@ -209,8 +230,10 @@ namespace CampertronLibrary.function.Transfer
             _ => "it holds more than one line"
         };
 
-        // ntfy's token file holds characters an HTTP header can't carry (NtfyToken.IsValidToken)
+        // a token holds characters an HTTP header can't carry (NtfyToken.IsValidToken, BearerTokens.IsValid)
         internal const string TokenCharactersReason = "it holds characters a token can't have";
+        // the webhook's address is none (WebhookEndpoint.TryAddress)
+        internal const string AddressReason = "it is not an address Campertron can send to";
         // Pushover's form of both of its credentials (PushoverCredentials.IsValid)
         internal const string CredentialForm = "30 letters and digits, as Pushover's are";
         internal const string CredentialFormReason = "what it holds is not " + CredentialForm;

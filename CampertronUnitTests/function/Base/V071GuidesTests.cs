@@ -226,7 +226,7 @@ namespace CampertronUnitTests.function.Base
         public void TheTransferGuide_SaysWhichPackageAnOlderCampertronReads_AsTheFormatsAre()
         {
             string Which = Part(Guide("transfer.md"), "Which Campertron can read a package", "### ");
-            Assert.That(Which, Does.Contain("only by Campertron " + TransferFormat.NotificationsVersionNeeds + " or newer: `outputTo: Notifications`, `enabled` in `Email.yaml` (on or off) and `Pushover.yaml`."));
+            Assert.That(Which, Does.Contain("only by Campertron " + TransferFormat.Needs(TransferFormat.NotificationsVersion) + " or newer: `outputTo: Notifications`, `enabled` in `Email.yaml` (on or off) and `Pushover.yaml`."));
             (string Text, int Format)[] Made =
             {
                 ("outputTo: Notifications\n", TransferFormat.VersionFor(new[] { (TransferEntryKind.General, "outputTo: Notifications\n") })),

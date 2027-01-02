@@ -58,8 +58,8 @@ namespace CampertronLibrary.function.Transfer
     // unpacked or written anywhere: everything is built in memory. In the design's order: the length; the bytes within the
     // limit; strict UTF-8 without a byte-order mark; the strict JSON document; the header; for the encrypted form the
     // passphrase, one derivation and the decryption with its tag; the payload's strict JSON; the entry count (while the list
-    // is read); each entry's kind, name and length; each text's SHA-256; the manifest's SHA-256; the secrets' rules. Format 1 and
-    // format 2 are read by these same steps, each with its own kinds (TransferFormat.KindOf). A newer
+    // is read); each entry's kind, name and length; each text's SHA-256; the manifest's SHA-256; the secrets' rules. Formats 1,
+    // 2 and 3 are read by these same steps, each with its own kinds (TransferFormat.KindOf). A newer
     // format is refused as one; nothing is ever read "as far as it can be". Every refusal is a fixed sentence (TransferWording).
     internal static class TransferPackageReader
     {
@@ -192,6 +192,9 @@ namespace CampertronLibrary.function.Transfer
                     break;
                 case VersionScan.Version2:
                     Format = TransferFormat.NotificationsVersion;
+                    break;
+                case VersionScan.Version3:
+                    Format = TransferFormat.WebhooksVersion;
                     break;
                 case VersionScan.Syntax:
                     return Refused(Claims ? TransferProblem.Damaged : TransferProblem.NotAPackage);
@@ -354,6 +357,7 @@ namespace CampertronLibrary.function.Transfer
         {
             Version1,
             Version2,
+            Version3,
             Newer,
             None,
             Invalid,
@@ -419,6 +423,7 @@ namespace CampertronLibrary.function.Transfer
             {
                 (byte)'1' => VersionScan.Version1,
                 (byte)'2' => VersionScan.Version2,
+                (byte)'3' => VersionScan.Version3,
                 _ => VersionScan.Newer
             };
         }

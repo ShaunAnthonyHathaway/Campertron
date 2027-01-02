@@ -43,7 +43,7 @@ namespace CampertronGUITests
                 Card.PairingCode = Other.ShownCode!;
                 Press(Window, Card.AskToSendCommand);
                 TextBlock Needs = InCard<TextBlock>(Window, "BeamNeedsNewerText");
-                Assert.That((Card.IsConfirmingSend, Needs.Text, Needs.IsEffectivelyVisible), Is.EqualTo((true, F.NeedsNewer(new[] { "Pushover's settings" }), true)), "said while Send asks");
+                Assert.That((Card.IsConfirmingSend, Needs.Text, Needs.IsEffectivelyVisible), Is.EqualTo((true, F.NeedsNewer(2, new[] { "Pushover's settings" }), true)), "said while Send asks");
                 Assert.That(Card.BeamSummarySecrets, Is.EqualTo(BF.SendSecrets(new[] { "the Pushover application token", "the Pushover user key" })));
                 Press(Window, Card.SendNowCommand);
                 WaitUntil(() => Card.IsBeamSendResult && Other.IsImportChoices, () => "delivered: " + Card + " / " + Other);

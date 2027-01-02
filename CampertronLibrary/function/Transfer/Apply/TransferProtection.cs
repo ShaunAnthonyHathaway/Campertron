@@ -205,21 +205,21 @@ namespace CampertronLibrary.function.Transfer.Apply
                 && Rule.PropagationFlags == PropagationFlags.None;
         }
 
-        // ---- the topic's rule ----
+        // ---- the rule of a secret in its settings file: ntfy's topic, the webhook's address ----
 
-        // Whether the topic may be written into Ntfy.yaml: an existing Ntfy.yaml (Mode: its mode as ConfigFileReplace read it,
+        // Whether such a secret may be written into its settings file (FileName): an existing one (Mode: its mode as ConfigFileReplace read it,
         // the link's target's) keeps its permissions, so it must already let nobody but its owner read it; a new one is created
         // 0600. On Windows the file's rules, or a new file's rules from the folder, may allow nobody but the current user, the
         // system account and the Administrators group. Unknown is a refusal
-        internal static bool TopicAllowed(string ConfigPath, bool NtfyExists, UnixFileMode? Mode)
+        internal static bool SecretTextAllowed(string ConfigPath, string FileName, bool Exists, UnixFileMode? Mode)
         {
             try
             {
                 if (OperatingSystem.IsWindows())
                 {
-                    return NtfyExists ? WindowsFileAllowsOnlyOwnerAndSystem(Path.Join(ConfigPath, ConfigFiles.NtfyFileName)) : WindowsNewFileAllowsOnlyOwnerAndSystem(ConfigPath);
+                    return Exists ? WindowsFileAllowsOnlyOwnerAndSystem(Path.Join(ConfigPath, FileName)) : WindowsNewFileAllowsOnlyOwnerAndSystem(ConfigPath);
                 }
-                return !NtfyExists || (Mode is UnixFileMode Existing && (Existing & GroupOrOthers) == 0);
+                return !Exists || (Mode is UnixFileMode Existing && (Existing & GroupOrOthers) == 0);
             }
             catch (Exception ex) when (IsFileSystemFailure(ex))
             {
@@ -227,19 +227,19 @@ namespace CampertronLibrary.function.Transfer.Apply
             }
         }
 
-        // the permissions the topic's rule judges, for the preview's revision: the existing file's mode or rules, or on Windows
+        // the permissions this rule judges, for the preview's revision: the existing file's mode or rules, or on Windows
         // the folder's rules a new file would inherit (rules are no secret: identities and rights only)
-        internal static string TopicFacts(string ConfigPath, bool NtfyExists, UnixFileMode? Mode)
+        internal static string SecretTextFacts(string ConfigPath, string FileName, bool Exists, UnixFileMode? Mode)
         {
             try
             {
                 if (OperatingSystem.IsWindows())
                 {
-                    return NtfyExists
-                        ? "file " + new FileInfo(Path.Join(ConfigPath, ConfigFiles.NtfyFileName)).GetAccessControl(AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access)
+                    return Exists
+                        ? "file " + new FileInfo(Path.Join(ConfigPath, FileName)).GetAccessControl(AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access)
                         : "folder " + new DirectoryInfo(ConfigPath).GetAccessControl(AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access);
                 }
-                return NtfyExists ? "mode " + (Mode?.ToString() ?? "unknown") : "new";
+                return Exists ? "mode " + (Mode?.ToString() ?? "unknown") : "new";
             }
             catch (Exception ex) when (IsFileSystemFailure(ex))
             {

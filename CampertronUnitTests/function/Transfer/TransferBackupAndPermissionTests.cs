@@ -283,10 +283,10 @@ namespace CampertronUnitTests.function.Transfer
             Assert.That(TransferProtection.IsOwnerOnlyFolder(In("probe-folder")), Is.True);
             Assert.That(TransferProtection.IsOwnerOnlyFile(In("probe-folder")), Is.False);
             Assert.That(() => TransferProtection.CreateOwnerOnlyFolder(In("probe-folder")), Throws.InstanceOf<IOException>());
-            Assert.That(TransferProtection.TopicAllowed(Folder, true, Owner), Is.True);
-            Assert.That(TransferProtection.TopicAllowed(Folder, true, Owner | UnixFileMode.OtherWrite), Is.False, "any permission for others");
-            Assert.That(TransferProtection.TopicAllowed(Folder, true, null), Is.False, "unknown is a refusal");
-            Assert.That(TransferProtection.TopicAllowed(Folder, false, null), Is.True, "a new Ntfy.yaml is created 0600");
+            Assert.That(TransferProtection.SecretTextAllowed(Folder, "Ntfy.yaml", true, Owner), Is.True);
+            Assert.That(TransferProtection.SecretTextAllowed(Folder, "Ntfy.yaml", true, Owner | UnixFileMode.OtherWrite), Is.False, "any permission for others");
+            Assert.That(TransferProtection.SecretTextAllowed(Folder, "Ntfy.yaml", true, null), Is.False, "unknown is a refusal");
+            Assert.That(TransferProtection.SecretTextAllowed(Folder, "Ntfy.yaml", false, null), Is.True, "a new Ntfy.yaml is created 0600");
         }
     }
 }

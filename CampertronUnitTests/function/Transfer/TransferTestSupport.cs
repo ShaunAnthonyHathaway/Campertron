@@ -20,6 +20,11 @@ namespace CampertronUnitTests.function.Transfer
         // in Pushover's form of both credentials (30 letters and digits)
         internal const string PushoverTokenCanary = "CANARYpushovertoken7c1e5b2d40a";
         internal const string PushoverUserCanary = "CANARYpushoveruser93f9a1c7e5b2";
+        internal const string OpenClawTokenCanary = "CANARY-openclawtoken-2c8f5a1b";
+        internal const string WebhookTokenCanary = "CANARY-webhooktoken-6e3d9b70";
+        // the webhook's address: its host may be named, its path and query never
+        internal const string WebhookPathCanary = "CANARYwebhookpath4b7d9e2a", WebhookQueryCanary = "CANARYwebhookquery8f1c3d";
+        internal const string WebhookAddress = "https://hooks.example.com/services/" + WebhookPathCanary + "?key=" + WebhookQueryCanary;
         internal const string PassphraseCanary = "CANARY-passphrase-5d8c1a6f";
         internal const string ExportedBy = "0.4.0";
 
@@ -62,7 +67,7 @@ namespace CampertronUnitTests.function.Transfer
             Err.Dispose();
         }
 
-        internal static readonly string[] Canaries = { SmtpCanary, TokenCanary, TopicCanary, PushoverTokenCanary, PushoverUserCanary, PassphraseCanary };
+        internal static readonly string[] Canaries = { SmtpCanary, TokenCanary, TopicCanary, PushoverTokenCanary, PushoverUserCanary, OpenClawTokenCanary, WebhookTokenCanary, WebhookPathCanary, WebhookQueryCanary, PassphraseCanary };
 
         internal static void AssertNoCanary(string What, params string[] Texts)
         {
@@ -103,6 +108,12 @@ namespace CampertronUnitTests.function.Transfer
 
         internal static (TransferEntryKind, string, string) PushoverTokenSecret(string Value = PushoverTokenCanary) => (TransferEntryKind.SecretPushoverToken, "pushoverToken", Value);
         internal static (TransferEntryKind, string, string) PushoverUserSecret(string Value = PushoverUserCanary) => (TransferEntryKind.SecretPushoverUser, "pushoverUser", Value);
+
+        internal static (TransferEntryKind, string, string) OpenClaw(string Text = "enabled: true\nserver: https://claw.example.com\n") => (TransferEntryKind.OpenClaw, "OpenClaw.yaml", Text);
+        internal static (TransferEntryKind, string, string) Webhook(string Text = "enabled: true\ntimeoutSeconds: 20\n") => (TransferEntryKind.Webhook, "Webhook.yaml", Text);
+        internal static (TransferEntryKind, string, string) OpenClawTokenSecret(string Value = OpenClawTokenCanary) => (TransferEntryKind.SecretOpenClawToken, "openClawToken", Value);
+        internal static (TransferEntryKind, string, string) WebhookUrlSecret(string Value = WebhookAddress) => (TransferEntryKind.SecretWebhookUrl, "webhookUrl", Value);
+        internal static (TransferEntryKind, string, string) WebhookTokenSecret(string Value = WebhookTokenCanary) => (TransferEntryKind.SecretWebhookToken, "webhookToken", Value);
 
         // a format 1 package written by the test itself, as an earlier version of Campertron wrote it, whatever it holds
         internal static TransferPackage FormatOne(params (string Kind, string Name, string Text)[] Entries)

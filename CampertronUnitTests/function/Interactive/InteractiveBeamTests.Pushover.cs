@@ -32,7 +32,7 @@ namespace CampertronUnitTests.function.Interactive
                 List<string> Said = Sent.Texts;
                 int Secrets = Said.IndexOf(BF.SendSecrets(new[] { "the Pushover application token", "the Pushover user key" }));
                 Assert.That(Secrets, Is.GreaterThan(0));
-                Assert.That(Said[Secrets + 1], Is.EqualTo(F.NeedsNewer(new[] { "Pushover's settings" })), "in the summary, before the y");
+                Assert.That(Said[Secrets + 1], Is.EqualTo(F.NeedsNewer(2, new[] { "Pushover's settings" })), "in the summary, before the y");
                 Assert.That(Said.IndexOf("Info: The receiver has the settings. They are applied only if the person at the receiver confirms them there."), Is.GreaterThan(Secrets));
                 Assert.That(Receiving.Texts, Does.Contain("  Pushover.yaml turns Pushover on for this computer. Only Output Notifications looks at that.").And.Contain("Info: " + TransferImportWording.Applied));
                 PushoverConfig Got = Yaml.LoadSettingsText<PushoverConfig>(File.ReadAllText(Path.Join(Receiver, "Pushover.yaml")))!;
