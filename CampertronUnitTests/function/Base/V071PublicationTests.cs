@@ -376,7 +376,7 @@ namespace CampertronUnitTests.function.Base
         public void TheRoutesAndLabels_NameRecordIJ_AndTheNextFreeLabels()
         {
             Assert.That(Context("README.md"), Does.Contain("| `v0.7.1`, the shared notification infrastructure and Pushover (D202 to D206; published;").And.Contain("since §IJ its pre-tag dry run, tag and publication; its evidence: records §HU, §HV, §HX to §IJ |")
-                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`,"));
+                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`,"));
             // (§IK, §IL from §IJ until §IK, which took §IK: its moved block)
             Assert.That(PublicationTests.MovedIK("The router's maintenance: the next labels"), Does.Contain("validation records §IK, §IL and so on"));
             string Table = Context("task-routing.md");
@@ -386,9 +386,9 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Table.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             string History = Context("history/README.md");
             // (up to §IJ and next §IK from §IJ until §IK)
-            Assert.That(History, Does.Contain("§BA to §IS in `validation/`").And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60.")
+            Assert.That(History, Does.Contain("§BA to §IT in `validation/`").And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60.")
                 .And.Contain("| `v0.7.1` | 2026-12-22 18:07:16 | `2b769f43` → `5594ee5` | " + RunId + " | " + ReleaseId + " | §IJ |"));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"), "§IK or later from §IJ until §IK");
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IU or later"), "§IK or later from §IJ until §IK");
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IJ"), "the instructions gain nothing from this record");
         }
 

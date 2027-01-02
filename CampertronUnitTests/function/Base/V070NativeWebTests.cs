@@ -298,7 +298,7 @@ namespace CampertronUnitTests.function.Base
             // the open risks: where it was seen, and the macOS runners' line shorter, its full text in §HK
             string Risks = Part(Now, "Open risks");
             Assert.That(Risks, Does.Contain("- **Seen on Linux only** (the full text: §FL; former text: §HK):").And.Contain("D192's words and D197's and D198's web interface (elsewhere D199's smoke test only);")
-                .And.Contain("- **Hosted macOS runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV);").And.Contain("The full text: §HK; former text: §HQ, §IE, §IG, §IH, then §IJ."));
+                .And.Contain("- **Hosted macOS runners (§GG):** the native osx-arm64 smoke test, which a publication needs, was at times never given a runner (§GG, §GV);").And.Contain("The full text: §HK; former text: §HQ, §IE, §IG, §IH, §IJ, then §IT."));
             Assert.That(PublicationTests.MovedIJ("Open risks: hosted macOS runners"), Does.EndWith("The full text: §HK; former text: §HQ, §IE, §IG, then §IH."), "from §IH until §IJ");
             Assert.That(PublicationTests.MovedIH("Open risks: hosted macOS runners"), Does.EndWith("The full text: §HK; former text: §HQ, §IE, then §IG."), "from §IG until §IH");
             Assert.That(PublicationTests.MovedIE("Open risks: the hosted macOS runners"), Does.StartWith("- **Hosted macOS arm64 runners (§GG):**").And.EndWith("The full text: §HK; former text: §HQ."), "until §IE");

@@ -383,10 +383,10 @@ namespace CampertronUnitTests.function.Base
                 // `v0.7.0-readiness.md`; `.github/release-notes/v0.7.0.md` (its fragment); records §HM, §HN (candidate #253, D200), §HO (the notes, D201), §HQ
                 // (dry run #254, the tag, the publication);"; since §IJ they are its earlier ones)
                 .And.Contain("the earlier ones (`v0.7.0-`, `v0.6.1-`, `v0.6.0-` and `v0.4.0-candidate-testing.md` and their `-readiness.md`; records §HM to §HQ, §GT to §HB)")
-                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
+                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`, started when `ih_v0.7.1.md` neared"));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IS in `validation/`").And.Contain("TD-01 to TD-101; open questions #1 to #68;")
-                .And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60.")
+            Assert.That(History, Does.Contain("§BA to §IT in `validation/`").And.Contain("TD-01 to TD-101; open questions #1 to #68;")
+                .And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60.")
                 .And.Contain("§HM (PR #262's completion, and `v0.7.0`'s release readiness: the assessment, the notes' draft and the candidate plan, 2026-12-14) follows §HL in `validation/hi_v0.7.0.md`"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§HM"), "the readiness adds nothing to CLAUDE.md");
             // each new document is current, routed and under its size recommendation

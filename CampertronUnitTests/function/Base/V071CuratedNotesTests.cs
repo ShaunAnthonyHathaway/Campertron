@@ -489,16 +489,16 @@ namespace CampertronUnitTests.function.Base
             string Router = DocumentationTests.Router();
             Assert.That(Router, Does.Contain("`decisions.md` (the index of D1 to D214 and R1 to R8;")
                 .And.Contain("since §IH candidate #274 on the fix's merge, accepted (D209); since §II its curated notes (D210); since §IJ its pre-tag dry run, tag and publication; its evidence: records §HU, §HV, §HX to §IJ | `v0.7.1-plan.md`; `v0.7.1-readiness.md`; `v0.7.1-release-notes-draft.md` (a draft); `v0.7.1-candidate-testing.md` (a plan); `.github/release-notes/v0.7.1.md` (the fragment) |")
-                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`,"));
+                .And.Contain("New records take the next free label: decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`,"));
             string Routing = Read("docs", "ai-context", "task-routing.md");
             Assert.That(Routing, Does.Contain("`.github/release-notes/v0.7.1.md` (`v0.7.1`'s fragment, D210, §II) and its draft, `v0.7.1-release-notes-draft.md` (§IF);")
                 .And.Contain("§II (the curated notes, D210);"));
             Assert.That(Routing.Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
             string History = Read("docs", "ai-context", "history", "README.md");
-            Assert.That(History, Does.Contain("§BA to §IS in `validation/`").And.Contain("decisions D1 to D214 and recommendations R1 to R8")
-                .And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60.").And.Contain("| D1 to D214, R1 to R8 |")
+            Assert.That(History, Does.Contain("§BA to §IT in `validation/`").And.Contain("decisions D1 to D214 and recommendations R1 to R8")
+                .And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60.").And.Contain("| D1 to D214, R1 to R8 |")
                 .And.Contain("§II (PR #284's completion and `v0.7.1`'s curated notes, D210, 2026-12-22) follows §IH in `validation/ih_v0.7.1.md`; the file stays under its size recommendation. One new label, D210;"));
-            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"));
+            Assert.That(Read("docs", "ai-context", "maintainer-procedures.md"), Does.Contain("with the next free label, §IU or later"));
             Assert.That(Read("docs", "ai-context", "technical-debt.md"), Does.Not.Contain("\n| TD-102 |"), "no new debt");
             Assert.That(Read("docs", "ai-context", "open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             // the core

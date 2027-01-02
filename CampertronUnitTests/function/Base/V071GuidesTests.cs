@@ -67,9 +67,9 @@ namespace CampertronUnitTests.function.Base
         public void TheProvidersTable_SaysWhoSends_AsTheCodeDecides()
         {
             string Table = Part(Guide("notifications.md"), "Several providers", "### ");
-            (string Provider, OutputType Output, bool Enabled, bool Sends)[] Cells = new[] { "Email", "ntfy", "Pushover" }.SelectMany(P => new[] { OutputType.Notifications, OutputType.Email, OutputType.Ntfy }
+            (string Provider, OutputType Output, bool Enabled, bool Sends)[] Cells = new[] { "Email", "ntfy", "Pushover", "OpenClaw", "Webhook" }.SelectMany(P => new[] { OutputType.Notifications, OutputType.Email, OutputType.Ntfy }
                 .SelectMany(O => new[] { true, false }.Select(E => (P, O, E, Sends(P, O, E))))).ToArray();
-            foreach (string Provider in new[] { "Email", "ntfy", "Pushover" })
+            foreach (string Provider in new[] { "Email", "ntfy", "Pushover", "OpenClaw", "Webhook" })
             {
                 string[] Row = Table.Split('\n').Single(L => L.StartsWith("| " + Provider + " |", StringComparison.Ordinal)).Split('|').Select(C => C.Trim()).ToArray();
                 foreach ((OutputType Output, int At) in new[] { (OutputType.Notifications, 2), (OutputType.Email, 3), (OutputType.Ntfy, 4) })
@@ -86,9 +86,11 @@ namespace CampertronUnitTests.function.Base
         {
             var Config = new CampertronInternalConfig
             {
-                GeneralConfig = new GeneralConfig { OutputTo = Output }, EmailConfig = new EmailConfig { Enabled = Enabled }, NtfyConfig = new NtfyConfig { Enabled = Enabled }, PushoverConfig = new PushoverConfig { Enabled = Enabled }
+                GeneralConfig = new GeneralConfig { OutputTo = Output }, EmailConfig = new EmailConfig { Enabled = Enabled }, NtfyConfig = new NtfyConfig { Enabled = Enabled }, PushoverConfig = new PushoverConfig { Enabled = Enabled },
+                OpenClawConfig = new OpenClawConfig { Enabled = Enabled }, WebhookConfig = new WebhookConfig { Enabled = Enabled }
             };
-            return Provider switch { "Email" => Notifications.EmailEnabled(Config), "ntfy" => Notifications.NtfyEnabled(Config), _ => Notifications.PushoverEnabled(Config) };
+            return Provider switch { "Email" => Notifications.EmailEnabled(Config), "ntfy" => Notifications.NtfyEnabled(Config), "Pushover" => Notifications.PushoverEnabled(Config),
+                "OpenClaw" => Notifications.Of(NotificationProvider.OpenClaw).Enabled(Config), _ => Notifications.Of(NotificationProvider.Webhook).Enabled(Config) };
         }
 
         [Test]
@@ -159,9 +161,9 @@ namespace CampertronUnitTests.function.Base
             string Where = Guide("notifications.md"), Trouble = Guide("troubleshooting.md"), Reference = Read("examples", "0.1", "README.md");
             int Ntfy = new NtfyConfig().TimeoutSeconds;
             Assert.That((Ntfy, PushoverPublisher.TimeoutSeconds, NtfyEndpoint.MinTimeoutSeconds, NtfyEndpoint.MaxTimeoutSeconds), Is.EqualTo((30, 30, 1, 120)));
-            Assert.That(Where, Does.Contain("for ntfy `timeoutSeconds` (" + Ntfy + " seconds without it), for Pushover always " + PushoverPublisher.TimeoutSeconds + " seconds. That counts as a failed notification."));
+            Assert.That(Where, Does.Contain("for ntfy, OpenClaw and a webhook `timeoutSeconds` in their files (" + Ntfy + " seconds without it), for Pushover always " + PushoverPublisher.TimeoutSeconds + " seconds. That counts as a failed notification."));
             Assert.That(Reference, Does.Contain("the server's answer included: " + NtfyEndpoint.MinTimeoutSeconds + " to " + NtfyEndpoint.MaxTimeoutSeconds + "; " + Ntfy + " without it."));
-            Assert.That(Where, Does.Contain("**An ntfy or Pushover server that doesn't answer").And.Not.Match(@"(?i)\bemails?\b[^.\n]{0,80}\b\d+ seconds\b"), "no limit claimed for email");
+            Assert.That(Where, Does.Contain("**A server that doesn't answer can't hold a notification for long.**").And.Not.Match(@"(?i)\bemails?\b[^.\n]{0,80}\b\d+ seconds\b"), "no limit claimed for email");
             // the errors the troubleshooting page quotes are the program's
             string Pushover(PushoverFailure Failure) => string.Join(" ", PushoverPublisher.Describe(Failure, null, PushoverPublisher.TimeoutSeconds, null));
             foreach ((string Quoted, PushoverFailure Failure) in new[]
@@ -177,7 +179,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Trouble, Does.Contain("**`--monitor` stops at once with \"--monitor needs outputTo: Email, Ntfy or Notifications\".**"));
             Assert.That(Trouble, Does.Contain("\"" + TransferWording.Package(TransferProblem.NewerFormat).Message.TrimEnd('.') + "\"").Or.Contain("\"This settings package was made by a newer version of Campertron\""));
             Assert.That(TransferWording.Package(TransferProblem.SearchNamedPushover).Message, Does.StartWith("This settings package holds a search file named Pushover.yaml"));
-            Assert.That(Trouble, Does.Contain("**\"This settings package holds a search file named Pushover.yaml\".**"));
+            Assert.That(Trouble, Does.Contain("**\"This settings package holds a search file named Pushover.yaml\", \"OpenClaw.yaml\" or \"Webhook.yaml\".**"));
             foreach (string Rule in new[] { "A provider that is on is never left out quietly.", "An opening that nobody could deliver is sent once a provider works again, if it is still free then.", "**Stop waits for a notification that is being sent:**",
                 "An opening counts as notified once one of them delivered it, so the one that failed doesn't send it later." })
             {
@@ -191,10 +193,10 @@ namespace CampertronUnitTests.function.Base
         public void TheInterfaces_AreDescribedAsTheyAre_TheClassicConsoleWithoutAnEditor_TheGuidedSetupWithTwoMethods()
         {
             Assert.That(Enum.GetNames<GuidedSetupMethod>(), Is.EqualTo(new[] { "Email", "Ntfy" }));
-            Assert.That(Guide("getting-started.md"), Does.Contain("It sets up email or ntfy. For Pushover, or for several providers at once, use the settings forms instead"));
-            Assert.That(Guide("troubleshooting.md"), Does.Contain("- The guided setup sets up email or ntfy, not Pushover."));
+            Assert.That(Guide("getting-started.md"), Does.Contain("It sets up email or ntfy. For Pushover, OpenClaw or a webhook, or for several providers at once, use the settings forms instead"));
+            Assert.That(Guide("troubleshooting.md"), Does.Contain("- The guided setup sets up email or ntfy, not Pushover, OpenClaw or a webhook."));
             Assert.That(Guide("notifications.md"), Does.Contain("The guided setup has them for email and ntfy."));
-            Assert.That(Guide("console.md"), Does.Contain("It edits no settings or search file, so it can't set up email, ntfy or Pushover,"));
+            Assert.That(Guide("console.md"), Does.Contain("It edits no settings or search file, so it can't set up email, ntfy, Pushover, OpenClaw or a webhook,"));
             const string Claimed = @"guided setup[^.\n|]{0,60}\b(sets up|offers|configures|has|with) (email, ntfy (and|or) )?Pushover|classic console[^.\n|]{0,60}\b(edits|sets up|configures)\b[^.\n|]{0,40}(Pushover|settings)";
             Assert.That(Regex.IsMatch("The guided setup sets up Pushover too.", Claimed, Loose) && Regex.IsMatch("In the classic console, which edits the settings,", Claimed, Loose), Is.True);
             Assert.That(UserDocuments().SelectMany(D => Regex.Matches(D.Text, Claimed, Loose).Select(M => D.Name + ": " + M.Value)), Is.Empty);
@@ -236,7 +238,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Made.Select(M => M.Format), Is.All.EqualTo(2));
             Assert.That(TransferFormat.VersionFor(new[] { (TransferEntryKind.General, "outputTo: Email\n"), (TransferEntryKind.Email, "smtpPort: 25\n"), (TransferEntryKind.Ntfy, "enabled: true\n") }), Is.EqualTo(1));
             Assert.That(Which, Does.Contain("(package format 2, as Import shows it)").And.Contain("(package format 1)").And.Contain("An older one refuses the whole package, as a file or by Beam, and changes nothing.").And.Contain("Campertron chooses this by itself from what you include"));
-            Assert.That(Which, Does.Contain("with one exception: a package that holds a **search file named `Pushover.yaml`**.").And.Contain("so none of the package can be read, and nothing is changed. Rename the search file where the package was made, then export or send it again."));
+            Assert.That(Which, Does.Contain("with one exception: a package that holds a **search file named `Pushover.yaml`, `OpenClaw.yaml` or `Webhook.yaml`**.").And.Contain("so none of the package can be read, and nothing is changed. Rename the search file where the package was made, then export or send it again."));
             foreach (string Prefix in new[] { TransferImport.PushoverTokenFilePrefix, TransferImport.PushoverUserFilePrefix })
             {
                 Assert.That(Guide("transfer.md"), Does.Contain("`" + Prefix + "<id>`"), Prefix);
@@ -255,7 +257,7 @@ namespace CampertronUnitTests.function.Base
             string Steps = Part(Guide("notifications.md"), "If an older Campertron uses the same settings");
             Assert.That(Regex.Matches(Steps, @"(?m)^\d\. (.*)$").Select(M => M.Groups[1].Value), Is.EqualTo(new[]
             {
-                "Set `outputTo` in `General.yaml` to `Email`, `Ntfy`, `Console` or `HtmlFile`.", "Take the `enabled` line out of `Email.yaml`.", "Move `Pushover.yaml` to another folder."
+                "Set `outputTo` in `General.yaml` to `Email`, `Ntfy`, `Console` or `HtmlFile`.", "Take the `enabled` line out of `Email.yaml`.", "Move `Pushover.yaml`, `OpenClaw.yaml` and `Webhook.yaml` to another folder. For version 0.7.1, move only the last two, and change `outputTo` only if no other provider is turned on."
             }));
             Assert.That(Steps, Does.Contain("Its error may suggest that you delete `General.yaml`. Don't: you would lose your settings."));
             // the settings left after them are ones format 1 has, so a Campertron before them reads them
@@ -387,8 +389,8 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIBAndD206_AndTheMovedTextIsKept()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IS in `validation/`").And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IT in `validation/`").And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
             string[] Routes = Context("task-routing.md").Split('\n');
             // (until §IJ also "PR #278's completion"; since §IJ shorter, the row within 1,000 characters: history/README's index keeps it)
             Assert.That(Routes.Single(L => L.StartsWith("| `v0.7.1`: the shared notification infrastructure and Pushover", StringComparison.Ordinal)), Does.Contain("§IB (PR 6: the user documentation), §IC (TD-97)"));

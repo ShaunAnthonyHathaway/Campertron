@@ -641,7 +641,7 @@ namespace CampertronUnitTests.function.Base
                 .And.Not.Contain("| whole number | With `autoRefresh: true`").And.Not.Contain("The web UI and the container never refresh by themselves."));
             string Transfer = Read("docs", "transfer.md");
             Assert.That(Transfer, Does.Contain("at most 256 files and secrets together, each file of at most 65,536 bytes")
-                .And.Contain("its ntfy topic, its Pushover credentials and where its password, token and key come from")
+                .And.Contain("its ntfy topic, its Pushover credentials, its OpenClaw and webhook tokens, its webhook address and where its password, token and key come from")
                 .And.Contain("differs from a file in the settings folder only in upper and lower case stops the import")
                 .And.Not.Contain("holds at most 256 files of at most 65,536 bytes each"));
             Assert.That(Read("docs", "security.md"), Does.Contain("| Beam pairing code | the receiver's memory, until a sender pairs or the receiver stops | on the receiver's screen while it waits for a sender |")

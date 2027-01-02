@@ -224,7 +224,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(Read("docs", File_), Does.Contain(Sentence), File_ + ": the line is the record's; since §IO the guide's text stands two lines later");
             }
             Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.1`."));
-            Assert.That(Read("examples", "notifications", "README.md").Replace("\r\n", "\n").Split('\n')[23], Does.Contain("the image's version, such as `0.6.1`."));
+            Assert.That(Read("examples", "notifications", "README.md").Replace("\r\n", "\n").Split('\n').Single(L => L.StartsWith("- `<version>` in `compose.yaml`", StringComparison.Ordinal)), Does.Contain("the image's version, such as `0.6.1`."));
             // the current state keeps each for its own approval
             string IfWanted = Part(Current(), "Roadmap position").Split('\n').Single(L => L.StartsWith("  If wanted, each with its own approval:", StringComparison.Ordinal));
             Assert.That(IfWanted, Does.Contain("the guides' two example versions, three sentences of the guides").And.Contain("(`docs/platforms.md` once, `docs/troubleshooting.md` twice; §IK to §IM)")
@@ -306,9 +306,9 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheCore_NameRecordIM_AndTheMovedBlocksAreVerified()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IS in `validation/`").And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IT in `validation/`").And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IU or later"));
             Assert.That(Context("decisions.md"), Does.Not.Contain("| D215 |"), "§IM took no decision; D211 and D212 are §IN's");
             Assert.That(Context("open-questions.md"), Does.Not.Contain("\n| #69 |"), "no new question");
             Assert.That(Context("technical-debt.md"), Does.Not.Contain("| TD-102 |"), "no new item");

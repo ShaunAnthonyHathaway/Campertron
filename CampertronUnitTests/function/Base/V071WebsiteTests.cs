@@ -137,7 +137,8 @@ namespace CampertronUnitTests.function.Base
         public void ThePage_ShowsTheGuidesSs21_AndHasNoScriptTrackingOrOtherHost()
         {
             byte[] Copy = File.ReadAllBytes(DocumentationTests.Repo("site", "img", "ss21.png"));
-            Assert.That(Copy, Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", "ss21.png"))), "the web UI guide's recapture, byte for byte");
+            // (from §IL to §IT the web UI guide's file, byte for byte; since §IT the guide shows a later one, for which the site waits)
+            Assert.That(Copy.SequenceEqual(File.ReadAllBytes(DocumentationTests.Repo("docs", "ss21.png"))), Is.EqualTo(!WebsiteTests.WaitingForTheSite.Contains("ss21.png")));
             Assert.That(Convert.ToHexStringLower(SHA256.HashData(Copy)), Is.EqualTo("7b20ebc36997e3eb4e6b8fb7c43a85fa2fa17a1f1efbcc6c8251d50b9fb25bd3").And.Not.EqualTo(WebsiteTests.Ss21OfHC));
             Assert.That(Copy.Length, Is.EqualTo(223_562));
             string Html = Page() + Read("site", "404.html");
@@ -238,7 +239,7 @@ namespace CampertronUnitTests.function.Base
             Assert.That(Regex.Matches(Html, @"src=""img/(ss\d+)\.png""").Select(M => M.Groups[1].Value).Order(StringComparer.Ordinal), Is.EqualTo(new[] { "ss14", "ss17", "ss18", "ss19", "ss21" }));
             foreach (string Shot in new[] { "ss14", "ss17", "ss18", "ss19", "ss21" })
             {
-                Assert.That(File.ReadAllBytes(DocumentationTests.Repo("site", "img", Shot + ".png")), Is.EqualTo(File.ReadAllBytes(DocumentationTests.Repo("docs", Shot + ".png"))), Shot);
+                Assert.That(File.ReadAllBytes(DocumentationTests.Repo("site", "img", Shot + ".png")).SequenceEqual(File.ReadAllBytes(DocumentationTests.Repo("docs", Shot + ".png"))), Is.EqualTo(!WebsiteTests.WaitingForTheSite.Contains(Shot + ".png")), Shot);
             }
             Assert.That(Paragraph("**F. The site in a browser** [V]"), Does.Contain("At 320, 390, 768, 1024, 1280 and 1920 pixels in light and dark: no horizontal scrolling").And.Contain("Each of the 175 text elements against its background at least 7:1 (the lowest 7.50 in light and 9.68 in dark)")
                 .And.Contain("then 37 stops in the document's order").And.Contain("axe-core 4.14.1").And.Contain("no violation and nothing incomplete").And.Contain("0 packets beyond loopback, 0 DNS packets"));
@@ -263,7 +264,7 @@ namespace CampertronUnitTests.function.Base
                 Assert.That(WebsiteTests.Readable(Page()), Does.Not.Contain(Sentence), "not copied into the site");
             }
             Assert.That(Read("docs", "docker.md"), Does.Contain("replace `<version>` with a published version, such as `0.6.1`."));
-            Assert.That(Read("examples", "notifications", "README.md").Replace("\r\n", "\n").Split('\n')[23], Does.Contain("the image's version, such as `0.6.1`."));
+            Assert.That(Read("examples", "notifications", "README.md").Replace("\r\n", "\n").Split('\n').Single(L => L.StartsWith("- `<version>` in `compose.yaml`", StringComparison.Ordinal)), Does.Contain("the image's version, such as `0.6.1`."));
             Assert.That(Findings, Does.Contain("in `docs/docker.md` (\"such as `0.6.1`\") and `examples/notifications/README.md` (line 24): a one-word edit of each."));
         }
 
@@ -333,12 +334,12 @@ namespace CampertronUnitTests.function.Base
         [Test]
         public void TheLabelsAndTheRoutes_NameRecordIL_AndTheCoreKeepsItsHeadroom()
         {
-            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IT, §IU and so on (in `history/validation/in_v0.7.2.md`,"));
-            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IS in `validation/`").And.Contain("A new record takes the next free label: §IT, §IU and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
+            Assert.That(Context("README.md"), Does.Contain("decisions D215, technical debt TD-102, open questions #69, validation records §IU, §IV and so on (in `history/validation/in_v0.7.2.md`,"));
+            Assert.That(Context("history/README.md"), Does.Contain("§BA to §IT in `validation/`").And.Contain("A new record takes the next free label: §IU, §IV and so on; D215; R9; TD-102; #69; ER-58; business rule §60."));
             string Landing = Context("task-routing.md").Split('\n').Single(L => L.StartsWith("| Landing page work", StringComparison.Ordinal));
             Assert.That(Landing, Does.Contain("§HD (the site after `v0.6.1`), §HT (after `v0.7.0`), §IL (after `v0.7.1`);").And.Contain("§DF (PR 14: the site after `v0.3.0` and its checks)"));
             Assert.That(Context("task-routing.md").Split('\n').Max(L => L.Length), Is.LessThanOrEqualTo(1_000));
-            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IT or later"));
+            Assert.That(Context("maintainer-procedures.md"), Does.Contain("with the next free label, §IU or later"));
             Assert.That(Read("CLAUDE.md"), Does.Not.Contain("§IL"), "the instructions gain nothing from this record");
             string[] Core = { Read("CLAUDE.md"), Context("README.md"), Current() };
             int Total = Core.Sum(T => T.Length);
